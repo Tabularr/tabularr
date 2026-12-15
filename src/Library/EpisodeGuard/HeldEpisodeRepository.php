@@ -17,6 +17,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
+use App\Library\Extensions\FileTypeService;
 use App\MediaManager\MediaManagerWinningRow;
 use App\MediaManager\SonarrFilePlacement;
 use App\MetadataProvider\EpisodeMap\EpisodeName;
@@ -82,7 +83,7 @@ class HeldEpisodeRepository
     }
 
     /**
-     * The episodes of each live file of a series, in the file's order. A file Sonarr manages holds
+     * The episodes of each live video file of a series, in the file's order. A file Sonarr manages holds
      * the episode Sonarr has it on, which {@see SonarrFilePlacement} reads, and is named by Sonarr's
      * title of it. For a file Sonarr does not
      * manage, whose own name names its episode where Sonarr's names another, Sonarr's name and date
@@ -95,7 +96,7 @@ class HeldEpisodeRepository
     {
         /* sql-identifier: entryWinningIdSubquery() and listsFile() are literal SQL */
         $files = $this->runner->fetchAll(
-            'SELECT mf.id AS media_file_id, mf.file_path, mf.filename, mei.media_entry_id, mme.id AS manager_id, mme.title AS manager_name, mme.release_date, mv.number AS season,
+            'SELECT mf.id AS media_file_id, mf.file_path, mf.filename, mf.file_extension, mei.media_entry_id, mme.id AS manager_id, mme.title AS manager_name, mme.release_date, mv.number AS season,
                     ' . MediaManagerWinningRow::listsFile('mf.id') . ' AS listed
                FROM media_items mi
                JOIN media_files mf ON mf.media_item_id = mi.id AND mf.deleted_at IS NULL
@@ -132,8 +133,13 @@ class HeldEpisodeRepository
         if ($placement->isFailure()) {
             return $placement;
         }
+        $primary = array_fill_keys(FileTypeService::primaryMediaExtensions(), true);
         $held = [];
         foreach ($files->getValue() as $row) {
+            // A subtitle or another sidecar beside the video holds no episode of its own, and no media server lists it as one.
+            if (!isset($primary[strtolower(RowCast::string($row['file_extension'] ?? null))])) {
+                continue;
+            }
             $entryId = RowCast::int($row['media_entry_id'] ?? null);
             $fileId = RowCast::int($row['media_file_id'] ?? null);
             $placed = $placement->getValue()->fileElsewhere($fileId, $entryId);

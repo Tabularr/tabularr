@@ -641,6 +641,12 @@ All notable changes to this project are documented here. The format follows
   episode than the one Sonarr has it on. Reorder Files shows such a file on Sonarr's episode too. A
   Plex, Jellyfin, or Emby server that shows the file as the episode its name numbers is no longer
   counted as showing it right.
+- **Connections — A media server's cell counts the same files as the dialog it opens.** The dialog
+  listed each subtitle file beside a video as a file the server misses. A file of two episodes, which
+  Jellyfin and Emby show as one, counted as a missing episode in the cell, while its dialog said that
+  the file is not in Sonarr. An episode that Jellyfin shows as "Episode 1" with its air date counted as
+  missing in the dialog. Each now counts the same in both, and the dialog says why Tabularr cannot
+  check a file of two episodes.
 - **Tasks — A task run lists each file once when the file left its path and came back.** After a
   title folder was renamed and renamed back, or a file was moved away and back, the Task Monitor
   listed the file's old record as skipped and the file again at the end of the list with its

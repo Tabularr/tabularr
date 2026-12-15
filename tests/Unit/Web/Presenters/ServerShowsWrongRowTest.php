@@ -350,6 +350,26 @@ final class ServerShowsWrongRowTest extends TestCase
         ]);
     }
 
+    /**
+     * Emby and Jellyfin show a file of two episodes as one item, so nothing checks the second, and the
+     * dialog says so with Sonarr's titles of both, not that the file is not in Sonarr.
+     */
+    public function testAFileOfTwoEpisodesTheServerShowsAsOneSaysSo(): void
+    {
+        $held = static fn(string $title): HeldEpisode => new HeldEpisode($title, [$title], [], [], 1, sonarrName: $title, managed: true);
+        $now = new ServerEpisode('e1', 1, 1, 'tvdb://1', 'One', ids: ['tvdb' => ['1']], paths: ['/tv/Some Show - S01E01E02 - One + Two.mkv'], byFile: true);
+        $show = new ServerShow('70', 'tvdb://70', 'Some Show', 2024, '7', 'TV', '', [], '', null, 1);
+        $plan = new EpisodeOrderPlan(1, [$show], '', ['70' => [new PlannedEpisode($now, null, null, [], byFile: true, fileHolds: [$held('One'), $held('Two')])]]);
+        $preview = new OrderPreview(1, 'Some Show', [$show], '', '', $plan);
+
+        $row = ServerShowsWrongRow::listOf($preview)[0];
+        self::assertSame(['One', ['One', 'Two'], HeldEpisode::SEVERAL], [$row->sonarr, $row->sonarrTitles, $row->why]);
+        self::assertTrue($row->sonarrSame());
+        $html = self::dialog($preview);
+        self::assertStringContainsString('Some of these files hold several episodes, and Plex shows only one episode for each, so Tabularr cannot check them.', html_entity_decode($html, ENT_QUOTES));
+        self::assertStringNotContainsString('Not in Sonarr', $html);
+    }
+
     private static function preview(ServerEpisode $now, ?HeldEpisode $held = null): OrderPreview
     {
         $held ??= new HeldEpisode('The Amber Gate', ['The Amber Gate'], ['2024-01-01'], ['tmdb' => ['1']], 1, provedIds: ['tmdb' => ['1']], whyNot: ['tvdb' => HeldEpisode::TO_CHECK]);

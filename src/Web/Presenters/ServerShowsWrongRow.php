@@ -62,7 +62,8 @@ final readonly class ServerShowsWrongRow
      * @param string $shownAs Wrong episode, Missing, Not known, Not on disk, or Right episode.
      * @param string $library The server's library that lists the file, '' for a file the server holds no episode of.
      * @param string $why Why Tabularr cannot tell a Not known file, {@see HeldEpisode::TO_CHECK},
-     *                    {@see HeldEpisode::BY_NUMBER}, or {@see HeldEpisode::UNCOMPARED}, or ''
+     *                    {@see HeldEpisode::BY_NUMBER}, {@see HeldEpisode::UNCOMPARED}, or
+     *                    {@see HeldEpisode::SEVERAL}, or ''
      *                    where the server tells too little.
      * @param bool $problem Whether the cell counts the file, so Files with a Problem lists it.
      * @param int $entryId The media entry of the file's episode, which Choose Episodes opens on, or 0.
@@ -124,22 +125,24 @@ final readonly class ServerShowsWrongRow
                     continue;
                 }
                 $seen[$key] = true;
+                // A file of several episodes the server shows as fewer holds none the server's one can be compared with, and Sonarr's titles of it are still known.
+                $held = $episode->held ?? $episode->fileHolds[0] ?? null;
                 [$shownAs, $why] = self::shownAs($episode);
                 $path = $episode->now->paths[0] ?? '';
                 $rows[] = new self(
                     $episode->now->fileCode(),
                     $path === '' ? '' : EpisodeMatchRun::titleText(basename(str_replace('\\', '/', $path))),
-                    $episode->held?->sonarrName,
+                    $held?->sonarrName,
                     $episode->now->shownName(),
                     $shownAs,
                     $show->libraryName,
                     $why,
                     $episode->now->season !== 0 && $shownAs !== self::RIGHT,
-                    $episode->held->entryId ?? 0,
+                    $held->entryId ?? 0,
                     $episode->now->identified(),
                     $episode->now->season === 0,
-                    $path === '' ? [] : $sonarrTitles[$path] ?? [],
-                    numberedOther: $episode->held->numberedOther ?? false,
+                    $path === '' ? [] : $sonarrTitles[$path] ?? self::titlesIn($episode->fileHolds),
+                    numberedOther: $held->numberedOther ?? false,
                 );
             }
         }
@@ -173,7 +176,7 @@ final readonly class ServerShowsWrongRow
                 '',
                 entryId: $first->entryId ?? 0,
                 identified: false,
-                sonarrTitles: array_values(array_filter(array_map(static fn(HeldEpisode $episode): ?string => $episode->sonarrName, $held), is_string(...))),
+                sonarrTitles: self::titlesIn($held),
                 onServer: false,
                 numberedOther: $first->numberedOther ?? false,
             );
@@ -230,6 +233,15 @@ final readonly class ServerShowsWrongRow
     private function titlesOfSonarr(): array
     {
         return $this->sonarrTitles !== [] ? $this->sonarrTitles : [(string) $this->sonarr];
+    }
+
+    /**
+     * @param list<HeldEpisode> $held
+     * @return list<string> Sonarr's title of each of these episodes of one file, a file Sonarr has no record of giving none.
+     */
+    private static function titlesIn(array $held): array
+    {
+        return array_values(array_filter(array_map(static fn(HeldEpisode $episode): ?string => $episode->sonarrName, $held), is_string(...)));
     }
 
     /**
@@ -353,7 +365,11 @@ final readonly class ServerShowsWrongRow
      */
     private static function shownAs(PlannedEpisode $episode): array
     {
-        $why = $episode->held === null ? HeldEpisode::TO_CHECK : $episode->held->whyNotKnown($episode->now->ids, $episode->now->title);
+        $why = match (true) {
+            $episode->held !== null     => $episode->held->whyNotKnown($episode->now->ids, $episode->now->title),
+            $episode->fileHolds !== [] => HeldEpisode::SEVERAL,
+            default                    => HeldEpisode::TO_CHECK,
+        };
 
         return match (true) {
             !$episode->onDisk => [self::NOT_ON_DISK, ''],

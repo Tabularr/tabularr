@@ -255,6 +255,27 @@ final class ServerCellAllCorrectTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * Jellyfin and Emby show a file of two episodes as one item, which a sync keeps on the first of them.
+     * The server holds the file, so its second episode is not missing, and the one item cannot show both
+     * episodes right, so the file is not known once, as the dialog of the cell lists it.
+     */
+    public function testAFileOfTwoEpisodesTheServerShowsAsOneIsNotKnownOnceAndNotMissing(): void
+    {
+        $this->showEveryFileRight();
+        $this->exec('DELETE FROM mediaserver_entries WHERE media_entry_id = 104');
+        self::assertSame(['1 missing'], $this->cell(), 'The control: the server holds no episode of S01E04.');
+
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (103, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (103, 103, 1, 1, '" . self::NOW . "'), (104, 103, 1, 2, '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+            VALUES (103, 103, '/tv/Some Show/S01E03E04.mkv', 'S01E03E04.mkv', 'mkv', 1, 1, '" . self::NOW . "')");
+        self::assertSame(['1 missing'], $this->cell(), 'The server lists no such file.');
+
+        $this->exec("INSERT INTO mediaserver_files (media_file_id, connection_id, service, remote_library_id, remote_id, remote_file_id, created_at, updated_at) VALUES (103, 2, 'plex', '7', '103', '9103', '" . self::NOW . "', '" . self::NOW . "')");
+        self::assertSame(['1 not known'], $this->cell());
+    }
+
+    /**
      * A server shows an episode's whole title, so a title that is only the start of Sonarr's, as
      * "A Quiet" of "A Quiet Harbor" or "Day 1" of "Day 10", names another episode and proves nothing,
      * and a placeholder such as "Episode 3" says only a number, which proves nothing either. Neither

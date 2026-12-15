@@ -367,6 +367,21 @@ final class HeldEpisodeRepositoryTest extends EpisodeOrderDatabaseTest
         self::assertNotNull($copy->whyNotKnown(['tmdb' => ['T2']], 'The Quicksand Girlfriend'), 'The match is of the other file.');
     }
 
+    /**
+     * A subtitle file beside a video is a file of the episode too and holds none, so the dialog of what a
+     * server shows wrong never says the server holds no episode of it (lab guest 1325, Frasier's 24 .srt).
+     */
+    public function testASubtitleFileHoldsNoEpisode(): void
+    {
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+            SELECT 903, media_item_id, '/tv/Some Show/S01E02.en.srt', 'S01E02.en.srt', 'srt', 1, 1, created_at FROM media_files WHERE id = 102");
+
+        $held = self::assertSucceeded($this->repository()->ofTitle(1));
+
+        self::assertArrayHasKey('/tv/Some Show/S01E02.mkv', $held);
+        self::assertArrayNotHasKey('/tv/Some Show/S01E02.en.srt', $held);
+    }
+
     private function knows(string $providerId, string $proofs, string $state = 'sure'): void
     {
         $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, proofs_json, joined, created_at, updated_at)

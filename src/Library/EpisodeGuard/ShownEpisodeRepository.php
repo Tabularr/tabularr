@@ -721,8 +721,11 @@ class ShownEpisodeRepository
      * title is Sonarr's, by {@see EpisodeTitleAgreement::shownAgrees()}, because Sonarr has the
      * file on that episode, as the dialog of the cell judges it, see `HeldEpisode::whyNotKnown()`.
      *
+     * A file of several episodes that the server shows as fewer, {@see severalAsFewer()}, is not known
+     * once, and `shared` counts its episodes the server shows nothing for, which are not missing.
+     *
      * @param list<int> $titleIds
-     * @return Result<array<int, list<array{connectionId: int, name: string, service: string, files: int, another: int, unmatched: int, specials: int, unknown: int}>>> By series, the servers by name.
+     * @return Result<array<int, list<array{connectionId: int, name: string, service: string, files: int, another: int, unmatched: int, specials: int, unknown: int, shared: int}>>> By series, the servers by name.
      */
     public function seriesOnServers(array $titleIds): Result
     {
@@ -762,6 +765,10 @@ class ShownEpisodeRepository
         if ($agreeing->isFailure()) {
             return $agreeing;
         }
+        $several = $this->severalAsFewer($titleIds, $agreeing->getValue());
+        if ($several->isFailure()) {
+            return $several;
+        }
         $servers = [];
         foreach ($rows->getValue() as $row) {
             $titleId = RowCast::int($row['media_title_id'] ?? null);
@@ -774,7 +781,8 @@ class ShownEpisodeRepository
                 'another'      => RowCast::int($row['another'] ?? null),
                 'unmatched'    => RowCast::int($row['unmatched'] ?? null),
                 'specials'     => RowCast::int($row['specials'] ?? null),
-                'unknown'      => max(0, RowCast::int($row['unknown'] ?? null) - ($agreeing->getValue()[$titleId][$connectionId] ?? 0)),
+                'unknown'      => max(0, RowCast::int($row['unknown'] ?? null) - count($agreeing->getValue()[$titleId][$connectionId] ?? [])) + ($several->getValue()[$titleId][$connectionId]['unknown'] ?? 0),
+                'shared'       => $several->getValue()[$titleId][$connectionId]['shared'] ?? 0,
             ];
         }
 
@@ -782,7 +790,7 @@ class ShownEpisodeRepository
     }
 
     /**
-     * How many of the files outside the specials that {@see seriesOnServers()} would count as not
+     * The entries of the files outside the specials that {@see seriesOnServers()} would count as not
      * known each server shows right by the rule for a file Sonarr manages: Sonarr lists the file, and
      * the server's episode title agrees with Sonarr's title of the episode Sonarr has the file on,
      * {@see SonarrFilePlacement}, on every row of the file the server holds,
@@ -792,7 +800,7 @@ class ShownEpisodeRepository
      * sync counts what that dialog lists.
      *
      * @param non-empty-list<int> $titleIds
-     * @return Result<array<int, array<int, int>>> By series, then by connection.
+     * @return Result<array<int, array<int, array<int, true>>>> By series, then by connection, then by entry.
      */
     private function agreeingWithSonarr(array $titleIds): Result
     {
@@ -832,13 +840,77 @@ class ShownEpisodeRepository
             $right = RowCast::int($row['placed'] ?? null) === 1 && $sonarr !== null && EpisodeTitleAgreement::shownAgrees(RowCast::string($row['title'] ?? null), [$sonarr]);
             $agrees[$key][$entryId] = ($agrees[$key][$entryId] ?? true) && $right;
         }
-        $counts = [];
+        $right = [];
         foreach ($agrees as $key => $entries) {
             [$titleId, $connectionId] = array_map(intval(...), explode(':', $key));
-            $counts[$titleId][$connectionId] = count(array_filter($entries));
+            $right[$titleId][$connectionId] = array_filter($entries);
         }
 
-        return Result::successWithArray($counts, 'Files shown under unlinked IDs read.', LogLevel::Debug);
+        return Result::successWithArray($right, 'Files shown under unlinked IDs read.', LogLevel::Debug);
+    }
+
+    /**
+     * The files of several episodes outside the specials that a server shows as fewer, as Jellyfin and
+     * Emby show a file of two episodes as one item, which a sync keeps on the first of them: `shared` how
+     * many of their episodes the server shows nothing for though it holds their file, and `unknown` how
+     * many of the episodes it does show {@see seriesOnServers()} would count as right. The one item
+     * cannot show every episode of the file right, so each such file is not known, as the dialog of the
+     * cell lists it once, see {@see HeldEpisode::SEVERAL}.
+     *
+     * @param non-empty-list<int> $titleIds
+     * @param array<int, array<int, array<int, true>>> $agreeing What {@see agreeingWithSonarr()} answered.
+     * @return Result<array<int, array<int, array{shared: int, unknown: int}>>> By series, then by connection.
+     */
+    private function severalAsFewer(array $titleIds, array $agreeing): Result
+    {
+        $allocator = new SqlPlaceholderAllocator();
+        $in = SqlBoundList::in('me.media_title_id', $titleIds, $allocator);
+        $known = $this->shownKnown($allocator);
+        $rows = $this->runner->fetchAll(
+            /* sql-identifier: judged() gives static SQL over a literal alias, shownKnown() is literal SQL over bound lists, and the series are bound lists */
+            /* bulk-read-allow: the episodes of the files of several episodes of a page of series */
+            'SELECT DISTINCT me.media_title_id, c.id AS connection_id, mei.media_item_id, me.id AS entry_id, s.id AS shown_id,
+                    s.shown_episode IS NULL AND ' . $known->sql . ' AS known
+               FROM media_entries me
+               JOIN media_volumes mv ON mv.id = me.media_volume_id AND mv.number <> 0
+              CROSS JOIN media_entry_items mei ON mei.media_entry_id = me.id
+              CROSS JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
+              CROSS JOIN mediaserver_files sf ON sf.media_file_id = mf.id
+               JOIN connections c ON c.id = sf.connection_id AND ' . self::judged() . '
+               LEFT JOIN mediaserver_entries s ON s.media_entry_id = me.id AND s.connection_id = c.id
+              WHERE ' . $in->sql . '
+                AND EXISTS (SELECT 1 FROM media_entry_items oi WHERE oi.media_item_id = mei.media_item_id AND oi.media_entry_id <> me.id)',
+            $in->bindings + $known->bindings,
+            'files of several episodes a media server shows as fewer',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $items = [];
+        foreach ($rows->getValue() as $row) {
+            $titleId = RowCast::int($row['media_title_id'] ?? null);
+            $connectionId = RowCast::int($row['connection_id'] ?? null);
+            $entryId = RowCast::int($row['entry_id'] ?? null);
+            $right = RowCast::int($row['known'] ?? null) === 1 || isset($agreeing[$titleId][$connectionId][$entryId]);
+            $items[$titleId][$connectionId][RowCast::int($row['media_item_id'] ?? null)][($row['shown_id'] ?? null) === null ? 'shared' : 'shown'][$entryId] = $right;
+        }
+        $counts = [];
+        foreach ($items as $titleId => $connections) {
+            foreach ($connections as $connectionId => $of) {
+                $shared = [];
+                $unknown = [];
+                foreach ($of as $entries) {
+                    if (($entries['shared'] ?? []) !== [] && ($entries['shown'] ?? []) !== []) {
+                        $shared += $entries['shared'];
+                        $unknown += array_filter($entries['shown']);
+                    }
+                }
+                $counts[$titleId][$connectionId] = ['shared' => count($shared), 'unknown' => count($unknown)];
+            }
+        }
+
+        return Result::successWithArray($counts, 'Files of several episodes read.', LogLevel::Debug);
     }
 
     /**

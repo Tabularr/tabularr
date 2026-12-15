@@ -24,6 +24,12 @@ final readonly class HeldEpisode
     public const string UNCOMPARED = 'uncompared';
 
     /**
+     * The file holds several episodes and the server shows it as fewer, as Jellyfin and Emby show a file
+     * of two episodes as one item, so nothing says whether it shows each of them right.
+     */
+    public const string SEVERAL = 'several';
+
+    /**
      * @param string $name The episode title a person knows it by: for a file Sonarr manages, the one
      *                     Sonarr gives the episode it has the file on, and for any other file the
      *                     episode its own file name gives, '' when nothing names it.

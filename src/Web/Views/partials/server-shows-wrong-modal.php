@@ -78,6 +78,7 @@ $renamed = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->s
 $toCheck = array_values(array_filter($rows, static fn(ServerShowsWrongRow $row): bool => $row->why === HeldEpisode::TO_CHECK && !$row->sonarrDiffers()));
 $byNumber = array_values(array_filter($rows, static fn(ServerShowsWrongRow $row): bool => $row->why === HeldEpisode::BY_NUMBER && !$row->sonarrDiffers()));
 $uncompared = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->why === HeldEpisode::UNCOMPARED);
+$severalEpisodes = array_any($rows, static fn(ServerShowsWrongRow $row): bool => $row->why === HeldEpisode::SEVERAL);
 $scan = ServerShowsWrongRow::scanText($rows, $server);
 [$orderService, $orderValue] = [...explode('|', $shownOrder, 2), ''];
 /**
@@ -185,6 +186,9 @@ $same = Badge::html('Same', BadgeTone::Muted, small: true, attributes: ['data-sa
                 <?php endif; ?>
                 <?php if ($noIds > 0): ?>
                     <?= Callout::html(ViewEscape::escape($typeLabel . ' shows no episode ID for ' . ($noIds === count($rows) ? 'these files' : 'some of these files') . ', so Tabularr cannot check which episode it shows for them.'), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-no-ids' => '']) ?>
+                <?php endif; ?>
+                <?php if ($severalEpisodes): ?>
+                    <?= Callout::html(ViewEscape::escape('Some of these files hold several episodes, and ' . $typeLabel . ' shows only one episode for each, so Tabularr cannot check them.'), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-several' => '']) ?>
                 <?php endif; ?>
                 <?php if ($uncompared): ?>
                     <?= Callout::html(ViewEscape::escape('Tabularr knows which episode some of these files hold, but ' . $typeLabel . ' shows them under episode IDs that no match of Tabularr names, so Tabularr cannot check them.'), CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['data-server-shows-uncompared' => '']) ?>
