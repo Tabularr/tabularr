@@ -468,6 +468,9 @@ class TaskPartialsController
      */
     private function waitsOf(array $activeJobs): QueuedRunWaits
     {
+        if (!array_any($activeJobs, static fn(TaskJob $job): bool => $job->status === JobLifecycle::Queued->value)) {
+            return QueuedRunWaits::none();
+        }
         $folders = $this->libraryRepository->listPathStrings()->log($this->resultHandler, __METHOD__);
 
         return QueuedRunWaits::of($activeJobs, $this->taskRegistry, WholeLibraryFolders::of($folders->isSuccess() ? $folders->getValue() : []));
