@@ -51,12 +51,12 @@ final class PathHolds
                 continue;
             }
             $this->changerOn['/' . $key] ??= $jobId;
-            foreach (self::foldersAbove($key) as $folder) {
-                // The folders above this one were entered with it.
-                if (isset($this->changerUnder['/' . $folder])) {
-                    break;
-                }
+            // The folders above one that is entered were entered with it, so the files of a folder
+            // cost one look each after the first.
+            $folder = self::folderOf($key);
+            while ($folder !== '' && !isset($this->changerUnder['/' . $folder])) {
                 $this->changerUnder['/' . $folder] = $jobId;
+                $folder = self::folderOf($folder);
             }
         }
     }
@@ -84,7 +84,7 @@ final class PathHolds
             if (!$changesFiles) {
                 continue;
             }
-            foreach (self::foldersAbove($key) as $folder) {
+            for ($folder = self::folderOf($key); $folder !== ''; $folder = self::folderOf($folder)) {
                 if (isset($this->changerOn['/' . $folder])) {
                     return $this->changerOn['/' . $folder];
                 }
@@ -109,19 +109,13 @@ final class PathHolds
     }
 
     /**
-     * Every folder above a normalized path, the nearest first. The last is the first name of the
-     * path, such as `/tv`, a drive, or a network share's server.
-     *
-     * @return \Generator<int, string>
+     * The folder a normalized path is in, or '' above the first name of the path, such as `/tv`, a
+     * drive, or a network share's server.
      */
-    public static function foldersAbove(string $path): \Generator
+    public static function folderOf(string $path): string
     {
-        while (($slash = strrpos($path, '/')) !== false && $slash > 0) {
-            $path = substr($path, 0, $slash);
-            if (trim($path, '/') === '') {
-                return;
-            }
-            yield $path;
-        }
+        $folder = substr($path, 0, (int) strrpos($path, '/'));
+
+        return $folder === '/' ? '' : $folder;
     }
 }

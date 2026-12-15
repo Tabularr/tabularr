@@ -325,7 +325,7 @@ different scan action behind a running one.
 
 | Queue reason | Holds when |
 |---|---|
-| `active_path_conflict` | A mutating task's target is held by another active mutating job |
+| `active_path_conflict` | A mutating task's target is held by another active mutating job, see [Which runs take turns on a path](#which-runs-take-turns-on-a-path) |
 | `task_conflict` | A task that conflicts with this one is running |
 | `active_count` | Another run of this task is active and `allowDuplicateWhileRunning` is off |
 | `parallel_limit` | The task's running count reached its `parallelLimit` |
@@ -347,6 +347,37 @@ is drawn, so the line follows the queue as runs end. The atomic queue claim in
 `QueuedJobGate` repeats the conflict check, so concurrent drains cannot start both jobs.
 Queued jobs do not block one another.
 
+#### Which runs take turns on a path
+
+A run whose task has `mutatesFiles` locks each of its target paths in `job_path_locks` in the
+transaction that starts it, and its locks go when it ends. Only such runs take turns with each
+other. A library scan, a scan the folder watcher queues, a read Tabularr starts by itself, and
+every task that only reads or makes new files takes no lock and waits for none.
+
+| The two runs that change files | Take turns |
+|---|---|
+| On one file, or on one folder | Yes |
+| One on a folder, the other on a file or a folder under it | Yes, unless one of them is a dry run, which changes nothing |
+| On two files of one folder, or on two folders neither of which holds the other | No |
+
+A lock on a folder holds what is under it because the run may rename, move, or delete what the
+other run was given, so a join of two parts beside a rename of their series' folder found neither
+part. A path is under a folder by whole names, so `/tv/Show 2` is not under `/tv/Show`, and case,
+Windows paths, network shares, and two spellings of one place follow the rules for one path.
+
+`PathHolds` answers which run holds another, from the target paths of the runs at work, for
+`QueuedJobGate` and for the line on a waiting run's card, which names that run. The claim,
+`claimQueuedJobWithPathLocks()`, asks the same of the lock rows and decides. Where names are
+compared exactly it seeks the lock table's own index, one statement for the locks on its paths, one
+for those on the folders above them, and one for those under them, however many paths there are.
+
+A run that waits for a path alone keeps its turn: no run queued after it starts on a path that
+overlaps its own, or a run on a whole library would wait for as long as imports keep arriving. A run
+that also waits for its task's own limit, for a conflicting task, or for a later start holds no
+turn yet. Each run waits only for runs at work and for runs queued before it, and no run waits for
+another while it holds a lock, except for a file claim, which gives up after
+`tasks.file_lock_timeout_seconds`, so no two runs wait for each other for good.
+
 Duplicate suppression lives here, where every caller passes. Two checks do it, and they are
 not interchangeable:
 
@@ -364,7 +395,7 @@ may leave that file out, and a job on a file does not answer a launch for the fo
 makes a launch wait, `hasActiveJobForPath()`, compares by one key for every spelling of a file on
 every host, because it only delays. The lock a job claims on each file holds the path the job was
 given, and a claim reads every lock that shares its key and asks `SameFileOnDisk` about another
-spelling, so two spellings of one file are one lock and two files are two. The claim on a file inside
+spelling, so two spellings of one file or folder are one lock and two files are two. The claim on a file inside
 a run, `tryClaimFileForProcessing()`, asks the same about the files other runs work on, because the
 library can hold one file under two spellings and a file outside it has only its path. It asks on
 every host, because one run can list a file by its path before a scan registers it and another by the
@@ -1886,7 +1917,7 @@ to a script too, except that a script cannot declare `stagesOutput`.
 4. Declare `writesFiles`. It is required and has no default: true when the task can create,
    change, move, or delete a file that is not inside one of the app's own directories, and
    false for a finder, an analyzer, or a task whose whole output is metadata. It is not
-   `mutatesFiles`, which is the per-file concurrency classification and is false for Copy
+   `mutatesFiles`, which says whether its runs take turns on a path and is false for Copy
    Files and [Extract Subtitles](../site/content/manual/subtitle-tasks/extract-subtitles.md), both of which write beside the user's media.
    `TaskWritesFilesInventoryTest` fails the build on a task that leaves it out, and
    [LIBRARY_ACCESS.md](LIBRARY_ACCESS.md) is what reads it.

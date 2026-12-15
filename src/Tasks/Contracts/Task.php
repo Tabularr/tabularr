@@ -53,7 +53,8 @@ class Task
         // mutatesFiles: the file-safety classification for per-file concurrency. True,
         // the fail-closed default, means the task edits or renames the original file in
         // place, and two such tasks must never process the same file at the same time,
-        // because they would clobber each other's output. False means the task is
+        // because they would clobber each other's output, nor one a folder while the other
+        // works on a file in it. False means the task is
         // file-safe: it only reads the file, or produces new and sidecar files without
         // touching the original, as extract-subtitles, the finders and the analyzers do.
         // Only a mutating task participates in per-file exclusivity, so a file-safe task

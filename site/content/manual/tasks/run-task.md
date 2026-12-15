@@ -180,7 +180,7 @@ The line above the footer says what will run: the task and its files, the option
 
 A run starts at once unless something else has to finish first. It waits in the queue while:
 
-- another run is changing the same files
+- another run is changing the same files, a folder they are in, or something inside a folder you chose. A dry run changes nothing, so it waits only for a run on the very same file or folder.
 - another run of the same task is going
 - {setting:tasks.max_parallel_workers} runs are already working. {task:344efb6d} is not counted, because it runs beside every other task.
 

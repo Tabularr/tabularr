@@ -415,8 +415,10 @@ becomes a logged failure, and the loop continues.
   `PendingSchemaMigration::isPending()` answers after a reopen, because the migration runner is
   rebuilding the tables they read. A pass that ran no duty is followed by a pause of a second.
 
-`BackgroundSupervisor` starts a runner when the lease heartbeat is stale, its holder died, or
-the server its holder belongs to has ended. A stale heartbeat whose holder still runs on this
+`BackgroundSupervisor` starts a runner when the lease heartbeat is stale, its holder died,
+the server its holder belongs to has ended, or the runner it started last ended while it started, as
+[PROCESS_LIFECYCLE.md "A runner that ends while it starts"](PROCESS_LIFECYCLE.md#a-runner-that-ends-while-it-starts)
+describes. A stale heartbeat whose holder still runs on this
 host, for a server that has not ended, is waited out for up to
 `BACKGROUND_UNRESPONSIVE_SECONDS`, 1,800, because a runner cannot renew its lease while
 Optimize Databases vacuums the database, which took six minutes on a library of about a

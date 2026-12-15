@@ -2267,11 +2267,10 @@ class TaskQueueRepository
         $pathsJson = Json::encodeValue($paths);
         $folders = [];
         foreach ($changesFiles ? $paths : [] as $path) {
-            foreach (PathHolds::foldersAbove($path) as $folder) {
-                if (isset($folders['/' . $folder])) {
-                    break;
-                }
+            $folder = PathHolds::folderOf($path);
+            while ($folder !== '' && !isset($folders['/' . $folder])) {
                 $folders['/' . $folder] = $folder;
+                $folder = PathHolds::folderOf($folder);
             }
         }
         $foldersJson = Json::encodeValue(array_values($folders));
@@ -2317,13 +2316,13 @@ class TaskQueueRepository
         // The folders above the wanted paths, each spelling once, so a lock on a folder is compared
         // with the few ways its own name is written rather than with every path under it.
         $above = [];
+        $entered = [];
         foreach ($changesFiles && $wanted !== [] ? $paths : [] as $path) {
-            foreach (PathHolds::foldersAbove($path) as $folder) {
-                $key = '/' . $this->sameFile->key($folder);
-                if (isset($above[$key]['/' . $folder])) {
-                    break;
-                }
-                $above[$key]['/' . $folder] = $folder;
+            $folder = PathHolds::folderOf($path);
+            while ($folder !== '' && !isset($entered['/' . $folder])) {
+                $entered['/' . $folder] = true;
+                $above['/' . $this->sameFile->key($folder)][] = $folder;
+                $folder = PathHolds::folderOf($folder);
             }
         }
 
@@ -2335,6 +2334,12 @@ class TaskQueueRepository
             }
 
             return false;
+        };
+        // Whether a folder is one of the wanted paths or is under one, worked out once per folder.
+        $isWithinWanted = [];
+        $within = function (string $folder) use (&$isWithinWanted, &$within, $isOneOf, $wanted): bool {
+            return $folder !== '' && ($isWithinWanted['/' . $folder] ??= $isOneOf($folder, $wanted['/' . $this->sameFile->key($folder)] ?? [])
+                || $within(PathHolds::folderOf($folder)));
         };
         $holders = [];
         foreach ($rows->getValue() as $row) {
@@ -2348,14 +2353,7 @@ class TaskQueueRepository
             if (!$changesFiles) {
                 continue;
             }
-            $meets = $isOneOf($held, $above[$key] ?? []);
-            foreach ($meets ? [] : PathHolds::foldersAbove($held) as $folder) {
-                if ($isOneOf($folder, $wanted['/' . $this->sameFile->key($folder)] ?? [])) {
-                    $meets = true;
-                    break;
-                }
-            }
-            if ($meets) {
+            if ($isOneOf($held, $above[$key] ?? []) || $within(PathHolds::folderOf($held))) {
                 $holders[] = ['path' => $held, 'job_id' => $jobId, 'same' => false];
             }
         }

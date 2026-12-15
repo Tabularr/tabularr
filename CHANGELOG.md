@@ -80,9 +80,11 @@ All notable changes to this project are documented here. The format follows
   to each title.** When a show or film is moved to another drive, which copies its files and then
   deletes the old ones, the next scan makes the title at the old folder and the title at the new
   folder one title, with your tags, matches, choices, and each file's history. Tabularr merges only
-  when every video and audio file has a copy at the new folder that arrived at most 7 days before
-  the old one was deleted, or when Sonarr, Radarr, or Lidarr lists it there, so deleting one of two
-  copies you keep on purpose merges nothing, and nothing merges while a drive or share is away.
+  when every video and audio file that left with the move has a copy at the new folder that arrived
+  at most 7 days before the old file was deleted, or when Sonarr, Radarr, or Lidarr lists the title
+  there, so deleting one of two copies you keep on purpose merges nothing, and nothing merges while
+  a drive or share is away. An episode you deleted more than 7 days before the move does not stop
+  the merge.
   Title History, beside History on a title folder's menu and on a file's View menu, lists each
   folder move, merge, and choice you made on the title, newest first, and Split Apart on a merge
   gives both titles back as they were.
@@ -359,6 +361,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A task on a file and a task on its folder no longer change files at the same time.** A
+  task started on one episode could run beside a task that was renaming the episode's whole series,
+  so the file could move while the first task was about to work on it. The two now take turns, and
+  the waiting run says on the Tasks page which run it waits for. A task on a folder also keeps its
+  turn when runs on files in that folder keep arriving after it. A dry run and every task that only
+  reads still run beside the others, and so does a library scan.
+- **Tasks — A background runner that stops while it starts is started again soon.** The runner starts
+  schedules, checks connections, and watches folders. When it stopped while it was starting, Tabularr
+  started no other for 30 minutes. It now starts another after a minute, and after a longer wait each
+  time when that one stops too, up to 30 minutes, and the Events page then says that the runner stops
+  each time it starts and why. A runner that is only slow to start, as with a large database on a
+  slow disk, is left to finish.
 - **UI — A page full of new posters no longer leaves empty frames.** Tabularr fetches one new
   poster at a time, and a page gave up on a poster after asking three times, so Recently Added
   could show a few posters and empty frames for the rest until you refreshed it. Every page now

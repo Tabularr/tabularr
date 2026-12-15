@@ -10,6 +10,7 @@ covers:
   - src/Core/Process/DetachedProcess.php
   - src/Core/Process/NonInheritingSpawn.php
   - src/Core/Process/ServerProcess.php
+  - src/Core/Background/RunnerLaunchRecord.php
   - src/Scheduling/IdleMemoryReleaser.php
   - src/Tasks/Execution/WorkerMemoryLimit.php
   - deploy/run-app.sh
@@ -189,6 +190,7 @@ signaled, because it may be another account's or another program's.
 | `jobs.worker_pid` and `jobs.worker_start_mark` | The stale-run sweep, the bulk status override, Cancel, `JobDeadlineDuty`, file claims, path locks, the task log panel | A gone worker's run ends at once. An unconfirmed one keeps its run while the run writes to its row, for `UNCONFIRMED_WORKER_QUIET_SECONDS`, an hour by default. TASK_ENGINE.md "A worker another process has the pid of" |
 | `job_path_locks.worker_pid` | Nothing decides on it | A lock is judged by its job's worker, through the join |
 | `process_leases.server_pid` and `server_start_mark` | The background runner and its supervisor | "A runner belongs to one server" below |
+| `runtime/runner-launch.json` | The background runner's supervisor | [A runner that ends while it starts](#a-runner-that-ends-while-it-starts) |
 | A session's `.hls.lock`, `pid:` and `start:` lines | Playback, the HLS duty, the session sweep, Stop | A lock whose ffmpeg is gone reads as no pid. A lock without a mark still names its pid, and is never signaled |
 | `runtime/supervisor.lock` | The Windows supervisor and its stop hook | Pid and start time, compared by `stop-service.ps1` |
 | `runtime.temp_files.pid`, scratch folder names | The temp sweeps | A live pid keeps a file. A reused pid keeps it longer, and deletes nothing |
@@ -350,6 +352,33 @@ the web server. The mediainfo processes a scan reads files with are children of 
   for `/api/health` once a minute while it serves, and a dead runner is back within about two
   minutes on every shape: a Linux service, macOS, a container, the Windows service, and the
   Desktop shape. A container's own health check asks every 30 seconds as well.
+
+### A runner that ends while it starts
+
+The supervisor claims the lease before it starts a runner, and the runner takes the lease over
+only after it has booted, so until then the lease names the server's own pid, which runs. So that
+a runner that ends before it takes the lease over is noticed, `RunnerLaunchRecord` keeps the last
+launch in `runtime/runner-launch.json`: the lease token, the pid and the start mark of the process
+that was started, when it started, and how many starts in a row failed before it. Only the process
+that won the claim writes the file, and a reader that finds another token in the lease ignores it.
+
+| The launched runner | What the next check does |
+|---|---|
+| Still runs and has not taken the lease over | Nothing for up to `BACKGROUND_UNRESPONSIVE_SECONDS`, 30 minutes, because it is only slow to start: a large database, a slow disk, or Optimize Databases holding the database. The log says once that it is still starting |
+| Ended before it took the lease over, or within `BACKGROUND_START_SECONDS`, 60 seconds, of its launch | Starts another 60 seconds after that launch. Each such start in a row doubles the wait, up to 30 minutes |
+| Could not be started at all | The same, and the failure to start it is the error in the log |
+| Ended after it had run for longer | Starts another at once |
+| Cannot be told apart, as when the file could not be written | Judges the lease by its holder and its heartbeat alone |
+
+The second start in a row that fails logs one warning, which is the one Events row about it. It
+quotes the line PHP wrote to `runtime/background/background-runner.log` during that start, such as
+a parse error or the memory limit, because a runner that ends before it has booted writes nothing
+to Tabularr's own log. A server that starts finds that the server the lease names has ended and
+starts its own runner at once, whatever the file says.
+
+On Windows the pid is the runner's own, except under `php -S`, where it is that of the `cmd.exe`
+that runs it and ends with it. A host whose probe needs a program, `tasklist`, asks it only about a
+launch that is a minute old.
 
 ### Liveness of the lease holder
 

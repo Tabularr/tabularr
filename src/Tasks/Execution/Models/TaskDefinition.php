@@ -376,9 +376,9 @@ class TaskDefinition
      * including against the same file. A Sonarr import fires Add Release Group Tags, which is
      * read-only, and Convert Embedded VTT to SRT, which mutates, for one episode. Those two are
      * meant to run at the same time, and only the mutating one waits for other mutating
-     * jobs on that file. Widening the lock to serialize every task throws away the intended
+     * jobs on that file or on a folder around it. Widening the lock to serialize every task throws away the intended
      * read-only parallelism and the throughput that comes with it. The correct scope is
-     * mutating against mutating alone. TaskHandler::launch(), QueuedJobGate::isEligible()
+     * mutating against mutating alone. TaskHandler::launch(), QueuedJobGate
      * and the job_path_locks claim all key exclusivity on this method returning true.
      */
     public function mutatesFiles(): bool
