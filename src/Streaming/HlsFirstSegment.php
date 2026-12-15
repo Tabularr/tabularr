@@ -22,6 +22,9 @@ final readonly class HlsFirstSegment
 
     private const int SYNC_BYTE = 0x47;
 
+    /** The type a program map table gives a stream of AAC, the one codec an HLS session writes sound in. */
+    private const int AAC_STREAM = 0x0f;
+
     /** How much of the segment is read, which is far past the first picture of any video. */
     private const int READ_BYTES = 188 * 8192;
 
@@ -32,13 +35,13 @@ final readonly class HlsFirstSegment
     {
         $path = $hlsDir . DIRECTORY_SEPARATOR . self::FILE;
         $next = $hlsDir . DIRECTORY_SEPARATOR . 'seg_00001.ts';
-        clearstatcache(true, $path);
-        if (!is_file($path)) {
-            return HlsFirstSegmentState::Waiting;
-        }
-        // Asked before the segment is read, so a picture written between the two is not missed.
+        // Asked before the segment is looked for, so one written between the two is not missed.
         clearstatcache(true, $next);
         $closed = is_file($next) || $this->supervisor->hasEnded($hlsDir . DIRECTORY_SEPARATOR . '.hls.lock');
+        clearstatcache(true, $path);
+        if (!is_file($path)) {
+            return $closed ? HlsFirstSegmentState::NoPicture : HlsFirstSegmentState::Waiting;
+        }
         if (self::isPlayable((string) @file_get_contents($path, length: self::READ_BYTES))) {
             return HlsFirstSegmentState::Ready;
         }
@@ -47,8 +50,9 @@ final readonly class HlsFirstSegment
     }
 
     /**
-     * Whether these bytes of a transport stream hold the start of a picture, or name a single
-     * stream, which is the sound of a file with no video.
+     * Whether these bytes of a transport stream hold the start of a picture, or name sound alone,
+     * as the stream of a file with no video does. The stream of a video with no sound names one
+     * track too, and that one waits for its picture.
      */
     public static function isPlayable(string $bytes): bool
     {
@@ -57,7 +61,7 @@ final readonly class HlsFirstSegment
                 return false;
             }
             $payload = self::unitStart(substr($bytes, $at, self::PACKET_BYTES));
-            if (self::startsPicture($payload) || self::streamsNamed($payload) === 1) {
+            if (self::startsPicture($payload) || self::namesSoundAlone($payload)) {
                 return true;
             }
         }
@@ -82,21 +86,24 @@ final readonly class HlsFirstSegment
         return str_starts_with($payload, "\x00\x00\x01") && strlen($payload) > 3 && (ord($payload[3]) & 0xf0) === 0xe0;
     }
 
-    /** How many streams a program map table names, or 0 for any other unit. */
-    private static function streamsNamed(string $payload): int
+    /** Whether a unit is a program map table that names streams of sound and no other. False for any other unit. */
+    private static function namesSoundAlone(string $payload): bool
     {
         // A pointer field stands before the table, and table ID 2 is the program map table.
         if (strlen($payload) < 13 || $payload[0] !== "\x00" || $payload[1] !== "\x02") {
-            return 0;
+            return false;
         }
         // The length covers what follows it, and the table ends with a checksum of 4 bytes.
         $end = min(strlen($payload), 4 + self::twelveBits($payload, 2)) - 4;
         $streams = 0;
         for ($at = 13 + self::twelveBits($payload, 11); $at + 5 <= $end; $at += 5 + self::twelveBits($payload, $at + 3)) {
+            if (ord($payload[$at]) !== self::AAC_STREAM) {
+                return false;
+            }
             $streams++;
         }
 
-        return $streams;
+        return $streams > 0;
     }
 
     private static function twelveBits(string $payload, int $at): int

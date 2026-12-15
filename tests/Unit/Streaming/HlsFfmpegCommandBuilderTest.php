@@ -86,13 +86,13 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
         $burst = ['-readrate_initial_burst', '40'];
 
         $copyTail = [
-            '-map', '0:v:0?', '-map', '0:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ac', '2', '-sn',
+            '-map', '0:v:0?', '-map', '0:a:0?', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ac', '2', '-sn',
             '-copyts', '-muxdelay', '0', '-muxpreload', '0', '-af', 'aresample=async=1',
             '-f', 'hls', '-hls_time', '4', '-hls_list_size', '0',
             '-hls_flags', 'independent_segments', '-hls_playlist_type', 'event',
         ];
         $burnTail = [
-            '-map', '[vsub]', '-map', '0:a:0', '-c:v', 'libx264', '-preset', 'veryfast',
+            '-map', '[vsub]', '-map', '0:a:0?', '-c:v', 'libx264', '-preset', 'veryfast',
             '-crf', '23', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-ac', '2',
             '-copyts', '-muxdelay', '0', '-muxpreload', '0', '-af', 'aresample=async=1',
             '-f', 'hls', '-hls_time', '4', '-hls_list_size', '0',
@@ -106,7 +106,7 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
             '-sc_threshold', '0', '-g', '100000',
         ];
         $burnLayoutTail = self::everyKeyframe([
-            '-map', '[vsub]', '-map', '0:a:0', '-c:v', 'libx264', '-preset', 'veryfast',
+            '-map', '[vsub]', '-map', '0:a:0?', '-c:v', 'libx264', '-preset', 'veryfast',
             '-crf', '23', '-pix_fmt', 'yuv420p', ...$gridKeyframes, '-c:a', 'aac', '-b:a', '192k', '-ac', '2',
             '-copyts', '-muxdelay', '0', '-muxpreload', '0', '-af', 'aresample=async=1',
             '-f', 'hls', '-hls_time', '4', '-hls_list_size', '0',
@@ -174,7 +174,7 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
             yield $label . ': layout conversion to H.264 forces grid keyframes' => [$supported,
                 ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 0, null, HlsVideoMode::H264, true],
                 [...$head, '-i', '/media/file.mkv',
-                    '-map', '0:v:0?', '-map', '0:a:0', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23',
+                    '-map', '0:v:0?', '-map', '0:a:0?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23',
                     '-pix_fmt', 'yuv420p', ...$gridKeyframes, '-c:a', 'aac', '-b:a', '192k', '-ac', '2', '-sn',
                     '-copyts', '-muxdelay', '0', '-muxpreload', '0', '-af', 'aresample=async=1',
                     '-f', 'hls', '-hls_time', '0.01', '-hls_list_size', '0',

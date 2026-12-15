@@ -171,9 +171,12 @@ it, which plays B-frames out of order.
 Before shaka gets the playlist, the player asks `/hls/{audioTrack}/probe`, which answers once the
 first segment holds a picture. `App\Streaming\HlsFirstSegment` reads the segment's transport
 packets for the start of a video packet. A segment that ffmpeg is past, or whose ffmpeg has ended,
-without one is a stream no player can open, so the probe answers 422 with
-`FileStreamController::NO_PICTURE`, and the player shows that sentence. A stream that names one
-track alone is the sound of a file with no video, and plays. A segment still empty after the
+without one is a stream no player can open, and so is a session whose ffmpeg ended before it wrote
+a segment. The probe then answers 422 with `FileStreamController::NO_PICTURE`, and the player shows
+that sentence. A stream that names sound alone is that of a file with no video, and plays. A video
+with no sound plays too, because the first audio track is optional in `HlsFfmpegCommandBuilder`. Its
+stream also names one track, so the check reads the kind of the track and waits for the picture.
+A segment still empty after the
 probe's 15 seconds while ffmpeg runs is left to the player, because a slow machine may take longer
 to encode it.
 

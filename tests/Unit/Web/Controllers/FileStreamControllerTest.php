@@ -411,6 +411,37 @@ final class FileStreamControllerTest extends TestCase
         self::assertSame(200, $probe('picture', 'picture')->getStatusCode());
     }
 
+    /** Closing the player stops its ffmpeg, so a session that ended that way is canceled and not a file that cannot play. */
+    public function testHlsProbeSaysASessionThePlayerClosedWasCanceled(): void
+    {
+        $this->mediaFileRepository->method('findFileById')->willReturn(FileLookup::found($this->mediaFile($this->insideFile)));
+        $cancel = new class implements \App\Core\Utils\MonotonicClock {
+            public string $file = '';
+
+            // The probe asks the time first when its wait begins, which is when the player closes here.
+            public function now(): float
+            {
+                touch($this->file);
+
+                return 0.0;
+            }
+        };
+        $controller = $this->controller(clock: $cancel);
+        $manager = (new \ReflectionProperty($controller, 'hlsSessionManager'))->getValue($controller);
+        self::assertInstanceOf(HlsSessionManager::class, $manager);
+        $directory = (new \ReflectionMethod($controller, 'resolveHlsDir'))->invoke($controller, 1, 0, 'closing', null, $manager->parseSubtitleBurnProfile(null));
+        self::assertIsString($directory);
+        mkdir($directory);
+        file_put_contents($directory . '/playlist.m3u8', "#EXTM3U\n");
+        file_put_contents($directory . '/.hls.lock', 'stopped:1790000000');
+        $cancel->file = $directory . '/' . HlsProcessSupervisor::CANCELLATION_FILE;
+
+        $response = $controller->hlsProbe($this->request('GET', ['mediaFileId' => '1', 'audioTrack' => '0'], ['sid' => 'closing']));
+
+        self::assertSame(409, $response->getStatusCode());
+        self::assertSame('hls_canceled', $this->errorEnvelope($response)['code']);
+    }
+
     // stream. Guard chain + a HEAD that returns before ffmpeg
 
     public function testStreamRejectsAnInvalidMediaFileId(): void

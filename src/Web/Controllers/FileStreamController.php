@@ -505,8 +505,8 @@ final class FileStreamController
      * /ui/staged/{id}/outputs/{index} and /ui/trash-copies/{id}
      *
      * Starts the session and answers once its first segment holds a picture. A segment that
-     * ffmpeg finished without one is a stream no player can open, so the answer is a sentence the
-     * player shows.
+     * ffmpeg finished without one, or never wrote, is a stream no player can open, so the answer is
+     * a sentence the player shows.
      */
     public function hlsProbe(Request $request, PlaybackSource $source = PlaybackSource::LibraryFile): Response
     {
@@ -581,6 +581,12 @@ final class FileStreamController
         }
 
         $elapsed = round(($this->monotonicClock->now() - $probeStart) * 1000);
+
+        // Closing the player ends its ffmpeg too, so the session is asked whether it was canceled
+        // before its stream is called one that cannot play.
+        if ($state === HlsFirstSegmentState::NoPicture && $this->processSupervisor->isSessionCanceled($hlsDir)) {
+            return ApiResponder::error('Playback was canceled.', 409, 'hls_canceled');
+        }
 
         if ($state === HlsFirstSegmentState::NoPicture) {
             $this->processSupervisor->stopProcessFromLock($lockPath);

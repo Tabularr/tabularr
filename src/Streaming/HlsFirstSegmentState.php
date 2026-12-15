@@ -13,6 +13,6 @@ enum HlsFirstSegmentState
     /** The segment holds a picture, or the file has no video to hold one of. */
     case Ready;
 
-    /** ffmpeg is past the segment or has ended, and the segment holds no picture. */
+    /** ffmpeg is past the segment or has ended, and the segment holds no picture or was never written. */
     case NoPicture;
 }
