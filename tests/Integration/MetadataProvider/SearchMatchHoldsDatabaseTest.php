@@ -6,7 +6,10 @@ namespace Tests\Integration\MetadataProvider;
 
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Utils\RowCast;
+use App\MetadataProvider\Repositories\MetadataProviderTitleChoiceRepository;
 use App\MetadataProvider\SearchMatchHolds;
+use App\MetadataProvider\Support\SearchMatchHold;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Web\SearchDatabaseTest;
 
@@ -14,7 +17,8 @@ use Tests\Support\Web\SearchDatabaseTest;
  * Pins which titles every file writer holds back, over the migrated schema: a title whose only
  * match is one TMDB or TheTVDB found by searching its name, until a person confirms it. A title an
  * app, a media server, an NFO file, a folder ID, or a confirmed or ID match identifies is written,
- * and so is a title nothing matched.
+ * and so is a title nothing matched. A person's Confirm of the same ID lifts the hold at the click,
+ * before the fetch it queues writes the provider row again.
  */
 final class SearchMatchHoldsDatabaseTest extends SearchDatabaseTest
 {
@@ -128,6 +132,100 @@ final class SearchMatchHoldsDatabaseTest extends SearchDatabaseTest
         self::assertSame([1 => ['TMDB']], $held->getValue());
         self::assertSame(['TMDB'], $this->holds()->heldByFile(1)->getValue());
         self::assertSame([], $this->holds()->heldByFile(999)->getValue());
+    }
+
+    public function testAConfirmOfTheSearchMatchsOwnIdLiftsTheHoldAtTheClick(): void
+    {
+        $this->title(1, 'Confirmed Before Its Fetch');
+        $this->provider(1, self::TMDB, 'search');
+
+        self::assertTrue($this->choices()->confirm(1, 'themoviedb', '1001')->isSuccess());
+
+        self::assertSame([], $this->heldBy(1));
+        self::assertSame([], $this->holds()->heldFiles([1])->getValue());
+    }
+
+    public function testAConfirmOfAnotherIdLiftsNothingUntilItsFetchWritesTheRow(): void
+    {
+        $this->title(1, 'Confirmed To Another Record');
+        $this->provider(1, self::TMDB, 'search');
+
+        self::assertTrue($this->choices()->confirm(1, 'themoviedb', '777')->isSuccess());
+
+        self::assertSame(['TMDB'], $this->heldBy(1));
+    }
+
+    /**
+     * The Confirm lifts its own provider's hold, and the provider whose search match nobody
+     * confirmed still holds the title, because the confirmed row is still the search's row until
+     * its fetch writes it as the person's match.
+     */
+    public function testAConfirmOfOneProviderLeavesTheOtherProvidersHold(): void
+    {
+        $this->title(1, 'Searched Twice');
+        $this->provider(1, self::TMDB, 'search');
+        $this->provider(1, self::TVDB, 'search');
+
+        self::assertTrue($this->choices()->confirm(1, 'themoviedb', '1001')->isSuccess());
+
+        self::assertSame(['TVDB'], $this->heldBy(1));
+    }
+
+    public function testClearDecisionAfterAConfirmHoldsTheTitleAgain(): void
+    {
+        $this->title(1, 'Cleared');
+        $this->provider(1, self::TMDB, 'search');
+        self::assertTrue($this->choices()->confirm(1, 'themoviedb', '1001')->isSuccess());
+
+        self::assertTrue($this->choices()->clearMatch(1, 'themoviedb')->isSuccess());
+
+        self::assertSame(['TMDB'], $this->heldBy(1));
+    }
+
+    public function testAConfirmOnAnotherTitleOrProviderLiftsNothing(): void
+    {
+        $this->title(1, 'Searched');
+        $this->provider(1, self::TMDB, 'search');
+        $this->title(2, 'Other');
+        self::assertTrue($this->choices()->confirm(2, 'themoviedb', '1001')->isSuccess());
+        self::assertTrue($this->choices()->confirm(1, 'thetvdb', '1001')->isSuccess());
+
+        self::assertSame(['TMDB'], $this->heldBy(1));
+    }
+
+    /** Write Artwork Files reads a provider's image from a confirmed search row as from a confirmed one. */
+    public function testARowOfAConfirmedSearchMatchFeedsFilesAndAnUnconfirmedOneDoesNot(): void
+    {
+        $this->title(1, 'Searched Twice');
+        $this->provider(1, self::TMDB, 'search');
+        $this->provider(1, self::TVDB, 'search');
+        self::assertSame([], $this->feedingFiles(1));
+
+        self::assertTrue($this->choices()->confirm(1, 'themoviedb', '1001')->isSuccess());
+
+        self::assertSame([self::TMDB], $this->feedingFiles(1));
+    }
+
+    /** @return list<int> */
+    private function feedingFiles(int $titleId): array
+    {
+        $rows = $this->db->query('SELECT p.connection_id FROM metadataprovider_titles p WHERE p.media_title_id = ' . $titleId
+            . ' AND ' . SearchMatchHold::rowFeedsFilesSql('p') . ' ORDER BY p.connection_id');
+        self::assertNotFalse($rows);
+        $out = [];
+        while (($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $out[] = RowCast::int($row['connection_id'] ?? null);
+        }
+
+        return $out;
+    }
+
+    private function choices(): MetadataProviderTitleChoiceRepository
+    {
+        $main = self::createStub(MainDatabase::class);
+        $main->method('getDb')->willReturn($this->db);
+
+        return new MetadataProviderTitleChoiceRepository($main, new SpyLogger(), new SqliteRunnerFactory());
     }
 
     /** @return list<string> */
