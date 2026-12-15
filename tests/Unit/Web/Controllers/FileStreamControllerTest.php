@@ -399,7 +399,7 @@ final class FileStreamControllerTest extends TestCase
             mkdir($directory);
             file_put_contents($directory . '/playlist.m3u8', "#EXTM3U\n");
             file_put_contents($directory . '/.hls.lock', 'stopped:1790000000');
-            copy($fixtures . $segment . '.ts', $directory . '/' . HlsFirstSegment::FILE);
+            copy($fixtures . $segment . '.mpegts', $directory . '/' . HlsFirstSegment::FILE);
 
             return $controller->hlsProbe($this->request('GET', ['mediaFileId' => '1', 'audioTrack' => '0'], ['sid' => $session]));
         };

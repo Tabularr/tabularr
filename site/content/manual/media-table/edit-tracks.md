@@ -25,7 +25,7 @@ Opened on several files, the dialog has a search box and *Supported Files Only* 
 
 ## Videos Edit Tracks cannot write
 
-Edit Tracks writes MKV, MP4, and M4V files. The dialog lists the tracks of other videos too, such as an AVI, a MOV, or a WebM, and you edit them like any other. Such a video can hold the edits only as an MKV, so while the list holds one, *Convert Unsupported Videos to MKV* stands above the tracks with the formats and how many videos there are of each. It also counts an MP4 whose edits leave it without a *Default* track of a kind, which an MP4 cannot hold.
+The task writes MKV, MP4, and M4V files. The dialog lists the tracks of other videos too, such as an AVI, a MOV, or a WebM, and you edit them like any other. Such a video can hold the edits only as an MKV, so while the list holds one, *Convert Unsupported Videos to MKV* stands above the tracks with the formats and how many videos there are of each. It also counts an MP4 whose edits leave it without a *Default* track of a kind, which an MP4 cannot hold.
 
 With the check on, *Apply Edits* converts each such video that you edited, with its edits, in one run. A video with no edit stays as it is. With the check off, *Apply Edits* asks first, and says what happens to the original:
 

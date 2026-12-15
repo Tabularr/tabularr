@@ -12,9 +12,9 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * The fixtures are the start of segments ffmpeg 7.1 wrote: `no-picture.ts` whole, from a copy of
- * an HEVC AVI that holds B-frames, `picture.ts` from the same video without B-frames, and
- * `sound-only.ts` from a file with no video.
+ * The fixtures are the start of segments ffmpeg 7.1 wrote: `no-picture` whole, from a copy of
+ * an HEVC AVI that holds B-frames, `picture` from the same video without B-frames, and
+ * `sound-only` from a file with no video.
  */
 final class HlsFirstSegmentTest extends TestCase
 {
@@ -63,7 +63,7 @@ final class HlsFirstSegmentTest extends TestCase
 
     private static function fixture(string $name): string
     {
-        $bytes = file_get_contents(dirname(__DIR__, 2) . '/Fixtures/Hls/' . $name . '.ts');
+        $bytes = file_get_contents(dirname(__DIR__, 2) . '/Fixtures/Hls/' . $name . '.mpegts');
         self::assertIsString($bytes);
 
         return $bytes;
