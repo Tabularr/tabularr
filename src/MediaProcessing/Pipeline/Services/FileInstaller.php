@@ -408,6 +408,9 @@ class FileInstaller
         $trashFile = $trashFileResult->getValue();
 
         if ($taskRunFile->holdsOutput()) {
+            // The original goes to the trash only when the output is accepted, which plans its own move.
+            $this->trashPathProvider->forgetMove($trashFile);
+
             return $this->hold($taskRunFile, $tempFile, $newVersionPath);
         }
 
@@ -418,6 +421,8 @@ class FileInstaller
         // so a run stopped after the install leaves them for the next run to move.
         $owed = $this->sidecarFiles->writeDown($originalPath, $newVersionPath, held: $consumedSidecars)->log($this->resultHandler, __METHOD__);
         if ($owed->isFailure()) {
+            $this->trashPathProvider->forgetMove($trashFile);
+
             return Result::fileSystemFailure($owed->getMessage());
         }
         try {
@@ -447,6 +452,10 @@ class FileInstaller
 
             if ($installResult->isFailure()) {
                 $this->sidecarFiles->settle($owed->getValue());
+                // The record of the original's move stays only while the original is in the trash.
+                if (!file_exists(WindowsLongPath::forPhp($trashFile))) {
+                    $this->trashPathProvider->forgetMove($trashFile);
+                }
 
                 return Result::fileSystemFailure($installResult->getMessage());
             }
