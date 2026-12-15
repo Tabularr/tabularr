@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support\Connections\FakeServer;
 
 use App\Connections\Registry\Connection;
+use App\ImageCache\ArtworkFetchDiagnostics;
 use App\ImageCache\CoverImage;
 use App\ImageCache\ImageValidator;
 use App\MediaServer\MediaServerCastPhotoSource;
@@ -20,7 +21,7 @@ final class FakeServerCastPhotoSource implements MediaServerCastPhotoSource
         return [FakeServerModule::TYPE];
     }
 
-    public function fetchPhoto(string $photoUrl, array $connections, ?ImageValidator $held = null): ?CoverImage
+    public function fetchPhoto(string $photoUrl, array $connections, ?ImageValidator $held = null, ?ArtworkFetchDiagnostics $diagnostics = null): ?CoverImage
     {
         $this->requests[] = [
             'url' => $photoUrl,

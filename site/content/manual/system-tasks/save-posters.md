@@ -39,6 +39,8 @@ Tabularr keeps up to 2 GB of posters and other artwork, about 27,000 posters. Th
 
 Once the space is full, only the 1,000 newest titles of your library still get their posters saved. For each of those posters, Tabularr drops as many older pictures as it needs room for. It drops the saved posters that nobody has opened yet first, the oldest title's first, and then the pictures that were looked at longest ago. It never drops the poster of one of the 1,000 newest titles for another one's. The poster of any other title loads when a page first shows it, and so does a picture that was dropped.
 
+Pages save pictures too, so the space can pass 2 GB. Tabularr then drops pictures in the same order until about 1.8 GB are left, and it keeps every poster of the 1,000 newest titles that nobody has opened yet.
+
 When a scan fetched only older titles and the space is full, the task does not start. It saves nothing while the disk that holds Tabularr's data is nearly full, and drops nothing then either.
 
 ### Undo

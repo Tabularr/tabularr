@@ -353,7 +353,7 @@ on a long-lived object would let one request decide for every later one.
 
 `ArtworkCacheStore` keeps each poster, backdrop, banner, still, and photo a source gave as one file,
 and remembers for six hours that no source has one. `CachedTitleArtwork` is the read every page and
-message goes through.
+message goes through for a title's images, and `PersonPhotoController` is the read of a cast photo.
 
 A file's first line holds its content type, its origin, and its validator. Its modification time is
 when its source last gave or confirmed it, and its access time is when it was last looked at, which a
@@ -394,7 +394,8 @@ photo, waits for the same lane, and a request that finds it taken is answered 50
 every other picture through `app/picture-retry`, which hides it until a try loads, so its frame never shows the
 browser's broken picture icon. Both ask again for as long as the server is busy, one picture at a time and later
 each time, and fall back at once on a 404. The server also answers 404 when a source that may hold the picture did
-not answer it, and remembers that for an hour, because asking it again at every look would hold the lane. A request
+not answer it, and remembers that for an hour, for a cast photo as for a title's image, because asking
+it again at every look would hold the lane. A request
 that got no answer from the server, as while Tabularr starts again, says nothing about the picture, so the page then
 asks for none until a wait is over, and goes on with all of them once the server answers. A chat message takes the held image and asks nothing. An image of another item,
 which a new match makes, is the one exception. It may be another work's, so its source is waited for,
@@ -421,8 +422,12 @@ otherwise never have a new title's poster saved. An image the task saved has the
 `ArtworkCacheStore::NEVER_OPENED` until a page reads it. Images are dropped in one order, for a new
 title's poster and by a trim alike: the posters that still have that time, from the oldest title to
 the newest, and then the images looked at longest ago. The poster of one of the newest titles is never
-dropped for another one's, and a trim drops it only after every other poster nobody opened. A nearly
-full disk ends all saving, and nothing is dropped for it.
+dropped for another one's, and a trim never drops it while nobody opened it, because its title is no
+longer owed a save, so the poster would load only when a page first shows it. Those posters take about
+75 MB, so a trim still ends at its size by dropping images looked at longest ago. Once a person opened
+such a poster, a trim treats it as any other image looked at. When the titles' ages cannot be read, a
+trim keeps no poster for its age and drops the unopened ones first, a lower title ID before a higher
+one. A nearly full disk ends all saving, and nothing is dropped for it.
 
 No run starts for titles without room, and they are no longer owed, because every later run would find the same
 full cache, and neither are the titles of a run a person stopped, nor those of a connection that did
@@ -481,8 +486,8 @@ only the whole cover. It takes about 15 ms, and 60 of TheTVDB's went from 239 KB
 only where the process has the memory for it, 5 bytes a pixel for a JPEG and 12 for any other format,
 because a PNG of 100 KB can hold 25 million pixels. One that does not fit is kept as it came.
 
-**The limit.** Past `MEDIA_ARTWORK_CACHE_MAX_BYTES`, 2 GiB, the images looked at longest ago go, down
-to nine tenths of it. It holds about 27,000 posters of 78 KB. One write in 200 checks, and so does File
+**The limit.** Past `MEDIA_ARTWORK_CACHE_MAX_BYTES`, 2 GiB, images are dropped in the order given above,
+down to nine tenths of it. It holds about 27,000 posters of 78 KB. One write in 200 checks, and so does File
 Cleanup every day. It has no setting, because a dropped image only costs one more request when a page
 shows it. Two trims can run at once, such as the sweep beside a write's, and list the same images.
 Each counts an image the other deleted as gone, so together they stop where one trim alone does.

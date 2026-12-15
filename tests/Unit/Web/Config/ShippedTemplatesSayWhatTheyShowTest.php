@@ -110,6 +110,8 @@ final class ShippedTemplatesSayWhatTheyShowTest extends TestCase
         'A title or a file can have any number of these names.' => ['genres', 'genre', 'collections', 'collection', 'labels', 'tags', 'title_tags', 'custom_formats'],
         'It names every value Tabularr does not send, which can be many.' => ['not_sent'],
         'It is a sentence or a paragraph.' => ['title.summary', 'title.tagline', 'general.title'],
+        'Each audio track adds its own, such as "Dolby Digital Plus with Dolby Atmos", which is whole at 260 pixels.' => ['audio.format_commercial_if_any'],
+        'A title can list dozens of languages, and the header alone takes 199 pixels.' => ['themoviedb_title.spoken_languages'],
         'A folder has a name as long as a file name, and a root folder can be a long path.' => ['file.folder_name', 'file.root_dir'],
     ];
 

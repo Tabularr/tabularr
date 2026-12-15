@@ -87,7 +87,7 @@
     {
       "key": "themoviedb_title.spoken_languages",
       "label": "TMDB Spoken Languages",
-      "width": "auto",
+      "width": "200px",
       "format": "auto",
       "pinned": false,
       "wrap": false,

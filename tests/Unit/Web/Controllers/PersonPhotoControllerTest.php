@@ -6,11 +6,14 @@ namespace Tests\Unit\Web\Controllers;
 
 use App\Config\Config;
 use App\Config\SettingsRegistry;
+use App\Connections\Jellyfin\Cover\JellyfinFamilyCastPhotoSource;
 use App\Connections\Plex\Cover\PlexCastPhotoSource;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Tmdb\TmdbArtwork;
 use App\Connections\Tmdb\TmdbModule;
+use App\Connections\Tvdb\TvdbArtwork;
+use App\Connections\Tvdb\TvdbModule;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Http\HttpClient;
@@ -42,6 +45,7 @@ final class PersonPhotoControllerTest extends TestCase
     private SqliteConnection $db;
     private HttpClient&MockObject $http;
     private Container $container;
+    private string $directory;
 
     protected function setUp(): void
     {
@@ -51,7 +55,7 @@ final class PersonPhotoControllerTest extends TestCase
         $this->db->exec('CREATE TABLE mediaserver_titles (media_title_id INTEGER, connection_id INTEGER, service TEXT)');
         $this->db->exec('CREATE TABLE connections (id INTEGER PRIMARY KEY, config_key TEXT, type TEXT, deleted_at TEXT, enabled INTEGER NOT NULL DEFAULT 1)');
         $config = self::createStub(Config::class);
-        $directory = $this->createTemporaryDirectory('person-photo');
+        $this->directory = $directory = $this->createTemporaryDirectory('person-photo');
         $config->method('getDataDir')->willReturn($directory);
         $mainDb = self::createStub(MainDatabase::class);
         $mainDb->method('getDb')->willReturn($this->db);
@@ -235,6 +239,108 @@ final class PersonPhotoControllerTest extends TestCase
             self::assertSame('public, max-age=' . SettingsRegistry::MEDIA_ARTWORK_MISS_BROWSER_SECONDS, $response->getHeaders()['Cache-Control']);
         }
         self::assertTrue($this->cache()->read('person:7')?->isMiss());
+    }
+
+    /**
+     * Each source of a cast photo with the address it stored, asked as the cast panel asks it.
+     *
+     * @return array<string, array{type: string, photo: string}>
+     */
+    private static function photoSources(): array
+    {
+        return [
+            'the Plex image host' => ['type' => 'plex', 'photo' => 'https://metadata-static.plex.tv/photo.jpg'],
+            'a Plex connection' => ['type' => 'plex', 'photo' => '/library/metadata/1/thumb/2'],
+            'Jellyfin' => ['type' => 'jellyfin', 'photo' => 'jellyfin://linked/Items/p1/Images/Primary?tag=abc'],
+            'Emby' => ['type' => 'emby', 'photo' => 'emby://linked/Items/7/Images/Primary?tag=abc'],
+            'TMDB' => ['type' => TmdbModule::TYPE, 'photo' => '/person.jpg'],
+            'TheTVDB' => ['type' => TvdbModule::TYPE, 'photo' => '/banners/person/1/primary.jpg'],
+        ];
+    }
+
+    /** @return iterable<string, array{string, int, string, string, bool}> */
+    public static function answersWithoutAPhoto(): iterable
+    {
+        foreach (array_keys(self::photoSources()) as $source) {
+            yield $source . ' does not answer' => [$source, 0, '', '', true];
+            yield $source . ' answers with an error' => [$source, 503, 'busy', 'text/html', true];
+            yield $source . ' refuses the key' => [$source, 401, '', '', true];
+            yield $source . ' sends a web page' => [$source, 200, '<html>', 'text/html', true];
+            yield $source . ' says it has no photo' => [$source, 404, 'missing', 'text/plain', false];
+        }
+    }
+
+    /**
+     * A source that did not answer may hold the photo, so it is asked again after an hour, as for a
+     * title's poster. One that answers that it has none is asked again after six hours.
+     */
+    #[DataProvider('answersWithoutAPhoto')]
+    public function testASourceThatDidNotAnswerIsAskedAgainAfterAnHour(string $source, int $status, string $body, string $contentType, bool $afterAnHour): void
+    {
+        ['type' => $type, 'photo' => $photo] = self::photoSources()[$source];
+        $isProvider = in_array($type, [TmdbModule::TYPE, TvdbModule::TYPE], true);
+        $this->seedPhoto($isProvider ? null : $photo);
+        $this->useSource($type, $isProvider ? $photo : null);
+        $this->http->expects(self::once())->method('get')->willReturn(self::upstream($status, $body, $contentType, $status === 200));
+        $request = $isProvider ? new Request('GET', '/people/7/photo', ['source' => 'provider'], [], [], ['id' => '7']) : $this->request();
+
+        self::assertSame(404, $this->controller()->proxy($request)->getStatusCode());
+        self::assertSame(404, $this->controller()->proxy($request)->getStatusCode(), 'The miss is kept, so the source is asked once.');
+
+        $this->assertAskedAgainAfter($afterAnHour, ($isProvider ? MetadataProviderImageKeys::PERSON_PREFIX : 'person:') . '7');
+    }
+
+    /** Where several connections are asked, one that did not answer is enough for the hour, although another says it has no photo. */
+    public function testOneConnectionThatDidNotAnswerIsEnoughForTheHour(): void
+    {
+        $this->seedPhoto('/library/metadata/1/thumb/2');
+        $this->useSource('plex', null, ['linked', 'second']);
+        $answers = array_map(static fn(int $status): array => self::upstream($status, '', '', false), [0, 404, 404, 0]);
+        $this->http->expects(self::exactly(4))->method('get')->willReturnOnConsecutiveCalls(...$answers);
+
+        foreach (['the first did not answer', 'the second did not answer'] as $case) {
+            self::assertSame(404, $this->controller()->proxy($this->request())->getStatusCode(), $case);
+            $this->assertAskedAgainAfter(true, 'person:7');
+            $this->cache()->deleteKeysUnder(['person_']);
+        }
+    }
+
+    /**
+     * Puts connections of one type in use that hold a title person 7 is credited on, or whose credit
+     * names the provider's photo.
+     *
+     * @param list<string> $keys
+     */
+    private function useSource(string $type, ?string $providerPhoto, array $keys = ['linked']): void
+    {
+        foreach ($keys as $index => $key) {
+            $id = $index + 1;
+            $this->db->exec("INSERT INTO connections (id, config_key, type) VALUES ({$id}, '{$key}', '{$type}')");
+            $this->db->exec("INSERT INTO mediaserver_titles VALUES (42, {$id}, '{$type}')");
+        }
+        $this->db->exec("INSERT INTO media_title_people (media_title_id, person_id, updated_at, provider_connection_id, provider_photo_path) VALUES (42, 7, '2026-12-15 00:00:00', " . ($providerPhoto === null ? 'NULL, NULL' : "1, '{$providerPhoto}'") . ')');
+        $registry = self::createStub(ConnectionRegistry::class);
+        $registry->method('getConnection')->willReturnCallback(static fn(?string $key): Connection => new Connection((string) $key, 'Source', $type, true, '127.0.0.1', 8096, false, '', 'aaaa.bbbb.cccc', ''));
+        $registry->method('buildConnectionBaseUrl')->willReturn('http://127.0.0.1:8096');
+        $this->container->set(ConnectionRegistry::class, $registry);
+        $logger = self::createStub(LoggerInterface::class);
+        $family = new JellyfinFamilyCastPhotoSource($registry, $this->http, $logger);
+        $this->container->set(MediaServerCastPhotoSources::class, new MediaServerCastPhotoSources(['plex' => new PlexCastPhotoSource($registry, $this->http, $logger), 'jellyfin' => $family, 'emby' => $family]));
+        $this->container->set(MetadataProviderArtworkRegistry::class, new MetadataProviderArtworkRegistry([TmdbModule::TYPE => new TmdbArtwork($this->http), TvdbModule::TYPE => new TvdbArtwork($this->http)]));
+    }
+
+    /** Asserts that the miss under the key ends an hour after it was recorded, or six hours after. */
+    private function assertAskedAgainAfter(bool $anHour, string $key): void
+    {
+        $misses = glob($this->directory . '/cache/artwork/*.miss') ?: [];
+        self::assertCount(1, $misses);
+        clearstatcache();
+        $ends = (int) filemtime($misses[0]) + SettingsRegistry::MEDIA_ARTWORK_MISS_CACHE_TTL_SECONDS - time();
+        self::assertEqualsWithDelta($anHour ? SettingsRegistry::MEDIA_ARTWORK_UNANSWERED_RETRY_SECONDS : SettingsRegistry::MEDIA_ARTWORK_MISS_CACHE_TTL_SECONDS, $ends, 5);
+        self::assertTrue($this->cache()->read($key)?->isMiss());
+        touch($misses[0], (int) filemtime($misses[0]) - $ends - 5);
+        clearstatcache();
+        self::assertNull($this->cache()->read($key), 'The source is asked again once the miss is over.');
     }
 
     public function testMissingPhotoAndUnknownPersonReturn404WithoutFetching(): void

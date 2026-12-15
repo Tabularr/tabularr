@@ -7,6 +7,7 @@ namespace App\Connections\Tvdb;
 use App\Connections\Registry\Connection;
 use App\Core\Http\HttpClient;
 use App\Core\Utils\Cast;
+use App\ImageCache\ArtworkFetchDiagnostics;
 use App\ImageCache\CoverImage;
 use App\Library\Models\ArtworkKind;
 use App\MetadataProvider\MetadataProviderArtwork;
@@ -61,9 +62,9 @@ final readonly class TvdbArtwork implements MetadataProviderArtwork
         return $this->fetch($path);
     }
 
-    public function fetchPersonPhoto(Connection $connection, string $path): ?CoverImage
+    public function fetchPersonPhoto(Connection $connection, string $path, ?ArtworkFetchDiagnostics $diagnostics = null): ?CoverImage
     {
-        return $this->fetch($path);
+        return $this->fetch($path, diagnostics: $diagnostics);
     }
 
     public function publicAddress(string $path): ?string
@@ -77,12 +78,12 @@ final readonly class TvdbArtwork implements MetadataProviderArtwork
      * A bounded raster image from the artwork host, or null for a refused path or a failed fetch. An
      * `$original`, which Write Artwork Files saves, takes the larger limit of a saved image.
      */
-    private function fetch(string $value, bool $original = false): ?CoverImage
+    private function fetch(string $value, bool $original = false, ?ArtworkFetchDiagnostics $diagnostics = null): ?CoverImage
     {
         $path = self::path($value);
         if ($path === '') {
             return null;
         }
-        return MetadataProviderImageFetch::fetch($this->httpClient, self::IMAGE_BASE_URL . $path, $original);
+        return MetadataProviderImageFetch::fetch($this->httpClient, self::IMAGE_BASE_URL . $path, $original, $diagnostics);
     }
 }

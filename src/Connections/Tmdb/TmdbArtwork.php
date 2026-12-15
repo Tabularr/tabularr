@@ -6,6 +6,7 @@ namespace App\Connections\Tmdb;
 
 use App\Connections\Registry\Connection;
 use App\Core\Http\HttpClient;
+use App\ImageCache\ArtworkFetchDiagnostics;
 use App\ImageCache\CoverImage;
 use App\Library\Models\ArtworkKind;
 use App\MetadataProvider\MetadataProviderArtwork;
@@ -53,9 +54,9 @@ final readonly class TmdbArtwork implements MetadataProviderArtwork
         return $this->fetch(self::BACKDROP_SIZE, $path);
     }
 
-    public function fetchPersonPhoto(Connection $connection, string $path): ?CoverImage
+    public function fetchPersonPhoto(Connection $connection, string $path, ?ArtworkFetchDiagnostics $diagnostics = null): ?CoverImage
     {
-        return $this->fetch(self::PROFILE_SIZE, $path);
+        return $this->fetch(self::PROFILE_SIZE, $path, $diagnostics);
     }
 
     /** The image at the size TMDB keeps it, which a player that fetches it scales itself. */
@@ -70,11 +71,11 @@ final readonly class TmdbArtwork implements MetadataProviderArtwork
      * A bounded raster image from the image host, or null for a refused path or a failed fetch. An
      * original takes the larger limit of an image Write Artwork Files saves.
      */
-    private function fetch(string $size, string $path): ?CoverImage
+    private function fetch(string $size, string $path, ?ArtworkFetchDiagnostics $diagnostics = null): ?CoverImage
     {
         if (TmdbTitleMapper::imagePath($path) === '') {
             return null;
         }
-        return MetadataProviderImageFetch::fetch($this->httpClient, self::IMAGE_BASE_URL . $size . $path, $size === self::ORIGINAL_SIZE);
+        return MetadataProviderImageFetch::fetch($this->httpClient, self::IMAGE_BASE_URL . $size . $path, $size === self::ORIGINAL_SIZE, $diagnostics);
     }
 }

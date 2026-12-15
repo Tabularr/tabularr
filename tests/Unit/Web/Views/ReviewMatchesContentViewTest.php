@@ -1382,9 +1382,28 @@ final class ReviewMatchesContentViewTest extends TestCase
         $rest = [new MatchEvidence(), [], [], 'review', true, []];
         $html = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS), [new ReviewMatchRow(7, ...$base, ...['', ...$rest]), new ReviewMatchRow(8, ...$base, ...['/poster/8', ...$rest])], 2);
 
+        self::assertEmptyFrameThenPoster($html);
+    }
+
+    /** Asserts that the first of two frames is the empty one around the title icon, and the second the plain one around a poster. */
+    private static function assertEmptyFrameThenPoster(string $html): void
+    {
         self::assertSame(2, preg_match_all('~<span class="(media-panel-poster[^"]*pm-poster)">\s*<(\w+)~', $html, $frames));
         self::assertSame(['media-panel-poster media-panel-poster--empty pm-poster', 'media-panel-poster pm-poster'], $frames[1]);
         self::assertSame(['i', 'img'], $frames[2]);
+    }
+
+    /** An Episode Matching card of a series with no poster draws the empty frame too, and nothing else of the card differs. */
+    public function testAnEpisodeMatchingCardWithNoPosterDrawsTheEmptyFrame(): void
+    {
+        $line = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], null, true);
+        $row = static fn(string $poster): EpisodeOrderReviewRow => new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', $poster, '', true, null, tmdbService: 'themoviedb', tmdbId: '7');
+        $render = static fn(string $poster): string => (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row($poster)]);
+        [$without, $with] = [$render(''), $render('/poster/5')];
+
+        self::assertEmptyFrameThenPoster($without . $with);
+        $rest = static fn(string $html): string => (string) preg_replace('~<span class="media-panel-poster.*?</span>~s', '', $html);
+        self::assertSame($rest($with), $rest($without));
     }
 
     /** Each title's box opens with a bar that says it needs a match, and a matched title's bar says what it holds. */
@@ -1484,6 +1503,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('<bdi>' . $long . ' (1995)</bdi>', $html);
         self::assertLessThan((int) strpos($html, 'Heat</bdi>'), (int) strpos($html, 'שעת נעילה'), 'The newest decision comes first, as the page lists them.');
         self::assertSame(2, substr_count($html, 'Decided <'));
+        self::assertEmptyFrameThenPoster($html);
     }
 
     /** With no decision, Set by You says in a sentence where a decision is made that it lists. */
@@ -1523,6 +1543,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('You set <span class="pm-chosen__order"><bdi>TMDB Seasons</bdi></span>', $html);
         self::assertStringContainsString('You set <span class="pm-chosen__order"><bdi>TMDB Aired</bdi></span>', $html);
         self::assertSame(2, substr_count($html, '<span>Set <'));
+        self::assertEmptyFrameThenPoster($html);
         self::assertLessThan((int) strpos($html, $long), (int) strpos($html, 'שעת נעילה'), 'The newest order set comes first, as the page lists them.');
         self::assertStringNotContainsString('Export Table as CSV', $html, 'The view has no CSV file, as Set in Plex has none.');
     }

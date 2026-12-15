@@ -10,6 +10,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\ImageCache\ArtworkAsk;
 use App\ImageCache\ArtworkCacheStore;
+use App\ImageCache\ArtworkFetchDiagnostics;
 use App\ImageCache\CoverImage;
 use App\ImageCache\ImageValidator;
 use App\ImageCache\PosterFetchLane;
@@ -46,7 +47,7 @@ final readonly class PersonPhotoController
         private LoggerInterface $logger,
     ) {}
 
-    /** Serves a photo or remembers a miss for the artwork cache's miss lifetime. */
+    /** Serves a photo, or remembers for a while that the person has none. */
     public function proxy(Request $request): Response
     {
         $personId = $request->getRouteId();
@@ -102,19 +103,22 @@ final readonly class PersonPhotoController
     }
 
     /**
-     * Asks the photo's source and stores the answer, a photo or a miss.
+     * Asks the photo's source and stores the answer, a photo or a miss. A source that did not answer
+     * may hold the photo, so the miss then ends after an hour, as it does for a title's poster. When
+     * every source answered that it has none, the miss is kept for its whole lifetime.
      *
      * @param array{config_key: string, photo_path: string}|null $photo
      */
     private function resolveAndStore(string $cacheKey, string $origin, int $personId, ?array $photo, ?string $url): ?CoverImage
     {
+        $diagnostics = new ArtworkFetchDiagnostics(quiet: true);
         $image = match (true) {
-            $photo !== null => $this->fetchProviderPhoto($photo),
-            $url !== null   => $this->fetchPhoto($personId, $url, null),
+            $photo !== null => $this->fetchProviderPhoto($photo, $diagnostics),
+            $url !== null   => $this->fetchPhoto($personId, $url, null, $diagnostics),
             default         => null,
         };
         if ($image === null) {
-            $this->artworkCacheStore->storeMiss($cacheKey, $origin);
+            $this->artworkCacheStore->storeMiss($cacheKey, $origin, $diagnostics->errors === [] ? null : SettingsRegistry::MEDIA_ARTWORK_UNANSWERED_RETRY_SECONDS);
             $this->logger->debug('No photo for person_id=' . $personId, LogCategory::forClass(self::class));
 
             return null;
@@ -129,7 +133,7 @@ final readonly class PersonPhotoController
      *
      * @param array{config_key: string, photo_path: string} $photo
      */
-    private function fetchProviderPhoto(array $photo): ?CoverImage
+    private function fetchProviderPhoto(array $photo, ArtworkFetchDiagnostics $diagnostics): ?CoverImage
     {
         $connection = $this->connections->getConnection($photo['config_key']);
         $artwork = $connection === null ? null : $this->providerArtwork->forType($connection->type);
@@ -137,11 +141,11 @@ final readonly class PersonPhotoController
             return null;
         }
 
-        return $artwork->fetchPersonPhoto($connection, $photo['photo_path']);
+        return $artwork->fetchPersonPhoto($connection, $photo['photo_path'], $diagnostics);
     }
 
     /** The first photo a source serves, asking each type in catalog order that has a connection in use. */
-    private function fetchPhoto(int $personId, string $url, ?ImageValidator $held): ?CoverImage
+    private function fetchPhoto(int $personId, string $url, ?ImageValidator $held, ?ArtworkFetchDiagnostics $diagnostics = null): ?CoverImage
     {
         $types = $this->sources->types();
         if ($types === []) {
@@ -163,7 +167,7 @@ final readonly class PersonPhotoController
             if ($connections === []) {
                 continue;
             }
-            $image = $source->fetchPhoto($url, $connections, $held);
+            $image = $source->fetchPhoto($url, $connections, $held, $diagnostics);
             if ($image !== null) {
                 return $image;
             }

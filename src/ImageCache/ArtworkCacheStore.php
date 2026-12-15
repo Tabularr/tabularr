@@ -463,9 +463,12 @@ final class ArtworkCacheStore
      * title that is no longer in the library counts as the oldest.
      *
      * @param array<string, array{looked: int, size: int}> $images
+     * @param int $newestKept how many of the newest titles keep the posters nobody opened, which are
+     *        then not in the order. None does when the titles' ages cannot be read, so a trim still
+     *        frees its room.
      * @return array<string, array{looked: int, size: int}>
      */
-    private function inDropOrder(array $images): array
+    private function inDropOrder(array $images, int $newestKept = 0): array
     {
         $unopened = array_filter($images, static fn(array $image): bool => $image['looked'] === self::NEVER_OPENED);
         $viewed = array_diff_key($images, $unopened);
@@ -481,7 +484,10 @@ final class ArtworkCacheStore
         $age = [];
         foreach (array_keys($unopened) as $path) {
             $title = self::posterTitleOf($path);
-            $age[$path] = $places === null ? -$title : $places[$title] ?? PHP_INT_MAX;
+            $place = $places === null ? -$title : $places[$title] ?? PHP_INT_MAX;
+            if ($places === null || $place >= $newestKept) {
+                $age[$path] = $place;
+            }
         }
         arsort($age);
         $ordered = [];
@@ -667,7 +673,8 @@ final class ArtworkCacheStore
 
     /**
      * Deletes images once the cache passes its limit, down to {@see TRIM_TO} of it, in the order
-     * {@see inDropOrder()} gives. Returns how many files were removed.
+     * {@see inDropOrder()} gives, which leaves out the posters of the newest titles that nobody opened.
+     * Returns how many files were removed.
      */
     public function enforceLimit(int $maxBytes = SettingsRegistry::MEDIA_ARTWORK_CACHE_MAX_BYTES): int
     {
@@ -681,7 +688,7 @@ final class ArtworkCacheStore
             return 0;
         }
 
-        $images = $this->inDropOrder($images);
+        $images = $this->inDropOrder($images, SettingsRegistry::SAVE_POSTERS_ALWAYS_TITLES);
         if ($this->trimListed !== null) {
             ($this->trimListed)();
         }

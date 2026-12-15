@@ -267,7 +267,7 @@ abstract class NfoWriterDatabaseTest extends LibraryMutationDatabaseTest
                 return null;
             }
 
-            public function fetchPersonPhoto(\App\Connections\Registry\Connection $connection, string $path): ?\App\ImageCache\CoverImage
+            public function fetchPersonPhoto(\App\Connections\Registry\Connection $connection, string $path, ?\App\ImageCache\ArtworkFetchDiagnostics $diagnostics = null): ?\App\ImageCache\CoverImage
             {
                 return null;
             }

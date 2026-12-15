@@ -227,8 +227,12 @@ Content-Type the server wrote, up to `SettingsRegistry::PERSON_PHOTO_MAX_BYTES`,
 provider photo is kept when its bytes are a JPEG, PNG, or WebP image. Each is served with the
 type its bytes have. The connection timeout is three seconds and the fetch timeout is eight
 seconds. `ArtworkCacheStore` uses `person:{id}` keys. A photo is asked about after 7 days, or
-when the person's stored address changed, and a miss is remembered for six hours, until the address
-changes. A provider's
+when the person's stored address changed. A miss is remembered until the address changes, for six hours
+when every source asked answered that it has no photo, and for one hour,
+`SettingsRegistry::MEDIA_ARTWORK_UNANSWERED_RETRY_SECONDS`, when one of them did not answer, because that
+one may hold the photo. `ArtworkFetchDiagnostics::record()` tells the two apart, as it does for a title's
+image from a media server: a 404 or a 406 says there is no photo, and a request that failed, any other
+error, a redirect, and an answer that is not labeled as an image count as no answer. A provider's
 photo keeps 179 days. The cast panel names each photo's version in its address, `v`, from
 `PersonPhotoRepository::photoVersion()` of the address the photo comes from, which also keys the
 photo route's cache. A photo whose address names a version carries a one day public cache header,
@@ -236,8 +240,8 @@ because a photo from another address gets another `v`. Any other photo is answer
 `no-cache`, so the browser asks at every look and gets a 304 while its copy is the photo, as
 `ArtworkBrowserCache` answers a title's artwork and a file's cover. Missing photos, unknown people, refused URLs, and failed fetches return 404 with
 a cache header of `SettingsRegistry::MEDIA_ARTWORK_MISS_BROWSER_SECONDS`, one minute. The server
-still remembers the miss for six hours, but a photo's address stays the same when the photo
-arrives, and a browser that kept the 404 for those six hours went on showing no photo.
+remembers the miss for longer, but a photo's address stays the same when the photo arrives, so a
+browser that kept the 404 for as long would go on showing no photo.
 
 ## Cast panel
 

@@ -37,7 +37,7 @@ $dates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dat
         ?>
         <article class="card card--sm pm-row pm-row--matched" data-match-target data-match-title="<?= (int) $choice->titleId ?>">
             <header class="pm-row-head"<?= RowMenu::row('review-title', $name) ?><?= RowMenu::paths([['path' => $choice->titlePath, 'folder' => true]]) ?>>
-                <span class="media-panel-poster pm-poster">
+                <span class="media-panel-poster<?= $line['poster'] === '' ? ' media-panel-poster--empty' : '' ?> pm-poster">
                     <?php if ($line['poster'] !== ''): ?>
                         <img src="<?= ViewEscape::escape($line['poster']) ?>" alt="" loading="lazy" width="60" height="90" data-action-error="detail-panel.poster-fallback">
                     <?php else: ?>

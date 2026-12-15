@@ -5598,8 +5598,9 @@ final class SettingsRegistry
     public const int MEDIA_ARTWORK_BROWSER_CACHE_SECONDS = 86_400;
 
     /**
-     * The most bytes the artwork cache holds, 2 GiB, about 27,000 posters of 78 KB. The images
-     * looked at longest ago go first, and each is fetched again when a page shows it.
+     * The most bytes the artwork cache holds, 2 GiB, about 27,000 posters of 78 KB. The posters
+     * nobody opened go first, except those of the newest titles, and then the images looked at
+     * longest ago, and each is fetched again when a page shows it.
      */
     public const int MEDIA_ARTWORK_CACHE_MAX_BYTES = 2_147_483_648;
 
@@ -5618,8 +5619,9 @@ final class SettingsRegistry
 
     /**
      * How many of the newest titles of the library always get their posters saved, also when the
-     * artwork cache is full, when older images are dropped for them. They are the titles a person is
-     * most likely to open next, and their posters take about 75 MB of the cache's 2 GiB.
+     * artwork cache is full, when older images are dropped for them. A trim of the cache keeps those
+     * posters too while nobody opened them. They are the titles a person is most likely to open
+     * next, and their posters take about 75 MB of the cache's 2 GiB.
      */
     public const int SAVE_POSTERS_ALWAYS_TITLES = 1000;
 

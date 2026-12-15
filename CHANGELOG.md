@@ -56,8 +56,9 @@ All notable changes to this project are documented here. The format follows
   that Tabularr started by itself in its first five minutes, it waits until those are over. It saves
   posters while there is free room in the 2 GB Tabularr keeps for artwork. When that room is full, the
   1,000 newest titles still get their posters saved, and older pictures are dropped for them: first
-  the saved posters nobody has opened, then the pictures looked at longest ago. Any other poster
-  loads when a page first shows it.
+  the saved posters nobody has opened, then the pictures looked at longest ago. The saved posters of
+  the 1,000 newest titles are never dropped before you have opened them. Any other poster loads when
+  a page first shows it.
 - **UI — New Subtitles can list the newest first.** A Sort menu beside the status menu orders the
   titles by Title, as before, or by Newest First, which lists the title with the newest subtitle
   first. The subtitles of one title stay together in either order. The browser remembers the choice,
@@ -194,8 +195,9 @@ All notable changes to this project are documented here. The format follows
   come with Tabularr had a fixed width, which cut the languages, formats, and bitrates of a file with
   several audio or subtitle tracks. They are Auto now, so they widen to show them, up to the column's
   maximum. Only a column that would become very wide, such as the track titles, the cast, and the
-  summary, keeps a fixed width. Three more headers are short: FPS Mode, Track #, and Max Ch. Series
-  Completion says Seasons in every library, where it said Seasons / Discs, cut off, in a library with
+  summary, keeps a fixed width. Commercial Name in Audio Review is a little wider than it was, so it
+  shows "Dolby Digital Plus with Dolby Atmos" whole. Three more headers are short: FPS Mode, Track #,
+  and Max Ch. Series Completion says Seasons in every library, where it said Seasons / Discs, cut off, in a library with
   music. While Auto-expand Columns is off, a column of short values, such as a year or a count, opens
   narrow. A preset saved from one of them and never changed takes the new widths and headers, and one
   you changed or renamed stays as it is.
@@ -373,8 +375,13 @@ All notable changes to this project are documented here. The format follows
 - **UI — Setup's Summary opens Connections for a media server with no API key.** While the Media
   Server Matching line says that a connection has no API key, its button opens the Connections page of
   Settings, where the key goes, rather than the Metadata page.
-- **UI — A title with no poster shows its icon in the middle of the frame in Title Matching.** The
-  icon sat in the top left corner of a dark frame.
+- **UI — A title with no poster shows its icon in the middle of the frame on the Metadata Matches
+  page.** The icon sat in the top left corner of a dark frame in Title Matching, Episode Matching, and
+  Compare Providers.
+- **UI — A person's photo shows sooner after its source was unavailable.** When Plex, Jellyfin, Emby,
+  TMDB, or TVDB did not answer for a photo in the Cast tab, Tabularr showed the person's initials for
+  six hours before it asked again. It now asks again after an hour, as it does for a poster. A source
+  that answers that it has no photo is asked again after six hours, as before.
 - **Library — The picture behind the library's name no longer disappears after it loaded.** When a
   background did not load and the media panel was drawn again in the first seconds, the band could
   drop the next title's picture as well, down to the placeholder or to no picture at all. It now
