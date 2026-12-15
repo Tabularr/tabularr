@@ -1,0 +1,2949 @@
+{
+  "column/audio-tracks": {
+    "name": "Audio Tracks",
+    "description": "Shows each file's audio tracks with their titles, formats, channels, languages, and Default and Forced flags, for a screen too narrow for Media Tracks.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.audio_count",
+        "label": "Audio Tracks",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.track_id",
+        "label": "ID",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.title",
+        "label": "Title",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.format",
+        "label": "Format",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.channels",
+        "label": "Channels",
+        "width": "90px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.language_normalized",
+        "label": "Language",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.default",
+        "label": "Default",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.forced",
+        "label": "Forced",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/emby-details": {
+    "name": "Emby Details",
+    "description": "Shows the Emby library, title, ratings, genres, collections, and editions of each file.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_title.library_title",
+        "label": "Library",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_title.title",
+        "label": "Emby Title",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_title.year",
+        "label": "Year",
+        "width": "80px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_title.content_rating",
+        "label": "Content Rating",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_title.studio",
+        "label": "Studio",
+        "width": "150px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_title.genres",
+        "label": "Genres",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_title.collections",
+        "label": "Collections",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_title.rating_audience",
+        "label": "Audience Rating",
+        "width": "150px",
+        "format": "decimal_1",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_entry.title",
+        "label": "Episode",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_file.edition_title",
+        "label": "Edition",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/episode-anomalies": {
+    "name": "Episode Anomalies",
+    "description": "Shows episode sizes, durations, and bitrates beside the averages of their season.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "volume.number",
+        "label": "Season",
+        "width": "80px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "entry.number",
+        "label": "Episode",
+        "width": "80px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "entry.absolute_number",
+        "label": "Absolute",
+        "width": "90px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "entry.name",
+        "label": "Episode Name",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.file_size",
+        "label": "Size",
+        "width": "110px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_volume.avg_file_size",
+        "label": "Season Average Size",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_volume.file_size_deviation_pct",
+        "label": "Size vs Season",
+        "width": "120px",
+        "format": "decimal_1",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.duration",
+        "label": "Duration",
+        "width": "100px",
+        "format": "hms",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_volume.avg_duration",
+        "label": "Season Average Duration",
+        "width": "190px",
+        "format": "hms",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.overall_bit_rate",
+        "label": "Bitrate",
+        "width": "110px",
+        "format": "mbps",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_volume.avg_bit_rate",
+        "label": "Season Average Bitrate",
+        "width": "180px",
+        "format": "mbps",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_entry.file_count",
+        "label": "Files on Episode",
+        "width": "130px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/file-basics": {
+    "name": "File Basics",
+    "description": "Shows each file's episode, release group, quality, size, type, date, and folder, which say at a glance whether a new download is the right one.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "entry.volume_plus_entry",
+        "label": "Season and Episode",
+        "width": "auto",
+        "format": "x_plain",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "release.release_group",
+        "label": "Group",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "release.quality_name",
+        "label": "Quality",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.file_size",
+        "label": "Size",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.file_type",
+        "label": "Type",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.file_mtime",
+        "label": "Modified",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.folder_name",
+        "label": "Parent",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/folder-review": {
+    "name": "Folder Review",
+    "description": "Shows file paths, extensions, and folder details for reviewing library organization.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.file_extension",
+        "label": "Extension",
+        "width": "100px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.file_path",
+        "label": "Path",
+        "width": "auto",
+        "format": "path_lg",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.folder_name",
+        "label": "Folder",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.root_dir",
+        "label": "Root",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_file.parse_state",
+        "label": "Parse State",
+        "width": "120px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_file.directory_file_count",
+        "label": "Files in Folder",
+        "width": "130px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_file.directory_extension_count",
+        "label": "Extensions in Folder",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_title.distinct_extension_count",
+        "label": "Extensions in Title",
+        "width": "150px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_title.distinct_directory_count",
+        "label": "Folders in Title",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.file_size",
+        "label": "Size",
+        "width": "110px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.file_mtime",
+        "label": "Modified",
+        "width": "140px",
+        "format": "relative",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/jellyfin-details": {
+    "name": "Jellyfin Details",
+    "description": "Shows the Jellyfin library, title, ratings, genres, collections, editions, file availability, and preview thumbnails of each file.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_title.library_title",
+        "label": "Library",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_title.title",
+        "label": "Jellyfin Title",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_title.year",
+        "label": "Year",
+        "width": "80px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_title.content_rating",
+        "label": "Content Rating",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_title.studio",
+        "label": "Studio",
+        "width": "150px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_title.genres",
+        "label": "Genres",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_title.collections",
+        "label": "Collections",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_title.rating_audience",
+        "label": "Audience Rating",
+        "width": "150px",
+        "format": "decimal_1",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_entry.title",
+        "label": "Episode",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_file.edition_title",
+        "label": "Edition",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_file.file_exists",
+        "label": "File Exists",
+        "width": "110px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_file.has_preview_thumbnails",
+        "label": "Thumbnails",
+        "width": "110px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/languages-overview": {
+    "name": "Languages Overview",
+    "description": "Shows original languages beside the audio and subtitle languages of each file and their counts.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.original_language",
+        "label": "Original Language",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.language_normalized",
+        "label": "Audio",
+        "width": "120px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.language_normalized",
+        "label": "Subtitles",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_audio.language_count",
+        "label": "Audio Languages",
+        "width": "140px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_text.language_count",
+        "label": "Subtitle Languages",
+        "width": "150px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_audio.undefined_language_count",
+        "label": "Undefined Audio",
+        "width": "140px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_file.languages",
+        "label": "Media Manager Languages",
+        "width": "200px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "themoviedb_title.spoken_languages",
+        "label": "TMDB Spoken Languages",
+        "width": "200px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/library-links": {
+    "name": "Library Links",
+    "description": "Shows each title's media manager status, monitoring, and quality profile beside its library, title, and file health on Plex, Jellyfin, and Emby.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.kind",
+        "label": "Kind",
+        "width": "90px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.release_year",
+        "label": "Year",
+        "width": "80px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_title.status",
+        "label": "Media Manager Status",
+        "width": "170px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_title.monitored",
+        "label": "Title Monitored",
+        "width": "130px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_title.quality_profile",
+        "label": "Quality Profile",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_entry.monitored",
+        "label": "Episode Monitored",
+        "width": "150px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_file.quality_cutoff_not_met",
+        "label": "Below Cutoff",
+        "width": "110px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.library_title",
+        "label": "Plex Library",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.title",
+        "label": "Plex Title",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_file.file_exists",
+        "label": "Plex File Exists",
+        "width": "130px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_file.file_accessible",
+        "label": "Plex Accessible",
+        "width": "130px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_file.has_preview_thumbnails",
+        "label": "Plex Thumbnails",
+        "width": "130px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_title.library_title",
+        "label": "Jellyfin Library",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_title.title",
+        "label": "Jellyfin Title",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_file.file_exists",
+        "label": "Jellyfin File Exists",
+        "width": "140px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_file.has_preview_thumbnails",
+        "label": "Jellyfin Thumbnails",
+        "width": "150px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_title.library_title",
+        "label": "Emby Library",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_title.title",
+        "label": "Emby Title",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.format",
+        "label": "Container",
+        "width": "120px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/media-tracks": {
+    "name": "Media Tracks",
+    "description": "Shows each file's episode, release group, quality, size, and folder beside its video, audio, and subtitle tracks, one column for each fact a track check looks at.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "entry.volume_plus_entry",
+        "label": "Season and Episode",
+        "width": "auto",
+        "format": "x_plain",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "release.release_group",
+        "label": "Group",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "release.quality_name",
+        "label": "Quality",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.file_size",
+        "label": "Size",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.file_type",
+        "label": "Type",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.file_mtime",
+        "label": "Modified",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.folder_name",
+        "label": "Parent",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "video.track_id",
+        "shows_for": "video",
+        "label": "ID",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "video.format",
+        "shows_for": "video",
+        "label": "Video Format",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.format",
+        "label": "Container",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "video.resolution",
+        "shows_for": "video",
+        "label": "Resolution",
+        "width": "auto",
+        "format": "dimensions",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.overall_bit_rate",
+        "label": "Bitrate",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.duration",
+        "label": "Duration",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.audio_count",
+        "label": "Audio Tracks",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.track_id",
+        "label": "ID",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.title",
+        "label": "Title",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.format",
+        "label": "Format",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.channels",
+        "label": "Channels",
+        "width": "90px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.language_normalized",
+        "label": "Language",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.default",
+        "label": "Default",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.forced",
+        "label": "Forced",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.text_count",
+        "label": "Subtitle Tracks",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.track_id",
+        "label": "ID",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.title",
+        "label": "Title",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.format",
+        "label": "Format",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.language_normalized",
+        "label": "Language",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.default",
+        "label": "Default",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.forced",
+        "label": "Forced",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/metadata-compare": {
+    "name": "Metadata Compare",
+    "description": "Shows the title, year, and original language that the media manager, TMDB, and TVDB each hold, and the title and year that Plex, Jellyfin, and Emby each hold, side by side.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.title",
+        "label": "Title",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.release_year",
+        "label": "Year",
+        "width": "80px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_title.title",
+        "label": "Media Manager Title",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_title.year",
+        "label": "Media Manager Year",
+        "width": "160px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "themoviedb_title.title",
+        "label": "TMDB Title",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "themoviedb_title.year",
+        "label": "TMDB Year",
+        "width": "100px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "thetvdb_title.title",
+        "label": "TVDB Title",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "thetvdb_title.year",
+        "label": "TVDB Year",
+        "width": "100px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.title",
+        "label": "Plex Title",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.year",
+        "label": "Plex Year",
+        "width": "100px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_title.title",
+        "label": "Jellyfin Title",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_title.year",
+        "label": "Jellyfin Year",
+        "width": "110px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_title.title",
+        "label": "Emby Title",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_title.year",
+        "label": "Emby Year",
+        "width": "100px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_title.original_language",
+        "label": "Media Manager Language",
+        "width": "190px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "themoviedb_title.original_language",
+        "label": "TMDB Language",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "thetvdb_title.original_language",
+        "label": "TVDB Language",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/people-and-ratings": {
+    "name": "People and Ratings",
+    "description": "Shows genres, people, studios, and ratings alongside title information.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.kind",
+        "label": "Kind",
+        "width": "90px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.release_year",
+        "label": "Year",
+        "width": "80px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.certification",
+        "label": "Certification",
+        "width": "120px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.genres",
+        "label": "Genres",
+        "width": "200px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.studio",
+        "label": "Studio",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.rating_imdb",
+        "label": "IMDb Rating",
+        "width": "130px",
+        "format": "decimal_1",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.rating_tmdb",
+        "label": "TMDB Rating",
+        "width": "130px",
+        "format": "decimal_1",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.rating_rt_critic",
+        "label": "Rotten Tomatoes Critics Rating",
+        "width": "240px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.rating_rt_audience",
+        "label": "Rotten Tomatoes Audience Rating",
+        "width": "260px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.rating_metacritic",
+        "label": "Metacritic Rating",
+        "width": "150px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "people.director",
+        "label": "Director",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "people.actor",
+        "label": "Cast",
+        "width": "240px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "people.writer",
+        "label": "Writer",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_title.genre_count",
+        "label": "Genre Count",
+        "width": "110px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/plex-details": {
+    "name": "Plex Details",
+    "description": "Shows the Plex library, title, rating, genres, labels, collections, edition, file availability, markers, and preview thumbnails of each file. File availability fills in once the Get Latest from All Plex Libraries task runs with its Check Files on Disk option on, and markers once it runs with Fetch Episode Details on.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.library_title",
+        "label": "Library",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.title",
+        "label": "Plex Title",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.year",
+        "label": "Year",
+        "width": "80px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.content_rating",
+        "label": "Content Rating",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.studio",
+        "label": "Studio",
+        "width": "150px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.genres",
+        "label": "Genres",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.labels",
+        "label": "Labels",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.collections",
+        "label": "Collections",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.rating_audience",
+        "label": "Audience Rating",
+        "width": "150px",
+        "format": "decimal_1",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_entry.title",
+        "label": "Episode",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_entry.has_intro_marker",
+        "label": "Intro",
+        "width": "80px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_entry.has_credits_marker",
+        "label": "Credits",
+        "width": "90px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_file.edition_title",
+        "label": "Edition",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_file.file_exists",
+        "label": "File Exists",
+        "width": "110px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_file.has_preview_thumbnails",
+        "label": "Thumbnails",
+        "width": "110px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/quality-review": {
+    "name": "Quality Review",
+    "description": "Shows resolution, codecs, bit depth, HDR, bitrates, file sizes, and durations.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.kind",
+        "label": "Kind",
+        "width": "90px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.release_year",
+        "label": "Year",
+        "width": "80px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "video.resolution",
+        "shows_for": "video",
+        "label": "Resolution",
+        "width": "110px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "video.height",
+        "shows_for": "video",
+        "label": "Height",
+        "width": "80px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "video.format",
+        "shows_for": "video",
+        "label": "Video Codec",
+        "width": "110px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "video.hdr_format",
+        "shows_for": "video",
+        "label": "HDR",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "video.bit_depth",
+        "shows_for": "video",
+        "label": "Bit Depth",
+        "width": "90px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "video.bit_rate",
+        "shows_for": "video",
+        "label": "Video Bitrate",
+        "width": "120px",
+        "format": "mbps",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.format",
+        "label": "Audio Codec",
+        "width": "110px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.channels",
+        "label": "Channels",
+        "width": "90px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.language_normalized",
+        "label": "Audio Language",
+        "width": "130px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.overall_bit_rate",
+        "label": "Overall Bitrate",
+        "width": "130px",
+        "format": "mbps",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.file_size",
+        "label": "Size",
+        "width": "110px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.duration",
+        "label": "Duration",
+        "width": "100px",
+        "format": "hms",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/release-dates-compare": {
+    "name": "Release Dates Compare",
+    "description": "Shows the release and air dates of each title and episode as the library, the media manager, TMDB, TVDB, Plex, Jellyfin, and Emby hold them.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.release_date",
+        "label": "Release Date",
+        "width": "120px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_title.release_date",
+        "label": "Media Manager Release",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_title.home_release_date",
+        "label": "Home Release",
+        "width": "130px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "themoviedb_title.release_date",
+        "label": "TMDB Release",
+        "width": "120px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "thetvdb_title.release_date",
+        "label": "TVDB Release",
+        "width": "120px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_title.originally_available_at",
+        "label": "Plex Release",
+        "width": "120px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_title.originally_available_at",
+        "label": "Jellyfin Release",
+        "width": "130px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_title.originally_available_at",
+        "label": "Emby Release",
+        "width": "120px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "entry.release_date",
+        "label": "Episode Air Date",
+        "width": "130px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_entry.release_date",
+        "label": "Media Manager Air Date",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "themoviedb_entry.air_date",
+        "label": "TMDB Air Date",
+        "width": "120px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "thetvdb_entry.air_date",
+        "label": "TVDB Air Date",
+        "width": "130px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "plex_entry.originally_available_at",
+        "label": "Plex Air Date",
+        "width": "120px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "jellyfin_entry.originally_available_at",
+        "label": "Jellyfin Air Date",
+        "width": "130px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "emby_entry.originally_available_at",
+        "label": "Emby Air Date",
+        "width": "120px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/release-details": {
+    "name": "Release Details",
+    "description": "Shows release sources, editions, groups, and release flags.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.kind",
+        "label": "Kind",
+        "width": "90px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "release.source",
+        "label": "Source",
+        "width": "100px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "release.quality_name",
+        "label": "Quality",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "release.streaming_service",
+        "label": "Service",
+        "width": "110px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "release.release_group",
+        "label": "Group",
+        "width": "120px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "release.edition",
+        "label": "Edition",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "release.proper",
+        "label": "Proper",
+        "width": "90px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "release.repack",
+        "label": "Repack",
+        "width": "90px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "release.version",
+        "label": "Version",
+        "width": "90px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_file.quality_name",
+        "label": "Media Manager Quality",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_file.quality_source",
+        "label": "Media Manager Source",
+        "width": "170px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_file.custom_formats",
+        "label": "Custom Formats",
+        "width": "200px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_file.custom_format_score",
+        "label": "Score",
+        "width": "80px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_file.quality_cutoff_not_met",
+        "label": "Below Cutoff",
+        "width": "110px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/season-consistency": {
+    "name": "Season Consistency",
+    "description": "Shows the resolution, audio language, format, and size of each episode beside the spread across its season.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "volume.number",
+        "label": "Season",
+        "width": "80px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "entry.number",
+        "label": "Episode",
+        "width": "80px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "video.resolution",
+        "shows_for": "video",
+        "label": "Resolution",
+        "width": "110px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "video.height",
+        "shows_for": "video",
+        "label": "Height",
+        "width": "80px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_volume.distinct_resolution_count",
+        "label": "Heights in Season",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.language_normalized",
+        "label": "Audio Language",
+        "width": "130px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_volume.distinct_audio_language_count",
+        "label": "Audio Languages in Season",
+        "width": "200px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.file_extension",
+        "label": "Extension",
+        "width": "100px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_title.distinct_extension_count",
+        "label": "Extensions in Title",
+        "width": "150px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "video.format",
+        "shows_for": "video",
+        "label": "Codec",
+        "width": "100px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.file_size",
+        "label": "Size",
+        "width": "110px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/series-completion": {
+    "name": "Series Completion",
+    "description": "Shows series and season completion, missing episodes, total duration, and total size.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.kind",
+        "label": "Kind",
+        "width": "90px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_title.volume_count",
+        "label": "Seasons",
+        "width": "90px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_title.entry_count",
+        "label": "Episodes Defined",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_title.entry_with_file_count",
+        "label": "Episodes with a File",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_title.missing_entry_count",
+        "label": "Episodes Missing",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_title.completion_percent",
+        "label": "Title Percent Complete",
+        "width": "170px",
+        "format": "decimal_1",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "volume.number",
+        "label": "Season",
+        "width": "80px",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_volume.entry_count",
+        "label": "Season Episodes",
+        "width": "130px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_volume.missing_entry_count",
+        "label": "Season Missing",
+        "width": "130px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_volume.completion_percent",
+        "label": "Season Percent Complete",
+        "width": "190px",
+        "format": "decimal_1",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_title.total_duration",
+        "label": "Total Duration",
+        "width": "120px",
+        "format": "hms",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_title.total_file_size",
+        "label": "Total Size",
+        "width": "110px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/storage-review": {
+    "name": "Storage Review",
+    "description": "Shows file sizes, folders, dates, duplicates, and how many files share a folder and a title.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.file_path",
+        "label": "Path",
+        "width": "auto",
+        "format": "path_lg",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.folder_name",
+        "label": "Folder",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.root_dir",
+        "label": "Root",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.file_extension",
+        "label": "Extension",
+        "width": "100px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.file_size",
+        "label": "Size",
+        "width": "110px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.file_mtime",
+        "label": "Modified",
+        "width": "140px",
+        "format": "relative",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "file.created_at",
+        "label": "Added",
+        "width": "140px",
+        "format": "relative",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_file.duplicate_group_size",
+        "label": "Duplicate Copies",
+        "width": "130px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_file.item_file_count",
+        "label": "Files on Item",
+        "width": "120px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_file.directory_file_count",
+        "label": "Files in Folder",
+        "width": "130px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_title.file_count",
+        "label": "Files in Title",
+        "width": "120px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_title.total_file_size",
+        "label": "Title Size",
+        "width": "110px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/subtitle-review": {
+    "name": "Subtitle Review",
+    "description": "Shows subtitle formats, languages, counts, and track flags.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.kind",
+        "label": "Kind",
+        "width": "90px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "entry.volume_plus_entry",
+        "label": "Position",
+        "width": "110px",
+        "format": "standard",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.text_count",
+        "label": "Subtitles",
+        "width": "90px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.language_normalized",
+        "label": "Subtitle Language",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.format",
+        "label": "Subtitle Format",
+        "width": "130px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.title",
+        "label": "Subtitle Title",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.forced",
+        "label": "Forced",
+        "width": "90px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.default",
+        "label": "Default",
+        "width": "90px",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_text.language_count",
+        "label": "Subtitle Languages",
+        "width": "150px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_text.sdh_count",
+        "label": "SDH Tracks",
+        "width": "100px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.language_normalized",
+        "label": "Audio Language",
+        "width": "130px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_text.undefined_language_count",
+        "label": "Untagged Subtitles",
+        "width": "150px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/subtitle-tracks": {
+    "name": "Subtitle Tracks",
+    "description": "Shows each file's subtitle tracks with their titles, formats, languages, and Default and Forced flags, for a screen too narrow for Media Tracks.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.text_count",
+        "label": "Subtitle Tracks",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.track_id",
+        "label": "ID",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.title",
+        "label": "Title",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.format",
+        "label": "Format",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.language_normalized",
+        "label": "Language",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.default",
+        "label": "Default",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.forced",
+        "label": "Forced",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/track-inventory": {
+    "name": "Track Inventory",
+    "description": "Shows video, audio, subtitle, image, and menu track counts.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.video_count",
+        "label": "Video",
+        "width": "80px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.audio_count",
+        "label": "Audio",
+        "width": "80px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.text_count",
+        "label": "Subtitles",
+        "width": "100px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.image_count",
+        "label": "Images",
+        "width": "80px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.menu_count",
+        "label": "Menus",
+        "width": "80px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_general.track_count_total",
+        "label": "All Tracks",
+        "width": "100px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_video.track_count",
+        "shows_for": "video",
+        "label": "Video Tracks",
+        "width": "110px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_video.hdr_track_count",
+        "shows_for": "video",
+        "label": "HDR Tracks",
+        "width": "100px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_audio.language_count",
+        "label": "Audio Languages",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_audio.format_count",
+        "label": "Audio Formats",
+        "width": "120px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_text.language_count",
+        "label": "Subtitle Languages",
+        "width": "150px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_text.format_count",
+        "label": "Subtitle Formats",
+        "width": "140px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_general.language_count_all",
+        "label": "Languages",
+        "width": "100px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_general.container_overhead_bytes",
+        "label": "Overhead",
+        "width": "110px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/track-titles": {
+    "name": "Track Titles",
+    "description": "Shows the title of the file and of each video, audio, and subtitle track beside its language, so a title left by a release group stands out.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.title",
+        "label": "Container Title",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "video.track_id",
+        "shows_for": "video",
+        "label": "Video ID",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "video.title",
+        "shows_for": "video",
+        "label": "Video Title",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.track_id",
+        "label": "ID",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.title",
+        "label": "Title",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.language_normalized",
+        "label": "Language",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.track_id",
+        "label": "ID",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.title",
+        "label": "Title",
+        "width": "160px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.language_normalized",
+        "label": "Language",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/video-tracks": {
+    "name": "Video Tracks",
+    "description": "Shows each file's video track, its format, the container, the resolution, the bitrate, and the duration, for a screen too narrow for Media Tracks.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "video.track_id",
+        "shows_for": "video",
+        "label": "ID",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "video.format",
+        "shows_for": "video",
+        "label": "Video Format",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.format",
+        "label": "Container",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "video.resolution",
+        "shows_for": "video",
+        "label": "Resolution",
+        "width": "auto",
+        "format": "dimensions",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.overall_bit_rate",
+        "label": "Bitrate",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "general.duration",
+        "label": "Duration",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  }
+}

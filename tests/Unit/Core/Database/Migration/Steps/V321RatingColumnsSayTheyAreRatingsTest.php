@@ -28,7 +28,6 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\MigrationDatabaseSnapshot;
 use Tests\Support\MigrationFailureConnection;
 use Tests\Support\MigrationStates;
-use Tests\Support\ReadsFolders;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -39,19 +38,18 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * The template's form at v320 is the file as v320 shipped it, which
  * `tests/Fixtures/TemplateCopies/templates-at-v320.json` keeps. It goes into the database through the
  * repository's own import, the path a new install and Templates take, and must come out as the import
- * stores the template this version ships. A copy of the version 0.1.0-beta shipped takes steps 313 to
+ * stores the template v331 shipped, the last version before step 332 changed it. A copy of the version 0.1.0-beta shipped takes steps 313 to
  * 321 and comes out the same. A copy one byte different, a renamed copy, and a starter preset that
  * follows its template keep what they hold, a fresh install has nothing to rewrite, and a second run
  * changes nothing more.
  */
-#[ReadsFolders('web/assets/templates/column')]
 final class V321RatingColumnsSayTheyAreRatingsTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
-    private const string TEMPLATES = __DIR__ . '/../../../../../../web/assets/templates/column';
     private const string AT_V313 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v313.json';
     private const string AT_V320 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v320.json';
+    private const string AT_V331 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v331.json';
 
     private SqliteConnection $db;
     private UiPresetRepository $repo;
@@ -98,8 +96,8 @@ final class V321RatingColumnsSayTheyAreRatingsTest extends TestCase
     }
 
     /**
-     * A copy saved at v320 holds afterwards what the import stores of the template this version
-     * ships, under the same name and with the same description.
+     * A copy saved at v320 holds afterwards what the import stores of the template v331
+     * shipped, under the same name and with the same description.
      */
     #[DataProvider('templates')]
     public function testAnUnchangedCopyTakesTheTemplatesRatingHeaders(string $file): void
@@ -121,7 +119,7 @@ final class V321RatingColumnsSayTheyAreRatingsTest extends TestCase
         self::assertSame($expectedDescription, $description);
     }
 
-    /** A copy of People and Ratings as 0.1.0-beta shipped it takes every step and ends as today's template. */
+    /** A copy of People and Ratings as 0.1.0-beta shipped it takes every step and ends as the template v331 shipped. */
     public function testACopyOfTheBetaTakesEveryStepAndEndsAsToday(): void
     {
         $then = self::atV313();
@@ -271,10 +269,12 @@ final class V321RatingColumnsSayTheyAreRatingsTest extends TestCase
         return $all['column/' . $file];
     }
 
-    /** @return array{name: string, description: string, config: array<array-key, mixed>} A template as this version ships it. */
+    /** @return array{name: string, description: string, config: array<array-key, mixed>} A template as step 332 found it. */
     private static function present(string $file): array
     {
-        /** @var array{name: string, description: string, config: array<array-key, mixed>} */
-        return json_decode((string) file_get_contents(self::TEMPLATES . '/' . $file . '.json'), true, 512, JSON_THROW_ON_ERROR);
+        /** @var array<string, array{name: string, description: string, config: array<array-key, mixed>}> $all */
+        $all = json_decode((string) file_get_contents(self::AT_V331), true, 512, JSON_THROW_ON_ERROR);
+
+        return $all['column/' . $file];
     }
 }

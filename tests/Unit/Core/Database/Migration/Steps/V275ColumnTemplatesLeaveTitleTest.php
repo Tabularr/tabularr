@@ -45,6 +45,7 @@ final class V275ColumnTemplatesLeaveTitleTest extends TestCase
     use CreatesTemporaryDirectories;
 
     private const string DIR = __DIR__ . '/../../../../../../web/assets/templates/column/';
+    private const string AT_V331 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v331.json';
 
     /** The label each template gave its Title column, where it was not "Title". */
     private const array TITLE_LABELS = ['Episode Anomalies' => 'Series', 'Season Consistency' => 'Series', 'TV Episode Browser' => 'Series'];
@@ -304,9 +305,9 @@ final class V275ColumnTemplatesLeaveTitleTest extends TestCase
     }
 
     /**
-     * The columns a template had at v274: the shipped columns with the Title column second, without
-     * the marks of video and music columns, which the templates took on later, and with the labels
-     * and keys of COLUMNS_AT_V274 and the widths of WIDTHS_AT_V274.
+     * The columns a template had at v274: the columns {@see byName()} gives, with the Title column
+     * second, without the marks of video and music columns, which the templates took on later, and
+     * with the labels and keys of COLUMNS_AT_V274 and the widths of WIDTHS_AT_V274.
      *
      * @return list<array<string, mixed>>
      */
@@ -350,9 +351,21 @@ final class V275ColumnTemplatesLeaveTitleTest extends TestCase
         return $names;
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * The template of a name: its form at v331 that
+     * `tests/Fixtures/TemplateCopies/templates-at-v331.json` keeps, where step 332 changed it, or else
+     * the file.
+     *
+     * @return array<string, mixed>
+     */
     private static function byName(string $name): array
     {
+        foreach (self::template(self::AT_V331) as $template) {
+            $template = Cast::toStringKeyedArray($template);
+            if (($template['name'] ?? null) === $name) {
+                return $template;
+            }
+        }
         foreach (glob(self::DIR . '*.json') ?: [] as $path) {
             $template = self::template($path);
             if (($template['name'] ?? null) === $name) {

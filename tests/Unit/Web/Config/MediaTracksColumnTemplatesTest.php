@@ -8,9 +8,10 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Media Tracks is a column layout for checking a file's tracks, kept in the order it was made
- * with and with its labels in whole words, and Video Tracks, Audio Tracks, and Subtitle Tracks are narrower forms
- * of it for a screen too narrow for all of it. Each narrower form keeps the file name and the wide layout's order and labels for its own
- * tracks, so a person who switches between them finds every column where the wide one has it.
+ * with and with short labels over short values, and Video Tracks, Audio Tracks, and Subtitle Tracks
+ * are narrower forms of it for a screen too narrow for all of it. Each narrower form keeps the file
+ * name and the wide layout's order and labels for its own tracks, so a person who switches between
+ * them finds every column where the wide one has it.
  */
 final class MediaTracksColumnTemplatesTest extends TestCase
 {
@@ -18,14 +19,14 @@ final class MediaTracksColumnTemplatesTest extends TestCase
 
     /** The Media Tracks layout in its own order, each column with its own label. */
     private const array MEDIA_TRACKS = [
-        ['file.filename', 'Filename'], ['entry.volume_plus_entry', 'Season and Episode'], ['release.release_group', 'Group'],
+        ['file.filename', 'Filename'], ['entry.volume_plus_entry', 'S & E'], ['release.release_group', 'Group'],
         ['release.quality_name', 'Quality'], ['file.file_size', 'Size'], ['file.file_type', 'Type'],
         ['file.file_mtime', 'Modified'], ['file.folder_name', 'Parent'], ['video.track_id', 'ID'],
-        ['video.format', 'Video Format'], ['general.format', 'Container'],
+        ['video.format', 'V:Format'], ['general.format', 'Container'],
         ['video.resolution', 'Resolution'], ['general.overall_bit_rate', 'Bitrate'], ['general.duration', 'Duration'],
-        ['general.audio_count', 'Audio Tracks'], ['audio.track_id', 'ID'], ['audio.title', 'Title'], ['audio.format', 'Format'],
+        ['general.audio_count', 'A:Tracks'], ['audio.track_id', 'ID'], ['audio.title', 'Title'], ['audio.format', 'Format'],
         ['audio.channels', 'Channels'], ['audio.language_normalized', 'Language'], ['audio.default', 'Default'],
-        ['audio.forced', 'Forced'], ['general.text_count', 'Subtitle Tracks'], ['text.track_id', 'ID'], ['text.title', 'Title'],
+        ['audio.forced', 'Forced'], ['general.text_count', 'S:Tracks'], ['text.track_id', 'ID'], ['text.title', 'Title'],
         ['text.format', 'Format'], ['text.language_normalized', 'Language'], ['text.default', 'Default'],
         ['text.forced', 'Forced'],
     ];

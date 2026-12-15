@@ -180,6 +180,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The column presets have short headers over short values.** A long header made its column
+  wide over a single digit, so 67 headers in 23 of the column presets that come with Tabularr are
+  shorter: Season and Episode is S & E, Audio Tracks is A:Tracks, Media Manager Status is MM Status,
+  and Rotten Tomatoes Critics Rating is RT Critics. Columns with a fixed width are narrower to match,
+  such as RT Critics at 100 pixels in place of 240. Point at a header to see the column's full name.
+  A preset saved from one of them and never changed takes the new headers and widths, and one you
+  changed or renamed stays as it is. Two Audience columns of different media servers in one table now
+  say which server each is from, as Plex:Audience and JF:Audience.
 - **UI — A folder you choose in Add Library shows at once, with a line that says its files are
   being counted.** The path is in the Folder box the moment the folder picker closes, and a
   spinner says Tabularr is counting the files while it counts, such as while a network drive

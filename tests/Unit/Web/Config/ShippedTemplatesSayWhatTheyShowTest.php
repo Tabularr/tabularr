@@ -69,8 +69,34 @@ final class ShippedTemplatesSayWhatTheyShowTest extends TestCase
         'emby_title.has_trailer', 'release.proper', 'release.repack',
     ];
 
-    /** The short headers that are whole words, because a person reads them as words. */
-    private const array SHORT_WHOLE_WORDS = ['ID', 'HDR'];
+    /** The widest header in pixels, its padding included, that may stand over values of any width. */
+    private const int WIDE_HEADER = 100;
+
+    /** How many times as wide as its column's usual values a header wider than {@see WIDE_HEADER} may be. */
+    private const int HEADER_TO_VALUES = 2;
+
+    /**
+     * The width in pixels that a column's usual values need, its padding included, by the column's
+     * display type, as the Media Table measured them on a library of 700,000 files.
+     */
+    private const array VALUE_WIDTHS = [
+        'boolean' => 43, 'integer' => 37, 'decimal' => 74, 'seconds' => 79, 'bitrate' => 93, 'bytes' => 108, 'volume_plus_entry' => 70,
+    ];
+
+    /**
+     * The width of the usual values of the integer columns that show more than a count: a year, a
+     * rating drawn as five stars, and a sample rate.
+     */
+    private const array INTEGER_VALUE_WIDTHS = [
+        'year' => 54, 'release_year' => 54, 'original_year' => 54, 'sampling_rate' => 66,
+        'rating_rt_critic' => 100, 'rating_rt_audience' => 100, 'rating_metacritic' => 100,
+    ];
+
+    /** The headers past the limit that are as short as their columns can be named. */
+    private const array WIDE_HEADERS_KEPT = ['A:Languages', 'S:Languages', 'Title Folders', 'Ep. Monitored', 'Plex Thumbs', 'Jellyfin Thumbs'];
+
+    /** The headers past the limit that still wait for a shorter name. A new header never goes here. */
+    private const array WIDE_HEADERS_TO_SHORTEN = ['Below Cutoff', 'Genre Count', 'Max Channels', 'Plex Accessible', 'Season Missing', 'Track Number'];
 
     /** The width or height a 4K filter compared once, which VideoResolution now names. */
     private const array TIER_SIDES = ['3840', '2160', '1920', '1080', '1280', '720', '7680', '4320'];
@@ -252,20 +278,6 @@ final class ShippedTemplatesSayWhatTheyShowTest extends TestCase
     }
 
     /**
-     * A header writes Rotten Tomatoes in full, because a person who does not know the site cannot read
-     * RT, and CODING_STANDARDS "Prose — text the user reads" never cuts a word to make a text shorter.
-     *
-     * @param array<string, mixed> $template
-     */
-    #[DataProvider('columnTemplates')]
-    public function testNoHeaderWritesRottenTomatoesAsRt(string $file, array $template): void
-    {
-        foreach (self::columns($template) as $column) {
-            self::assertDoesNotMatchRegularExpression('/\bRT\b/', Cast::toString($column['label'] ?? ''), $file . ': a header writes Rotten Tomatoes in full.');
-        }
-    }
-
-    /**
      * A filter that compares a date with a time a number of days before now is named for that number of
      * days, such as Added in the Last 30 Days, because a name such as This Month reads as the calendar
      * month, which the rule does not find.
@@ -315,26 +327,63 @@ final class ShippedTemplatesSayWhatTheyShowTest extends TestCase
     }
 
     /**
-     * A column header says whole words, because a person who has never seen Tabularr cannot read a
-     * cut one: no `#` for a count, no letter and colon before a word for a track kind, no two capitals
-     * for a season and an episode, and a percent says that it is one.
+     * A header over short values is short, because a long one makes the column as wide as itself over
+     * a digit or a mark, and its tooltip holds the column's full name. So a header wider than
+     * {@see WIDE_HEADER} pixels may be at most {@see HEADER_TO_VALUES} times as wide as the column's
+     * usual values. A column of text, such as a title or a list of languages, has values of any width,
+     * so it is left out.
      *
      * @param array<string, mixed> $template
      */
     #[DataProvider('columnTemplates')]
-    public function testEveryHeaderSaysWholeWords(string $file, array $template): void
+    public function testNoHeaderIsMuchWiderThanTheValuesUnderIt(string $file, array $template): void
     {
+        $listed = [...self::WIDE_HEADERS_KEPT, ...self::WIDE_HEADERS_TO_SHORTEN];
+        self::assertNotSame([], self::columns($template), $file . ': has no columns.');
         foreach (self::columns($template) as $column) {
             $label = Cast::toString($column['label'] ?? '');
-            self::assertStringNotContainsString('#', $label, $file . ': ' . $label . ' writes a count as #.');
-            self::assertDoesNotMatchRegularExpression('/(^|\s)[A-Za-z]:\S/', $label, $file . ': ' . $label . ' cuts a word to a letter.');
-            if (preg_match('/^[A-Z]{1,3}$/', $label) === 1) {
-                self::assertContains($label, self::SHORT_WHOLE_WORDS, $file . ': ' . $label . ' cuts words to capitals.');
+            if (!self::isTooWideForItsValues($column) || in_array($label, $listed, true)) {
+                continue;
             }
-            if (str_ends_with(Cast::toString($column['key'] ?? ''), '_percent')) {
-                self::assertStringContainsString('Percent', $label, $file . ': ' . $label . ' heads a percent without saying so.');
+            self::fail(sprintf(
+                '%s: the header %s is %d pixels wide over values of about %d, so it makes the column wide for nothing. Give it a short form, such as A:Tracks or S & E, because its tooltip holds the full name.',
+                $file,
+                $label,
+                (int) ceil(self::headerWidth($label)) + self::HEADER_PADDING,
+                (int) self::valueWidth(Cast::toString($column['key'] ?? '')),
+            ));
+        }
+    }
+
+    /** A header on one of the two lists is still shipped and still too wide, so the lists hold no leftover. */
+    public function testEveryListedWideHeaderIsStillShippedAndWide(): void
+    {
+        $wide = [];
+        foreach (self::columnTemplates() as [, $template]) {
+            foreach (self::columns($template) as $column) {
+                if (self::isTooWideForItsValues($column)) {
+                    $wide[Cast::toString($column['label'] ?? '')] = true;
+                }
             }
         }
+        foreach ([...self::WIDE_HEADERS_KEPT, ...self::WIDE_HEADERS_TO_SHORTEN] as $label) {
+            self::assertArrayHasKey($label, $wide, $label . ' is no wide header any more, so it leaves the list.');
+        }
+    }
+
+    /** The long headers that made the columns wide are the ones the limit refuses. */
+    public function testTheLimitRefusesTheHeadersThatMadeColumnsWide(): void
+    {
+        foreach ([
+            'entry.volume_plus_entry' => 'Season and Episode', 'general.audio_count' => 'Audio Tracks', 'general.text_count' => 'Subtitle Tracks',
+            'title.rating_rt_critic' => 'Rotten Tomatoes Critics Rating', 'title.rating_rt_audience' => 'Rotten Tomatoes Audience Rating',
+            'calc_title.completion_percent' => 'Title Percent Complete', 'calc_volume.avg_duration' => 'Season Average Duration',
+            'plex_file.file_exists' => 'Plex File Exists', 'mediamanager_title.year' => 'Media Manager Year',
+        ] as $key => $label) {
+            self::assertTrue(self::isTooWideForItsValues(['key' => $key, 'label' => $label]), $label);
+        }
+        self::assertFalse(self::isTooWideForItsValues(['key' => 'entry.volume_plus_entry', 'label' => 'S & E']));
+        self::assertFalse(self::isTooWideForItsValues(['key' => 'title.title', 'label' => 'Rotten Tomatoes Critics Rating']), 'A column of text has values of any width.');
     }
 
     /**
@@ -404,7 +453,7 @@ final class ShippedTemplatesSayWhatTheyShowTest extends TestCase
     {
         $labels = array_column(self::columns(self::template('column', 'media-tracks')), 'label', 'key');
         self::assertSame('Container', $labels['general.format'] ?? null);
-        self::assertSame('Video Format', $labels['video.format'] ?? null);
+        self::assertSame('V:Format', $labels['video.format'] ?? null);
     }
 
     /**
@@ -483,6 +532,28 @@ final class ShippedTemplatesSayWhatTheyShowTest extends TestCase
         }
 
         return $offered;
+    }
+
+    /**
+     * Whether a column's header is past the limit of {@see testNoHeaderIsMuchWiderThanTheValuesUnderIt()}.
+     *
+     * @param array<string, mixed> $column
+     */
+    private static function isTooWideForItsValues(array $column): bool
+    {
+        $values = self::valueWidth(Cast::toString($column['key'] ?? ''));
+        $header = self::headerWidth(Cast::toString($column['label'] ?? '')) + self::HEADER_PADDING;
+
+        return $values !== null && $header > max(self::WIDE_HEADER, $values * self::HEADER_TO_VALUES);
+    }
+
+    /** The width in pixels a column's usual values need, or null for a column whose values are of any width. */
+    private static function valueWidth(string $key): ?int
+    {
+        $column = MediaColumnReferenceCatalog::columns()[$key] ?? [];
+        $type = Cast::toString(Cast::toStringKeyedArray($column['display'] ?? [])['type'] ?? '');
+
+        return ($type === 'integer' ? self::INTEGER_VALUE_WIDTHS[Cast::toString($column['field'] ?? '')] ?? null : null) ?? self::VALUE_WIDTHS[$type] ?? null;
     }
 
     /** The width in pixels the header face draws the label at, summed from its characters. */
