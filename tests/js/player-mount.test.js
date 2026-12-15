@@ -31,6 +31,7 @@ import {
     parseVttCues,
     playbackErrorHtml,
     playbackErrorMessage,
+    StreamRefusal,
     scheduleSlowStreamNotice,
     slowStreamPreparationMessage,
     syncNativeSubtitleTracks,
@@ -285,7 +286,7 @@ describe('playbackErrorHtml()', () => {
 
     it('escapes what the player threw', () => {
         const box = document.createElement('div');
-        box.innerHTML = playbackErrorHtml({ message: '<img src=x onerror=alert(1)>' });
+        box.innerHTML = playbackErrorHtml(new StreamRefusal('<img src=x onerror=alert(1)>'));
 
         expect(box.querySelector('img')).toBeNull();
         expect(box.textContent).toContain('<img src=x onerror=alert(1)>');
@@ -328,15 +329,24 @@ describe('playbackErrorMessage()', () => {
         const msg = playbackErrorMessage({ code: 1001, message: 'Shaka Error 1001' });
 
         expect(msg).not.toContain('1001');
-        expect(msg).toContain('could not be transcoded');
+        expect(msg).toContain('cannot be previewed');
     });
 
-    it('keeps a real message when the player gives one', () => {
-        expect(playbackErrorMessage(new Error('Transcode failed (HTTP 503)'))).toBe('Transcode failed (HTTP 503)');
+    it('keeps the reason the server gave', () => {
+        expect(playbackErrorMessage(new StreamRefusal('Transcode failed (HTTP 503)'))).toBe('Transcode failed (HTTP 503)');
+    });
+
+    // What an AVI with B-frames showed: shaka read an almost empty first segment, and its own
+    // script error stood in the player.
+    it('never shows an error of the player itself', () => {
+        const msg = playbackErrorMessage(new TypeError("Cannot read properties of null (reading 'textTime')"));
+
+        expect(msg).not.toContain('textTime');
+        expect(msg).toBe('This file cannot be previewed, because the player could not read its stream.');
     });
 
     it('falls back when there is no error object at all', () => {
-        expect(playbackErrorMessage(null)).toContain('could not be transcoded');
+        expect(playbackErrorMessage(null)).toContain('cannot be previewed');
     });
 });
 

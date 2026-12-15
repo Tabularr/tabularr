@@ -14,6 +14,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Subtitles\Inventory\ExternalSubtitleReader;
 use App\MediaProcessing\Subtitles\Inventory\SourceFingerprint;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
@@ -28,6 +29,7 @@ use App\MediaProcessing\Subtitles\Speech\SpeechKeptLines;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\User\Subtitles\EmbedSubtitles;
 use App\Tasks\User\Subtitles\SubtitleSyncTaskOption;
 
 /**
@@ -45,6 +47,13 @@ use App\Tasks\User\Subtitles\SubtitleSyncTaskOption;
  */
 readonly class SubtitleApplyRouter
 {
+    /**
+     * The step option that Edit Subtitles sends with Convert Video to MKV when the person agreed to
+     * convert the videos that need it, so an MP4 beside them stays an MP4. It is no option of the
+     * task, and changing Convert Video to MKV by hand clears it.
+     */
+    public const string CONVERT_ONLY_NEEDED = 'convert_only_needed';
+
     public const string REASON_NOT_LISTED = 'This subtitle is no longer listed for its video.';
 
     public const string REASON_VIDEO_CHANGED = 'The video changed after its preview.';
@@ -216,7 +225,7 @@ readonly class SubtitleApplyRouter
             $route = match (true) {
                 $action === SubtitleApplyAction::Trash && $external => $this->trashRoute($taskKey, $definitions[$taskKey], $taskEntries),
                 $action === SubtitleApplyAction::Trash => $this->trackRemovalRoute($taskKey, $definitions[$taskKey], $taskEntries, $refused),
-                $action === SubtitleApplyAction::Embed => $this->embedRoute($taskKey, $definitions[$taskKey], $taskEntries, $videos),
+                $action === SubtitleApplyAction::Embed => $this->embedRoute($taskKey, $definitions[$taskKey], $taskEntries, $videos, $request->options),
                 $external => $this->externalRoute($taskKey, $definitions[$taskKey], $taskEntries, $outcomes),
                 $action->changesNames() => $this->trackEditRoute($taskKey, $definitions[$taskKey], $taskEntries, $outcomes, $refused),
                 default => $this->embeddedRoute($taskKey, $definitions[$taskKey], $taskEntries),
@@ -500,13 +509,23 @@ readonly class SubtitleApplyRouter
 
     /**
      * The Embed Subtitles route: one entry per video naming the files to embed into it, each
-     * with the language and type the tree read from its name, so the track takes them.
+     * with the language and type the tree read from its name, so the track takes them. While only
+     * the videos that need it are converted, an MP4 that takes its files as it is keeps its
+     * container.
      *
      * @param list<array{SubtitleSource, SubtitleApplySelection, ?SourceFingerprint}> $entries
      * @param array<int, VideoSubtitles> $videos
+     * @param array<string, mixed> $options
      */
-    private function embedRoute(string $taskKey, ?TaskDefinition $definition, array $entries, array $videos): ?SubtitleApplyRoute
+    private function embedRoute(string $taskKey, ?TaskDefinition $definition, array $entries, array $videos, array $options): ?SubtitleApplyRoute
     {
+        $onlyNeeded = Cast::toBool($options[self::CONVERT_ONLY_NEEDED] ?? false);
+        $needing = [];
+        foreach ($entries as [$source]) {
+            if (!$source->format->canEmbedInMp4()) {
+                $needing[$source->videoId] = true;
+            }
+        }
         $planEntries = [];
         $keys = [];
         foreach ($entries as [$source, $selection, $fingerprint]) {
@@ -519,7 +538,8 @@ readonly class SubtitleApplyRouter
                 'path' => $video->path,
                 'fingerprint' => self::fingerprintArray($video->fingerprint),
                 'files' => [],
-            ];
+            ] + ($onlyNeeded && !isset($needing[$source->videoId]) && VideoContainers::has(VideoContainers::EMBED_INTO, pathinfo($video->path, PATHINFO_EXTENSION))
+                ? ['keeps_container' => true] : []);
             $planEntries[$source->videoId]['files'][] = [
                 'path' => $source->path,
                 'fingerprint' => self::fingerprintArray($fingerprint),
@@ -593,7 +613,7 @@ readonly class SubtitleApplyRouter
         $launch = $this->taskHandler->launch([
             'task_key' => $route->taskKey,
             ...$targets,
-            'options' => $this->launchOptions($definition, $request),
+            'options' => [...$this->launchOptions($definition, $request), ...self::convertedExtensions($route, $definition)],
             'trigger_source' => 'manual',
         ])->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($launch->isFailureOrNoOp()) {
@@ -604,6 +624,25 @@ readonly class SubtitleApplyRouter
         $job = $launch->getValue();
 
         return $route->launched(is_array($job) ? Cast::toStringKeyedArray($job, castIntegerKeys: true) : ['value' => $job]);
+    }
+
+    /**
+     * Embed Subtitles' extensions with those of the videos the plan names, because the run leaves
+     * out a video its extensions do not name. Edit Tracks adds its own while it converts.
+     *
+     * @return array{include_extensions?: list<string>}
+     */
+    private static function convertedExtensions(SubtitleApplyRoute $route, TaskDefinition $definition): array
+    {
+        if ($definition->getClassName() !== EmbedSubtitles::class) {
+            return [];
+        }
+        $extensions = EmbedSubtitles::DEFAULT_TARGET_EXTS;
+        foreach (Cast::toList($route->plan['entries'] ?? null) as $entry) {
+            $extensions[] = strtolower(pathinfo(Cast::toString(is_array($entry) ? $entry['path'] ?? '' : ''), PATHINFO_EXTENSION));
+        }
+
+        return ['include_extensions' => array_values(array_unique($extensions))];
     }
 
     /**

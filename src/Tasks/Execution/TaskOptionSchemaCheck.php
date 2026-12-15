@@ -22,6 +22,13 @@ use App\Tasks\Execution\Models\TaskDefinition;
  */
 final class TaskOptionSchemaCheck
 {
+    /**
+     * The checkbox labels of more than four words, which a fifth word keeps from saying something
+     * else. Convert Videos to MKV would say that Edit Tracks converts every video it edits, where
+     * it converts only those whose container cannot hold the edit.
+     */
+    private const array LONGER_LABELS = ['Convert Unsupported Videos to MKV'];
+
     /** The verbs a checkbox label may start with. */
     public const array CHECKBOX_VERBS = [
         'Add', 'Allow', 'Ask', 'Auto-accept', 'Check', 'Clean', 'Close', 'Compare', 'Convert', 'Copy', 'Extend', 'Extract', 'Fetch',
@@ -247,7 +254,7 @@ final class TaskOptionSchemaCheck
         $words = explode(' ', $label);
 
         return match (true) {
-            count($words) > 4 => 'has more than four words',
+            count($words) > 4 && !in_array($label, self::LONGER_LABELS, true) => 'has more than four words',
             !$isSwitch && !in_array($words[0], self::CHECKBOX_VERBS, true) => 'does not start with a verb',
             !TitleCase::holds($label) => 'is not in title case, which reads ' . TitleCase::apply($label),
             default => null,

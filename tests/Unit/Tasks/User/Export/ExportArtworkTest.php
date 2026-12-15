@@ -255,13 +255,18 @@ final class ExportArtworkTest extends ArtworkTest
         $this->link('plex');
         $this->options->initialize(['existing_files' => 'replace']);
         file_put_contents($this->title . '/poster.png', 'old');
-        [$outcome] = $this->runTitle([$this->video()]);
+        $video = $this->video();
+        [$outcome] = $this->runTitle([$video]);
         self::assertTrue($outcome->changed);
         self::assertStringContainsString('Replaced poster.png from Plex', $this->report($outcome));
         self::assertSame(base64_decode(self::PNG), file_get_contents($this->title . '/poster.png'));
         self::assertSame('old', file_get_contents($this->root . '/trash/poster.png.trashed'));
-        // The new image holds the path, so nothing declares the path consumed.
+        // The new image holds the path, so nothing declares the path consumed, and the item records the copy.
         self::assertSame([OutputKind::AddIndependent], array_column($outcome->outputs, 'kind'));
+        self::assertSame([[
+            'role' => 'replaced', 'filename' => $this->root . '/trash/poster.png.trashed', 'track' => null,
+            'original_path' => $this->title . '/poster.png', 'track_info' => null,
+        ]], $video->getItemDataValue('__trash_files'));
     }
 
     /** A policy keeps the image Replace would trash, and the report names it. */
@@ -293,6 +298,7 @@ final class ExportArtworkTest extends ArtworkTest
         self::assertFileDoesNotExist($this->title . '/poster.jpg');
         self::assertSame('old', file_get_contents($this->root . '/trash/poster.jpg.trashed'));
         self::assertSame([OutputKind::AddIndependent, OutputKind::TrashConsumed], array_column($outcome->outputs, 'kind'));
+        self::assertSame($this->root . '/trash/poster.jpg.trashed', $outcome->outputs[1]->trashPath);
         self::assertStringContainsString('Replaced poster.jpg with poster.png from Plex', $this->report($outcome));
     }
 

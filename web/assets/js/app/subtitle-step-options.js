@@ -227,7 +227,12 @@ export function keepInPlace(control, change) {
  * @param {Element} control
  */
 function applyControl(control) {
-    setOption(String(control.getAttribute("data-option-key") || ""), readFieldValue(control));
+    const key = String(control.getAttribute("data-option-key") || "");
+    setOption(key, readFieldValue(control));
+    if (key === "convert_to_mkv") {
+        // The option set by hand is for every video, not only for those the question named.
+        setOption("convert_only_needed", undefined);
+    }
     const fields = control.closest("[data-step-options-fields]");
     if (fields instanceof HTMLElement) {
         keepInPlace(control, () => refreshSwitchDependents(fields));

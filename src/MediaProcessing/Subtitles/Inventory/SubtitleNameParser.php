@@ -283,7 +283,7 @@ final readonly class SubtitleNameParser
     private function language(string $segment): array
     {
         $word = strtolower(trim($segment));
-        if ($word === '') {
+        if ($word === '' || LanguageUtils::isFileNameWord($word)) {
             return [];
         }
 

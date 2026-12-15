@@ -15968,7 +15968,7 @@
         },
         "c89a360c": {
             "label": "Edit Tracks",
-            "description": "Audio, subtitle, and video tracks in MKV, MP4, and M4V files are reordered, removed, retagged, and given new flags.",
+            "description": "Audio, subtitle, and video tracks in MKV, MP4, and M4V files are reordered, removed, retagged, and given new flags. With Convert Unsupported Videos to MKV on, other videos are converted to MKV as they are edited.",
             "notice": "",
             "category": "edit",
             "labels": [
@@ -16034,6 +16034,23 @@
                         ]
                     },
                     {
+                        "files": "A video it converts to MKV",
+                        "tools": [
+                            {
+                                "name": "mkvmerge",
+                                "setting": "tools.mkvmerge_path"
+                            },
+                            {
+                                "name": "FFprobe",
+                                "setting": "tools.ffprobe_path"
+                            },
+                            {
+                                "name": "MediaInfo",
+                                "setting": "tools.mediainfo_path"
+                            }
+                        ]
+                    },
+                    {
                         "files": "A file with no stored media information, or one changed since it was read",
                         "tools": [
                             {
@@ -16058,7 +16075,16 @@
                     "m4v"
                 ]
             },
-            "options": [],
+            "options": [
+                {
+                    "key": "convert_to_mkv",
+                    "label": "Convert Unsupported Videos to MKV",
+                    "type": "checkbox",
+                    "description": "A video whose container cannot hold its edit, such as an AVI, a MOV, or a WebM, is converted to MKV and edited in the same run. Nothing is encoded again, and a video that the presets leave as it is stays as it is. When this is off, the run skips such a video.",
+                    "default": false,
+                    "folded": true
+                }
+            ],
             "run_options": [
                 "dry_run",
                 "log_reasoning",
@@ -16123,12 +16149,20 @@
                     "when": "The run carries an edit plan from Edit Tracks, and the plan does not name the file."
                 },
                 {
-                    "reason": "Track edits skip the \"{container}\" container. Convert to MKV first",
-                    "when": "The file is neither MKV nor MP4, as an AVI or a WebM is, even when a run lists its extension."
+                    "reason": "Edit Tracks cannot write the tracks of a video in the {container} format. Turn on Convert Unsupported Videos to MKV to edit it",
+                    "when": "The video is neither MKV nor MP4, as an AVI or a WebM is, and *Convert Unsupported Videos to MKV* is off."
                 },
                 {
-                    "reason": "Track edits skip this file because MP4 requires a Default {kind} track. Convert to MKV first",
-                    "when": "The file is an MP4 and the edit would leave a kind of track with no Default track, which an MP4 cannot hold."
+                    "reason": "Edit Tracks cannot edit the tracks of a video in the {container} format, because it cannot be converted to MKV",
+                    "when": "The video is in a format that cannot be converted to MKV, as a WMV is."
+                },
+                {
+                    "reason": "Track edits skip the \"{container}\" container. Convert to MKV first",
+                    "when": "The file is no video, as an MP3 is, even when a run lists its extension."
+                },
+                {
+                    "reason": "An MP4 cannot hold this edit, because it needs a Default {kind} track. Turn on Convert Unsupported Videos to MKV to edit it",
+                    "when": "The file is an MP4, the edit would leave a kind of track with no Default track, which an MP4 cannot hold, and *Convert Unsupported Videos to MKV* is off."
                 },
                 {
                     "reason": "No {track} other than a commentary track matches Tracks to Keep, and the preset skips such a file, because its If None Match setting is Skip the File",

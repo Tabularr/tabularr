@@ -55,6 +55,9 @@ final class SubtitleLanguageFromNameTest extends TestCase
         yield 'a regional track matches its region' => ['Show_track4_[en-US].srt', ['en-US'], true];
         yield 'a regional track is its base language' => ['Show_track4_[en-GB].srt', ['en'], true];
         yield 'a regional track is not another region' => ['Show_track4_[en-GB].srt', ['en-US'], false];
+        yield 'a track tagged ice is Icelandic' => ['Show_track4_[ice].srt', ['is'], true];
+        yield 'a title that ends in ice claims no language' => ['Black.Ice.srt', ['is'], false];
+        yield 'a title that ends in ice is undetermined' => ['Black.Ice.srt', ['und'], true];
         yield 'a Middle English track is not English' => ['Show_track4_[enm].srt', ['en'], false];
         yield 'a Middle English track is not undetermined' => ['Show_track4_[enm].srt', ['en', 'und'], false];
         yield 'a Middle English track is Middle English' => ['Show_track4_[enm].srt', ['en', 'enm', 'und'], true];
@@ -76,6 +79,10 @@ final class SubtitleLanguageFromNameTest extends TestCase
         yield 'an extracted track with no language' => ['.Show S01E01_track4_[].srt', null];
         yield 'an extracted track marked undetermined' => ['.Show S01E01_track4_[und].srt', null];
 
+        yield 'an extracted track tagged ice' => ['.Show S01E01_track4_[ice].srt', 'IS'];
+        yield 'a title that ends in ice' => ['Black.Ice.srt', null];
+        yield 'a title that ends in ice before its language' => ['Black.Ice.en.srt', 'EN'];
+        yield 'an Icelandic sidecar' => ['Black.Ice.isl.srt', 'IS'];
         yield 'a two-letter sidecar' => ['Show - S01E01.en.srt', 'EN'];
         yield 'a three-letter sidecar' => ['Show - S01E01.eng.srt', 'EN'];
         yield 'a regional sidecar' => ['Movie (2019).pt-BR.srt', 'PT'];

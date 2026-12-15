@@ -33,6 +33,8 @@ final class SubtitleNameParserTest extends TestCase
         yield 'cc' => [self::STEM . '.cc.srt', '', '', false, true];
         yield 'no tags' => [self::STEM . '.srt', '', '', false, false];
         yield 'unknown tag is not a language' => [self::STEM . '.hdr.srt', '', '', false, false];
+        yield 'ice is a word and no language' => [self::STEM . '.ice.srt', '', '', false, false];
+        yield 'the other code of Icelandic' => [self::STEM . '.isl.srt', 'isl', 'is', false, false];
         yield 'stem in another case' => [strtoupper(self::STEM) . '.FR.srt', 'fr', 'fr', false, false];
     }
 
@@ -68,6 +70,7 @@ final class SubtitleNameParserTest extends TestCase
         yield 'title only' => ['subs_final.srt', '', '', false, false];
         yield 'a title spelled like a code is a title' => ['en.srt', '', '', false, false];
         yield 'roman numeral is not a language' => ['Movie.Part.II.srt', '', '', false, false];
+        yield 'a title that ends in ice' => ['Black.Ice.srt', '', '', false, false];
         yield 'a release tag stops the search' => ['Movie.2019.1080p.srt', '', '', false, false];
         yield 'a two-letter word is not read from words' => ['Stephen King It.srt', '', '', false, false];
         yield 'a language behind a descriptor' => ['Show.S01E06.en.signs.ass', 'en', 'en', false, false];

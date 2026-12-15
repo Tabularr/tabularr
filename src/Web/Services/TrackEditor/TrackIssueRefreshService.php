@@ -80,7 +80,7 @@ final class TrackIssueRefreshService
                 $issues[] = new TrackIssue(TrackIssueCode::ProjectionUnavailable, $entry->mediaFileId, [], 'The tracks of this file could not be checked.', sources: [new TrackIssueSource('track_check')]);
                 continue;
             }
-            $projection = TrackOutputProjectionFactory::entry($snapshot->getValue(), $entry)->log($this->resultHandler, __METHOD__);
+            $projection = TrackOutputProjectionFactory::entry($snapshot->getValue()->asEdited(), $entry)->log($this->resultHandler, __METHOD__);
             if ($projection->isFailure()) {
                 return Result::successWithObject(new TrackIssueReport([new TrackIssue(TrackIssueCode::StaleIdentity, $entry->mediaFileId, [], 'The tracks of this file changed after Edit Tracks opened. Close it and open it again.', sources: [new TrackIssueSource('track_check')])]));
             }

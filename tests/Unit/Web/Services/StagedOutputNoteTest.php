@@ -43,6 +43,7 @@ final class StagedOutputNoteTest extends TestCase
         yield 'label tracks of an MKV, changed in place' => [SubtitleApplyAction::Name, [$track], ['mkv'], ''];
         yield 'label tracks of an MP4' => [SubtitleApplyAction::Name, [$track], ['mkv', 'mp4'], 'video'];
         yield 'label tracks of an M4V' => [SubtitleApplyAction::Name, [$track], ['m4v'], 'video'];
+        yield 'label tracks of an AVI, which becomes an MKV' => [SubtitleApplyAction::Name, [$track], ['avi'], 'video'];
         yield 'trash files' => [SubtitleApplyAction::Trash, [$file], [], ''];
         yield 'trash tracks of an MKV' => [SubtitleApplyAction::Trash, [$track], ['mkv'], 'video'];
         yield 'nothing' => [SubtitleApplyAction::Fix, [], [], ''];

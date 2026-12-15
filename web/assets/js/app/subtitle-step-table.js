@@ -254,7 +254,9 @@ export function setOption(key, value) {
  * @param {Record<string, unknown>} values
  */
 export function usePreset(preset, values) {
-    step.options = {...values};
+    // The conversion to MKV that the person agreed to stays, because it is no choice of the preset.
+    const agreed = step.options.convert_only_needed ? {convert_to_mkv: true, convert_only_needed: true} : {};
+    step.options = {...values, ...agreed};
     step.preset = preset;
     step.previewRefused.clear();
 }
@@ -359,8 +361,9 @@ export function stepRequest() {
         selected: step.keys.filter((key) => step.selected.has(key)),
     };
     if (step.action === "name") {
-        // Label lists the cues of the row a person picked last.
-        return {...request, focus: step.focused};
+        // Label lists the cues of the row a person picked last, and its one option is the
+        // conversion to MKV that the person agreed to.
+        return {...request, focus: step.focused, ...(Object.keys(step.options).length === 0 ? {} : {options: stepOptions()})};
     }
     const preview = {...request, options: stepOptions(), preset: step.preset, focus: step.focus};
     return step.action === "fix" ? {...preview, preview_refused: Object.fromEntries(step.previewRefused)} : preview;

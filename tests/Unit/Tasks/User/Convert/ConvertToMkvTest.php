@@ -15,6 +15,7 @@ use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoText;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Conversion\DurationToleranceValidator;
+use App\MediaProcessing\Conversion\MkvConversion;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\MkvMergeProcessor;
 use App\Tasks\Batch\Results\ProcessOutcome;
@@ -74,10 +75,8 @@ final class ConvertToMkvTest extends TestCase
             $this->config,
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
-            $this->mkvMerge,
-            $this->mediainfo,
+            new MkvConversion($this->mkvMerge, $this->mediainfo, new DurationToleranceValidator(), self::createStub(ResultHandler::class)),
             LiveFileQueryFactory::create(),
-            new DurationToleranceValidator(), // live, on purpose
             $this->taskRunOptions,
         );
     }
@@ -136,7 +135,7 @@ final class ConvertToMkvTest extends TestCase
         $sourceTracks->method('options')->willReturn(Result::successWithArray([]));
         $processor = new MkvMergeProcessor($logger, new ResultHandler($logger), $installer, $temps, $runner, $paths, $sourceTracks, UnreadSourceFactory::reading());
         $this->primeDurations(3600.0, 3600.0);
-        $task = new ConvertToMkv($config, $logger, new ResultHandler($logger), $processor, $this->mediainfo, LiveFileQueryFactory::create(), new DurationToleranceValidator(), $this->taskRunOptions);
+        $task = new ConvertToMkv($config, $logger, new ResultHandler($logger), new MkvConversion($processor, $this->mediainfo, new DurationToleranceValidator(), new ResultHandler($logger)), LiveFileQueryFactory::create(), $this->taskRunOptions);
         $file = new TaskRunFile($source);
         if ($mode === 'locked') {
             $this->denyMutation($task, $file);
@@ -254,10 +253,8 @@ final class ConvertToMkvTest extends TestCase
             $config,
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
-            $this->mkvMerge,
-            $this->mediainfo,
+            new MkvConversion($this->mkvMerge, $this->mediainfo, new DurationToleranceValidator(), self::createStub(ResultHandler::class)),
             LiveFileQueryFactory::create(),
-            new DurationToleranceValidator(),
             $this->taskRunOptions,
         );
 
@@ -324,10 +321,8 @@ final class ConvertToMkvTest extends TestCase
             $config,
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
-            $this->mkvMerge,
-            $this->mediainfo,
+            new MkvConversion($this->mkvMerge, $this->mediainfo, new DurationToleranceValidator(), self::createStub(ResultHandler::class)),
             LiveFileQueryFactory::create(),
-            new DurationToleranceValidator(),
             $this->taskRunOptions,
         );
 

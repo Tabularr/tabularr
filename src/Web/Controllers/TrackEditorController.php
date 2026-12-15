@@ -23,6 +23,7 @@ use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Plans\TrackEditPlan;
 use App\Tasks\TrackEdit\StreamKind;
+use App\Tasks\TrackEdit\TrackEditConversion;
 use App\Tasks\TrackEdit\TrackEditDefaultProjection;
 use App\Tasks\TrackEdit\TrackPresetChain;
 use App\Tasks\TrackEdit\TrackSnapshotService;
@@ -223,7 +224,9 @@ final class TrackEditorController
             return Response::json(['ok' => false, 'error' => ReaderMessage::of($recipes)], 400);
         }
         $plan = Cast::toStringKeyedArray($planRaw);
-        $authorization = $this->authorizePlanAgainstCurrentFiles($plan);
+        // The dialog's check, or a person's yes to its question, which is the task's own option.
+        $converts = Cast::toBool($request->getBodyParam(TrackEditConversion::OPTION, TrackEditConversion::DEFAULT));
+        $authorization = $this->authorizePlanAgainstCurrentFiles($plan, $converts);
         if ($authorization->isFailure()) {
             $authorization->log($this->resultHandler, __METHOD__);
             return Response::json(['ok' => false, 'error' => ReaderMessage::of($authorization)], 400);
@@ -243,7 +246,7 @@ final class TrackEditorController
         // still being written is the flow where a concurrent writer does the most damage,
         // and equally where a user acting on a file they just added needs to proceed
         // anyway. Absence sends no option and rides the settings default.
-        $options = [];
+        $options = [TrackEditConversion::OPTION => $converts];
         if ($fileUseChoice !== null) {
             $options['check_file_use'] = $fileUseChoice;
         }
@@ -261,7 +264,7 @@ final class TrackEditorController
             // the recipe it was applied with.
             'applied_presets' => $chain,
             'plan' => $plan,
-            ...($options === [] ? [] : ['options' => $options]),
+            'options' => $options,
             'trigger_source' => 'manual',
         ])->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($launch->isFailureOrNoOp()) {
@@ -276,9 +279,10 @@ final class TrackEditorController
      * audio keeps at least one track of each. Subtitles have no minimum.
      *
      * @param array<string, mixed> $rawPlan
+     * @param bool $converts Whether the run converts a video whose container cannot hold its edit.
      * @return Result<null>
      */
-    private function authorizePlanAgainstCurrentFiles(array $rawPlan): Result
+    private function authorizePlanAgainstCurrentFiles(array $rawPlan, bool $converts): Result
     {
         $parsed = TrackEditPlan::fromArray($rawPlan)->log($this->resultHandler, __METHOD__);
         if ($parsed->isFailure()) {
@@ -347,7 +351,7 @@ final class TrackEditorController
                 }
             }
             $container = strtolower((string) pathinfo($file->filePath, PATHINFO_EXTENSION));
-            $refusal = Mp4TrackDefaults::refusalReason($container, TrackEditDefaultProjection::streams($entry, $record));
+            $refusal = $converts ? null : Mp4TrackDefaults::refusalReason($container, TrackEditDefaultProjection::streams($entry, $record));
             if ($refusal !== null) {
                 return Result::invalidArgumentFailure($refusal)->withCategory(LogCategory::forClass(self::class));
             }

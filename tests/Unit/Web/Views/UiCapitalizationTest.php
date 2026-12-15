@@ -165,10 +165,6 @@ final class UiCapitalizationTest extends TestCase
             'src/Web/Views/partials/settings/libraries/owed-refreshes.php' => [
                 'Refreshes are suggested after an upgrade' => $message,
             ],
-            'web/assets/js/app/playback-consent.js' => [
-                'This browser cannot play X video' => $message,
-                'Not converting X video' => $message,
-            ],
             'web/assets/js/app/context-menus.js' => [
                 'mkvmerge' => 'A tool keeps the spelling of its project.',
             ],

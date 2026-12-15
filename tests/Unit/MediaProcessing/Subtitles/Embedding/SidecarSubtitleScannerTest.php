@@ -321,6 +321,21 @@ final class SidecarSubtitleScannerTest extends TestCase
     }
 
     /** A regional tag is one language, with a two-letter region in upper case. */
+    /** `ice` in a file name is a word of the title, and `isl` beside it still names Icelandic. */
+    public function testIceInAFileNameIsNoLanguage(): void
+    {
+        $this->touch('Black.mkv');
+        $this->touch('Black.Ice.srt');
+        $this->touch('Black.Ice.isl.srt');
+
+        $found = $this->scanned(new SidecarSubtitleScanner(), $this->tmp . '/Black.mkv', ['srt']);
+
+        self::assertSame(['Black.Ice.isl.srt' => 'isl', 'Black.Ice.srt' => ''], array_column(array_map(
+            static fn(array $sidecar): array => [basename($sidecar['path']), $sidecar['language']],
+            $found,
+        ), 1, 0));
+    }
+
     public function testARegionalTagIsReadAsOneLanguage(): void
     {
         $this->touch('Movie.mkv');

@@ -28,6 +28,7 @@ use App\Library\Cleanup\TrashFolder;
 use App\Library\Files\DeleteReason;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
+use App\Library\Files\TrashCopyRole;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Services\LiveFileRegistrar;
 use App\Library\TitleTags\TitleTagPolicyService;
@@ -100,6 +101,9 @@ class UploadSubtitles extends AbstractBatchProcessor implements ProvidesOwnFiles
     /** @var array<string, FileReport> */
     private array $installedReports = [];
 
+    /** @var array<string, string> The trash path of each replaced file the library did not list, by the key of its path. */
+    private array $unlistedReplaced = [];
+
     /** Why the entry install() last refused was not placed, as its row shows it. */
     private ?ProcessOutcome $lastRefusal = null;
 
@@ -143,6 +147,7 @@ class UploadSubtitles extends AbstractBatchProcessor implements ProvidesOwnFiles
         $this->installedEntries = [];
         $this->installedPaths = [];
         $this->installedReports = [];
+        $this->unlistedReplaced = [];
         $this->settled = [];
         $provided = [];
         $plan = $this->taskPlanRegistry->getPlan();
@@ -203,6 +208,10 @@ class UploadSubtitles extends AbstractBatchProcessor implements ProvidesOwnFiles
         $entry = $this->installedEntries[PathNormalizer::onDiskKey($path)] ?? null;
         if ($entry === null) {
             return Result::logicFailure("The upload has no entry for this file\n" . LogText::path($path));
+        }
+        $replaced = $this->unlistedReplaced[PathNormalizer::onDiskKey($path)] ?? null;
+        if ($replaced !== null) {
+            $taskRunFile->addTrashFile(TrashCopyRole::REPLACED, $replaced, originalPath: $path);
         }
 
         return Result::successWithObject((new ProcessOutcomeBuilder())
@@ -403,6 +412,8 @@ class UploadSubtitles extends AbstractBatchProcessor implements ProvidesOwnFiles
                 if ($deleted->isFailure()) {
                     return $this->notPlaced('Could not record the replaced subtitle in the trash');
                 }
+            } elseif ($trashPath !== null) {
+                $this->unlistedReplaced[PathNormalizer::onDiskKey($target)] = $trashPath;
             }
             $this->staging->discard($received);
             $report = FileReport::summary('Uploaded ' . basename($target));

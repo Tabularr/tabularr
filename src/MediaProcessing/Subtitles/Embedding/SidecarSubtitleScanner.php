@@ -11,6 +11,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Rename\SidecarFiles;
 
@@ -146,7 +147,7 @@ final class SidecarSubtitleScanner
                 $hearing = true;
                 continue;
             }
-            if ($language === '' && preg_match('/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/', $p) === 1) {
+            if ($language === '' && !LanguageUtils::isFileNameWord($p) && preg_match('/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/', $p) === 1) {
                 $language = $this->formatLanguageTag($p);
             }
         }

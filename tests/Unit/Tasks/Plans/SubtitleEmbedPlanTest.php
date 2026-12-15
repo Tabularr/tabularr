@@ -32,6 +32,17 @@ final class SubtitleEmbedPlanTest extends TestCase
         self::assertTrue($file->hearingImpaired);
     }
 
+    public function testAVideoKeepsItsContainerOnlyWhenThePlanSaysSo(): void
+    {
+        $plain = SubtitleEmbedPlan::fromArray(['version' => 1, 'entries' => [self::entry()]]);
+        $kept = SubtitleEmbedPlan::fromArray(['version' => 1, 'entries' => [['keeps_container' => true] + self::entry()]]);
+
+        self::assertTrue($plain->isSuccess(), $plain->getMessage());
+        self::assertFalse($plain->getValue()->entries()[0]->keepsContainer);
+        self::assertTrue($kept->isSuccess(), $kept->getMessage());
+        self::assertTrue($kept->getValue()->entries()[0]->keepsContainer);
+    }
+
     public function testAFileWithNoLanguageEmbedsAsUndetermined(): void
     {
         $entry = self::entry();
@@ -53,6 +64,7 @@ final class SubtitleEmbedPlanTest extends TestCase
         yield 'a language that is not a code' => [['files' => [['language' => 'English!'] + self::file()]] + $entry, 'not a code'];
         yield 'a file with no fingerprint' => [['files' => [['path' => self::SRT, 'language' => 'en']]] + $entry, 'fingerprint'];
         yield 'an unknown file key' => [['files' => [['title' => 'English'] + self::file()]] + $entry, 'Unknown key "title"'];
+        yield 'a container mark that is no yes or no' => [['keeps_container' => 'mp4'] + $entry, 'invalid container mark'];
         yield 'a relative video' => [['path' => 'Season 01/Harbor Lights - S01E04.mkv'] + $entry, 'absolute path'];
     }
 

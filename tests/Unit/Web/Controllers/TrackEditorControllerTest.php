@@ -228,16 +228,27 @@ final class TrackEditorControllerTest extends TestCase
         $this->mediainfoRepository->method('findRecordByMediaFileId')->willReturn(Result::successWithObject(new \App\MediaInfo\Models\MediaInfoRecord(
             audioTracks: [new \App\MediaInfo\Models\MediaInfoAudio(streamOrder: 1, default: true)],
         )));
-        $this->taskHandler->expects(self::never())->method('launch');
-        $response = $this->controller->editTracksLaunch(new Request('POST', '/', body: ['plan' => [
+        $plan = [
             'version' => 2,
             'entries' => [['media_file_id' => 1, 'path' => $path, 'container' => 'mkv', 'tracks' => [[
                 'source_stream_order' => 1, 'uid' => null, 'stream_kind' => 'audio', 'language_edit' => null,
                 'title_edit' => ['operation' => 'leave', 'value' => null], 'flags' => ['default' => 'off'],
             ]], 'source' => [['source_stream_order' => 1, 'uid' => null, 'stream_kind' => 'audio', 'language' => '', 'title' => '']]]],
-        ]]));
+        ];
+        $launched = [];
+        $this->taskHandler->expects(self::once())->method('launch')->willReturnCallback(static function (array $input) use (&$launched): Result {
+            $launched[] = $input['options'] ?? null;
+
+            return Result::successWithArray(['job_id' => 1]);
+        });
+
+        $response = $this->controller->editTracksLaunch(new Request('POST', '/', body: ['plan' => $plan]));
         self::assertSame(400, $response->getStatusCode());
-        self::assertStringContainsString('Track edits skip this file because MP4 requires a Default audio track. Convert to MKV first.', $response->getBody());
+        self::assertStringContainsString('An MP4 cannot hold this edit, because it needs a Default audio track. Turn on Convert Unsupported Videos to MKV to edit it.', $response->getBody());
+
+        $response = $this->controller->editTracksLaunch(new Request('POST', '/', body: ['plan' => $plan, 'convert_to_mkv' => true]));
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame([['convert_to_mkv' => true]], $launched, 'the yes is the task option of the run');
     }
 
     public function testDialogPartialRendersErrorWhenFolderOutsideTitleTree(): void
@@ -261,7 +272,7 @@ final class TrackEditorControllerTest extends TestCase
         $response = $this->controller->editTracksDialogPartial(new Request('GET', '/x', ['file_ids' => range(1, 2_001)]));
 
         self::assertStringContainsString('inline-status--error', $response->getBody());
-        self::assertStringContainsString('Edit Tracks opens at most 2,000 MKV, MP4, and M4V files at once', $response->getBody());
+        self::assertStringContainsString('Edit Tracks opens at most 2,000 video files at once', $response->getBody());
     }
 
     /**

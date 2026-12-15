@@ -189,8 +189,8 @@ export function isReordered(file) {
 }
 
 /**
- * Whether the edits of the shown files write a new video. An MP4 is rewritten by any edit, and
- * an MKV by a removed or moved track. Every other MKV edit is made in place. It reads the marks
+ * Whether the edits of the shown files write a new video. An MP4 is rewritten by any edit, so is a
+ * video that is converted to MKV, and an MKV is by a removed or moved track. Every other MKV edit is made in place. It reads the marks
  * of `syncModifiedTracks()`.
  *
  * @returns {boolean}
@@ -200,7 +200,7 @@ export function writesNewVideo() {
         if (!file.supported || file.hidden || !file.tracks.some((track) => track.view.modifiedFields.length > 0)) {
             return false;
         }
-        if (["mp4", "m4v"].includes(file.container)) {
+        if (file.converts || ["mp4", "m4v"].includes(file.container)) {
             return true;
         }
         return isReordered(file) || file.tracks.some((track) => !track.keep);

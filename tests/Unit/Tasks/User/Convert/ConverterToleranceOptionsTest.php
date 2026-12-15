@@ -13,6 +13,7 @@ use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Conversion\DurationToleranceValidator;
+use App\MediaProcessing\Conversion\MkvConversion;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\FfmpegProcessor;
 use App\MediaProcessing\Pipeline\Processors\MkvMergeProcessor;
@@ -57,10 +58,8 @@ final class ConverterToleranceOptionsTest extends TestCase
             $this->config(),
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
-            $mkvMergeProcessor,
-            $this->mediainfoService($originalDuration, $outputDuration),
+            new MkvConversion($mkvMergeProcessor, $this->mediainfoService($originalDuration, $outputDuration), new DurationToleranceValidator(), self::createStub(ResultHandler::class)),
             LiveFileQueryFactory::create(),
-            new DurationToleranceValidator(),
             $this->runOptions($options),
         );
 

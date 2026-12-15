@@ -2124,7 +2124,7 @@
         },
         "c89a360c": {
             "label": "Edit Tracks",
-            "description": "Audio, subtitle, and video tracks in MKV, MP4, and M4V files are reordered, removed, retagged, and given new flags.",
+            "description": "Audio, subtitle, and video tracks in MKV, MP4, and M4V files are reordered, removed, retagged, and given new flags. With Convert Unsupported Videos to MKV on, other videos are converted to MKV as they are edited.",
             "icon": "fa-sliders"
         },
         "cb0081ea": {
@@ -3414,6 +3414,7 @@
         "Convert Options",
         "Convert and Play",
         "Convert and Play This Once",
+        "Convert to MKV",
         "Copy",
         "Copy Address",
         "Copy Here",

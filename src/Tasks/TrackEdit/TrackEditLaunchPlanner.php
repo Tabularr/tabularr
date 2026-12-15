@@ -89,6 +89,7 @@ final class TrackEditLaunchPlanner
         private readonly TrackEditRepeatGuard $repeatGuard,
         private readonly LoggerInterface $logger,
         private readonly ResultHandler $resultHandler,
+        private readonly TrackEditConversion $conversion,
     ) {}
 
     /**
@@ -102,9 +103,11 @@ final class TrackEditLaunchPlanner
      * @param bool $readsDetailedFirst Whether the run reads a waiting file's Detailed MediaInfo
      *     itself, as {@see \App\Tasks\Batch\DetailedMediaInfoCheck::readsTheFileItself()} says,
      *     so the launch reads it before it plans the file.
+     * @param array<array-key, mixed> $runOptions The run's options, which {@see TrackEditConversion}
+     *     reads the conversion to MKV from. A video the run converts is planned as the MKV it becomes.
      * @return Result<TrackEditLaunchCompilation>
      */
-    public function compile(array $presets, array $mediaFileIds, array $targetPaths = [], bool $repeats = false, bool $walksFolders = false, bool $readsDetailedFirst = false): Result
+    public function compile(array $presets, array $mediaFileIds, array $targetPaths = [], bool $repeats = false, bool $walksFolders = false, bool $readsDetailedFirst = false, array $runOptions = []): Result
     {
         $recipes = $this->parseRecipes($presets);
         if ($recipes->isFailure()) {
@@ -218,6 +221,7 @@ final class TrackEditLaunchPlanner
         $presetNames = array_map(static fn(TaskPreset $preset): string => $preset->presetName, $presets);
         $removedTracks = 0;
         $filesLosingTracks = 0;
+        $convertedFiles = 0;
         foreach ($sources as $source) {
             $snapshot = $this->snapshotService->fromMediaInfo(
                 $source['record'],
@@ -230,10 +234,12 @@ final class TrackEditLaunchPlanner
                 $this->skip($snapshot->getMessage());
                 continue;
             }
-            $preview = $this->recipeCompiler->compile(
+            [$file, $preview, $converts] = TrackEditConversion::compile(
+                $this->recipeCompiler,
                 $snapshot->getValue(),
                 $recipes->getValue(),
                 $this->languageUtils->trackTitleNameMap(),
+                $this->conversion->takes($runOptions, $source['path']),
             );
             if ($preview->skipped) {
                 $this->logger->info(sprintf('Skipped file %s: %s', LogText::path($source['path']), $preview->skipReason), LogCategory::forClass(self::class));
@@ -245,7 +251,7 @@ final class TrackEditLaunchPlanner
                 }
                 continue;
             }
-            $look = $repeats ? $this->repeatGuard->look($presetKey, $recipes->getValue(), $snapshot->getValue(), $preview, time()) : TrackEditRepeatLook::Settles;
+            $look = $repeats ? $this->repeatGuard->look($presetKey, $recipes->getValue(), $file, $preview, time(), $converts) : TrackEditRepeatLook::Settles;
             if ($look === TrackEditRepeatLook::Left) {
                 $this->logger->info(sprintf('Skipped file %s: its presets left its tracks as they are and would change them again at every run.', LogText::path($source['path'])), LogCategory::forClass(self::class));
                 $entries[] = $this->entryToArray($preview->toEntry()) + ['unsettled_presets' => $presetNames] + self::fastReadMark($source);
@@ -261,6 +267,10 @@ final class TrackEditLaunchPlanner
             $removedTracks += $removed;
             $filesLosingTracks += $removed > 0 ? 1 : 0;
             $entry = $this->entryToArray($preview->toEntry()) + self::fastReadMark($source);
+            if ($converts) {
+                $entry['converts'] = true;
+                $convertedFiles++;
+            }
             if ($look === TrackEditRepeatLook::ChangesOnce) {
                 $entry['repeat_check'] = (new TrackEditRepeatCheck($presetKey, $presetNames, $source['original_language']))->toArray();
             }
@@ -287,7 +297,7 @@ final class TrackEditLaunchPlanner
             return Result::invalidMetadataFailure('No selected file could be compiled safely.')->withCategory(LogCategory::forClass(self::class));
         }
         return Result::successWithObject(
-            new TrackEditLaunchCompilation(['version' => 2, 'entries' => $entries], $skipped, $left, $removedTracks, $filesLosingTracks),
+            new TrackEditLaunchCompilation(['version' => 2, 'entries' => $entries], $skipped, $left, $removedTracks, $filesLosingTracks, $convertedFiles),
             sprintf('Preset plan compiled for %s file(s), %s skipped.', CountFormatter::format(count($entries)), CountFormatter::format(count($skipped))),
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));

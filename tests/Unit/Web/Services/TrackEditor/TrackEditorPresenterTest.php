@@ -71,11 +71,13 @@ final class TrackEditorPresenterTest extends TestCase
         self::assertNotContains('mp4_defaults_cleared', array_column($view['issues'], 'code'));
     }
 
-    /** Convert to MKV takes a video, so the advice is left off a track or a subtitle. */
-    #[\PHPUnit\Framework\Attributes\TestWith(['avi', 'Edit Tracks changes MKV, MP4, and M4V files. Run Convert to MKV on this file first.'])]
+    /** An audio file, a subtitle, a disc image, and a file of a disc folder are never converted, so none is offered. */
+    #[\PHPUnit\Framework\Attributes\TestWith(['iso', 'Edit Tracks changes MKV, MP4, and M4V files only.'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['m2ts', 'Edit Tracks changes MKV, MP4, and M4V files only.', 'BDMV/STREAM/'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['wmv', 'Edit Tracks cannot edit the tracks of a video in the WMV format, because it cannot be converted to MKV.'])]
     #[\PHPUnit\Framework\Attributes\TestWith(['flac', 'Edit Tracks changes MKV, MP4, and M4V files only.'])]
     #[\PHPUnit\Framework\Attributes\TestWith(['srt', 'Edit Tracks changes MKV, MP4, and M4V files only.'])]
-    public function testAFileOfAnotherKindSaysWhatCanBeEdited(string $extension, string $reason): void
+    public function testAFileOfAnotherKindSaysWhatCanBeEdited(string $extension, string $reason, string $folder = ''): void
     {
         $handler = new ResultHandler(self::createStub(LoggerInterface::class));
         $mediaFiles = self::createStub(MediaFileRepository::class);
@@ -83,7 +85,7 @@ final class TrackEditorPresenterTest extends TestCase
             1,
             10,
             1,
-            'C:/library/item.' . $extension,
+            'C:/library/' . $folder . 'item.' . $extension,
             'item.' . $extension,
             $extension,
             1,
@@ -112,7 +114,40 @@ final class TrackEditorPresenterTest extends TestCase
         $view = $presenter->fileViews([1])->getValue()[0];
 
         self::assertFalse($view['supported']);
+        self::assertFalse($view['converts']);
         self::assertSame($reason, $view['reason']);
+    }
+
+    /** An AVI lists its tracks like any file, with the flags its MKV gets, because the AVI states none. */
+    public function testAnUnsupportedVideoListsItsTracksAsTheMkvItBecomes(): void
+    {
+        $mediaFiles = self::createStub(MediaFileRepository::class);
+        $mediaFiles->method('findFileById')->willReturn(FileLookup::found(new MediaFile(1, 10, 1, 'C:/library/item.avi', 'item.avi', 'avi', 1, null, 1, null, null, '2026-01-01 00:00:00', 'en')));
+        $mediainfo = self::createStub(MediaInfoRepository::class);
+        $mediainfo->method('findRecordByMediaFileId')->willReturn(Result::successWithObject(new MediaInfoRecord(
+            audioTracks: [new MediaInfoAudio(streamOrder: 1, format: 'MPEG Audio')],
+        )));
+        $presenter = new TrackEditorPresenter(
+            $mediaFiles,
+            $mediainfo,
+            self::createStub(TaskPresetRepository::class),
+            new TrackSnapshotService(new TrackLanguageNormalizer(new LanguageUtils())),
+            new LanguageUtils(),
+            new ResultHandler(self::createStub(LoggerInterface::class)),
+            self::createStub(UiPresetRepository::class),
+            $this->configStub(true),
+            new FileIconService(),
+            new LanguageCatalog(new LanguageUtils()),
+            \Tests\Support\TrackIssueTestFactory::checks(),
+            new TaskRegistry(),
+        );
+
+        $view = $presenter->fileViews([1])->getValue()[0];
+
+        self::assertSame([true, true, ''], [$view['supported'], $view['converts'], $view['reason']]);
+        $flags = $view['tracks'][0]['flag_states'] ?? null;
+        self::assertIsArray($flags);
+        self::assertSame(['on', 'off'], [$flags['default'], $flags['forced']]);
     }
 
     public function testSnapshotProjectionKeepsMediaInfoSpecs(): void

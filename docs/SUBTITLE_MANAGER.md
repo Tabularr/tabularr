@@ -470,6 +470,16 @@ different files, and a task's name and its processed-file record say which one i
 - One video holding ASS and WebVTT tracks converts one format per Apply. The router takes
   the first format and refuses the video's other tracks with the reason, because two remuxes
   of one video would each invalidate the other's plan.
+- Embed, Label, and Move to Trash take a video whose container cannot hold the change by converting
+  it to MKV. `SubtitleActionRules::conversions()` names the actions that convert a row's video, the
+  tree writes them to `data-converts`, and `subtitle-manager.js` asks `askToConvert()` before it
+  opens the step. The yes goes along as the option `convert_to_mkv`. Embed sends
+  `convert_only_needed` too, and the router then marks each video that takes its files as it is with
+  `keeps_container` in the plan, so an MP4 beside an AVI stays an MP4.
+- Embed Subtitles stages nothing, so a conversion whose MKV would hold fewer tracks than the video
+  fails, and nothing changes.
+- A track of a WebM has a UID in the library and none in the cue extraction, which reads UIDs from an
+  MKV alone, so `EmbeddedTextManifest::findTrack()` finds it by its place in the file.
 - Convert skips an external file whose target name exists, with the conflict as its reason.
   No embedded track converts to ASS.
 - Keep Both inserts a counter before the language, as `Name.1.en.srt`. In a check on

@@ -19,7 +19,13 @@ final class TrackRemovalLanguages
         return in_array(strtolower(trim($language)), ['', 'und', 'null'], true);
     }
 
-    /** @param list<string> $list */
+    /**
+     * Whether a list names a track's language, as {@see LanguageMatcher} reads it, so Norwegian names
+     * Bokmål and Nynorsk. `original` names the title's original language with its written forms,
+     * because a title is on record as Norwegian while its tracks are mostly tagged Bokmål.
+     *
+     * @param list<string> $list
+     */
     public function matches(string $language, array $list, string $original): bool
     {
         if (self::isUntagged($language)) {
@@ -32,23 +38,10 @@ final class TrackRemovalLanguages
                 $value = $code === null ? null : $this->normalizer->wholeLanguageOf($code);
             }
             if ($value !== null) {
-                array_push($resolved, $value, ...$this->writtenFormsOf($value));
+                $resolved[] = $value;
             }
         }
         return $resolved !== [] && $this->matcher->matches($language, $resolved);
-    }
-
-    /**
-     * The written forms a list's language holds, so Norwegian names Bokmål and Nynorsk. A tag with
-     * a region names itself alone.
-     *
-     * @return list<string>
-     */
-    private function writtenFormsOf(string $value): array
-    {
-        $code = str_contains($value, '-') || str_contains($value, '_') ? null : $this->normalizer->normalize($value);
-
-        return $code === null ? [] : $this->normalizer->writtenFormsOf($code);
     }
 
     /**
