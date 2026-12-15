@@ -27,7 +27,6 @@ use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Contracts\OrdersFoundFilesInterface;
 use App\Tasks\Batch\Contracts\UsesDetailedMediaInfoInterface;
 use App\Tasks\Batch\Models\BatchContext;
-use App\Tasks\User\Manage\MovedAlong;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
@@ -45,6 +44,7 @@ use App\Tasks\Execution\Models\LongNamesTaskOption;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Plans\RenamePlan;
 use App\Tasks\Plans\TaskPlanRegistry;
+use App\Tasks\User\Manage\MovedAlong;
 use App\Tasks\User\Manage\RenameFiles;
 
 /**

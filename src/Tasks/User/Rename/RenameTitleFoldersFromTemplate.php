@@ -14,7 +14,6 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Batch\Models\BatchContext;
-use App\Tasks\User\Manage\MovedAlong;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
@@ -32,6 +31,7 @@ use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\User\Manage\MovedAlong;
 
 /**
  * Renames the title folders of series and movies that no Sonarr or Radarr manages with the
