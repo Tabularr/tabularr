@@ -153,23 +153,93 @@ describe("mounted task options", () => {
         expect(first.collect().quality).toBe(20);
     });
 
-    it("follows a chosen track preset that converts, and keeps a person's own choice", async () => {
+    /** Edit Tracks' options with a preset that converts, 4, and one that does not, 3. */
+    function mountEditTracks() {
         document.body.insertAdjacentHTML("beforeend", '<script type="application/json" id="task-keys">{"editTracks": "c89a360c"}</script>');
         const bar = document.createElement("div");
         document.body.appendChild(bar);
-        window.htmx = {ajax: vi.fn((_method, _url, {target}) => {
-            target.innerHTML = `<div data-task-key="c89a360c" data-presets='[{"id":3,"preset_name":"Plain","options":{}},{"id":4,"preset_name":"Converts","options":{"convert_to_mkv":true}}]'>
-                <div id="preset-ids" data-token-field='{"orderable":true,"values":[],"options":[{"value":"3","label":"Plain"},{"value":"4","label":"Converts"}]}'></div></div>`;
+        const stored = {3: {}, 4: {convert_to_mkv: true}};
+        window.htmx = {ajax: vi.fn((_method, url, {target}) => {
+            const values = (new URL(url, "http://localhost").searchParams.get("selected_preset_ids") || "").split(",").filter(Boolean);
+            target.innerHTML = `<div data-task-key="c89a360c" data-presets='[{"id":3,"preset_name":"Plain","options":${JSON.stringify(stored[3])}},{"id":4,"preset_name":"Converts","options":${JSON.stringify(stored[4])}}]'>
+                <div id="preset-ids" data-token-field='{"orderable":true,"values":${JSON.stringify(values)},"options":[{"value":"3","label":"Plain"},{"value":"4","label":"Converts"}]}'></div></div>`;
             target.dispatchEvent(new CustomEvent("htmx:afterSettle"));
         })};
         const editor = mount({key: "c89a360c", label: "Edit Tracks", default_options: {convert_to_mkv: false},
             options_schema: [{key: "convert_to_mkv", type: "checkbox", label: "Convert Unsupported Videos to MKV", folded: true}]}, {presetHost: bar});
-        await editor.loadPresets();
         const choose = (...ids) => {
             const host = bar.querySelector("[data-token-field]");
             getTokenField(host.id).setValues(ids);
             host.dispatchEvent(new Event("change", {bubbles: true}));
         };
+        return {editor, choose, stored};
+    }
+
+    it("follows a chosen track preset that converts after Reset All too", async () => {
+        const {editor, choose} = mountEditTracks();
+        await editor.loadPresets();
+        choose("4");
+
+        editor.render({convert_to_mkv: false});
+        await editor.loadPresets();
+        expect(editor.collect()).toMatchObject({convert_to_mkv: false, preset_ids: []});
+        choose("4");
+        expect(editor.collect().convert_to_mkv).toBe(true);
+    });
+
+    it("keeps a person's own choice when the dialog opens again after a preset that converts", async () => {
+        const {editor, choose} = mountEditTracks();
+        await editor.loadPresets();
+        choose("4");
+
+        editor.render({convert_to_mkv: true});
+        await editor.loadPresets();
+        expect(editor.collect()).toMatchObject({convert_to_mkv: true, preset_ids: []});
+    });
+
+    it("opens a dry run's options as they were, and follows its presets from there", async () => {
+        const {editor, choose} = mountEditTracks();
+
+        editor.render({convert_to_mkv: true});
+        await editor.loadPresets(null, ["4"], {keepOptions: true});
+        expect(editor.collect()).toMatchObject({convert_to_mkv: true, preset_ids: ["4"]});
+        choose("3");
+        expect(editor.collect().convert_to_mkv).toBe(false);
+
+        editor.render({convert_to_mkv: false});
+        await editor.loadPresets(null, ["4"], {keepOptions: true});
+        expect(editor.collect().convert_to_mkv).toBe(false);
+    });
+
+    it("tells a conversion a preset turned on from a person's own, so only the person's is remembered", async () => {
+        const {editor, choose} = mountEditTracks();
+        await editor.loadPresets();
+        choose("4");
+        expect(editor.presetOptionKeys()).toEqual(["convert_to_mkv"]);
+        choose();
+        expect(editor.presetOptionKeys()).toEqual([]);
+
+        field(editor, "convert_to_mkv").checked = true;
+        choose("4");
+        expect(editor.presetOptionKeys()).toEqual([]);
+        choose("3");
+        expect(editor.collect().convert_to_mkv).toBe(true);
+    });
+
+    it("reads a chosen track preset again after the builder saved it", async () => {
+        const {editor, choose, stored} = mountEditTracks();
+        await editor.loadPresets();
+        choose("3");
+        stored[3] = {convert_to_mkv: true};
+
+        document.dispatchEvent(new CustomEvent("track-preset-saved", {detail: {preset_id: 3}}));
+
+        await vi.waitFor(() => expect(editor.collect()).toMatchObject({convert_to_mkv: true, preset_ids: ["3"]}));
+    });
+
+    it("follows a chosen track preset that converts, and keeps a person's own choice", async () => {
+        const {editor, choose} = mountEditTracks();
+        await editor.loadPresets();
 
         choose("4");
         expect(editor.collect()).toMatchObject({convert_to_mkv: true, preset_ids: ["4"]});

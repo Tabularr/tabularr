@@ -201,6 +201,9 @@ export function createTaskOptionsEditor(fields, def, options = {}) {
         void prefetchValueCatalogs(suggestedCatalogs(Array.isArray(def.options_schema) ? def.options_schema : []))
             .then(() => disposed || options.onChange?.());
         fields.innerHTML = renderOptionFields(def, values);
+        // These values are the person's own until a preset chosen from here on changes one.
+        presetsConvert = false;
+        presetTurnedOn = false;
         scopeControlIds(fields);
         placeRunModeSwitch();
         frame?.classList.toggle("task-picker-frame--single", fields.querySelector("[role=\"tab\"]") === null);
@@ -429,26 +432,41 @@ export function createTaskOptionsEditor(fields, def, options = {}) {
         syncRemovesTracksNote(bar?.querySelector("[data-removes-tracks-note]"), options, selectedPresetIds());
     }
 
-    /** Whether a chosen track preset turned the conversion to MKV on, so leaving the preset out turns it off again. */
+    /** Whether a chosen track preset has the conversion to MKV on. */
     let presetsConvert = false;
+
+    /** Whether a preset turned the option on rather than a person, so leaving the preset out turns it off again. */
+    let presetTurnedOn = false;
 
     /**
      * Follows the chosen track presets with Convert Unsupported Videos to MKV, the one option a
-     * track preset holds beside its tracks. A person's own choice stays while no chosen preset
-     * has the option.
+     * track preset holds beside its tracks. A person's own choice stays.
+     *
+     * @param {boolean} [opening] whether the form holds a run's own options, as Edit Options opens
+     *     it, which the presets that run used do not change
      */
-    function syncPresetConversion() {
+    function syncPresetConversion(opening = false) {
         const field = fields.querySelector("[data-option-key=\"convert_to_mkv\"]");
         if (!(field instanceof HTMLInputElement) || taskKey !== roleKey("editTracks")) {
             return;
         }
         const chosen = new Set(selectedPresetIds().map(String));
         const converts = presets().some((/** @type {Record<string, any>} */ preset) => chosen.has(String(preset.id)) && preset.options?.convert_to_mkv === true);
-        if (converts !== presetsConvert && field.checked !== converts) {
+        if (opening) {
+            presetTurnedOn = converts && field.checked;
+        } else if (converts !== presetsConvert && field.checked !== converts && (converts || presetTurnedOn)) {
             field.checked = converts;
+            presetTurnedOn = converts;
             refresh(def);
+        } else if (!converts) {
+            presetTurnedOn = false;
         }
         presetsConvert = converts;
+    }
+
+    /** The options whose value a chosen preset gave, which are no choice of the person to remember. @returns {string[]} */
+    function presetOptionKeys() {
+        return presetTurnedOn ? ["convert_to_mkv"] : [];
     }
 
     /**
@@ -905,8 +923,10 @@ export function createTaskOptionsEditor(fields, def, options = {}) {
      * bar opens with `selectedPresetIds` chosen in their order, as Edit Options opens a dry run's.
      * @param {string|number|null} [selectedPresetId]
      * @param {string[]} [selectedPresetIds]
+     * @param {{keepOptions?: boolean}} [opening] `keepOptions` is set by Edit Options, whose form
+     *     already holds the options of the run the presets come from
      */
-    async function loadPresets(selectedPresetId = null, selectedPresetIds = []) {
+    async function loadPresets(selectedPresetId = null, selectedPresetIds = [], {keepOptions = false} = {}) {
         if (!bar || disposed) {
             return;
         }
@@ -945,6 +965,7 @@ export function createTaskOptionsEditor(fields, def, options = {}) {
                 syncPresetConversion();
             });
             syncRemovalNote();
+            syncPresetConversion(keepOptions);
             refreshSave();
         };
         bar.addEventListener("htmx:afterSettle", settle, {signal: lifetime.signal});
@@ -988,7 +1009,7 @@ export function createTaskOptionsEditor(fields, def, options = {}) {
         collect, missing, isValid: () => missing() === null, refresh: () => refresh(def), openTab, reveal, isDryRun,
         resetField, loadPresets, presets, selectedPresetId, selectPreset, refreshSave,
         savePreset, newPreset, duplicatePreset, renamePreset, confirmName, cancelName, deletePreset,
-        changedCount, setRunMode, closeMenus, destroy,
+        changedCount, presetOptionKeys, setRunMode, closeMenus, destroy,
     };
     editors.set(fields, api);
     [bar, frame].forEach((host) => {
@@ -997,6 +1018,13 @@ export function createTaskOptionsEditor(fields, def, options = {}) {
         }
     });
     installFieldEvents();
+    if (bar && taskKey !== "" && taskKey === roleKey("editTracks")) {
+        // The Edit Presets button beside the presets changes them, so the bar reads them again and
+        // keeps the ones chosen.
+        ["track-preset-saved", "track-preset-deleted"].forEach((name) => {
+            document.addEventListener(name, () => void loadPresets(null, selectedPresetIds()), {signal: lifetime.signal});
+        });
+    }
     return api;
 }
 

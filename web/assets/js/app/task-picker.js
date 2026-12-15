@@ -1668,7 +1668,7 @@ function showTaskPickerConfigure(def, {keepOptions = false} = {}) {
         renderPickerOptionFields(def, {...taskDefaults, ..._edit.options});
         pickerEditor(def)?.openTab("task");
         renderSavedSettingsBanner(false, _edit.job_id);
-        void pickerEditor(def)?.loadPresets(null, _edit.preset_ids);
+        void pickerEditor(def)?.loadPresets(null, _edit.preset_ids, {keepOptions: true});
         return;
     }
     const savedOptions = loadRememberedPickerOptions(def);
@@ -2021,7 +2021,9 @@ async function launchPickerTaskWithMonitor(monitor) {
     const options = collectPickerOptions();
     const def = getTaskDefByKey(taskKey);
     if (def) {
-        saveRememberedPickerOptions(def, options);
+        // A value a chosen preset gave goes with the preset, so the next run does not start with it.
+        const ofPresets = new Set(editor?.presetOptionKeys() ?? []);
+        saveRememberedPickerOptions(def, Object.fromEntries(Object.entries(options).filter(([key]) => !ofPresets.has(key))));
     }
     await launchBulkTask(taskKey, options, monitor);
 }
