@@ -68,7 +68,6 @@ import {forgetAudioPicks} from "app/subtitle-audio";
 import {drawStrip, labelCheckedRows, markAlertSteps, stripKey} from "app/new-subtitle-walk";
 import {htmxValuesOf, jsonBodySource} from "app/htmx-json-body";
 import {toggleCallout} from "app/callout";
-import {askToConvert} from "app/convert-to-mkv";
 
 /**
  * The Sync to Audio module once a step has shown its panel, or null before. The step loads it
@@ -405,13 +404,17 @@ async function openStepAsking(action, options = {}, rows = {}) {
     const held = formats.filter((format) => format === "mp4").length;
     const reason = action !== "embed" || held === 0 ? action : held === formats.length ? "image" : "mixed";
     askingBeforeStep = true;
-    const answer = await askToConvert({
-        containers: formats,
-        cannot: CANNOT[reason] ?? CANNOT.name,
-        staged: action !== "embed" && managerRoot()?.dataset.conversionsWait === "1",
-    }).finally(() => {
+    let answer = "back";
+    try {
+        const {askToConvert} = await import("app/convert-to-mkv");
+        answer = await askToConvert({
+            containers: formats,
+            cannot: CANNOT[reason] ?? CANNOT.name,
+            staged: action !== "embed" && managerRoot()?.dataset.conversionsWait === "1",
+        });
+    } finally {
         askingBeforeStep = false;
-    });
+    }
     if (answer === "convert" && managerRoot()) {
         openStep(action, {...options, convert_to_mkv: true, ...(action === "embed" ? {convert_only_needed: true} : {})}, rows);
     }

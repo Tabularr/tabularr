@@ -9,7 +9,8 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 vi.mock("app/confirm", () => ({confirmDialog: vi.fn(async () => true), confirmAsk: vi.fn()}));
 
 import {confirmAsk, confirmDialog} from "app/confirm";
-import {askToConvert, formatCounts} from "app/convert-to-mkv";
+import {askToConvert} from "app/convert-to-mkv";
+import {formatCounts} from "app/track-editor-model";
 import {submitEditTracks} from "app/track-editor";
 import {mountDialog} from "./support/edit-tracks-dialog.js";
 

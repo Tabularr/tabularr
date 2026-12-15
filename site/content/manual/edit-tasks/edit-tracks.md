@@ -1,6 +1,6 @@
 ---
 title: Edit Tracks
-description: Edit Tracks reorders, removes, retags, and reflags the audio, subtitle, and video tracks of MKV and MP4 files, from an edit you make by hand or from presets you run on many files.
+description: Edit Tracks reorders, removes, retags, and reflags the audio, subtitle, and video tracks of MKV and MP4 files, and of other videos it converts to MKV, from an edit you make by hand or from presets you run on many files.
 order: 4
 covers:
   - task:c89a360c
@@ -40,7 +40,8 @@ For each file, the task then does this.
 1. It reads the file's tracks from the library's MediaInfo, so the file must have been scanned.
 2. It checks that the file still holds the tracks the plan was made from, no more and no fewer, with the same kind and identity. A file whose tracks changed since the plan was made fails, and nothing is written.
 3. It picks the tool. On an MKV, a change of language, title, or flag alone is written in place with mkvpropedit. Before it writes a flag that way which MediaInfo does not report for an MKV, such as *SDH* or *Commentary* with MediaInfo before version 26.05, it reads the file's own flags with mkvmerge and writes only a flag that differs, so a schedule or a trigger changes the file once. mkvpropedit finds a track by the unique ID most MKV files give each track, and a track without one, as in a file an old or unusual program wrote, by its position in the file, so its change is written in place too. Removing or reordering tracks rewrites the MKV with mkvmerge. An MP4 or M4V is rewritten with FFmpeg for any change, and keeps its chapters and cover art. A file that cannot be read to its end, as from a share that drops, stays as it was.
-4. A rewritten file is checked and installed in place of the old one, and the old one goes to the trash. An in-place edit changes the file where it stands.
+4. A video whose container cannot hold its edit, such as an AVI, a MOV, or a WebM, is skipped, or converted to MKV with the edit while [Convert Unsupported Videos to MKV](#convert-unsupported-videos-to-mkv) is on.
+5. A rewritten file is checked and installed in place of the old one, and the old one goes to the trash. An in-place edit changes the file where it stands.
 
 The two kinds of change take very different time and space. mkvpropedit changes only the MKV's header, the part of the file that lists its tracks with their languages, titles, and flags, so it writes a few kilobytes however large the file is. FFmpeg cannot change an MP4 or M4V file where it stands and can only write a whole new file, so even an edit that copies every track unchanged reads and writes every byte, and the new file needs free space as large as the old one until it takes its place. Removing or reordering tracks needs mkvmerge, which writes a whole new file too. That new file is why a rewrite can wait in *Staged Files* and leaves the old file in the trash, while an in-place edit of an MKV does neither.
 
@@ -85,6 +86,8 @@ The track editor asks before *Apply Edits* removes a track, as [Removing tracks]
 
 A rewrite, which removing or reordering tracks and any MP4 edit is, waits in [Staged Files](/manual/tasks/staged-files) when *Auto-accept Output* is off, which the track editor says beside *Apply*. *Reject* moves it to the trash, or deletes it when no trash is set. Once installed, the old file is in [the trash](/manual/tasks/trash) with every track it had. Its [File History](/manual/tasks/file-history) shows the change, and *Restore* on the old version puts it back.
 
+A converted video is a rewrite too: the original goes to the trash, and the MKV beside it keeps its filename with the extension `.mkv`.
+
 An in-place edit of an MKV keeps no copy of the file. It changes the file at once, even with *Auto-accept Output* off, and nothing goes to *Staged Files* or the trash. The run stores the languages, titles, and flags it changed, and *Restore* on the old version in *File History* writes them back with mkvpropedit. The file keeps its current name.
 
 *Restore* refuses, and its tooltip says why, when:
@@ -105,13 +108,25 @@ An in-place MKV edit needs {setting:tools.mkvpropedit_path}, a rewritten MKV nee
 
 <!-- task:options c89a360c -->
 
-The edit lives in the track editor or in the presets, not in options of the task. [Task presets](/guides/tasks/task-presets#presets-of-edit-tracks) explains how several presets combine. *Ask Connections to Rescan* decides whether Sonarr, Radarr, and the media servers hear of the change.
+The edit lives in the track editor or in the presets, not in an option of the task.
+
+### Convert Unsupported Videos to MKV
+
+The option is off by default. Edit Tracks writes MKV, MP4, and M4V files. When the option is on, a video in another container that Tabularr can convert, such as an AVI, a MOV, or a WebM, is converted to MKV and edited in the same run, as {task:4c0462e8} converts it: the picture and the sound are copied without encoding them again, and the text subtitles of an MP4 become SRT. An MP4 or M4V is converted only when it cannot hold the edit, because the edit would leave a kind of track with no *Default* track.
+
+Only a video that the edit changes is converted, so a second run finds the MKV with its tracks as the presets leave them and changes nothing. A sound file, a subtitle file, and the folders and images of a disc are never converted. When the conversion leaves out a track that mkvmerge cannot read, the MKV waits in [Staged Files](/manual/tasks/staged-files), whatever *Auto-accept Output* says, and the original stays where it is.
+
+A run over a folder then also takes the videos in those containers, unless you changed *Required Extensions*, which then decides alone. The run says how many videos it converts, and a dry run how many it would, and the row of each such file in the task monitor says it was converted.
+
+A schedule and a trigger take the option from their presets, because they hold no options of their own. The *Tracks Preset Builder* has it under *Advanced* at the end of *Video*, and one preset with the option on turns it on for the whole run. The Edit Tracks dialog has the same option as [a check above the tracks](../media-table/edit-tracks.md#videos-edit-tracks-cannot-write).
+
+ [Task presets](/guides/tasks/task-presets#presets-of-edit-tracks) explains how several presets combine. *Ask Connections to Rescan* decides whether Sonarr, Radarr, and the media servers hear of the change.
 
 ## What it skips
 
 <!-- task:skips c89a360c -->
 
-Whether a preset skips a file is decided when the run starts, from the tracks the file has then. A file stays in the run when a preset skips it, because no track other than a commentary track matches *Tracks to Keep* while *If None Match* is *Skip the File*, or because the edit would leave an MP4 without a *Default* track, and so does a file that a schedule or a trigger skips because its presets never settle. Each such file's row in the task monitor gives the reason, as the table says. When a preset skips every file you chose in *Run Task*, nothing starts and Tabularr says why at once. A schedule or a trigger whose presets skip every file it names still runs, so the task monitor lists the skips, and Sonarr or Radarr does not count the call as a failure.
+Whether a preset skips a file is decided when the run starts, from the tracks the file has then. A file stays in the run when a preset skips it, because no track other than a commentary track matches *Tracks to Keep* while *If None Match* is *Skip the File*, or because the edit would leave an MP4 without a *Default* track while *Convert Unsupported Videos to MKV* is off, and so does a file that a schedule or a trigger skips because its presets never settle. Each such file's row in the task monitor gives the reason, as the table says. When a preset skips every file you chose in *Run Task*, nothing starts and Tabularr says why at once. A schedule or a trigger whose presets skip every file it names still runs, so the task monitor lists the skips, and Sonarr or Radarr does not count the call as a failure.
 
 ## What overrides it
 
@@ -125,7 +140,7 @@ A file that already matches its plan is left as it is.
 
 ### An MP4 keeps a Default track of each kind
 
-An MP4 cannot hold audio, video, or subtitles with no track marked *Default*. An edit that would clear every default of a kind skips the file, with "Track edits skip this file because MP4 requires a Default subtitle track. Convert to MKV first". Convert it with {task:4c0462e8}, or keep one track of that kind as the default.
+An MP4 cannot hold audio, video, or subtitles with no track marked *Default*. An edit that would clear every default of a kind skips the file, with "An MP4 cannot hold this edit, because it needs a Default subtitle track. Turn on Convert Unsupported Videos to MKV to edit it". Turn that option on to get an MKV with the edit, or keep one track of that kind as the default.
 
 ### A schedule or a trigger changes a file only once when its presets would change it at every run
 
@@ -147,9 +162,11 @@ A custom rule that keeps or removes a track by its *SDH*, *Commentary*, *Audio D
 On Linux, open a terminal and type `mediainfo --version`. The last line names the version, such as `MediaInfoLib - v25.04`.
 <!-- /fold -->
 
-### An AVI, WebM, or MOV is skipped
+### An AVI, WebM, or MOV is edited only as an MKV
 
-Only MKV, MP4, and M4V files are edited. A run that lists another extension reaches the file and skips it. Convert it first.
+Edit Tracks writes MKV, MP4, and M4V files. A run over a folder passes an AVI, a WebM, or a MOV by, and a run that names one skips it, unless [Convert Unsupported Videos to MKV](#convert-unsupported-videos-to-mkv) is on.
+
+An AVI has no way to say which track is the default, so every track of the MKV it becomes is a default one until the edit says otherwise. A preset that changes only that, on an AVI whose tracks already read as it wants them, converts nothing.
 
 ### A file that changed since the edit was made fails
 

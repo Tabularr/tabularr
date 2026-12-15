@@ -13,6 +13,8 @@
  * the track, the field, and whether it was a typing step (`input`) or a finished change
  * (`change`), so the parts of the dialog that follow an edit keep listening to one event.
  */
+import {formatCount} from "app/count-formatter";
+import {joinedList} from "app/list-words";
 
 /** The flags a track carries, in the order a plan lists them. */
 export const FLAG_FIELDS = ["default", "forced", "enabled", "hearing_impaired", "visual_impaired", "commentary", "original"];
@@ -350,6 +352,30 @@ export function orderTracks(file, identities) {
     const positions = new Map(identities.map((identity, index) => [identity, index]));
     file.tracks = [...file.tracks].sort((left, right) =>
         (positions.get(left.identity) ?? Number.MAX_SAFE_INTEGER) - (positions.get(right.identity) ?? Number.MAX_SAFE_INTEGER));
+}
+
+/** The name of the option in the Edit Tracks dialog and in the task, as TrackEditConversion::LABEL. */
+export const CONVERT_LABEL = "Convert Unsupported Videos to MKV";
+
+/** A format as a person knows it, such as "AVI" and "WebM". @param {string} container */
+export function formatName(container) {
+    return container.toLowerCase() === "webm" ? "WebM" : container.toUpperCase();
+}
+
+/**
+ * The videos counted by format, as "1 AVI and 2 MOV", in the order the formats first appear.
+ *
+ * @param {string[]} containers the extension of each video
+ * @returns {string}
+ */
+export function formatCounts(containers) {
+    /** @type {Map<string, number>} */
+    const counts = new Map();
+    containers.forEach((container) => {
+        const format = formatName(container);
+        counts.set(format, (counts.get(format) || 0) + 1);
+    });
+    return joinedList([...counts].map(([format, count]) => `${formatCount(count)} ${format}`));
 }
 
 /** Forgets the dialog, as closing it does. */

@@ -8,6 +8,8 @@ covers:
   - src/Web/Http/MimeTypes.php
   - src/Web/Controllers/PlayerPreferencesController.php
   - src/Streaming/HlsVideoMode.php
+  - src/Streaming/VideoCopyCheck.php
+  - src/Streaming/HlsFirstSegment.php
   - src/Streaming/HlsFfmpegCommandBuilder.php
   - src/Streaming/HlsSessionManager.php
   - src/Streaming/HlsSessionStopper.php
@@ -126,12 +128,58 @@ Firefox 160:
 |---|---|---|
 | F4V, H.264 | Directly, as `video/mp4` | Directly, as `video/mp4` |
 | 3GP, H.264 | Directly, as `video/3gpp` | Over HLS, since it answers "" for `video/3gpp` |
-| MPEG-TS and AVI, H.264 | Over HLS | Over HLS |
+| MPEG-TS, H.264 | Over HLS | Over HLS |
+| AVI, H.264 without B-frames | Over HLS | Over HLS |
+| AVI, H.264 or HEVC with B-frames | Converted after consent | Converted after consent |
 | Ogg, Theora | Converted after consent | Converted after consent |
 
 Theora is named `video/ogg; codecs="theora"`, which no browser accepts in MSE, so it takes
 the H.264 encode. Copied into MPEG-TS it played sound under a black frame in Chrome and
 Edge, and stalled at 0:00 in Firefox.
+
+## An AVI with B-frames cannot be copied
+
+An AVI file stores its pictures in the order they are decoded and keeps no display time. While a
+video has no B-frames, the two orders are the same and a stream copy works. With B-frames, ffmpeg
+has no display time to write, so it stops before the first picture with "first pts and dts value
+must be set" and leaves a first segment of 1,880 bytes that holds the tables and a little sound.
+Shaka read that segment and failed with "Cannot read properties of null (reading 'textTime')".
+Measured with ffmpeg 7.1, each file remuxed into HLS as `HlsFfmpegCommandBuilder` does it:
+
+| Video in the AVI | B-frames | First segment | Plays by |
+|---|---|---|---|
+| HEVC, 8-bit and 10-bit | Yes | 1,880 bytes, no picture | Encode |
+| HEVC | No | Whole | Copy |
+| H.264 | Yes | 1,880 bytes, no picture | Encode |
+| H.264 | No | Whole | Copy |
+| MPEG-4 Visual | Yes | 1,880 bytes, no picture | Encode, as no browser decodes it |
+| MPEG-4 Visual | No | Whole | Encode, as no browser decodes it |
+
+`-fflags +genpts` is no way around it. It gives each picture the time after the one decoded before
+it, which plays B-frames out of order.
+
+- `App\Streaming\VideoCopyCheck` asks ffprobe for the codec and `has_b_frames` of an AVI, and of no
+  other container, because every other one the preview plays stores display times. It took about 35
+  ms for a local file.
+- The four MediaInfo answers carry it as `needs_video_encode`. `decideVideoPlayback()` then asks for
+  the same consent as for a codec the browser cannot decode, with the AVI file as the reason, and
+  the server encodes the video as for any conversion.
+- A file ffprobe cannot read answers false, and the next section's check judges its stream.
+
+## A stream with no picture is refused in words
+
+Before shaka gets the playlist, the player asks `/hls/{audioTrack}/probe`, which answers once the
+first segment holds a picture. `App\Streaming\HlsFirstSegment` reads the segment's transport
+packets for the start of a video packet. A segment that ffmpeg is past, or whose ffmpeg has ended,
+without one is a stream no player can open, so the probe answers 422 with
+`FileStreamController::NO_PICTURE`, and the player shows that sentence. A stream that names one
+track alone is the sound of a file with no video, and plays. A segment still empty after the
+probe's 15 seconds while ffmpeg runs is left to the player, because a slow machine may take longer
+to encode it.
+
+`playbackErrorMessage()` shows a message only when the server sent it, as a `StreamRefusal`. An
+error of shaka or of a script becomes "This file cannot be previewed, because the player could not
+read its stream."
 
 ## Consent — the second question, and why it is separate
 

@@ -22,7 +22,6 @@ import {joinedList} from "app/list-words";
 import {registerActions} from "app/actions";
 import {replaceIssueCollection, localSafetyIssue, paintIssues, scheduleIssueRefresh, announceIssueTotals, invalidateIssueRefresh} from "app/track-editor-issues";
 import {confirmDialog} from "app/confirm";
-import {askToConvert, CONVERT_LABEL, formatCounts} from "app/convert-to-mkv";
 import {openMenu} from "app/menu-controller";
 import {dismissCtxDialog, setCtxDialogDismissGuard} from "app/context-menus";
 import {beginDelayedButtonBusy} from "app/ctx-busy";
@@ -50,7 +49,7 @@ import {
     streamIdentity,
     withUntouchedFiles,
 } from "app/track-editor-state";
-import {FIELD_CHANGED, FLAG_FIELDS, fileById, fileOfElement, flagChecked, flagUnknown, modelFiles, orderTracks, supportedFiles, trackOfElement} from "app/track-editor-model";
+import {CONVERT_LABEL, FIELD_CHANGED, FLAG_FIELDS, fileById, fileOfElement, flagChecked, flagUnknown, formatCounts, modelFiles, orderTracks, supportedFiles, trackOfElement} from "app/track-editor-model";
 import {drawnFileElement, mountList, reorderDrawnRows, repaintDrawn} from "app/track-editor-view";
 import {installTrackOrdering} from "app/track-editor-ordering";
 import {syncModifiedTracks, writesNewVideo} from "app/track-editor-modified";
@@ -1005,6 +1004,7 @@ async function planAfterConversionQuestion(plan) {
         const file = fileById(String(entry.media_file_id));
         return file && holdsChange(file);
     });
+    const {askToConvert} = await import("app/convert-to-mkv");
     const answer = await askToConvert({
         containers: converting.map((entry) => fileById(String(entry.media_file_id))?.container || ""),
         cannot: ["cannot hold these edits", "cannot hold these edits"],

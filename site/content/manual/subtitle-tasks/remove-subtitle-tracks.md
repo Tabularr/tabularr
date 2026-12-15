@@ -57,7 +57,7 @@ The run needs at least one rule, so a run with every option at its default asks 
 
 ### Languages
 
-*Subtitle Languages to Keep* removes every tagged track in another language. *Subtitle Languages to Remove* removes the tracks in its languages. `original` stands for the title's original language, so `en, original` keeps English and, for a Japanese film, Japanese. A track with no language tag is never removed by a language list. *Remove Undetermined Subtitles* removes it.
+*Subtitle Languages to Keep* removes every tagged track in another language. *Subtitle Languages to Remove* removes the tracks in its languages. A language covers every way it is written, so `no` covers Norwegian Bokmål and Nynorsk, and `pt-BR` covers a track tagged `pob`. `original` stands for the title's original language, so `en, original` keeps English and, for a Japanese film, Japanese. A track with no language tag is never removed by a language list. *Remove Undetermined Subtitles* removes it.
 
 ### Formats
 

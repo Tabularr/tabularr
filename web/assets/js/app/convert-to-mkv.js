@@ -2,35 +2,12 @@
 /**
  * The question Edit Tracks and Edit Subtitles ask before a video is converted to MKV, because its
  * own container cannot hold what the person chose to do. Both dialogs ask it here, so the same
- * conversion is worded the same in both.
+ * conversion is worded the same in both. A dialog loads this module when it has the question to ask,
+ * because most pages never do.
  */
 import {confirmAsk} from "app/confirm";
-import {countText, formatCount} from "app/count-formatter";
-import {joinedList} from "app/list-words";
-
-/** The name of the option in the Edit Tracks dialog and in the task, as TrackEditConversion::LABEL. */
-export const CONVERT_LABEL = "Convert Unsupported Videos to MKV";
-
-/** A format as a person knows it, such as "AVI" and "WebM". @param {string} container */
-function formatName(container) {
-    return container.toLowerCase() === "webm" ? "WebM" : container.toUpperCase();
-}
-
-/**
- * The videos counted by format, as "1 AVI and 2 MOV", in the order the formats first appear.
- *
- * @param {string[]} containers the extension of each video
- * @returns {string}
- */
-export function formatCounts(containers) {
-    /** @type {Map<string, number>} */
-    const counts = new Map();
-    containers.forEach((container) => {
-        const format = formatName(container);
-        counts.set(format, (counts.get(format) || 0) + 1);
-    });
-    return joinedList([...counts].map(([format, count]) => `${formatCount(count)} ${format}`));
-}
+import {countText} from "app/count-formatter";
+import {formatCounts, formatName} from "app/track-editor-model";
 
 /**
  * Asks before videos are converted to MKV.
