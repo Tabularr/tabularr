@@ -51,6 +51,12 @@ final class ScanState
      */
     private array $relinkedFromItemIds = [];
 
+    /** @var array<int, int> The row each file of a series has now, by the row it had before a rename to another item. */
+    private array $renumberedFiles = [];
+
+    /** @var array<string, array<int, array{new: int, signature: string}>> By title folder, and by the row a replaced file had. */
+    private array $replacedFiles = [];
+
     /**
      * When the scan this state belongs to started, in the database's clock, so a relink writes
      * down which scan moved the file and the hand-over knows which titles that scan made. A walk
@@ -326,6 +332,36 @@ final class ScanState
         if ($mediaFileId > 0) {
             $this->relocatedFileIds[$mediaFileId] = true;
         }
+    }
+
+    /**
+     * Notes a file of a series whose new row a rename put on another item, so a person's choice of
+     * its episode goes along once the walk ends.
+     */
+    public function noteRenumberedFile(int $oldFileId, int $newFileId): void
+    {
+        $this->renumberedFiles[$oldFileId] = $newFileId;
+    }
+
+    /**
+     * Notes a file of a series that another file replaced at its own path, with the bytes that are
+     * there now. Two files that swapped their names both look so, see {@see getRenumberedFiles()}.
+     */
+    public function noteReplacedFile(string $titlePath, int $oldFileId, int $newFileId, string $edgeHash, int $fileSize): void
+    {
+        $this->replacedFiles[$titlePath][$oldFileId] = ['new' => $newFileId, 'signature' => $fileSize . ':' . $edgeHash];
+    }
+
+    /** @return array<int, int> The row each renamed file has now, by the row it had before. */
+    public function getRenumberedFiles(): array
+    {
+        return $this->renumberedFiles;
+    }
+
+    /** @return array<string, array<int, array{new: int, signature: string}>> By title folder, where more than one file was replaced, and by the row a file had before. */
+    public function getReplacedTogether(): array
+    {
+        return array_filter($this->replacedFiles, static fn(array $files): bool => count($files) > 1);
     }
 
     /** @return list<int> */

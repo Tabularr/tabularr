@@ -469,7 +469,7 @@ final class FileChangeClassifier
      * The live row this file moved from, or null when it moved from none. A read the database
      * did not answer is a failure.
      *
-     * @return Result<array{media_file_id: int, file_path: string, title_path?: string, edge_hash?: string}|null>
+     * @return Result<array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string}|null>
      */
     private function detectMoveOrRename(ScannedFile $scanned): Result
     {
@@ -499,7 +499,7 @@ final class FileChangeClassifier
         if ($candidateRead->isFailure()) {
             return $candidateRead;
         }
-        /** @var list<array{media_file_id: int, file_path: string, title_path?: string, edge_hash?: string}> $candidates */
+        /** @var list<array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string}> $candidates */
         $candidates = $candidateRead->getValue();
         $source = $this->selectVanishedSource($candidates, $scanned->filePath);
 
@@ -532,8 +532,8 @@ final class FileChangeClassifier
      * A candidate whose stored spelling is gone though its path still opens is the exception, and
      * {@see isGoneAsStored()} states it.
      *
-     * @param  list<array{media_file_id: int, file_path: string, title_path?: string, edge_hash?: string}> $candidates
-     * @return array{media_file_id: int, file_path: string, title_path?: string, edge_hash?: string}|null
+     * @param  list<array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string}> $candidates
+     * @return array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string}|null
      */
     private function selectVanishedSource(array $candidates, string $filePath): ?array
     {

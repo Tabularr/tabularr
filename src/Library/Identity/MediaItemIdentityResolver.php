@@ -488,6 +488,67 @@ class MediaItemIdentityResolver
     }
 
     /**
+     * Whether a rename takes a file of the item $mediaItemId to other episodes, which is the one
+     * rule for a file renamed by a task, by a media manager, or by a person outside Tabularr.
+     *
+     * It does when the new name numbers other episodes than the old one. A name that keeps its
+     * numbers, or that holds none, leaves the file where it is, because Sonarr or a person may have
+     * placed the file on an episode its name never gave, unless the file is on no episode yet. A file whose item is already on the new
+     * name's episodes stays too, as after a task that placed it before it recorded the rename. A
+     * name in absolute numbers alone moves the file only to episodes Sonarr gave those numbers.
+     *
+     * @return Result<bool>
+     */
+    public function takesOtherEpisodes(int $mediaItemId, string $oldPath, string $newPath): Result
+    {
+        $stays = Result::successWithBool(false, '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        $kind = $this->mediaTypeClassifier->getMediaKind($newPath);
+        if ($mediaItemId < 1 || $kind !== MediaKind::Series) {
+            return $stays;
+        }
+        $new = $this->mediaKindEntryParsers->parse($kind, $newPath, true);
+        $old = $this->mediaKindEntryParsers->parse($kind, $oldPath, true);
+        $numbered = $new->volumeNumber !== null && $new->entryNumbers !== [];
+        if (!$numbered && ($new->absoluteNumbers === [] || $new->absoluteNumbers === $old->absoluteNumbers)) {
+            return $stays;
+        }
+        $held = $this->mediaIdentityRepository->findEntryIdsForItem($mediaItemId);
+        if ($held->isFailure()) {
+            return Result::databaseFailure($held->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+        if ($numbered && $held->getValue() !== [] && $new->volumeNumber === $old->volumeNumber && $new->entryNumbers === $old->entryNumbers) {
+            return $stays;
+        }
+        if (!$numbered) {
+            $title = $this->titleIdOfItem($mediaItemId);
+            $entries = $title->isFailure() ? $title : $this->mediaIdentityRepository->findEntriesByAbsoluteNumbers($title->getValue(), $new->absoluteNumbers);
+
+            return $entries->isFailure() ? $entries : Result::successWithBool($entries->getValue() !== [] && $entries->getValue() !== $held->getValue(), '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $on = $this->isOnEpisodes($mediaItemId, $new->volumeNumber, $new->entryNumbers);
+
+        return $on->isFailure() ? $on : Result::successWithBool(!$on->getValue(), '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Whether an item holds exactly these episodes, in order.
+     *
+     * @param list<int> $entryNumbers
+     * @return Result<bool>
+     */
+    public function isOnEpisodes(int $mediaItemId, int $volumeNumber, array $entryNumbers): Result
+    {
+        $held = $this->mediaIdentityRepository->findEntryIdsForItem($mediaItemId);
+        if ($held->isFailure()) {
+            return Result::databaseFailure($held->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+        $numbers = $this->mediaIdentityRepository->findSeasonEpisodeByEntryIds($held->getValue());
+        $on = array_map(static fn(int $entryId): array => [$numbers[$entryId]['season'] ?? null, $numbers[$entryId]['episode'] ?? null], $held->getValue());
+
+        return Result::successWithBool($on === array_map(static fn(int $number): array => [$volumeNumber, $number], $entryNumbers), '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Points an item at the episodes its file's new name holds. The item is kept, so the file's
      * history stays one timeline, and an episode nothing points at any more stays.
      *
@@ -504,10 +565,19 @@ class MediaItemIdentityResolver
         $titleId = $titleRead->getValue();
         $kind = $this->mediaTypeClassifier->getMediaKind($filePath);
         $read = $this->mediaKindEntryParsers->parse($kind, $filePath);
-        if ($titleId < 1 || $kind?->grain() !== MediaKindGrain::VolumeAndEntry || $read->volumeNumber === null || $read->entryNumbers === []) {
+        $numbered = $read->volumeNumber !== null && $read->entryNumbers !== [];
+        if ($titleId < 1 || $kind?->grain() !== MediaKindGrain::VolumeAndEntry || (!$numbered && $read->absoluteNumbers === [])) {
             return Result::invalidArgumentFailure('The new name holds no episode of a title in the library.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
-        $entryIds = $this->findOrCreateEntries($titleId, $read->volumeNumber, $read->entryNumbers, $read->absoluteNumbers, $now);
+        if ($numbered) {
+            $entryIds = $this->findOrCreateEntries($titleId, $read->volumeNumber, $read->entryNumbers, $read->absoluteNumbers, $now);
+        } else {
+            $byAbsolute = $this->mediaIdentityRepository->findEntriesByAbsoluteNumbers($titleId, $read->absoluteNumbers);
+            if ($byAbsolute->isFailure()) {
+                return $byAbsolute;
+            }
+            $entryIds = $byAbsolute->getValue();
+        }
         if ($entryIds === []) {
             return Result::databaseFailure('The episodes of the new name could not be stored.')->withCategory(LogCategory::forClass(self::class));
         }

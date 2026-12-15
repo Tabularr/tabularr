@@ -28,6 +28,7 @@ use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\TitleNormalizer;
+use App\Library\Extensions\FileTypeService;
 use App\Library\ValueObjects\TitleMetadata;
 
 /**
@@ -1490,6 +1491,30 @@ class MediaIdentityRepository
         );
 
         return $written->isFailure() ? Result::databaseFailure($written->getMessage()) : $written;
+    }
+
+    /**
+     * Whether an item holds a live video or audio file other than this one, such as a second
+     * version of the episode.
+     *
+     * @return Result<bool>
+     */
+    public function itemHoldsOtherMedia(int $mediaItemId, int $mediaFileId): Result
+    {
+        $count = $this->sqliteStatementRunner->fetchScalarInt(
+            'SELECT COUNT(*) FROM media_files
+              WHERE media_item_id = :item_id AND id <> :file_id AND deleted_at IS NULL
+                AND file_extension IN (SELECT value FROM json_each(:extensions))',
+            [
+                ':item_id'    => [$mediaItemId, SQLITE3_INTEGER],
+                ':file_id'    => [$mediaFileId, SQLITE3_INTEGER],
+                ':extensions' => [(string) Json::encodeValue(FileTypeService::primaryMediaExtensions()), SQLITE3_TEXT],
+            ],
+            'itemHoldsOtherMedia',
+            LogCategory::forClass(self::class),
+        );
+
+        return $count->isFailure() ? Result::databaseFailure($count->getMessage()) : Result::successWithBool($count->getValue() > 0, '', LogLevel::Debug);
     }
 
     /**

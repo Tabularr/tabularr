@@ -88,6 +88,7 @@ class OutputFileReconciler
         private readonly LoggerInterface              $logger,
         private readonly PlexmatchUpkeep              $plexmatchUpkeep,
         private readonly ?MediaFileReleaseRepository $mediaFileReleaseRepository = null,
+        private readonly ?RenumberedFilesFollowUp   $renumberedFiles = null,
     ) {}
 
     /**
@@ -113,6 +114,8 @@ class OutputFileReconciler
         $mediaFileIdsToRepopulate = [];
         /** @var list<array{oldPath: string, newPath: string, places?: array<string, string>}> $renames */
         $renames = [];
+        /** @var array<int, int> $relocated The row each moved file has now, by the row it had. */
+        $relocated = [];
         foreach ($taskRunFiles as $taskRunFile) {
             /** @var string|null $originalPathRaw */
             $originalPathRaw = $taskRunFile->getItemDataValue('__originalPath');
@@ -247,6 +250,7 @@ class OutputFileReconciler
                     $moveNew = $ids['outputId'] ?? null;
                     if ($moveOld !== null && $moveOld > 0 && $moveNew !== null && $moveNew > 0) {
                         $primaryFact = MediaMutationFact::relocated($moveOld, $moveNew, $originalPath, $fateOutputs[0]->path);
+                        $relocated[$moveOld] = $moveNew;
                     }
                 } else {
                     // Trash: resolved below to a plain trash or a one-to-many split, once
@@ -389,6 +393,8 @@ class OutputFileReconciler
             array_push($mutationFacts, ...$auxiliaryFacts);
         }
         $this->plexmatchUpkeep->afterMoves($renames);
+        // Once every row of the batch has moved, because files can swap their episodes.
+        $this->renumberedFiles?->after($relocated);
 
         return $mediaFileIdsToRepopulate;
     }

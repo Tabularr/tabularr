@@ -1039,6 +1039,7 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        $mediaRepository->method('findFileById')->willReturn(FileLookup::found(null));
         $mediaRepository->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaLifecycleRepository->method('tryRestoreDeletedFile')->willReturn(Result::success());
@@ -2303,6 +2304,7 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        $mediaRepository->method('findFileById')->willReturn(FileLookup::found(null));
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaLifecycleRepository->method('tryRestoreDeletedFile')->willReturn(Result::success());
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);

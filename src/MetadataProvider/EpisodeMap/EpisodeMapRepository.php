@@ -468,6 +468,78 @@ class EpisodeMapRepository
     }
 
     /**
+     * The series and the episodes, in order, that each of these video rows is on, whether the row is
+     * live or replaced. A row of another kind, or on no episode, is left out.
+     *
+     * @param list<int> $mediaFileIds
+     * @return Result<array<int, array{title_id: int, entry_ids: list<int>}>>
+     */
+    public function placesOf(array $mediaFileIds): Result
+    {
+        $places = [];
+        foreach (array_chunk($mediaFileIds, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
+            $files = SqlBoundList::in('mf.id', $chunk, new SqlPlaceholderAllocator());
+            /* sql-identifier: the bound list is a placeholder list of this method */
+            $rows = $this->runner->fetchAll(
+                'SELECT mf.id, mei.media_entry_id, mei.media_title_id
+                   FROM media_files mf JOIN media_entry_items mei ON mei.media_item_id = mf.media_item_id
+                  WHERE ' . $files->sql . ' AND mf.file_extension IN (SELECT value FROM json_each(:extensions))
+                  ORDER BY mf.id, mei.position',
+                [...$files->bindings, ':extensions' => [(string) Json::encodeValue(FileTypeService::extensionsIn(FileTypeService::CATEGORY_VIDEO)), SQLITE3_TEXT]],
+                'episodes of renamed files',
+                LogCategory::forClass(self::class),
+            );
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            foreach ($rows->getValue() as $row) {
+                $fileId = RowCast::int($row['id'] ?? null);
+                $places[$fileId] ??= ['title_id' => RowCast::int($row['media_title_id'] ?? null), 'entry_ids' => []];
+                $places[$fileId]['entry_ids'][] = RowCast::int($row['media_entry_id'] ?? null);
+            }
+        }
+
+        return Result::successWithArray($places, 'Episodes of renamed files read.', LogLevel::Debug);
+    }
+
+    /**
+     * The episodes among these that hold a live video other than the files given.
+     *
+     * @param list<int> $entryIds
+     * @param list<int> $exceptFileIds
+     * @return Result<list<int>>
+     */
+    public function entriesHoldingOtherVideos(array $entryIds, array $exceptFileIds): Result
+    {
+        $held = [];
+        foreach (array_chunk(array_values(array_unique($entryIds)), SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
+            $entries = SqlBoundList::in('mei.media_entry_id', $chunk, new SqlPlaceholderAllocator());
+            /* sql-identifier: the bound list is a placeholder list of this method */
+            $rows = $this->runner->fetchAll(
+                'SELECT DISTINCT mei.media_entry_id
+                   FROM media_entry_items mei JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
+                  WHERE ' . $entries->sql . ' AND mf.file_extension IN (SELECT value FROM json_each(:extensions))
+                    AND mf.id NOT IN (SELECT value FROM json_each(:files))',
+                [
+                    ...$entries->bindings,
+                    ':extensions' => [(string) Json::encodeValue(FileTypeService::extensionsIn(FileTypeService::CATEGORY_VIDEO)), SQLITE3_TEXT],
+                    ':files'      => [(string) Json::encodeValue($exceptFileIds), SQLITE3_TEXT],
+                ],
+                'episodes that hold another video',
+                LogCategory::forClass(self::class),
+            );
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            foreach ($rows->getValue() as $row) {
+                $held[] = RowCast::int($row['media_entry_id'] ?? null);
+            }
+        }
+
+        return Result::successWithArray($held, 'Episodes that hold another video read.', LogLevel::Debug);
+    }
+
+    /**
      * The stored matches of a series for one provider, keyed by entry id.
      *
      * @return Result<array<int, EpisodeMatch>>
