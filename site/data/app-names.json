@@ -1018,7 +1018,7 @@
         "tasks.file_lock_timeout_seconds": {
             "label": "File Lock Wait",
             "page": "Settings.Tasks",
-            "description": "A task that changes files waits this long for another task to finish with a file, then records the file as failed."
+            "description": "A task that changes files waits this long for another task to finish with a file, then records the file as failed. The rename of a title folder then leaves the folder for a retry."
         },
         "tasks.file_use.completeness_enabled": {
             "label": "Check Copy Completeness",
