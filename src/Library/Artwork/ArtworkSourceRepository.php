@@ -248,16 +248,23 @@ final class ArtworkSourceRepository
         }
         $in = SqlFragment::placeholders($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
         $names = SqlFragment::placeholders(self::FOLDER_COVER_NAMES, new SqlPlaceholderAllocator('n'), SQLITE3_TEXT);
+        // An album holds dozens of covered music files and only its first one by path can win, so
+        // SQLite gives that one alone, as MIN() takes the other columns from the row it picks.
         $fetch = $this->sqliteStatementRunner->fetchAll(
-            'SELECT /* bulk-read-allow: the cover images and covered music files of the albums asked, a page of cards at most */ mt.id AS media_title_id, mt.title_path, mf.file_path, mf.filename, mf.edge_hash, mf.file_size, mf.file_mtime,
-                    COALESCE(tags.cover, 0) AS embedded
+            'SELECT /* bulk-read-allow: the cover images of the albums asked, a page of cards at most */ mt.id AS media_title_id, mt.title_path, mf.file_path, mf.filename, mf.edge_hash, mf.file_size, mf.file_mtime, 0 AS embedded
                FROM media_titles mt
                JOIN media_items mi ON mi.media_title_id = mt.id
                JOIN media_files mf ON mf.media_item_id = mi.id AND mf.deleted_at IS NULL
-               LEFT JOIN mediainfo_music_tags tags ON tags.media_file_id = mf.id
+              WHERE mt.id IN (' . $in->sql . ') AND mt.kind = :album AND LOWER(mf.filename) IN (' . $names->sql . ')
+             UNION ALL
+             SELECT /* bulk-read-allow: the first covered music file of each album asked */ mt.id, mt.title_path, MIN(mf.file_path), mf.filename, mf.edge_hash, mf.file_size, mf.file_mtime, 1
+               FROM media_titles mt
+               JOIN media_items mi ON mi.media_title_id = mt.id
+               JOIN media_files mf ON mf.media_item_id = mi.id AND mf.deleted_at IS NULL
+               JOIN mediainfo_music_tags tags ON tags.media_file_id = mf.id AND tags.cover = 1
               WHERE mt.id IN (' . $in->sql . ') AND mt.kind = :album
-                AND (LOWER(mf.filename) IN (' . $names->sql . ') OR tags.cover = 1)
-              ORDER BY mt.id, mf.file_path',
+              GROUP BY mt.id
+              ORDER BY 1, 3',
             $in->bindings + $names->bindings + [':album' => [MediaKind::Music->titleKind(), SQLITE3_TEXT]],
             'folderCoversOf',
             LogCategory::forClass(self::class),

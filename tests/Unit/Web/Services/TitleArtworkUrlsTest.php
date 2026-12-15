@@ -240,6 +240,20 @@ final class TitleArtworkUrlsTest extends ArtworkTest
         self::assertSame([], $this->sources->folderCoversOf([1]));
     }
 
+    /**
+     * The embedded cover is the album's first music file by path that has one, named with that
+     * file's own stamp, so a file before it without a cover and a later file with one do not count.
+     */
+    public function testTheEmbeddedCoverIsTheFirstCoveredMusicFileByPath(): void
+    {
+        $this->seedTitle(MediaKind::Music);
+        $this->seedAlbumFile(2, '03 - Three.flac', 1, 'third');
+        $this->seedAlbumFile(3, '00 - Intro.flac', 0, 'intro');
+        $this->seedAlbumFile(4, '02 - Two.flac', 1, 'second');
+
+        self::assertSame(['path' => $this->title . '/02 - Two.flac', 'embedded' => true, 'stamp' => 'second:4:1'], $this->sources->folderCoversOf([1])[1] ?? null);
+    }
+
     /** A page of a hundred titles reads its images in as many statements as a page of three. */
     public function testAListOfTitlesCostsAFixedNumberOfStatements(): void
     {
