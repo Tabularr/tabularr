@@ -6,6 +6,8 @@
  */
 
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
+import {forgetAskedPictures} from 'app/picture-retry';
+import {failPicture} from './support/picture-answers.js';
 
 // jsdom does not implement scrollIntoView; highlightItem() calls it on the
 // highlighted row, so without this stub every highlight throws.
@@ -335,7 +337,7 @@ describe('initTopSearchDismissal() keyboard and dismissal wiring', () => {
         expect(suggestions.querySelectorAll('.suggestion-poster-fallback')).toHaveLength(2);
     });
 
-    it('asks again for artwork the server was too busy to send, and removes it only after the last try', () => {
+    it('asks again for artwork the server was too busy to send, and removes it only once no source holds it', async () => {
         suggestions.innerHTML = `
             <span class="suggestion-poster-frame">
                 <span class="suggestion-poster-fallback"></span>
@@ -343,19 +345,11 @@ describe('initTopSearchDismissal() keyboard and dismissal wiring', () => {
             </span>`;
         const image = /** @type {HTMLImageElement} */ (suggestions.querySelector('[data-search-poster]'));
 
-        vi.useFakeTimers();
-        try {
-            image.dispatchEvent(new Event('error'));
-            expect(image.isConnected).toBe(true);
-            expect(image.classList.contains('is-pending')).toBe(true);
-            vi.runOnlyPendingTimers();
-            expect(image.getAttribute('src')).toBe('/media/4/artwork?type=poster&retry=1');
-            image.dispatchEvent(new Event('error'));
-            vi.runOnlyPendingTimers();
-            image.dispatchEvent(new Event('error'));
-        } finally {
-            vi.useRealTimers();
-        }
+        await failPicture(image, [503, 503, 503]);
+        expect(image.isConnected).toBe(true);
+        expect(image.classList.contains('is-pending')).toBe(true);
+        forgetAskedPictures();
+        await failPicture(image, [404]);
 
         expect(image.isConnected).toBe(false);
         expect(suggestions.querySelectorAll('.suggestion-poster-fallback')).toHaveLength(1);

@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import {describe, expect, it} from "vitest";
-import {BRIGHT_SOLID_MINIMUM, BRIGHT_SOLIDS, color, gamut, GAMUT_ACCEPTED, ICON_MINIMUM, inGamut, loadThemes, measure, measureSite, MINIMUM, ratio, rowGrounds, srgb, STORED_THEME_COLORS, styleColors, substitute, TEXT_STATES, TONES} from "../../tools/css-tone-contrast.mjs";
+import {BRIGHT_SOLID_MINIMUM, BRIGHT_SOLIDS, color, gamut, GAMUT_ACCEPTED, ICON_MINIMUM, inGamut, loadThemes, measure, measureSite, measureTags, MINIMUM, ratio, rowGrounds, srgb, STORED_THEME_COLORS, styleColors, substitute, tagPaint, TEXT_STATES, TONES} from "../../tools/css-tone-contrast.mjs";
+import {colorFillCssValue, fillCssValue} from "app/color-picker";
 import {TEXT_STATES as DRAWN_STATES, textState} from "app/grid-cells";
 
 // tools/css-tone-contrast.mjs measures every tone's readable text in every theme. These tests
@@ -398,7 +399,7 @@ describe("style pill colors", () => {
         const theme = {
             ...loaded.themes.light,
             "--style-red-solid": "oklch(0.7 0.18 21)",
-            "--title-tag-fill-l": "0.5",
+            "--style-soft-fill-l": "0.5",
             "--style-white": "oklch(0.83 0 0)",
             "--style-amber-text": "var(--style-amber)",
             "--style-blue-text-hover": "var(--style-blue-text)",
@@ -501,5 +502,101 @@ describe("style pill colors", () => {
         const palette = (theme) => Object.entries(theme).filter(([name]) => /^--(style|title-tag)-/.test(name)).sort();
 
         expect(palette(loaded.themes["auto, dark system"])).toEqual(palette(loaded.themes.dark));
+    });
+});
+
+// The Colorful title tag, whose fill is a hint of its color.
+describe("Colorful title tag colors", () => {
+    const names = styleColors(loaded.themes.light);
+    const paint = (themeName, name) => tagPaint(loaded.themes[themeName], loaded.tags, `var(--style-${name})`, `var(--title-tag-${name}-fill)`);
+    const rounded = ({l, c, h}) => [Number(l.toFixed(3)), Number(c.toFixed(3)), h];
+
+    it("holds the label and the icon of every palette color and of the HEX colors, on a page and on the header band", () => {
+        const results = measureTags(loaded);
+
+        expect(names).toHaveLength(20);
+        expect(results).toHaveLength(3 * (20 + 216) * 4);
+        expect(results.filter((result) => !(result.value >= result.floor)).map((result) => result.label)).toEqual([]);
+        for (const [label, floor] of [["red title tag text on the header band in light", MINIMUM], ["#ffff00 title tag icon in dark", ICON_MINIMUM]]) {
+            expect(results.find((result) => result.label === label)?.floor, label).toBe(floor);
+        }
+    });
+
+    it("draws red, orange, and blue in the three sets of fills", () => {
+        expect(["red", "orange", "blue"].map((name) => rounded(paint("light", name).fill)))
+            .toEqual([[0.945, 0.027, 21.16], [0.945, 0.032, 55.97], [0.945, 0.026, 253.88]]);
+        expect(["red", "orange", "blue"].map((name) => rounded(paint("light", name).band)))
+            .toEqual([[0.925, 0.037, 21.16], [0.925, 0.044, 55.97], [0.925, 0.036, 253.88]]);
+        expect(["red", "orange", "blue"].map((name) => rounded(paint("dark", name).fill)))
+            .toEqual([[0.345, 0.038, 22.4], [0.345, 0.036, 57.64], [0.345, 0.032, 255.23]]);
+    });
+
+    it("draws the icon at one lightness, with a share of its color's own chroma", () => {
+        expect(rounded(paint("light", "red").icon)).toEqual([0.56, 0.198, 21.16]);
+        expect(rounded(paint("dark", "red").icon)).toEqual([0.8, 0.153, 22.4]);
+    });
+
+    it("keeps the header band's tags deeper than the others in light, and the same in dark", () => {
+        for (const name of names) {
+            const light = paint("light", name);
+            expect(light.fill.l - light.band.l, name).toBeCloseTo(0.02, 5);
+            for (const dark of ["dark", "auto, dark system"]) {
+                expect(paint(dark, name).band, name).toEqual(paint(dark, name).fill);
+            }
+        }
+    });
+
+    it("gives every fill one lightness, but for the three light ones that would look olive or brown", () => {
+        const lifted = names.filter((name) => paint("light", name).fill.l !== 0.945);
+
+        expect(lifted.sort()).toEqual(["amber", "lime", "yellow"]);
+        expect(lifted.every((name) => paint("light", name).fill.l > 0.945 && paint("light", name).fill.l <= 0.965)).toBe(true);
+        expect(new Set(names.map((name) => paint("dark", name).fill.l))).toEqual(new Set([0.345]));
+    });
+
+    it("lifts a HEX color near yellow as the palette's yellow is lifted, and no other, in light alone", () => {
+        const fill = (themeName, c, h) => tagPaint(loaded.themes[themeName], loaded.tags, `oklch(0.8 ${c} ${h})`, loaded.tags.fill).fill;
+
+        expect(rounded(fill("light", 0.2, 105))).toEqual([0.965, 0.05, 105]);
+        for (const name of ["orange", "amber", "lime", "green"]) {
+            const own = paint("light", name).fill;
+            const derived = fill("light", 0.2, own.h);
+            expect(Math.abs(derived.l - own.l), name).toBeLessThan(0.002);
+            expect(Math.abs(derived.c - own.c), name).toBeLessThan(0.006);
+        }
+        for (const h of [0, 21, 55, 155, 254, 285, 355]) {
+            expect(rounded(fill("light", 0.2, h))).toEqual([0.945, 0.03, h]);
+        }
+        expect(rounded(fill("light", 0.01, 105))).toEqual([0.965, 0.01, 105]);
+        expect(rounded(fill("dark", 0.2, 105))).toEqual([0.345, 0.038, 105]);
+    });
+
+    it("keeps the fills inside sRGB, on the header band too", () => {
+        const results = gamut(loaded).filter((result) => result.label.startsWith("--title-tag-"));
+
+        expect(results).toHaveLength(3 * 20 * 2);
+        expect(results.filter((result) => !result.inside)).toEqual([]);
+    });
+
+    it("fails a fill too deep for its label and an icon too pale for its fill", () => {
+        const theme = {...loaded.themes.light, "--title-tag-red-fill": "oklch(0.5 0.1 21)", "--title-tag-icon-l": "0.7", "--title-tag-fill-l": "0.5"};
+        const failing = measureTags({themes: {light: theme}, tags: loaded.tags}).filter((result) => result.value < result.floor).map((result) => result.label);
+
+        expect(failing).toContain("red title tag text in light");
+        expect(failing).toContain("red title tag text on the header band in light");
+        expect(failing).toContain("blue title tag icon in light");
+        expect(failing).toContain("#ff0000 title tag text in light");
+    });
+
+    it("draws the wand of an automatic tag in the label's color at half strength", () => {
+        expect(fs.readFileSync(path.join(ROOT, "web/assets/css/app/tag-chip.css"), "utf8")).toMatch(/\.title-tag-chip > \.title-tag-chip-auto \{\s*color: color-mix\(in srgb, currentcolor 50%, transparent\);/);
+    });
+
+    it("shares no fill with a Soft pill", () => {
+        for (const name of names) {
+            expect(colorFillCssValue(`style-${name}`)).toBe(`var(--title-tag-${name}-fill)`);
+            expect(fillCssValue(`style-${name}`, true)).toBe(`var(--style-${name}-fill)`);
+        }
+        expect(fillCssValue("#ff8800", true)).not.toContain("--title-tag-");
     });
 });

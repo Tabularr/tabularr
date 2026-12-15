@@ -21,6 +21,7 @@ use App\Core\Utils\ListWords;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Library\Artwork\PosterSavesOwed;
 use App\Library\Extensions\FileTypeService;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaFileScopeRepository;
@@ -49,6 +50,7 @@ use App\Library\TitleTags\Sync\TagSyncTrigger;
 use App\Library\TitleTags\TitleTagInboundSync;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanPhase;
+use App\Library\ValueObjects\ScanStart;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaInfo\Services\SilentShareBudget;
@@ -117,6 +119,9 @@ class ScanEnrichmentRunner
      * per-run state, replaced at the start of each {@see run()}.
      */
     private DeferredMerge $deferredMerge;
+
+    /** Who started the scan that runs now. */
+    private ScanStart $start = ScanStart::Automatic;
 
     /**
      * Title paths resolved from the scan's directories, so the force Servarr phase and the
@@ -334,6 +339,7 @@ class ScanEnrichmentRunner
         private readonly ?ScanChangeFeedStep $scanChangeFeedStep = null,
         private readonly ?MediaFileScopeRepository $mediaFileScopeRepository = null,
         private readonly ?LibraryRegistry $libraryRegistry = null,
+        private readonly ?PosterSavesOwed $posterSaves = null,
     ) {
         $this->rowUpdatePublisher = new NullRowUpdatePublisher();
         $this->progress = $scanProgressReporterFactory->inert();
@@ -361,6 +367,8 @@ class ScanEnrichmentRunner
      * @param array<string, array<string, list<string>>> $feedItemIds The ids the run carries for the folders it was
      *                                                   queued for, by connection config key and then by title folder,
      *                                                   see {@see ScanChangeFeedStep::begin()}.
+     * @param ScanStart $start                           Who started the scan, which says whether the posters it
+     *                                                   owes wait for the end of the startup wait.
      */
     public function run(
         ScanGates            $gates,
@@ -373,7 +381,9 @@ class ScanEnrichmentRunner
         bool                 $coversEveryLibrary,
         bool                 $givenNoPaths = false,
         array                $feedItemIds = [],
+        ScanStart            $start = ScanStart::Automatic,
     ): void {
+        $this->start = $start;
         $this->rowUpdatePublisher = $rowUpdatePublisher;
         $this->progress = $progress;
         $this->stats = $state->stats();
@@ -2080,7 +2090,10 @@ class ScanEnrichmentRunner
      * when an earlier scan died owing a merge. Only a committed merge settles this run's debt,
      * so a failed or interrupted one leaves it for the next scan.
      *
-     * It is the plan's last phase, counting the titles merged of the titles owed.
+     * It is the plan's last phase, counting the titles merged of the titles owed. A merge that
+     * commits owes the posters of the titles the scan fetched to {@see PosterSavesOwed}, which the Save
+     * Posters task saves after the scan, so the first page that shows them finds them saved.
+     * A merge over the whole library owes only the titles a sync wrote.
      *
      * @param string[] $rawDirs
      * @param list<string> $deferredTitlePaths
@@ -2129,6 +2142,7 @@ class ScanEnrichmentRunner
             if ($merged->isSuccess()) {
                 $this->mergeAfterProviderRemoval();
                 $this->settleOwedMerges();
+                $this->posterSaves?->owe($this->deferredMerge->titleIds(), $this->start === ScanStart::Person);
             }
             return true;
         }
@@ -2177,6 +2191,7 @@ class ScanEnrichmentRunner
         if ($merged->isSuccess()) {
             $this->mergeAfterProviderRemoval();
             $this->settleOwedMerges();
+            $this->posterSaves?->owe($titleIds, $this->start === ScanStart::Person);
         }
 
         return true;

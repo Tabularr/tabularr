@@ -1238,6 +1238,26 @@ class TaskJobRepository
     }
 
     /**
+     * When the run of the task that a person stopped last started, a DbClock time, or when it was
+     * stopped for one that never started, and '' when a person stopped no run of it. What was owed to
+     * the task by then is what the person stopped. A run that ended because Tabularr was stopped or
+     * updated is canceled too, but nobody asked for its end, so it is left out.
+     *
+     * @return Result<string>
+     */
+    public function latestStopByAPerson(string $taskKey): Result
+    {
+        $row = $this->sqliteStatementRunner->fetchOne(
+            'SELECT MAX(COALESCE(started_at, canceled_at, finished_at, created_at)) AS at FROM "jobs" WHERE task_key = :task_key AND status = :canceled AND cancel_requested_at IS NOT NULL',
+            [':task_key' => [$taskKey, SQLITE3_TEXT], ':canceled' => [JobLifecycle::Canceled->value, SQLITE3_TEXT]],
+            'latestStopByAPerson',
+            LogCategory::forClass(self::class),
+        );
+
+        return $row->isFailure() ? $row : Result::successWithString(RowCast::string($row->getValue()['at'] ?? null));
+    }
+
+    /**
      * The most recent scan-family job that ran to completion, or null when none ever has.
      *
      * This is what lets the media table tell its two empty states apart. No rows has two

@@ -51,6 +51,16 @@ final class ArtworkCacheStore
     /** The part of the limit a trim leaves, so the next writes do not trim again at once. */
     private const float TRIM_TO = 0.9;
 
+    /**
+     * When an image saved ahead of the pages counts as looked at until a page first shows it,
+     * 2000-01-01. It is older than any look, so such an image is dropped before every image a
+     * person looked at, and no file system fails to keep it, as FAT does a time before 1980.
+     */
+    private const int NEVER_OPENED = 946_684_800;
+
+    /** The file name of a title's poster from any of its sources, whose number is the title's id. */
+    private const string TITLE_POSTER = '/^(?:v\d+|' . self::PROVIDER_PREFIX . '|folder)_(\d+)_poster\.cache$/';
+
     /** How old a recorded look gets before a read records another. */
     private const int LOOK_RECORD_SECONDS = 86_400;
 
@@ -68,12 +78,15 @@ final class ArtworkCacheStore
      *        size of the disk a folder is on, for a test
      * @param (\Closure(): void)|null $trimListed what runs once a trim has listed the cache and before
      *        it deletes, for a test that runs another trim at that moment
+     * @param TitlesNewestFirst|null $titles how new each title is, for the order in which the posters
+     *        nobody opened are dropped. Without it, a title with a lower id counts as older.
      */
     public function __construct(
         private readonly Config          $config,
         private readonly LoggerInterface $logger,
         private readonly ?\Closure       $diskRoom = null,
         private readonly ?\Closure       $trimListed = null,
+        private readonly ?TitlesNewestFirst $titles = null,
     ) {}
 
     /**
@@ -166,13 +179,24 @@ final class ArtworkCacheStore
         return $missed !== null && $missed > $this->dueSince($dueKey) && @file_get_contents($missPath) === $origin;
     }
 
-    /** The origin an image was stored with, read from its first line alone. */
+    /**
+     * The origin an image was stored with, read from its first line alone. Linux records a read as
+     * a look, so the time of an image nobody opened yet is set back, because this read is none.
+     */
     private function storedOrigin(string $path): ?string
     {
+        $looked = @fileatime($path);
+        $mtime = @filemtime($path);
         $handle = @fopen($path, 'rb');
         $line = $handle === false ? false : fgets($handle, 4096);
         if ($handle !== false) {
             fclose($handle);
+        }
+        if ($looked === self::NEVER_OPENED && $mtime !== false) {
+            clearstatcache(true, $path);
+            if (@fileatime($path) !== $looked) {
+                @touch($path, $mtime, $looked);
+            }
         }
 
         return $line === false ? null : explode("\t", rtrim($line, "\n"))[1] ?? '';
@@ -238,8 +262,10 @@ final class ArtworkCacheStore
      * @param string $origin What the image came from, which {@see read()} compares.
      * @param int|null $askAgainSeconds A shorter time until the source is asked again, for an image
      *                                  its source did not answer for.
+     * @param bool $neverOpened Whether nobody opened the image yet, because it is saved ahead of the
+     *                          pages, so a trim drops it before any image a person looked at.
      */
-    public function storeImage(string $key, CoverImage $image, string $origin = '', ?int $askAgainSeconds = null): void
+    public function storeImage(string $key, CoverImage $image, string $origin = '', ?int $askAgainSeconds = null, bool $neverOpened = false): void
     {
         $path = $this->pathFor($key, 'cache');
         if ($path === '' || !$this->ensureDirectory($path)) {
@@ -262,6 +288,9 @@ final class ArtworkCacheStore
                 $this->logger->debug('Cannot write complete artwork cache entry: ' . LogText::path($path), LogCategory::forClass(self::class));
 
                 return;
+            }
+            if ($neverOpened) {
+                @touch($temp, $now, self::NEVER_OPENED);
             }
             if (!@rename($temp, $path)) {
                 $this->logger->debug('Cannot install artwork cache entry: ' . LogText::path($path), LogCategory::forClass(self::class));
@@ -350,16 +379,150 @@ final class ArtworkCacheStore
         if ($bytes <= (int) @filesize($path)) {
             return true;
         }
-        $directory = dirname($path);
-        [$free, $total] = $this->diskRoom === null ? [@disk_free_space($directory), @disk_total_space($directory)] : ($this->diskRoom)($directory);
-        $least = min(SettingsRegistry::MEDIA_ARTWORK_MIN_FREE_BYTES, $total === false ? PHP_INT_MAX : $total * SettingsRegistry::MEDIA_ARTWORK_MIN_FREE_PART);
-        if ($free === false || $free >= $least) {
+        if (!$this->isDiskNearlyFull(dirname($path))) {
             return true;
         }
         @unlink($path);
         $this->logger->debug('The artwork cache keeps no new image, because its disk is nearly full.', LogCategory::forClass(self::class));
 
         return false;
+    }
+
+    /** Whether the disk the folder is on has less room left than the cache leaves on it. */
+    private function isDiskNearlyFull(string $directory): bool
+    {
+        [$free, $total] = $this->diskRoom === null ? [@disk_free_space($directory), @disk_total_space($directory)] : ($this->diskRoom)($directory);
+        $least = min(SettingsRegistry::MEDIA_ARTWORK_MIN_FREE_BYTES, $total === false ? PHP_INT_MAX : $total * SettingsRegistry::MEDIA_ARTWORK_MIN_FREE_PART);
+
+        return $free !== false && $free < $least;
+    }
+
+    /**
+     * The room for posters saved ahead of the pages. It is free up to the size a trim leaves, so a
+     * poster stored in it never makes a trim drop an image.
+     *
+     * The poster of one of the newest titles is stored also when no room is free, and then the
+     * images that may be dropped for it go in this order: the posters nobody opened, the oldest title
+     * first, and then the images looked at longest ago. The poster of one of the newest titles is
+     * never among them.
+     *
+     * @param list<int> $newestTitles the titles whose posters are always saved
+     */
+    public function saveAheadRoom(array $newestTitles, int $maxBytes = SettingsRegistry::MEDIA_ARTWORK_CACHE_MAX_BYTES): SaveAheadRoom
+    {
+        $dir = $this->directory();
+        if ($dir === '') {
+            return new SaveAheadRoom(0, []);
+        }
+        $images = self::imagesIn($dir);
+        $free = self::trimmedSize($maxBytes) - array_sum(array_column($images, 'size'));
+        $kept = array_fill_keys($newestTitles, true);
+        $droppable = [];
+        foreach ($this->inDropOrder($images) as $path => $image) {
+            if (!isset($kept[self::posterTitleOf($path)])) {
+                $droppable[] = ['path' => $path, ...$image];
+            }
+        }
+
+        return new SaveAheadRoom($free, $droppable);
+    }
+
+    /**
+     * Whether a poster may be saved ahead without dropping an image. It adds up the sizes and keeps
+     * no list, because the background runner asks it.
+     */
+    public function hasFreeRoomToSaveAhead(int $maxBytes = SettingsRegistry::MEDIA_ARTWORK_CACHE_MAX_BYTES): bool
+    {
+        $dir = $this->directory();
+        if ($dir === '') {
+            return false;
+        }
+        $total = 0;
+        foreach (self::eachImageIn($dir) as $image) {
+            $total += $image['size'];
+        }
+
+        return SaveAheadRoom::isEnough(self::trimmedSize($maxBytes) - $total);
+    }
+
+    /** The size a trim leaves, of a cache with this limit. */
+    private static function trimmedSize(int $maxBytes): int
+    {
+        return (int) ($maxBytes * self::TRIM_TO);
+    }
+
+    /** The title whose poster the file holds, or 0 for any other image. */
+    private static function posterTitleOf(string $path): int
+    {
+        return preg_match(self::TITLE_POSTER, basename($path), $found) === 1 ? (int) $found[1] : 0;
+    }
+
+    /**
+     * The images in the order in which they are dropped to make room. The posters nobody opened go
+     * first, from the oldest title to the newest, and then the images looked at longest ago. A
+     * title that is no longer in the library counts as the oldest.
+     *
+     * @param array<string, array{looked: int, size: int}> $images
+     * @return array<string, array{looked: int, size: int}>
+     */
+    private function inDropOrder(array $images): array
+    {
+        $unopened = array_filter($images, static fn(array $image): bool => $image['looked'] === self::NEVER_OPENED);
+        $viewed = array_diff_key($images, $unopened);
+        uasort($viewed, static fn(array $a, array $b): int => $a['looked'] <=> $b['looked']);
+        if ($unopened === []) {
+            return $viewed;
+        }
+        $read = $this->titles?->newestFirst();
+        if ($read !== null && $read->isFailure()) {
+            $this->logger->debug('The artwork cache could not read how new its titles are: ' . $read->getMessage(), LogCategory::forClass(self::class));
+        }
+        $places = $read !== null && $read->isSuccess() ? array_flip($read->getValue()) : null;
+        $age = [];
+        foreach (array_keys($unopened) as $path) {
+            $title = self::posterTitleOf($path);
+            $age[$path] = $places === null ? -$title : $places[$title] ?? PHP_INT_MAX;
+        }
+        arsort($age);
+        $ordered = [];
+        foreach (array_keys($age) as $path) {
+            $ordered[$path] = $unopened[$path];
+        }
+
+        return [...$ordered, ...$viewed];
+    }
+
+    /** Whether the cache's disk is nearly full, when {@see storeImage()} stores no new image. */
+    public function hasNearlyFullDisk(): bool
+    {
+        $dir = $this->directory();
+
+        return is_dir($dir) && $this->isDiskNearlyFull($dir);
+    }
+
+    /**
+     * Every image the folder holds, with when it was last looked at and its size, by its path.
+     *
+     * @return array<string, array{looked: int, size: int}>
+     */
+    private static function imagesIn(string $dir): array
+    {
+        return iterator_to_array(self::eachImageIn($dir));
+    }
+
+    /** @return \Generator<string, array{looked: int, size: int}> as {@see imagesIn()} */
+    private static function eachImageIn(string $dir): \Generator
+    {
+        if (!is_dir($dir)) {
+            return;
+        }
+        foreach (new \FilesystemIterator($dir, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::CURRENT_AS_PATHNAME) as $path) {
+            // Another process may delete the file between the listing and the look.
+            $stat = is_string($path) && str_ends_with($path, '.cache') ? @stat($path) : false;
+            if (is_string($path) && $stat !== false) {
+                yield $path => ['looked' => $stat['atime'], 'size' => $stat['size']];
+            }
+        }
     }
 
     /** Records that an image was looked at, once a day, and leaves its age as it is. */
@@ -503,8 +666,8 @@ final class ArtworkCacheStore
     }
 
     /**
-     * Deletes the images looked at longest ago once the cache passes its limit, down to
-     * {@see TRIM_TO} of it. Returns how many files were removed.
+     * Deletes images once the cache passes its limit, down to {@see TRIM_TO} of it, in the order
+     * {@see inDropOrder()} gives. Returns how many files were removed.
      */
     public function enforceLimit(int $maxBytes = SettingsRegistry::MEDIA_ARTWORK_CACHE_MAX_BYTES): int
     {
@@ -512,21 +675,13 @@ final class ArtworkCacheStore
         if ($dir === '' || !is_dir($dir)) {
             return 0;
         }
-        $total = 0;
-        $images = [];
-        foreach (new \FilesystemIterator($dir, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::CURRENT_AS_PATHNAME) as $path) {
-            // Another process may delete the file between the listing and the look.
-            $stat = is_string($path) && str_ends_with($path, '.cache') ? @stat($path) : false;
-            if (is_string($path) && $stat !== false) {
-                $images[$path] = ['looked' => $stat['atime'], 'size' => $stat['size']];
-                $total += $stat['size'];
-            }
-        }
+        $images = self::imagesIn($dir);
+        $total = array_sum(array_column($images, 'size'));
         if ($total <= $maxBytes) {
             return 0;
         }
 
-        uasort($images, static fn(array $a, array $b): int => $a['looked'] <=> $b['looked']);
+        $images = $this->inDropOrder($images);
         if ($this->trimListed !== null) {
             ($this->trimListed)();
         }

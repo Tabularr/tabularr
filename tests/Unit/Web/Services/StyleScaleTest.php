@@ -120,7 +120,7 @@ final class StyleScaleTest extends TestCase
 
         self::assertSame('var(--style-red-fill)', self::draw($pill, 'title.rating_imdb', 0)?->color);
         self::assertSame(
-            'color-mix(in oklch, oklch(from #00ff00 var(--title-tag-fill-l) min(c, var(--title-tag-fill-c)) h) 50%, var(--style-red-fill))',
+            'color-mix(in oklch, oklch(from #00ff00 var(--style-soft-fill-l) min(c, var(--style-soft-fill-c)) h) 50%, var(--style-red-fill))',
             self::draw($pill, 'title.rating_imdb', 5)?->color,
         );
     }

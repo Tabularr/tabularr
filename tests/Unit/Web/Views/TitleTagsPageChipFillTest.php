@@ -23,7 +23,7 @@ final class TitleTagsPageChipFillTest extends TestCase
 
         self::assertMatchesRegularExpression('/\.ttag-list \{\s*--title-tag-chip-ground: var\(--title-tag-quiet-fill\);\s*\}/', $page);
         self::assertStringContainsString('background: var(--title-tag-chip-ground, var(--title-tag-neutral-fill));', $chip);
-        self::assertStringContainsString('background: var(--title-tag-fill, var(--title-tag-chip-ground, var(--title-tag-neutral-fill)));', $chip);
+        self::assertStringContainsString('background: var(--title-tag-drawn-fill, var(--title-tag-chip-ground, var(--title-tag-neutral-fill)));', $chip);
     }
 
     /** The quiet fill is fainter than the neutral fill in light, and the same in both dark themes. */

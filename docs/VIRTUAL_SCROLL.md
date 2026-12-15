@@ -613,7 +613,8 @@ A held poster is answered at once. One to fetch takes `PosterFetchLane`, one loc
 workers that the detail panel's pictures and cast photos take too, and a request that finds it taken answers 503 with
 `Retry-After`. Two workers then always leave one for the pages, however slow the source is. A card
 asks again after 1.5 s, doubled at each refusal in a row up to 12 s and spread a quarter either way, so
-many tabs ask less often and not at once. A title with no poster, or none yet, shows its initials on a
+many tabs ask less often and not at once. After a request that got no answer, as while Tabularr starts again, the
+page asks for no poster until such a wait is over, and then asks for all of them again. A title with no poster, or none yet, shows its initials on a
 tone of its name, and so does a card whose answer the browser cannot decode as a picture, because
 the card shows its image only once `decode()` succeeds.
 

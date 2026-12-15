@@ -164,19 +164,16 @@ class TitleArtworkUrls
      */
     private function factsOf(array $mediaTitleIds, array $kinds): array
     {
-        $facts = $this->facts->forTitles($mediaTitleIds);
-
         return in_array(ArtworkKind::Poster, $kinds, true)
-            ? $this->facts->withFolderCovers($facts, fn(int $id, TitleArtworkFacts $title): bool => $this->cache->sourcesHoldNone($id, ArtworkKind::Poster, $title->origin()))
-            : $facts;
+            ? $this->cache->posterFacts($this->facts, $mediaTitleIds)
+            : $this->facts->forTitles($mediaTitleIds);
     }
 
     /**
-     * Each kind's address and source for one title. A kind the media managers and media servers may
-     * hold, but which the cache records they answered none of, comes from a provider that holds it,
-     * or else from the album's own folder, because the route would serve that image anyway, and the
-     * address then names the picture it shows. An album whose folder was asked and gave no picture
-     * gets no address, so the page draws the empty frame as for an album with no cover.
+     * Each kind's address and source for one title, from the source
+     * {@see CachedTitleArtwork::pageSource()} names, so a kind the media managers and media servers
+     * answered none of has the address of the picture the route serves for it, and an album whose
+     * folder was asked and gave no picture has none, so the page draws the empty frame.
      *
      * @param list<ArtworkKind> $kinds
      */
@@ -184,16 +181,8 @@ class TitleArtworkUrls
     {
         $urls = [];
         $from = [];
-        $origin = null;
         foreach ($kinds as $kind) {
-            $source = $facts === null || $id < 1 ? ArtworkFrom::Nothing : $facts->from($kind);
-            if ($source === ArtworkFrom::Sources && $facts !== null && ($facts->providerHolds($kind) || $facts->folderHolds($kind))
-                && $this->cache->sourcesHoldNone($id, $kind, $origin ??= $facts->origin())) {
-                $source = $facts->providerHolds($kind) ? ArtworkFrom::Provider : ArtworkFrom::Folder;
-            }
-            if ($source === ArtworkFrom::Folder && $facts !== null && $this->cache->folderHoldsNone($id, $facts->folderOrigin())) {
-                $source = ArtworkFrom::Nothing;
-            }
+            $source = $this->cache->pageSource($id, $facts, $kind);
             $urls[$kind->value] = match ($source) {
                 ArtworkFrom::Sources  => $this->urls->build($id, $kind->value),
                 ArtworkFrom::Provider => $this->urls->buildProvider($id, $kind->value),
