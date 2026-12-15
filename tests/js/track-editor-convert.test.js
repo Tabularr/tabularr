@@ -165,7 +165,7 @@ describe("The conversion question", () => {
     });
 
     it("counts each format once", () => {
-        expect(formatCounts(["webm"])).toBe("1 WEBM");
+        expect(formatCounts(["webm"])).toBe("1 WebM");
         expect(formatCounts(["avi", "mov", "avi", "mp4"])).toBe("2 AVI, 1 MOV, and 1 MP4");
     });
 });

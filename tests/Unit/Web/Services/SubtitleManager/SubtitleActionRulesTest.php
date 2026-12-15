@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Services\SubtitleManager;
 
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
 use App\Web\Services\SubtitleManager\SubtitleAction;
 use App\Web\Services\SubtitleManager\SubtitleActionRules;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -33,8 +34,8 @@ final class SubtitleActionRulesTest extends TestCase
         yield 'Timed Text in MP4' => ['mp4', SubtitleFormat::TimedText, ['', '', '', '', $noConvert, $cover, $mkvOnly, $embedded, '']];
         yield 'PGS in MKV' => ['mkv', SubtitleFormat::Pgs, ['', $image, $image, $image, $image, $image, '', $embedded, '']];
         yield 'DVB in MKV' => ['mkv', SubtitleFormat::Dvb, ['', $image, $image, $image, $image, $image, SubtitleActionRules::EXTRACT_FORMAT, $embedded, '']];
-        yield 'SRT in AVI' => ['avi', SubtitleFormat::Srt, [$trackEdit, $notRewritable, $notRewritable, $notRewritable, $noConvert, $cover, $mkvOnly, $embedded, $trackEdit]];
-        yield 'ASS in MOV' => ['mov', SubtitleFormat::Ass, [$trackEdit, '', SubtitleActionRules::FIX_FORMAT, $sync, '', $cover, $mkvOnly, $embedded, $trackEdit]];
+        yield 'SRT in AVI' => ['avi', SubtitleFormat::Srt, ['', $notRewritable, $notRewritable, $notRewritable, $noConvert, $cover, $mkvOnly, $embedded, '']];
+        yield 'ASS in MOV' => ['mov', SubtitleFormat::Ass, ['', '', SubtitleActionRules::FIX_FORMAT, $sync, '', $cover, $mkvOnly, $embedded, '']];
     }
 
     /** @param list<string> $refusals */
@@ -63,7 +64,8 @@ final class SubtitleActionRulesTest extends TestCase
         yield 'WebVTT' => ['vtt', 'mp4', ['', SubtitleActionRules::CLEAN_FORMAT, $fix, '', '', $cover, $external, '', '']];
         yield 'PGS' => ['sup', 'mkv', ['', $image, $image, $image, $image, $image, $external, '', '']];
         yield 'SAMI' => ['smi', 'mkv', ['', SubtitleActionRules::CLEAN_FORMAT, $fix, $sync, SubtitleActionRules::CONVERT_FORMAT, $cover, $external, SubtitleActionRules::EMBED_FORMAT, '']];
-        yield 'SRT beside an AVI' => ['srt', 'avi', ['', '', '', '', '', '', $external, SubtitleActionRules::EMBED_CONTAINER, '']];
+        yield 'SRT beside an AVI' => ['srt', 'avi', ['', '', '', '', '', '', $external, '', '']];
+        yield 'SRT beside a disc image' => ['srt', 'iso', ['', '', '', '', '', '', $external, SubtitleActionRules::EMBED_CONTAINER, '']];
     }
 
     /** @param list<string> $refusals */
@@ -73,6 +75,42 @@ final class SubtitleActionRulesTest extends TestCase
         $file = SubtitleSourceBuilder::external(1, '/tv/Show/Show - S01E01.en.' . $extension);
 
         self::assertSame(self::keyed($refusals), (new SubtitleActionRules())->refusals($file, '', '/tv/Show/Show - S01E01.' . $container));
+    }
+
+    /** @return iterable<string, array{0: SubtitleSource, 1: string, 2: array<string, string>}> */
+    public static function conversions(): iterable
+    {
+        $base = '/tv/Show/Show - S01E01.';
+        $srt = SubtitleSourceBuilder::external(1, $base . 'en.srt');
+        $pgs = SubtitleSourceBuilder::external(1, $base . 'en.sup');
+
+        yield 'a text file into an MKV' => [$srt, $base . 'mkv', []];
+        yield 'a text file into an MP4' => [$srt, $base . 'mp4', []];
+        yield 'a text file into an M4V' => [$srt, $base . 'm4v', ['embed' => 'm4v']];
+        yield 'a text file into a MOV' => [$srt, $base . 'mov', ['embed' => 'mov']];
+        yield 'a text file into an AVI' => [$srt, $base . 'avi', ['embed' => 'avi']];
+        yield 'an image file into an MKV' => [$pgs, $base . 'mkv', []];
+        yield 'an image file into an MP4' => [$pgs, $base . 'mp4', ['embed' => 'mp4']];
+        yield 'a track in an MKV' => [SubtitleSourceBuilder::embedded(1, $base . 'mkv', SubtitleFormat::Srt), $base . 'mkv', []];
+        yield 'a track in an MP4' => [SubtitleSourceBuilder::embedded(1, $base . 'mp4', SubtitleFormat::Srt), $base . 'mp4', []];
+    }
+
+    /** @param array<string, string> $expected */
+    #[DataProvider('conversions')]
+    public function testEmbedAndTheTrackEditsNameTheFormatTheyConvert(SubtitleSource $source, string $videoPath, array $expected): void
+    {
+        self::assertSame($expected, (new SubtitleActionRules())->conversions($source, $videoPath));
+    }
+
+    public function testALabelAndARemovedTrackConvertAVideoEditTracksCannotWrite(): void
+    {
+        $path = '/tv/Show/Show - S01E01.webm';
+        $track = SubtitleSourceBuilder::embedded(1, $path, SubtitleFormat::Srt);
+
+        self::assertSame(
+            [SubtitleAction::Label->value => 'webm', SubtitleAction::Trash->value => 'webm'],
+            (new SubtitleActionRules())->conversions($track, $path),
+        );
     }
 
     public function testARefusedWriteRefusesEveryActionWithTheLibrarysReason(): void

@@ -68,6 +68,7 @@ import {forgetAudioPicks} from "app/subtitle-audio";
 import {drawStrip, labelCheckedRows, markAlertSteps, stripKey} from "app/new-subtitle-walk";
 import {htmxValuesOf, jsonBodySource} from "app/htmx-json-body";
 import {toggleCallout} from "app/callout";
+import {askToConvert} from "app/convert-to-mkv";
 
 /**
  * The Sync to Audio module once a step has shown its panel, or null before. The step loads it
@@ -347,6 +348,73 @@ function openStep(action, options = {}, rows = {}) {
         Object.entries(values).forEach(([field, value]) => setRowValue(key, field, value));
     });
     void renderStep();
+}
+
+/**
+ * The format of the video that `action` converts to MKV for the subtitle on this row, or an empty
+ * string.
+ *
+ * @param {HTMLElement} row
+ * @param {string} action
+ * @returns {string}
+ */
+export function conversionOf(row, action) {
+    const entry = String(row.dataset.converts || "").split(" ").find((part) => part.startsWith(action + ":"));
+    return entry && refusalOf(row, action) === "" ? entry.slice(action.length + 1) : "";
+}
+
+/** What a video cannot do while it keeps its container, for one video and for several. @type {Record<string, [string, string]>} */
+const CANNOT = {
+    embed: ["Tabularr cannot embed subtitles into", "Tabularr cannot embed subtitles into"],
+    image: ["cannot hold image subtitles", "cannot hold image subtitles"],
+    mixed: ["cannot hold these subtitles", "cannot hold these subtitles"],
+    name: ["cannot hold these edits", "cannot hold these edits"],
+    trash: ["Tabularr cannot remove a track from", "Tabularr cannot remove a track from"],
+};
+
+/** Whether a question before a step is up, so a second press asks nothing. */
+let askingBeforeStep = false;
+
+/**
+ * Opens step 2 of `action` as `openStep()` does, and asks first when the action converts a video
+ * to MKV, because its container cannot hold the change. Going on turns the conversion on for
+ * those videos, and going back opens nothing.
+ *
+ * @param {string} action
+ * @param {Record<string, unknown>} [options]
+ * @param {Record<string, Record<string, string>>} [rows]
+ */
+async function openStepAsking(action, options = {}, rows = {}) {
+    if (askingBeforeStep) {
+        return;
+    }
+    const keys = new Set(selectedSources());
+    /** @type {Map<string, string>} */
+    const videos = new Map();
+    managerRoot()?.querySelectorAll("[data-video-block] [data-key]").forEach((row) => {
+        const format = row instanceof HTMLElement && keys.has(String(row.dataset.key)) ? conversionOf(row, action) : "";
+        if (format !== "") {
+            videos.set(row.closest("[data-video-block]")?.getAttribute("data-video-id") || "", format);
+        }
+    });
+    const formats = [...videos.values()];
+    if (formats.length === 0) {
+        openStep(action, options, rows);
+        return;
+    }
+    const held = formats.filter((format) => format === "mp4").length;
+    const reason = action !== "embed" || held === 0 ? action : held === formats.length ? "image" : "mixed";
+    askingBeforeStep = true;
+    const answer = await askToConvert({
+        containers: formats,
+        cannot: CANNOT[reason] ?? CANNOT.name,
+        staged: action !== "embed" && managerRoot()?.dataset.conversionsWait === "1",
+    }).finally(() => {
+        askingBeforeStep = false;
+    });
+    if (answer === "convert" && managerRoot()) {
+        openStep(action, {...options, convert_to_mkv: true, ...(action === "embed" ? {convert_only_needed: true} : {})}, rows);
+    }
 }
 
 /**
@@ -1013,7 +1081,7 @@ function mount(root) {
         // Text errors opens Fix with only the options that repair a text error.
         const step = root.dataset.openStep;
         const options = stepOptionsOf(root.dataset.openOptions);
-        root.addEventListener("subtitles:opened", () => openStep(step, options, labelRowsOf(root.dataset.openLabelValues, root)), {once: true});
+        root.addEventListener("subtitles:opened", () => void openStepAsking(step, options, labelRowsOf(root.dataset.openLabelValues, root)), {once: true});
     }
 }
 
@@ -1055,7 +1123,7 @@ function openStepFromAlert(element) {
         values[SPEED] ??= "none";
         values[OFFSET] = Math.trunc(offset);
     }
-    openStep(step, values, labelRowsOf(element.dataset.labelValues));
+    void openStepAsking(step, values, labelRowsOf(element.dataset.labelValues));
 }
 
 /**
@@ -1086,7 +1154,7 @@ registerActions({
             setNote(`${element.dataset.label || "This action"} is not available yet. Nothing was changed.`, true);
             return;
         }
-        openStep(String(element.dataset.subtitleAction || ""));
+        void openStepAsking(String(element.dataset.subtitleAction || ""));
     },
     "subtitles.review-upload": () => openUploadStep(),
     "subtitles.back": () => closeStep(),

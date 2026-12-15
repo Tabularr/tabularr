@@ -138,6 +138,7 @@ final class SubtitleApplyGatesTest extends TestCase
         self::assertNull($this->gates->refusal(SubtitleApplyAction::Name, self::embedded(SubtitleFormat::Pgs, 'en'), $editTracks, []));
         self::assertNull($this->gates->refusal(SubtitleApplyAction::Name, self::external('/tv/Show/Show.en.sup', SubtitleFormat::Pgs), $renameSubtitles, []));
         self::assertSame(SubtitleApplyGates::TRACK_EDIT_CONTAINER, $this->gates->refusal(SubtitleApplyAction::Name, $avi, $editTracks, []));
+        self::assertNull($this->gates->refusal(SubtitleApplyAction::Name, $avi, $editTracks, ['convert_to_mkv' => true]), 'The person agreed to convert the AVI.');
         self::assertSame('This task is not available.', $this->gates->refusal(SubtitleApplyAction::Name, $avi, null, []));
     }
 
@@ -348,8 +349,12 @@ final class SubtitleApplyGatesTest extends TestCase
         self::assertSame(SubtitleApplyGates::EMBED_MP4_IMAGE, $this->gates->refusal(SubtitleApplyAction::Embed, $sup, $embed, [], $mp4));
         self::assertNull($this->gates->refusal(SubtitleApplyAction::Embed, $sup, $embed, ['convert_to_mkv' => true], $mp4), 'Convert to MKV takes an image file.');
         self::assertSame(
-            'Embed Subtitles works on MKV and MP4 videos.',
+            'Only MKV and MP4 keep their container. Turn on Convert Video to MKV to embed into this video.',
             $this->gates->refusal(SubtitleApplyAction::Embed, self::external('/tv/Show/Show - S01E04.en.srt'), $embed, [], '/tv/Show/Show - S01E04.avi'),
+        );
+        self::assertNull(
+            $this->gates->refusal(SubtitleApplyAction::Embed, self::external('/tv/Show/Show - S01E04.en.srt'), $embed, ['convert_to_mkv' => true], '/tv/Show/Show - S01E04.avi'),
+            'Convert to MKV takes an AVI.',
         );
         self::assertSame(
             'Embed Subtitles works on SRT, ASS, SSA, VTT, SUP, IDX, and USF files.',

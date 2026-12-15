@@ -27,12 +27,13 @@ use App\Core\Utils\PathNormalizer;
  * ```
  *
  * Each file carries the language and type the tree showed, so the track takes what the user
- * saw. The task refuses a video whose file or subtitles changed since step 2 read them. See
+ * saw. `keeps_container` is set on a video that stays as it is in a run that converts others to
+ * MKV, as an MP4 does beside an AVI. The task refuses a video whose file or subtitles changed since step 2 read them. See
  * docs/SUBTITLE_MANAGER.md "Plans and the apply router".
  */
 final readonly class SubtitleEmbedPlan implements PlanInterface
 {
-    private const array ENTRY_KEYS = ['video_id', 'path', 'fingerprint', 'files'];
+    private const array ENTRY_KEYS = ['video_id', 'path', 'fingerprint', 'files', 'keeps_container'];
 
     private const array FILE_KEYS = ['path', 'fingerprint', 'language', 'forced', 'hearing_impaired'];
 
@@ -114,12 +115,18 @@ final readonly class SubtitleEmbedPlan implements PlanInterface
             $files[] = $file->getValue();
         }
 
+        $keepsContainer = $raw['keeps_container'] ?? false;
+        if (!is_bool($keepsContainer)) {
+            return SubtitlePlanValidation::refuse('The ' . $at . ' has an invalid container mark.');
+        }
+
         return Result::successWithObject(new SubtitleEmbedEntry(
             $videoId,
             $path,
             $fingerprint->getValue()->size,
             $fingerprint->getValue()->mtime,
             $files,
+            $keepsContainer,
         ));
     }
 

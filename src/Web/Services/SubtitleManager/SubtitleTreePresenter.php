@@ -174,6 +174,7 @@ final readonly class SubtitleTreePresenter
             refusals: $this->rules->refusals($source, $writeRefusal, $video->path),
             hearingImpairedFlag: $source->hearingImpairedFlag,
             subtitleFileId: $source->isExternal() ? $source->subtitleFileId : null,
+            conversions: $this->rules->conversions($source, $video->path),
         );
     }
 

@@ -161,6 +161,7 @@ final class SubtitleManagerController
             'openStep' => $step === null || !$step->hasStep() ? '' : $step->value,
             'openOptions' => $stepOptions,
             'openLabelValues' => $labelValues,
+            'conversionsWait' => $this->stagedOutputNote->isOn(),
         ]));
     }
 

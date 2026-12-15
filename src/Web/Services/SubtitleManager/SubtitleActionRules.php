@@ -9,6 +9,7 @@ use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
 use App\Tasks\SubtitleApply\SubtitleApplyGates;
+use App\Tasks\TrackEdit\TrackEditConversion;
 
 /**
  * Whether each step 2 action can process a subtitle, from what the subtitle is alone.
@@ -103,6 +104,49 @@ final class SubtitleActionRules
         return $refusals;
     }
 
+    /**
+     * The format of the video the action converts to MKV for this source, such as `avi`, or an
+     * empty string when the action leaves the container as it is. Edit Subtitles asks the person
+     * before it opens the action for such a source. The refusals come first, so this is asked only
+     * of a source the action can process.
+     */
+    public function conversion(SubtitleAction $action, SubtitleSource $source, string $videoPath = ''): string
+    {
+        $path = $videoPath !== '' ? $videoPath : $source->path;
+        $container = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        return match ($action) {
+            SubtitleAction::Embed => $source->isExternal() && self::embedNeedsMkv($source->format, $container) ? $container : '',
+            SubtitleAction::Label, SubtitleAction::Trash => !$source->isExternal() && TrackEditConversion::isUnsupportedVideo($path) ? $container : '',
+            default => '',
+        };
+    }
+
+    /**
+     * Each action that converts the source's video, keyed by the action's value, with the
+     * video's format.
+     *
+     * @return array<string, string>
+     */
+    public function conversions(SubtitleSource $source, string $videoPath = ''): array
+    {
+        $conversions = [];
+        foreach (SubtitleAction::cases() as $action) {
+            $container = $this->conversion($action, $source, $videoPath);
+            if ($container !== '') {
+                $conversions[$action->value] = $container;
+            }
+        }
+
+        return $conversions;
+    }
+
+    /** Whether a video holds the subtitle only as an MKV: no container but MKV and MP4 takes one, and an MP4 takes text alone. */
+    private static function embedNeedsMkv(SubtitleFormat $format, string $container): bool
+    {
+        return !VideoContainers::has(VideoContainers::EMBED_INTO, $container) || ($container === 'mp4' && !$format->canEmbedInMp4());
+    }
+
     /** Extract writes an embedded track of an MKV to a file, in a format it has a name for. */
     private function extract(SubtitleSource $source): string
     {
@@ -114,13 +158,13 @@ final class SubtitleActionRules
         };
     }
 
-    /** Embed muxes an external file of a format mkvmerge reads into an MKV or MP4 video. */
+    /** Embed muxes an external file of a format mkvmerge reads into an MKV or MP4 video, or into the MKV another video becomes. */
     private function embed(SubtitleSource $source, string $videoPath): string
     {
         return match (true) {
             !$source->isExternal() => self::EMBED_EMBEDDED,
             !$source->format->canEmbed() => self::EMBED_FORMAT,
-            !VideoContainers::has(VideoContainers::EMBED_INTO, pathinfo($videoPath, PATHINFO_EXTENSION)) => self::EMBED_CONTAINER,
+            !VideoContainers::has(VideoContainers::EMBED_INTO, pathinfo($videoPath, PATHINFO_EXTENSION)) && !TrackEditConversion::isConvertible($videoPath) => self::EMBED_CONTAINER,
             default => '',
         };
     }
@@ -132,7 +176,8 @@ final class SubtitleActionRules
             return '';
         }
 
-        return VideoContainers::has(VideoContainers::EDIT_TRACKS, self::videoExtension($source)) ? '' : self::TRACK_EDIT_CONTAINER;
+        return VideoContainers::has(VideoContainers::EDIT_TRACKS, self::videoExtension($source)) || TrackEditConversion::isUnsupportedVideo($source->path)
+            ? '' : self::TRACK_EDIT_CONTAINER;
     }
 
     /**

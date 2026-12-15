@@ -88,6 +88,39 @@ final class SubtitleFileActionStepTest extends TestCase
         self::assertNotContains('subtitle_extensions', array_column($kept['options']['fields'] ?? [], 'key'));
     }
 
+    /** @return iterable<string, array{string, string, array<string, mixed>, string}> */
+    public static function embeddedVideos(): iterable
+    {
+        $kept = 'The old video moves to the trash.';
+        $converted = 'The video becomes MKV, and the old video moves to the trash.';
+        $agreed = ['convert_to_mkv' => true, 'convert_only_needed' => true];
+        yield 'an AVI after the yes' => ['avi', 'srt', $agreed, $converted];
+        yield 'an MP4 beside it' => ['mp4', 'srt', $agreed, $kept];
+        yield 'an MP4 with an image file' => ['mp4', 'sup', $agreed, $converted];
+        yield 'an MKV' => ['mkv', 'srt', $agreed, $kept];
+        yield 'an MP4 with the option set by hand' => ['mp4', 'srt', ['convert_to_mkv' => true], $converted];
+    }
+
+    /** @param array<string, mixed> $options */
+    #[\PHPUnit\Framework\Attributes\DataProvider('embeddedVideos')]
+    public function testEmbedSaysWhichVideoBecomesAnMkv(string $container, string $file, array $options, string $note): void
+    {
+        $source = SubtitleSourceBuilder::external(4, self::STEM . '.en.' . $file);
+
+        $panel = $this->panel(SubtitleApplyAction::Embed, self::inventory([$source], $container), [$source], SubtitleOrigin::External, $options);
+
+        self::assertContains($note, array_column($panel['groups'][0]['notes'], 'text'));
+    }
+
+    public function testRemovingATrackSaysTheVideoBecomesAnMkvOnceThePersonAgreed(): void
+    {
+        $track = SubtitleSourceBuilder::embedded(4, self::STEM . '.avi');
+
+        $panel = $this->panel(SubtitleApplyAction::Trash, self::inventory([$track], 'avi'), [$track], SubtitleOrigin::Embedded, ['convert_to_mkv' => true]);
+
+        self::assertSame('The video becomes MKV without this track. It is not re-encoded, and the old video moves to the trash.', $panel['groups'][0]['notes'][0]['text']);
+    }
+
     public function testMoveToTrashNamesEveryFileAndTrackInTheTreesOrder(): void
     {
         $track = SubtitleSourceBuilder::embedded(4, self::STEM . '.mkv');
@@ -134,9 +167,9 @@ final class SubtitleFileActionStepTest extends TestCase
     }
 
     /** @param list<SubtitleSource> $sources */
-    private static function inventory(array $sources): SubtitleInventory
+    private static function inventory(array $sources, string $container = 'mkv'): SubtitleInventory
     {
-        return new SubtitleInventory([new VideoSubtitles(4, self::STEM . '.mkv', 'Show', 1, [4], 'Tide', 3000.0, new SourceFingerprint(1, 1), $sources)], [], [], false);
+        return new SubtitleInventory([new VideoSubtitles(4, self::STEM . '.' . $container, 'Show', 1, [4], 'Tide', 3000.0, new SourceFingerprint(1, 1), $sources)], [], [], false);
     }
 
     private function step(): SubtitleFileActionStep

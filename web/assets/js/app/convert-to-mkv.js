@@ -11,6 +11,11 @@ import {joinedList} from "app/list-words";
 /** The name of the option in the Edit Tracks dialog and in the task, as TrackEditConversion::LABEL. */
 export const CONVERT_LABEL = "Convert Unsupported Videos to MKV";
 
+/** A format as a person knows it, such as "AVI" and "WebM". @param {string} container */
+function formatName(container) {
+    return container.toLowerCase() === "webm" ? "WebM" : container.toUpperCase();
+}
+
 /**
  * The videos counted by format, as "1 AVI and 2 MOV", in the order the formats first appear.
  *
@@ -21,7 +26,7 @@ export function formatCounts(containers) {
     /** @type {Map<string, number>} */
     const counts = new Map();
     containers.forEach((container) => {
-        const format = container.toUpperCase();
+        const format = formatName(container);
         counts.set(format, (counts.get(format) || 0) + 1);
     });
     return joinedList([...counts].map(([format, count]) => `${formatCount(count)} ${format}`));
@@ -43,7 +48,7 @@ export function formatCounts(containers) {
 export async function askToConvert({containers, cannot, staged, others = ""}) {
     const one = containers.length === 1;
     const what = one
-        ? `This video is in the ${containers[0].toUpperCase()} format, which ${cannot[0]}.`
+        ? `This video is in the ${formatName(containers[0])} format, which ${cannot[0]}.`
         : `${countText(containers.length, "video is", "videos are")} in a format that ${cannot[1]}: ${formatCounts(containers)}.`;
     const original = staged
         ? (one ? "The original file stays in its place until you accept the new file in Staged Files, and then it goes to the trash."

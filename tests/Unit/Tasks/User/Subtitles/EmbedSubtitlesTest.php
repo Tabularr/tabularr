@@ -568,6 +568,7 @@ final class EmbedSubtitlesTest extends TestCase
         array $contents = [],
         ?LoggerInterface $logger = null,
         ?CueListLoader $cueLoader = null,
+        bool $keepsContainer = false,
     ): array {
         $this->runOptions->method('isDryRun')->willReturn($dryRun);
         $this->taskRunOptions->initialize($options);
@@ -684,7 +685,7 @@ final class EmbedSubtitlesTest extends TestCase
             $this->taskRunOptions,
             $this->guardedTransfer(sys_get_temp_dir(), $transfer ?? FileTransferFactory::sameDevice()),
             new LanguageUtils(),
-            $planned === [] ? SubtitleEmbedPlanAdmissionFactory::withoutPlan() : $this->planAdmission($video, $planned),
+            $planned === [] ? SubtitleEmbedPlanAdmissionFactory::withoutPlan() : $this->planAdmission($video, $planned, $keepsContainer),
             new LanguageMatcher(new LanguageUtils()),
             $cueLoader ?? CueListLoaderFactory::real(),
             new TextLanguageDetector(new SubtitleTextStripper(), new LanguageVocabulary()),
@@ -707,7 +708,7 @@ final class EmbedSubtitlesTest extends TestCase
     }
 
     /** @param array<string, string> $planned */
-    private function planAdmission(string $video, array $planned): SubtitleEmbedPlanAdmission
+    private function planAdmission(string $video, array $planned, bool $keepsContainer = false): SubtitleEmbedPlanAdmission
     {
         clearstatcache();
         $files = [];
@@ -720,6 +721,7 @@ final class EmbedSubtitlesTest extends TestCase
             'path' => $video,
             'fingerprint' => ['size' => (int) filesize($video), 'mtime' => (int) filemtime($video)],
             'files' => $files,
+            'keeps_container' => $keepsContainer,
         ]]]);
         self::assertTrue($plan->isSuccess(), $plan->getMessage());
 
@@ -780,6 +782,24 @@ final class EmbedSubtitlesTest extends TestCase
         $report = self::outcome($run['result'])->report;
         self::assertNotNull($report);
         self::assertStringContainsString('converted to MKV', $report->summary);
+    }
+
+    /** Edit Subtitles converts an AVI and leaves the MP4 beside it as it is, in one run. */
+    public function testAPlannedMp4KeepsItsContainerInARunThatConverts(): void
+    {
+        $run = $this->embedRun(['convert_to_mkv' => true], ['Movie.en.srt'], 'mp4', planned: ['Movie.en.srt' => 'en'], keepsContainer: true);
+
+        self::assertSame('ffmpeg', $run['muxer']);
+        self::assertNull($run['installedExtension']);
+        self::assertTrue(self::outcome($run['result'])->changed);
+    }
+
+    public function testAPlannedAviBecomesAnMkv(): void
+    {
+        $run = $this->embedRun(['convert_to_mkv' => true], ['Movie.en.srt'], 'avi', planned: ['Movie.en.srt' => 'en']);
+
+        self::assertSame('mkvmerge', $run['muxer']);
+        self::assertSame('mkv', $run['installedExtension']);
     }
 
     public function testConsumedSidecarIsFoundAfterTheVideoInstallRenamesIt(): void

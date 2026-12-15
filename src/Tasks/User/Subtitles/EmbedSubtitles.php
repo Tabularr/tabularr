@@ -334,7 +334,8 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
             return $this->skippedItem(TaskSkip::of(self::NOT_A_VIDEO), LogCategory::forClass(self::class));
         }
         $convertToMkv = $this->optionEnabled('convert_to_mkv', self::DEFAULT_CONVERT_TO_MKV)
-            && $sourceExtension !== 'mkv';
+            && $sourceExtension !== 'mkv'
+            && !$this->planAdmission->keepsContainer($realPath);
         if (!VideoContainers::has(VideoContainers::EMBED_INTO, $sourceExtension) && !$convertToMkv) {
             return $this->skippedItem(TaskSkip::of(self::KEEPS_NO_CONTAINER), LogCategory::forClass(self::class));
         }
