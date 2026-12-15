@@ -55,14 +55,18 @@ All notable changes to this project are documented here. The format follows
   Edits asks first. The video and the audio are not encoded again, a video with no edit stays as it
   is, and the original goes to the trash. An MP4 takes the same way when it cannot hold the edit,
   because the edit leaves it without a Default track. Run Task has the same option for Edit Tracks
-  under Advanced, off by default, and a preset keeps it under Advanced in the Tracks Preset Builder,
-  so a schedule or a trigger can convert and edit in one run.
+  under Advanced, off by default. A preset keeps it under Advanced below the rules in the Tracks
+  Preset Builder, so a schedule or a trigger can convert and edit in one run. A WMV, an ASF, or a DV
+  video cannot be converted to MKV, so Tabularr does not offer it and says so.
 - **Processing — Edit Subtitles embeds into an M4V, a MOV, an AVI, or a WebM.** Embed into the Video
   was refused for these formats, and for an image-based subtitle and an MP4. It now asks whether to
   convert the video to MKV, says which formats and how many videos that is, and says what happens to
   the originals. Going back changes nothing. An MP4 that takes its subtitle as it is stays an MP4 in
   the same run. Label and Move to Trash ask the same for a subtitle track inside a MOV, an AVI, or a
   WebM.
+- **Languages — A track tagged `ice` is Icelandic.** Tabularr showed such a track as an unknown
+  language, and a language option with Icelandic in it did not cover the track. In a file name, `ice`
+  is still read as the word, so `Black.Ice.srt` is not an Icelandic subtitle.
 - **Tasks — Save Posters saves the posters of new titles before you open a page.** After a library
   scan or a Get Latest run, Tabularr starts the new system task Save Posters, which saves the
   poster of each title the run fetched, the newest title first, so Recently Added finds its posters
@@ -395,7 +399,17 @@ All notable changes to this project are documented here. The format follows
   says that the file cannot be previewed, and it no longer shows errors of its own.
 - **Processing — Embed Subtitles no longer loses a track when it converts a video to MKV.** With
   Convert Video to MKV on, a MOV whose own text subtitles cannot be copied into an MKV was replaced
-  by an MKV without them. The video now stays as it is, and the run says why.
+  by an MKV without them. The video now stays as it is, and the run says why and what to do next.
+- **Tasks — A file beside a video that a task moves to the trash is recorded with its run.** Embed
+  Subtitles moved each subtitle file it embedded to the trash without recording it, and Tabularr
+  started Record Trash Moves afterward to do that. Each subtitle file is now listed with the run
+  that moved it, where you can restore it. The same holds for an image that Write Artwork Files
+  replaces or removes, and for a file that Rename Subtitle Files, Upload Subtitles, or Upload Files
+  replaces.
+- **UI — Edit Subtitles shows the lines of a subtitle track inside a WebM.** It could not
+  find the track before, so it showed none of its lines.
+- **UI — The preview plays a video without sound that it converts.** Such a video did not start when
+  your browser needed it converted.
 - **UI — The headings of Edit Title Tags have their space again.** This library stood right under the
   search box, and its icon nearly touched the words.
 - **UI — A page full of new posters no longer leaves empty frames.** Tabularr fetches one new
