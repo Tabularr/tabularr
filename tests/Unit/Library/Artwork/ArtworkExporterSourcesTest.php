@@ -27,6 +27,7 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
 {
     private const string TMDB_ORIGINAL = 'https://image.tmdb.org/t/p/original';
     private const string TVDB_POSTER = 'https://artworks.thetvdb.com/banners/posters/1.jpg';
+    private const string NOT_ANSWERED_POSTER = 'The poster was not written, because a source that may have it did not answer';
 
     #[\Override]
     protected function setUp(): void
@@ -97,6 +98,21 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
         self::assertStringContainsString('Wrote poster.png from TheTVDB', $report);
     }
 
+    /** A named provider that did not answer is not said to have no image, because it may have one. */
+    public function testANamedProviderThatDoesNotAnswerIsNotSaidToHaveNoImage(): void
+    {
+        $this->seedTitle();
+        $this->seedProviders();
+        $this->options->initialize(['artwork_source' => TmdbModule::TYPE]);
+        $this->response = static fn(): array => self::http(503);
+
+        $report = $this->export([$this->video()]);
+
+        self::assertSame([self::TMDB_ORIGINAL . '/poster.jpg'], $this->requests);
+        self::assertStringContainsString(self::NOT_ANSWERED_POSTER, $report);
+        self::assertStringNotContainsString('TMDB has no poster', $report);
+    }
+
     public function testANamedProviderIsTheOnlyOneAsked(): void
     {
         $this->seedTitle();
@@ -138,7 +154,9 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
 
         self::assertSame(['http://plex.test/library/metadata/50/thumb'], $this->requests);
         self::assertSame([], glob($this->title . '/poster.*'));
-        self::assertStringContainsString('Artwork request returned HTTP 503', $report);
+        self::assertStringContainsString('Plex: Artwork request returned HTTP 503', $report);
+        self::assertStringContainsString(self::NOT_ANSWERED_POSTER, $report);
+        self::assertStringNotContainsString('No poster on any source', $report, 'Plex did not answer, so nobody knows whether it has a poster.');
     }
 
     /** An album Lidarr holds and whose Lidarr does not answer gets no cover from its own music either. */

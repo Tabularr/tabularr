@@ -65,6 +65,8 @@ A kind of artwork no source holds is listed in the result, such as "No banner on
 
 An album whose folder already holds its cover as `cover.jpg` or `folder.jpg`, and no other source has one, writes nothing, because that image is already the cover a media server reads.
 
+When a media manager or media server that has the title does not answer, nothing is written in place of its image from TMDB, TVDB, or the album's music files, because that image would stay in the folder as the title's own. The result says which connection did not answer, so run the task again once it answers.
+
 ## What overrides it
 
 <!-- task:overrides bb911f39 -->

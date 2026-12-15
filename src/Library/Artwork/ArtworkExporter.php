@@ -188,18 +188,25 @@ final readonly class ArtworkExporter
             $progress->details[] = ['text' => $prefix . 'Kept the album cover the folder already holds in ' . basename($folderCover['path']), 'action' => 'kept'];
             return;
         }
+        $unanswered = $diagnostics->errors !== [];
         if ($folderCover !== null) {
             $folderDiagnostics = new ArtworkFetchDiagnostics();
             $resolved = $this->resolver->resolveFromFolder($titleId, $folderDiagnostics);
             foreach ($folderDiagnostics->errors as $error) {
                 $progress->details[] = ['text' => $prefix . $error, 'action' => 'fact'];
             }
+            $unanswered = $folderDiagnostics->errors !== [];
         }
         if ($resolved === null) {
             $label = match ($kind) {
                 ArtworkKind::Poster => $album ? 'album cover' : ($volumeId === null ? 'poster' : 'season poster'), ArtworkKind::Fanart => 'background', ArtworkKind::Banner => 'banner', ArtworkKind::ClearLogo => 'clear logo', ArtworkKind::SquareArt => 'square art',
             };
-            $message = $source === null ? 'No ' . $label . ' on any source' : ArtworkExportOptions::sourceLabel($source) . ' has no ' . $label;
+            // A source that did not answer may hold the image, so the report does not say that none has it.
+            $message = match (true) {
+                $unanswered => 'The ' . $label . ' was not written, because a source that may have it did not answer',
+                $source === null => 'No ' . $label . ' on any source',
+                default => ArtworkExportOptions::sourceLabel($source) . ' has no ' . $label,
+            };
             $progress->details[] = ['text' => $prefix . $message, 'action' => 'kept'];
             return;
         }

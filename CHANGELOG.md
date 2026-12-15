@@ -307,8 +307,9 @@ All notable changes to this project are documented here. The format follows
   connected, Write Artwork Files wrote nothing, because it asked only media managers and media
   servers. It now asks TMDB and TVDB after them, as every page does, for posters, backgrounds,
   banners, and season posters, and saves each at its full size. When Sonarr, Radarr, Lidarr, or a
-  media server that has the title does not answer, nothing is written in place of its image. Artwork
-  Source lists TMDB and TVDB when they are connected, and lists only the sources you have connected.
+  media server that has the title does not answer, nothing is written in place of its image, and the
+  result says that a source did not answer rather than that none has the image. Artwork Source lists
+  TMDB and TVDB when they are connected, and lists only the sources you have connected.
 
 - **Tasks — A run's card no longer says when it starts once it has started.** A run that waited for
   a later start, such as Compress Update Backups after an update, said "Starts at" on its card and in

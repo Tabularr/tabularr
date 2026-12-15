@@ -2645,8 +2645,9 @@ a title's name and its poster come from the same provider where both answer.
   title's poster, background, and banner, and a season's poster, from the first source that has
   it. When a media manager or media server does not answer, no provider and no album folder is
   asked in its place, because a lower source's image written into the folder would stay there as
-  the title's own. Its Artwork Source option names each provider type, and a named provider is the
-  only source asked. Run Task offers only the sources that are connected, and a schedule or a preset that names
+  the title's own. A provider whose match of the title is a search match is never asked, as
+  [No file is written from a search match](#no-file-is-written-from-a-search-match) says. Its
+  Artwork Source option names each provider type, and a named provider is the only source asked. Run Task offers only the sources that are connected, and a schedule or a preset that names
   another runs and reports that the source has no image.
 - An album, which no provider holds, takes its own folder's cover art as its poster when no media
   manager or media server gives one, which `TitleArtworkFacts::from()` answers as `Folder`, and the
