@@ -225,7 +225,14 @@ app writes at `synchronous = NORMAL` and a power cut can lose a commit the disk 
 move that a cut kept would then have no record. The sync costs about 3 ms a file on a
 virtual disk. A row that cannot be written refuses the move. Three triggers delete the row in the transaction
 that writes the same path to either ledger, whichever writer that is. A move that failed
-takes its row back through `TrashPathProvider::forgetMove()`, and so does a put back.
+takes its row back through `TrashPathProvider::forgetMove()`, and so do a put back, an install that
+left the original in place, and an output held for Staged Files.
+
+A task that moves a file beside the one it works on gives the run its trash path, or the row stays
+and Record Trash Moves reports a run that ended early. A file it consumed goes in an `OutputFile` of
+kind `TrashConsumed` with `trashPath`. `OutputFileReconciler` records it on the file's own row, or on
+the item with `addTrashFile()` when the library does not list the file. A task whose new file takes
+the old one's name calls `addTrashFile()` itself, as Write Artwork Files does.
 
 `getTrashVariantFileReusing()` hands out the destination of a backup copy and says whether the
 trash already holds the same file there, the same size and modified time and the same xxh128

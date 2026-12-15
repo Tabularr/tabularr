@@ -114,11 +114,11 @@ The edit lives in the track editor or in the presets, not in an option of the ta
 
 The option is off by default. The task writes MKV, MP4, and M4V files. When the option is on, a video in another container that Tabularr can convert, such as an AVI, a MOV, or a WebM, is converted to MKV and edited in the same run, as {task:4c0462e8} converts it: the picture and the sound are copied without encoding them again, and the text subtitles of an MP4 become SRT. An MP4 or M4V is converted only when it cannot hold the edit, because the edit would leave a kind of track with no *Default* track.
 
-Only a video that the edit changes is converted, so a second run finds the MKV with its tracks as the presets leave them and changes nothing. A sound file, a subtitle file, and the folders and images of a disc are never converted. When the conversion leaves out a track that mkvmerge cannot read, the MKV waits in [Staged Files](/manual/tasks/staged-files), whatever *Auto-accept Output* says, and the original stays where it is.
+Only a video that the edit changes is converted, so a second run finds the MKV with its tracks as the presets leave them and changes nothing. A sound file, a subtitle file, and the folders and images of a disc are never converted. A WMV, an ASF, and a DV file cannot be converted, so the task skips such a video and says so. When the conversion leaves out a track that mkvmerge cannot read, the MKV waits in [Staged Files](/manual/tasks/staged-files), whatever *Auto-accept Output* says, and the original stays where it is.
 
 A run over a folder then also takes the videos in those containers, unless you changed *Required Extensions*, which then decides alone. The run says how many videos it converts, and a dry run how many it would, and the row of each such file in the task monitor says it was converted.
 
-A schedule and a trigger take the option from their presets, because they hold no options of their own. The *Tracks Preset Builder* has it under *Advanced* at the end of *Video*, and one preset with the option on turns it on for the whole run. The *Edit Tracks* dialog has the same option as [a check above the tracks](../media-table/edit-tracks.md#videos-edit-tracks-cannot-write).
+A schedule and a trigger take the option from their presets, because they hold no options of their own. The *Tracks Preset Builder* has it under *Advanced*, below the settings of every track type. When a run uses several presets and one of them has the option on, the whole run converts, so a video is converted for the edits of the other presets too. In *Run Task*, the option turns on when you choose such a preset, and you can turn it off again for that run. The *Edit Tracks* dialog has the same option as [a check above the tracks](../media-table/edit-tracks.md#videos-edit-tracks-cannot-write).
 
  [Task presets](/guides/tasks/task-presets#presets-of-edit-tracks) explains how several presets combine. *Ask Connections to Rescan* decides whether Sonarr, Radarr, and the media servers hear of the change.
 
@@ -164,7 +164,7 @@ On Linux, open a terminal and type `mediainfo --version`. The last line names th
 
 ### An AVI, WebM, or MOV is edited only as an MKV
 
-The task writes MKV, MP4, and M4V files. A run over a folder passes an AVI, a WebM, or a MOV by, and a run that names one skips it, unless [Convert Unsupported Videos to MKV](#convert-unsupported-videos-to-mkv) is on.
+The task writes MKV, MP4, and M4V files. A run over a folder passes an AVI, a WebM, or a MOV by, and a run that names one skips it, unless [Convert Unsupported Videos to MKV](#convert-unsupported-videos-to-mkv) is on. A WMV, an ASF, and a DV file are skipped either way, because they cannot be converted to MKV.
 
 An AVI has no way to say which track is the default, so every track of the MKV it becomes is a default one until the edit says otherwise. A preset that changes only that, on an AVI whose tracks already read as it wants them, converts nothing.
 

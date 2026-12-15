@@ -4235,8 +4235,11 @@ formats, or extensions. `App\Core\ValueCatalog` names each one, and a task optio
 - `LanguageMatcher` decides language matches. A base code covers its regions, so `en` matches
   `en`, `eng`, `en-US`, and `en-GB`, and `en-US` matches only `en-US`. A language covers its
   written forms, so `no` matches `nb` and `nn`, and a regional tag covers its other spellings, so
-  `pt-BR` matches `pob`. A blank tag reads as `und`. Its `matches()` and `sqlCondition()` agree row for row, so a task's SQL prefilter
-  never drops a file its per-file check would process.
+  `pt-BR` matches `pob`. A blank tag reads as `und`. Its `matches()` and `sqlCondition()` agree row
+  for row, so a task's SQL prefilter never drops a file its per-file check would process.
+- A track tagged `ice` is Icelandic, as one tagged `is` or `isl` is. A file name that holds the word
+  is not, because `Black.Ice.srt` is a title, so every reader of a file name asks
+  `LanguageUtils::isFileNameWord()` first.
 
 ### Folder picker
 

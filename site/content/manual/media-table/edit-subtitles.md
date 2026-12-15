@@ -74,7 +74,7 @@ The last six are under *More*. A selection that mixes external files and embedde
 
 ### A video that becomes an MKV
 
-Some videos cannot hold what an action does to them. An M4V, a MOV, an AVI, or a WebM takes no subtitle file, an MP4 takes no image-based one, and the subtitle tracks inside a MOV, an AVI, or a WebM cannot be labeled or removed. *Embed into the Video*, *Label*, and *Move to Trash* work on such a video by converting it to MKV, and they ask first. The question names the formats, how many videos there are of each, and what happens to the originals. *Convert to MKV* goes on, and *Go Back* changes nothing and keeps your selection.
+Some videos cannot hold what an action does to them. An M4V, a MOV, an AVI, or a WebM takes no subtitle file, an MP4 takes no image-based one, and the subtitle tracks inside a MOV, an AVI, or a WebM cannot be labeled or removed. *Embed into the Video*, *Label*, and *Move to Trash* work on such a video by converting it to MKV, and they ask first. A WMV, an ASF, and a DV file cannot be converted, so these actions refuse them. The question names the formats, how many videos there are of each, and what happens to the originals. *Convert to MKV* goes on, and *Go Back* changes nothing and keeps your selection.
 
 The picture and the sound are copied without encoding them again, and only the videos that need it are converted, so an MP4 that gets a text subtitle in the same run stays an MP4. The dialog then shows each video under its new filename, which ends in `.mkv`. For *Embed into the Video*, *Convert Video to MKV* is on among the options, and changing it yourself applies it to every video of the run.
 

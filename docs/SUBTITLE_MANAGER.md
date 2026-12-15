@@ -478,6 +478,8 @@ different files, and a task's name and its processed-file record say which one i
   `keeps_container` in the plan, so an MP4 beside an AVI stays an MP4.
 - Embed Subtitles stages nothing, so a conversion whose MKV would hold fewer tracks than the video
   fails, and nothing changes.
+- A track of a WebM has a UID in the library and none in the cue extraction, which reads UIDs from an
+  MKV alone, so `EmbeddedTextManifest::findTrack()` finds it by its place in the file.
 - Convert skips an external file whose target name exists, with the conflict as its reason.
   No embedded track converts to ASS.
 - Keep Both inserts a counter before the language, as `Name.1.en.srt`. In a check on

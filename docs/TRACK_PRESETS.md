@@ -635,7 +635,9 @@ have changed since the launch.
 `TrackEditConversion` owns its key, its name, and which files it takes: the videos
 `VideoContainers` says Tabularr converts, and an MP4 or M4V whose edit would leave a type of track
 with no default. Audio, subtitle files, and any path under a `BDMV` or `VIDEO_TS` folder are never
-taken.
+taken, and neither is a WMV, an ASF, a WMX, or a DV file, because mkvmerge reads no track of one.
+`VideoContainers::NOT_CONVERTIBLE` lists those, and such a video is refused with a reason that says
+so rather than one that names the option.
 
 - `TrackEditConverter` runs one mkvmerge command that converts and edits, through `MkvConversion`,
   the service Convert to MKV uses. So the same rules hold: nothing is encoded, the duration is
@@ -652,6 +654,12 @@ taken.
 - Schedules and triggers hold no options, so a preset carries the option beside its recipe, as
   `convert_to_mkv` in its stored options. One converting preset turns it on for the run, unless the
   launch posts the option itself. Export and Copy JSON hold the recipe alone and leave it out.
+- The Tracks Preset Builder shows it under Advanced, below the settings of whichever track type is
+  open, because it is for the whole preset.
+- The Run Task dialog always posts the option, so its switch follows the chosen presets however the
+  dialog opens. `syncPresetConversion()` keeps apart what a preset turned on from what a person did:
+  leaving the preset out turns off only the first, and only the second is remembered for the next
+  run. Edit Options opens with the value its dry run had.
 - The Edit Tracks dialog always posts the option. Its question before a conversion is
   `askToConvert()` in `app/convert-to-mkv.js`, which Edit Subtitles asks too, so both say the same.
 

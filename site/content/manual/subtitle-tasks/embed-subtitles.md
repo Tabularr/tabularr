@@ -112,7 +112,7 @@ An MP4 that keeps its container cannot hold PGS or VobSub, so those files stay b
 
 ### A conversion that would lose a track changes nothing
 
-mkvmerge cannot read a few kinds of track, such as the QuickTime text subtitles of some MOV files. With *Convert Video to MKV* on, a video whose MKV would hold fewer tracks than it had fails with "The MKV would hold fewer tracks than the video, so nothing was changed", and the video and its subtitle files stay as they were. Run {task:4c0462e8} on it to get the MKV without that track in *Staged Files*, where you decide.
+mkvmerge cannot read a few kinds of track, such as the QuickTime text subtitles of some MOV files. With *Convert Video to MKV* on, a video whose MKV would hold fewer tracks than it had fails with "The MKV would hold fewer tracks than the video, so nothing was changed", and the video and its subtitle files stay as they were. This holds for every run of the task, whether you start it or a schedule does. Run {task:4c0462e8} on the video instead. Its MKV without that track waits in *Staged Files*, and once you accept it, the subtitles can be embedded into it.
 
 ### The whole video is written again
 
