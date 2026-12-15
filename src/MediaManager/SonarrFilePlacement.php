@@ -31,11 +31,14 @@ final readonly class SonarrFilePlacement
      * @param array<int, non-empty-list<SonarrEpisode>> $byFile The episodes whose rows name a file's record,
      *        by the file's id, in the order of their numbers. Of two Sonarr connections that list the file,
      *        the one with the lowest id gives them, as {@see MediaManagerWinningRow} picks a row.
+     * @param array<int, array<int, SonarrEpisode>> $pairs Each file's entries with the episode Sonarr has the
+     *        file on for each, by the file's id and then by the entry.
      * @param array<int, SonarrEpisode> $elsewhere The episode Sonarr has an entry's file on, by the entry,
      *        where it is another than the entry's own.
      */
     private function __construct(
         private array $byFile,
+        private array $pairs,
         private array $elsewhere,
     ) {}
 
@@ -53,6 +56,24 @@ final readonly class SonarrFilePlacement
     public function elsewhere(int $entryId): ?SonarrEpisode
     {
         return $this->elsewhere[$entryId] ?? null;
+    }
+
+    /**
+     * The episode Sonarr has this one file of the entry on where it is another than the entry's own, null
+     * otherwise. It differs from {@see elsewhere()} for an entry that holds the file Sonarr has on it
+     * beside a copy Sonarr has on another episode.
+     */
+    public function fileElsewhere(int $fileId, int $entryId): ?SonarrEpisode
+    {
+        $episode = $this->pairs[$fileId][$entryId] ?? $this->elsewhere[$entryId] ?? null;
+
+        return $episode?->entryId === $entryId ? null : $episode;
+    }
+
+    /** Whether Sonarr has the file of another entry on this entry's episode. */
+    public function heldByAnother(int $entryId): bool
+    {
+        return array_any($this->elsewhere, static fn(SonarrEpisode $episode): bool => $episode->entryId === $entryId);
     }
 
     /**
@@ -93,7 +114,7 @@ final readonly class SonarrFilePlacement
             );
         }
         if ($episodes === []) {
-            return Result::successWithObject(new self([], []), 'No Sonarr row names a file record.', LogLevel::Debug);
+            return Result::successWithObject(new self([], [], []), 'No Sonarr row names a file record.', LogLevel::Debug);
         }
         /* sql-identifier: the series are a bound list, and ConnectionInUseSql gives static SQL over a literal alias */
         $files = $runner->fetchAll(
@@ -122,8 +143,14 @@ final readonly class SonarrFilePlacement
             }
         }
 
+        $byFile = array_map(static fn(string $record): array => $episodes[$record], $recordOf);
+        $pairs = [];
+        foreach ($entriesOf as $fileId => $entryIds) {
+            $pairs[$fileId] = self::paired($entryIds, $byFile[$fileId]);
+        }
+
         return Result::successWithObject(
-            new self(array_map(static fn(string $record): array => $episodes[$record], $recordOf), self::entriesElsewhere($entriesOf, $recordOf, $episodes)),
+            new self($byFile, $pairs, self::entriesElsewhere($pairs)),
             'Episodes Sonarr has the files on read.',
             LogLevel::Debug,
         );
@@ -135,17 +162,15 @@ final readonly class SonarrFilePlacement
      * is read of an entry is read of that file too, as of one that holds the file Sonarr has on it
      * beside a copy whose release name numbers this episode.
      *
-     * @param array<int, list<int>> $entriesOf The entries of each file, in the order of their numbers.
-     * @param array<int, string> $recordOf
-     * @param array<string, non-empty-list<SonarrEpisode>> $episodes By record.
+     * @param array<int, array<int, SonarrEpisode>> $pairs
      * @return array<int, SonarrEpisode>
      */
-    private static function entriesElsewhere(array $entriesOf, array $recordOf, array $episodes): array
+    private static function entriesElsewhere(array $pairs): array
     {
         $own = [];
         $elsewhere = [];
-        foreach ($entriesOf as $fileId => $entryIds) {
-            foreach (self::paired($entryIds, $episodes[$recordOf[$fileId]]) as $entryId => $episode) {
+        foreach ($pairs as $episodes) {
+            foreach ($episodes as $entryId => $episode) {
                 if ($episode->entryId === $entryId) {
                     $own[$entryId] = true;
                 } else {

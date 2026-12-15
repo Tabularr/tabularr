@@ -101,6 +101,22 @@ final class EpisodeMapNamedOtherwiseTest extends EpisodeOrderDatabaseTest
         self::assertSame([], $this->files(), 'The name now numbers and titles the episode Sonarr has the file on.');
     }
 
+    /**
+     * A name that numbers one episode Sonarr has the file on and one it does not is out of date too, as
+     * S01E01E02 of a file Sonarr has on S01E02 and S02E01, while a name that numbers only the first of
+     * the file's episodes, as S01E02-03 does, says nothing wrong.
+     */
+    public function testANameThatNumbersAnEpisodeSonarrDoesNotHaveTheFileOnCounts(): void
+    {
+        $this->named(102, 'Some Show - S01E01E02.mkv');
+        $this->exec("UPDATE mediamanager_files SET remote_file_id = '5102' WHERE media_file_id = 102");
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = 5102 WHERE media_entry_id IN (1020, 2010)');
+        self::assertSame([102], $this->files());
+
+        $this->named(102, 'Some Show - S01E02.mkv');
+        self::assertSame([], $this->files());
+    }
+
     /** A file Sonarr does not manage keeps its own name as its evidence, and a file no longer on disk is none. */
     public function testAFileSonarrDoesNotManageOrThatIsGoneIsNotCounted(): void
     {

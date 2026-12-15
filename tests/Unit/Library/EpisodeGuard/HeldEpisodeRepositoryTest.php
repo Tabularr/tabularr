@@ -345,6 +345,28 @@ final class HeldEpisodeRepositoryTest extends EpisodeOrderDatabaseTest
         self::assertNull($held->whyNotKnown([], 'Three'));
     }
 
+    /**
+     * Two files named S01E02 share its entry, and Sonarr has one on S01E02 and the other on S02E01, so
+     * each is named by Sonarr's own episode of it, and only the first is proved by the match of S01E02.
+     */
+    public function testEachOfTwoFilesOfOneEpisodeHoldsTheEpisodeSonarrHasItOn(): void
+    {
+        $this->knows('T2', '["Name"]');
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+            SELECT 902, media_item_id, '/tv/Some Show/copy.S01E02.mkv', 'copy.S01E02.mkv', 'mkv', 1, 1, created_at FROM media_files WHERE id = 102");
+        $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (102, 2, 'sonarr', '5102', '" . self::NOW . "', '" . self::NOW . "'), (902, 2, 'sonarr', '5902', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = 5102 WHERE media_entry_id = 1020');
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = 5902 WHERE media_entry_id = 2010');
+
+        $held = self::assertSucceeded($this->repository()->ofTitle(1));
+        $own = $held['/tv/Some Show/S01E02.mkv'][0];
+        $copy = $held['/tv/Some Show/copy.S01E02.mkv'][0];
+
+        self::assertSame(['The Quicksand Girlfriend', 'Three'], [$own->sonarrName, $copy->sonarrName]);
+        self::assertNull($own->whyNotKnown(['tmdb' => ['T2']], ''));
+        self::assertNotNull($copy->whyNotKnown(['tmdb' => ['T2']], 'The Quicksand Girlfriend'), 'The match is of the other file.');
+    }
+
     private function knows(string $providerId, string $proofs, string $state = 'sure'): void
     {
         $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, proofs_json, joined, created_at, updated_at)

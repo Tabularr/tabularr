@@ -54,6 +54,8 @@ final readonly class HeldEpisode
      *                                where Sonarr does not manage the file.
      * @param int $entryId The media entry of the episode, which Choose Episodes opens on.
      * @param bool $managed Whether Sonarr manages the file, so it is on the episode Sonarr has it on.
+     * @param bool $numberedOther Whether the file's name numbers another episode than the one Sonarr has it on,
+     *                            so Rename in Sonarr gives it the right number.
      */
     public function __construct(
         public string $name,
@@ -70,6 +72,7 @@ final readonly class HeldEpisode
         public ?string $sonarrName = null,
         public int $entryId = 0,
         public bool $managed = false,
+        public bool $numberedOther = false,
     ) {}
 
     /**

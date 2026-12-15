@@ -208,6 +208,11 @@ class EpisodeMapRepository
             $file = $held[$entryId]['file'] ?? null;
             $managed = ($held[$entryId]['listed'] ?? false) && ($row['manager_id'] ?? null) !== null;
             $placed = $managed ? $placement->elsewhere($entryId) : null;
+            if ($file === null && $placement->heldByAnother($entryId)) {
+                // The file of this episode sits on another entry, which takes Sonarr's title and date of it, so this one does not stand in its way.
+                $row['title'] = null;
+                $row['release_date'] = null;
+            }
 
             return new FileEpisode(
                 $entryId,

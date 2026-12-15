@@ -39,15 +39,26 @@ final readonly class FileNamedOtherwise
     }
 
     /**
+     * Whether the season and episode numbers in a file name, such as S01E02, give an episode Sonarr does
+     * not have the file on. A name that numbers only some of the file's episodes, as S01E02-03 gives
+     * only S01E02, does not, and neither does a name with no such numbers or a file no Sonarr row names.
+     *
+     * @param list<SonarrEpisode> $on The episodes Sonarr has the file on, {@see SonarrFilePlacement::ofFile()}.
+     */
+    public static function numbersOther(string $fileName, array $on): bool
+    {
+        return $on !== [] && array_diff(self::numbersIn($fileName), array_map(static fn(SonarrEpisode $episode): string => $episode->season . ':' . $episode->number, $on)) !== [];
+    }
+
+    /**
      * The files among `$rows` whose names disagree with Sonarr's titles, by title. Each row is one
      * episode of one live file Sonarr manages, in the order the file holds its episodes:
      * `media_title_id`, `media_file_id`, `file_path`, `filename`, and `sonarr_title`, Sonarr's title of
      * that episode. A file of several episodes is compared with Sonarr's titles of all of them. Where
      * Sonarr's rows name the file's record, the name's title is compared with the titles of the
      * episodes they are on, {@see SonarrFilePlacement::ofFile()}, rather than of the episodes the
-     * file's media item is on, which a rename keeps, and a name whose season and episode numbers, such
-     * as S01E02, give none of those episodes is named for another episode whatever its title. A name
-     * with no such numbers is judged by its title alone.
+     * file's media item is on, which a rename keeps, and a name that numbers another episode than
+     * those, {@see numbersOther()}, counts whatever its title.
      *
      * @param list<array<string, mixed>> $rows
      * @param array<int, list<SonarrEpisode>> $placed The episodes whose Sonarr rows name a file's record, by file.
@@ -65,9 +76,7 @@ final readonly class FileNamedOtherwise
             $fileName = RowCast::string($first['filename'] ?? null);
             $on = $placed[$fileId] ?? [];
             $titles = $on !== [] ? array_map(static fn(SonarrEpisode $episode): string => $episode->title, $on) : array_map(static fn(array $episode): string => RowCast::string($episode['sonarr_title'] ?? null), $episodes);
-            $named = self::numbersIn($fileName);
-            $elsewhere = $on !== [] && $named !== [] && array_intersect(array_map(static fn(SonarrEpisode $episode): string => $episode->season . ':' . $episode->number, $on), $named) === [];
-            if (!$elsewhere && !self::namesOther($fileName, $titles)) {
+            if (!self::numbersOther($fileName, $on) && !self::namesOther($fileName, $titles)) {
                 continue;
             }
             $titleId = RowCast::int($first['media_title_id'] ?? null);

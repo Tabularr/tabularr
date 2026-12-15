@@ -521,6 +521,23 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         self::assertStringContainsString('Sonarr Differs', Cast::toString($rows[102]['proofs_json']), 'Sonarr does not list this file, so its own file name is its evidence.');
     }
 
+    /**
+     * The entry of the episode Sonarr has a file on keeps its row when the file sits on another entry by
+     * its name, so both entries have Sonarr's title. The one with the file takes TMDB's episode of that
+     * title, and the one with none does not stand in its way (lab guest 1325, Goedam S01E02 on S01E03).
+     */
+    public function testTheFileTakesAnotherProvidersEpisodeOverTheEntryWithNoFile(): void
+    {
+        $this->listInSonarr([101, 102, 201, 202, 203]);
+        $this->exec('DELETE FROM media_files WHERE id = 103');
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = 102 WHERE media_entry_id = 103');
+        $this->provider(3, 'themoviedb', $this->numbered());
+        $this->merge();
+
+        $match = $this->stored('themoviedb')[102];
+        self::assertSame(['sure', '3'], [$match['state'], $match['provider_id']]);
+    }
+
     /** @param list<int> $fileIds The files Sonarr lists, each the only file of the entry of the same id. */
     private function listInSonarr(array $fileIds): void
     {

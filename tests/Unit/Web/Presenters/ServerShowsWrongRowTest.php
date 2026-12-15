@@ -152,6 +152,20 @@ final class ServerShowsWrongRowTest extends TestCase
     }
 
     /**
+     * A release name with no episode title, such as Goedam.S01E02.Bluray-1080p.mkv that Sonarr has on
+     * S01E03, has only its number to be out of date by, and the dialog offers Rename in Sonarr for it as
+     * the card's warning does.
+     */
+    public function testAFileWhoseNameNumbersAnotherEpisodeOffersRenameInSonarr(): void
+    {
+        $episode = new ServerEpisode('e1', 1, 2, 'plex://episode/2', 'Destination', ids: ['tvdb' => ['2']], paths: ['/tv/Goedam/Goedam.S01E02.Bluray-1080p.mkv']);
+        $held = static fn(bool $numberedOther): HeldEpisode => new HeldEpisode('Special Guest', ['Special Guest'], [], ['tvdb' => ['3']], 1, provedIds: ['tvdb' => ['3']], sonarrName: 'Special Guest', entryId: 1020, managed: true, numberedOther: $numberedOther);
+
+        self::assertStringContainsString(ServerShowsWrongRow::OUT_OF_DATE, self::dialog(self::preview($episode, $held(true))));
+        self::assertStringNotContainsString(ServerShowsWrongRow::OUT_OF_DATE, self::dialog(self::preview($episode, $held(false))));
+    }
+
+    /**
      * Found on guest 1212 with Frasier: a number that ends the file name's title names the part the
      * other title gives in parentheses, as "Maris Returns 1" names "Maris Returns (1)", by the rule
      * the matcher reads a file's own title by, so both read Same and the file is not one Sonarr names
