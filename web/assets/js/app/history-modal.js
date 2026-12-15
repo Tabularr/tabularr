@@ -7,8 +7,8 @@ import {followRestoreJob, restoreJobId} from "app/restore-job";
 import {toast} from "app/toast";
 
 /**
- * The file and folder history modal: opening it on a file's versions or a folder's growth
- * chart, showing a folder's chart or its events, reading the timeline again after a restore, and closing it.
+ * The file, folder, and title history modal: opening it on a file's versions, a folder's growth
+ * chart, or a title's history, showing a folder's chart or its events, reading the timeline again after a restore, and closing it.
  *
  * The context menu and the media page open it, and the timeline's controls act through the
  * `history.*` actions registered here.
@@ -22,7 +22,7 @@ import {toast} from "app/toast";
 let escapeLayer = null;
 
 /**
- * @param {"file"|"folder"} mode
+ * @param {"file"|"folder"|"title"} mode
  * @param {Record<string, unknown>|null} [params]
  */
 function openHistoryModal(mode, params) {
@@ -32,6 +32,10 @@ function openHistoryModal(mode, params) {
     const subtitle = document.getElementById("history-modal-subtitle");
     if (!modal || !body || !title) {
         return;
+    }
+    if (modal.dataset.showsErrors !== "1") {
+        modal.dataset.showsErrors = "1";
+        modal.addEventListener("htmx:beforeSwap", showErrorAnswer);
     }
 
     let url = "";
@@ -44,6 +48,17 @@ function openHistoryModal(mode, params) {
         title.textContent = "File History";
         if (subtitle) {
             subtitle.textContent = "Versions and task history";
+        }
+    } else if (mode === "title") {
+        const titleId = Number(params?.titleId || 0);
+        const path = String(params?.path || "");
+        if (!titleId && !path) {
+            return;
+        }
+        url = titleId ? "/partials/history/title/" + titleId : "/partials/history/title?path=" + encodeURIComponent(path);
+        title.textContent = "Title History";
+        if (subtitle) {
+            subtitle.textContent = String(params?.name || "What happened to this title");
         }
     } else {
         const path = String(params?.path || "");
@@ -155,6 +170,21 @@ function showPanel(tab) {
     document.querySelectorAll("#history-modal-body [data-history-panel]").forEach((panel) => {
         /** @type {HTMLElement} */ (panel).hidden = panel.getAttribute("data-history-panel") !== tab.dataset.panel;
     });
+}
+
+/**
+ * Shows the dialog's own answer to a request that failed, such as "No title holds this folder."
+ * or "Path is outside any configured library.", in the place the request was to fill, because
+ * HTMX leaves an error answer out and the dialog would otherwise go on saying "Loading…".
+ * @param {Event} event
+ */
+function showErrorAnswer(event) {
+    const detail = /** @type {{xhr?: XMLHttpRequest, shouldSwap?: boolean, isError?: boolean}} */ (/** @type {CustomEvent} */ (event).detail ?? {});
+    const status = detail.xhr?.status ?? 0;
+    if (status >= 400 && status < 600 && (detail.xhr?.responseText ?? "").trim() !== "") {
+        detail.shouldSwap = true;
+        detail.isError = false;
+    }
 }
 
 function closeHistoryModal() {

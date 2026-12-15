@@ -26,6 +26,8 @@ use App\Library\Cleanup\PurgeWorkTables;
 use App\Library\Files\DeleteReason;
 use App\Library\Files\MediaFileRemovalRepository;
 use App\Library\Libraries\LibraryPathAffinitySql;
+use App\Library\TitleHistory\TitleChangeCause;
+use App\Library\TitleHistory\TitleHistory;
 
 /**
  * Collects the identity rows a user-confirmed purge reaches, and deletes the ones no file
@@ -268,10 +270,11 @@ class MediaIdentityPurgeRepository
      *
      * @var list<string>
      */
-    public const array TITLE_ROWS = ['tag_definition_titles', 'media_title_tags', 'title_tag_removals', 'tag_mapping_titles', 'tag_connection_items', 'runtime.title_tag_changes', 'media_title_people', 'media_title_names', 'mediamanager_titles', 'mediamanager_title_absences', 'mediamanager_owed_paths', 'media_title_folder_choices', 'media_title_metadata_choices', 'mediaserver_titles', 'metadataprovider_entries', 'metadataprovider_volumes', 'metadataprovider_episode_orders', 'metadataprovider_title_keywords', 'metadataprovider_title_companies', 'metadataprovider_title_ratings', 'metadataprovider_title_lists', 'metadataprovider_titles', 'metadataprovider_title_choices', 'media_title_owed_merges', 'nfo_entries', 'nfo_volumes', 'nfo_titles', 'nfo_files'];
+    public const array TITLE_ROWS = ['tag_definition_titles', 'media_title_tags', 'title_tag_removals', 'tag_mapping_titles', 'tag_connection_items', 'runtime.title_tag_changes', 'media_title_people', 'media_title_names', 'mediamanager_titles', 'mediamanager_title_absences', 'mediamanager_owed_paths', 'media_title_folder_choices', 'media_title_metadata_choices', 'mediaserver_titles', 'metadataprovider_entries', 'metadataprovider_volumes', 'metadataprovider_episode_orders', 'metadataprovider_title_keywords', 'metadataprovider_title_companies', 'metadataprovider_title_ratings', 'metadataprovider_title_lists', 'metadataprovider_titles', 'metadataprovider_title_choices', 'media_title_owed_merges', 'nfo_entries', 'nfo_volumes', 'nfo_titles', 'nfo_files', 'media_title_split_choices', 'media_title_events'];
 
     private const string EMPTIED_BY_MOVES_SQL = "FROM media_titles mt
-             WHERE EXISTS (SELECT 1 FROM media_files mf
+             WHERE mt.merged_into_id IS NULL
+               AND EXISTS (SELECT 1 FROM media_files mf
                              JOIN media_items mi ON mi.id = mf.media_item_id
                             WHERE mi.media_title_id = mt.id)
                AND NOT EXISTS (SELECT 1 FROM media_files mf
@@ -349,7 +352,7 @@ class MediaIdentityPurgeRepository
     {
         $fetchResult = $this->sqliteStatementRunner->fetchColumnList(
             "SELECT /* bulk-read-allow: one int per title that holds no file row, at most one per title */ mt.id FROM media_titles mt
-              WHERE mt.title_path <> ''
+              WHERE mt.title_path <> '' AND mt.merged_into_id IS NULL
                 AND NOT EXISTS (SELECT 1 FROM media_items mi
                                   JOIN media_files mf ON mf.media_item_id = mi.id
                                  WHERE mi.media_title_id = mt.id)",
@@ -385,7 +388,7 @@ class MediaIdentityPurgeRepository
                 "SELECT DISTINCT mt.id FROM media_items it
                    JOIN media_titles mt ON mt.id = it.media_title_id
                   WHERE it.id IN (" . $in->sql . ")
-                    AND mt.title_path <> ''
+                    AND mt.title_path <> '' AND mt.merged_into_id IS NULL
                     AND NOT EXISTS (SELECT 1 FROM media_items mi
                                       JOIN media_files mf ON mf.media_item_id = mi.id
                                      WHERE mi.media_title_id = mt.id)",
@@ -497,7 +500,7 @@ class MediaIdentityPurgeRepository
 
     /**
      * What a person made on a title, each as the key {@see findTitlesHoldingAPersonsWork()}
-     * answers and the test that finds it. They are what Keep as One Title carries. A tag counts
+     * answers and the test that finds it. They are what a merge of two titles carries. A tag counts
      * when a person turned it on, or Tabularr on a person's behalf, as a fold and a handover carry
      * a person's tag to the title kept.
      */
@@ -943,6 +946,18 @@ class MediaIdentityPurgeRepository
             return Result::successWithInt(0);
         }
 
+        // An episode's match goes with the episode, which the Title History names Tabularr's,
+        // because its trigger would otherwise say a person cleared the match.
+        return TitleHistory::recordOn($this->sqliteStatementRunner, TitleChangeCause::tabularr(), fn(): Result => $this->deleteOrphanedEntryChunks($candidateEntryIds));
+    }
+
+    /**
+     * @param int[] $candidateEntryIds
+     * @return Result<int>
+     */
+    private function deleteOrphanedEntryChunks(array $candidateEntryIds): Result
+    {
+
         $total = 0;
         foreach (array_chunk($candidateEntryIds, 500) as $chunk) {
             $run = SqlFragment::positional(count($chunk));
@@ -1092,7 +1107,11 @@ class MediaIdentityPurgeRepository
                            AND NOT EXISTS (SELECT 1 FROM media_items mi WHERE mi.media_title_id = mt.id)
                            AND NOT EXISTS (SELECT 1 FROM media_volumes mv WHERE mv.media_title_id = mt.id)
                            AND NOT EXISTS (SELECT 1 FROM media_entries me WHERE me.media_title_id = mt.id)";
-            $dependentFailure = $this->deleteDependentRows(
+            // A title merged into one that goes is a plain title again, a pair kept apart with
+            // it is forgotten, and a row of the Title History that names it names no title, all
+            // before the title's own rows go, because the triggers write the split on both titles.
+            $dependentFailure = $this->releaseMergedTitles($orphanedTitleSql, $chunk);
+            $dependentFailure ??= $this->deleteDependentRows(
                 // mediamanager_title_absences rides along for more than hygiene. A leftover row
                 // recording a probe that found no match would answer the re-created title's
                 // owed read before any read of it, which is the gap that table exists to close.
@@ -1142,6 +1161,37 @@ class MediaIdentityPurgeRepository
         }
 
         return Result::successWithInt($total);
+    }
+
+    /**
+     * Lets go of the titles that are about to be deleted where other titles name them: a title
+     * merged into one of them is a plain title again, a pair kept apart with one is forgotten,
+     * and a row of the Title History that names one names no title.
+     *
+     * @param int[] $chunk
+     * @return Result<int>|null the failure
+     */
+    private function releaseMergedTitles(string $orphanedTitleSql, array $chunk): ?Result
+    {
+        foreach ([
+            "UPDATE media_titles SET merged_into_id = NULL WHERE merged_into_id IN ({$orphanedTitleSql})",
+            "DELETE FROM media_title_split_choices WHERE other_media_title_id IN ({$orphanedTitleSql})",
+            "UPDATE media_title_events SET other_title_id = NULL WHERE other_title_id IN ({$orphanedTitleSql})",
+        ] as $sql) {
+            /* sql-identifier: the caller's literal over a bound placeholder run */
+            $stmt = $this->db->prepare($sql);
+            if ($stmt === false) {
+                return Result::databaseFailure('releaseMergedTitles prepare failed: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+            }
+            foreach (array_values($chunk) as $i => $id) {
+                $stmt->bindValue($i + 1, $id, SQLITE3_INTEGER);
+            }
+            if ($stmt->execute() === false) {
+                return Result::databaseFailure('releaseMergedTitles execute failed: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+            }
+        }
+
+        return null;
     }
 
     /**

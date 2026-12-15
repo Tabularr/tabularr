@@ -225,6 +225,13 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=this', 'innerHTML'],
             ['hx-target=closest .history-events-foot', 'outerHTML'],
         ],
+        'partials/history-title.php' => [
+            // Split Apart and Merge Again draw the dialog again with what they did, and the file
+            // changes load below the lines.
+            ['hx-target=#history-modal-body', 'innerHTML'],
+            ['hx-target=#history-modal-body', 'innerHTML'],
+            ['hx-target=#history-title-files', 'innerHTML'],
+        ],
         'partials/library-stats-panel.php' => [
             ['hx-post=(php)', 'none'],
             ['id=library-stats-watcher', 'innerHTML'],
@@ -312,8 +319,6 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=#review-matches', 'innerHTML'],
             ['hx-target=#review-matches', 'innerHTML'],
             ['id=review-matches-search', 'innerHTML'],
-            ['hx-target=closest [data-match-target]', 'outerHTML'],
-            ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=#review-matches', 'innerHTML'],

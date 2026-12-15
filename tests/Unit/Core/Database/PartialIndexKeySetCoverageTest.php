@@ -55,6 +55,10 @@ final class PartialIndexKeySetCoverageTest extends TestCase
         // A season's or title's files, read by run and unit in their order. Every query names
         // `unit_id =`, which implies the partial `unit_id IS NOT NULL`, and pins the index.
         'idx_job_listed_files_unit' => 'unit files read in order, partial predicate implied by unit_id = (WHERE unit_id IS NOT NULL)',
+        // The titles merged into another, a handful, which the merge step reads whole by the
+        // partial predicate, and the purge's release names by `merged_into_id IN (…)`, which
+        // implies it.
+        'idx_media_titles_merged_into' => 'merged titles read whole by the partial predicate (WHERE merged_into_id IS NOT NULL)',
         // The media_files live-row family. Every one is `… WHERE deleted_at IS NULL`, a
         // partial predicate the list/lookup queries include verbatim (the soft-delete
         // convention), so the planner MATCHES the index, never refuses it. These are

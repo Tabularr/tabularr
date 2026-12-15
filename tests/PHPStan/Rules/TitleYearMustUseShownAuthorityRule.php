@@ -66,7 +66,6 @@ final class TitleYearMustUseShownAuthorityRule implements Rule
         \App\Library\Rename\TemplateContextLoader::class => 'Bulk Rename writes the year into file names, which a guess must never reach.',
         \App\MediaServer\Plexmatch\PlexmatchSeriesRepository::class => 'A .plexmatch file tells Plex the year, which a guess must never reach.',
         \App\MediaServer\Repositories\MediaServerItemCopyRepository::class => 'It pairs two titles by their own identity, which a guess must never decide.',
-        \App\Library\Identity\MediaTitleMovePairRepository::class => 'It pairs a moved title by its own identity, which a guess must never decide.',
         \App\Web\Api\V1\Queries\TitleRecord::class => 'The API gives a script the title\'s own year, which the script may write elsewhere.',
         \App\Web\Api\V1\Queries\TitleQuery::class => 'The API sorts by the title\'s own year, which TitleRecord gives.',
         \App\MetadataProvider\Repositories\MetadataProviderMatchRepository::class => 'The matcher searches by the title\'s own year, and the provider\'s would answer itself.',

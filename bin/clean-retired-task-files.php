@@ -86,8 +86,11 @@ $systemReplacements = [
     'MediaManagerUpgradeLauncher.php' => 'CleanUpAfterUpgradesLauncher.php',
     'MetadataMergeSystemTask.php' => 'RebuildTitleMetadataSystemTask.php',
     'TitleTagReconcileSystemTask.php' => 'SyncTitleTagsSystemTask.php',
-    'MovedTitleFoldSystemTask.php' => 'KeepAsOneTitleSystemTask.php',
-    'MovedTitleFoldLauncher.php' => 'KeepAsOneTitleLauncher.php',
+    // Keep as One Title is gone, because a library scan merges a title whose folder moved.
+    'MovedTitleFoldSystemTask.php' => 'LibraryScanSystemTask.php',
+    'MovedTitleFoldLauncher.php' => 'LibraryScanSystemTask.php',
+    'KeepAsOneTitleSystemTask.php' => 'LibraryScanSystemTask.php',
+    'KeepAsOneTitleLauncher.php' => 'LibraryScanSystemTask.php',
 ];
 
 // Each task retired for a filter template names the template that replaces it, which lies

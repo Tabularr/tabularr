@@ -8,6 +8,7 @@ use App\Core\Database\Migration\Steps\V210EpisodeOrders;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use Tests\Support\BeforeEpisodeOrderGroups;
+use Tests\Support\BeforeTitleHistory;
 use Tests\Support\Database\ChangeCountsBeforeV279;
 use Tests\Support\LibraryMutationDatabaseTest;
 use Tests\Support\NamesBeforeTableFamilies;
@@ -23,6 +24,7 @@ final class V210EpisodeOrdersTest extends LibraryMutationDatabaseTest
         ChangeCountsBeforeV279::main($this->db);
         BeforeEpisodeOrderGroups::main($this->db);
         NamesBeforeTableFamilies::main($this->db);
+        BeforeTitleHistory::main($this->db);
         $this->exec('DROP TABLE metadataprovider_episode_orders');
         $this->exec('DROP INDEX idx_mediaserver_entries_shown_episode');
         // The index V285 widened holds columns this step adds, so it goes back to its shape of V92.

@@ -9,6 +9,7 @@ use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqliteTransactionRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -16,6 +17,8 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
+use App\Library\TitleHistory\TitleChangeCause;
+use App\Library\TitleHistory\TitleHistory;
 
 /**
  * The `media_title_folder_choices` rows: the title folder names kept on purpose.
@@ -27,10 +30,12 @@ use App\Core\Utils\RowCast;
 class MediaTitleFolderChoiceRepository
 {
     private readonly SqliteStatementRunner $runner;
+    private readonly SqliteTransactionRunner $transactions;
 
     public function __construct(MainDatabase $mainDatabase, LoggerInterface $logger, SqliteRunnerFactory $sqliteRunnerFactory)
     {
         $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
+        $this->transactions = $sqliteRunnerFactory->createTransactionRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
     }
 
     /**
@@ -72,7 +77,7 @@ class MediaTitleFolderChoiceRepository
      */
     public function keepShortened(string $titlePath, string $folderName, string $managerId, string $now): Result
     {
-        return $this->runner->execute(
+        return $this->asTabularr(fn(): Result => $this->runner->execute(
             'INSERT INTO media_title_folder_choices (media_title_id, folder_name, manager_id, kept_at, reason)
              SELECT mt.id, :folder_name, :manager_id, :now, :reason FROM media_titles mt WHERE mt.title_path = :title_path
              ON CONFLICT(media_title_id) DO UPDATE SET
@@ -89,7 +94,7 @@ class MediaTitleFolderChoiceRepository
             ],
             'keepShortened',
             LogCategory::forClass(self::class),
-        );
+        ), 'keepShortened');
     }
 
     /**
@@ -101,7 +106,7 @@ class MediaTitleFolderChoiceRepository
      */
     public function forgetShortened(string $titlePath, string $folderName): Result
     {
-        return $this->runner->execute(
+        return $this->asTabularr(fn(): Result => $this->runner->execute(
             'DELETE FROM media_title_folder_choices
               WHERE media_title_id IN (SELECT mt.id FROM media_titles mt WHERE mt.title_path = :title_path)
                 AND folder_name = :folder_name
@@ -113,7 +118,19 @@ class MediaTitleFolderChoiceRepository
             ],
             'forgetShortened',
             LogCategory::forClass(self::class),
-        );
+        ), 'forgetShortened');
+    }
+
+    /**
+     * Runs a write Shorten Long Paths for Windows makes, and names it Tabularr's in the Title
+     * History, whose trigger otherwise says a person kept the folder name.
+     *
+     * @param callable(): Result<int> $write
+     * @return Result<int>
+     */
+    private function asTabularr(callable $write, string $context): Result
+    {
+        return $this->transactions->runSavepoint(fn(): Result => TitleHistory::recordOn($this->runner, TitleChangeCause::tabularr(), $write), $context);
     }
 
     /**

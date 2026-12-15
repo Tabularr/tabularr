@@ -21,7 +21,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 
 /**
- * Keeps the counts every page shows, such as the moved titles that wait for a decision, in
+ * Keeps the counts every page shows, such as the titles Metadata Matches waits on, in
  * `runtime.cache_shared_counts`, so every web worker reads one stored value and a page does not
  * count it again after each write, which on a large library costs a second or more once the
  * database pages it reads have left memory.
@@ -82,13 +82,13 @@ class SharedCounts
      * refresher asks for it and it is stale. A value read now is stored for every worker.
      *
      * A table in `$unwatched`, keyed as {@see ConnectionChangeProbe::changeCounts()} keys it, such
-     * as `main.media_title_move_pairs`, leaves the value current when only it changes, for a value
+     * as `main.media_titles`, leaves the value current when only it changes, for a value
      * whose every writer of that table keeps what the value says itself. `$counted` runs with a
      * value that was read now, after it is stored, and never with one read from the store, so it
-     * may write what the value says, such as the stored state of the moved title pairs, and says
+     * may write what the value says, such as a stored state that the count reads, and says
      * whether it did. It runs in a write transaction, and only while no table the value read has
      * changed since the read, an unwatched one included, so it never writes over what another
-     * writer wrote meanwhile, such as a Keep Both or a pair a scan recorded. When it cannot run, or
+     * writer wrote meanwhile, such as a person's decision or a scan's write. When it cannot run, or
      * fails, the stored value is dropped, so the next page reads it again.
      *
      * @template T

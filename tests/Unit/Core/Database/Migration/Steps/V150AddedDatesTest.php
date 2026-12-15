@@ -14,6 +14,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\BeforeTitleHistory;
 use Tests\Support\MigrationFailureConnection;
 
 /** Pins the added dates fill, the triggers that keep them and atomic failure, on the real schema. */
@@ -144,6 +145,7 @@ final class V150AddedDatesTest extends TestCase
                 $this->exec("DROP TRIGGER IF EXISTS media_changes_{$table}_{$event}");
             }
         }
+        BeforeTitleHistory::main($this->db);
         $this->exec('DROP TABLE media_file_server_added_dates');
         $this->exec('DROP TABLE connection_owed_file_dates');
         $this->exec('DROP INDEX idx_media_titles_added_at');

@@ -257,6 +257,7 @@ function titleCommandsHtml(button, subject) {
     if (hasFolder) {
         const noNewFile = isLibraryReadOnly() ? GLOBAL_READ_ONLY_REASON : "";
         html += ctxItem("folder-history", `${iconHtml("history")} History`);
+        html += ctxItem("folder-title-history", `${iconHtml("history")} Title History`);
         html += '<div class="menu-sep"></div>';
         html += ctxSubmenu(`${iconHtml("copy-action")} Copy`, ctxFolderCopyRows());
         html += ctxFileSubmenu(

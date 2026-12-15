@@ -26,11 +26,11 @@ final class TitleNoMatchTest extends TestCase
 
     public function testTheMatchesListNamesOneNoMatchPageThatCountsBothHalves(): void
     {
-        $figures = new MatchesFigures(toDecide: 11, notFound: ['TMDB' => 17, 'TVDB' => 2], moved: 3, missing: [['service' => 'themoviedb', 'label' => 'TMDB', 'count' => 40, 'needed' => 30, 'unneeded' => [], 'fetchFailed' => 0]]);
+        $figures = new MatchesFigures(toDecide: 11, notFound: ['TMDB' => 17, 'TVDB' => 2], missing: [['service' => 'themoviedb', 'label' => 'TMDB', 'count' => 40, 'needed' => 30, 'unneeded' => [], 'fetchFailed' => 0]]);
         $menu = MatchesMenu::of($figures, MatchesOverviewModel::of($figures), new ReviewMatchesQuery(ReviewMatchesQuery::NOT_FOUND, providers: self::PROVIDERS));
 
         $titles = $menu->areas[0]['views'];
-        self::assertSame(['No Match', 'Moved', 'Missing TMDB', 'Set by You'], array_column($titles, 'label'));
+        self::assertSame(['No Match', 'Missing TMDB', 'Set by You'], array_column($titles, 'label'));
         self::assertSame(30, $titles[0]['count'], 'No Match counts the titles with candidates and the titles with none.');
         self::assertTrue($titles[0]['current']);
     }
@@ -52,7 +52,7 @@ final class TitleNoMatchTest extends TestCase
     {
         $terms = array_column(MatchesViewName::legend(MatchesArea::Titles), 'meaning', 'term');
 
-        self::assertSame(['No Match', 'Moved', 'Missing', 'Matched', 'Set by You', 'Hidden'], array_keys($terms), 'The terms come in the order of the Matches list.');
+        self::assertSame(['No Match', 'Missing', 'Matched', 'Set by You', 'Hidden'], array_keys($terms), 'The terms come in the order of the Matches list.');
         self::assertStringContainsString('could not match the title by itself', $terms['No Match']);
         self::assertStringContainsString('With Candidates', $terms['No Match']);
         self::assertStringContainsString('No Candidates', $terms['No Match']);

@@ -530,10 +530,10 @@ need, whose switch parts the titles a search found more than one candidate for, 
 (`group=candidates`, attempts in review), from those it found nothing for, No Candidates
 (`group=none`, attempts not found). The view counts both halves, and opens on the half that holds
 a title, With Candidates first. The top bar links to it while titles wait, and Settings → Metadata and the
-Match block link to it always. Its Title: Moved view lists the pairs of titles a copy then a
-delete left, which the top bar counts too, and MEDIA_IDENTITY.md
-[A title copied then deleted is offered as a pair](MEDIA_IDENTITY.md#a-title-copied-then-deleted-is-offered-as-a-pair)
-describes them. A title waits on a usable connection that holds no fetched row
+Match block link to it always. A title whose folder moved is not a matching question, so no view
+lists it: a scan merges it by itself, as MEDIA_IDENTITY.md
+[A title whose folder moved merges by itself](MEDIA_IDENTITY.md#a-title-whose-folder-moved-merges-by-itself)
+says. A title waits on a usable connection that holds no fetched row
 for it, so a connection turned off leaves the count, and a title an earlier search still
 anchors stays matched. Title: No Match and the top bar count ask only about the providers
 `RequiredProviders` names for the title's kind, from `metadata.required_movie_providers` and
@@ -1770,8 +1770,7 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   [Stored groups](#stored-groups) says. The counts of Title Matching, which the overview and the top bar read,
   are stored by `ProviderMatchReview::titleFigures()` once for every worker in `SharedCounts`, which
   FILTERS.md describes, until a table they read changes, keyed by the settings and the connections
-  they follow. The count of Title: Moved beside them is stored the same way, and reads the
-  stored `open` state of each pair through an index, which the scan and each decision keep current.
+  they follow.
 - The row read is the one the map reads, of the lowest connection that is on and holds episodes of the
   series, as [Which connection's row counts](#which-connections-row-counts) says.
 - The side by side list reads an order's places and the map. Any file can be given any episode of the

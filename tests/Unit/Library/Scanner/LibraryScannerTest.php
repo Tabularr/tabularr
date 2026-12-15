@@ -179,7 +179,7 @@ final class LibraryScannerTest extends TestCase
         // The record of files a scan could not stat. The default calls every such file news.
         ?\App\Library\Scanner\UnreadableFileRecord $unreadableFiles = null,
         // The pairs a copy then a delete left. The default records none.
-        ?\App\Library\Identity\MediaTitleMovePairs $mediaTitleMovePairs = null,
+        ?\App\Library\Identity\TitleMerges $titleMerges = null,
         // The statistics refresher. The default finds no table outgrown.
         ?\App\Core\Database\PlannerStatisticsRefresher $plannerStatisticsRefresher = null,
         // The title reads Read Missing MediaInfo owed the next scan. The default has none.
@@ -380,7 +380,7 @@ final class LibraryScannerTest extends TestCase
             new \App\Core\Utils\ResultHandler($logger),
             $libraryRegistry ?? self::createStub(\App\Config\Registry\LibraryRegistry::class),
             \Tests\Support\Library\InMemoryLibraryFirstScans::none(),
-            $mediaTitleMovePairs ?? self::createConfiguredStub(\App\Library\Identity\MediaTitleMovePairs::class, ['record' => Result::successWithInt(0)]),
+            $titleMerges ?? self::createConfiguredStub(\App\Library\Identity\TitleMerges::class, ['settle' => Result::successWithArray([])]),
             new \App\Library\Scanner\ScanMediaInfoSwitch(self::createConfiguredStub(\App\Config\Config::class, ['settingBool' => true])),
             $rowUpdatePublisher,
             owedTitleReads: $owedTitleReads,
@@ -890,25 +890,27 @@ final class LibraryScannerTest extends TestCase
 
     /**
      * A copy then a delete leaves two titles, so the scan that marks the old title's files
-     * missing hands them to MediaTitleMovePairs once enrichment is over. See docs/MEDIA_IDENTITY.md
-     * "A title copied then deleted is offered as a pair".
+     * missing hands them to TitleMerges, and the title they merged into is read again by the
+     * same scan. See docs/MEDIA_IDENTITY.md "A title whose folder moved merges by itself".
      */
-    public function testTheFilesAScanMarksMissingAreAskedAboutAsAMovedPair(): void
+    public function testTheFilesAScanMarksMissingAreAskedAboutAsAMove(): void
     {
-        $pairs = $this->createMock(\App\Library\Identity\MediaTitleMovePairs::class);
-        $pairs->expects(self::once())->method('record')->with([2], self::anything(), self::anything())->willReturn(Result::successWithInt(1));
+        $merges = $this->createMock(\App\Library\Identity\TitleMerges::class);
+        $merges->expects(self::once())->method('settle')->with([2], [], self::anything())->willReturn(Result::successWithArray(['/media/kept']));
+        $scanner = $this->scannerThatMarksOneFileMissing($merges);
 
-        $stats = $this->scannerThatMarksOneFileMissing($pairs)->scan(ScanGates::scan());
+        $stats = $scanner->scan(ScanGates::scan());
 
         self::assertTrue($stats->isSuccess(), $stats->getMessage());
+        self::assertContains('/media/kept', $scanner->changedTitlePaths(), 'The title kept is read again.');
     }
 
     /**
-     * The final merge writes the titles' ids without adding a row, so statistics taken before it
-     * describe columns it then fills. The scan refreshes them once enrichment is over and before
-     * the moved pair query, which joins every title a first scan changed on those ids.
+     * The merge runs after reconcile and before enrichment, so the connections read the title
+     * kept with the choices it took. The statistics are refreshed after reconcile and again after
+     * enrichment, and the merge needs no id the final merge writes.
      */
-    public function testTheStatisticsAreRefreshedAfterEnrichmentAndBeforeTheMovedPairs(): void
+    public function testTheMergeRunsAfterReconcileAndBeforeEnrichment(): void
     {
         $refreshes = 0;
         $refresher = $this->createMock(\App\Core\Database\PlannerStatisticsRefresher::class);
@@ -917,20 +919,20 @@ final class LibraryScannerTest extends TestCase
 
             return Result::successWithArray([]);
         });
-        $pairs = $this->createMock(\App\Library\Identity\MediaTitleMovePairs::class);
-        $pairs->expects(self::once())->method('record')->willReturnCallback(static function () use (&$refreshes): Result {
-            self::assertSame(2, $refreshes, 'after reconcile and after enrichment');
+        $merges = $this->createMock(\App\Library\Identity\TitleMerges::class);
+        $merges->expects(self::once())->method('settle')->willReturnCallback(static function () use (&$refreshes): Result {
+            self::assertSame(1, $refreshes, 'after reconcile and before enrichment');
 
-            return Result::successWithInt(0);
+            return Result::successWithArray([]);
         });
 
-        $stats = $this->scannerThatMarksOneFileMissing($pairs, $refresher)->scan(ScanGates::scan());
+        $stats = $this->scannerThatMarksOneFileMissing($merges, $refresher)->scan(ScanGates::scan());
 
         self::assertTrue($stats->isSuccess(), $stats->getMessage());
     }
 
     /** A scan of one unchanged file that marks one file of another title missing. */
-    private function scannerThatMarksOneFileMissing(\App\Library\Identity\MediaTitleMovePairs $pairs, ?\App\Core\Database\PlannerStatisticsRefresher $refresher = null): LibraryScanner
+    private function scannerThatMarksOneFileMissing(\App\Library\Identity\TitleMerges $merges, ?\App\Core\Database\PlannerStatisticsRefresher $refresher = null): LibraryScanner
     {
         $filePath = $this->tempDir . '/Anne with an E (2017) - S01E01 - Episode.txt';
         file_put_contents($filePath, 'unchanged');
@@ -998,7 +1000,7 @@ final class LibraryScannerTest extends TestCase
             $classifier,
             plexSyncService: self::createStub(PlexScanCalls::class),
             libraryRegistry: $registry,
-            mediaTitleMovePairs: $pairs,
+            titleMerges: $merges,
             plannerStatisticsRefresher: $refresher,
         );
 

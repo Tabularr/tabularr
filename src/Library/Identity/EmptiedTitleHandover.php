@@ -10,6 +10,8 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Files\MediaWriteTransaction;
+use App\Library\TitleHistory\TitleChangeCause;
+use App\Library\TitleHistory\TitleHistory;
 use App\Library\TitleTags\State\TitleTagChange;
 use App\Library\TitleTags\State\TitleTagChanges;
 use App\Library\TitleTags\State\TitleTagSource;
@@ -57,6 +59,7 @@ class EmptiedTitleHandover
         private readonly TitleTagChanges         $tagChanges,
         private readonly OwedHandoverRepository  $owed,
         private readonly LoggerInterface         $logger,
+        private readonly TitleHistory            $history,
     ) {}
 
     /**
@@ -245,7 +248,8 @@ class EmptiedTitleHandover
             $sources = $targets[$targetId];
             // The emptied title that gave the most files is asked first, so its row wins.
             uksort($sources, static fn(int $a, int $b): int => [$sources[$b], $a] <=> [$sources[$a], $b]);
-            $carried = $this->transaction->run(function () use ($targetId, $sources, $titleMoves, $now): Result {
+            // The choices it copies are Tabularr's change, which the Title History names.
+            $carried = $this->transaction->run(fn(): Result => $this->history->record(TitleChangeCause::tabularr(), function () use ($targetId, $sources, $titleMoves, $now): Result {
                 $tagIds = [];
                 foreach (array_keys($sources) as $sourceId) {
                     $whole = count($titleMoves[$sourceId]) === 1
@@ -267,7 +271,7 @@ class EmptiedTitleHandover
                         static fn(int $tagId): TitleTagChange => TitleTagChange::add($targetId, $tagId, TitleTagSource::tabularr()),
                         array_values(array_unique($tagIds)),
                     ));
-            });
+            }));
             if ($carried === null) {
                 return Result::databaseFailure('The transaction handing matches to title ' . $targetId . ' returned nothing.')
                     ->withCategory(LogCategory::forClass(self::class));

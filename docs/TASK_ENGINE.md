@@ -1732,7 +1732,6 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Get Recent Changes from Metadata Providers](../site/content/manual/system-tasks/get-recent-changes-from-metadata-providers.md) | `get-recent-changes-from-metadata-providers` | `dd26fdf5` | `LibraryScanSystemTask` |
 | [Install External Tools](../site/content/manual/system-tasks/install-external-tools.md) | `install-external-tools` | `34c8eda0` | `InstallExternalToolsSystemTask` |
 | [Install Update](../site/content/manual/system-tasks/install-update.md) | `install-update` | `a41edb3f` | `InstallUpdateSystemTask` |
-| [Keep as One Title](../site/content/manual/system-tasks/keep-as-one-title.md) | `keep-as-one-title` | `7c4ee5d0` | `KeepAsOneTitleSystemTask` |
 | [Library Scan](../site/content/manual/system-tasks/library-scan.md) | `library-scan` | `bb3ab062` | `LibraryScanSystemTask` |
 | [Look for New Orders](../site/content/manual/system-tasks/look-for-new-orders.md) | `look-for-new-orders` | `bc2eaf70` | `LookForNewOrdersSystemTask` |
 | [Mark New Subtitles as Checked](../site/content/manual/system-tasks/mark-new-subtitles-as-checked.md) | `mark-new-subtitles-as-checked` | `d6082dac` | `MarkNewSubtitlesCheckedSystemTask` |

@@ -2667,10 +2667,6 @@ final class SettingsRegistry
     public const int SYSTEM_CONNECTION_DATA_CLEAR_RUN_TIME_LIMIT_SECONDS = 0;
     /** Delete Provider Details has no limit, because a large library's details take a minute and a stop leaves the rest. */
     public const int SYSTEM_DELETE_PROVIDER_DETAILS_RUN_TIME_LIMIT_SECONDS = 0;
-    /** Keep as One Title folds one pair in a transaction of well under a second and queues a scan. */
-    public const int SYSTEM_KEEP_AS_ONE_TITLE_RUN_TIME_LIMIT_SECONDS = 300;
-    /** Zero leaves Keep as One Title without a pair to fold and fails validation. */
-    public const int SYSTEM_KEEP_AS_ONE_TITLE_PAIR_ID = 0;
     /** Purge Scanned Data has no limit, because a large library takes minutes and a stop leaves the rest for the next run. */
     public const int SYSTEM_PURGE_SCANNED_DATA_RUN_TIME_LIMIT_SECONDS = 0;
     /** Zero names no library, so a run purges a path or the orphaned files instead. */

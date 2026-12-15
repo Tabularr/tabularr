@@ -55,7 +55,6 @@ final class TableChangeCounts
         // and a total size and a duplicate count are kept. See V286FileSignaturesCounted.
         'media_files' => ['columns' => ['id', 'media_item_id', 'library_id', 'file_path', 'filename', 'file_extension', 'file_size', 'file_mtime', 'edge_hash', 'deleted_at', 'deleted_reason', 'created_at'], 'inserts' => false],
         'media_items' => ['columns' => null, 'inserts' => false],
-        'media_title_move_pairs' => ['columns' => null, 'inserts' => false],
         // The configuration sync writes every library's row at each start with the values it
         // holds, so only a new value counts. See V288LibrariesCounted.
         'libraries' => ['columns' => ['id', 'kind', 'deleted_at'], 'inserts' => false, 'changed' => true],

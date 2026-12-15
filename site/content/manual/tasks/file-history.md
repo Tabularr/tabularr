@@ -56,7 +56,7 @@ Right-click a file in the *Media Table*, choose *View*, and then *History*. The 
 
 ![File History of a file with several versions](shot:file-history "Each version of one file, newest first, with the task that made it between two versions.")
 
-A folder's right-click menu has *History* too, which opens *Folder History*.
+A folder's right-click menu has *History* too, which opens *Folder History*. *Title History*, beside *History* in both menus, lists what happened to the show, film, or album itself, as [Title History](title-history.md) describes.
 
 ## Folder History
 

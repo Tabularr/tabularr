@@ -2525,35 +2525,26 @@ once, because the scan leaves a title at it, moved or made, so the next scan ask
 it. A scan that moved nothing makes no request. The
 request runs outside every write transaction, and a service that does not answer moves nothing.
 
-## A copy then a delete is recorded once the merge ends
+## A title whose folder moved merges before the connections read
 
-A move done as a copy then a delete leaves a title at each folder, and the scan records the pair
-for Metadata Matches. `LibraryScanner` calls `MediaTitleMovePairs` after enrichment, once the final
-merge has written the new titles' TheTVDB, TMDB, and MusicBrainz IDs, which a Sonarr folder name
-usually lacks. It asks about the titles of the files this scan marked missing, a walk taken in
-included, and the titles in the changed-title ledger. MEDIA_IDENTITY.md
-[A title copied then deleted is offered as a pair](MEDIA_IDENTITY.md#a-title-copied-then-deleted-is-offered-as-a-pair)
+A move done as a copy then a delete leaves a title at each folder, and the scan merges the old
+title into the one that holds its files. `LibraryScanner` calls `TitleMerges::settle()` after the
+identity pass and the emptied-title hand-over and before the connections read, with the files this
+scan marked missing and the files it matched while their storage listed nothing. It relabels each
+missing file that has a live copy of the same content first found at most 7 days before it left as
+`moved`, merges each title that emptied in those 7 days into the one title that holds the copies of
+its video and audio files, and enters the kept title in the changed-title ledger, so this scan's
+connections read it with the choices it took. MEDIA_IDENTITY.md
+[A title whose folder moved merges by itself](MEDIA_IDENTITY.md#a-title-whose-folder-moved-merges-by-itself)
 states the conditions.
 
-It passes [Am I allowed to add this?](#am-i-allowed-to-add-this). It makes no request, and it
-scales with the delta: one query seeks each shared ID by its index, and a second reads the few
-titles that share one. A scan that changed nothing and marked nothing missing asks nothing. A first
-scan asks about every title once, about 0.17 s over the 14,000 titles of production's copy of
-2026-11-20. A pair is recorded once, and a scan that finds it again changes nothing.
-
-The first query gives only the pairs of a title that holds a live file and a title that holds
-none, because only those can be offered, and it reads the titles that hold none once for each ID
-the scan's titles hold, not once for each title. The titles are read a thousand at a time, so a
-scan never holds the pairs of every title at once. That matters for a library that holds many
-copies of one title, because every two copies that both hold files share an ID: 625 copies of 30
-series in 20,000 files make 11.7 million such pairs, which a scan with 4 GB of memory cannot hold.
-
-The first query names each ID's index and keeps its join order, because the planner cannot be
-left to choose them. A library no source has named holds no TheTVDB, TMDB, or MusicBrainz ID, so
-true statistics record every title under one value of each ID index, and the planner then read
-every title of a kind once per title. On a guest with 2 cores that took 1 min 31 s for 41,000
-titles and 6 min 2 s for 82,000, and the pinned query takes under a second for either.
-`MediaTitleSharedIdSeekTest` holds the plan under those statistics.
+It passes [Am I allowed to add this?](#am-i-allowed-to-add-this). It needs no ID the final merge
+writes, because the files are the link, and it scales with what left: the partial index of removed
+files finds the titles that emptied in the window, and each of their last files costs one seek of
+`idx_media_files_edge_live`, 0.012 ms a file on a copy of the live library. A scan that removed
+nothing in the window reads nothing else. Only a title the files did not settle asks its media
+manager, outside every write transaction, and a service that does not answer merges nothing, so a
+later scan in the window asks again. A merge is one write transaction of a few milliseconds.
 
 ## A full scan takes in the folders that changed while it ran
 

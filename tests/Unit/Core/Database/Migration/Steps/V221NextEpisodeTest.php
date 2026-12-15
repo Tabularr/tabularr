@@ -7,6 +7,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 use App\Core\Database\Migration\Steps\V221NextEpisode;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
+use Tests\Support\BeforeTitleHistory;
 use Tests\Support\LibraryMutationDatabaseTest;
 use Tests\Support\NamesBeforeTableFamilies;
 
@@ -19,6 +20,7 @@ final class V221NextEpisodeTest extends LibraryMutationDatabaseTest
     {
         parent::setUp();
         NamesBeforeTableFamilies::main($this->db);
+        BeforeTitleHistory::main($this->db);
         $this->exec('DROP INDEX idx_media_title_details_next_episode');
         foreach (CurrentSchema::NEXT_EPISODE_COLUMNS as $table => $columns) {
             foreach (array_keys($columns) as $column) {
