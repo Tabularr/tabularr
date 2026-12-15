@@ -2621,6 +2621,9 @@ a title's name and its poster come from the same provider where both answer.
 - The artwork route answers a plain address that no media manager or media server gives an image
   for with the provider's image, from the provider's own cache key. So a title Sonarr holds without
   a poster, and a title whose Plex does not answer, show the provider's image on every page.
+- Save Posters saves a title's poster after the scan or the Get Latest run that fetched it, before a
+  page asks. It saves a provider's only when every media manager and media server that may hold one
+  answered that it has none. [CACHING.md](CACHING.md#the-artwork-cache) holds the rule.
 - A season folder shows its season's poster, and an episode file shows its season's poster with
   the episode's still at the head of the header. A media server that holds the season or the
   episode gives its own image. Otherwise the provider's shows, and the title's poster stands
