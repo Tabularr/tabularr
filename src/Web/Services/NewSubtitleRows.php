@@ -591,10 +591,13 @@ readonly class NewSubtitleRows implements NewSubtitleReads
         $unreadable = false;
         if ($listing->isTrack()) {
             $reading = $context['trackReadings'][$listing->mediaFileId][(int) $listing->trackNumber] ?? ['lengthMs' => null, 'cues' => null];
-            $unreadable = $content === null && self::textUnreadable($listing, $comparison);
-            $measured = self::trackFacts($reading['lengthMs'], $reading['cues'], self::trackSource($listing, $context)?->format->isText() === false, $unreadable);
             $read = $trackReads[$detail['hash']] ?? null;
-            if ($unreadable || !$this->readsCuesOf($listing, $context)) {
+            $readsCues = $this->readsCuesOf($listing, $context);
+            // A read of its cues that runs now, as after a person had the video tried again, may still
+            // find the text that an earlier comparison could not read.
+            $unreadable = $content === null && !($readsCues && $read?->pending === true) && self::textUnreadable($listing, $comparison);
+            $measured = self::trackFacts($reading['lengthMs'], $reading['cues'], self::trackSource($listing, $context)?->format->isText() === false, $unreadable);
+            if ($unreadable || !$readsCues) {
                 // The facts of its text, once read from its extracted video, or MediaInfo's until then.
                 $content ??= $measured;
             } elseif ($content === null && $read !== null && $read->failedToRead()) {
