@@ -24,8 +24,8 @@ Every file name the app writes passes through one policy before it reaches the d
 policy fits the name to the name limit of the folder it goes to, 255 UTF-16 units on a local
 Windows drive and 255 bytes on a network share and on every other host, and to the Windows Path
 Limit when the user asks for it, by cutting only the title. It
-never shortens a folder, and only Shorten the Title Folder of Shorten Long Paths for Windows
-does, when a person turns it on, through Sonarr or Radarr. Restore, Undo, and put back bring back the exact name and are refused
+never shortens a folder. Shorten the Title Folder of Shorten Long Paths for Windows and Shorten Long
+Titles of the two tasks that rename title folders do, when a person turns them on. Restore, Undo, and put back bring back the exact name and are refused
 only past the name limit.
 
 ## Reasons
@@ -33,11 +33,13 @@ only past the name limit.
 - A name past the name limit can never be written, and the OS says so only after the work is done.
   A version tag that stamps a 253-byte name to 259 bytes fails the final rename after a whole
   remux, so every producer fits its name before any tool runs.
-- Folder names belong to Sonarr, Radarr, and the user, so the policy never shortens one. The one
-  exception is Shorten the Title Folder of Shorten Long Paths for Windows, which a person turns on
-  for a run, preset, or schedule, and which cuts only the title part of a title folder's name and
-  has Sonarr or Radarr move the folder, so the folder name still belongs to them and they hold the
-  new path. A title that no Sonarr or Radarr holds keeps its folder.
+- Folder names belong to Sonarr, Radarr, and the user, so the policy never shortens one. The
+  exceptions are Shorten the Title Folder of Shorten Long Paths for Windows and Shorten Long Titles of
+  Rename Title Folders to Match Media Manager and Rename Title Folders from Template. A person turns
+  each on for a run, preset, or schedule, and each cuts only the title part of a title folder's name.
+  Sonarr or Radarr moves the folder of a title it holds, so it holds the new path too. A title that
+  no Sonarr or Radarr holds keeps its folder in the first, and Rename Title Folders from Template
+  renames it on the disk.
 - The Windows path limit is a Windows client's problem. The default never applies it on a host
   that is not Windows, and the app never assumes a Windows client.
 - Restore and Undo exist to put back what was there, so they bring back the exact name.
@@ -121,8 +123,9 @@ The title is the only part that is cut. `FileNameTitle` finds it.
 | Release words and what follows them | `WEBDL-1080p Proper`, `Bluray-1080p`, `1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb`, `2019.1080p.BluRay` |
 | Extension | `.mkv`, or a compound one such as `track3.en.mka` a caller names |
 
-- When the Standard Episode Format or the Standard Movie Format of the Naming Formats is set and matches the
-  name, its title token marks the title. Otherwise the title is the longest unprotected span
+- When the format of the Naming Formats that the file takes is set and matches the name, its title
+  token marks the title. An episode takes the format of its series' type in Sonarr, as
+  [MEDIA_MANAGERS.md](MEDIA_MANAGERS.md#the-series-type) says, and a movie the Standard Movie Format. Otherwise the title is the longest unprotected span
   after the episode marker.
 - The episode marker covers every notation a scan reads an episode from, and the part index
   every part word `MediaKind::partTokens()` lists, because a cut that dropped either would leave
@@ -206,6 +209,11 @@ parentheses and the tags in brackets or braces at its end, such as `{tvdb-349109
 words with `...`, and keeps that tail whole. A name with no such tail is not cut, because the
 three dots would end the name and Windows keeps no folder name that ends in a dot. The title keeps
 at least Fewest Characters Kept in the Folder's Title, by the rule of the file name floors.
+
+Shorten Long Titles uses the same parts of the name through `TitleFolderNameOptions` and cuts the
+title with `TitleFolderCut::toMostCharacters()` to Most Characters in the Title, the three dots
+included, whatever the length of any path. A title written without spaces is cut after a whole
+character. With nothing after the title, the cut ends without the three dots.
 
 `TitleFolderShortening` uses it only for a file whose name, cut to its floors, still leaves the
 path too long. It measures every video below the title folder, so the folder is cut once, by the
@@ -320,7 +328,7 @@ CODING_STANDARDS "Task options — three tiers, one owner".
 | Bulk Rename dialog | The same choice, neither saved with a preset nor remembered |
 | [Rename Subtitle Files](../site/content/manual/subtitle-tasks/rename-subtitle-files.md) | Follows the setting and refuses rather than cuts, because it writes sidecars |
 | [Shorten Long Paths for Windows](../site/content/manual/rename-tasks/shorten-long-paths-for-windows.md) | None. It always fits Windows paths to its Maximum Path Length, at whole words, and a file that cannot fit fails with the folder to shorten, unless Shorten the Title Folder is on and Sonarr or Radarr can move the title folder to a name that fits |
-| [Rename Title Folders to Match Media Manager](../site/content/manual/rename-tasks/rename-title-folders-to-match-media-manager.md) | None, because it renames folders |
+| [Rename Title Folders to Match Media Manager](../site/content/manual/rename-tasks/rename-title-folders-to-match-media-manager.md), [Rename Title Folders from Template](../site/content/manual/rename-tasks/rename-title-folders-from-template.md) | None, because they rename folders. Shorten Long Titles is their own option |
 
 An undo of a rename is never fitted, because it restores names exactly.
 

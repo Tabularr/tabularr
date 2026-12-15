@@ -27,7 +27,7 @@ The task builds each file's name from a template written the way Sonarr and Rada
 
 <!-- task:summary edf12298 -->
 
-1. Before it reads any file, the run takes its template. With neither *Template Preset* nor *Filename Template* set, which is how the task starts, an episode is named with the *Standard Episode Format* and a movie with the *Standard Movie Format* of [Naming Formats](/manual/settings/file-naming#naming-formats), and a file that is neither, such as a music file, keeps its name. Tabularr does not know which series Sonarr numbers as daily or anime, so every episode takes the *Standard Episode Format*. A preset or a typed template names every file with itself instead, and the two cannot be set together. A preset saved in another mode than *Template* is refused.
+1. Before it reads any file, the run takes its template. With neither *Template Preset* nor *Filename Template* set, which is how the task starts, an episode is named with the episode format of its series and a movie with the *Standard Movie Format* of [Naming Formats](/manual/settings/file-naming#naming-formats), and a file that is neither, such as a music file, keeps its name. [The format of an episode](#the-format-of-an-episode) says which format a series takes. A preset or a typed template names every file with itself instead, and the two cannot be set together. A preset saved in another mode than *Template* is refused.
 2. A file with no library record is skipped with "The file is not in the library".
 3. It loads every file's values once for the whole run: the title, the season and episode numbers, the episode title, the release facts, and the media information.
 4. For each file it fills in the template. A token with no value takes the text wrapped around it along, such as the brackets of `{[Quality Full]}`. A file is skipped when the template names a season or an episode number the file has none for, or when every token comes out empty.
@@ -36,6 +36,18 @@ The task builds each file's name from a template written the way Sonarr and Rada
 7. Each rename is recorded for *Undo Rename*, and the file keeps its history and its library record under the new name.
 
 A video's subtitles and other sidecars, such as its `.nfo` and its pictures, are renamed with it, as in the *Bulk Rename* dialog's *Template* mode with *Rename Sidecars* on. A sidecar is never a file of its own in a run of this task, because it goes along with its video, so the task monitor lists it under its video and never as a file the run could not find.
+
+### The format of an episode
+
+A run with no template of its own names each episode with the format Sonarr would use, which the *Series Type* of the series in Sonarr decides:
+
+| Series Type in Sonarr | Format |
+|---|---|
+| Standard | *Standard Episode Format* |
+| Daily | *Daily Episode Format*, and *Standard Episode Format* for a special |
+| Anime | *Anime Episode Format*, and *Standard Episode Format* for a file with an episode Sonarr has no absolute number for, such as a special |
+
+A series that no Sonarr manages takes the *Standard Episode Format*. When two Sonarr connections manage the same series, the one whose root folder holds the file decides. Tabularr reads the types by itself. When it has not read the type of a series yet, the run asks Sonarr for it first, and if Sonarr does not answer, the files of that series are skipped and keep their names.
 
 ### Undo
 
@@ -92,6 +104,7 @@ The task does its renaming through {task:ee3206ea}, so it skips files for the sa
 | The template renders an empty name | The template renders only spaces and punctuation |
 | This template includes a file path, a JSON document, or a calculated field | The template uses a field that cannot be part of a name |
 | No Naming Format names this kind of file | The run uses the *Naming Formats*, and the file is neither an episode nor a movie, such as a music file or a file in a library of other videos |
+| Sonarr did not say whether the series is Standard, Daily, or Anime | The run uses the *Naming Formats*, Tabularr has not read the type of the series yet, and Sonarr did not answer. Run the task again once Sonarr answers |
 | The file trades names in a circle with other files of this run | The template gives the file the name of another file of the run, which gets the name of a third and so on back to the first, such as two episodes whose numbers swapped. No order of renames frees the first name |
 
 ## What overrides it

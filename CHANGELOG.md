@@ -155,6 +155,15 @@ All notable changes to this project are documented here. The format follows
   whole folder moves with every file in it, so every file is checked for use first, and Tabularr's
   records and the media servers that show the library follow the folder. Rename Season Folders, in
   the Advanced section and off at first, renames the numbered season folders too.
+- **Library — Title folders can get simpler and shorter names.** Rename Title Folders to Match Media
+  Manager and Rename Title Folders from Template have two new options, both off at first. Replace
+  Special Characters replaces the symbols in the new folder name, as Replace Special Characters in
+  Filenames does in a file name. Shorten Long Titles cuts a title longer than Most Characters in the
+  Title, 50 at first, after a whole word, with three dots. The year and the tags, such as
+  `{tvdb-371980}`, are never cut, and an ID tag never changes. Sonarr or Radarr moves the folder of a
+  title it manages, so it holds the new name too. The folder keeps the name an option gave it in later
+  runs, schedules, and Find Renamed Title Folders, which say which option gave it, and Rename Kept
+  Folder Names gives the full name back.
 - **Connections — A rule's tags reach Plex, Jellyfin, and Emby too.** Send to Connections in an Auto
   Tagging rule lists every Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby connection that is on,
   the same connections a tag's own Link a Connection Tag lists. A checked Plex, Jellyfin, or Emby
@@ -292,12 +301,19 @@ All notable changes to this project are documented here. The format follows
   History and Logs, which refreshes the Automatic formats, says how many media managers it read them
   from.
 - **Library — Rename from Template names files with the Naming Formats when no template is
-  chosen.** With neither a Template Preset nor a Filename Template, an episode takes the Standard
-  Episode Format and a movie the Standard Movie Format, or the built-in format while one is empty,
-  and a file that is neither keeps its name. Rename Title Folders, in the Advanced section and off at
+  chosen.** With neither a Template Preset nor a Filename Template, a movie takes the Standard Movie
+  Format and an episode the format Sonarr would name it with: the Standard, Daily, or Anime Episode
+  Format by the series' type in Sonarr, and the Standard one for a series no Sonarr manages. A special
+  of a daily series and an anime episode with no absolute number take the Standard Episode Format, as in
+  Sonarr. An empty format stands for the built-in one, and a file that is neither keeps its name. Rename Title Folders, in the Advanced section and off at
   first, renames each title folder too after its files, as Rename Title Folders from Template does,
   and Undo Rename then gives the files their names back in the renamed folder, which keeps its new
   name, as Undo's confirmation says.
+- **Library — The version tag and Long Name Handling follow the format of each series' type.** An
+  episode of a daily or anime series gets its version tag where the Daily or Anime Episode Format holds
+  Custom Formats, and a long name of it is shortened by that format, where both followed the Standard
+  Episode Format before. Tabularr reads the type of each series from Sonarr by itself, and the first
+  Prune History and Logs after the update reads the types of the series you already have.
 - **Tasks — A task that counts in its own words reads its result as a sentence.** The closing line
   of a run names what it counts in its first count, as "Completed: 4 title folders checked, 4
   changed." in place of "Completed: of 4 title folders, 4 were checked and 4 changed.", and a Task
@@ -594,6 +610,9 @@ All notable changes to this project are documented here. The format follows
   files is in use.** Every file of the title, the ones outside the run's selection included, is
   checked for use before Sonarr or Radarr is asked, and a file in use defers the whole title with a
   reason that names the file. Retry Deferred moves it once the file is free.
+- **Library — Rename Title Folders from Template writes a year only once.** A folder format that adds
+  the year to a title that already ends in it gave a name such as `Ghosts (2019) (2019)`. Rename Title
+  Folders to Match Media Manager already wrote the year once, and both now do.
 - **Library — A scan or Get Latest says when Plex, Jellyfin, or Emby did not answer part of its
   read.** The run kept what that part held and read the library again next time, but its result
   said only how many titles it refreshed, and the Task Monitor showed it as a clean run. The result

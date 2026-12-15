@@ -89,7 +89,7 @@ A title whose files were all removed from the library is skipped, so only the ti
 
 ### A series comes back as anime only by its genre
 
-Sonarr numbers anime episodes its own way, and Tabularr keeps no record of a series' type. A series whose genres include Anime comes back as anime, and every other series as standard. Check the series type in Sonarr after adding an anime series without that genre.
+Sonarr numbers and names the episodes of daily and anime series their own way. This task takes the type of a series from its genres alone: a series whose genres include Anime comes back as anime, and every other series as standard. Check the series type in Sonarr after adding a daily series, or an anime series without that genre.
 
 ### An artist Lidarr holds already is skipped
 
