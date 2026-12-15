@@ -29,7 +29,7 @@ use App\MediaManager\MediaManagerWinningRow;
  *
  * Every sync of a series writes the column with the rest of the row. It is NULL on a row no sync
  * has written since the column exists, and empty once Sonarr was asked and did not list the
- * series, so one such series does not have its whole Sonarr asked again every hour.
+ * series, so one such series does not have its whole Sonarr asked again every day.
  */
 class SeriesTypeRepository
 {

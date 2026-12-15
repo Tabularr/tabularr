@@ -15,7 +15,9 @@ use App\Library\Scanner\FilmFileRole;
  * `{file.file_path}` and other blocked `{group.field}` ids skip the file. A file whose
  * template names a number its scope requires, such as a series file's `{season}` or
  * `{episode}`, skips when that number is missing. A season or episode number a template names
- * is needed whatever the file's media kind, so a film or a file in a work folder skips too. A film's extra and a disc's own files keep
+ * is needed whatever the file's media kind, so a film or a file in a work folder skips too. So is
+ * the air date in a template that numbers its episodes by it alone, because every episode with no
+ * date would take one name. A film's extra and a disc's own files keep
  * their names, because the film's name is not theirs. Each part of a multi-part film keeps its
  * name too, and so does each part of an episode in parts, such as `pt1` and `pt2`, because no
  * token spells a part and Plex stacks the parts by their names. Rendered, two parts of one
@@ -144,6 +146,11 @@ final class FilenameTemplateEngine
             if (isset($named[$required]) && $context->intOrNull($required) === null) {
                 return ucfirst($required) . ' is missing.';
             }
+        }
+        if (isset($named[FilenameTemplateTokenTable::AIR_DATE_KEY])
+            && array_intersect_key($named, array_flip(FilenameTemplateTokenTable::EPISODE_NUMBER_KEYS)) === []
+            && !$context->hasValue(FilenameTemplateTokenTable::AIR_DATE_KEY)) {
+            return 'Air date is missing.';
         }
 
         return null;

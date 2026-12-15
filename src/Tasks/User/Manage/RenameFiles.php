@@ -212,7 +212,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
     #[SkipReason(when: 'The template uses the absolute number, and the file holds two or more episodes whose absolute numbers have a gap or a blank, so the name would give one number for them all.', blocked: true)]
     private const string ABSOLUTE_NOT_IN_A_ROW = 'The file\'s absolute numbers are not in a row';
 
-    #[SkipReason(when: 'The template uses the season or episode number, or another value the media kind requires, and the library has none for the file, as for a film or a file in a work folder.', blocked: true)]
+    #[SkipReason(when: 'The template uses the season or episode number, or another value the media kind requires, and the library has none for the file, as for a film or a file in a work folder. A template with the air date and no number needs the date, because it tells the episodes apart by it.', blocked: true)]
     private const string MISSING_VALUE = '{field} is missing';
 
     #[SkipReason(when: 'Every token of the template renders empty for the file.', blocked: true)]
@@ -1173,7 +1173,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
     private static function templateSkip(string $reason): TaskSkip
     {
         $sentence = rtrim($reason, '.');
-        if (preg_match('/^(\w+) is missing$/', $sentence, $missing) === 1) {
+        if (preg_match('/^(\w+(?: \w+)?) is missing$/', $sentence, $missing) === 1) {
             return TaskSkip::of(self::MISSING_VALUE, field: $missing[1]);
         }
 

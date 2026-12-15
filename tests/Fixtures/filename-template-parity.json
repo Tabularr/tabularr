@@ -457,6 +457,42 @@
       "skip": "Episode is missing."
     },
     {
+      "name": "an episode with no air date skips a template that has the date and no number",
+      "template": "{Series Title} - {Air-Date} - {Episode Title}",
+      "scope": "series",
+      "context": {
+        "seriestitle": "Late Show",
+        "episodetitle": "Guest"
+      },
+      "expected": null,
+      "skip": "Air date is missing."
+    },
+    {
+      "name": "an episode with no air date drops the date beside its number",
+      "template": "{Series Title} - S{season:00}E{episode:00} - {Air-Date} - {Episode Title}",
+      "scope": "series",
+      "context": {
+        "seriestitle": "Late Show",
+        "season": 1,
+        "episode": 2,
+        "episodetitle": "Guest"
+      },
+      "expected": "Late Show - S01E02 - Guest",
+      "skip": null
+    },
+    {
+      "name": "an anime episode with no air date drops the date beside its absolute number",
+      "template": "{Series Title} - {absolute:000} - {Air-Date} - {Episode Title}",
+      "scope": "series",
+      "context": {
+        "seriestitle": "Show",
+        "absolute": 12,
+        "episodetitle": "Guest"
+      },
+      "expected": "Show - 012 - Guest",
+      "skip": null
+    },
+    {
       "name": "a film with no season skips a template that names one",
       "template": "{Movie Title}{season:00}",
       "scope": "movie",

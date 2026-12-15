@@ -75,7 +75,7 @@ The scope only changes the lists. Every token works on every file, so `{Movie Ti
 | `{medium:0}`, `{medium:00}` | Music | The disc number, which is the season number |
 | `{track:0}`, `{track:00}` | Music | The track number, which is the episode number |
 
-When a template uses a season or an episode number, every file needs one, so a film, or a file in a work folder with no numbers, is skipped with "Season is missing" rather than named `SE`. [A double episode needs a letter before its number](../rename-tasks/rename-from-template.md#a-double-episode-needs-a-letter-before-its-number) explains the range.
+When a template uses a season or an episode number, every file needs one, so a film, or a file in a work folder with no numbers, is skipped with "Season is missing" rather than named `SE`. A template with `{Air-Date}` and no episode number, such as Sonarr's Daily format, needs the air date the same way, and skips a file without one with "Air date is missing". [A double episode needs a letter before its number](../rename-tasks/rename-from-template.md#a-double-episode-needs-a-letter-before-its-number) explains the range.
 
 ## Episode and track titles
 

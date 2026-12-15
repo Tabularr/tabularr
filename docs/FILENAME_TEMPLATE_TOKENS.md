@@ -63,7 +63,9 @@ the value is empty. `{season:00}` pads, and so do
 kind names. A file whose template names `{season}` or `{episode}` skips when that number
 is missing, whatever its scope, because `FilenameTemplateTokenTable::NEEDED_NUMBER_KEYS`
 lists them. A film or a file in a work folder therefore skips rather than renders `SE`. No
-other missing number skips a movie or a music file. Year is never required.
+other missing number skips a movie or a music file. Year is never required. A template that names
+the air date and neither of these nor `{absolute}`, such as Sonarr's Daily Episode Format, tells the
+episodes apart by the date alone, so a file with no air date skips with "Air date is missing."
 
 A render in which every token came back empty is a skip, not a name. The literals
 between the tokens would otherwise be the whole filename: the TRaSH Standard layout

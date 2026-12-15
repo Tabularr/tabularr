@@ -711,6 +711,7 @@ final class RenameFromTemplateTest extends TestCase
         yield 'dry' => ['dry', 'Would rename from a template'];
         yield 'collision' => ['collision', 'A file with that name already exists'];
         yield 'season missing' => ['season', 'Season is missing'];
+        yield 'air date missing' => ['air date', 'Air date is missing'];
         yield 'record missing' => ['record', 'No library record for this file'];
         yield 'rename refused' => ['failed', 'Could not rename the file'];
     }
@@ -723,7 +724,11 @@ final class RenameFromTemplateTest extends TestCase
         if ($path === 'collision') {
             $this->makeFile('Show.mkv');
         }
-        $template = $path === 'season' ? '{Series Title} - S{season:00}' : '{Series Title}';
+        $template = match ($path) {
+            'season'   => '{Series Title} - S{season:00}',
+            'air date' => '{Series Title} - {Air-Date}',
+            default    => '{Series Title}',
+        };
         $task = $this->task(['template' => $template], $path === 'record' ? [] : [1 => TemplateContext::fromArray(['seriestitle' => 'Show'], MediaKind::Series)], dryRun: $path === 'dry', refuseRename: $path === 'failed');
         self::assertTrue($task->prepareDiscovery()->isSuccess());
         $task->beforeBatch(new BatchContext([$item]));
@@ -739,16 +744,12 @@ final class RenameFromTemplateTest extends TestCase
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
-        $skip = in_array($path, ['collision', 'season', 'record'], true);
+        $skip = in_array($path, ['collision', 'season', 'air date', 'record'], true);
         self::assertSame(!$skip, $outcome->isEvaluated());
         self::assertSame($skip, $outcome->isSkipped());
         self::assertSame([$path === 'changed', $path === 'dry', false], [$outcome->changed, $outcome->wouldChange, $outcome->matched]);
         self::assertNotNull($outcome->report);
-        if ($path === 'season') {
-            self::assertStringStartsWith('Season is missing', $outcome->report->summary);
-        } else {
-            self::assertSame($summary, $outcome->report->summary);
-        }
+        self::assertSame($summary, $outcome->report->summary);
         $tags = array_values(array_filter($outcome->report->details, static fn($detail): bool => $detail->kind === 'tags'));
         self::assertSame(match ($path) {
             'changed' => ['Template'], 'dry' => ['Template', 'New name'], default => [],

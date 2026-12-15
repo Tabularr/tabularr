@@ -20732,7 +20732,7 @@
                 },
                 {
                     "reason": "{field} is missing",
-                    "when": "The template uses the season or episode number, or another value the media kind requires, and the library has none for the file, as for a film or a file in a work folder."
+                    "when": "The template uses the season or episode number, or another value the media kind requires, and the library has none for the file, as for a film or a file in a work folder. A template with the air date and no number needs the date, because it tells the episodes apart by it."
                 },
                 {
                     "reason": "No metadata resolved for this file",
