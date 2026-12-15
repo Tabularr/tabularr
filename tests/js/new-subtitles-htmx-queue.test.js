@@ -93,6 +93,75 @@ describe("new-subtitles with the shipped htmx", () => {
         expect(document.querySelectorAll("[data-new-subtitle-row][data-unread]").length).toBe(0);
     });
 
+    it("asks for every unread row when the list is drawn again and again before the facts are asked for", async () => {
+        resetFactsForTests();
+        sent.length = 0;
+        const ids = Array.from({length: 15}, (_, i) => String(i + 201));
+        document.body.innerHTML = `<div id="new-subtitles">${content("2026-12-14 12:00:00", rows(ids, [], true))}</div>`;
+
+        // The list is being drawn, so the facts asked for now would wait behind the drawing, where
+        // HTMX drops a request that a later one replaces.
+        const readOnServer = new Set();
+        for (let drawing = 0; drawing < 3; drawing++) {
+            await followCount(new CustomEvent("new-subtitles-changed", {detail: {count: 15}}));
+            readUnreadRows();
+            readUnreadRows();
+        }
+        for (let round = 0; round < 20 && (unanswered("POST").length > 0 || unanswered("GET").length > 0); round++) {
+            unanswered("GET").forEach((request) => request.answer(content("2026-12-14 12:01:00",
+                rows(ids.filter((id) => readOnServer.has(id))) + rows(ids.filter((id) => !readOnServer.has(id)), [], true))));
+            unanswered("POST").forEach((request) => {
+                new URLSearchParams(request.body).getAll("ids[]").forEach((id) => {
+                    readOnServer.add(id);
+                    document.querySelector(`[data-new-subtitle-row][data-id="${id}"]`)?.removeAttribute("data-unread");
+                });
+                request.answer("");
+            });
+            await settle();
+        }
+
+        expect(readOnServer).toEqual(new Set(ids));
+        expect(document.querySelectorAll("[data-new-subtitle-row][data-unread]").length).toBe(0);
+    });
+
+    it("asks again for a row a drawing of the list draws unread after its request was answered", async () => {
+        resetFactsForTests();
+        sent.length = 0;
+        document.body.innerHTML = `<div id="new-subtitles">${content("2026-12-14 12:00:00", rows(["301"], [], true))}</div>`;
+        readUnreadRows();
+        unanswered("POST").forEach((request) => request.answer(""));
+        await settle();
+        readUnreadRows();
+        expect(sent.filter((request) => request.method === "POST").length, "A row the read could not fill is not asked for again by itself.").toBe(1);
+
+        await followCount(new CustomEvent("new-subtitles-changed", {detail: {count: 1}}));
+        unanswered("GET").forEach((request) => request.answer(content("2026-12-14 12:01:00", rows(["301"], [], true))));
+        await settle();
+
+        expect(sent.filter((request) => request.method === "POST").length).toBe(2);
+    });
+
+    it("asks again after a wait for rows whose request got no answer", async () => {
+        resetFactsForTests();
+        sent.length = 0;
+        document.body.innerHTML = `<div id="new-subtitles">${content("2026-12-14 12:00:00", rows(["401"], [], true))}</div>`;
+        vi.useFakeTimers();
+        try {
+            readUnreadRows();
+            const lost = /** @type {any} */ (unanswered("POST")[0]);
+            lost.answered = true;
+            lost.onerror();
+            await vi.advanceTimersByTimeAsync(1000);
+            expect(sent.filter((request) => request.method === "POST").length, "It is not asked for at once.").toBe(1);
+            await vi.advanceTimersByTimeAsync(5000);
+            expect(sent.filter((request) => request.method === "POST").length).toBe(2);
+            unanswered("POST").forEach((request) => request.answer(""));
+        } finally {
+            vi.useRealTimers();
+        }
+        await settle();
+    });
+
     it("follows later changes after another tab marked a row while a facts request was on its way", async () => {
         resetFactsForTests();
         sent.length = 0;

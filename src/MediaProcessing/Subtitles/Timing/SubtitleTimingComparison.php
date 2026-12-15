@@ -7,8 +7,9 @@ namespace App\MediaProcessing\Subtitles\Timing;
 use App\Config\SettingsRegistry;
 
 /**
- * Finds the Basic Sync offset and speed that line one subtitle up with another subtitle of the
- * same video, which a person trusts, and says how sure it is.
+ * Finds the Basic Sync offset and speed that line one subtitle up with a second one, the reference,
+ * and says how sure it is. The reference is a text track inside the subtitle's video, or the same
+ * subtitle as it was before a sync, and never another subtitle file beside the video.
  *
  * Both subtitles are lists of spoken lines from {@see DialogueCues}. The comparison tries each
  * speed of {@see SPEEDS} and, for each, the offsets within {@see MAX_OFFSET_MS}, and keeps the

@@ -107,9 +107,9 @@ final class NewSubtitlesSpeechDatabaseTest extends ControllerDatabaseTest
     }
 
     /**
-     * For Every New Subtitle checks a subtitle the timing check lined up with another subtitle of
+     * For Every New Subtitle checks a subtitle the timing check lined up with a track inside
      * the video too, and one that no download app brought, such as a file a person copied in or a
-     * task wrote, because the subtitle it was lined up with can be off as well.
+     * task wrote, because the track it was lined up with can be off as well.
      */
     public function testEveryNewSubtitleIsCheckedWhateverBroughtItAndWhateverTheTimingCheckFound(): void
     {

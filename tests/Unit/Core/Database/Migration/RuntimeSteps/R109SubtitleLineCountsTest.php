@@ -43,7 +43,9 @@ final class R109SubtitleLineCountsTest extends TestCase
 
         foreach ([1, 2] as $run) {
             self::assertTrue($step->apply($main, new RuntimeDdlOperations(), self::createStub(LoggerInterface::class))->isSuccess(), 'Run ' . $run);
-            self::assertSame(self::columns($fresh), self::columns($main), 'Run ' . $run);
+            // A later step, R117, drops the stamp of a reference file, so a fresh database has none.
+            $columns = array_values(array_filter(self::columns($main), static fn(string $column): bool => !str_starts_with($column, 'reference_stamp ')));
+            self::assertSame(self::columns($fresh), $columns, 'Run ' . $run);
         }
         self::assertSame(['spoken_lines' => -1, 'sibling_lines' => -1, 'line_gaps' => ''], $main->querySingle('SELECT spoken_lines, sibling_lines, line_gaps FROM runtime.cache_subtitle_timing_comparisons', true));
         $fresh->close();

@@ -188,6 +188,14 @@ All notable changes to this project are documented here. The format follows
   A preset saved from one of them and never changed takes the new headers and widths, and one you
   changed or renamed stays as it is. Two Audience columns of different media servers in one table now
   say which server each is from, as Plex:Audience and JF:Audience.
+- **UI — New Subtitles compares a subtitle only with a track inside its video.** Another subtitle
+  file beside the video no longer judges a subtitle, even one that was found in sync or marked as
+  checked, because nothing says that the other file is any good. This holds for Runs late, Speed, and
+  Lines missing, which need a track that the check against the audio found in sync, for May be forced,
+  which counts the lines of any track in the subtitle's language, and for the offset and speed Basic
+  Sync fills in. After the update, Tabularr works out the alerts of every row again in the background,
+  so a row says Not read yet until it is done. A row with no track to compare with no longer says
+  Timing check waiting, and an answer no longer runs out after an hour.
 - **UI — A folder you choose in Add Library shows at once, with a line that says its files are
   being counted.** The path is in the Folder box the moment the folder picker closes, and a
   spinner says Tabularr is counting the files while it counts, such as while a network drive
@@ -337,6 +345,11 @@ All notable changes to this project are documented here. The format follows
   background did not load and the media panel was drawn again in the first seconds, the band could
   drop the next title's picture as well, down to the placeholder or to no picture at all. It now
   shows the first picture that loads.
+- **UI — New Subtitles rows no longer stay at Not read yet or Timing check waiting.** When the list
+  was drawn again at the moment the page asked for its unread rows, the request was never sent and
+  those rows waited until the page was reloaded. The page now asks again for every row that got no
+  answer. A subtitle that could not be read, such as one on a drive that did not answer, is tried
+  again later by itself.
 - **Tasks — Write Artwork Files writes posters from TMDB and TVDB.** With only TMDB or TVDB
   connected, Write Artwork Files wrote nothing, because it asked only media managers and media
   servers. It now asks TMDB and TVDB after them, as every page does, for posters, backgrounds,

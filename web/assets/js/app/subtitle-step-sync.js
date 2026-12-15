@@ -8,7 +8,7 @@
  * task's engine drew. The video shows that drawn text while the values match it. The step
  * size holds across the redraws of one step 2.
  *
- * When the server compared the subtitle's timing with another subtitle of its video and is
+ * When the server compared the subtitle's timing with a track inside its video and is
  * sure, the panel's note carries the offset and speed it found, and the first panel of a step
  * that holds no change yet takes them, once. A change the person makes first, or one the step
  * opened with, is left as it is, and a comparison still waiting for an extraction keeps the

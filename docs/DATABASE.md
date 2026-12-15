@@ -302,7 +302,8 @@ and the rules key of the facts, so the page's Alerts filter and its counts read 
 `RuntimeSchema` creates it, and R104 adds it to an existing `runtime.db`. It is safe to empty, because
 a row with no kinds kept counts as Not Read and Read New Subtitles reads it again. R113 empties it
 once, so every row is read again under the rule that a row the audio or a check of its text has
-not checked shows no green check. SUBTITLE_MANAGER.md "Reading the rows in the background"
+not checked shows no green check, and R117 empties it once, because a row is compared only with a track
+inside its video. SUBTITLE_MANAGER.md "Reading the rows in the background"
 describes it.
 
 `cache_speech_profiles` in `runtime.db` holds the speech profile of each video a subtitle sync asked
@@ -336,6 +337,9 @@ each -1 when not counted, and `line_gaps`, a JSON list of the stretches without 
 `[from_ms, to_ms, lines]`. R109 adds the three columns to an existing `runtime.db`, where a kept row
 reads as not counted until the row is compared again, which happens because its rules key differs from the current one.
 SUBTITLE_MANAGER.md "What a row says about its subtitle" says what New Subtitles reads from them.
+R117 empties the table and the kept alerts of New Subtitles and drops `reference_stamp`, because a
+row kept before it could rest on another subtitle file beside the video, and a subtitle is compared
+only with a track inside its video. Read New Subtitles fills both again.
 
 ### Change counts
 

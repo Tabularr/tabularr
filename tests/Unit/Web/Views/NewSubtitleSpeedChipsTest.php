@@ -76,7 +76,7 @@ final class NewSubtitleSpeedChipsTest extends TestCase
     private static function alerts(bool $compared, ?SpeechCheck $speech): NewSubtitleAlerts
     {
         $comparison = $compared
-            ? SubtitleComparison::of(new SubtitleTimingMatch(true, SubtitleTimingMethod::Text, 0, SubtitleSpeed::FilmToPal, 412, 450, 430, 0.85), 'the English subtitle already in the library', 'file:41', 5)
+            ? SubtitleComparison::of(new SubtitleTimingMatch(true, SubtitleTimingMethod::Text, 0, SubtitleSpeed::FilmToPal, 412, 450, 430, 0.85), 'the English subtitle inside the video', 'track:text:order:2', 5)
             : null;
         $facts = SubtitleRowFacts::describe(new SubtitleContentFacts(400, 60_000, (int) (self::VIDEO_MS * 25 / 23.976), 0, '', ''), self::VIDEO_MS, 25.0, comparison: $comparison, language: SubtitleTextLanguages::english());
 

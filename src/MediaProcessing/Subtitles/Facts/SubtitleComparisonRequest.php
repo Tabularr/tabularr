@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Facts;
 
 /**
- * One subtitle whose timing New Subtitles compares with another subtitle of its video: a
- * subtitle file beside the video, or a track inside it.
+ * One subtitle that New Subtitles compares with the subtitle tracks inside its video. The subtitle
+ * itself is a subtitle file beside the video, or a track inside it.
  *
  * `subtitleKey` is the row's subtitle key in the store of checks, which changes when the
  * subtitle's content does. `videoStamp` is the video's size and modified time as the library
  * holds them, so a comparison kept for an older copy of the video is not read back.
- * `languageCode` is the subtitle's language as its row shows it, or empty, and a subtitle of the
+ * `languageCode` is the subtitle's language as its row shows it, or empty, and a track in the
  * same language is compared with first.
  */
 final readonly class SubtitleComparisonRequest

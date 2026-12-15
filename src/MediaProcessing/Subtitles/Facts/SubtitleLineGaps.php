@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Facts;
 
 /**
- * Finds the stretches where a subtitle has no spoken line while another subtitle of the same
+ * Finds the stretches where a subtitle has no spoken line while a track inside the same
  * video, in the same language and lined up with it, has many, which is what a subtitle that lost
  * a scene's dialogue looks like.
  *
  * A stretch counts from the end of one line to the start of the next, and before the first line
  * from the start of the video. The stretch after the last line is never one, because credits and
  * a closing song run there, and a subtitle may end early for reasons a row says elsewhere. A line
- * of the other subtitle counts when it lies inside the stretch with {@see EDGE_MS} to spare at each
+ * of the track counts when it lies inside the stretch with {@see EDGE_MS} to spare at each
  * end, so a line that only overlaps the next line's start does not.
  *
  * The thresholds were set on the subtitle sync corpus: over 668 files whose checked truth track
@@ -27,15 +27,15 @@ final class SubtitleLineGaps
     /** The shortest stretch without lines that can be flagged. */
     public const int MIN_GAP_MS = 60_000;
 
-    /** The fewest lines the other subtitle must have inside a stretch for it to be flagged. */
+    /** The fewest lines the track must have inside a stretch for it to be flagged. */
     public const int MIN_REFERENCE_LINES = 20;
 
-    /** How far inside each end of a stretch a line of the other subtitle must lie to count. */
+    /** How far inside each end of a stretch a line of the track must lie to count. */
     public const int EDGE_MS = 2_000;
 
     /**
      * @param list<array{start: int, end: int, text: string}> $lines the subtitle's spoken lines
-     * @param list<array{start: int, end: int}> $reference the other subtitle's spoken lines, moved onto the subtitle's time
+     * @param list<array{start: int, end: int}> $reference the track's spoken lines, moved onto the subtitle's time
      * @return list<SubtitleLineGap>
      */
     public static function find(array $lines, array $reference): array

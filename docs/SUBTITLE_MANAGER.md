@@ -982,7 +982,9 @@ the database by keyset when its turn comes, `NewSubtitleAlertRepository::owedIds
 domain that `NewSubtitleRows` implements, so the task and the page's own request read a row the
 same way, and `NewSubtitleRows::readMissing()` keeps the kinds of every row it read, the page's
 request included. A row whose video's tracks are being extracted, for its own cues or for the
-comparison with another subtitle of the video, is not kept, so it stays owed. The task waits for
+comparison with a track inside it, is not kept, so it stays owed. Neither is a row whose comparison
+has no answer because a read failed, such as one of a drive that did not answer: `forget()` takes away
+what was kept for it before. The task waits for
 those extractions at its end and reads each row as its extraction ends, looking every 5 seconds,
 for as long as one ends at least every `NEW_SUBTITLES_READ_EXTRACTION_WAIT_SECONDS`, 300, because
 the first rows of a library can wait on hundreds of videos, which took about four seconds each to
@@ -1271,9 +1273,10 @@ for such a word, because a film may be called "Signs".
 
 A forced subtitle that neither its flag, its file name, nor its title marks is told by how few
 spoken lines it has, which `SubtitleLineCoverage::mayBeForced()` judges from the
-`SubtitleLineCounts` the timing comparison kept: when another subtitle of the video in its
+`SubtitleLineCounts` the timing comparison kept: when a text track inside the video in its
 language, itself not marked as one of some lines, has at least `SIBLING_RATIO`, 3, times its
-spoken lines, and when there is no such subtitle, when it has fewer than `LINES_PER_MINUTE`, 2,
+spoken lines, whatever the check of that track against the speech found, because the rule counts
+lines and reads no times, and when there is no such track at hand, when it has fewer than `LINES_PER_MINUTE`, 2,
 spoken lines a minute of the video. Each text counts once, because an ASS subtitle of an anime
 release draws a sign again on every frame, and counted cue by cue a full subtitle of such a
 release held 18,949 lines beside an official one of 393. Such a subtitle gets the fact
@@ -1291,10 +1294,10 @@ their language and never fewer than 3.6 a minute.
 A subtitle that runs the whole video and is not judged forced gets the fact `lines_missing`,
 labeled by how long the stretches last together, such as Lines missing 4 min, for each stretch
 `SubtitleLineGaps::find()` returns: a minute or more without a spoken line, from the end of one
-line to the start of the next or from the start of the video, in which the subtitle the
-comparison found it lined up with, a text subtitle in its language, has at least 20 spoken lines
+line to the start of the next or from the start of the video, in which the track the
+comparison found it lined up with, in its language, has at least 20 spoken lines
 two seconds inside each end. The stretch after the last line is never one, because credits and a
-closing song run there. The other subtitle's lines are moved onto the subtitle's time by the
+closing song run there. The track's lines are moved onto the subtitle's time by the
 comparison's offset and speed first. On the corpus's 666 files whose truth track has another track
 in its language that is in sync with the audio, with the corrections of 2026-12-10 checked by ear,
 the rule as built flags 2 right subtitles, 0.3%, finds the one that leaves out dialogue, and finds 81% of the
@@ -1322,7 +1325,7 @@ subtitle two seconds late passes it, and no label or sentence says the subtitle 
 | `no_video_length` | Video not measured | MediaInfo has no length for the video |
 | `unreadable` | Cues unreadable | The parser could not read the cues, with its reason in the sentence |
 
-### Comparing the timing with another subtitle
+### Comparing the timing with a track inside the video
 
 `App\MediaProcessing\Subtitles\Timing\SubtitleTimingComparison::compare($subject, $reference)`
 answers the Basic Sync offset and speed that best line up one subtitle's spoken lines with
@@ -1366,47 +1369,42 @@ added credits, and to 40 random cases it must never answer wrongly.
 `App\MediaProcessing\Subtitles\Facts\SubtitleComparisonService` chooses what a row is compared
 with and keeps the answer in `runtime.cache_subtitle_timing_comparisons`, keyed by the row's
 subtitle key and the video, with the video's size and modification time, so a replaced video is
-compared again. The reference is, in order, a text track of the video whose analysis is kept, a
-subtitle file beside the video that `CueListLoader` can read, a PGS track whose analysis holds
-its timing, and then a track not extracted yet, text before PGS, whose
-`EmbeddedTextCache::lookup()` starts the worker and answers `Waiting`. Each of them is a reference
-only once a check against the speech found it in sync, `SpeechCheckKind::InSync`, because two
-subtitles off by the same amount line up with each other: `inSyncReferences()` reads the kept
-checks, a file by its path and stamp, and while the setting is For Every New Subtitle asks for the
-check of a text reference that has none, which is passed over meanwhile. A PGS track has no text
-whose times a check reads, so it is never one. Without a checked reference the answer is
-`NoReference`, and the subtitle's own check decides. `RULES_KEY` 6 made every answer of an
-unchecked reference again. Within each tier a
-subtitle in the row's language comes first, then one neither forced nor for the hearing impaired,
-then the one with the most cues, and a commentary is never used. A text reference with so few
+compared again. The reference is always a `SubtitleReferenceTrack`, a text track inside the video.
+A subtitle file beside the video never judges another subtitle, whatever a check or a person found
+of it, because nobody knows whether the other file is any good. The service reads the tracks with
+`SubtitleInventoryService::tracksOf()`, from the stored MediaInfo, so it never lists the folder, and
+`SubtitleReferenceTrack::of()`, the only way to make a reference, answers null for a file, a
+commentary, and an image track. `SubtitleFilesJudgeNoSubtitleTest` holds both.
+
+A track is a reference only once a check against the speech found it in sync,
+`SpeechCheckKind::InSync`, because two subtitles off by the same amount line up with each other:
+`inSync()` reads the kept checks, and while the setting is For Every New Subtitle asks for the check
+of a track that has none, which is passed over meanwhile. Without one the answer is `NoReference`,
+and the subtitle's own check decides. The tracks whose analysis is kept come first, and only when
+none of them gives a sure answer does `EmbeddedTextCache::lookup()` start the worker for the others
+and answer `Waiting`. Within each of the two, a track in the row's language comes first, then one
+neither forced nor for the hearing impaired, then the one with the most cues. A track with so few
 lines beside the row that `SubtitleLineCoverage::mayBeForced()` holds counts only when the row lines
-up with it: it answers when the comparison found the row's shift, and otherwise the next reference
-is tried without it counting toward the three tried, because a forced subtitle holds only signs and
-dialogue in another language, so too few lines in common with it says nothing about the row. Only
-settled answers are kept,
-and `Unsure` and `NoReference` expire after an hour, so a subtitle file that arrives later is used.
+up with it: it answers when the comparison found the row's shift, and otherwise the next track is
+tried without it counting toward the three tried, because a forced subtitle holds only signs and
+dialogue in another language, so too few lines in common with it says nothing about the row.
+
+Only settled answers are kept, and they do not run out with time. An answer ends when the subtitle or
+the video changes, and when a check against the speech of any subtitle of the video ends, because
+`SpeechCheckFollowUp` then deletes the video's answers. `compare()` reads the checks once more after
+it saved an answer, so a check that ended while it compared is never missed. A read that failed, such
+as one of a drive that did not answer, is not kept as an answer, and its row stays owed to Read New
+Subtitles, whose waits between runs grow while nothing else changes.
+
 Each settled answer also keeps the `SubtitleLineCounts` of the row, from what the comparison has at
-hand and reading no video: the row's spoken lines, the most of a sibling in its language whose lines
-are a file beside the video or a track whose analysis is kept, and the stretches without lines
-against the reference it found, when that is a text subtitle in its language. A track not extracted
-yet is not extracted for the count, so until it is read the row is judged by its lines a minute.
+hand and reading no video: the row's spoken lines, the most of a track in its language whose analysis
+is kept, whether or not that track is in sync, and the stretches without lines against the reference
+it found, when that one is in its language. A track not extracted yet is not extracted for the count,
+so until it is read the row is judged by its lines a minute.
 
-A PGS track has no text, so `EmbeddedSubtitleAnalysisFactory` keeps when each image shows and
-hides in `EmbeddedSubtitleAnalysis::images`, from the `t<N>.timing.json` that
-`PgsTimingReader` wrote during the extraction, and `imageLines()` hands them to the comparison
-with empty texts, which makes it pair them by timing as it pairs two languages. A kept analysis
-of a PGS track from before `images` existed is analyzed again. The row names it as "the English
-image subtitle inside the video". On the lab's media clone, 55 Matroska videos with a PGS track
-and a text subtitle, the text subtitle moved by 14 known shifts and speed changes against its PGS
-track was right 600 times in 770 and never wrong. The 170 silences are 11 PGS tracks of 27 to 54
-images, the signs of an episode, against more than 600 lines, and the change 23.976 to 24 with
-one second, which the text references miss too. That is why a PGS track ranks after both text
-tiers.
-
-A kept answer compared with a subtitle file holds only while that file is unchanged:
-`reference_stamp`, runtime step R77, keeps the file's size and modification time as
-`SubtitleComparisonService::fileStamp()` reads them, and `known()` drops an answer whose file now
-reads otherwise or is gone, so the row is compared again and names the reference as it is now.
+A row with no kept answer says what is still to come, which `unanswered()` reads from the database:
+"Timing check waiting" when the video holds a track in sync, and otherwise "Not read yet", because
+its lines are to be counted for May be forced and no timing check is coming.
 
 The subtitle itself is kept by the content hash its row holds, which a scan writes, so a subtitle
 file another program rewrote in place, such as a sync, would keep the facts and the answer of its
@@ -1422,7 +1420,8 @@ it again.
 
 | Call | What it does |
 |---|---|
-| `SubtitleComparisonService::known($requests, $now)` | The kept answers of the page's rows, which the page reads while it draws. A row without one is drawn "Timing check waiting" and marked `data-unread`. |
+| `SubtitleComparisonService::known($requests)` | The kept answers of the page's rows, which the page reads while it draws. |
+| `SubtitleComparisonService::unanswered($requests)` | What a row without a kept answer says, "Timing check waiting" or "Not read yet". The row is marked `data-unread`. |
 | `SubtitleComparisonService::compare($request, $now)` | Compares one row, in the page's facts request, which compares at most `COMPARE_LIMIT` rows. A waiting row names `MercureTopics::embeddedText()` of its video in `data-facts-wait`. |
 | `SubtitleComparison::label()` and `sentence()` | The row's words. The label is short, such as "Runs 1.4 s late", "Too few lines", or "Timing unclear", and the sentence always names the reference, such as "This subtitle is about 1.4 seconds late against the English subtitle inside the video", and never says the subtitle is in sync. |
 | `SubtitleComparison::basicSync()` | The offset and speed Basic Sync opens with, for an answer whose offset is at least `NOTICEABLE_OFFSET_MS`, 300 ms, or whose speed is not No Change. |
@@ -1438,7 +1437,7 @@ holds a Basic Sync button that fills them in again. A found answer that needs no
 of its own, so `NewSubtitleAlerts` adds its sentence to the tooltip of the row's first alert that
 asks for a look, as the green check that holds it otherwise is not drawn beside an alert.
 `SubtitleComparisonRepository::prune()`, a step of Prune History and Logs, deletes the answers
-older than `KEEP_DAYS`, 30 days.
+older than `KEEP_DAYS`, 30 days, except those of subtitles New Subtitles still lists.
 
 ### The strip of Edit Subtitles
 

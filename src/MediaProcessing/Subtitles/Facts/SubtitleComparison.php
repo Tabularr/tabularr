@@ -11,7 +11,7 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMatch;
 use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMethod;
 
 /**
- * How a subtitle's timing compares with another subtitle of its video, and the words a row of
+ * How a subtitle's timing compares with a subtitle track inside its video, and the words a row of
  * New Subtitles and Edit Subtitles' strip say about it.
  *
  * The words always name the subtitle compared with, such as "the English subtitle inside the
@@ -19,8 +19,8 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMethod;
  * subtitle is in sync: a subtitle that lines up says how closely its lines start with the other
  * one's, and one that does not says how far off it is and which Basic Sync change lines it up.
  * A comparison that is not sure says so and tells the person to judge the timing on the video.
- * A video with no other subtitle to compare with shows nothing, because most videos have no
- * second subtitle, and a row says something about the timing only when a comparison ran.
+ * A video with no track to compare with shows nothing, because most videos have none, and a row
+ * says something about the timing only when a comparison ran or is still to come.
  */
 final readonly class SubtitleComparison
 {
@@ -35,10 +35,8 @@ final readonly class SubtitleComparison
      * @param string $referenceKey the subtitle compared with, as {@see SubtitleComparisonService} keys it
      * @param SubtitleTimingMatch|null $match what the comparison found, or null when it did not run
      * @param int $comparedAt when the comparison ran, as a Unix time, or 0 when it did not
-     * @param string $referenceStamp the size and modified time of the subtitle file compared with, as
-     *     {@see SubtitleComparisonService::fileStamp()} reads them, or empty for a track inside the video
      * @param SubtitleLineCounts|null $lines what the comparison counted of the subtitle's lines beside the
-     *     other subtitles of the video, or null when it has not counted them, as before it ran
+     *     tracks inside the video, or null when it has not counted them, as before it ran
      */
     public function __construct(
         public SubtitleComparisonStatus $status,
@@ -46,17 +44,16 @@ final readonly class SubtitleComparison
         public string $referenceKey = '',
         public ?SubtitleTimingMatch $match = null,
         public int $comparedAt = 0,
-        public string $referenceStamp = '',
         public ?SubtitleLineCounts $lines = null,
     ) {}
 
     /** The same answer with what the comparison counted of the subtitle's lines. */
     public function withLines(SubtitleLineCounts $lines): self
     {
-        return new self($this->status, $this->referenceName, $this->referenceKey, $this->match, $this->comparedAt, $this->referenceStamp, $lines);
+        return new self($this->status, $this->referenceName, $this->referenceKey, $this->match, $this->comparedAt, $lines);
     }
 
-    /** A subtitle Tabularr has not compared yet. */
+    /** A subtitle Tabularr has not compared yet with the track inside the video it has to compare it with. */
     public static function pending(): self
     {
         return new self(SubtitleComparisonStatus::Pending);
@@ -68,22 +65,28 @@ final readonly class SubtitleComparison
         return new self(SubtitleComparisonStatus::Waiting, $referenceName);
     }
 
-    /** A subtitle whose video has no other text subtitle to compare with. */
+    /** A subtitle with no track to compare it with, whose lines Tabularr has not counted yet. */
+    public static function uncounted(): self
+    {
+        return new self(SubtitleComparisonStatus::Uncounted);
+    }
+
+    /** A track with no other track to compare it with, whose lines are counted once it is extracted from the video. */
+    public static function counting(): self
+    {
+        return new self(SubtitleComparisonStatus::Counting);
+    }
+
+    /** A subtitle whose video has no track to compare it with. */
     public static function noReference(int $comparedAt): self
     {
         return new self(SubtitleComparisonStatus::NoReference, comparedAt: $comparedAt);
     }
 
     /** What a comparison with `$referenceName` found, sure or not. */
-    public static function of(SubtitleTimingMatch $match, string $referenceName, string $referenceKey, int $comparedAt, string $referenceStamp = ''): self
+    public static function of(SubtitleTimingMatch $match, string $referenceName, string $referenceKey, int $comparedAt): self
     {
-        return new self($match->found ? SubtitleComparisonStatus::Found : SubtitleComparisonStatus::Unsure, $referenceName, $referenceKey, $match, $comparedAt, $referenceStamp);
-    }
-
-    /** The path of the subtitle file compared with, or null when the reference is a track or there was none. */
-    public function referenceFile(): ?string
-    {
-        return str_starts_with($this->referenceKey, 'file:') ? substr($this->referenceKey, 5) : null;
+        return new self($match->found ? SubtitleComparisonStatus::Found : SubtitleComparisonStatus::Unsure, $referenceName, $referenceKey, $match, $comparedAt);
     }
 
     /**
@@ -133,12 +136,26 @@ final readonly class SubtitleComparison
     }
 
     /**
-     * Whether a row shows the comparison at all, which it does unless the video had nothing to
+     * Whether a row shows the comparison at all, which it does unless the video has nothing to
      * compare the subtitle with.
      */
     public function shows(): bool
     {
-        return $this->status !== SubtitleComparisonStatus::NoReference;
+        return $this->status !== SubtitleComparisonStatus::NoReference && !$this->status->countsLinesOnly();
+    }
+
+    /** Whether the subtitle has nothing to be compared with and its lines are still to be counted, which a row says on its own. */
+    public function countsLinesOnly(): bool
+    {
+        return $this->status->countsLinesOnly();
+    }
+
+    /** What a row says while the lines of its subtitle are still to be counted. */
+    public function countingSentence(): string
+    {
+        return $this->status === SubtitleComparisonStatus::Counting
+            ? 'Tabularr is extracting this subtitle from the video to count its lines, and this row changes when that is done.'
+            : 'Tabularr has not counted the lines of this subtitle yet.';
     }
 
     /**
@@ -151,7 +168,7 @@ final readonly class SubtitleComparison
         return match ($this->status) {
             SubtitleComparisonStatus::Pending => 'Timing check waiting',
             SubtitleComparisonStatus::Waiting => 'Timing check running',
-            SubtitleComparisonStatus::NoReference => '',
+            SubtitleComparisonStatus::NoReference, SubtitleComparisonStatus::Uncounted, SubtitleComparisonStatus::Counting => '',
             SubtitleComparisonStatus::Unsure => $this->hadTooFewLines() ? 'Too few lines' : 'Timing unclear',
             SubtitleComparisonStatus::Found => $this->foundLabel(),
         };
@@ -167,9 +184,9 @@ final readonly class SubtitleComparison
         $judge = 'Review plays it on the video, where you can judge its timing yourself.';
 
         return match ($this->status) {
-            SubtitleComparisonStatus::Pending => 'Tabularr has not compared the timing of this subtitle with another subtitle of the video yet.',
+            SubtitleComparisonStatus::Pending => 'Tabularr has not compared the timing of this subtitle with the subtitle track inside the video yet.',
             SubtitleComparisonStatus::Waiting => 'Tabularr is extracting ' . $reference . ' to compare the timing of this subtitle with it, and this row changes when that is done.',
-            SubtitleComparisonStatus::NoReference => '',
+            SubtitleComparisonStatus::NoReference, SubtitleComparisonStatus::Uncounted, SubtitleComparisonStatus::Counting => '',
             SubtitleComparisonStatus::Unsure => $this->match?->method === null
                 ? 'Tabularr did not compare the timing of this subtitle with ' . $reference . ', because one of the two has fewer than ' . SubtitleTimingComparison::MIN_AGREEING . ' spoken lines. ' . $judge
                 : 'Tabularr compared this subtitle with ' . $reference . ', but no single offset lines up enough of their lines to say how far apart they are, which happens when the two were made for different cuts of the video or split their lines differently. ' . $judge,

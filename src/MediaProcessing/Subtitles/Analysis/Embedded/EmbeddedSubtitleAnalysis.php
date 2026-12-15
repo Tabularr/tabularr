@@ -8,20 +8,12 @@ use App\Core\Utils\Cast;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageDetection;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageEvidence;
 
-/**
- * Compact parsed content retained independently of the extracted-file cache.
- *
- * `images` holds when each image of an image track, such as PGS, appears and disappears, which
- * the timing comparison of New Subtitles compares a subtitle with. It is null for a text track,
- * and for an image track analyzed before it was kept, which is analyzed again while its
- * extraction is still on disk.
- */
+/** Compact parsed content retained independently of the extracted-file cache. */
 final readonly class EmbeddedSubtitleAnalysis
 {
     /**
      * @param list<int> $ends
      * @param list<array{start:int,end:int,text:string}> $dialogue
-     * @param list<array{0:int,1:int}>|null $images each image's start and end in milliseconds
      */
     public function __construct(
         public string $trackKey,
@@ -33,19 +25,7 @@ final readonly class EmbeddedSubtitleAnalysis
         public bool $readableText,
         public bool $placeholder,
         public ?LanguageDetection $language,
-        public ?array $images = null,
     ) {}
-
-    /**
-     * The images as lines the timing comparison reads, with no text, or an empty list for a
-     * text track.
-     *
-     * @return list<array{start:int,end:int,text:string}>
-     */
-    public function imageLines(): array
-    {
-        return array_map(static fn(array $image): array => ['start' => $image[0], 'end' => $image[1], 'text' => ''], $this->images ?? []);
-    }
 
     /** @return array<string,mixed> */
     public function toArray(): array
@@ -55,8 +35,7 @@ final readonly class EmbeddedSubtitleAnalysis
             'readable_text' => $this->readableText, 'placeholder' => $this->placeholder,
             'language' => $this->language === null ? null : ['language' => $this->language->language,
                 'confidence' => $this->language->confidence, 'runner_up' => $this->language->runnerUp,
-                'runner_up_ratio' => $this->language->runnerUpRatio, 'evidence' => $this->language->evidence->value],
-            'images' => $this->images];
+                'runner_up_ratio' => $this->language->runnerUpRatio, 'evidence' => $this->language->evidence->value]];
     }
 
     /** @param array<string,mixed> $raw */
@@ -79,16 +58,6 @@ final readonly class EmbeddedSubtitleAnalysis
             }
             $dialogue[] = ['start' => $cue['start'], 'end' => $cue['end'], 'text' => $cue['text']];
         }
-        $images = null;
-        if (is_array($raw['images'] ?? null)) {
-            $images = [];
-            foreach ($raw['images'] as $image) {
-                if (!is_array($image) || !is_int($image[0] ?? null) || !is_int($image[1] ?? null)) {
-                    return null;
-                }
-                $images[] = [$image[0], $image[1]];
-            }
-        }
         $detection = null;
         $language = $raw['language'] ?? null;
         if (is_array($language)) {
@@ -110,7 +79,6 @@ final readonly class EmbeddedSubtitleAnalysis
             Cast::toBool($raw['readable_text'] ?? false),
             Cast::toBool($raw['placeholder'] ?? false),
             $detection,
-            $images,
         );
     }
 }

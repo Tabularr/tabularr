@@ -13,6 +13,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 
 /**
@@ -202,6 +203,27 @@ class NewSubtitleAlertRepository
         }
 
         return Result::successWithString(RowCast::string($row->getValue()['latest'] ?? null), 'Read when the latest new subtitle was listed.', LogLevel::Debug);
+    }
+
+    /**
+     * Deletes the kinds kept for these rows, whose alerts are not known any more because a read of
+     * the subtitle failed, so each row is owed a read again.
+     *
+     * @param list<int> $newSubtitleIds
+     * @return Result<int> How many it deleted.
+     */
+    public function forget(array $newSubtitleIds): Result
+    {
+        if ($newSubtitleIds === []) {
+            return Result::successWithInt(0, 'No alert kinds to forget.', LogLevel::Debug);
+        }
+
+        return $this->runner->execute(
+            'DELETE FROM runtime.cache_new_subtitle_alerts WHERE new_subtitle_id IN (SELECT value FROM json_each(:ids))',
+            [':ids' => [Json::encodeValue($newSubtitleIds) ?? '[]', SQLITE3_TEXT]],
+            'Forget the alert kinds of new subtitles that could not be read',
+            self::category(),
+        );
     }
 
     /**

@@ -48,7 +48,7 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * that every check ran and found nothing, the check against the audio included.
  *
  * Where two or three of the checks of the timing, the end of the last cue, the comparison with
- * another subtitle, and the check against the audio, find the same speed change, the row shows
+ * a track inside the video, and the check against the audio, find the same speed change, the row shows
  * it once, as {@see withSameSpeedShared()} draws it, and the Alerts filter still finds the row
  * under each kind of check that found it.
  */
@@ -57,7 +57,7 @@ final readonly class NewSubtitleAlerts
     /** The check of the end of the last cue against the length of the video. */
     private const string BY_LENGTH = 'length';
 
-    /** The comparison with another subtitle of the video. */
+    /** The comparison with a track inside the video. */
     private const string BY_COMPARISON = 'comparison';
 
     /** The check against the audio of the video. */
@@ -206,7 +206,7 @@ final readonly class NewSubtitleAlerts
                 $alert = $alerts[$i];
                 $checks[] = match ($foundBy[$i]) {
                     self::BY_LENGTH => 'where its last cue ends',
-                    self::BY_COMPARISON => 'a comparison with ' . ($facts->comparison->referenceName ?? 'another subtitle of the video'),
+                    self::BY_COMPARISON => 'a comparison with ' . ($facts->comparison->referenceName ?? 'the subtitle track inside the video'),
                     default => 'a check against the speech in ' . ($speech === null ? 'the audio' : SpeechCheckWords::audio($speech)),
                 };
                 if ($foundBy[$i] !== self::BY_SPEECH) {
@@ -266,7 +266,7 @@ final readonly class NewSubtitleAlerts
         };
     }
 
-    /** Whether a fact of the kind is about the timing: the timing against the video, or a comparison with another subtitle. */
+    /** Whether a fact of the kind is about the timing: the timing against the video, or a comparison with a track inside it. */
     private static function isTiming(string $kind): bool
     {
         return $kind === SubtitleRowFacts::COMPARE_KIND || SubtitleTimingKind::tryFrom($kind) !== null;
@@ -344,8 +344,8 @@ final readonly class NewSubtitleAlerts
      * The alerts with the sentence of a timing comparison that lined the subtitle up added to the
      * tooltip of the first alert that asks for a look. That sentence is no alert of its own and
      * lives in the green check's tooltip, which a row with an alert does not show, so without this
-     * a row such as one whose subtitle ends late would not say that its lines match another
-     * subtitle of the video.
+     * a row such as one whose subtitle ends late would not say that its lines match a
+     * track inside the video.
      *
      * @param list<NewSubtitleAlert> $alerts
      * @param bool $leadsWithReason whether the first alert says why the row waits again, whose sentence stays as it is
@@ -390,7 +390,7 @@ final readonly class NewSubtitleAlerts
     }
 
     /**
-     * Whether an alert found the subtitle's timing off from another subtitle of the video, which
+     * Whether an alert found the subtitle's timing off from a track inside the video, which
      * opens Basic Sync, so the row also offers to ask the subtitle manager to sync it.
      */
     public function opensBasicSync(): bool
