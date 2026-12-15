@@ -34,6 +34,7 @@ use App\Tasks\Results\TaskResultRecorder;
 use App\Tasks\Results\TaskResultRepository;
 use App\Tasks\User\Manage\FollowingSidecars;
 use App\Tasks\User\Rename\ChosenEpisodes;
+use App\Tasks\User\Rename\JoinAfterRename;
 use App\Tasks\User\Rename\EpisodeRenameRun;
 use App\Tasks\User\Rename\EpisodeRenameRunFactory;
 use App\Tasks\User\Rename\RenameMoveList;
@@ -478,6 +479,54 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
             JOIN media_entry_items mei ON mei.media_item_id = mi.id JOIN media_entries me ON me.id = mei.media_entry_id WHERE mi.id IN (103, 104) ORDER BY mi.id')));
     }
 
+    /**
+     * Join into One File: once the run has named the files of a group as parts, it queues Join Video
+     * Parts on part 1, so the join starts after the parts have their names, and a dry run or a run
+     * the person did not ask to join queues none.
+     */
+    public function testARunAskedToJoinQueuesTheJoinOnPartOneOnceThePartsAreNamed(): void
+    {
+        $this->episode('Season 01/Show - S01E03 - Pilot.mkv', 1, [3], ['c']);
+        $this->episode('Season 01/Show - S01E05 - Pilot Continued.mkv', 1, [5], ['c']);
+        $this->order = [[1, 3, 'c']];
+
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false, RenameToEpisodeOrder::CHOSEN_PARTS => (new ChosenEpisodes(parts: [[101, 102]], join: true))->toText()], dryRun: true);
+        self::assertSame([], $this->joined, 'a dry run joins nothing');
+
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false, RenameToEpisodeOrder::CHOSEN_PARTS => (new ChosenEpisodes(parts: [[101, 102]], join: true))->toText()]);
+        self::assertSame(['Show - S01E03 - Pilot - part1.mkv', 'Show - S01E03 - Pilot - part2.mkv'], array_map(basename(...), glob($this->show . '/Season 01/*') ?: []));
+        self::assertSame([[101]], $this->joined, 'the join is queued on part 1, after the rename named it');
+    }
+
+    /** A run that keeps the parts but was not asked to join them queues no join. */
+    public function testARunThatKeepsThePartsQueuesNoJoin(): void
+    {
+        $this->episode('Season 01/Show - S01E03 - Pilot.mkv', 1, [3], ['c']);
+        $this->episode('Season 01/Show - S01E05 - Pilot Continued.mkv', 1, [5], ['c']);
+        $this->order = [[1, 3, 'c']];
+
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false, RenameToEpisodeOrder::CHOSEN_PARTS => (new ChosenEpisodes(parts: [[101, 102]]))->toText()]);
+
+        self::assertSame([], $this->joined);
+    }
+
+    /** @var list<list<int>> The files each queued join was asked for. */
+    private array $joined = [];
+
+    private function joins(): JoinAfterRename
+    {
+        $joins = self::createStub(JoinAfterRename::class);
+        $joins->method('queue')->willReturnCallback(function (array $ids): Result {
+            if ($ids !== []) {
+                $this->joined[] = Cast::toUniquePositiveIntList($ids);
+            }
+
+            return Result::success();
+        });
+
+        return $joins;
+    }
+
     /** The same two files without the person's choice stop the series, which keeps every name. */
     public function testFilesOfOneNumberNobodyChoseAsPartsKeepTheirNames(): void
     {
@@ -860,7 +909,7 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
             $watchHistory = self::createStub(WatchPutBackService::class);
             $watchHistory->method('free')->willReturn(Result::success());
         }
-        $task = new class ($config, $this->logger, $handler, $taskOptions, $this->planner(), $this->renameRepository(), $this->runs($watchHistory, $broadcaster), $transfer, $sidecars, new FollowingSidecars($sidecars, $transfer, $handler, FixedLongNameConfig::policy('refuse')), $this->plexmatchNumbers(), MediaManagerPorts::pathContexts(), new MediaManagerTitleListings(['sonarr' => $this->sonarrListing()]), $this->searchMatchHolds ?? \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none()) extends RenameToEpisodeOrder {
+        $task = new class ($config, $this->logger, $handler, $taskOptions, $this->planner(), $this->renameRepository(), $this->runs($watchHistory, $broadcaster), $transfer, $sidecars, new FollowingSidecars($sidecars, $transfer, $handler, FixedLongNameConfig::policy('refuse')), $this->plexmatchNumbers(), MediaManagerPorts::pathContexts(), new MediaManagerTitleListings(['sonarr' => $this->sonarrListing()]), $this->searchMatchHolds ?? \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(), $this->joins()) extends RenameToEpisodeOrder {
             public ?\Closure $afterPlan = null;
 
             #[\Override]

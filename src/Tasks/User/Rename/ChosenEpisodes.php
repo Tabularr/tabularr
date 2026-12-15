@@ -25,11 +25,13 @@ final readonly class ChosenEpisodes
      * @param array<int, list<int>> $moves The Sonarr episode ids by the file's library id.
      * @param list<list<int>> $parts Library ids of each group of parts, part 1 first.
      * @param array<int, array{0: int, 1: int}> $numbers The season and episode number of the episode each moved file goes to, by its library id, which Tabularr gives the file once Sonarr moved it.
+     * @param bool $join Whether the rename queues Join Video Parts on part 1 of each group once it has named the parts, which Join into One File asks for.
      */
     public function __construct(
         public array $moves = [],
         public array $parts = [],
         public array $numbers = [],
+        public bool $join = false,
     ) {}
 
     public static function fromText(string $text): self
@@ -57,12 +59,12 @@ final readonly class ChosenEpisodes
             }
         }
 
-        return new self($moves, $parts, $numbers);
+        return new self($moves, $parts, $numbers, ($decoded['join'] ?? false) === true);
     }
 
     public function toText(): string
     {
-        return $this->moves === [] && $this->parts === [] ? '' : (Json::encodeValue(['moves' => (object) $this->moves, 'parts' => $this->parts, 'numbers' => (object) $this->numbers]) ?? '');
+        return $this->moves === [] && $this->parts === [] ? '' : (Json::encodeValue(['moves' => (object) $this->moves, 'parts' => $this->parts, 'numbers' => (object) $this->numbers, 'join' => $this->join]) ?? '');
     }
 
     /** Whether the run moves no file and names no parts, as an ordinary run. */

@@ -17,6 +17,7 @@ use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\User\Manage\JoinVideoParts;
 use App\Tasks\User\Rename\ChosenEpisodes;
+use App\Tasks\User\Rename\JoinAfterRename;
 use App\Tasks\User\Rename\RenameFilesInMediaManager;
 use App\Tasks\User\Rename\RenameToEpisodeOrder;
 use App\Web\Presenters\ReorderFilesDialog;
@@ -189,14 +190,29 @@ final class ReorderFilesTest extends TestCase
         self::assertSame(['e3'], array_map(strval(...), array_keys($service->dialog(30, [702 => 'e3'])->getValue()->sharing())));
     }
 
-    public function testJoinIntoOneFileQueuesJoinVideoPartsAfterTheRenameOnPartOne(): void
+    /**
+     * With no media manager, the rename works on the series' folder and the join on one file, which
+     * the queue does not keep apart, so a join queued beside the rename started at once and found no
+     * parts (guest 1312, 2026-12-15). The rename queues the join itself once it named the parts.
+     */
+    public function testJoinIntoOneFileHasTheRenameQueueTheJoinOnceThePartsAreNamed(): void
     {
         $started = $this->tabularrService()->start(30, [702 => 'e3'], ReorderFilesDialog::JOIN);
 
         self::assertTrue($started->isSuccess(), $started->getMessage());
-        self::assertSame([RenameToEpisodeOrder::class, JoinVideoParts::class], $this->launchedTasks(), 'the join is queued after the rename, which it waits for');
-        self::assertSame([701], $this->launched[1]['media_file_ids'] ?? null);
-        self::assertStringContainsString('Join Video Parts is queued after it', $started->getValue()->sentence);
+        self::assertSame([RenameToEpisodeOrder::class], $this->launchedTasks(), 'no join starts beside the rename');
+        $options = $this->launched[0]['options'] ?? [];
+        self::assertIsArray($options);
+        $text = $options[RenameToEpisodeOrder::CHOSEN_PARTS] ?? '';
+        self::assertIsString($text);
+        $chosen = ChosenEpisodes::fromText($text);
+        self::assertSame([[701, 702]], $chosen->parts);
+        self::assertTrue($chosen->join, 'the rename queues the join on part 1 once it named the parts');
+        self::assertStringContainsString('Once it has named them, it queues Join Video Parts, which joins the parts into one file', $started->getValue()->sentence);
+
+        $this->launched = [];
+        self::assertTrue($this->tabularrService()->start(30, [702 => 'e3'], ReorderFilesDialog::PARTS)->isSuccess());
+        self::assertFalse($this->chosenParts()->join, 'Keep as Parts joins nothing');
     }
 
     public function testAJoinWhoseMediaToolsAreMissingSaysWhatHappensAndWarns(): void
@@ -214,6 +230,7 @@ final class ReorderFilesTest extends TestCase
             . ' Then run Join Video Parts on the first part.',
             $started->getValue()->sentence,
         );
+        self::assertFalse($this->chosenParts()->join, 'a join that cannot run is not asked of the rename');
     }
 
     /**
@@ -374,8 +391,27 @@ final class ReorderFilesTest extends TestCase
             $started = $this->tabularrService()->start(30, [702 => 'e3'], ReorderFilesDialog::JOIN);
 
             self::assertTrue($started->isSuccess(), $started->getMessage());
-            self::assertStringEndsWith(' Join Video Parts is queued after it and joins the parts into one file, which then waits on the Staged Files page until you accept it.', $started->getValue()->sentence);
+            self::assertStringEndsWith(' it queues Join Video Parts, which joins the parts into one file, which then waits on the Staged Files page until you accept it.', $started->getValue()->sentence);
         }
+    }
+
+    /** The parts the first launch hands Rename Files to Episode Order. */
+    private function chosenParts(): ChosenEpisodes
+    {
+        $options = $this->launched[0]['options'] ?? null;
+        self::assertIsArray($options);
+        $text = $options[RenameToEpisodeOrder::CHOSEN_PARTS] ?? '';
+        self::assertIsString($text);
+
+        return ChosenEpisodes::fromText($text);
+    }
+
+    private function joins(): JoinAfterRename
+    {
+        $joins = self::createStub(JoinAfterRename::class);
+        $joins->method('refusal')->willReturnCallback(fn(): ?string => $this->refused === '' ? null : $this->refused);
+
+        return $joins;
     }
 
     private function stagedNote(): StagedOutputNote
@@ -455,6 +491,7 @@ final class ReorderFilesTest extends TestCase
             new TaskRegistry(),
             new ResultHandler(new SpyLogger()),
             $this->stagedNote(),
+            $this->joins(),
         );
     }
 
@@ -496,6 +533,7 @@ final class ReorderFilesTest extends TestCase
             new TaskRegistry(),
             new ResultHandler(new SpyLogger()),
             $this->stagedNote(),
+            $this->joins(),
         );
     }
 }

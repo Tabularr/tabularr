@@ -24,6 +24,7 @@ use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\User\Manage\JoinVideoParts;
 use App\Tasks\User\Rename\ChosenEpisodes;
+use App\Tasks\User\Rename\JoinAfterRename;
 use App\Tasks\User\Rename\RenameFilesInMediaManager;
 use App\Tasks\User\Rename\RenameToEpisodeOrder;
 use App\Web\Presenters\EpisodeOrderUser;
@@ -67,6 +68,7 @@ readonly class ReorderFiles
         private TaskRegistry $taskRegistry,
         private ResultHandler $resultHandler,
         private StagedOutputNote $staged,
+        private JoinAfterRename $joins,
     ) {}
 
     /**
@@ -270,11 +272,15 @@ readonly class ReorderFiles
                 $answers[$file->entryId] ??= [$file->chosen];
             }
         }
+        // The rename queues the join itself once it has named the parts, so the join finds them, and
+        // a join whose tools are missing is said now, while the rename still names the parts.
+        $refusal = $two === ReorderFilesDialog::JOIN && $sharing !== [] ? $this->joins->refusal() : null;
+        $join = $two === ReorderFilesDialog::JOIN && $sharing !== [] && $refusal === null;
         $launched = $this->orders->answerTogether($titleId, $choices->getValue()['service'], $answers, fn(): Result => $this->taskHandler->launch([
             'task_key'       => $this->taskRegistry->keyFor(RenameToEpisodeOrder::class),
             'target_paths'   => [$titlePath],
             'trigger_source' => 'manual',
-            'options'        => [RenameToEpisodeOrder::CHOSEN_PARTS => (new ChosenEpisodes(parts: $parts->getValue()))->toText()],
+            'options'        => [RenameToEpisodeOrder::CHOSEN_PARTS => (new ChosenEpisodes(parts: $parts->getValue(), join: $join))->toText()],
         ])->log($this->resultHandler, __METHOD__));
         if ($launched->isFailure()) {
             return $launched;
@@ -282,8 +288,23 @@ readonly class ReorderFiles
         $renamed = array_unique([...array_map(static fn(ReorderFilesFile $file): int => $file->id, $dialog->moving()), ...array_merge([], ...$parts->getValue())]);
         $sentence = 'Rename Files to Episode Order is queued for this series, and it renames ' . CountFormatter::withNoun(count($renamed), 'file', 'files') . ' to the episodes you chose'
             . ($sharing === [] ? '.' : ', with the files chosen for one episode named as its parts.');
+        if ($refusal !== null) {
+            return Result::successWithObject(new ReorderFilesQueued($sentence . ' ' . self::notJoined($refusal), warns: true), 'Queued without the join.', LogLevel::Debug);
+        }
 
-        return $two === ReorderFilesDialog::JOIN ? $this->thenJoin($parts->getValue(), $sentence) : Result::successWithObject(new ReorderFilesQueued($sentence), 'Queued.', LogLevel::Debug);
+        return Result::successWithObject(new ReorderFilesQueued($sentence . ($join ? ' Once it has named them, it queues Join Video Parts, which joins the parts into one file' . $this->whereJoined() : '')), 'Queued.', LogLevel::Debug);
+    }
+
+    /** What a join that was not queued leaves, why, and what to do, after the rename's sentence. */
+    private static function notJoined(string $why): string
+    {
+        return 'Join Video Parts was not queued, so the parts stay two files, and Plex shows them as one episode. ' . $why . ' Then run Join Video Parts on the first part.';
+    }
+
+    /** Where the joined file waits, the end of the sentence about the join. */
+    private function whereJoined(): string
+    {
+        return $this->staged->holdsOutputOf($this->taskRegistry->keyFor(JoinVideoParts::class)) ? ', which then waits on the Staged Files page until you accept it.' : '.';
     }
 
     /**
@@ -309,8 +330,9 @@ readonly class ReorderFiles
     }
 
     /**
-     * Queues Join Video Parts on part 1 of each group, which waits for the rename, because two tasks
-     * that change one file never run at once. Where the run keeps the joined file in Staged Files for
+     * Queues Join Video Parts on part 1 of each group for a series Sonarr manages, which waits for the
+     * rename, because the rename works on the same files and two tasks that change one file never
+     * run at once. Where the run keeps the joined file in Staged Files for
      * the person to accept, as Join Video Parts does by its own default, the sentence says so. Where it cannot be queued, as when the media tools it
      * needs are missing, the rename still names the files as parts, and the sentence says so, why,
      * and what to do.
@@ -327,12 +349,8 @@ readonly class ReorderFiles
         ])->log($this->resultHandler, __METHOD__);
 
         return $launched->isFailure()
-            ? Result::successWithObject(new ReorderFilesQueued(
-                $sentence . ' Join Video Parts was not queued, so the parts stay two files, and Plex shows them as one episode. ' . ReaderMessage::of($launched) . ' Then run Join Video Parts on the first part.',
-                warns: true,
-            ), 'Queued without the join.', LogLevel::Debug)
-            : Result::successWithObject(new ReorderFilesQueued($sentence . ' Join Video Parts is queued after it and joins the parts into one file'
-                . ($this->staged->holdsOutputOf($this->taskRegistry->keyFor(JoinVideoParts::class)) ? ', which then waits on the Staged Files page until you accept it.' : '.')), 'Queued.', LogLevel::Debug);
+            ? Result::successWithObject(new ReorderFilesQueued($sentence . ' ' . self::notJoined(ReaderMessage::of($launched)), warns: true), 'Queued without the join.', LogLevel::Debug)
+            : Result::successWithObject(new ReorderFilesQueued($sentence . ' Join Video Parts is queued after it and joins the parts into one file' . $this->whereJoined()), 'Queued.', LogLevel::Debug);
     }
 
     /**

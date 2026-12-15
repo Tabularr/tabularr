@@ -296,6 +296,7 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
         private readonly MediaManagerPathContexts $managers,
         private readonly MediaManagerTitleListings $listings,
         private readonly SearchMatchHolds $searchMatchHolds,
+        private readonly JoinAfterRename $joins,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -489,12 +490,41 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
     #[\Override]
     protected function afterBatch(BatchContext $batch): void
     {
-        if ($this->plan === null) {
+        $plan = $this->plan;
+        if ($plan === null) {
             return;
         }
-        $this->recordSeries($this->plan);
+        $this->recordSeries($plan);
         if (!$this->runOptions->isDryRun()) {
             $this->fileTransfer->removeCreatedFolders(array_map(strval(...), array_keys($this->left)));
+            $this->queueJoins($plan);
+        }
+    }
+
+    /**
+     * Queues Join Video Parts on part 1 of each group of parts a person chose to join in Reorder
+     * Files, once this run has named the group's files as parts, so the join finds them. A group the
+     * run left unnamed, as when the series stopped, queues no join, and the task log says so.
+     */
+    private function queueJoins(SeriesRenamePlan $plan): void
+    {
+        $chosen = ChosenEpisodes::fromText(Cast::toString($this->taskRunOptions->get(self::CHOSEN_PARTS, '')));
+        if (!$chosen->join || $chosen->parts === []) {
+            return;
+        }
+        $named = [];
+        foreach ($chosen->parts as $group) {
+            $first = array_find($plan->files, static fn(EpisodeRenameFile $file): bool => $file->mediaFileId === $group[0]);
+            $isPart = $first !== null && $first->part === 1 && ($first->state === EpisodeRenameState::Same || isset($this->done[$first->path]));
+            if ($isPart) {
+                $named[] = $group[0];
+            } else {
+                $this->logger->warning('Join Video Parts was not queued for a group of parts, because they were not named as parts.', LogCategory::forClass(self::class));
+            }
+        }
+        $queued = $this->joins->queue($named)->log($this->resultHandler, __METHOD__);
+        if ($named !== [] && $queued->isSuccess()) {
+            $this->logger->info('Join Video Parts is queued to join the parts.', LogCategory::forClass(self::class));
         }
     }
 
