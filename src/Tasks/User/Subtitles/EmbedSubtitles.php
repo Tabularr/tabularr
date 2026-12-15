@@ -34,6 +34,7 @@ use App\MediaInfo\Display\ServiceKind;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoText;
 use App\MediaInfo\Services\MediaInfoService;
+use App\MediaProcessing\Conversion\TracksLeftOut;
 use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
 use App\MediaProcessing\Pipeline\Models\FileReplacement;
@@ -491,6 +492,15 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
             return Result::commandFailure("Embed produced no output file\n" . $problem)->withCategory(LogCategory::forClass(self::class));
         }
 
+        if ($convertToMkv) {
+            $complete = $this->refuseLostTracks($taskRunFile, $tempFile, count($sidecars), $keepExisting);
+            if ($complete->isFailure()) {
+                @unlink(WindowsLongPath::forPhp($tempFile));
+
+                return $complete;
+            }
+        }
+
         $installResult = $this->fileInstaller->installNewVersion($taskRunFile, $tempFile, $convertToMkv ? 'mkv' : null)
             ->log($this->resultHandler, __METHOD__);
         if ($installResult->isFailure()) {
@@ -524,6 +534,33 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         $this->logger->info('Embedded ' . CountFormatter::withNoun(count($sidecars), 'subtitle file', 'subtitle files') . ' into ' . LogText::name(basename($installedPath)), LogCategory::forClass(self::class));
 
         return Result::successWithObject($outcomeBuilder->build());
+    }
+
+    /**
+     * Refuses an MKV that holds fewer tracks than the video had, such as one made from a MOV whose
+     * QuickTime subtitles mkvmerge cannot read. This task holds no output for a person to review,
+     * so a conversion that would lose a track changes nothing, where Convert to MKV stages it.
+     *
+     * @return Result<mixed>
+     */
+    private function refuseLostTracks(TaskRunFile $taskRunFile, string $tempFile, int $embedded, bool $keepsExisting): Result
+    {
+        $source = $this->mediaInfo->getMediaInfoWithInMemoryFallback($taskRunFile)->log($this->resultHandler, __METHOD__);
+        $output = $this->mediaInfo->getMediaInfoForPathInMemory($tempFile)->log($this->resultHandler, __METHOD__);
+        if ($source->isFailure() || $output->isFailure()) {
+            return Result::dependencyFailure('Could not check the tracks of the MKV, so nothing was changed')
+                ->withCause($source->isFailure() ? $source : $output)->withCategory(LogCategory::forClass(self::class));
+        }
+        // The tracks this run adds stand in the MKV beside those the video had, or replace them.
+        $leftOut = TracksLeftOut::between(
+            $source->getValue(),
+            $output->getValue(),
+            removedSubtitles: ($keepsExisting ? 0 : count($source->getValue()->textTracks)) - $embedded,
+        );
+
+        return $leftOut === ''
+            ? Result::success()
+            : Result::commandFailure("The MKV would hold fewer tracks than the video, so nothing was changed\n" . $leftOut)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

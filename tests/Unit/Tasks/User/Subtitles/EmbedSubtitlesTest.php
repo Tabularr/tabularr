@@ -70,6 +70,8 @@ final class EmbedSubtitlesTest extends TestCase
     private Config&Stub $config;
     private TaskRunOptions $taskRunOptions;
     private MediaInfoService&Stub $mediaInfo;
+    /** What MediaInfo reads in the MKV a conversion wrote, which holds every file a test embeds. */
+    private MediaInfoRecord $converted;
 
     protected function setUp(): void
     {
@@ -81,6 +83,8 @@ final class EmbedSubtitlesTest extends TestCase
         // default, which is what a run that passed no options gives the task.
         $this->taskRunOptions = new TaskRunOptions();
         $this->mediaInfo = self::createStub(MediaInfoService::class);
+        $this->converted = new MediaInfoRecord(textTracks: array_fill(0, 4, new MediaInfoText(streamOrder: 2, format: 'UTF-8')));
+        $this->mediaInfo->method('getMediaInfoForPathInMemory')->willReturnCallback(fn(): Result => Result::successWithObject($this->converted));
         $this->mediaInfo->method('getMediaInfoWithInMemoryFallback')->willReturnCallback(
             fn(): Result => Result::successWithObject(new MediaInfoRecord(textTracks: $this->videoTextTracks)),
         );
@@ -799,6 +803,33 @@ final class EmbedSubtitlesTest extends TestCase
         $run = $this->embedRun(['convert_to_mkv' => true], ['Movie.en.srt'], 'avi', planned: ['Movie.en.srt' => 'en']);
 
         self::assertSame('mkvmerge', $run['muxer']);
+        self::assertSame('mkv', $run['installedExtension']);
+    }
+
+    /** mkvmerge cannot read a MOV's QuickTime subtitles, and this task stages nothing for review. */
+    public function testAConversionThatWouldLoseATrackChangesNothing(): void
+    {
+        $this->videoTextTracks = [new MediaInfoText(streamOrder: 1, format: 'Timed Text')];
+
+        $this->converted = new MediaInfoRecord(textTracks: [new MediaInfoText(streamOrder: 2, format: 'UTF-8')]);
+
+        $run = $this->embedRun(['convert_to_mkv' => true], ['Movie.en.srt'], 'mov', planned: ['Movie.en.srt' => 'en']);
+
+        self::assertTrue($run['result']->isFailure());
+        self::assertSame("The MKV would hold fewer tracks than the video, so nothing was changed\nmkvmerge left out 1 subtitle track.", $run['result']->getMessage());
+        self::assertNull($run['installedExtension']);
+        self::assertFileExists($this->tmp . DIRECTORY_SEPARATOR . 'Movie.en.srt');
+    }
+
+    /** The tracks the person chose to replace are not lost. */
+    public function testAConversionThatReplacesTheSubtitleTracksIsInstalled(): void
+    {
+        $this->videoTextTracks = [new MediaInfoText(streamOrder: 1, format: 'Timed Text')];
+
+        $this->converted = new MediaInfoRecord(textTracks: [new MediaInfoText(streamOrder: 2, format: 'UTF-8')]);
+
+        $run = $this->embedRun(['convert_to_mkv' => true, 'keep_existing_subtitles' => false], ['Movie.en.srt'], 'mov', planned: ['Movie.en.srt' => 'en']);
+
         self::assertSame('mkv', $run['installedExtension']);
     }
 
