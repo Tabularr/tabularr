@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\System;
 
 use App\Config\AppSettingsRepository;
+use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
@@ -19,6 +20,7 @@ use App\Tasks\System\FetchOtherOrdersSystemTask;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Tasks\HoldsRunsForTheStartupWait;
 
 /**
  * m496a: while an update owes the library its run of Fetch Other Orders, the duty starts the task
@@ -27,6 +29,7 @@ use Tests\Support\Clock\SettableMonotonicClock;
  */
 final class FetchOtherOrdersCatchUpDutyTest extends TestCase
 {
+    use HoldsRunsForTheStartupWait;
     use AssertsResults;
 
     /** @var list<array<mixed>> */
@@ -112,6 +115,27 @@ final class FetchOtherOrdersCatchUpDutyTest extends TestCase
         self::assertCount(1, $this->launched, 'The wait is over and a series is due.');
     }
 
+
+    /**
+     * In the first five minutes after the background runner first started, the run waits on its row
+     * until the startup wait ends. A recycled runner keeps the first start, so a run its successor
+     * starts waits only for the rest of the wait, and once the wait has ended a run starts at once.
+     */
+    public function testARunStartedDuringTheStartupWaitWaitsForItsEnd(): void
+    {
+        $this->sinceRunnerStart = 60;
+        self::assertTrue($this->duty(new SettableMonotonicClock())->tick()->isSuccess());
+        self::assertSame([SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 60], $this->startDelays);
+
+        $this->sinceRunnerStart = 200;
+        self::assertTrue($this->duty(new SettableMonotonicClock())->tick()->isSuccess(), 'The runner recycled, and its successor looks at once.');
+        self::assertSame([SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 60, SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 200], $this->startDelays, 'The successor does not begin the wait again.');
+
+        $this->sinceRunnerStart = SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS;
+        self::assertTrue($this->duty(new SettableMonotonicClock())->tick()->isSuccess());
+        self::assertSame([SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 60, SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 200, null], $this->startDelays, 'The wait has ended, so the run starts at once.');
+        self::assertCount(3, $this->launched);
+    }
     private function duty(SettableMonotonicClock $clock): FetchOtherOrdersCatchUpDuty
     {
         $settings = self::createStub(AppSettingsRepository::class);
@@ -121,7 +145,7 @@ final class FetchOtherOrdersCatchUpDutyTest extends TestCase
         $fetch->method('availableFor')->willReturnCallback(fn(): bool => $this->available);
         $fetch->method('countMissing')->willReturnCallback(fn(): int => $this->due);
         $handler = self::createStub(TaskHandler::class);
-        $handler->method('launch')->willReturnCallback(function (array $input): Result {
+        $this->recordLaunchesOf($handler, function (array $input): Result {
             $this->launched[] = $input;
 
             return Result::successWithInt(7);
@@ -130,6 +154,6 @@ final class FetchOtherOrdersCatchUpDutyTest extends TestCase
         $jobs->method('countActiveByTaskKey')->willReturnCallback(fn(): Result => Result::successWithInt($this->active));
         $jobs->method('countFinishedWithinSeconds')->willReturnCallback(fn(string $key, int $seconds): Result => Result::successWithInt($seconds === FetchOtherOrdersCatchUpDuty::REST_SECONDS ? $this->recent : 0));
 
-        return new FetchOtherOrdersCatchUpDuty(new FetchOtherOrdersOwed($settings), $fetch, $handler, new TaskRegistry(), $jobs, $clock, new ResultHandler(self::createStub(LoggerInterface::class)));
+        return new FetchOtherOrdersCatchUpDuty(new FetchOtherOrdersOwed($settings), $fetch, $this->afterStartupLauncher($handler), new TaskRegistry(), $jobs, $clock, new ResultHandler(self::createStub(LoggerInterface::class)));
     }
 }

@@ -383,8 +383,8 @@ the existing job with `deduplicated => true`, and both run only when the new lau
 have had to wait anyway, because a launch that can start now has nothing to collapse into. A
 delayed launch collapses only into a job that is itself delayed and may still wait long enough,
 and pushes that job's start out to cover both. A person's or a schedule's launch with no wait
-collapses into no job whose `not_before` is still ahead, such as the run an update queues for
-after `SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS`, because joining it would hold their run
+collapses into no job whose `not_before` is still ahead, such as a run that waits for the end of
+[the startup wait](#the-startup-wait), because joining it would hold their run
 until that time, so it queues a job of its own. `TaskHandler::launchNow()` goes further for a
 launch that a person's save, restore, or settings import makes, such as the File Added dating and
 the merge of the titles a connection turned on or off left waiting: it brings each such waiting
@@ -1406,6 +1406,62 @@ A System Schedules row is not a person's schedule, so it runs whatever its task 
 `ScheduledSystemTaskValidationTest` proves that every system task answering `Yes` passes the
 worker's `validate()` with only its defaults, once with no target and once with one library.
 The Run Task dialog, triggers, and presets read other rules, which this section leaves alone.
+
+## The startup wait
+
+Nothing Tabularr starts by itself runs in the first minutes after it starts, so the person who
+opens its pages meets a calm app, the way Windows starts its secondary programs a while after
+sign-in. The wait is `SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS`, five minutes.
+
+It counts from the background runner's first start in the launch of the server, which
+`RunnerStartupWait` keeps in `runtime/runner-first-start.json`, keyed to
+`ServerProcess::launchKey()`. `BackgroundRunner::run()` records it once it holds the lease and
+before its first pass. A runner that recycles, or one the server starts again after one ended,
+names the same launch and finds the start on file, so the wait does not begin again, and a
+restart of the server is a new launch, which waits again. A process of the launch whose runner
+has not started, as `bin/migrate.php` before it starts the runner, reads the whole wait from now.
+The wait is measured on the system's monotonic clock, `hrtime()`, which every process of the
+machine reads alike and which a change of the time of day does not move, so a clock set back
+never holds a run past the wait and a clock set forward, as when a machine without a
+battery-backed clock learns the time after it booted, never ends it early. A start on file that
+lies ahead of that clock was written before the machine last started, so it is not this launch's.
+
+A background runner duty that starts a task when a start or an update left it work launches
+through `AfterStartupLauncher`, which is how a duty joins the wait. While the wait lasts, the
+launch goes through `TaskHandler::launchDelayed()` with what is left of it, so the run waits on
+its `jobs` row, a restart keeps that start, and the Tasks page shows "Starts at" on its card
+until it runs. Once the wait has ended, the launch starts at once. The duty's own rules are
+unchanged, so it queues nothing while its run waits, as it queues nothing while its run works.
+
+| Duty | Task it starts | Waits |
+|---|---|---|
+| `ConnectionUseOwedDuty` | Rebuild File Added Dates, over the files a media server turned on or off left, and Rebuild Title Metadata, over the titles a connection turned on or off left | Yes, they read the whole library |
+| `RebuildEpisodeMatchesDuty` | Rebuild Episode Matches | Yes, it reads the whole library |
+| `FetchOtherOrdersCatchUpDuty` | Fetch Other Orders | Yes, it reads the whole library |
+| `ReadNewSubtitlesDuty` | Read New Subtitles | Yes, it reads the whole New Subtitles page |
+| `ReadSpeechProfilesDuty` | Read Audio for Subtitle Checks | Yes, except while a check a person asked for waits |
+| `WatchPutBackDuty` | Restore Watch History After Renames | No, it finishes a person's rename that a stop left, on the files it renamed |
+| `OwedTrashRecordDuty` | Record Trash Moves | No, it reads only the database and records the moves of a stopped run |
+| `ConnectionDataClearDuty` | Clear Connection Data | No, it finishes a person's removal of a connection, whose data the pages show until it ends |
+| `FinishMediaServerReadsDuty` | Finish Media Server Reads | Yes for a run of files alone, because the files a scan left waiting can be most of a library after its first scan and a restart finds every read that fell due while Tabularr was down; no for a series read, which falls due at the time a person's Set Episode Order set |
+| `SchedulingDuty` | A schedule's task | No, a schedule's time is a person's choice: a schedule missed while Tabularr was down waits `SCHEDULE_MISSED_CATCHUP_DELAY_SECONDS`, an hour, but one due after the runner started, or in the `SCHEDULE_MISSED_GRACE_SECONDS` before it, fifteen minutes, runs at once, so a restart just after a schedule's time starts its task in the first minutes |
+| `ScanFeedFollowUpDuty` | Get Recent Changes from Managers and Servers | No, it follows a scan within minutes and reads only the feeds |
+| `RefusedShareScanDuty` | A library scan of the folders a share kept from a scan | No, it follows a share that answers again |
+| `WatchDuty` | A watch scan of a changed folder | No, it follows a change on disk |
+| `ScriptTaskWatchDuty` | The check of a changed script | No, it switches off a script whose file changed |
+
+The other duties start no task. Compress Update Backups, which `bin/migrate.php` queues after an
+update, launches through `AfterStartupLauncher` too, so it waits for the end of the same wait, or
+the whole wait when the runner has not started yet. Clean Up After Media Manager Upgrades, which a
+webhook queues at any hour, does not wait.
+
+A person is never held by the wait. A person's Run Task queues a run of its own beside a run that
+waits, as "A launch is never dropped" says, and a job a person queued before a restart starts as
+the queue allows. A save, a restore, or a settings import that leaves titles owed a merge launches
+through `TaskHandler::launchNow()`, which brings the waiting merge forward and starts it, and
+`ReadSpeechProfilesDuty` starts its run at once, or brings a waiting one forward through
+`AfterStartupLauncher::bringForward()`, while a check a person asked for, as from Sync to Audio,
+waits.
 
 ## Starting a task from a trigger
 

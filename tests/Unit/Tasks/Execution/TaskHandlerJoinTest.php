@@ -279,6 +279,22 @@ final class TaskHandlerJoinTest extends TestCase
         self::assertGreaterThan(0, $this->drains, 'Nothing started the run that was brought forward.');
     }
 
+    /**
+     * A save that changes which source wins, as the metadata precedence or the original-title setting
+     * does, queues a merge of every title. That merge never joins the merge of owed titles that waits
+     * for the startup wait, because their options differ, so the person's merge starts at once.
+     */
+    public function testAWholeMergeASaveQueuesIsNotHeldByTheMergeThatWaitsForTheStartupWait(): void
+    {
+        $waiting = $this->launchForAfterStartup(RebuildTitleMetadataSystemTask::class, [RebuildTitleMetadataSystemTask::OWED_ONLY => true]);
+        $launcher = new RebuildTitleMetadataTaskLauncher($this->handler, new TaskRegistry(), self::createStub(MediaTitleOwedMergeRepository::class), self::createStub(ShownEpisodeRepository::class));
+
+        $saved = self::jobIdOf($launcher->launch());
+
+        self::assertNotSame($waiting, $saved, 'The save\'s merge joined the merge that waits.');
+        self::assertSame('', Cast::toString($this->db->querySingle('SELECT not_before FROM jobs WHERE id = ' . $saved)), 'The save\'s merge waits.');
+    }
+
     /** A caller that wrote the file again vouches for what it wrote, so the job it joins does too. */
     public function testAJoinedJobVouchesForTheFileAsTheNewestCallLeftIt(): void
     {

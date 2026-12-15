@@ -10,7 +10,7 @@ use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\MetadataProvider\EpisodeMap\EpisodeMapBuilder;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
-use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\AfterStartupLauncher;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\ActiveLibraryScans;
 use App\Tasks\Jobs\TaskJobRepository;
@@ -28,7 +28,8 @@ use Override;
  * series waits, it looks only every {@see SETTLED_SECONDS}, because only an update, an older backup
  * copy restored, or a provider connection turned on again brings back maps an earlier matcher built.
  * An update restarts the background runner, which looks at once, and the other two are found within
- * that wait.
+ * that wait. A run it starts in the first minutes after Tabularr started waits until the startup
+ * wait ends, through {@see AfterStartupLauncher}.
  */
 final class RebuildEpisodeMatchesDuty implements BackgroundDuty
 {
@@ -48,7 +49,7 @@ final class RebuildEpisodeMatchesDuty implements BackgroundDuty
         private readonly EpisodeMapRepository $maps,
         private readonly EpisodeMapBuilder $builder,
         private readonly ActiveLibraryScans $scans,
-        private readonly TaskHandler $taskHandler,
+        private readonly AfterStartupLauncher $launcher,
         private readonly TaskRegistry $taskRegistry,
         private readonly TaskJobRepository $jobs,
         private readonly MonotonicClock $clock,
@@ -99,7 +100,7 @@ final class RebuildEpisodeMatchesDuty implements BackgroundDuty
         if ($recent->isFailure() || $recent->getValue() > 0) {
             return Result::noOp();
         }
-        $launched = $this->taskHandler->launch([
+        $launched = $this->launcher->launch([
             'task_key'       => $taskKey,
             'target_paths'   => [],
             'trigger_source' => 'auto',

@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
-use App\Config\SettingsRegistry;
 use App\Core\Background\BackgroundDuty;
 use App\Core\Models\Result;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
 use App\Library\Statistics\FileAddedDatesOwed;
-use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\AfterStartupLauncher;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJobRepository;
 use Override;
@@ -30,10 +29,10 @@ use Override;
  * the two tasks is judged on its own: the duty starts nothing of a task while a run of it waits or
  * runs, or for {@see REST_SECONDS} after one ended, and the dating is started first when both wait.
  *
- * Nothing Tabularr starts by itself runs in the first minutes after it starts, so a run the duty
- * starts within {@see SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS} of the Background runner's
- * start waits on its row until that wait ends, and the Tasks page shows when it starts. A save, a
- * restore, or an import a person makes meanwhile starts the waiting run at once, through
+ * A run it starts in the first minutes after Tabularr started waits until the startup wait ends,
+ * through {@see AfterStartupLauncher}, which counts from the background runner's first start and
+ * keeps it through a recycle, and the Tasks page shows when it starts. A save, a restore, or an
+ * import a person makes meanwhile starts the waiting run at once, through
  * {@see \App\Tasks\Execution\TaskHandler::launchNow()}.
  */
 final class ConnectionUseOwedDuty implements BackgroundDuty
@@ -50,20 +49,15 @@ final class ConnectionUseOwedDuty implements BackgroundDuty
 
     private int $wait = self::TICK_SECONDS;
 
-    /** When the Background runner that holds the duty started, on the monotonic clock. */
-    private readonly float $startedAt;
-
     public function __construct(
         private readonly FileAddedDatesOwed $fileDates,
         private readonly MediaTitleOwedMergeRepository $titles,
-        private readonly TaskHandler $taskHandler,
+        private readonly AfterStartupLauncher $launcher,
         private readonly TaskRegistry $taskRegistry,
         private readonly TaskJobRepository $jobs,
         private readonly MonotonicClock $clock,
         private readonly ResultHandler $handler,
-    ) {
-        $this->startedAt = $this->clock->now();
-    }
+    ) {}
 
     #[Override]
     public function name(): string
@@ -137,11 +131,7 @@ final class ConnectionUseOwedDuty implements BackgroundDuty
             ...($options === [] ? [] : ['options' => $options]),
             'target_summary' => $summary,
         ];
-        $startupLeft = SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - (int) floor($this->clock->now() - $this->startedAt);
-        $launched = $startupLeft > 0
-            ? $this->taskHandler->launchDelayed($input, $startupLeft)
-            : $this->taskHandler->launch($input);
 
-        return $launched->log($this->handler, __METHOD__)->isSuccess();
+        return $this->launcher->launch($input)->log($this->handler, __METHOD__)->isSuccess();
     }
 }
