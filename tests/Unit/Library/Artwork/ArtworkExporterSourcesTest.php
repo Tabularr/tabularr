@@ -8,13 +8,17 @@ use App\Config\Model\MediaKind;
 use App\Connections\Registry\Connection;
 use App\Connections\Tmdb\TmdbModule;
 use App\Connections\Tvdb\TvdbModule;
+use App\Core\Files\FileTransfer;
+use App\Core\Files\TransferOptions;
 use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
 use App\Library\Models\ArtworkFlags;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Artwork\ArtworkTest;
+use Tests\Support\FileTransferFactory;
 
 /**
  * Write Artwork Files takes a title's images from TMDB and TheTVDB after every media manager and
@@ -247,7 +251,7 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
 
         $report = $this->export([$this->video('01 - One.flac', 2)]);
 
-        self::assertStringContainsString('Kept the album cover the folder already holds in folder.jpg', $report);
+        self::assertStringContainsString('Kept the existing folder.jpg, because no other source has an album cover', $report);
         self::assertSame([], glob($this->title . '/cover.*'));
         self::assertSame([], $this->ffmpegRuns);
     }
@@ -324,7 +328,7 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
         $this->options->initialize(['existing_files' => 'different']);
         file_put_contents($this->title . '/folder.png', (string) base64_decode(self::PNG));
 
-        self::assertStringContainsString('Kept the existing folder.png because the bytes are identical', $this->export([$this->video('01 - One.flac', 2)]));
+        self::assertStringContainsString('Kept the existing folder.png, because it is the same image', $this->export([$this->video('01 - One.flac', 2)]));
         self::assertSame(['01 - One.flac', 'folder.png'], $this->filesInTheTitle());
 
         file_put_contents($this->title . '/folder.png', 'another picture');
@@ -346,9 +350,98 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
 
         $report = $this->export([$this->video('01 - One.flac', 2)]);
 
-        self::assertStringContainsString('Kept the album cover the folder already holds in folder.jpg', $report);
+        self::assertStringContainsString('Kept the existing folder.jpg, because no other source has an album cover', $report);
         self::assertSame(['01 - One.flac', 'folder.jpg'], $this->filesInTheTitle());
         self::assertSame([], $this->ffmpegRuns);
+    }
+
+    /** With no source's cover to write, Replace keeps every cover the folder holds and names each one. */
+    public function testReplaceWithNoNewCoverKeepsAndNamesEveryCoverInTheFolder(): void
+    {
+        $this->seedTitle(MediaKind::Music);
+        $this->link('lidarr', flags: ArtworkFlags::POSTER);
+        $this->response = static fn(): array => self::http(404);
+        $this->options->initialize(['existing_files' => 'replace']);
+        file_put_contents($this->title . '/cover.jpg', 'one cover');
+        file_put_contents($this->title . '/folder.jpg', 'another cover');
+
+        $report = $this->export([$this->video('01 - One.flac', 2)]);
+
+        self::assertStringContainsString('Kept the existing cover.jpg and folder.jpg, because no other source has an album cover', $report);
+        self::assertSame(['01 - One.flac', 'cover.jpg', 'folder.jpg'], $this->filesInTheTitle());
+    }
+
+    /**
+     * A failure partway leaves both covers the new one would replace: one when the second cannot go
+     * to the trash, and one when the new cover cannot take its name.
+     */
+    #[DataProvider('failuresPartway')]
+    public function testAFailurePartwayLeavesBothCoversInTheFolder(string $refusedSource): void
+    {
+        $this->seedTitle(MediaKind::Music);
+        $this->link('lidarr', flags: ArtworkFlags::POSTER);
+        $this->options->initialize(['existing_files' => 'replace']);
+        file_put_contents($this->title . '/cover.jpg', 'one cover');
+        file_put_contents($this->title . '/folder.jpg', 'another cover');
+
+        $report = $this->export([$this->video('01 - One.flac', 2)], transfer: $this->transferRefusing($refusedSource));
+
+        self::assertStringContainsString('refused by the test', $report);
+        self::assertSame(['01 - One.flac', 'cover.jpg', 'folder.jpg'], $this->filesInTheTitle());
+        self::assertSame('one cover', file_get_contents($this->title . '/cover.jpg'));
+        self::assertSame('another cover', file_get_contents($this->title . '/folder.jpg'));
+        self::assertStringNotContainsString('still in the trash', $report);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function failuresPartway(): iterable
+    {
+        yield 'the second cover cannot go to the trash' => ['folder.jpg'];
+        yield 'the new cover cannot take its name' => ['cover.png'];
+    }
+
+    /** A cover that cannot come back from the trash is named, because the folder no longer holds it. */
+    public function testACoverThatCannotBePutBackIsSaidToBeInTheTrash(): void
+    {
+        $this->seedTitle(MediaKind::Music);
+        $this->link('lidarr', flags: ArtworkFlags::POSTER);
+        $this->options->initialize(['existing_files' => 'replace']);
+        file_put_contents($this->title . '/folder.jpg', 'the old cover');
+
+        $report = $this->export([$this->video('01 - One.flac', 2)], transfer: $this->transferRefusing('cover.png', 'folder.jpg.trashed'));
+
+        self::assertStringContainsString('folder.jpg could not be put back, so it is still in the trash', $report);
+        self::assertSame('the old cover', file_get_contents($this->root . '/trash/folder.jpg.trashed'));
+    }
+
+    /** A folder that cannot be listed may hold a cover, so nothing is asked for and nothing is written into it. */
+    public function testAFolderThatCannotBeListedGetsNoCover(): void
+    {
+        $this->seedTitle(MediaKind::Music);
+        $this->link('lidarr', flags: ArtworkFlags::POSTER);
+        $file = $this->video('01 - One.flac', 2);
+        unlink($this->title . '/01 - One.flac');
+        rmdir($this->title);
+
+        $report = $this->export([$file]);
+
+        self::assertStringContainsString('The album cover was not written, because the folder Title could not be read', $report);
+        self::assertSame([], $this->requests);
+    }
+
+    /** A disc folder's image is that disc's own, so the album's run neither counts it nor moves it. */
+    public function testAnImageInADiscFolderIsLeftAlone(): void
+    {
+        $this->seedTitle(MediaKind::Music);
+        $this->link('lidarr', flags: ArtworkFlags::POSTER);
+        $this->options->initialize(['existing_files' => 'replace']);
+        $file = $this->video('CD 1/01 - One.flac', 2);
+        file_put_contents($this->title . '/CD 1/folder.jpg', 'the disc');
+
+        self::assertStringContainsString('Wrote cover.png from Lidarr', $this->export([$file]));
+
+        self::assertSame(['CD 1', 'cover.png'], $this->filesInTheTitle());
+        self::assertSame('the disc', file_get_contents($this->title . '/CD 1/folder.jpg'));
     }
 
     /** A cover ffmpeg cannot read from a damaged music file is named with its file, not called absent. */
@@ -427,6 +520,20 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
         }
     }
 
+    /** A transfer that works on the disk and refuses to move or rename a file of one of the names. */
+    private function transferRefusing(string ...$names): FileTransfer
+    {
+        $real = FileTransferFactory::sameDevice();
+        $transfer = self::createStub(FileTransfer::class);
+        $transfer->method('createDirectory')->willReturnCallback(static fn(string $directory): Result => $real->createDirectory($directory));
+        $transfer->method('writeFile')->willReturnCallback(static fn(string $path, string $bytes, TransferOptions $options): Result => $real->writeFile($path, $bytes, $options));
+        $refuses = static fn(string $path): bool => in_array(basename($path), $names, true);
+        $transfer->method('move')->willReturnCallback(static fn(string $from, string $to, TransferOptions $options): Result => $refuses($from) ? Result::fileSystemFailure('refused by the test') : $real->move($from, $to, $options));
+        $transfer->method('rename')->willReturnCallback(static fn(string $from, string $to): Result => $refuses($from) ? Result::fileSystemFailure('refused by the test') : $real->rename($from, $to));
+
+        return $transfer;
+    }
+
     /** @return list<string> The names in the title folder, its work folders included. */
     private function filesInTheTitle(): array
     {
@@ -438,9 +545,9 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
      *
      * @param list<TaskRunFile> $files
      */
-    private function export(array $files, bool $dryRun = false): string
+    private function export(array $files, bool $dryRun = false, ?FileTransfer $transfer = null): string
     {
-        $task = $this->task($dryRun);
+        $task = $this->task($dryRun, $transfer);
         $prepared = $task->prepareDiscovery();
         self::assertTrue($prepared->isSuccess(), $prepared->getMessage());
         new \ReflectionMethod($task, 'beforeBatch')->invoke($task, new BatchContext($files));

@@ -313,7 +313,7 @@ final class ExportArtworkTest extends ArtworkTest
         [$outcome] = $this->runTitle([$this->video()]);
         self::assertSame(!$equal, $outcome->changed);
         self::assertSame($equal ? [] : [$this->title . '/poster.png'], array_column($outcome->outputs, 'path'));
-        self::assertStringContainsString($equal ? 'bytes are identical' : 'Replaced poster.png', $this->report($outcome));
+        self::assertStringContainsString($equal ? 'because it is the same image' : 'Replaced poster.png', $this->report($outcome));
     }
 
     public function testTrashFailureLeavesTheOldFileAndWritesNothing(): void
@@ -459,7 +459,7 @@ final class ExportArtworkTest extends ArtworkTest
         [$first, $second] = $this->runTitle([$this->video('Part1.mkv'), $this->video('Part2.mkv', 2)], trashFailure: true);
         self::assertTrue($first->isFailed());
         self::assertTrue($second->isFailed());
-        self::assertSame('Could not export all artwork', $second->report?->summary);
+        self::assertSame('Could not write all the artwork', $second->report?->summary);
     }
 
     public function testADryRunSaysEachFileOfTheTitleWouldChange(): void
@@ -579,7 +579,7 @@ final class ExportArtworkTest extends ArtworkTest
         [$outcome] = $this->runTitle([$this->video()]);
         self::assertFalse($outcome->changed);
         self::assertSame([], $outcome->outputs);
-        self::assertStringContainsString('WebP from Plex was not written because Plex cannot read it', $this->report($outcome));
+        self::assertStringContainsString('WebP from Plex was not written, because Plex cannot read it', $this->report($outcome));
     }
 
     /** @return iterable<string, array{string, bool}> */
@@ -624,7 +624,7 @@ final class ExportArtworkTest extends ArtworkTest
         [$outcome] = $this->runTitle([$this->video('Season 02/E01.mkv')]);
         self::assertFalse($outcome->changed);
         self::assertSame([], $this->requests);
-        self::assertStringContainsString('Media managers hold no season art', $this->report($outcome));
+        self::assertStringContainsString('Media managers have no season posters', $this->report($outcome));
     }
 
     public function testSeasonSwitchOffDoesNotReadOrWriteASeasonPoster(): void

@@ -251,7 +251,7 @@ final class ExportArtwork extends AbstractBatchProcessor implements TaskOptionSc
             return ItemResult::skipped(TaskSkip::of(self::NOT_IN_TITLE));
         }
         $summary = match (true) {
-            $result->failed => 'Could not export all artwork',
+            $result->failed => 'Could not write all the artwork',
             $result->written !== [] => 'Saved ' . CountFormatter::withNoun(count($result->written), 'artwork image', 'artwork images'),
             $result->wouldWrite => 'Would save artwork images',
             default => 'No artwork files changed',

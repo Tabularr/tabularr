@@ -59,7 +59,7 @@ final readonly class ArtworkExporter
     {
         $title = $this->sources->resolveTitle($titlePath);
         if ($title === null) {
-            return new ArtworkExportResult(details: [['text' => 'No library title could be resolved', 'action' => 'kept']]);
+            return new ArtworkExportResult(details: [['text' => 'No title of the library has this folder, so no artwork was saved', 'action' => 'kept']]);
         }
         $progress = new ArtworkExportProgress();
         $kind = $title['kind'];
@@ -69,7 +69,7 @@ final readonly class ArtworkExporter
         }
         $beside = $kind === MediaKind::Movie && ($options->location === 'beside_file' || $looseFile);
         if ($looseFile && $options->location !== 'beside_file') {
-            $progress->details[] = ['text' => 'The movie has no title folder of its own; artwork uses the video filename', 'action' => 'fact'];
+            $progress->details[] = ['text' => 'The movie has no title folder of its own, so its artwork is named after the video file', 'action' => 'fact'];
         }
         foreach ($options->kinds as $art) {
             if ($kind === MediaKind::Music && $art !== ArtworkKind::Poster) {
@@ -97,10 +97,10 @@ final readonly class ArtworkExporter
         if ($kind === MediaKind::Series && $options->seasonPosters) {
             $seasons = $this->files->findPrimarySeasonsByIds(array_keys($files))->log($this->resultHandler, __METHOD__);
             if ($seasons->isFailure()) {
-                $progress->details[] = ['text' => 'Season posters: could not read the files\' seasons', 'action' => 'kept'];
+                $progress->details[] = ['text' => 'No season poster was saved, because the seasons of the files could not be read', 'action' => 'kept'];
             } else {
                 if ($seasons->getValue() === []) {
-                    $progress->details[] = ['text' => 'Season posters: no primary season could be resolved', 'action' => 'kept'];
+                    $progress->details[] = ['text' => 'No season poster was saved, because no file belongs to a season', 'action' => 'kept'];
                 }
                 /** @var array<int, array{number: int, folders: array<string, string>}> $groups */
                 $groups = [];
@@ -115,7 +115,7 @@ final readonly class ArtworkExporter
                 foreach ($groups as $volumeId => $season) {
                     $prefix = 'Season ' . $season['number'] . ': ';
                     if ($season['folders'] === []) {
-                        $progress->details[] = ['text' => $prefix . 'skipped because Plex reads season posters only inside a season folder', 'action' => 'kept'];
+                        $progress->details[] = ['text' => $prefix . 'The season has no folder of its own, so no poster was saved, because Plex reads season posters only inside a season folder', 'action' => 'kept'];
                         continue;
                     }
                     $targets = array_map(static fn(string $folder): string => PathNormalizer::join($folder, $options->seasonName($season['number'])), array_values($season['folders']));
@@ -155,9 +155,16 @@ final readonly class ArtworkExporter
         if ($targets === []) {
             return;
         }
+        $label = match ($kind) {
+            ArtworkKind::Poster => $album ? 'album cover' : ($volumeId === null ? 'poster' : 'season poster'), ArtworkKind::Fanart => 'background', ArtworkKind::Banner => 'banner', ArtworkKind::ClearLogo => 'clear logo', ArtworkKind::SquareArt => 'square art',
+        };
         $pending = [];
         foreach ($targets as $target) {
             $existing = $this->existingFiles($target, $album);
+            if ($existing === null) {
+                $progress->details[] = ['text' => $prefix . 'The ' . $label . ' was not written, because the folder ' . basename(dirname($target)) . ' could not be read', 'action' => 'kept'];
+                continue;
+            }
             if ($existing !== [] && $options->existingFiles === 'skip') {
                 $progress->details[] = ['text' => $prefix . 'Kept the existing ' . ListWords::joined(array_map(basename(...), $existing)), 'action' => 'kept'];
                 continue;
@@ -173,7 +180,7 @@ final readonly class ArtworkExporter
             return;
         }
         if ($volumeId !== null && $options->source === MetadataSource::SERVARR) {
-            $progress->details[] = ['text' => $prefix . 'Media managers hold no season art', 'action' => 'kept'];
+            $progress->details[] = ['text' => $prefix . 'Media managers have no season posters', 'action' => 'kept'];
             return;
         }
         $diagnostics = new ArtworkFetchDiagnostics();
@@ -187,13 +194,13 @@ final readonly class ArtworkExporter
             // An image in the album folder is already its cover, so neither it nor the copy embedded
             // in the music is written over it. The folder is asked first, because a cover that came
             // after the last scan is in no row yet.
-            $inFolder = array_merge(...array_values($pending))[0] ?? null;
-            $folderCover = $inFolder === null ? $this->resolver->folderCover($titleId) : null;
+            $inFolder = array_merge(...array_values($pending));
+            $folderCover = $inFolder === [] ? $this->resolver->folderCover($titleId) : null;
             if ($folderCover !== null && !$folderCover['embedded']) {
-                $inFolder = $folderCover['path'];
+                $inFolder = [$folderCover['path']];
             }
-            if ($inFolder !== null) {
-                $progress->details[] = ['text' => $prefix . 'Kept the album cover the folder already holds in ' . basename($inFolder), 'action' => 'kept'];
+            if ($inFolder !== []) {
+                $progress->details[] = ['text' => $prefix . 'Kept the existing ' . ListWords::joined(array_map(basename(...), $inFolder)) . ', because no other source has an album cover', 'action' => 'kept'];
                 return;
             }
             $folderDiagnostics = new ArtworkFetchDiagnostics();
@@ -207,9 +214,6 @@ final readonly class ArtworkExporter
             }
         }
         if ($resolved === null) {
-            $label = match ($kind) {
-                ArtworkKind::Poster => $album ? 'album cover' : ($volumeId === null ? 'poster' : 'season poster'), ArtworkKind::Fanart => 'background', ArtworkKind::Banner => 'banner', ArtworkKind::ClearLogo => 'clear logo', ArtworkKind::SquareArt => 'square art',
-            };
             // A source that did not answer may hold the image, so the report does not say that none has it.
             $message = match (true) {
                 $diagnostics->errors !== [] => 'The ' . $label . ' was not written, because ' . ListWords::joined($diagnostics->sources) . ', which may have it, did not answer',
@@ -221,13 +225,13 @@ final readonly class ArtworkExporter
         }
         $image = ImageBytes::inspect($resolved->image->body);
         if ($image->extension === null) {
-            $progress->details[] = ['text' => $prefix . $image->format . ' from ' . $resolved->sourceName . ' was not written because Plex cannot read it', 'action' => 'kept'];
+            $progress->details[] = ['text' => $prefix . $image->format . ' from ' . $resolved->sourceName . ' was not written, because Plex cannot read it', 'action' => 'kept'];
             return;
         }
         foreach ($pending as $base => $existing) {
             $path = $base . '.' . $image->extension;
             if ($options->existingFiles === 'different' && count($existing) === 1 && @file_get_contents(WindowsLongPath::forPhp($existing[0])) === $resolved->image->body) {
-                $progress->details[] = ['text' => $prefix . 'Kept the existing ' . basename($existing[0]) . ' because the bytes are identical', 'action' => 'kept'];
+                $progress->details[] = ['text' => $prefix . 'Kept the existing ' . basename($existing[0]) . ', because it is the same image', 'action' => 'kept'];
                 continue;
             }
             // Artwork names must retain their server convention or their pairing with the video.
@@ -304,7 +308,7 @@ final readonly class ArtworkExporter
     /**
      * Writes the new image beside the folder's images, then trashes the ones it replaces and
      * moves it into place. A failed write leaves every old image where it was, and a failed
-     * move puts the trashed ones back, so Replace never leaves the name empty.
+     * move puts the trashed ones back. The report names an image that could not be put back.
      *
      * @param list<string> $existing
      */
@@ -331,14 +335,14 @@ final readonly class ArtworkExporter
             foreach ($existing as $old) {
                 $moved = $this->trash($old, $path)->log($this->resultHandler, __METHOD__);
                 if ($moved->isFailure()) {
-                    $this->putBack($trashed);
-                    return $failed('Could not trash ' . basename($old) . ': ' . $moved->getMessage());
+                    $this->putBack($trashed, $failed);
+                    return $failed('Could not move ' . basename($old) . ' to the trash: ' . $moved->getMessage());
                 }
                 $trashed[$old] = $moved->getValue();
             }
             $installed = $this->transfer->rename($tempImage, $path)->log($this->resultHandler, __METHOD__);
             if ($installed->isFailure()) {
-                $this->putBack($trashed);
+                $this->putBack($trashed, $failed);
                 return $failed('Could not write ' . basename($path) . ': ' . $installed->getMessage());
             }
             array_push($progress->trashed, ...array_keys($trashed));
@@ -373,11 +377,17 @@ final readonly class ArtworkExporter
         return $moved->isFailure() ? $moved : Result::successWithString($target->getValue());
     }
 
-    /** @param array<string, string> $trashed Trash paths keyed by the place each image came from. */
-    private function putBack(array $trashed): void
+    /**
+     * @param array<string, string> $trashed Trash paths keyed by the place each image came from.
+     * @param \Closure(string): bool $failed Adds a line to the report.
+     */
+    private function putBack(array $trashed, \Closure $failed): void
     {
         foreach ($trashed as $old => $trashPath) {
-            $this->transfer->move($trashPath, $old, TransferOptions::labeled('restore-artwork'))->log($this->resultHandler, __METHOD__);
+            $back = $this->transfer->move($trashPath, $old, TransferOptions::labeled('restore-artwork'))->log($this->resultHandler, __METHOD__);
+            if ($back->isFailure()) {
+                $failed(basename($old) . ' could not be put back, so it is still in the trash: ' . $back->getMessage());
+            }
         }
     }
 
@@ -385,16 +395,17 @@ final readonly class ArtworkExporter
      * All accepted image extensions matching this basename under filesystem equality. For an album,
      * every image in the folder named in {@see ArtworkSourceRepository::FOLDER_COVER_NAMES} counts
      * too, whatever name the export writes, because a media server reads each of them as the album's
-     * cover and a second one beside it could show another picture.
+     * cover and a second one beside it could show another picture. It is null for a folder that could
+     * not be listed, which may hold an image nobody saw.
      *
-     * @return list<string>
+     * @return list<string>|null
      */
-    private function existingFiles(string $base, bool $album): array
+    private function existingFiles(string $base, bool $album): ?array
     {
         $directory = dirname($base);
         $entries = @FolderListing::scan(WindowsLongPath::forPhp($directory));
         if ($entries === false) {
-            return [];
+            return null;
         }
         $found = [];
         foreach ($entries as $entry) {

@@ -56,9 +56,10 @@ All notable changes to this project are documented here. The format follows
   others appear once the share answers again. The Events page warns once about a damaged music file,
   and once in all, not once for each album, when FFmpeg is not installed. Write Artwork Files writes
   an embedded cover as the album's cover file, and never copies a cover image the folder already
-  holds. Behind the library's name, a library whose titles have no background or banner, as a music
-  library whose albums have only covers, shows one of its recently added covers, blurred, in place
-  of the placeholder picture.
+  holds. Behind the library's name, a music library now shows the background of one of its albums'
+  artists, where it stretched the album's cover across the band, and a library whose titles have no
+  background or banner, as a music library whose albums have only covers, shows one of its recently
+  added covers, blurred, in place of the placeholder picture.
 - **Library — A title whose folder moved merges by itself, and Title History shows what happened
   to each title.** When a show or film is moved to another drive, which copies its files and then
   deletes the old ones, the next scan makes the title at the old folder and the title at the new

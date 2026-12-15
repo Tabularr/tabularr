@@ -3787,9 +3787,11 @@ The library view is `library-stats-panel.css`, the `library-stats` feature:
 - `library-stats-header` is the band at rest: `library-stats-backdrop` behind it, in a
   `library-stats-clip` that spans the whole panel as the detail view's clip does. The backdrop
   draws one title of the library's backdrop pool through `TitleBackdrop`, and the placeholder
-  when no title has artwork. The pool holds titles with a wide image. A library that has none, as a
-  music library whose albums have only covers, draws a cover or a poster from the shelf under the
-  `data-backdrop="poster"` blur. A mask thins
+  when no title has artwork. The pool holds titles with a wide image, and a music library's band
+  tries an album's images in the order the album's own band does, the artist's fanart first whatever
+  the setting says. A library with no wide image, as a music library whose albums have only covers,
+  draws a cover or a poster from the shelf under the `data-backdrop="poster"` blur, and no band ever
+  draws a cover or a poster sharp. A mask thins
   the backdrop's shade on the left to 78%, reaching full strength by the middle, since that side
   holds only the name and figures. The detail band keeps the full shade. Then come the scope,
   name, and `library-stats-figure`s on the left, and `library-stats-shelf` on the right. The
