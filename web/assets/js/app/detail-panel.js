@@ -884,7 +884,8 @@ onMercureOpen(() => {
 });
 
 // The panel's pictures. Each one the server was too busy to send is asked for again by
-// app/picture-retry, hidden while it waits, and falls back only after its last try. A header's
+// app/picture-retry, hidden while it waits, and falls back once the server says no source holds
+// it. A header's
 // artwork falls back to a second image when the first cannot be fetched, through a probe that is
 // a hidden `<img>`, because `error` is the only event that says a URL did not resolve and a
 // background-image raises none.

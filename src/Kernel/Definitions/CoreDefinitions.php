@@ -403,6 +403,7 @@ final class CoreDefinitions
                         self::resolve($container, \App\Tasks\System\ScanFeedFollowUpDuty::class),
                         self::resolve($container, \App\MediaServer\Notify\OwedScanDuty::class),
                         self::resolve($container, \App\MediaServer\NfoReads\NfoReadDuty::class),
+                        self::resolve($container, \App\Tasks\System\SavePostersDuty::class),
                         self::resolve($container, \App\Tasks\System\ConnectionDataClearDuty::class),
                         self::resolve($container, \App\Tasks\System\FetchOtherOrdersCatchUpDuty::class),
                         self::resolve($container, \App\Tasks\System\RebuildEpisodeMatchesDuty::class),

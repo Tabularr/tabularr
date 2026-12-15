@@ -28,6 +28,14 @@ final class ArtworkFetchDiagnostics
     public array $unreadable = [];
 
     /**
+     * The connections that gave no answer, by their ids in the configuration. A folder that gave none
+     * is no connection, so it stands in the errors alone.
+     *
+     * @var array<string, true>
+     */
+    public array $unansweredConnections = [];
+
+    /**
      * Records transport and response errors without exposing upstream addresses or credentials.
      *
      * A 304 says the held image is still the one. A 406 is a miss like a 404. Sonarr and Radarr answer a missing cover with 406 when the
@@ -65,5 +73,14 @@ final class ArtworkFetchDiagnostics
     public function recordUnanswered(string $error): void
     {
         $this->errors[] = $error;
+    }
+
+    /** Adds what another lookup collected. */
+    public function add(self $other): void
+    {
+        $this->errors = [...$this->errors, ...$other->errors];
+        $this->sources = array_values(array_unique([...$this->sources, ...$other->sources]));
+        $this->unreadable = [...$this->unreadable, ...$other->unreadable];
+        $this->unansweredConnections += $other->unansweredConnections;
     }
 }

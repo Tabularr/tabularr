@@ -159,6 +159,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Restore Watch History After Renames'           => null,
         'Retime Embedded Subtitles'                     => Triggerable::NeedsAJudgment,
         'Retime Subtitle Files'                         => Triggerable::NeedsAJudgment,
+        'Save Posters'                                  => null,
         'Save Watch History'                            => Triggerable::WorksOnAFixedTarget,
         'Scan & Update'                                 => Triggerable::Yes,
         'Set Audio Languages in Media Manager'          => Triggerable::Yes,

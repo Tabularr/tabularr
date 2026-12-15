@@ -13270,6 +13270,51 @@
             "requires_one_of": [],
             "skips": []
         },
+        "a858a242": {
+            "label": "Save Posters",
+            "description": "The poster of each title a library scan or Get Latest fetched is saved ahead of the pages, the newest title first, so a page shows it without waiting. The run pauses while a library scan runs. When the space Tabularr keeps for artwork is full, only the 1,000 newest titles still get their posters saved, and older pictures are dropped to make room for them. A poster that is not saved loads when a page first shows it.",
+            "notice": "",
+            "category": "system",
+            "labels": [],
+            "scope": "system",
+            "class_file": "src/Tasks/System/SavePostersSystemTask.php",
+            "launch": {
+                "picker": false,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": false,
+                "mutates_files": false,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": false,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "system"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [],
+                "file_types": []
+            },
+            "options": [
+                {
+                    "key": "run_time_limit_seconds",
+                    "label": "Time Limit Per Run",
+                    "type": "number",
+                    "description": "The task stops after this long. 0 means no limit.",
+                    "default": 0,
+                    "folded": true,
+                    "min": 0,
+                    "unit": "seconds"
+                }
+            ],
+            "run_options": [],
+            "run_defaults": [],
+            "presets": [],
+            "requires_one_of": [],
+            "skips": []
+        },
         "aa11a5b7": {
             "label": "Clean Up Tabularr Data",
             "description": "Data folder cleanup caps raw runtime logs, removes abandoned worker temp folders and HLS sessions, expires idle sessions, cached artwork, and icons, and deletes artifacts of retired components. It deletes the unfinished output of tasks that died from the .tmp folders beside library files, applies trash retention, which is off by default, records the drive each trash copy is on, and measures folder sizes for Settings → Status.",

@@ -1041,6 +1041,7 @@ services:
                 - App\Core\Utils\GzipFile
                 - App\ImageCache\ArtworkCacheStore
                 - App\ImageCache\IconCacheStore
+                - App\Library\Artwork\PosterSavesOwed
                 - App\Library\Libraries\Location\MediaLocationMoveJournal
                 - App\Library\Scanner\RefusedShareScans
                 - App\Library\Scanner\ScanWalkRecord
