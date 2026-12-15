@@ -2658,8 +2658,10 @@ a title's name and its poster come from the same provider where both answer.
   page gives the address with `source=folder`. The cover is an image named `cover` or `folder`, a
   JPEG or a PNG, in the album folder itself, and otherwise the cover embedded in the album's first
   music file, by path, whose MediaInfo records one. `ArtworkSourceRepository::folderCoversOf()`
-  finds it in the library's rows, so a page opens no folder and no file. `TitleArtworkUrls` asks it
-  only for the albums that can show one, through `TitleArtworkFactsReader::withFolderCovers()`: an
+  finds it in the library's rows, so a page opens no folder and no file.
+  `CachedTitleArtwork::posterFacts()`, which the addresses of a page's posters and Save Posters both
+  read, asks it only for the albums that can show one, through
+  `TitleArtworkFactsReader::withFolderCovers()`: an
   album no media manager or media server may hold a poster for, and one whose miss of every source
   the cache records. So a page of albums Lidarr holds looks up none. The artwork route reads it
   once, the image file as it is and an embedded cover through ffmpeg, which copies the picture out

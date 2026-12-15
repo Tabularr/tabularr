@@ -1440,7 +1440,7 @@ unchanged, so it queues nothing while its run waits, as it queues nothing while 
 | `FetchOtherOrdersCatchUpDuty` | Fetch Other Orders | Yes, it reads the whole library |
 | `ReadNewSubtitlesDuty` | Read New Subtitles | Yes, it reads the whole New Subtitles page |
 | `ReadSpeechProfilesDuty` | Read Audio for Subtitle Checks | Yes, except while a check a person asked for waits |
-| `SavePostersDuty` | Save Posters | Yes, after a first scan it fetches the poster of every title, except while a title of a scan or a Get Latest run a person started has a poster to save |
+| `SavePostersDuty` | Save Posters | Yes, after a first scan it fetches the poster of every title, except when a person started the scan or the Get Latest run that fetched one of the titles |
 | `WatchPutBackDuty` | Restore Watch History After Renames | No, it finishes a person's rename that a stop left, on the files it renamed |
 | `OwedTrashRecordDuty` | Record Trash Moves | No, it reads only the database and records the moves of a stopped run |
 | `ConnectionDataClearDuty` | Clear Connection Data | No, it finishes a person's removal of a connection, whose data the pages show until it ends |
