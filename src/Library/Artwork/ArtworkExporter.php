@@ -159,12 +159,12 @@ final readonly class ArtworkExporter
         foreach ($targets as $target) {
             $existing = $this->existingFiles($target, $album);
             if ($existing !== [] && $options->existingFiles === 'skip') {
-                $progress->details[] = ['text' => $prefix . 'Kept the existing ' . implode(', ', array_map(basename(...), $existing)), 'action' => 'kept'];
+                $progress->details[] = ['text' => $prefix . 'Kept the existing ' . ListWords::joined(array_map(basename(...), $existing)), 'action' => 'kept'];
                 continue;
             }
             $protection = $this->protectionOf($existing);
             if ($protection !== null) {
-                $progress->details[] = ['text' => $prefix . 'Kept the existing ' . implode(', ', array_map(basename(...), $existing)) . ', ' . $protection, 'action' => 'kept'];
+                $progress->details[] = ['text' => $prefix . 'Kept the existing ' . ListWords::joined(array_map(basename(...), $existing)) . ', ' . $protection, 'action' => 'kept'];
                 continue;
             }
             $pending[$target] = $existing;
@@ -238,7 +238,7 @@ final readonly class ArtworkExporter
                 continue;
             }
             // A file of the same name is replaced by the new one, and any other name is traded for it.
-            $traded = $existing === [] || $existing === [$path] ? '' : implode(', ', array_map(basename(...), $existing)) . ' with ';
+            $traded = $existing === [] || $existing === [$path] ? '' : ListWords::joined(array_map(basename(...), $existing)) . ' with ';
             if ($dryRun) {
                 $progress->wouldWrite = true;
                 $progress->details[] = ['text' => $prefix . ($existing === [] ? 'Would write ' : 'Would replace ' . $traded) . basename($path) . ' from ' . $resolved->sourceName, 'action' => 'fact'];

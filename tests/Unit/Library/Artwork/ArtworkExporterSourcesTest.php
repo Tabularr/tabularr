@@ -309,6 +309,11 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
 
         self::assertSame(['01 - One.flac', 'cover.png'], $this->filesInTheTitle());
         self::assertSame('the old cover', file_get_contents($this->root . '/trash/folder.jpg.trashed'));
+
+        unlink($this->root . '/trash/folder.jpg.trashed');
+        file_put_contents($this->title . '/folder.jpg', 'a second cover');
+        self::assertStringContainsString('Replaced cover.png and folder.jpg with cover.png from Lidarr', $this->export([$this->video('01 - One.flac', 2)]));
+        self::assertSame(['01 - One.flac', 'cover.png'], $this->filesInTheTitle());
     }
 
     /** Replace When Different keeps a folder.jpg that is the source's own image, and replaces another. */
