@@ -849,6 +849,32 @@ final class LibraryStatisticsCalculatorTest extends TestCase
     }
 
     /**
+     * An album no source illustrates joins the shelf when its folder holds a cover image or its music
+     * records an embedded cover, because the page shows that cover. An album with neither, and a
+     * movie with a cover image in its folder, stay off it.
+     */
+    public function testAnAlbumWithItsOwnCoverArtJoinsTheShelf(): void
+    {
+        $lib = $this->seedLibrary('Music');
+        $imaged = $this->seedFile($lib, $this->tempDir . '/imaged/cover.jpg', ext: 'jpg');
+        $this->seedFile($lib, $this->tempDir . '/imaged/01.flac', ext: 'flac');
+        $embedded = $this->seedFile($lib, $this->tempDir . '/embedded/01.flac', ext: 'flac');
+        $bare = $this->seedFile($lib, $this->tempDir . '/bare/01.flac', ext: 'flac');
+        $movie = $this->seedFile($lib, $this->tempDir . '/movie/cover.jpg', ext: 'jpg');
+        foreach ([
+            "UPDATE media_titles SET kind = 'album', added_at = " . (time() - 86400),
+            "UPDATE media_titles SET kind = 'movie' WHERE id = {$movie['title']}",
+            "INSERT INTO mediainfo_music_tags (media_file_id, cover) VALUES ({$embedded['file']}, 1), ({$bare['file']}, 0)",
+        ] as $sql) {
+            self::assertTrue($this->db->exec($sql), $sql);
+        }
+
+        $recent = (array) $this->calculator->computeStats($lib)['recently_added_titles'];
+
+        self::assertEqualsCanonicalizing([$imaged['title'], $embedded['title']], array_column($recent, 'id'));
+    }
+
+    /**
      * A title nothing dates has no place on a shelf ordered by date: its source gives a
      * placeholder and its file's modified time is a placeholder too.
      */

@@ -41,6 +41,13 @@ final class ArtworkCacheStore
      */
     public const string PROVIDER_PREFIX = 'provider';
 
+    /**
+     * How the key of an album's cover from its own folder starts. Its origin names the file and the
+     * stamp the library holds for it, so the same file is not read again while the image is kept,
+     * and a changed file is read at once.
+     */
+    public const string FOLDER_PREFIX = 'folder_';
+
     /** The part of the limit a trim leaves, so the next writes do not trim again at once. */
     private const float TRIM_TO = 0.9;
 
@@ -300,13 +307,16 @@ final class ArtworkCacheStore
 
     /**
      * How long a key's image is served before its source is asked again. A provider's image is
-     * dropped a browser's day before the providers' limit, so no browser serves it past it.
+     * dropped a browser's day before the providers' limit, so no browser serves it past it. An
+     * album's folder cover is served as long as it is kept, because its origin changes with its file.
      */
     private static function lifetimeOf(string $key): int
     {
-        return self::isProviderKey($key)
-            ? SettingsRegistry::METADATA_PROVIDER_KEEP_DAYS * 86_400 - SettingsRegistry::MEDIA_ARTWORK_BROWSER_CACHE_SECONDS
-            : SettingsRegistry::MEDIA_ARTWORK_ASK_AGAIN_SECONDS;
+        return match (true) {
+            self::isProviderKey($key) => SettingsRegistry::METADATA_PROVIDER_KEEP_DAYS * 86_400 - SettingsRegistry::MEDIA_ARTWORK_BROWSER_CACHE_SECONDS,
+            str_starts_with($key, self::FOLDER_PREFIX) => SettingsRegistry::MEDIA_ARTWORK_KEEP_SECONDS,
+            default => SettingsRegistry::MEDIA_ARTWORK_ASK_AGAIN_SECONDS,
+        };
     }
 
     private static function isProviderKey(string $key): bool

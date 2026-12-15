@@ -15027,7 +15027,7 @@
                     "key": "artwork_source",
                     "label": "Artwork Source",
                     "type": "select",
-                    "description": "Automatic takes each image from the first source that has it, in the order of Metadata Priority on the Settings → Metadata page. A named source is the only one asked, with no fallback to another.",
+                    "description": "Automatic takes each image from the first source that has it: media managers and media servers in the order of Metadata Priority on the Settings → Metadata page, then metadata providers, then, for an album, the cover embedded in its music files. A named source is the only one asked, with no fallback to another.",
                     "default": "automatic",
                     "heading": "Source and Location",
                     "names": [
@@ -15053,6 +15053,14 @@
                         {
                             "value": "servarr",
                             "label": "Media Manager"
+                        },
+                        {
+                            "value": "thetvdb",
+                            "label": "TVDB"
+                        },
+                        {
+                            "value": "themoviedb",
+                            "label": "TMDB"
                         }
                     ]
                 },

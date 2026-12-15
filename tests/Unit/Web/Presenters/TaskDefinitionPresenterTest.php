@@ -4,17 +4,24 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Presenters;
 
+use App\Config\Registry\ProviderAvailability;
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionRegistry;
+use App\Connections\Tmdb\TmdbModule;
 use App\Core\Files\NfoWriteGate;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\MediaTable\Presets\UiPreset;
 use App\MediaTable\Presets\UiPresetRepository;
+use App\Tasks\Contracts\Task;
 use App\Tasks\Execution\Models\MasterOptions;
 use App\Tasks\Execution\Models\TaskDefinition;
+use App\Tasks\Execution\TaskConnectionPreflight;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\User\Audio\RemoveNonEnglishAudio;
 use App\Tasks\User\Manage\DeleteTitle;
 use App\Tasks\User\Manage\MoveToTrash;
+use App\Tasks\User\Metadata\ExportArtwork;
 use App\Tasks\User\Metadata\WriteNfoFiles;
 use App\Tasks\User\Rename\RenameFromTemplate;
 use App\Web\Presenters\TaskDefinitionPresenter;
@@ -159,6 +166,34 @@ final class TaskDefinitionPresenterTest extends TestCase
         self::assertSame('', $off->present($other)['setting_refusal']);
         self::assertSame('', $on->present($nfo)['setting_refusal']);
         self::assertNull($on->present($nfo)['setting_refusal_link']);
+    }
+
+    /**
+     * Write Artwork Files' Artwork Source offers Automatic and each source that is connected, so
+     * with only TMDB it offers TMDB and no Plex, no media manager, and no TheTVDB, while the API's
+     * catalog, which a schedule's stored choice is checked against, keeps every source.
+     */
+    public function testArtworkSourceOffersOnlyTheConnectedSources(): void
+    {
+        $registry = self::createStub(ConnectionRegistry::class);
+        $registry->method('getEnabledConnections')->willReturn([new Connection('tmdb', 'TMDB', TmdbModule::TYPE, true, '', 443, true, '', 'aaaa.bbbb.cccc', '')]);
+        $presenter = new TaskDefinitionPresenter(RunOptionsFactory::with([]), connectionPreflight: new TaskConnectionPreflight(new ProviderAvailability($registry)));
+        $definition = TaskRegistry::fromAttribute(ExportArtwork::class, new \ReflectionClass(ExportArtwork::class)->getAttributes(Task::class)[0]->newInstance());
+
+        self::assertSame(['automatic', TmdbModule::TYPE], $this->artworkSources($presenter->present($definition)));
+        self::assertContains('plex', $this->artworkSources($presenter->presentForApi($definition)));
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     * @return list<mixed>
+     */
+    private function artworkSources(array $payload): array
+    {
+        $field = array_column($this->schemaOf($payload), null, 'key')['artwork_source'] ?? [];
+        $options = $field['options'] ?? [];
+
+        return is_array($options) ? array_column($options, 'value') : [];
     }
 
     private function presenter(): TaskDefinitionPresenter

@@ -35,4 +35,13 @@ final class ArtworkFetchDiagnostics
             $this->errors[] = 'Artwork request returned no image';
         }
     }
+
+    /**
+     * Records a source that gave no answer, such as an album folder on a share that does not
+     * answer, so the image it may hold is asked about again as an unanswered request's is.
+     */
+    public function recordUnanswered(string $error): void
+    {
+        $this->errors[] = $error;
+    }
 }

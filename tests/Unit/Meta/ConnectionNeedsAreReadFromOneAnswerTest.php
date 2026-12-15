@@ -26,7 +26,8 @@ use Tests\Support\StubConnectionRegistry;
  * and Setup's Connections, Libraries, Automation, Features, First Scan, and Summary, and its rail. A place that
  * decided it by itself would drift from the others, which is how Setup asked for a media server
  * one step after it counted the files. `ConnectionNeedMustUseAuthorityRule` keeps the sentence in
- * `ConnectionNeed`, and this test keeps each place on the answer.
+ * `ConnectionNeed`, and this test keeps each place on the answer. Run Task offers a source in a
+ * task's option, such as Write Artwork Files' Artwork Source, on the same answer.
  */
 final class ConnectionNeedsAreReadFromOneAnswerTest extends TestCase
 {
@@ -36,6 +37,7 @@ final class ConnectionNeedsAreReadFromOneAnswerTest extends TestCase
     public static function surfaces(): iterable
     {
         yield 'Run Task' => ['src/Tasks/Execution/TaskConnectionPreflight.php', '$this->providerAvailability->unservedTypes(self::needOf($definition))'];
+        yield 'a source Run Task offers in a task option' => ['src/Tasks/Execution/TaskConnectionPreflight.php', '$this->providerAvailability->meets(ConnectionNeed::anyOfTypes($types))'];
         yield 'a schedule of a task that needs a connection' => ['src/Scheduling/UnschedulableTaskSchedules.php', '$this->providerAvailability->unmetSentence(TaskConnectionPreflight::needOf($definition))'];
         yield 'the scheduler passing over such a schedule' => ['src/Scheduling/SchedulingDuty.php', '$this->unschedulable->connectionReason($schedule)'];
         yield 'the row on System Schedules' => ['src/Web/Controllers/ScheduleController.php', '$this->unschedulable->connectionReasons($schedules)'];
@@ -145,6 +147,9 @@ final class ConnectionNeedsAreReadFromOneAnswerTest extends TestCase
         $plex = StubConnectionRegistry::withTypes('plex')->providers();
         self::assertTrue($plex->meets(ConnectionNeed::managerOrServer()));
         self::assertTrue($plex->meets(ConnectionNeed::server()));
+        self::assertTrue($plex->meets(ConnectionNeed::anyOfTypes(['lidarr', 'plex'])), 'A source that names Lidarr and Plex is offered with Plex alone.');
+        self::assertFalse($plex->meets(ConnectionNeed::anyOfTypes(['themoviedb'])), 'A TMDB source is not offered without TMDB.');
+        self::assertSame('Needs a media manager or media server', ConnectionNeed::anyOfTypes(['lidarr', 'plex'])->sentence());
 
         $keyless = StubConnectionRegistry::of([StubConnectionRegistry::connection('plex', apiKey: '')])->providers();
         self::assertFalse($keyless->meets(ConnectionNeed::server()), 'A server Tabularr cannot ask does not serve the need.');

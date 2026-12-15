@@ -10,6 +10,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Utils\ResultHandler;
 use App\ImageCache\ArtworkCacheStore;
 use App\ImageCache\CoverImage;
+use App\Library\Artwork\ArtworkFrom;
 use App\Library\Artwork\CachedTitleArtwork;
 use App\Library\Artwork\RefreshedTitlePictures;
 use App\Library\Models\ArtworkKind;
@@ -61,7 +62,7 @@ final class RefreshedTitlePicturesTest extends ArtworkTest
         $this->pictures->askAgain(ScanGates::fromString($preset), $paths);
         clearstatcache();
 
-        self::assertSame($expected, array_values(array_filter([1, 2, 3, 4], fn(int $id): bool => $this->artwork->version($id, ArtworkKind::Poster, false, $this->resolver->origin($id)) === '')));
+        self::assertSame($expected, array_values(array_filter([1, 2, 3, 4], fn(int $id): bool => $this->artwork->version($id, ArtworkKind::Poster, ArtworkFrom::Sources, $this->resolver->origin($id)) === '')));
     }
 
     /** A run over more titles than a person looks at leaves each to its own time. */
@@ -76,6 +77,6 @@ final class RefreshedTitlePicturesTest extends ArtworkTest
         $this->pictures->askAgain(ScanGates::fromString('force-populate-servarr'), ['/m']);
         clearstatcache();
 
-        self::assertNotSame('', $this->artwork->version(1, ArtworkKind::Poster, false, $this->resolver->origin(1)));
+        self::assertNotSame('', $this->artwork->version(1, ArtworkKind::Poster, ArtworkFrom::Sources, $this->resolver->origin(1)));
     }
 }
