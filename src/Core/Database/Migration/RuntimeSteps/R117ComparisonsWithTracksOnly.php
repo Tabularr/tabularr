@@ -46,7 +46,13 @@ final class R117ComparisonsWithTracksOnly implements RuntimeMigrationStep
         if (!$ddl->dropColumnIfPresent($main, 'cache_subtitle_timing_comparisons', 'reference_stamp')) {
             return Result::databaseFailure('Could not drop runtime.cache_subtitle_timing_comparisons.reference_stamp: ' . $main->lastErrorMsg())->withCategory($category);
         }
-        if ($ddl->columnExists($main, 'cache_subtitle_timing_comparisons', 'sibling_lines')
+        // R74 creates the table as a new database has it, with track_lines, and R109 then adds the old
+        // name beside it, so a database from before R74 only loses that name.
+        if ($ddl->columnExists($main, 'cache_subtitle_timing_comparisons', 'track_lines')) {
+            if (!$ddl->dropColumnIfPresent($main, 'cache_subtitle_timing_comparisons', 'sibling_lines')) {
+                return Result::databaseFailure('Could not drop runtime.cache_subtitle_timing_comparisons.sibling_lines: ' . $main->lastErrorMsg())->withCategory($category);
+            }
+        } elseif ($ddl->columnExists($main, 'cache_subtitle_timing_comparisons', 'sibling_lines')
             && !$main->exec('ALTER TABLE "runtime"."cache_subtitle_timing_comparisons" RENAME COLUMN sibling_lines TO track_lines')) {
             return Result::databaseFailure('Could not rename runtime.cache_subtitle_timing_comparisons.sibling_lines: ' . $main->lastErrorMsg())->withCategory($category);
         }

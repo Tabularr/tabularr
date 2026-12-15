@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Database\Migration\RuntimeSteps;
 
+use App\Core\Database\Migration\RuntimeSteps\R109SubtitleLineCounts;
 use App\Core\Database\Migration\RuntimeSteps\R117ComparisonsWithTracksOnly;
+use App\Core\Database\Migration\RuntimeSteps\R74SubtitleTimingComparisons;
+use App\Core\Database\Migration\RuntimeSteps\R77SubtitleComparisonReferenceStamp;
 use App\Core\Database\Schema\RuntimeDdlOperations;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\SqliteConnection;
@@ -44,6 +47,28 @@ final class R117ComparisonsWithTracksOnlyTest extends TestCase
             self::assertFalse((new RuntimeDdlOperations())->columnExists($main, 'cache_subtitle_timing_comparisons', 'reference_stamp'), 'Run ' . $run);
             self::assertSame($fresh, self::columns($main), 'The table is as a new runtime.db has it. Run ' . $run);
         }
+        $main->close();
+    }
+
+    /**
+     * A runtime.db from before the table gets it from R74 as a new database has it, so R109 adds the
+     * old name beside the new one, and the step still leaves the table as a new runtime.db has it.
+     */
+    public function testARuntimeDatabaseFromBeforeTheTableEndsAsANewOne(): void
+    {
+        $fresh = new SqliteConnection(':memory:');
+        self::assertTrue($fresh->exec("ATTACH DATABASE ':memory:' AS runtime"));
+        (new RuntimeSchema())->ensure($fresh);
+        $main = new SqliteConnection(':memory:');
+        self::assertTrue($main->exec("ATTACH DATABASE ':memory:' AS runtime"));
+
+        foreach ([new R74SubtitleTimingComparisons(), new R77SubtitleComparisonReferenceStamp(), new R109SubtitleLineCounts(), new R117ComparisonsWithTracksOnly()] as $step) {
+            $applied = $step->apply($main, new RuntimeDdlOperations(), self::createStub(LoggerInterface::class));
+            self::assertTrue($applied->isSuccess(), $applied->getMessage());
+        }
+
+        self::assertSame(self::columns($fresh), self::columns($main));
+        $fresh->close();
         $main->close();
     }
 
