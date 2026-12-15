@@ -53,8 +53,10 @@ All notable changes to this project are documented here. The format follows
   its first music file that has one, on every page that shows the album, in place of a letter. The
   cover is read once and kept by Tabularr, and nothing is written into the album folder. When the
   album's share does not answer, pages do not wait for it: a cover shown before stays, and the
-  others appear once the share answers again. Write Artwork Files writes an embedded cover as the
-  album's cover file, and never copies a cover image the folder already holds.
+  others appear once the share answers again. The Events page warns once about a damaged music file,
+  and once in all, not once for each album, when FFmpeg is not installed. Write Artwork Files writes
+  an embedded cover as the album's cover file, and never copies a cover image the folder already
+  holds.
 - **Library — A title whose folder moved merges by itself, and Title History shows what happened
   to each title.** When a show or film is moved to another drive, which copies its files and then
   deletes the old ones, the next scan makes the title at the old folder and the title at the new

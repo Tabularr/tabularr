@@ -108,23 +108,48 @@ final class AlbumFolderCoverReadTest extends ArtworkTest
     }
 
     /**
-     * An ffmpeg that cannot run reads no cover, says so once, and the cover is asked about again an
-     * hour later, because the file may hold one once ffmpeg is installed.
+     * A damaged music file is warned about, although ffmpeg's last words for it are those of a file
+     * with no picture, because its decoder's complaints come first. A file that holds no picture
+     * has no such line.
      */
-    public function testAnFfmpegThatCannotRunIsWarnedAboutOnceAndAskedAgainAnHourLater(): void
+    public function testADamagedFileIsWarnedAboutThoughFfmpegFindsNoPictureInIt(): void
     {
-        $this->seedAlbumFile(2, '01 - One.flac', 1, 'missing-' . bin2hex(random_bytes(4)));
-        $this->ffmpegStarts = false;
+        $this->seedAlbumFile(2, '01 - Damaged.mp3', 1, 'header-' . bin2hex(random_bytes(4)));
         $this->embeddedCover = null;
-        $this->ffmpegError = 'ffmpeg could not be found';
+        $this->ffmpegError = "[mp3float @ 0x5591a39aae80] Header missing\n    Last message repeated 773 times\n"
+            . "Stream map '' matches no streams.\nTo ignore this, add a trailing '?' to the map.";
 
         self::assertNull($this->artwork->folderImage(1));
-        self::assertCount(1, $this->logger->messagesAt(LogLevel::Warning));
 
-        $this->ffmpegStarts = true;
-        $this->embeddedCover = (string) base64_decode(self::PNG);
+        $warnings = $this->logger->messagesAt(LogLevel::Warning);
+        self::assertCount(1, $warnings);
+        self::assertStringContainsString('Header missing', $warnings[0]);
+    }
+
+    /**
+     * An ffmpeg that cannot be found is not run, so the command runner adds no warning for each
+     * album a page asks about, and the reader warns once in the process. The cover is asked about
+     * again an hour later, because the file may hold one once ffmpeg is installed.
+     */
+    public function testAMissingFfmpegIsNotRunAndIsAskedAgainAnHourLater(): void
+    {
+        $this->seedAlbumFile(2, '01 - One.flac', 1, 'gone-' . bin2hex(random_bytes(4)));
+        $this->takeFfmpegAway();
+        $asked = fn(): int => count(array_filter(
+            [...$this->logger->messagesAt(LogLevel::Warning), ...$this->logger->messagesAt(LogLevel::Debug)],
+            static fn(string $message): bool => str_contains($message, 'FFmpeg'),
+        ));
+
+        self::assertNull($this->artwork->folderImage(1));
+        self::assertSame(1, $asked());
+        self::assertNull($this->artwork->folderImage(1));
+        self::assertSame(1, $asked(), 'Within the hour the cover is not asked about again.');
         $this->ageMiss(SettingsRegistry::MEDIA_ARTWORK_UNANSWERED_RETRY_SECONDS + 1);
-        self::assertSame(base64_decode(self::PNG), $this->artwork->folderImage(1)?->body);
+        self::assertNull($this->artwork->folderImage(1));
+
+        self::assertSame(2, $asked());
+        self::assertSame([], $this->ffmpegRuns);
+        self::assertLessThanOrEqual(1, count($this->logger->messagesAt(LogLevel::Warning)));
     }
 
     /**

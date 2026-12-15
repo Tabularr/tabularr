@@ -13,6 +13,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
+use App\Core\Process\ToolAvailability;
 use App\Core\Process\ToolPathResolver;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\MonotonicClock;
@@ -59,6 +60,7 @@ class FolderCoverReader
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
         private readonly UnreachableRootGuard $rootGuard,
+        private readonly ToolAvailability $tools,
         private readonly MonotonicClock $clock = new SystemMonotonicClock(),
     ) {}
 
@@ -102,13 +104,25 @@ class FolderCoverReader
      * stored. A file whose MediaInfo records a cover that holds no picture, as some MP3 files' tags
      * do, has no such stream, so ffmpeg refuses it and the album has no cover, which is no fault and
      * is logged at debug, because a warning would become an Events row for every such album. A file
-     * ffmpeg cannot read, and an ffmpeg that cannot run, are warned about once in the process.
+     * ffmpeg cannot read, and an ffmpeg that is not installed, are warned about once in the process,
+     * and a missing ffmpeg is not run, because the command runner warns about each run it refuses.
      */
     private function embedded(string $path, ?ArtworkFetchDiagnostics $diagnostics): ?string
     {
         $stat = $this->rootGuard->stat($path);
         if (!is_array($stat) || $stat['type'] !== 'file') {
             $diagnostics?->recordUnanswered(self::unanswered($path));
+
+            return null;
+        }
+        if (!$this->tools->isAvailable(ExternalTool::Ffmpeg)) {
+            // The command runner warns each time it refuses a missing program, which would be a
+            // warning for every album a page asks about, so ffmpeg is not run until it is there.
+            $message = $this->tools->unavailableMessage(ExternalTool::Ffmpeg);
+            self::firstWarning(ExternalTool::Ffmpeg->value)
+                ? $this->logger->warning($message, LogCategory::forClass(self::class))
+                : $this->logger->debug($message, LogCategory::forClass(self::class));
+            $diagnostics?->recordUnanswered('ffmpeg could not run, so the cover embedded in ' . basename($path) . ' was not read');
 
             return null;
         }
@@ -144,9 +158,17 @@ class FolderCoverReader
         return $run->isFailureOrNoOp() || $bytes === '' ? null : $bytes;
     }
 
-    /** Whether ffmpeg's output says the file holds no picture to copy. */
+    /**
+     * Whether ffmpeg's output says the file holds no picture to copy. A damaged file ends with the
+     * same words, after lines in which ffmpeg's decoder or demuxer names itself, as in
+     * `[mp3float @ 0x55…] Header missing`, so a file with such a line is not taken for one with no
+     * picture.
+     */
     private static function holdsNoPicture(string $output): bool
     {
+        if (preg_match('/^\s*\[[^\]]+ @ /m', $output) === 1) {
+            return false;
+        }
         foreach (self::NO_PICTURE_SIGNS as $sign) {
             if (str_contains($output, $sign)) {
                 return true;

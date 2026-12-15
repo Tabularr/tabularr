@@ -2661,7 +2661,9 @@ a title's name and its poster come from the same provider where both answer.
   goes through `UnreachableRootGuard`, and ffmpeg runs only on a file the share has just answered
   for, within 10 seconds, so an album folder on a share that does not answer holds no request. A
   music file that holds no picture is no fault and is logged at debug, while a file ffmpeg cannot
-  read and an ffmpeg that cannot run are warned about once in each process. A movie and a series never
+  read, which its decoder names in a line of its own, is warned about once in each process. An
+  ffmpeg that `ToolAvailability` does not find is not run at all, so the command runner warns about
+  no album, and the reader warns once in each process. A movie and a series never
   read their folder's images, and nothing is written into the album folder. Write Artwork Files
   writes an album's embedded cover as its cover file, but never copies a cover image the folder
   already holds.

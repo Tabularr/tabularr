@@ -169,7 +169,7 @@ abstract class ArtworkTest extends TestCase
             $this->titleOrder = $order,
             $this->facts = new TitleArtworkFactsReader($this->sources, $this->providerSources, $order),
             $this->results,
-            new FolderCoverReader($this->ffmpeg(), ToolPaths::offPath(), $this->results, $this->logger, $this->rootGuard = ProbeGuardFactory::probesEverything()),
+            new FolderCoverReader($this->ffmpeg(), ToolPaths::offPath(), $this->results, $this->logger, $this->rootGuard = ProbeGuardFactory::probesEverything(), \Tests\Support\ToolAvailabilityFactory::configured(['ffmpeg' => $this->ffmpegProgram()])),
         );
         $this->paths = self::createStub(TitlePathResolver::class);
         $this->paths->method('getTitlePath')->willReturnCallback(fn(string $path): string => $this->title);
@@ -185,6 +185,25 @@ abstract class ArtworkTest extends TestCase
     protected function tearDown(): void
     {
         $this->db->close();
+    }
+
+    /** The path the tests' ffmpeg is configured at, a file of its own until a test takes it away. */
+    private function ffmpegProgram(): string
+    {
+        $path = $this->root . '/tools/ffmpeg';
+        if (!is_dir(dirname($path))) {
+            mkdir(dirname($path), 0777, true);
+            file_put_contents($path, 'ffmpeg');
+            chmod($path, 0755);
+        }
+
+        return $path;
+    }
+
+    /** Takes the configured ffmpeg away, as an uninstalled one is. */
+    protected function takeFfmpegAway(): void
+    {
+        unlink($this->ffmpegProgram());
     }
 
     /** An ffmpeg that answers {@see $embeddedCover} and records each command it was run with. */
