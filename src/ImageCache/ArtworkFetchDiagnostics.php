@@ -16,6 +16,17 @@ final class ArtworkFetchDiagnostics
     /** @var list<string> */
     public array $errors = [];
 
+    /** @var list<string> The name of each connection whose error is in {@see $errors}, once each. */
+    public array $sources = [];
+
+    /**
+     * Pictures that were there and could not be used, such as the cover embedded in a damaged music
+     * file. They are no errors, because the file answered, and asking again gives the same answer.
+     *
+     * @var list<string>
+     */
+    public array $unreadable = [];
+
     /**
      * Records transport and response errors without exposing upstream addresses or credentials.
      *
@@ -33,6 +44,17 @@ final class ArtworkFetchDiagnostics
         }
         if ($body === '' || ($contentType !== '' && !str_starts_with(strtolower(trim($contentType)), 'image/'))) {
             $this->errors[] = 'Artwork request returned no image';
+        }
+    }
+
+    /**
+     * Records the error of a connection under its name, so a report says which one it was.
+     */
+    public function recordFrom(string $source, string $error): void
+    {
+        $this->errors[] = $source . ': ' . $error;
+        if (!in_array($source, $this->sources, true)) {
+            $this->sources[] = $source;
         }
     }
 

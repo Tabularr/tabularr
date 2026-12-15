@@ -56,7 +56,9 @@ All notable changes to this project are documented here. The format follows
   others appear once the share answers again. The Events page warns once about a damaged music file,
   and once in all, not once for each album, when FFmpeg is not installed. Write Artwork Files writes
   an embedded cover as the album's cover file, and never copies a cover image the folder already
-  holds.
+  holds. Behind the library's name, a library whose titles have no background or banner, as a music
+  library whose albums have only covers, shows one of its recently added covers, blurred, in place
+  of the placeholder picture.
 - **Library — A title whose folder moved merges by itself, and Title History shows what happened
   to each title.** When a show or film is moved to another drive, which copies its files and then
   deletes the old ones, the next scan makes the title at the old folder and the title at the new
@@ -312,6 +314,14 @@ All notable changes to this project are documented here. The format follows
   media server that has the title does not answer, nothing is written in place of its image, and the
   result says that a source did not answer rather than that none has the image. Artwork Source lists
   TMDB and TVDB when they are connected, and lists only the sources you have connected.
+
+- **Tasks — Write Artwork Files leaves an album one cover.** An album whose folder held a
+  `folder.jpg` got a `cover.jpg` from Lidarr or a media server beside it, so the folder held two
+  covers that could differ. With Existing Artwork Files set to Skip, a `folder.jpg`, `folder.jpeg`,
+  or `folder.png` now counts as the album's cover and nothing is written beside it. Replace moves it
+  to the trash and writes the new cover, and Replace When Different does so only when the pictures
+  differ. The result also names each connection that did not answer, TMDB and TVDB included, and
+  names the music file when the cover embedded in it could not be read.
 
 - **Tasks — A run's card no longer says when it starts once it has started.** A run that waited for
   a later start, such as Compress Update Backups after an update, said "Starts at" on its card and in

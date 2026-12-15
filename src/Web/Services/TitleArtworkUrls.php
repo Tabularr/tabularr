@@ -51,7 +51,7 @@ class TitleArtworkUrls
      */
     public function forTitles(array $mediaTitleIds, array $kinds): array
     {
-        $facts = $this->facts->forTitles($mediaTitleIds);
+        $facts = $this->factsOf($mediaTitleIds, $kinds);
         $artwork = [];
         foreach ($mediaTitleIds as $id) {
             $artwork[$id] = $this->choose($id, $facts[$id] ?? null, $kinds);
@@ -93,7 +93,7 @@ class TitleArtworkUrls
      */
     public function cardPosters(array $mediaTitleIds): array
     {
-        $facts = $this->facts->forTitles($mediaTitleIds);
+        $facts = $this->factsOf($mediaTitleIds, [ArtworkKind::Poster]);
         $cards = [];
         foreach ($mediaTitleIds as $id) {
             $titleFacts = $facts[$id] ?? null;
@@ -152,6 +152,23 @@ class TitleArtworkUrls
             ['still' => $from === ArtworkFrom::Nothing ? '' : $this->urls->buildEpisode($mediaTitleId, $seasonNumber, $episodeNumber, $from === ArtworkFrom::Provider)],
             ['still' => $from],
         );
+    }
+
+    /**
+     * The facts of each title, with the folder cover of each album that can show one where a poster
+     * is asked for, because a folder cover is only ever a poster.
+     *
+     * @param list<int> $mediaTitleIds
+     * @param list<ArtworkKind> $kinds
+     * @return array<int, TitleArtworkFacts>
+     */
+    private function factsOf(array $mediaTitleIds, array $kinds): array
+    {
+        $facts = $this->facts->forTitles($mediaTitleIds);
+
+        return in_array(ArtworkKind::Poster, $kinds, true)
+            ? $this->facts->withFolderCovers($facts, fn(int $id, TitleArtworkFacts $title): bool => $this->cache->sourcesHoldNone($id, ArtworkKind::Poster, $title->origin()))
+            : $facts;
     }
 
     /**

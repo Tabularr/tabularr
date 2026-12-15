@@ -13,6 +13,7 @@ use App\Library\Models\ArtworkFlags;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Results\ProcessOutcome;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Artwork\ArtworkTest;
 
 /**
@@ -27,7 +28,6 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
 {
     private const string TMDB_ORIGINAL = 'https://image.tmdb.org/t/p/original';
     private const string TVDB_POSTER = 'https://artworks.thetvdb.com/banners/posters/1.jpg';
-    private const string NOT_ANSWERED_POSTER = 'The poster was not written, because a source that may have it did not answer';
 
     #[\Override]
     protected function setUp(): void
@@ -77,7 +77,7 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
         $report = $this->export([$this->video()]);
 
         self::assertSame([self::TMDB_ORIGINAL . '/poster.jpg', self::TVDB_POSTER, self::TMDB_ORIGINAL . '/backdrop.jpg'], $this->requests);
-        self::assertStringContainsString('Artwork request failed', $report);
+        self::assertStringContainsString('TMDB: Artwork request failed', $report);
         self::assertStringContainsString('Wrote poster.png from TheTVDB', $report);
         self::assertStringContainsString('Wrote fanart.png from TMDB', $report);
         self::assertSame([], [...$this->logger->messagesAt(LogLevel::Warning), ...$this->logger->messagesAt(LogLevel::Error)]);
@@ -128,8 +128,24 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
         $report = $this->export([$this->video()]);
 
         self::assertSame([self::TMDB_ORIGINAL . '/poster.jpg'], $this->requests);
-        self::assertStringContainsString(self::NOT_ANSWERED_POSTER, $report);
+        self::assertStringContainsString('TMDB: Artwork request failed', $report);
+        self::assertStringContainsString('The poster was not written, because TMDB, which may have it, did not answer', $report);
         self::assertStringNotContainsString('TMDB has no poster', $report);
+    }
+
+    /** With Automatic, each provider that did not answer has its own line, and the last line names them all. */
+    public function testEveryProviderThatDoesNotAnswerIsNamed(): void
+    {
+        $this->seedTitle();
+        $this->seedProviders();
+        $this->response = static fn(): array => self::http(503);
+
+        $report = $this->export([$this->video()]);
+
+        self::assertSame([self::TMDB_ORIGINAL . '/poster.jpg', self::TVDB_POSTER], $this->requests);
+        self::assertStringContainsString('TMDB: Artwork request failed', $report);
+        self::assertStringContainsString('TheTVDB: Artwork request failed', $report);
+        self::assertStringContainsString('The poster was not written, because TMDB and TheTVDB, which may have it, did not answer', $report);
     }
 
     public function testANamedProviderIsTheOnlyOneAsked(): void
@@ -174,7 +190,7 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
         self::assertSame(['http://plex.test/library/metadata/50/thumb'], $this->requests);
         self::assertSame([], glob($this->title . '/poster.*'));
         self::assertStringContainsString('Plex: Artwork request returned HTTP 503', $report);
-        self::assertStringContainsString(self::NOT_ANSWERED_POSTER, $report);
+        self::assertStringContainsString('The poster was not written, because Plex, which may have it, did not answer', $report);
         self::assertStringNotContainsString('No poster on any source', $report, 'Plex did not answer, so nobody knows whether it has a poster.');
     }
 
@@ -236,6 +252,139 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
         self::assertSame([], $this->ffmpegRuns);
     }
 
+    /**
+     * With Skip, a cover or folder image already in the album folder is the album's cover whatever
+     * its name, its letter case, or its format, so Lidarr's cover is not written beside it.
+     */
+    #[DataProvider('albumCoverFiles')]
+    public function testSkipKeepsTheAlbumsOwnCoverFileAndWritesNoneBesideIt(string $name): void
+    {
+        $this->seedTitle(MediaKind::Music);
+        $this->link('lidarr', flags: ArtworkFlags::POSTER);
+        file_put_contents($this->title . '/' . $name, 'the album cover');
+
+        $report = $this->export([$this->video('01 - One.flac', 2)]);
+
+        self::assertSame([], $this->requests, 'Nothing is asked for a cover that is not written.');
+        self::assertStringContainsString('Kept the existing ' . $name, $report);
+        self::assertSame(['01 - One.flac', $name], $this->filesInTheTitle());
+        self::assertSame('the album cover', file_get_contents($this->title . '/' . $name));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function albumCoverFiles(): iterable
+    {
+        foreach (['folder.jpg', 'folder.jpeg', 'folder.png', 'Folder.jpg'] as $name) {
+            yield $name => [$name];
+        }
+    }
+
+    /** An image of another name is no cover of the album, and a movie's folder.jpg is not its poster file. */
+    public function testOnlyAnAlbumsCoverNamesCountAsItsCover(): void
+    {
+        $this->seedTitle(MediaKind::Music);
+        $this->link('lidarr', flags: ArtworkFlags::POSTER);
+        file_put_contents($this->title . '/back.jpg', 'the back');
+        self::assertStringContainsString('Wrote cover.png', $this->export([$this->video('01 - One.flac', 2)]));
+
+        unlink($this->title . '/cover.png');
+        self::assertTrue($this->db->exec('DELETE FROM mediamanager_titles'));
+        $this->seedTitle();
+        $this->link('radarr', flags: ArtworkFlags::POSTER);
+        file_put_contents($this->title . '/folder.jpg', 'a folder image');
+        self::assertStringContainsString('Wrote poster.png', $this->export([$this->video()]));
+        self::assertSame('a folder image', file_get_contents($this->title . '/folder.jpg'));
+    }
+
+    /** Replace moves every cover the folder holds to the trash, so the album ends with the one it wrote. */
+    public function testReplaceLeavesTheAlbumOneCover(): void
+    {
+        $this->seedTitle(MediaKind::Music);
+        $this->link('lidarr', flags: ArtworkFlags::POSTER);
+        $this->options->initialize(['existing_files' => 'replace']);
+        file_put_contents($this->title . '/folder.jpg', 'the old cover');
+
+        self::assertStringContainsString('Would replace folder.jpg with cover.png from Lidarr', $this->export([$this->video('01 - One.flac', 2)], dryRun: true));
+        self::assertStringContainsString('Replaced folder.jpg with cover.png from Lidarr', $this->export([$this->video('01 - One.flac', 2)]));
+
+        self::assertSame(['01 - One.flac', 'cover.png'], $this->filesInTheTitle());
+        self::assertSame('the old cover', file_get_contents($this->root . '/trash/folder.jpg.trashed'));
+    }
+
+    /** Replace When Different keeps a folder.jpg that is the source's own image, and replaces another. */
+    public function testReplaceWhenDifferentComparesTheAlbumsOwnCoverFile(): void
+    {
+        $this->seedTitle(MediaKind::Music);
+        $this->link('lidarr', flags: ArtworkFlags::POSTER);
+        $this->options->initialize(['existing_files' => 'different']);
+        file_put_contents($this->title . '/folder.png', (string) base64_decode(self::PNG));
+
+        self::assertStringContainsString('Kept the existing folder.png because the bytes are identical', $this->export([$this->video('01 - One.flac', 2)]));
+        self::assertSame(['01 - One.flac', 'folder.png'], $this->filesInTheTitle());
+
+        file_put_contents($this->title . '/folder.png', 'another picture');
+        self::assertStringContainsString('Replaced folder.png with cover.png from Lidarr', $this->export([$this->video('01 - One.flac', 2)]));
+        self::assertSame(['01 - One.flac', 'cover.png'], $this->filesInTheTitle());
+    }
+
+    /**
+     * A cover image in the folder that no scan has recorded yet is the album's cover too, so Replace
+     * does not trash it for the copy embedded in the music.
+     */
+    public function testReplaceNeverTradesTheFoldersCoverForTheEmbeddedOne(): void
+    {
+        $this->seedTitle(MediaKind::Music);
+        file_put_contents($this->title . '/folder.jpg', 'the album cover');
+        $this->seedAlbumFile(2, '01 - One.flac', 1);
+        $this->embeddedCover = (string) base64_decode(self::PNG);
+        $this->options->initialize(['existing_files' => 'replace']);
+
+        $report = $this->export([$this->video('01 - One.flac', 2)]);
+
+        self::assertStringContainsString('Kept the album cover the folder already holds in folder.jpg', $report);
+        self::assertSame(['01 - One.flac', 'folder.jpg'], $this->filesInTheTitle());
+        self::assertSame([], $this->ffmpegRuns);
+    }
+
+    /** A cover ffmpeg cannot read from a damaged music file is named with its file, not called absent. */
+    public function testADamagedEmbeddedCoverIsNamedWithItsFile(): void
+    {
+        $this->seedTitle(MediaKind::Music);
+        $this->seedAlbumFile(2, '01 - Damaged.mp3', 1);
+        $this->ffmpegError = "[mp3float @ 0x5591a39aae80] Header missing\nStream map '' matches no streams.";
+
+        // The warning on the Events page comes once, and the result names the file every time.
+        foreach ([1, 2] as $run) {
+            $report = $this->export([$this->video('01 - Damaged.mp3', 2)]);
+            self::assertStringContainsString('The cover embedded in 01 - Damaged.mp3 was not read, because FFmpeg could not read the file', $report, 'Run ' . $run);
+            self::assertStringNotContainsString('on any source', $report);
+            self::assertStringNotContainsString('did not answer', $report);
+        }
+        self::assertSame([], glob($this->title . '/cover.*'));
+    }
+
+    /** An embedded picture in a format that is no image Tabularr reads is named with its file too. */
+    public function testAnEmbeddedCoverThatIsNoImageIsNamedWithItsFile(): void
+    {
+        $this->seedTitle(MediaKind::Music);
+        $this->seedAlbumFile(2, '01 - One.flac', 1);
+        $this->embeddedCover = 'no picture';
+
+        $report = $this->export([$this->video('01 - One.flac', 2)]);
+
+        self::assertStringContainsString('The cover embedded in 01 - One.flac was not read, because it is not a JPEG, PNG, GIF, WebP, or AVIF image', $report);
+        self::assertStringNotContainsString('on any source', $report);
+    }
+
+    /** A music file MediaInfo says has a cover but that holds no picture leaves the album with none. */
+    public function testAnEmbeddedCoverWithNoPictureIsNoCover(): void
+    {
+        $this->seedTitle(MediaKind::Music);
+        $this->seedAlbumFile(2, '01 - One.flac', 1);
+
+        self::assertStringContainsString('No album cover on any source', $this->export([$this->video('01 - One.flac', 2)]));
+    }
+
     /** An album whose only cover is embedded in its music gets it written as its cover file. */
     public function testAnAlbumsEmbeddedCoverIsWrittenAsItsCoverFile(): void
     {
@@ -273,14 +422,20 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
         }
     }
 
+    /** @return list<string> The names in the title folder, its work folders included. */
+    private function filesInTheTitle(): array
+    {
+        return array_values(array_diff(scandir($this->title) ?: [], ['.', '..']));
+    }
+
     /**
      * Runs the export over the title's files and answers the title's report.
      *
      * @param list<TaskRunFile> $files
      */
-    private function export(array $files): string
+    private function export(array $files, bool $dryRun = false): string
     {
-        $task = $this->task();
+        $task = $this->task($dryRun);
         $prepared = $task->prepareDiscovery();
         self::assertTrue($prepared->isSuccess(), $prepared->getMessage());
         new \ReflectionMethod($task, 'beforeBatch')->invoke($task, new BatchContext($files));

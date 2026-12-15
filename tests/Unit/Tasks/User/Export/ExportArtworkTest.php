@@ -447,7 +447,7 @@ final class ExportArtworkTest extends ArtworkTest
         self::assertSame('old', file_get_contents($this->title . '/poster.jpg'));
         self::assertFileDoesNotExist($this->title . '/poster.png');
         self::assertDirectoryDoesNotExist($this->root . '/trash');
-        self::assertStringContainsString('Would replace poster.png from Plex', $this->report($outcome));
+        self::assertStringContainsString('Would replace poster.jpg with poster.png from Plex', $this->report($outcome));
     }
 
     public function testAFailedTitleFailsEachOfItsFiles(): void

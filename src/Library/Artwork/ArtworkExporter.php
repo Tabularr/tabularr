@@ -14,6 +14,7 @@ use App\Core\Files\TransferOptions;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\ImageCache\ArtworkFetchDiagnostics;
@@ -156,7 +157,7 @@ final readonly class ArtworkExporter
         }
         $pending = [];
         foreach ($targets as $target) {
-            $existing = $this->existingFiles($target);
+            $existing = $this->existingFiles($target, $album);
             if ($existing !== [] && $options->existingFiles === 'skip') {
                 $progress->details[] = ['text' => $prefix . 'Kept the existing ' . implode(', ', array_map(basename(...), $existing)), 'action' => 'kept'];
                 continue;
@@ -182,20 +183,28 @@ final readonly class ArtworkExporter
             $progress->details[] = ['text' => $prefix . $error, 'action' => 'fact'];
         }
         // A source that did not answer may hold the image, so nothing lower stands in for it.
-        $folderCover = $resolved === null && $album && $source === null && $diagnostics->errors === [] ? $this->resolver->folderCover($titleId) : null;
-        if ($folderCover !== null && !$folderCover['embedded']) {
-            // The cover is already an image in the album folder, so writing it again would only copy it.
-            $progress->details[] = ['text' => $prefix . 'Kept the album cover the folder already holds in ' . basename($folderCover['path']), 'action' => 'kept'];
-            return;
-        }
-        $unanswered = $diagnostics->errors !== [];
-        if ($folderCover !== null) {
-            $folderDiagnostics = new ArtworkFetchDiagnostics();
-            $resolved = $this->resolver->resolveFromFolder($titleId, $folderDiagnostics);
-            foreach ($folderDiagnostics->errors as $error) {
-                $progress->details[] = ['text' => $prefix . $error, 'action' => 'fact'];
+        if ($resolved === null && $album && $source === null && $diagnostics->errors === []) {
+            // An image in the album folder is already its cover, so neither it nor the copy embedded
+            // in the music is written over it. The folder is asked first, because a cover that came
+            // after the last scan is in no row yet.
+            $inFolder = array_merge(...array_values($pending))[0] ?? null;
+            $folderCover = $inFolder === null ? $this->resolver->folderCover($titleId) : null;
+            if ($folderCover !== null && !$folderCover['embedded']) {
+                $inFolder = $folderCover['path'];
             }
-            $unanswered = $folderDiagnostics->errors !== [];
+            if ($inFolder !== null) {
+                $progress->details[] = ['text' => $prefix . 'Kept the album cover the folder already holds in ' . basename($inFolder), 'action' => 'kept'];
+                return;
+            }
+            $folderDiagnostics = new ArtworkFetchDiagnostics();
+            $resolved = $folderCover === null ? null : $this->resolver->resolveFromFolder($titleId, $folderDiagnostics);
+            $unread = [...$folderDiagnostics->errors, ...$folderDiagnostics->unreadable];
+            foreach ($unread as $reason) {
+                $progress->details[] = ['text' => $prefix . $reason, 'action' => 'kept'];
+            }
+            if ($unread !== []) {
+                return;
+            }
         }
         if ($resolved === null) {
             $label = match ($kind) {
@@ -203,7 +212,7 @@ final readonly class ArtworkExporter
             };
             // A source that did not answer may hold the image, so the report does not say that none has it.
             $message = match (true) {
-                $unanswered => 'The ' . $label . ' was not written, because a source that may have it did not answer',
+                $diagnostics->errors !== [] => 'The ' . $label . ' was not written, because ' . ListWords::joined($diagnostics->sources) . ', which may have it, did not answer',
                 $source === null => 'No ' . $label . ' on any source',
                 default => ArtworkExportOptions::sourceLabel($source) . ' has no ' . $label,
             };
@@ -228,9 +237,11 @@ final readonly class ArtworkExporter
                 $progress->details[] = ['text' => $prefix . 'Could not write ' . basename($path) . ': ' . $fits->getMessage(), 'action' => 'fact'];
                 continue;
             }
+            // A file of the same name is replaced by the new one, and any other name is traded for it.
+            $traded = $existing === [] || $existing === [$path] ? '' : implode(', ', array_map(basename(...), $existing)) . ' with ';
             if ($dryRun) {
                 $progress->wouldWrite = true;
-                $progress->details[] = ['text' => $prefix . ($existing === [] ? 'Would write ' : 'Would replace ') . basename($path) . ' from ' . $resolved->sourceName, 'action' => 'fact'];
+                $progress->details[] = ['text' => $prefix . ($existing === [] ? 'Would write ' : 'Would replace ' . $traded) . basename($path) . ' from ' . $resolved->sourceName, 'action' => 'fact'];
                 continue;
             }
             if (!$this->install($path, $existing, $resolved->image->body, $prefix, $progress)) {
@@ -238,12 +249,7 @@ final readonly class ArtworkExporter
                 continue;
             }
             $progress->written[] = $path;
-            $verb = match (true) {
-                $existing === [] => 'Wrote ',
-                $existing === [$path] => 'Replaced ',
-                default => 'Replaced ' . implode(', ', array_map(basename(...), $existing)) . ' with ',
-            };
-            $progress->details[] = ['text' => $prefix . $verb . basename($path) . ' from ' . $resolved->sourceName . ', ' . $image->width . ' × ' . $image->height . ', ' . $this->bytes->format(strlen($resolved->image->body)), 'action' => $existing === [] ? 'added' : 'changed'];
+            $progress->details[] = ['text' => $prefix . ($existing === [] ? 'Wrote ' : 'Replaced ' . $traded) . basename($path) . ' from ' . $resolved->sourceName . ', ' . $image->width . ' × ' . $image->height . ', ' . $this->bytes->format(strlen($resolved->image->body)), 'action' => $existing === [] ? 'added' : 'changed'];
         }
     }
 
@@ -376,10 +382,14 @@ final readonly class ArtworkExporter
     }
 
     /**
-     * All accepted image extensions matching this basename under filesystem equality.
+     * All accepted image extensions matching this basename under filesystem equality. For an album,
+     * every image in the folder named in {@see ArtworkSourceRepository::FOLDER_COVER_NAMES} counts
+     * too, whatever name the export writes, because a media server reads each of them as the album's
+     * cover and a second one beside it could show another picture.
+     *
      * @return list<string>
      */
-    private function existingFiles(string $base): array
+    private function existingFiles(string $base, bool $album): array
     {
         $directory = dirname($base);
         $entries = @FolderListing::scan(WindowsLongPath::forPhp($directory));
@@ -393,7 +403,9 @@ final readonly class ArtworkExporter
                 continue;
             }
             $path = PathNormalizer::join($directory, $entry);
-            if (PathNormalizer::equalsOnDisk(PathNormalizer::join($directory, pathinfo($entry, PATHINFO_FILENAME)), $base) && is_file(WindowsLongPath::forPhp($path))) {
+            $isTarget = PathNormalizer::equalsOnDisk(PathNormalizer::join($directory, pathinfo($entry, PATHINFO_FILENAME)), $base);
+            $isCover = $album && in_array(strtolower($entry), ArtworkSourceRepository::FOLDER_COVER_NAMES, true);
+            if (($isTarget || $isCover) && is_file(WindowsLongPath::forPhp($path))) {
                 $found[] = $path;
             }
         }

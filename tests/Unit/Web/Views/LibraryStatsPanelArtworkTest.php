@@ -75,6 +75,19 @@ final class LibraryStatsPanelArtworkTest extends TestCase
         self::assertSame(['/media/42/artwork?type=poster', self::placeholder()], self::backdrop($html));
     }
 
+    /**
+     * A music library with no wide image draws an album's cover blurred, because the cover stands in
+     * for the wide image it lacks, as a movie library's poster does.
+     */
+    public function testAMusicLibraryWithNoWideImageDrawsACoverBlurred(): void
+    {
+        $title = ['banner' => '', 'fanart' => ''] + self::title(42);
+        $html = $this->renderPanel(['backdrop_titles' => [$title]], 'music');
+
+        self::assertSame(['/media/42/artwork?type=poster', self::placeholder()], self::backdrop($html));
+        self::assertStringContainsString('data-backdrop="poster"', $html);
+    }
+
     /** A band with no background shows the placeholder, so the None setting draws it in place of the artwork. */
     public function testTheNoneSettingDrawsThePlaceholder(): void
     {

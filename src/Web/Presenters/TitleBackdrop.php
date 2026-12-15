@@ -17,7 +17,7 @@ use App\Web\Templating\AssetVersionStamp;
  * first, then the wide artwork the setting prefers and the other kind after it, then the poster,
  * drawn blurred, and then the title's poster behind a season's. The library band tries the same
  * wide artwork and poster of one title from its pool, and a music library's band tries the
- * album's cover, drawn sharp. An album draws its artist's fanart first whatever the setting
+ * album's cover, drawn sharp, or blurred where the library has no wide artwork. An album draws its artist's fanart first whatever the setting
  * says, None included, and the None setting draws only the placeholder for any other title,
  * because a band with no background shows the placeholder. The selection band and the shelf's
  * peek card draw the placeholder through this class too, so it is the one owner of its path.
@@ -30,7 +30,7 @@ final readonly class TitleBackdrop
     /** An image drawn as it is. */
     public const string LOOK_ART = 'art';
 
-    /** A portrait image blurred into a wash of its colors. */
+    /** A poster or an album cover blurred into a wash of its colors. */
     public const string LOOK_POSTER = 'poster';
 
     /** The bundled placeholder. */
@@ -63,8 +63,9 @@ final readonly class TitleBackdrop
 
     /**
      * The library band's images for one title of its backdrop pool under the same setting. A
-     * music library draws the album's cover sharp whatever the setting says, because the cover
-     * is the album's own picture.
+     * music library draws the album's cover whatever the setting says, because the cover is the
+     * album's own picture. An album with no wide image reaches the pool only where no title has
+     * one, and its cover is drawn blurred, as a poster that stands in for wide artwork is.
      *
      * @param array<array-key, mixed> $title the pool entry, with its `banner`, `fanart` and `poster` URLs
      */
@@ -72,7 +73,7 @@ final readonly class TitleBackdrop
     {
         $url = static fn(string $key): string => trim(Cast::toString($title[$key] ?? ''));
         if ($isMusicLibrary) {
-            return self::ofImages([['url' => $url('poster'), 'look' => self::LOOK_ART]]);
+            return self::ofImages([['url' => $url('poster'), 'look' => $url('fanart') === '' && $url('banner') === '' ? self::LOOK_POSTER : self::LOOK_ART]]);
         }
         $wide = match ($preference) {
             'fanart' => ['fanart', 'banner'],

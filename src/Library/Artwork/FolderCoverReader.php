@@ -73,7 +73,8 @@ class FolderCoverReader
 
     /**
      * The cover's picture, or null when the file is too large or holds no raster image, or when its
-     * folder did not answer, which the diagnostics record.
+     * folder did not answer, which the diagnostics record. They also name an embedded cover that was
+     * there and could not be read, for a report.
      *
      * @param array{path: string, embedded: bool, stamp: string} $cover
      */
@@ -81,6 +82,9 @@ class FolderCoverReader
     {
         $bytes = $cover['embedded'] ? $this->embedded($cover['path'], $diagnostics) : $this->imageFile($cover['path'], $diagnostics);
         $image = $bytes === null ? null : CoverImage::fromFetchedBytes($bytes);
+        if ($image === null && $bytes !== null && $cover['embedded'] && $diagnostics !== null) {
+            $diagnostics->unreadable[] = 'The cover embedded in ' . basename($cover['path']) . ' was not read, because it is not a JPEG, PNG, GIF, WebP, or AVIF image';
+        }
         if ($image === null) {
             $this->logger->debug('No cover art could be read from ' . LogText::path($cover['path']), LogCategory::forClass(self::class));
         }
@@ -167,11 +171,16 @@ class FolderCoverReader
             $this->ffmpegDownUntil = $this->clock->now() + SettingsRegistry::MEDIA_ARTWORK_UNANSWERED_RETRY_SECONDS;
         }
         $run->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
-        if ($ran && !$timedOut && !$run->isSuccess() && !self::holdsNoPicture($output) && self::firstWarning($path)) {
-            $this->logger->warning(
-                'The cover embedded in ' . LogText::path($path) . ' was not read, because ffmpeg could not read the file: ' . self::reason($output),
-                LogCategory::forClass(self::class),
-            );
+        if ($ran && !$timedOut && !$run->isSuccess() && !self::holdsNoPicture($output)) {
+            if ($diagnostics !== null) {
+                $diagnostics->unreadable[] = 'The cover embedded in ' . basename($path) . ' was not read, because FFmpeg could not read the file';
+            }
+            if (self::firstWarning($path)) {
+                $this->logger->warning(
+                    'The cover embedded in ' . LogText::path($path) . ' was not read, because ffmpeg could not read the file: ' . self::reason($output),
+                    LogCategory::forClass(self::class),
+                );
+            }
         }
 
         return $run->isFailureOrNoOp() || $bytes === '' ? null : $bytes;

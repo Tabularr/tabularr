@@ -213,6 +213,7 @@ final class AlbumFolderCoverReadTest extends ArtworkTest
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
 
         self::assertStringContainsString('The folder of 01 - One.flac did not answer, so the album cover was not read', (string) $outcome->report?->toLogLine());
+        self::assertStringNotContainsString('a source', (string) $outcome->report?->toLogLine(), 'The folder\'s own line already says what was not read.');
         self::assertSame([], $this->ffmpegRuns);
         self::assertSame([], glob($this->title . '/cover.*'));
     }
