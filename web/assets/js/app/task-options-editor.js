@@ -429,6 +429,28 @@ export function createTaskOptionsEditor(fields, def, options = {}) {
         syncRemovesTracksNote(bar?.querySelector("[data-removes-tracks-note]"), options, selectedPresetIds());
     }
 
+    /** Whether a chosen track preset turned the conversion to MKV on, so leaving the preset out turns it off again. */
+    let presetsConvert = false;
+
+    /**
+     * Follows the chosen track presets with Convert Unsupported Videos to MKV, the one option a
+     * track preset holds beside its tracks. A person's own choice stays while no chosen preset
+     * has the option.
+     */
+    function syncPresetConversion() {
+        const field = fields.querySelector("[data-option-key=\"convert_to_mkv\"]");
+        if (!(field instanceof HTMLInputElement) || taskKey !== roleKey("editTracks")) {
+            return;
+        }
+        const chosen = new Set(selectedPresetIds().map(String));
+        const converts = presets().some((/** @type {Record<string, any>} */ preset) => chosen.has(String(preset.id)) && preset.options?.convert_to_mkv === true);
+        if (converts !== presetsConvert && field.checked !== converts) {
+            field.checked = converts;
+            refresh(def);
+        }
+        presetsConvert = converts;
+    }
+
     /**
      * Applies a preset's options and selects it in the bar.
      * @param {string|number} presetId
@@ -918,7 +940,10 @@ export function createTaskOptionsEditor(fields, def, options = {}) {
             rememberWidgets(bar);
             const combo = bar.querySelector("[data-combo]");
             getCombobox(combo?.id || "")?.subscribe((value) => void selectPreset(value));
-            bar.querySelector("[data-token-field]")?.addEventListener("change", syncRemovalNote);
+            bar.querySelector("[data-token-field]")?.addEventListener("change", () => {
+                syncRemovalNote();
+                syncPresetConversion();
+            });
             syncRemovalNote();
             refreshSave();
         };

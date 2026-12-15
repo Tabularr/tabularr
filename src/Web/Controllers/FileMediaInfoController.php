@@ -23,6 +23,7 @@ use App\Library\Identity\MediaIdentityRepository;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\Worker\MediaFileReferences;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
+use App\Streaming\VideoCopyCheck;
 use App\Tasks\Execution\History\TrashCompanionLocator;
 use App\Tasks\Staging\StagedOutputLocator;
 use App\Web\Config\Icon;
@@ -48,12 +49,13 @@ final class FileMediaInfoController
      * answers 200 with this shape instead of an error status.
      */
     private const array EMPTY_MEDIAINFO = [
-        'needs_transcode' => false,
-        'audio_tracks'    => [],
-        'video_codec'     => null,
-        'video_mime'      => null,
-        'container_mime'  => null,
-        'text_tracks'     => [],
+        'needs_transcode'    => false,
+        'audio_tracks'       => [],
+        'video_codec'        => null,
+        'video_mime'         => null,
+        'container_mime'     => null,
+        'needs_video_encode' => false,
+        'text_tracks'        => [],
     ];
 
     public function __construct(
@@ -72,6 +74,7 @@ final class FileMediaInfoController
         private readonly StagedOutputLocator $stagedOutputs,
         private readonly TrashCompanionLocator $trashCompanions,
         private readonly CliViewerTurn $cliViewerTurn,
+        private readonly VideoCopyCheck $videoCopyCheck,
     ) {}
 
     /** GET /ui/files/{mediaFileId}/mediainfo */
@@ -95,21 +98,25 @@ final class FileMediaInfoController
             return ApiResponder::error(ReaderMessage::of($read), 500, 'db_error');
         }
         $file = $read->getValue();
-        $containerMime = $file === null
-            ? null
-            : self::containerMime($file->fileExtension !== '' ? $file->fileExtension : (string) pathinfo($file->filename, PATHINFO_EXTENSION));
+        $extension = $file === null
+            ? ''
+            : ($file->fileExtension !== '' ? $file->fileExtension : (string) pathinfo($file->filename, PATHINFO_EXTENSION));
+        $playback = [
+            'container_mime' => self::containerMime($extension),
+            'needs_video_encode' => $file !== null && $this->videoCopyCheck->needsEncode($file->filePath, $extension),
+        ];
 
         $record = $result->getValue();
         if ($record === null) {
             return ApiResponder::ok([
                 'needs_transcode' => false, 'audio_tracks' => [], 'video_codec' => null, 'video_mime' => null,
-                'container_mime' => $containerMime,
+                ...$playback,
             ]);
         }
 
         return ApiResponder::ok([
             ...$this->mediainfoPresenter->build($record, $this->config->settingBool('ui.mediainfo_friendly_labels')),
-            'container_mime' => $containerMime,
+            ...$playback,
         ]);
     }
 
@@ -211,15 +218,19 @@ final class FileMediaInfoController
      */
     private function mediainfoForPath(string $filePath, string $context, string $extension = ''): Response
     {
-        $containerMime = self::containerMime($extension !== '' ? $extension : TrashDirectoryNames::extensionOf($filePath));
+        $extension = $extension !== '' ? $extension : TrashDirectoryNames::extensionOf($filePath);
+        $playback = [
+            'container_mime' => self::containerMime($extension),
+            'needs_video_encode' => $this->videoCopyCheck->needsEncode($filePath, $extension),
+        ];
         $probed = $this->versions->probe($filePath, 0, $context)->log($this->resultHandler, __METHOD__);
         if ($probed->isFailure()) {
-            return ApiResponder::ok(array_replace(self::EMPTY_MEDIAINFO, ['container_mime' => $containerMime]));
+            return ApiResponder::ok(array_replace(self::EMPTY_MEDIAINFO, $playback));
         }
 
         return ApiResponder::ok([
             ...$this->mediainfoPresenter->build($probed->getValue(), $this->config->settingBool('ui.mediainfo_friendly_labels')),
-            'container_mime' => $containerMime,
+            ...$playback,
         ]);
     }
 

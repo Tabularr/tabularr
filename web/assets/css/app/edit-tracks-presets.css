@@ -8,6 +8,38 @@
     flex: 0 0 auto;
 }
 
+/* The check that lets Apply convert a video whose container cannot hold its edits. */
+.et-convert {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-3) var(--space-9);
+    border-bottom: 1px solid var(--border);
+    font-size: var(--text-label);
+}
+
+.et-convert[hidden] {
+    display: none;
+}
+
+.et-convert-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--text);
+    cursor: pointer;
+}
+
+.et-convert-count {
+    color: var(--text);
+}
+
+.et-convert-note {
+    color: var(--text-muted);
+}
+
 .et-file-filters {
     display: inline-flex;
     align-items: center;

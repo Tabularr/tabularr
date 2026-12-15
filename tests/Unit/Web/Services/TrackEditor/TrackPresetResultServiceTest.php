@@ -118,7 +118,7 @@ final class TrackPresetResultServiceTest extends TestCase
 
     public function testAContainerEditTracksDoesNotChangeIsReported(): void
     {
-        $this->file('D:/media/a.avi');
+        $this->file('D:/media/a.flac');
 
         self::assertSame('Edit Tracks changes MKV, MP4, and M4V files only.', $this->service()->result(['version' => 2], 5)->getMessage());
     }

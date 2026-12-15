@@ -19,6 +19,7 @@ final readonly class SubtitleEmbedEntry implements PlanEntryInterface
         public int    $fingerprintSize,
         public int    $fingerprintMtime,
         public array  $files,
+        public bool   $keepsContainer = false,
     ) {}
 
     #[\Override]

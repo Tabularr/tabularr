@@ -46,7 +46,7 @@ class TrackEditStartPlanner
             return Result::noOp('The launch planned the files.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $this->logger->info('Planning the files now that the wait for them to settle is over.', LogCategory::forClass(self::class));
-        $compiled = $this->launchPlanner->compile($request->presets, $request->mediaFileIds, $targetPaths, $runsAgain, $request->walksFolders, $readsDetailedFirst)->log($this->resultHandler, __METHOD__);
+        $compiled = $this->launchPlanner->compile($request->presets, $request->mediaFileIds, $targetPaths, $runsAgain, $request->walksFolders, $readsDetailedFirst, $options)->log($this->resultHandler, __METHOD__);
         if ($compiled->isFailure()) {
             return $compiled;
         }

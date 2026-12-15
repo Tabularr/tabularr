@@ -52,7 +52,7 @@ A run on a library or a folder looks in the library database for videos that hav
 
 ### Audio Languages to Keep
 
-The list matches by family: `en` keeps every English track, `en-US` only American English. Some releases tag English tracks `enm`, the code for Middle English, which `en` does not cover, so the default lists `enm` on its own. The default also keeps `mul`, the code for a track in several languages. A track tagged `und`, the code for an undetermined language, or with no tag at all, is decided by *Remove Undetermined Audio* before this list is read, so `und` in the list changes nothing. Add the language of a title you watch in its original, such as `ja`, to keep its original audio too.
+The list matches by family: `en` keeps every English track, `en-US` only American English. `no` keeps Norwegian Bokmål and Nynorsk as well. Some releases tag English tracks `enm`, the code for Middle English, which `en` does not cover, so the default lists `enm` on its own. The default also keeps `mul`, the code for a track in several languages. A track tagged `und`, the code for an undetermined language, or with no tag at all, is decided by *Remove Undetermined Audio* before this list is read, so `und` in the list changes nothing. Add the language of a title you watch in its original, such as `ja`, to keep its original audio too.
 
 ### Remove Undetermined Audio
 

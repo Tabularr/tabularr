@@ -768,14 +768,19 @@ describe('renderOptionFields() panels', () => {
     it("points Edit Tracks' Task Options tab at the presets chosen above", () => {
         installTaskKeys();
         const host = render({
-            key: TASK_KEYS.editTracks, default_options: {},
-            options_schema: [{key: 'skip_processed', type: 'checkbox', label: 'Skip processed', group: 'master', section: 'selection'}],
+            key: TASK_KEYS.editTracks, default_options: {convert_to_mkv: false},
+            options_schema: [
+                {key: 'convert_to_mkv', type: 'checkbox', label: 'Convert Unsupported Videos to MKV', folded: true},
+                {key: 'skip_processed', type: 'checkbox', label: 'Skip processed', group: 'master', section: 'selection'},
+            ],
         });
 
         const taskPanel = host.querySelector('[data-option-panel="task"]');
         expect(taskPanel.textContent).toContain('Presets');
         expect(taskPanel.textContent).toContain('Edit Presets');
         expect(taskPanel.textContent).not.toContain('This task has no options of its own.');
+        // The note stays beside the task's one option, which sits under Advanced.
+        expect(taskPanel.querySelector('.option-fold [data-option-key="convert_to_mkv"]').checked).toBe(false);
     });
 
     it('says so when a task has no options', () => {

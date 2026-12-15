@@ -14,7 +14,7 @@ final class Mp4TrackDefaults
     {
         $kind = self::refusedKind($container, $streams);
 
-        return $kind === null ? null : sprintf('Track edits skip this file because MP4 requires a Default %s track. Convert to MKV first.', $kind);
+        return $kind === null ? null : sprintf('An MP4 cannot hold this edit, because it needs a Default %s track. Turn on Convert Unsupported Videos to MKV to edit it.', $kind);
     }
 
     /**

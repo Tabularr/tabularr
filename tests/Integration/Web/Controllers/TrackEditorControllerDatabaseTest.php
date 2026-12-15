@@ -236,12 +236,12 @@ final class TrackEditorControllerDatabaseTest extends ControllerDatabaseTest
         $handler = $this->createMock(TaskHandler::class);
         $handler->expects(self::once())->method('launch')->with([
             'task_key' => TaskKeys::of(EditTracks::class), 'preset_ids' => [], 'applied_presets' => TrackPresetChain::fromRequest($presets), 'plan' => $plan,
-            'options' => ['check_file_use' => false, 'ask_connections_to_rescan' => true],
+            'options' => ['check_file_use' => false, 'ask_connections_to_rescan' => true, 'convert_to_mkv' => true],
             'trigger_source' => 'manual',
         ])->willReturn($failed ? Result::commandFailure('Queue failed') : Result::successWithArray(['id' => 42]));
         $this->replaceService(TaskHandler::class, $handler);
         $response = $this->service(TrackEditorController::class)->editTracksLaunch(new Request('POST', '/', body: [
-            'plan' => $plan, 'presets' => $presets, 'check_file_use' => '0', 'ask_connections_to_rescan' => '1',
+            'plan' => $plan, 'presets' => $presets, 'check_file_use' => '0', 'ask_connections_to_rescan' => '1', 'convert_to_mkv' => '1',
         ], headers: ['Host' => ' localhost:8321 ']));
         $this->assertJsonResponse($response, $failed ? 400 : 200, $failed ? ['ok' => false, 'error' => 'Queue failed'] : ['ok' => true, 'job' => ['id' => 42]]);
     }

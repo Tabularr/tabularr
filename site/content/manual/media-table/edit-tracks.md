@@ -19,9 +19,21 @@ covers:
 
 ## Many files at once
 
-The dialog opens at most 2,000 MKV, MP4, and M4V files at once, which holds a whole long series, such as an anime with more than a thousand episodes. Other files in the selection do not count toward that, and a selected folder adds only its video files, so the subtitles, artwork, and NFO files beside the episodes stay out of the list. For a larger show, open the dialog on a few season folders at a time.
+The dialog opens at most 2,000 video files at once, which holds a whole long series, such as an anime with more than a thousand episodes. Other files in the selection do not count toward that, and a selected folder adds only its video files, so the subtitles, artwork, and NFO files beside the episodes stay out of the list. For a larger show, open the dialog on a few season folders at a time.
 
 Opened on several files, the dialog has a search box and *Supported Files Only* to narrow the list, and a line says how many files they hide, with *Show All* to bring them back. A hidden file keeps your edits but sits out: the presets, *Apply Edits*, and the subtitle content check work on the files that show, and the footer counts the ones left out. Clicking the error or warning total in the footer shows only the files that have one. *Reset* clears hidden files too, and *Apply Edits* closes the dialog, so both ask first when a hidden file has edits you made by hand.
+
+## Videos Edit Tracks cannot write
+
+The task writes MKV, MP4, and M4V files. The dialog lists the tracks of other videos too, such as an AVI, a MOV, or a WebM, and you edit them like any other. Such a video can hold the edits only as an MKV, so while the list holds one, *Convert Unsupported Videos to MKV* stands above the tracks with the formats and how many videos there are of each. It also counts an MP4 whose edits leave it without a *Default* track of a kind, which an MP4 cannot hold.
+
+With the check on, *Apply Edits* converts each such video that you edited, with its edits, in one run. A video with no edit stays as it is. With the check off, *Apply Edits* asks first, and says what happens to the original:
+
+- *Convert to MKV* goes on and converts them.
+- *Edit Only the Other Files* leaves these videos out, when others have edits too.
+- *Go Back* starts nothing and keeps your edits.
+
+The picture and the sound are copied without encoding them again. [Convert Unsupported Videos to MKV](../edit-tasks/edit-tracks.md#convert-unsupported-videos-to-mkv) on the task's page says what else the conversion does.
 
 ## Removing tracks
 

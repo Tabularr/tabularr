@@ -19,10 +19,8 @@ use PHPUnit\Framework\TestCase;
  * changed cell of the table rather than as a filter that quietly stops finding a track.
  *
  * The table holds the disagreements a person can see, which stand until someone decides how to
- * settle them: a selection of `no` misses a track tagged `nb` or `nn`, which Edit Tracks counts as
- * Norwegian, a selection of `pt-BR` misses a track tagged `pob`, and a subtitle file named with
- * `pob` reads as `pt` and one named with `enm` as no language. A cell that changes on purpose
- * changes in the fixture in the same commit.
+ * settle them: a subtitle file named with `pob` reads as `pt` and one named with `enm` as no
+ * language. A cell that changes on purpose changes in the fixture in the same commit.
  */
 final class LanguageCodeTableTest extends TestCase
 {
@@ -58,16 +56,20 @@ final class LanguageCodeTableTest extends TestCase
         }
     }
 
-    /** The disagreements between a selection and a track the table's header names, each pinned. */
-    public function testTheKnownDisagreementsStandAsRecorded(): void
+    /** A selection and Edit Tracks count the same written forms, so a track is never Norwegian in one alone. */
+    public function testASelectionAndEditTracksAgreeOnTheWrittenForms(): void
     {
         $utils = new LanguageUtils();
         $matcher = new LanguageMatcher($utils);
         $tracks = new TrackLanguageNormalizer($utils);
 
-        self::assertFalse($matcher->matches('nb', ['no']));
-        self::assertTrue($tracks->isNamedBy('nb', 'no'));
-        self::assertFalse($matcher->matches('pob', ['pt-BR']));
+        foreach (['no', 'nb', 'nn', 'sv'] as $track) {
+            foreach (['no', 'nb', 'nn', 'sv'] as $named) {
+                self::assertSame($tracks->isNamedBy($track, $named), $matcher->matches($track, [$named]), $track . ' named by ' . $named);
+            }
+        }
+        self::assertTrue($matcher->matches('nb', ['no']));
+        self::assertTrue($matcher->matches('pob', ['pt-BR']));
         self::assertSame('pt-br', $utils->wholeTag('pob'));
         self::assertSame($tracks->comparisonTag('en-US'), $tracks->comparisonTag('en_US'));
     }

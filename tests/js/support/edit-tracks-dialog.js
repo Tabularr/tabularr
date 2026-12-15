@@ -116,10 +116,10 @@ export function trackView({id = 0, uid = "", type = "audio", codec = "AAC", lang
 
 /**
  * A file as the server describes it.
- * @param {{id: number|string, tracks?: Array<object>, container?: string, supported?: boolean, reason?: string,
+ * @param {{id: number|string, tracks?: Array<object>, container?: string, supported?: boolean, converts?: boolean, reason?: string,
  *     path?: string, filename?: string, analysis?: Array<object>, analysisHtml?: string}} file
  */
-export function fileView({id, tracks = [], container = "mkv", supported = true, reason = "", path = "", filename = "", analysis = [], analysisHtml = ""}) {
+export function fileView({id, tracks = [], container = "mkv", supported = true, converts = false, reason = "", path = "", filename = "", analysis = [], analysisHtml = ""}) {
     return {
         mediaFileId: String(id),
         path: path || `/tv/E0${id}.${container}`,
@@ -127,6 +127,7 @@ export function fileView({id, tracks = [], container = "mkv", supported = true, 
         container,
         iconHtml: "",
         supported,
+        converts,
         reason,
         analysis,
         analysisHtml,
@@ -153,6 +154,7 @@ export function viewsFromMarkup(html) {
         id: file.getAttribute("data-media-file-id") ?? String(index + 1),
         container: file.getAttribute("data-container") || "mkv",
         supported: file.getAttribute("data-supported") !== "0",
+        converts: file.getAttribute("data-converts") === "1",
         path: file.getAttribute("data-path") || "",
         tracks: [...file.querySelectorAll(".et-track")].map((row) => ({...trackView({
             id: row.getAttribute("data-track-id") ?? 0,

@@ -480,7 +480,7 @@ note whose code names the case, `file_skipped` or `mp4_without_default`, with th
 | Case | Reason shown before a run | Reason on the run's row |
 |---|---|---|
 | Tracks to Keep of a type with If None Match on Skip the File left no track of that type, or commentary alone | "No audio track matches Tracks to Keep, so the file is skipped." With commentary left, "No audio track but commentary matches Tracks to Keep, so the file is skipped." | "No audio track other than a commentary track matches Tracks to Keep, and the preset skips such a file, because its If None Match setting is Skip the File" |
-| An MP4 or M4V file's kept tracks of one type would all lose the default flag | "Track edits skip this file because MP4 requires a Default subtitle track. Convert to MKV first." | The same, without the closing period |
+| An MP4 or M4V file's kept tracks of one type would all lose the default flag | "An MP4 cannot hold this edit, because it needs a Default subtitle track. Turn on Convert Unsupported Videos to MKV to edit it." | The same, without the closing period |
 
 A skip shows before a run rather than in a log after it, so a preset that leaves files out
 says so where the user chooses it.
@@ -489,7 +489,7 @@ says so where the user chooses it.
 |---|---|
 | Result panel | Shows the reason and the file's tracks unchanged. |
 | Launch from the task picker, the API, a webhook, or a schedule | The file stays in the plan with the case and the type of track under `preset_skip`, so the run lists it as skipped with the reason on its row in the task monitor. The launch result names the skipped files too. A launch a person starts that skips every file is refused with the reason, while a schedule's, a trigger's, or an API call's runs and lists each file as skipped, because nobody waits for its answer and Sonarr or Radarr reads a refused call as a failed one. |
-| [Edit Tracks](../site/content/manual/edit-tasks/edit-tracks.md) | The reason shows above the file. The launch leaves the file out of its plan unless a track of it was changed by hand. A launch that would skip every file stops. |
+| [Edit Tracks](../site/content/manual/edit-tasks/edit-tracks.md) | The reason shows above the file. The launch leaves the file out of its plan unless a track of it was changed by hand. A launch that would skip every file stops. An MP4 that needs a Default track is no skip there, because Apply asks to convert it. |
 
 Nothing is written to a skipped file: Edit Tracks checks it against its plan, as it does every
 file, and skips it with the reason before the applier sees it.
@@ -612,7 +612,9 @@ nothing, as "Flag sources" says.
 The applier checks the plan against the file again before it writes, because the file may
 have changed since the launch.
 
-- Another container is skipped with "Convert to MKV first."
+- A video whose container cannot hold its edit is converted with the edit while `convert_to_mkv` is
+  on, as "Converting a video with its edit" says, and is skipped with a reason that names the option
+  while it is off. A file that is no video is skipped with "Convert to MKV first."
 - A truncated source, a stream the file no longer has, a changed kind, or a changed UID
   fails the file.
 - A plan lists every track of the file it was made from. A file with more or fewer tracks fails,
@@ -626,6 +628,32 @@ have changed since the launch.
   fails with the [Extract Audio](../site/content/manual/audio-tasks/extract-audio.md) or [Extract Video](../site/content/manual/convert-tasks/extract-video.md) task to run instead.
 - The MP4 default check of "Skip the File" runs again on the stored plan.
 - A plan that changes nothing completes without writing.
+
+## Converting a video with its edit
+
+`convert_to_mkv`, Convert Unsupported Videos to MKV, is an option of Edit Tracks and off by default.
+`TrackEditConversion` owns its key, its name, and which files it takes: the videos
+`VideoContainers` says Tabularr converts, and an MP4 or M4V whose edit would leave a type of track
+with no default. Audio, subtitle files, and any path under a `BDMV` or `VIDEO_TS` folder are never
+taken.
+
+- `TrackEditConverter` runs one mkvmerge command that converts and edits, through `MkvConversion`,
+  the service Convert to MKV uses. So the same rules hold: nothing is encoded, the duration is
+  checked, a track mkvmerge left out holds the output in Staged Files, and on any failure the
+  original is where it was.
+- The edit is judged against the MKV the file would become, `TrackFileSnapshot::asMkv()`, because a
+  flag an AVI cannot state gets a value there. A video the edit leaves as that MKV would be is not
+  converted.
+- While the option is on, `EditTracks::prepareDiscovery()` adds the containers it converts to the
+  run's extensions, unless a person changed them. A saved list that holds the default counts as
+  unchanged.
+- The plan marks each entry it converts with `converts`, so the launch and the run count them, and
+  the run leaves out those whose last output waits in Staged Files.
+- Schedules and triggers hold no options, so a preset carries the option beside its recipe, as
+  `convert_to_mkv` in its stored options. One converting preset turns it on for the run, unless the
+  launch posts the option itself. Export and Copy JSON hold the recipe alone and leave it out.
+- The Edit Tracks dialog always posts the option. Its question before a conversion is
+  `askToConvert()` in `app/convert-to-mkv.js`, which Edit Subtitles asks too, so both say the same.
 
 ## The builder
 

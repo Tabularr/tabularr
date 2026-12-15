@@ -1839,7 +1839,9 @@ A field label is a noun phrase of two to four words in title case, such as
 no trailing colon.
 
 A checkbox that turns on an action is labeled with that action as a verb phrase of at most
-four words in title case, such as `Skip Files in Use` or `Ask Connections to Rescan`.
+four words in title case, such as `Skip Files in Use` or `Ask Connections to Rescan`. A label that
+says something else without a fifth word is listed with its reason in
+`TaskOptionSchemaCheck::LONGER_LABELS`.
 The same words name the option wherever it appears: a dialog, the Run Task panel,
 Settings → Tasks, and the task monitor. A field that holds a value keeps a noun phrase.
 

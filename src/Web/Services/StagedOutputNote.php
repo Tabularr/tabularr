@@ -22,8 +22,8 @@ final readonly class StagedOutputNote
 {
     private const string SETTING = 'tasks.default_auto_accept';
 
-    /** The containers whose track edits always write a new video. */
-    private const array REWRITTEN_CONTAINERS = ['mp4', 'm4v'];
+    /** The one container whose labels are changed in place. Any other video gets a new file. */
+    private const string EDITED_IN_PLACE = 'mkv';
 
     public function __construct(
         private Config       $config,
@@ -85,7 +85,7 @@ final readonly class StagedOutputNote
         return array_any(
             Cast::toList($route->plan['entries'] ?? null),
             static fn(mixed $entry): bool => is_array($entry)
-                && in_array(Cast::toString($entry['container'] ?? ''), self::REWRITTEN_CONTAINERS, true),
+                && Cast::toString($entry['container'] ?? '') !== self::EDITED_IN_PLACE,
         );
     }
 }

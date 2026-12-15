@@ -23,6 +23,7 @@ use App\Tasks\TrackEdit\Issues\TrackPresetIssueMapper;
 use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeV2;
 use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeV2Factory;
 use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeV2Parser;
+use App\Tasks\TrackEdit\TrackEditConversion;
 use App\Tasks\TrackEdit\TrackPresetChain;
 use App\Tasks\TrackEdit\TrackSnapshotService;
 use App\Tasks\User\Convert\EditTracks;
@@ -90,11 +91,8 @@ final class TrackEditPreviewService
                 $skipped[] = ['media_file_id' => $fileId, 'reason' => ReaderMessage::of($snapshot)];
                 continue;
             }
-            $preview = $this->trackRecipeCompiler->compile(
-                $snapshot->getValue(),
-                $recipes,
-                $this->languageUtils->trackTitleNameMap(),
-            );
+            // The dialog asks before it converts a video, so an edit only an MKV can hold is shown.
+            [, $preview] = TrackEditConversion::compile($this->trackRecipeCompiler, $snapshot->getValue(), $recipes, $this->languageUtils->trackTitleNameMap(), TrackEditConversion::isConvertible($file->filePath));
             array_push($issues, ...TrackPresetIssueMapper::preview($preview));
             if ($preview->skipped) {
                 $skipped[] = ['media_file_id' => $fileId, 'reason' => $preview->skipReason];

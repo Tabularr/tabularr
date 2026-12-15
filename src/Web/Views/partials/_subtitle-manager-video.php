@@ -87,7 +87,9 @@ foreach ($video->tracks as $track) {
         . ' data-source="' . ViewEscape::escape($track->id) . '" data-key="' . ViewEscape::escape($track->key) . '"'
         . ' data-origin="' . ($track->external ? 'external' : 'embedded') . '" data-language="' . ViewEscape::escape($chipCode($track)) . '"'
         . ' data-label="' . ViewEscape::escape(($video->code !== '' ? $video->code . ' ' : '') . $track->label()) . '"'
-        . ' data-refuse="' . ViewEscape::escape($refuseAttribute($track)) . '" data-action="subtitles.focus-track">'
+        . ' data-refuse="' . ViewEscape::escape($refuseAttribute($track)) . '"'
+        . ($track->conversions === [] ? '' : ' data-converts="' . ViewEscape::escape(implode(' ', array_map(static fn(string $action, string $format): string => $action . ':' . $format, array_keys($track->conversions), $track->conversions))) . '"')
+        . ' data-action="subtitles.focus-track">'
         . '<label class="checkbox-hit-area"><input type="checkbox" class="sm-check" tabindex="-1" aria-label="Select this subtitle" data-action-change="subtitles.check-track"><span class="checkbox-hit-area__ring"></span></label><span></span>'
         . '<span class="sm-nm">' . $nameHtml . '</span>'
         . '<span class="sm-lg" data-col="language"' . ValueTitle::attribute($track->languageCode === '' ? '' : $languageLabel($track)) . '>' . ($track->languageCode === '' ? '<span class="sm-muted">No language</span>' : ViewEscape::escape($languageLabel($track))) . '</span>'

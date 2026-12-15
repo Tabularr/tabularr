@@ -5,6 +5,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
+use App\Tasks\TrackEdit\TrackEditConversion;
 use App\Web\Config\Icon;
 use App\Web\Help\HelpDialog;
 use App\Web\Help\HelpTip;
@@ -133,6 +134,7 @@ foreach ($files as $file) {
         'container'    => Cast::toString($file['container'] ?? ''),
         'iconHtml'     => Cast::toString($file['iconHtml'] ?? ''),
         'supported'    => (bool) ($file['supported'] ?? false),
+        'converts'     => (bool) ($file['converts'] ?? false),
         'reason'       => Cast::toString($file['reason'] ?? ''),
         'analysis'     => $analysis,
         'analysisHtml' => $analysisHtml,
@@ -229,6 +231,17 @@ foreach ($files as $file) {
                         <button type="button" class="btn btn--xs btn--ghost" data-tooltip="Empty the search and show every file" data-action="track-editor.show-all">Show All</button>
                     <?= HiddenLine::close() ?>
                 </div>
+            </div>
+
+            <?php // Shown by app/track-editor while a shown file needs it, which says for how many
+            // videos and of which formats. The label is the task option's own.?>
+            <div class="et-convert" id="et-convert" hidden>
+                <label class="et-convert-label">
+                    <input type="checkbox" id="et-convert-check">
+                    <span><?= ViewEscape::escape(TrackEditConversion::LABEL) ?></span>
+                </label>
+                <span class="et-convert-count" id="et-convert-count"></span>
+                <span class="et-convert-note">Only a video you edit is converted.</span>
             </div>
 
             <?php // The selector strip picks the tracks a bulk change acts on. It sits outside the

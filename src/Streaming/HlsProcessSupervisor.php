@@ -28,6 +28,9 @@ class HlsProcessSupervisor
 {
     public const string CANCELLATION_FILE = '.hls.canceled';
 
+    /** What a lock starts with once its ffmpeg was stopped. */
+    private const string STOPPED = 'stopped:';
+
     public function __construct(
         private readonly ResultHandler $resultHandler,
     ) {}
@@ -161,7 +164,7 @@ class HlsProcessSupervisor
 
         @ftruncate($lockHandle, 0);
         @rewind($lockHandle);
-        @fwrite($lockHandle, 'stopped:' . time());
+        @fwrite($lockHandle, self::STOPPED . time());
         @fflush($lockHandle);
         if ($ownsLock) {
             $this->releaseSessionLock($lockHandle);
@@ -186,6 +189,20 @@ class HlsProcessSupervisor
         }
 
         return $process->pid;
+    }
+
+    /**
+     * Whether the ffmpeg of the session has ended, by itself or by a stop. False for the
+     * placeholder written before a launch, because that ffmpeg has yet to start.
+     */
+    public function hasEnded(string $lockPath): bool
+    {
+        $text = (string) @file_get_contents($lockPath);
+        $process = self::parseProcess($text);
+
+        return $process === null
+            ? str_starts_with($text, self::STOPPED)
+            : $this->presenceOf($process, false) === ProcessPresence::Gone;
     }
 
     /** The process that has `$pid` now, with its start mark. A seam, as {@see spawnDetached()} is. */

@@ -144,6 +144,12 @@ class LanguageUtils
     private const array OWN_TAGS = ['yue' => 'yue', 'cmn' => 'cmn', 'pob' => 'pt-br', 'zhtw' => 'zh-tw'];
 
     /**
+     * The language each written form of it belongs to, by lowercase ISO 639-1 code. Files are mostly
+     * tagged with the form, as a Norwegian film's tracks are tagged `nb`, and titles with the language.
+     */
+    private const array WRITTEN_FORMS = ['nb' => 'no', 'nn' => 'no'];
+
+    /**
      * ISO 639-2 codes that name no language, with their names. They are offered by the
      * language catalog and stay out of {@see LANGUAGE_MAP}, so {@see normalizeToIso2()}
      * never answers one.
@@ -425,6 +431,37 @@ class LanguageUtils
         }
 
         return $language . '-' . $rest;
+    }
+
+    /**
+     * The written forms a language holds, such as `nb` and `nn` for `no`, by lowercase ISO 639-1
+     * code. A form holds none, because Bokmål is not Nynorsk.
+     *
+     * @return list<string>
+     */
+    public function writtenFormsOf(string $code): array
+    {
+        return array_map(strval(...), array_keys(self::WRITTEN_FORMS, strtolower($code), true));
+    }
+
+    /** The language a lowercase code is a written form of, such as `no` for `nb`, or the code itself. */
+    public function wholeLanguageOf(string $code): string
+    {
+        return self::WRITTEN_FORMS[$code] ?? $code;
+    }
+
+    /**
+     * The other tags that {@see wholeTag()} reads as a lowercase regional tag, such as `pob` for
+     * `pt-br` and `zhtw` for `zh-tw`.
+     *
+     * @return list<string>
+     */
+    public function otherTagsFor(string $regionalTag): array
+    {
+        return array_values(array_filter(
+            array_map(strval(...), array_keys(self::OWN_TAGS, $regionalTag, true)),
+            static fn(string $tag): bool => $tag !== $regionalTag,
+        ));
     }
 
     /**

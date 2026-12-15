@@ -11,6 +11,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
+use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\FileUseCause;
@@ -24,6 +25,7 @@ use App\MediaProcessing\Pipeline\Services\Mp4TrackDefaults;
 use App\Tasks\Batch\Contracts\PlansAtRunStartInterface;
 use App\Tasks\Batch\Contracts\UsesDetailedMediaInfoInterface;
 use App\Tasks\Batch\DetailedMediaInfoCheck;
+use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -37,13 +39,18 @@ use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
+use App\Tasks\Execution\History\TaskRunHistory;
+use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\Plans\TrackEditEntry;
 use App\Tasks\Plans\TrackEditPlan;
 use App\Tasks\Plans\TrackEditPresetSkip;
+use App\Tasks\Staging\StagingSkips;
 use App\Tasks\TrackEdit\Compiler\TrackCompilationNoteCode;
 use App\Tasks\TrackEdit\StreamKind;
 use App\Tasks\TrackEdit\TrackEditApplier;
+use App\Tasks\TrackEdit\TrackEditConversion;
+use App\Tasks\TrackEdit\TrackEditConverter;
 use App\Tasks\TrackEdit\TrackEditDefaultProjection;
 use App\Tasks\TrackEdit\TrackEditDisposition;
 use App\Tasks\TrackEdit\TrackEditMediaInfoNeed;
@@ -57,7 +64,9 @@ use App\Tasks\TrackEdit\TrackEditStartPlanner;
  * {@see TrackEditPlan} by hand, and a launch from the picker or from a schedule with a
  * recipe preset has the recipe compiler compute an entry from the file's immutable
  * snapshot. Either way {@see TrackEditApplier} routes it to mkvpropedit for a props-only
- * edit, an mkvmerge remux for a reorder or a drop, or an ffmpeg remux for mp4. Every
+ * edit, an mkvmerge remux for a reorder or a drop, or an ffmpeg remux for mp4. A video whose
+ * container cannot hold its edit is skipped, or converted to MKV with the edit by
+ * {@see TrackEditConverter} while Convert Unsupported Videos to MKV is on. Every
  * applied change installs a new `media_files` version, bumping `[CMvN]`, through
  * FileInstaller.
  *
@@ -78,13 +87,14 @@ use App\Tasks\TrackEdit\TrackEditStartPlanner;
     keepsNoCopy        : true,
     fileHistoryRestores: true,
     stagesOutput       : true,
-    description        : 'Audio, subtitle, and video tracks in MKV, MP4, and M4V files are reordered, removed, retagged, and given new flags.',
+    description        : 'Audio, subtitle, and video tracks in MKV, MP4, and M4V files are reordered, removed, retagged, and given new flags. With Convert Unsupported Videos to MKV on, other videos are converted to MKV as they are edited.',
     icon               : 'fa-sliders',
     category           : 'edit',
     changeVerb         : 'edited',
     defaults           : [
         'include_extensions'            => VideoContainers::EDIT_TRACKS,
         'skip_processed'          => false,
+        TrackEditConversion::OPTION => TrackEditConversion::DEFAULT,
     ],
     // `ask_connections_to_rescan` is a master option, declared in
     // {@see \App\Tasks\Execution\Models\MasterOptions} under the `side_effects` section,
@@ -92,7 +102,17 @@ use App\Tasks\TrackEdit\TrackEditStartPlanner;
     // both tables at once. The Edit Tracks dialog still posts them, and a posted master key
     // reaches RunOptions through TaskOptionApplier as a posted task key reaches
     // TaskRunOptions.
-    optionsSchema      : [],
+    optionsSchema      : [
+        [
+            'key'         => TrackEditConversion::OPTION,
+            'type'        => 'checkbox',
+            'label'       => TrackEditConversion::LABEL,
+            'description' => 'A video whose container cannot hold its edit, such as an AVI, a MOV, or a WebM, is converted to MKV and edited in the same run. '
+                . 'Nothing is encoded again, and a video that the presets leave as it is stays as it is. '
+                . 'When this is off, the run skips such a video.',
+            'folded'      => true,
+        ],
+    ],
     mutatesFiles       : true,
     leavesDiscTreesWhole: true,
     planClass          : TrackEditPlan::class,
@@ -101,12 +121,16 @@ use App\Tasks\TrackEdit\TrackEditStartPlanner;
         'An MKV edited where it stands' => [ExternalTool::MkvPropEdit],
         'An MKV it rewrites' => [ExternalTool::MkvMerge],
         'An MP4 or M4V' => [ExternalTool::Ffmpeg, ExternalTool::MediaInfo],
+        'A video it converts to MKV' => [ExternalTool::MkvMerge, ExternalTool::Ffprobe, ExternalTool::MediaInfo],
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
 )]
 class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfoInterface, PlansAtRunStartInterface
 {
+    /** Whether the run has said how many videos it converts. A run has one instance of the task. */
+    private bool $saidConversions = false;
+
     /**
      * A recipe reads the fields {@see TrackEditMediaInfoNeed} names, so a file whose fast read can
      * hide one of them is edited only once its Detailed MediaInfo is read.
@@ -132,11 +156,14 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
     #[SkipReason(when: 'The run carries an edit plan from Edit Tracks, and the plan does not name the file.')]
     private const string NOT_PLANNED = 'The track edit plan has no entry for this file';
 
-    #[SkipReason(when: 'The file is neither MKV nor MP4, as an AVI or a WebM is, even when a run lists its extension.', blocked: true)]
+    #[SkipReason(when: 'The video is neither MKV nor MP4, as an AVI or a WebM is, and *Convert Unsupported Videos to MKV* is off.', blocked: true)]
+    private const string VIDEO_NOT_CONVERTED = 'Edit Tracks cannot write the tracks of a video in the {container} format. Turn on Convert Unsupported Videos to MKV to edit it';
+
+    #[SkipReason(when: 'The file is no video, as an MP3 is, even when a run lists its extension.', blocked: true)]
     private const string OTHER_CONTAINER = 'Track edits skip the "{container}" container. Convert to MKV first';
 
-    #[SkipReason(when: 'The file is an MP4 and the edit would leave a kind of track with no Default track, which an MP4 cannot hold.', blocked: true)]
-    private const string MP4_NEEDS_DEFAULT = 'Track edits skip this file because MP4 requires a Default {kind} track. Convert to MKV first';
+    #[SkipReason(when: 'The file is an MP4, the edit would leave a kind of track with no Default track, which an MP4 cannot hold, and *Convert Unsupported Videos to MKV* is off.', blocked: true)]
+    private const string MP4_NEEDS_DEFAULT = 'An MP4 cannot hold this edit, because it needs a Default {kind} track. Turn on Convert Unsupported Videos to MKV to edit it';
 
     #[SkipReason(when: 'A preset of the run has Skip the File as the If None Match setting of its Tracks to Keep, and no audio track, or no subtitle track, of the file other than a commentary track matches the languages it keeps.')]
     private const string PRESET_KEEPS_NO_TRACK = 'No {track} other than a commentary track matches Tracks to Keep, and the preset skips such a file, because its If None Match setting is Skip the File';
@@ -156,8 +183,59 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
         private readonly MediaInfoService $mediainfoService,
         private readonly TrackEditRepeatGuard $repeatGuard,
         private readonly TrackEditStartPlanner $startPlanner,
+        private readonly TrackEditConverter $converter,
+        private readonly TrackEditConversion $conversion,
+        private readonly TaskRunOptions $taskRunOptions,
+        private readonly StagingSkips $stagingSkips,
+        private readonly TaskRunHistory $taskRunHistory,
     ) {
         parent::__construct($config, $logger, $resultHandler);
+    }
+
+    /**
+     * While the run converts, it also takes the videos Edit Tracks cannot write, unless a person
+     * set its extensions, as {@see TrackEditConversion::extensions()} decides.
+     *
+     * @return Result<null>
+     */
+    #[\Override]
+    public function prepareDiscovery(): Result
+    {
+        if ($this->converts()) {
+            $listed = array_values(array_map(Cast::toString(...), $this->runOptions->getIncludeExtensions()));
+            $this->runOptions->replaceIncludeExtensions($this->conversion->extensions($listed));
+        }
+
+        return parent::prepareDiscovery();
+    }
+
+    /**
+     * Says once, before the first file, how many videos the run converts, which the launch counted
+     * in its plan. A video whose last output waits in Staged Files, or was rejected, is skipped
+     * rather than converted, so it is not counted.
+     */
+    #[\Override]
+    protected function beforeBatch(BatchContext $batch): void
+    {
+        $plan = $this->taskPlanRegistry->getPlan();
+        if ($this->saidConversions || !$this->converts() || !$plan instanceof TrackEditPlan) {
+            return;
+        }
+        $this->saidConversions = true;
+        $skips = $this->stagingSkips->forTask($this->taskRunHistory->currentTaskKey());
+        $videos = count(array_filter($plan->entries(), static fn(TrackEditEntry $entry): bool => $entry->converts && $skips->reportFor($entry->mediaFileId) === null));
+        if ($videos > 0) {
+            $this->logger->info(CountFormatter::withNoun($videos, 'video', 'videos') . match (true) {
+                $this->runOptions->isDryRun() => ' would be converted to MKV with ' . ($videos === 1 ? 'its' : 'their') . ' edits.',
+                $videos === 1 => ' is converted to MKV with its edits.',
+                default => ' are converted to MKV with their edits.',
+            }, LogCategory::forClass(self::class));
+        }
+    }
+
+    private function converts(): bool
+    {
+        return Cast::toBool($this->taskRunOptions->get(TrackEditConversion::OPTION, TrackEditConversion::DEFAULT), TrackEditConversion::DEFAULT);
     }
 
     /** @return Result<ProcessOutcome> */
@@ -218,6 +296,11 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
         }
 
         $dryRun = $this->runOptions->isDryRun();
+        $converts = $this->converts() && $this->converter->isNeeded($taskRunFile, $entry, $record);
+        // A file only an MKV could be edited in, and whose tracks need no edit, keeps its container.
+        if ($this->converts() && !$converts && $this->editNeedsMkv($taskRunFile, $entry, $record)) {
+            return Result::successWithObject(self::alreadyMatches());
+        }
 
         // The applier both decides and performs the edit, either an in-place mkvpropedit or
         // a remux and install, so the claim comes before it is invoked. A dry run never
@@ -225,6 +308,16 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
         $claim = $this->claimFileForMutation($taskRunFile);
         if ($claim->isFailureOrNoOp()) {
             return $claim;
+        }
+
+        if ($converts) {
+            return $dryRun
+                ? Result::successWithObject(
+                    (new ProcessOutcomeBuilder())->markWouldChange()->report($this->convertedReport($taskRunFile, $entry, $record, true))->build(),
+                    'Dry run: would convert the video to MKV and edit its tracks.',
+                    LogLevel::Verbose,
+                )->withCategory(LogCategory::forClass(self::class))
+                : $this->convertWithEdits($taskRunFile, $entry, $record);
         }
 
         $applyResult = $this->trackEditApplier->apply($taskRunFile, $entry, $record, $dryRun)->log($this->resultHandler, __METHOD__);
@@ -244,7 +337,7 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
                     LogLevel::Verbose,
                 )->withCategory(LogCategory::forClass(self::class))
                 : Result::successWithObject($this->changedOutcome($this->editedReport($entry, $record, false))),
-            TrackEditDisposition::Completed => Result::successWithObject((new ProcessOutcomeBuilder())->markEvaluated()->report(FileReport::summary('The tracks already match the edit'))->build()),
+            TrackEditDisposition::Completed => Result::successWithObject(self::alreadyMatches()),
             TrackEditDisposition::Skipped => ItemResult::skippedReason($this->appliedSkip($taskRunFile, $entry, $record))->withCategory(LogCategory::forClass(self::class)),
         };
     }
@@ -263,6 +356,44 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
     public function processItemCleanup(TaskRunFile $taskRunFile): void
     {
         $this->trackEditApplier->cleanup();
+        $this->converter->cleanup();
+    }
+
+    /**
+     * Converts the video and edits it in one new file. One whose conversion had to leave a track
+     * out waits in Staged Files with the reason, as Convert to MKV's does.
+     *
+     * @return Result<ProcessOutcome>
+     */
+    private function convertWithEdits(TaskRunFile $taskRunFile, TrackEditEntry $entry, MediaInfoRecord $record): Result
+    {
+        $report = $this->convertedReport($taskRunFile, $entry, $record, false);
+        $result = $this->converter->convert($taskRunFile, $entry, $record)->log($this->resultHandler, __METHOD__);
+        if ($result->isFailure()) {
+            return Result::commandFailure('Could not convert the video to MKV with its track edits')->withCause($result);
+        }
+        $converted = $result->getValue();
+        if ($converted->leftOut === '') {
+            return Result::successWithObject($this->changedOutcome($report));
+        }
+
+        return Result::successWithObject(
+            $this->changedOutcome($report->withDetail(FileReportDetail::text($converted->leftOut)))->needingALook($converted->leftOut),
+        );
+    }
+
+    /** What the conversion did, above what {@see editedReport()} says of the edit. */
+    private function convertedReport(TaskRunFile $taskRunFile, TrackEditEntry $entry, MediaInfoRecord $record, bool $dryRun): FileReport
+    {
+        $edited = $this->editedReport($entry, $record, $dryRun);
+        $report = FileReport::summary(sprintf(
+            '%s %s to MKV and %s',
+            $dryRun ? 'Would convert' : 'Converted',
+            strtoupper($taskRunFile->getExtension()),
+            lcfirst($dryRun ? (string) preg_replace('/^Would /', '', $edited->summary) : $edited->summary),
+        ));
+
+        return array_reduce($edited->details, static fn(FileReport $said, FileReportDetail $detail): FileReport => $said->withDetail($detail), $report);
     }
 
     /**
@@ -283,6 +414,18 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
         return TaskSkip::of(self::PRESETS_NEVER_SETTLE, presets: $names);
     }
 
+    private static function alreadyMatches(): ProcessOutcome
+    {
+        return (new ProcessOutcomeBuilder())->markEvaluated()->report(FileReport::summary('The tracks already match the edit'))->build();
+    }
+
+    /** Whether the file's own container cannot be written with the tracks the plan asks for. */
+    private function editNeedsMkv(TaskRunFile $taskRunFile, TrackEditEntry $entry, MediaInfoRecord $record): bool
+    {
+        return TrackEditConversion::isUnsupportedVideo($taskRunFile->getRealPath())
+            || Mp4TrackDefaults::refusedKind($taskRunFile->getExtension(), TrackEditDefaultProjection::streams($entry, $record)) !== null;
+    }
+
     /**
      * The reason the applier skipped the file. It skips a container it cannot edit, and an
      * MP4 the edit would leave with no Default track of a kind, and asks the same question
@@ -293,9 +436,11 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
         $container = strtolower($taskRunFile->getExtension());
         $kind = Mp4TrackDefaults::refusedKind($container, TrackEditDefaultProjection::streams($entry, $record));
 
-        return $kind === null
-            ? TaskSkip::of(self::OTHER_CONTAINER, container: $container)
-            : TaskSkip::of(self::MP4_NEEDS_DEFAULT, kind: $kind);
+        return match (true) {
+            $kind !== null => TaskSkip::of(self::MP4_NEEDS_DEFAULT, kind: $kind),
+            TrackEditConversion::isUnsupportedVideo($taskRunFile->getRealPath()) => TaskSkip::of(self::VIDEO_NOT_CONVERTED, container: strtoupper($container)),
+            default => TaskSkip::of(self::OTHER_CONTAINER, container: $container),
+        };
     }
 
     /**
