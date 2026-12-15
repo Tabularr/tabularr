@@ -23,12 +23,14 @@ final readonly class SubtitleManagerScope
      * @param list<int> $fileIds
      * @param list<int> $openedFileIds
      * @param list<string> $openedTrackKeys
+     * @param bool $keepsOrder Whether the tree lists the videos in the order of `$fileIds`, and not by path.
      */
     private function __construct(
         public array $fileIds,
         public string $folderPath,
         public array $openedFileIds = [],
         public array $openedTrackKeys = [],
+        public bool $keepsOrder = false,
     ) {}
 
     /**
@@ -44,7 +46,7 @@ final readonly class SubtitleManagerScope
             return new self([], $folder, $opened, $tracks);
         }
 
-        return new self(self::ids($request, 'file_ids', SettingsRegistry::SUBTITLE_MANAGER_MAX_VIDEOS + 1), '', $opened, $tracks);
+        return new self(self::ids($request, 'file_ids', SettingsRegistry::SUBTITLE_MANAGER_MAX_VIDEOS + 1), '', $opened, $tracks, $request->getStringQuery('keep_order') === '1');
     }
 
     /**
@@ -99,7 +101,16 @@ final readonly class SubtitleManagerScope
      */
     public function withFiles(array $fileIds): self
     {
-        return new self($fileIds, '', $this->openedFileIds, $this->openedTrackKeys);
+        return new self($fileIds, '', $this->openedFileIds, $this->openedTrackKeys, $this->keepsOrder);
+    }
+
+    /**
+     * The same scope with its videos listed in the order of its files, as a Review of New Subtitles
+     * opens it, so the tree and its walk follow the order of the page. A folder lists by path.
+     */
+    public function keepingOrder(): self
+    {
+        return new self($this->fileIds, $this->folderPath, $this->openedFileIds, $this->openedTrackKeys, true);
     }
 
     public static function ofFiles(int ...$fileIds): self
@@ -114,7 +125,7 @@ final readonly class SubtitleManagerScope
      */
     public function openedOn(array $fileIds): self
     {
-        return new self($this->fileIds, $this->folderPath, $fileIds, $this->openedTrackKeys);
+        return new self($this->fileIds, $this->folderPath, $fileIds, $this->openedTrackKeys, $this->keepsOrder);
     }
 
     public function isFolder(): bool
@@ -140,10 +151,10 @@ final readonly class SubtitleManagerScope
     {
         return $this->isFolder()
             ? ['folder_path' => $this->folderPath]
-            : ['file_ids' => array_slice($this->fileIds, 0, SettingsRegistry::SUBTITLE_MANAGER_MAX_VIDEOS + 1)];
+            : ['file_ids' => array_slice($this->fileIds, 0, SettingsRegistry::SUBTITLE_MANAGER_MAX_VIDEOS + 1), ...($this->keepsOrder ? ['keep_order' => '1'] : [])];
     }
 
-    /** The scope as a query string, `file_ids[]` repeated or one `folder_path`. */
+    /** The scope as a query string, `file_ids[]` repeated, with `keep_order` when it keeps their order, or one `folder_path`. */
     public function queryString(): string
     {
         return http_build_query($this->query(), '', '&', PHP_QUERY_RFC3986);

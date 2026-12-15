@@ -53,8 +53,9 @@ class SpeechProfileFileRead
             return $done->isFailure() ? $done : Result::successWithObject(new SpeechProfileRead(SpeechProfileRead::GONE), '', LogLevel::Debug);
         }
         $path = $ask->filePath;
-        if (!self::isAsScanned($ask, $path)) {
-            return $this->refuse($ask, SpeechProfileRefusal::FileChanged);
+        $notAsScanned = self::notAsScanned($ask, $path);
+        if ($notAsScanned !== null) {
+            return $this->refuse($ask, $notAsScanned);
         }
 
         $tracks = $this->reader->tracks($path)->log($this->resultHandler, __METHOD__);
@@ -86,10 +87,11 @@ class SpeechProfileFileRead
         if ($profile->isFailure()) {
             return $this->refuse($ask, SpeechProfileRefusal::ReadFailed);
         }
-        if (!self::isAsScanned($ask, $path)) {
-            // The file was replaced or edited while FFmpeg read it, so the speech read may be of
-            // the old file, the new one, or both, and the next scan records the new file.
-            return $this->refuse($ask, SpeechProfileRefusal::FileChanged);
+        $notAsScanned = self::notAsScanned($ask, $path);
+        if ($notAsScanned !== null) {
+            // The file was replaced, edited, or deleted while FFmpeg read it, so the speech read may
+            // be of the old file, the new one, or both, and the next scan records the new file.
+            return $this->refuse($ask, $notAsScanned);
         }
         $read = $profile->getValue();
         $readMs = (int) round(($this->clock->now() - $started) * 1000);
@@ -119,18 +121,21 @@ class SpeechProfileFileRead
     }
 
     /**
-     * Whether the file is still the one the last library scan recorded, by its size and modified
-     * time, which it reads from the drive each time.
+     * Why the file is not the one the last library scan recorded, or null when it still is, by its
+     * size and modified time, which it reads from the drive each time. A file that is not there is
+     * told apart from a changed one, because the two send a person to different places.
      *
      * @phpstan-impure
      */
-    private static function isAsScanned(SpeechProfileAsk $ask, string $path): bool
+    private static function notAsScanned(SpeechProfileAsk $ask, string $path): ?SpeechProfileRefusal
     {
-        clearstatcache(true, WindowsLongPath::forPhp($path));
+        $phpPath = WindowsLongPath::forPhp($path);
+        clearstatcache(true, $phpPath);
+        if (!is_file($phpPath)) {
+            return SpeechProfileRefusal::FileMissing;
+        }
 
-        return is_file(WindowsLongPath::forPhp($path))
-            && filesize(WindowsLongPath::forPhp($path)) === $ask->fileSize
-            && filemtime(WindowsLongPath::forPhp($path)) === $ask->fileMtime;
+        return filesize($phpPath) === $ask->fileSize && filemtime($phpPath) === $ask->fileMtime ? null : SpeechProfileRefusal::FileChanged;
     }
 
     /**

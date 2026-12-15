@@ -222,7 +222,8 @@ full.
   Catch third-party exceptions only at the adapter boundary. (`docs/RESULT_FLOW.md`)
 - Media identity is durable. A scan or a missing file never deletes the
   `media_titles → media_volumes → media_entries → media_items` chain. Only a user-confirmed
-  purge does. (`docs/MEDIA_IDENTITY.md`)
+  purge does, and a person's Split Apart takes back the empty rows its own merge made.
+  (`docs/MEDIA_IDENTITY.md`)
 - Schema changes go through `SchemaMigrator` and bump `SCHEMA_VERSION`. A repository never
   runs ad-hoc `ALTER TABLE`.
 - All SQL uses prepared and bound statements, and `prepare() === false` is a loud

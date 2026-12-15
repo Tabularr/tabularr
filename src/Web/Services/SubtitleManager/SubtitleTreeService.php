@@ -14,6 +14,7 @@ use App\Library\Files\MediaFileScopeRepository;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
+use App\MediaProcessing\Subtitles\Inventory\VideoSubtitles;
 
 /**
  * Builds the Edit Subtitles tree for a scope, and one video's rows with their text read.
@@ -150,11 +151,15 @@ final readonly class SubtitleTreeService
 
         $fileIds = array_slice($scope->fileIds, 0, $limit);
         $inventory = $this->inventoryService->forVideos($fileIds)->log($this->resultHandler, __METHOD__);
+        $current = $fileIds;
         if ($inventory->isSuccess()) {
             $current = $this->followReplacements($fileIds, $inventory->getValue());
             if ($current !== $fileIds) {
                 $inventory = $this->inventoryService->forVideos($current)->log($this->resultHandler, __METHOD__);
             }
+        }
+        if ($scope->keepsOrder && $inventory->isSuccess()) {
+            $inventory = Result::successWithObject(self::inOrderOf($inventory->getValue(), $current), '', LogLevel::Debug);
         }
         if ($inventory->isFailure() || count($scope->fileIds) <= $limit) {
             return $inventory;
@@ -166,6 +171,20 @@ final readonly class SubtitleTreeService
             'Subtitle inventory cut at ' . $limit . ' files.',
             LogLevel::Debug,
         )->withCategory(LogChannel::SUBTITLE_MANAGER);
+    }
+
+    /**
+     * The inventory with its videos, which it lists by path, in the order of these ids.
+     *
+     * @param list<int> $fileIds
+     */
+    private static function inOrderOf(SubtitleInventory $inventory, array $fileIds): SubtitleInventory
+    {
+        $place = array_flip($fileIds);
+        $videos = $inventory->videos;
+        usort($videos, static fn(VideoSubtitles $left, VideoSubtitles $right): int => ($place[$left->videoId] ?? PHP_INT_MAX) <=> ($place[$right->videoId] ?? PHP_INT_MAX));
+
+        return new SubtitleInventory($videos, $inventory->unmatched, $inventory->unlistedFolders, $inventory->truncated);
     }
 
     /**

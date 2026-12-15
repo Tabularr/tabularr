@@ -357,6 +357,109 @@ final class TitleMergeTest extends TestCase
         self::assertSame([], self::assertSucceeded($this->merges()->settle([], [], self::NOW)), 'A pair a person split is never merged again.');
     }
 
+    /**
+     * The kept title gets an item, an episode, and a season for what only the merged title held,
+     * and Split Apart takes back each one that is still empty. What came to them since stays: the
+     * item a new file is on, and the episode Sonarr described.
+     */
+    public function testSplitApartRemovesTheEmptyItemsTheMergeMade(): void
+    {
+        [$old, $oldFiles] = $this->series($this->old, [1, 2, 3, 4], live: false);
+        $secondSeason = $this->identity()->findOrCreateMediaVolume($old, 2, self::MONTH_AGO);
+        $entry = (int) $this->identity()->findOrCreateMediaEntry($old, $secondSeason, 21, self::MONTH_AGO);
+        $oldFiles[] = $this->file(self::assertSucceeded($this->identity()->findOrCreateEntryItem($old, [$entry], 1, self::MONTH_AGO)), $this->old . '/Lab Show - S02E21.mkv', false, 'same21', self::MONTH_AGO);
+        [$new] = $this->series($this->new, [1], live: true, foundAt: self::HOUR_AGO, tvdbId: 424242);
+        $emptyOfItsOwn = $this->titleItem($new);
+        $itemBefore = $this->itemsOf($new)[1];
+        self::assertSucceeded($this->merge()->merge($old, $new, TitleChangeCause::tabularr(), 'files', self::NOW));
+        $items = $this->itemsOf($new);
+        self::assertSame([1, 2, 3, 4, 21], array_keys($items), 'The merge made an item for each episode only the old title held.');
+        $arrived = $this->file($items[3], $this->new . '/Lab Show - S01E03.mkv', true, 'arrived', self::NOW);
+        $this->db()->exec("INSERT INTO mediamanager_entries (media_entry_id, connection_id, service, remote_id, created_at, updated_at) SELECT id, 1, 'sonarr', '4', '" . self::NOW . "', '" . self::NOW . "' FROM media_entries WHERE media_title_id = $new AND number = 4");
+
+        self::assertSucceeded($this->merge()->split($old, TitleChangeCause::person(), true, self::NOW));
+
+        self::assertSame([1 => $itemBefore, 3 => $items[3]], $this->itemsOf($new), 'The item a file arrived on stays, and the empty ones are gone.');
+        self::assertSame($items[3], $this->scalar("SELECT media_item_id FROM media_files WHERE id = $arrived"));
+        self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM media_items WHERE id = $emptyOfItsOwn"), 'An empty item the merge did not make stays.');
+        self::assertSame(['1', '3', '4'], $this->column("SELECT number FROM media_entries WHERE media_title_id = $new ORDER BY number"), 'The episode Sonarr described stays.');
+        self::assertSame(['1'], $this->column("SELECT number FROM media_volumes WHERE media_title_id = $new"), 'The season the merge made is gone.');
+        self::assertSame([1, 2, 3, 4, 21], array_keys($this->itemsOf($old)), 'The old title keeps every item of its own.');
+        self::assertSame(5, $this->scalar("SELECT COUNT(*) FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id WHERE mi.media_title_id = $old"));
+    }
+
+    /** Tabularr's own split runs inside a scan, and a scan deletes no identity, so it leaves the empty items. */
+    public function testASplitTabularrMakesLeavesTheItems(): void
+    {
+        [$old, $oldFiles] = $this->series($this->old, [1, 2], live: false);
+        [$new] = $this->series($this->new, [1], live: true, foundAt: self::HOUR_AGO);
+        self::assertSucceeded($this->merge()->merge($old, $new, TitleChangeCause::tabularr(), 'files', self::NOW));
+
+        self::assertSucceeded($this->merge()->split($old, TitleChangeCause::tabularr(), false, self::NOW));
+
+        self::assertSame([1, 2], array_keys($this->itemsOf($new)));
+    }
+
+    /**
+     * When the kept title was merged on into a third one, that merge's record names the kept
+     * title's items, so splitting the first merge leaves them for the second one's Split Apart.
+     */
+    public function testSplittingTheFirstOfTwoMergesLeavesTheItemsTheSecondNames(): void
+    {
+        $thirdPath = $this->tempDir . '/lib/Series/ANIME-SUB/Lab Show (2020)';
+        [$first, $firstFiles] = $this->series($this->old, [1, 2], live: false);
+        [$second, $secondFiles] = $this->series($this->new, [1], live: true, foundAt: self::HOUR_AGO);
+        self::assertSucceeded($this->merge()->merge($first, $second, TitleChangeCause::tabularr(), 'files', self::NOW));
+        $this->db()->exec("UPDATE media_files SET deleted_at = '" . self::NOW . "', deleted_reason = 'missing' WHERE id = {$secondFiles[0]}");
+        [$third] = $this->series($thirdPath, [1], live: true, foundAt: self::NOW);
+        self::assertSucceeded($this->merge()->merge($second, $third, TitleChangeCause::tabularr(), 'files', self::NOW));
+
+        self::assertSucceeded($this->merge()->split($first, TitleChangeCause::person(), true, self::NOW));
+        self::assertSame([1, 2], array_keys($this->itemsOf($second)));
+
+        self::assertSucceeded($this->merge()->split($second, TitleChangeCause::person(), true, self::NOW));
+        self::assertSame([1], array_keys($this->itemsOf($third)));
+        self::assertSame(2, $this->scalar("SELECT COUNT(*) FROM media_files f JOIN media_items mi ON mi.id = f.media_item_id WHERE mi.media_title_id = $first AND f.id IN (" . implode(', ', $firstFiles) . ')'), 'The second split leaves the files the first one gave back.');
+        self::assertNull($this->db()->querySingle('SELECT 1 FROM pragma_foreign_key_check'));
+    }
+
+    /** Merge Again merges only a pair a person split apart, as the dialog offers it. */
+    public function testMergeAgainMergesOnlyAPairAPersonSplit(): void
+    {
+        [$old] = $this->series($this->old, [1], live: false);
+        [$new] = $this->series($this->new, [1], live: true, foundAt: self::HOUR_AGO);
+
+        $never = $this->merge()->mergeAgain($old, $new, self::NOW);
+        self::assertTrue($never->isFailure(), 'Two titles never merged are not merged again.');
+        self::assertSame('These two titles were not split apart, so there is nothing to merge again.', $never->getMessage());
+        self::assertNull($this->scalar("SELECT merged_into_id FROM media_titles WHERE id = $old"));
+
+        self::assertSucceeded($this->merge()->merge($old, $new, TitleChangeCause::tabularr(), 'files', self::NOW));
+        self::assertSucceeded($this->merge()->split($old, TitleChangeCause::tabularr(), false, self::NOW));
+        self::assertTrue($this->merge()->mergeAgain($old, $new, self::NOW)->isFailure(), 'A split Tabularr made is not one a person undoes.');
+
+        self::assertSucceeded($this->merge()->merge($old, $new, TitleChangeCause::tabularr(), 'files', self::NOW));
+        self::assertSucceeded($this->merge()->split($old, TitleChangeCause::person(), true, self::NOW));
+        self::assertSucceeded($this->merge()->mergeAgain($old, $new, self::NOW));
+        self::assertSame($new, $this->scalar("SELECT merged_into_id FROM media_titles WHERE id = $old"));
+        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM media_title_split_choices'));
+        self::assertTrue($this->merge()->mergeAgain($old, $new, self::NOW)->isFailure(), 'A pair merged again is no longer split.');
+    }
+
+    /** A Merge Again that cannot merge keeps the two apart, so no later scan merges what a person split. */
+    public function testAMergeAgainThatFailsKeepsTheTitlesApart(): void
+    {
+        [$old] = $this->series($this->old, [1], live: false);
+        [$new] = $this->series($this->new, [1], live: true, foundAt: self::HOUR_AGO);
+        self::assertSucceeded($this->merge()->merge($old, $new, TitleChangeCause::tabularr(), 'files', self::NOW));
+        self::assertSucceeded($this->merge()->split($old, TitleChangeCause::person(), true, self::NOW));
+        $this->file($this->itemsOf($old)[1], $this->old . '/Lab Show - S01E01.mkv', true, 'back', self::NOW);
+
+        self::assertTrue($this->merge()->mergeAgain($old, $new, self::NOW)->isFailure());
+
+        self::assertSame(1, $this->scalar('SELECT COUNT(*) FROM media_title_split_choices'));
+    }
+
     /** A merged title that holds a file again is split apart by Tabularr, because the evidence that merged it is gone. */
     public function testAFileBackInTheMergedFolderSplitsTheMerge(): void
     {

@@ -236,7 +236,7 @@ Tabularr also listens to the video, because the subtitle the timing check compar
 | No sync found | Tabularr found no place in the audio that lines the subtitle up clearly, or found one only in parts that cross one another, which it does not trust, so it moved no line. The tooltip says why, such as that the subtitle covers too little of the video, and that you can still move the lines yourself with *Basic Sync* |
 | Too few lines | The subtitle has too few spoken lines to check |
 | Only a dub | The video has no audio track in the film's original language |
-| Audio not read | Tabularr has no audio to compare with, and the tooltip says why, such as that the video has no audio track or changed since the last library scan |
+| Audio not read | Tabularr has no audio to compare with, and the tooltip says why, such as that the video has no audio track, changed since the last library scan, or was not found |
 
 *No sync found*, *Too few lines*, *Only a dub*, and *Audio not read* are drawn in lighter text, because they leave nothing to do, so they do not look like the *Sync to Audio* button beside a subtitle whose check found a change. Each still opens *Sync to Audio* when you click it.
 

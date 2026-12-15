@@ -51,7 +51,7 @@ readonly class NewSubtitlesStore
     /** @return Result<list<NewSubtitleListing>> */
     public function listings(NewSubtitlesQuery $query, int $limit, int $offset): Result
     {
-        return $this->checks->listings(self::filter($query), $limit, $offset);
+        return $this->checks->listings(self::filter($query), $limit, $offset, $query->order);
     }
 
     /** @return Result<int> */

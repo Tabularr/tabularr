@@ -1040,14 +1040,14 @@ class SubtitleChecks
     }
 
     /**
-     * One page of the rows the settings keep and the filter matches, in the order the page
-     * groups them by title and season.
+     * One page of the rows the settings keep and the filter matches, grouped by title and season,
+     * with the titles in the order `$order` names.
      *
      * @return Result<list<NewSubtitleListing>>
      */
-    public function listings(NewSubtitleFilter $filter, int $limit, int $offset): Result
+    public function listings(NewSubtitleFilter $filter, int $limit, int $offset, NewSubtitleOrder $order = NewSubtitleOrder::Title): Result
     {
-        return $this->repository->listings($this->settings(), $filter, $limit, $offset);
+        return $this->repository->listings($this->settings(), $filter, $limit, $offset, $order);
     }
 
     /**

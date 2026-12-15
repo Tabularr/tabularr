@@ -1,5 +1,5 @@
 /**
- * The New Subtitles page: the toolbar's remembered filters and its language rules, the More
+ * The New Subtitles page: the toolbar's remembered filters and order, its language rules, the More
  * languages menu, the selection with Select All Shown and its bar, and the buttons that open
  * Edit Subtitles and the Delete dialog, which opens on its own row when a toast's Review led here.
  *
@@ -10,7 +10,7 @@
  * box to check, so on All the selection leaves the checked and the ignored rows out, and the bar
  * and the line above the list count the rows that wait.
  *
- * Show, Origin, and Language are remembered in `localStorage`, as `app/task-dashboard-choices`
+ * Show, Origin, Language, and Sort are remembered in `localStorage`, as `app/task-dashboard-choices`
  * remembers the Task Dashboard's history range, because everybody who signs in shares one
  * account. The status is not, so the page opens at Waiting on every visit.
  */
@@ -28,10 +28,11 @@ import {addMercureTopicsFromUrl, onMercureEvent, removeMercureTopics} from "app/
 import {openMenu} from "app/menu-controller";
 import {followJob} from "app/restore-job";
 
-/** The localStorage key of each remembered filter. */
+/** The localStorage key of each remembered filter, and of the order. */
 export const STORAGE_KEYS = Object.freeze({
     show: "new_subtitles_show",
     origin: "new_subtitles_origin",
+    sort: "new_subtitles_sort",
     languages: "new_subtitles_languages",
 });
 
@@ -71,8 +72,8 @@ function remember(key, value) {
 }
 
 /**
- * The remembered filters as request parameters: `show` and `origin` as values, and the
- * languages as a list. An empty value is left out, so the server reads All, and so is a filter
+ * The remembered filters as request parameters: `show`, `origin`, and `sort` as values, and the
+ * languages as a list. An empty value is left out, so the server reads its default, and so is one
  * the page's address names, even as empty, because the address keeps what it names and the
  * remembered view fills in only what it leaves out.
  *
@@ -83,8 +84,8 @@ export function rememberedFilters() {
     const named = (/** @type {string} */ field) => address.has(field) || address.has(`${field}[]`);
     /** @type {Record<string, string | string[]>} */
     const parameters = {};
-    for (const field of ["show", "origin"]) {
-        const value = remembered(STORAGE_KEYS[/** @type {"show"|"origin"} */ (field)]);
+    for (const field of ["show", "origin", "sort"]) {
+        const value = remembered(STORAGE_KEYS[/** @type {"show"|"origin"|"sort"} */ (field)]);
         if (value !== "" && !named(field)) {
             parameters[field] = value;
         }
@@ -112,7 +113,7 @@ function addRememberedFilters(event) {
     });
 }
 
-/** Saves the toolbar's Show, Origin, and Language as they now stand. */
+/** Saves the toolbar's Show, Origin, Language, and Sort as they now stand. */
 function saveFilters() {
     const form = filters();
     if (!form) {
@@ -121,6 +122,7 @@ function saveFilters() {
     const data = new FormData(form);
     remember(STORAGE_KEYS.show, String(data.get("show") ?? ""));
     remember(STORAGE_KEYS.origin, String(data.get("origin") ?? ""));
+    remember(STORAGE_KEYS.sort, String(data.get("sort") ?? ""));
     remember(STORAGE_KEYS.languages, data.getAll("languages[]").map(String).filter((code) => code !== "").join(","));
 }
 
@@ -161,8 +163,14 @@ function syncMoreItems(root) {
 document.addEventListener("change", (event) => {
     const input = event.target;
     const form = filters();
-    if (input instanceof HTMLInputElement && form && form.contains(input) && input.name === "languages[]") {
+    if (!(input instanceof HTMLInputElement) || !form || !form.contains(input)) {
+        return;
+    }
+    if (input.name === "languages[]") {
         settleLanguages(input, form);
+    } else if (input.name === "sort") {
+        // A menu writes its choice into a hidden input, which carries no action of its own.
+        saveFilters();
     }
 }, true);
 

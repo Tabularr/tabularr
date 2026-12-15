@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Subtitles\Speech;
 
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
+use App\Core\Utils\ListWords;
 use App\MediaProcessing\Subtitles\Timing\SpeechAligner;
 use App\MediaProcessing\Subtitles\Timing\SpeechRefusal;
 
@@ -86,6 +87,7 @@ final class SpeechCheckWords
                 SpeechProfileRefusal::OnlyNarration => 'every audio track of the video is a commentary or a description',
                 SpeechProfileRefusal::NoAudio => 'the video has no audio track',
                 SpeechProfileRefusal::FileChanged => 'the video changed since the last library scan',
+                SpeechProfileRefusal::FileMissing => 'the video\'s file was not found',
                 SpeechProfileRefusal::ReadFailed => 'Tabularr could not read the audio of the video',
             };
         }
@@ -100,6 +102,48 @@ final class SpeechCheckWords
                 . CountFormatter::format($check->crossingLines) . ' of its ' . CountFormatter::withNoun($check->lineCount, 'line', 'lines')
                 . ' would start before ' . ($check->crossingLines === 1 ? 'a line that comes' : 'lines that come') . ' earlier in the subtitle',
             null => $check->kind() === SpeechCheckKind::InSync ? 'the lines already start with the speech' : 'the check found nothing to change',
+        };
+    }
+
+    /**
+     * How many videos Read Audio for Subtitle Checks read no audio of, counted by why, such as
+     * "Tabularr could not read the audio of 3 videos: 1 whose audio is only dubbed and 2 whose files
+     * were not found.", or '' for none. A read that failed gives no reason a person can act on, so
+     * it is counted as another reason, and a run in which every read failed names none.
+     *
+     * @param list<SpeechProfileRefusal|null> $refusals One for each video, or null when its reason is not known.
+     */
+    public static function videosNotRead(array $refusals): string
+    {
+        if ($refusals === []) {
+            return '';
+        }
+        $reasons = [];
+        $known = 0;
+        foreach ([SpeechProfileRefusal::OnlyDubs, SpeechProfileRefusal::OnlyNarration, SpeechProfileRefusal::NoAudio, SpeechProfileRefusal::FileChanged, SpeechProfileRefusal::FileMissing] as $refusal) {
+            $count = count(array_filter($refusals, static fn(?SpeechProfileRefusal $one): bool => $one === $refusal));
+            if ($count === 0) {
+                continue;
+            }
+            $known += $count;
+            $reasons[] = [$count, match ($refusal) {
+                SpeechProfileRefusal::OnlyDubs => 'whose audio is only dubbed',
+                SpeechProfileRefusal::OnlyNarration => 'whose audio is only commentaries or descriptions',
+                SpeechProfileRefusal::NoAudio => CountFormatter::noun($count, 'that has no audio track', 'that have no audio track'),
+                SpeechProfileRefusal::FileChanged => CountFormatter::noun($count, 'whose file', 'whose files') . ' changed since the last library scan',
+                SpeechProfileRefusal::FileMissing => CountFormatter::noun($count, 'whose file was not found', 'whose files were not found'),
+            }];
+        }
+        $all = count($refusals);
+        if ($known > 0 && $known < $all) {
+            $reasons[] = [$all - $known, 'for another reason'];
+        }
+        $videos = 'Tabularr could not read the audio of ' . CountFormatter::withNoun($all, 'video', 'videos');
+
+        return match (count($reasons)) {
+            0       => $videos . '.',
+            1       => $videos . ' ' . $reasons[0][1] . '.',
+            default => $videos . ': ' . ListWords::joined(array_map(static fn(array $reason): string => CountFormatter::format($reason[0]) . ' ' . $reason[1], $reasons)) . '.',
         };
     }
 

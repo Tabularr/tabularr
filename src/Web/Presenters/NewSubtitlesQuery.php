@@ -6,17 +6,20 @@ namespace App\Web\Presenters;
 
 use App\Config\SettingsRegistry;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertKind;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleOrder;
 use App\Web\Config\AppDestination;
 use App\Web\Http\Request;
 
 /**
  * What a request shows of New Subtitles: the status, the toolbar's Show, Origin, Language, and
- * Alerts filters, the search, and one page of the rows that match, as large as the page's menu says.
+ * Alerts filters, the search, the order of the titles, and one page of the rows that match, as
+ * large as the page's menu says.
  *
  * The keys are the ones `NewSubtitleFilter::fromInput()` reads, so the page hands the same
- * request to the store. The status and the kind of alert open at Waiting and All on every visit. Show, Origin, and Language are remembered in the
- * browser by `app/new-subtitles`, which sends them with the first request of a plain visit, and
- * an unknown value reads as All.
+ * request to the store. The status and the kind of alert open at Waiting and All on every visit.
+ * Show, Origin, Language, and Sort are remembered in the browser by `app/new-subtitles`, which
+ * sends them with the first request of a plain visit. An unknown filter reads as All, and an
+ * unknown order as Title.
  */
 final readonly class NewSubtitlesQuery
 {
@@ -49,6 +52,7 @@ final readonly class NewSubtitlesQuery
         public int $page,
         public int $perPage,
         public string $alert = '',
+        public NewSubtitleOrder $order = NewSubtitleOrder::Title,
     ) {}
 
     public static function fromRequest(Request $request): self
@@ -65,6 +69,7 @@ final readonly class NewSubtitlesQuery
             $request->getIntInput('page', 1),
             $request->getIntInput('per_page', SettingsRegistry::NEW_SUBTITLES_PAGE_SIZE),
             $input('alert'),
+            NewSubtitleOrder::fromInput($input('sort')),
         );
     }
 
@@ -74,7 +79,7 @@ final readonly class NewSubtitlesQuery
      *
      * @param list<string> $languages
      */
-    public static function of(NewSubtitlesView $status = NewSubtitlesView::Waiting, string $show = '', string $origin = '', array $languages = [], string $search = '', int $page = 1, int $perPage = SettingsRegistry::NEW_SUBTITLES_PAGE_SIZE, string $alert = ''): self
+    public static function of(NewSubtitlesView $status = NewSubtitlesView::Waiting, string $show = '', string $origin = '', array $languages = [], string $search = '', int $page = 1, int $perPage = SettingsRegistry::NEW_SUBTITLES_PAGE_SIZE, string $alert = '', NewSubtitleOrder $order = NewSubtitleOrder::Title): self
     {
         $codes = [];
         foreach ($languages as $code) {
@@ -93,17 +98,18 @@ final readonly class NewSubtitlesQuery
             max(1, $page),
             in_array($perPage, SettingsRegistry::NEW_SUBTITLES_PAGE_SIZES, true) ? $perPage : SettingsRegistry::NEW_SUBTITLES_PAGE_SIZE,
             NewSubtitleAlertKind::tryFrom(strtolower(trim($alert)))->value ?? '',
+            $order,
         );
     }
 
     public function withPage(int $page): self
     {
-        return new self($this->status, $this->show, $this->origin, $this->languages, $this->search, max(1, $page), $this->perPage, $this->alert);
+        return new self($this->status, $this->show, $this->origin, $this->languages, $this->search, max(1, $page), $this->perPage, $this->alert, $this->order);
     }
 
     public function withStatus(NewSubtitlesView $status): self
     {
-        return new self($status, $this->show, $this->origin, $this->languages, $this->search, 1, $this->perPage, $this->alert);
+        return new self($status, $this->show, $this->origin, $this->languages, $this->search, 1, $this->perPage, $this->alert, $this->order);
     }
 
     /** Whether the rows shown can be selected, which they cannot on Ignored and Checked alone. */
@@ -143,14 +149,17 @@ final readonly class NewSubtitlesQuery
 
     /**
      * The address of this view and page, of the whole page or of its content. The status is
-     * left out when it is Waiting, so a plain visit opens at Waiting, and the page size when it is
-     * the usual one.
+     * left out when it is Waiting, so a plain visit opens at Waiting, the order when it is Title,
+     * and the page size when it is the usual one.
      */
     public function url(bool $partial = false): string
     {
         $fields = $this->fields();
         if ($this->status === NewSubtitlesView::Waiting) {
             unset($fields['status']);
+        }
+        if ($this->order !== NewSubtitleOrder::Title) {
+            $fields['sort'] = $this->order->value;
         }
         if ($this->page > 1) {
             $fields['page'] = (string) $this->page;

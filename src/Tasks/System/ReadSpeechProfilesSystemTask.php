@@ -13,9 +13,11 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckWords;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileAsks;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileFileRead;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileRead;
+use App\MediaProcessing\Subtitles\Speech\SpeechProfileRefusal;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfiles;
 use App\Realtime\Mercure\Events\SpeechReadProgressEvent;
 use App\Realtime\Mercure\MercurePublisher;
@@ -108,7 +110,8 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
         $reporter->emit('running', 1, sprintf('Reading the audio of %s.', CountFormatter::withNoun($total, 'video', 'videos')), null, 'info');
 
         $read = 0;
-        $refused = 0;
+        /** @var list<SpeechProfileRefusal|null> $refused why each video was not read */
+        $refused = [];
         [$checked, $extracting] = $this->runChecks($reporter);
         $stopped = '';
         /** @var array<string, true> $seen the asks this run took, so one it could not settle is not taken again */
@@ -136,14 +139,17 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
             if ($outcome->isFailure()) {
                 return Result::databaseFailure('A speech profile could not be kept.')->withCategory(LogCategory::forClass(self::class))->withCause($outcome);
             }
-            $done = $outcome->getValue()->outcome;
+            $answer = $outcome->getValue();
+            $done = $answer->outcome;
             if ($done === SpeechProfileRead::STOPPED) {
                 // FFmpeg was ended for a cancel or a scan, so the ask waits for the next run.
                 $stopped = $this->stopReason($reporter);
                 $stopped = $stopped === '' ? 'canceled' : $stopped;
             }
             $read += $done === SpeechProfileRead::READ ? 1 : 0;
-            $refused += $done === SpeechProfileRead::REFUSED ? 1 : 0;
+            if ($done === SpeechProfileRead::REFUSED) {
+                $refused[] = $answer->refusal;
+            }
             if ($done === SpeechProfileRead::READ || $done === SpeechProfileRead::REFUSED) {
                 [$ran, $extracting] = $this->runChecks($reporter);
                 $checked += $ran;
@@ -160,7 +166,7 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
         }
 
         $sofar = $read === 0 ? 'before reading the audio of any video' : 'after reading the audio of ' . CountFormatter::withNoun($read, 'video', 'videos');
-        $notRead = $refused === 0 ? '' : 'Tabularr could not read the audio of ' . CountFormatter::withNoun($refused, 'video', 'videos') . ', such as a video whose audio is only dubbed.';
+        $notRead = SpeechCheckWords::videosNotRead($refused);
         if ($stopped === 'canceled') {
             return Result::noOp(trim('Read Audio for Subtitle Checks was canceled ' . $sofar . '. The next run reads the rest. ' . $notRead), LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
@@ -168,13 +174,13 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
         $message = trim(match (true) {
             $stopped === 'scan' => 'Paused for a library scan ' . $sofar . '. The next run goes on after the scan.',
             $read > 0 => 'Read the audio of ' . CountFormatter::withNoun($read, 'video', 'videos') . '.',
-            $refused > 0, $checked > 0 => '',
+            $refused !== [], $checked > 0 => '',
             default => 'No video was waiting for its audio to be read.',
         } . ' ' . $checks . ' ' . $notRead);
         $message = preg_replace('/\s{2,}/', ' ', $message) ?? $message;
         // A run that found nothing to do is not notable, as a quiet run of Get Recent Changes from
         // Managers and Servers is, so it adds no row to the Events page and raises no notification.
-        $notable = $stopped !== '' || $read > 0 || $refused > 0 || $checked > 0;
+        $notable = $stopped !== '' || $read > 0 || $refused !== [] || $checked > 0;
 
         return Result::successWithObject(new SystemTaskOutcome($message, $notable), $message, $notable ? LogLevel::Info : LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));

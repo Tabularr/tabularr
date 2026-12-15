@@ -42,7 +42,7 @@
    search keeps the end. */
 .ns-filters {
     display: flex;
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     flex-wrap: nowrap;
     align-items: center;
     gap: var(--space-8);
@@ -82,12 +82,25 @@
     display: none;
 }
 
+/* The search and the Sort menu beside it. The basis is the narrowest the two read at with Newest
+   First chosen, so the search field gives up width before the group wraps under the filters. */
 .ns-search {
-    flex: none;
+    flex: 1 1 384px;
+    min-width: 0;
 }
 
-.ns-search .search-field {
-    width: 340px;
+.ns-search > .ns-find {
+    display: flex;
+    flex: 1 1 100%;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.ns-find .search-field {
+    flex: 0 1 340px;
+    min-width: 0;
 }
 
 .ns-notice:empty {
@@ -543,8 +556,8 @@
         display: none;
     }
 
-    .ns-search .search-field {
-        width: 280px;
+    .ns-find .search-field {
+        flex-basis: 280px;
     }
 }
 
@@ -562,8 +575,8 @@
         flex-basis: 100%;
     }
 
-    .ns-search .search-field {
-        width: 100%;
+    .ns-find .search-field {
+        flex: 1 1 auto;
     }
 
     .ns-colheads {
