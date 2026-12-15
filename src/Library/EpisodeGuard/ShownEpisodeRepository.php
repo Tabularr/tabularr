@@ -967,9 +967,9 @@ class ShownEpisodeRepository
         }
         $in = SqlBoundList::in('ox.media_title_id', $titleIds, new SqlPlaceholderAllocator());
         $read = $this->runner->fetchAll(
-            /* sql-identifier: the predicate is a literal constant, and the series are a bound list */
+            /* sql-identifier: the predicates are static SQL over a literal alias, and the series are a bound list */
             'SELECT DISTINCT ox.media_title_id, ix.connection_id, ix.remote_library_id FROM media_entries ox CROSS JOIN mediaserver_entries ix ON ix.media_entry_id = ox.id
-              WHERE ' . $in->sql . ' AND ' . self::NAMES_AN_EPISODE,
+              WHERE ' . $in->sql . ' AND ' . ConnectionInUseSql::predicate('ix.connection_id') . ' AND ' . self::NAMES_AN_EPISODE,
             $in->bindings,
             'libraries that give a series\' episodes IDs',
             LogCategory::forClass(self::class),

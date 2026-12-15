@@ -82,21 +82,47 @@ final class ServerCellAndDialogCountAlikeTest extends LibraryMutationDatabaseTes
         $right = [1 => ['The Amber Gate', '1', '2024-01-01'], 2 => ['Salt and Copper', '2', '2024-02-01'], 3 => ['A Quiet Harbor', '3', '2024-03-01'], 4 => ['Landfall', '4', '2024-04-01'], 5 => ['Ember', '5', '2024-05-01']];
         $plex = [[1, [1], ...$right[1]], [2, [2, 22], ...$right[2]], [3, [3], ...$right[3]], [4, [3], ...$right[4]], [5, [5], ...$right[5]]];
         $byFile = [[1, [1], ...$right[1]], [2, [2], ...$right[2]], [2, [22], ...$right[2]], [3, [3], ...$right[3]], [5, [5], ...$right[5]]];
-        $put = static fn(array $items, int $at, array $shows): array => array_replace($items, [$at => [...array_slice($items[$at], 0, 2), ...$shows]]);
-        $nothing = static fn(array $items): array => array_map(static fn(array $item): array => [$item[0], $item[1], 'Episode ' . $item[0], '', ''], $items);
 
         yield 'Plex shows every file right' => ['plex', $plex, ['another' => 0, 'missing' => 0, 'unknown' => 0]];
-        yield 'Plex matched the episode of two files to nothing' => ['plex', $put($plex, 1, ['Episode 2', '', '']), ['another' => 0, 'missing' => 2, 'unknown' => 0]];
-        yield 'Plex shows the episode of two files as another' => ['plex', $put($plex, 1, ['Ember', '5', '2024-05-01']), ['another' => 2, 'missing' => 0, 'unknown' => 0]];
-        yield 'Plex shows one half of a double episode as another' => ['plex', $put($plex, 3, ['Ember', '5', '2024-05-01']), ['another' => 1, 'missing' => 0, 'unknown' => 0]];
-        yield 'Plex matched the series to nothing' => ['plex', $nothing($plex), ['another' => 0, 'missing' => 5, 'unknown' => 0]];
+        yield 'Plex matched the episode of two files to nothing' => ['plex', self::put($plex, 1, ['Episode 2', '', '']), ['another' => 0, 'missing' => 2, 'unknown' => 0]];
+        yield 'Plex shows the episode of two files as another' => ['plex', self::put($plex, 1, ['Ember', '5', '2024-05-01']), ['another' => 2, 'missing' => 0, 'unknown' => 0]];
+        yield 'Plex shows one half of a double episode as another' => ['plex', self::put($plex, 3, ['Ember', '5', '2024-05-01']), ['another' => 1, 'missing' => 0, 'unknown' => 0]];
+        yield 'Plex matched the series to nothing' => ['plex', self::nothing($plex), ['another' => 0, 'missing' => 5, 'unknown' => 0]];
         foreach (['jellyfin', 'emby'] as $server) {
             yield $server . ' shows one item for the double episode' => [$server, $byFile, ['another' => 0, 'missing' => 0, 'unknown' => 1]];
-            yield $server . ' shows one of two files as another' => [$server, $put($byFile, 2, ['Ember', '5', '2024-05-01']), ['another' => 1, 'missing' => 0, 'unknown' => 1]];
+            yield $server . ' shows one of two files as another' => [$server, self::put($byFile, 2, ['Ember', '5', '2024-05-01']), ['another' => 1, 'missing' => 0, 'unknown' => 1]];
             yield $server . ' holds one of two files' => [$server, array_values(array_diff_key($byFile, [2 => true])), ['another' => 0, 'missing' => 1, 'unknown' => 1]];
-            yield $server . ' gives no episode an ID, a date, or a title' => [$server, $nothing($byFile), ['another' => 0, 'missing' => 0, 'unknown' => 5]];
-            yield $server . ' gives one episode alone nothing' => [$server, $put($byFile, 4, ['Episode 5', '', '']), ['another' => 0, 'missing' => 1, 'unknown' => 1]];
+            yield $server . ' gives no episode an ID, a date, or a title' => [$server, self::nothing($byFile), ['another' => 0, 'missing' => 0, 'unknown' => 5]];
+            yield $server . ' gives one episode alone nothing' => [$server, self::put($byFile, 4, ['Episode 5', '', '']), ['another' => 0, 'missing' => 1, 'unknown' => 1]];
         }
+    }
+
+    /**
+     * The items with the one at `$at` showing another title, ID, and date.
+     *
+     * @param list<array{int, list<int>, string, string, string}> $items
+     * @param array{string, string, string} $shows
+     * @return list<array{int, list<int>, string, string, string}>
+     */
+    private static function put(array $items, int $at, array $shows): array
+    {
+        $put = [];
+        foreach ($items as $index => $item) {
+            $put[] = $index === $at ? [$item[0], $item[1], ...$shows] : $item;
+        }
+
+        return $put;
+    }
+
+    /**
+     * The items as a server shows them that tells nothing of any.
+     *
+     * @param list<array{int, list<int>, string, string, string}> $items
+     * @return list<array{int, list<int>, string, string, string}>
+     */
+    private static function nothing(array $items): array
+    {
+        return array_map(static fn(array $item): array => [$item[0], $item[1], 'Episode ' . $item[0], '', ''], $items);
     }
 
     /**
