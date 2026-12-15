@@ -632,7 +632,8 @@ All notable changes to this project are documented here. The format follows
   series change, or after a week. The Set Episode Order dialog reads the list
   itself and says whether the new ID is another show, the same show that the next sync takes, or that
   Tabularr could not check and why, where it said the series matched another show even when the check
-  had failed. A failed check is a warning on the Events page.
+  had failed. An Episode Matching card says that the series matches another show only once a sync found
+  so. A failed check is a warning on the Events page.
 - **Library — A file Sonarr manages is on the episode Sonarr has it on, whatever number its file name
   holds.** Where Sonarr keeps a release's own file name and a file was imported onto another episode,
   Tabularr placed the file on the episode its name numbers. Tabularr now keeps which file Sonarr has
@@ -640,7 +641,8 @@ All notable changes to this project are documented here. The format follows
   the file on Sonarr's episode, and offers Rename in Sonarr for a file whose name numbers another
   episode than the one Sonarr has it on. Reorder Files shows such a file on Sonarr's episode too. A
   Plex, Jellyfin, or Emby server that shows the file as the episode its name numbers is no longer
-  counted as showing it right.
+  counted as showing it right. While Rename Episodes is unchecked in Sonarr, Rename in Sonarr says
+  that Sonarr keeps the file names, rather than that it renames the files.
 - **Connections — A media server's cell counts the same files as the dialog it opens.** The dialog
   listed each subtitle file beside a video as a file the server misses. A file of two episodes, which
   Jellyfin and Emby show as one, counted as a missing episode in the cell, while its dialog said that

@@ -28,7 +28,7 @@ final class R118SameShowChecks implements RuntimeMigrationStep
 
     public function describe(): string
     {
-        return 'Keeping what a sync found of each new GUID a media server gave a series';
+        return 'Keeping what a sync found of each series with a new Plex ID';
     }
 
     public function apply(SqliteConnection $main, RuntimeDdlOperations $ddl, LoggerInterface $logger): Result
