@@ -160,7 +160,8 @@ it, which plays B-frames out of order.
 
 - `App\Streaming\VideoCopyCheck` asks ffprobe for the codec and `has_b_frames` of an AVI, and of no
   other container, because every other one the preview plays stores display times. It took about 35
-  ms for a local file.
+  ms for a local file, and 2.4 s for a 1.8 GB file on a disk that answers each read after 50 ms. So
+  an AVI whose MediaInfo names a format no browser plays, as most do, is not probed.
 - The four MediaInfo answers carry it as `needs_video_encode`. `decideVideoPlayback()` then asks for
   the same consent as for a codec the browser cannot decode, with the AVI file as the reason, and
   the server encodes the video as for any conversion.

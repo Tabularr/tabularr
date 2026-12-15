@@ -19,6 +19,7 @@ use App\Library\Restore\TrashSourceResolver;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\History\MediaInfoHistory;
 use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaInfo\Models\MediaInfoVideo;
 use App\MediaInfo\Models\MediaInfoText;
 use App\MediaInfo\Parsing\MediaInfoJsonParser;
 use App\MediaManager\Models\MediaManagerFileRecord;
@@ -294,6 +295,22 @@ final class FileMediaInfoControllerTest extends TestCase
         }
 
         self::assertSame([true, true, false], $answers);
+    }
+
+    /** The stored format answers for most AVI files, so their preview does not wait for a read of the file. */
+    public function testAStoredFormatNoBrowserPlaysAnswersWithoutReadingTheFile(): void
+    {
+        $commands = $this->createMock(CommandRunner::class);
+        $commands->expects(self::never())->method('run');
+        $this->copyCheckCommands = $commands;
+        $this->mediaFileRepository->method('findFileById')->willReturn(FileLookup::found($this->file(5, $this->lib . '/movie.avi')));
+        $this->mediainfoRepository->method('findRecordByMediaFileId')
+            ->willReturn(Result::successWithObject(new MediaInfoRecord(videoTracks: [new MediaInfoVideo(format: 'MPEG-4 Visual')])));
+
+        $data = $this->json($this->controller()->mediainfo($this->routeRequest(5)))['data'];
+
+        self::assertIsArray($data);
+        self::assertTrue($data['needs_video_encode'] ?? null);
     }
 
     public function testMediaInfoHasNoContainerOpinionForAnUnknownFile(): void

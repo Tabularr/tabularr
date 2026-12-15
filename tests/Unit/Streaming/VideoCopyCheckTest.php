@@ -50,6 +50,25 @@ final class VideoCopyCheckTest extends TestCase
         }
     }
 
+    /** Most AVI files hold MPEG-4, which the stored MediaInfo says without a read of the file. */
+    public function testAFormatNoBrowserPlaysIsKnownWithoutAProbe(): void
+    {
+        $commands = $this->createMock(CommandRunner::class);
+        $commands->expects(self::never())->method('run');
+        $check = new VideoCopyCheck($commands, ToolPaths::offPath(), self::createStub(LoggerInterface::class));
+
+        self::assertTrue($check->needsEncode('/movies/Tide (2004).avi', 'avi', 'MPEG-4 Visual'));
+    }
+
+    /** The formats a browser may play still depend on the B-frames, which MediaInfo does not say. */
+    public function testAFormatABrowserMayPlayIsStillProbed(): void
+    {
+        foreach (['AVC', 'HEVC', '', null] as $format) {
+            self::assertFalse(self::check('{"streams":[{"codec_name":"h264","has_b_frames":0}]}')->needsEncode('/movies/Tide (2004).avi', 'avi', $format));
+            self::assertTrue(self::check('{"streams":[{"codec_name":"h264","has_b_frames":2}]}')->needsEncode('/movies/Tide (2004).avi', 'avi', $format));
+        }
+    }
+
     /** @param Result<mixed>|null $result */
     private static function check(string $answer, ?Result $result = null): VideoCopyCheck
     {

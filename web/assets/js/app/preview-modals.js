@@ -427,7 +427,7 @@ async function openVideoPreviewModal(mediaFileId, filename, ext, urlConfig = nul
             <label class="preview-audio-label"><i class="${iconClasses("music")}" aria-hidden="true"></i> Audio:</label>
             ${audioTracks.length > 0
             ? "<div class=\"preview-audio-combo\"></div>"
-            : "<span class=\"preview-audio-unknown\">Unknown</span>"
+            : `<span class="preview-audio-unknown">${mediainfoData?.data ? "None" : "Unknown"}</span>`
         }
            </div>`
         : "";

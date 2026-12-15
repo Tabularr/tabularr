@@ -21,6 +21,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Identity\MediaIdentityRepository;
 use App\MediaInfo\Database\MediaInfoRepository;
+use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Worker\MediaFileReferences;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\Streaming\VideoCopyCheck;
@@ -101,12 +102,11 @@ final class FileMediaInfoController
         $extension = $file === null
             ? ''
             : ($file->fileExtension !== '' ? $file->fileExtension : (string) pathinfo($file->filename, PATHINFO_EXTENSION));
+        $record = $result->getValue();
         $playback = [
             'container_mime' => self::containerMime($extension),
-            'needs_video_encode' => $file !== null && $this->videoCopyCheck->needsEncode($file->filePath, $extension),
+            'needs_video_encode' => $file !== null && $this->videoCopyCheck->needsEncode($file->filePath, $extension, self::videoFormat($record)),
         ];
-
-        $record = $result->getValue();
         if ($record === null) {
             return ApiResponder::ok([
                 'needs_transcode' => false, 'audio_tracks' => [], 'video_codec' => null, 'video_mime' => null,
@@ -207,6 +207,12 @@ final class FileMediaInfoController
         return $this->mediainfoForPath($path, 'copy_id=' . $copyId);
     }
 
+    /** The format of the file's first video track, or null when the record names none. */
+    private static function videoFormat(?MediaInfoRecord $record): ?string
+    {
+        return ($record->videoTracks[0] ?? null)?->format;
+    }
+
     /**
      * Probes one absolute path and presents the parsed record.
      *
@@ -219,11 +225,11 @@ final class FileMediaInfoController
     private function mediainfoForPath(string $filePath, string $context, string $extension = ''): Response
     {
         $extension = $extension !== '' ? $extension : TrashDirectoryNames::extensionOf($filePath);
+        $probed = $this->versions->probe($filePath, 0, $context)->log($this->resultHandler, __METHOD__);
         $playback = [
             'container_mime' => self::containerMime($extension),
-            'needs_video_encode' => $this->videoCopyCheck->needsEncode($filePath, $extension),
+            'needs_video_encode' => $this->videoCopyCheck->needsEncode($filePath, $extension, $probed->isFailure() ? null : self::videoFormat($probed->getValue())),
         ];
-        $probed = $this->versions->probe($filePath, 0, $context)->log($this->resultHandler, __METHOD__);
         if ($probed->isFailure()) {
             return ApiResponder::ok(array_replace(self::EMPTY_MEDIAINFO, $playback));
         }

@@ -32,6 +32,9 @@ final readonly class VideoCopyCheck
     /** The codecs a browser may play from a copy, as ffprobe names them. */
     private const array PLAYED_CODECS = ['h264', 'hevc'];
 
+    /** The same codecs as MediaInfo names them. */
+    private const array PLAYED_FORMATS = ['AVC', 'HEVC'];
+
     public function __construct(
         private CommandRunner $commands,
         private ToolPathResolver $toolPaths,
@@ -40,13 +43,18 @@ final readonly class VideoCopyCheck
 
     /**
      * Whether the video at `$path` has to be encoded. The extension is given because the name of
-     * a trash copy does not end with it. A file ffprobe cannot read answers false, and the
-     * stream's own check, {@see HlsFirstSegment}, judges it when it plays.
+     * a trash copy does not end with it. `$format` is the video's format in the MediaInfo Tabularr
+     * already holds. One that no browser plays answers without ffprobe, which takes seconds when
+     * the storage is slow. A file ffprobe cannot read answers false, and the stream's own check,
+     * {@see HlsFirstSegment}, judges it when it plays.
      */
-    public function needsEncode(string $path, string $extension): bool
+    public function needsEncode(string $path, string $extension, ?string $format = null): bool
     {
         if ($path === '' || strtolower(ltrim($extension, '.')) !== self::AVI) {
             return false;
+        }
+        if ($format !== null && $format !== '' && !in_array($format, self::PLAYED_FORMATS, true)) {
+            return true;
         }
         $command = $this->toolPaths->commandLine(ExternalTool::Ffprobe)
             ->with('-v', 'error', '-select_streams', 'v:0')
