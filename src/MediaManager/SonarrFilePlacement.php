@@ -31,8 +31,10 @@ final readonly class SonarrFilePlacement
      * @param array<int, non-empty-list<SonarrEpisode>> $byFile The episodes whose rows name a file's record,
      *        by the file's id, in the order of their numbers. Of two Sonarr connections that list the file,
      *        the one with the lowest id gives them, as {@see MediaManagerWinningRow} picks a row.
-     * @param array<int, array<int, SonarrEpisode>> $pairs Each file's entries with the episode Sonarr has the
-     *        file on for each, by the file's id and then by the entry.
+     * @param array<int, array<int, SonarrEpisode>> $pairs The entries of each file with the episode Sonarr has
+     *        the file on for each, by the file's id and then by the entry, only for a file with an entry whose
+     *        episode is another than its own. Almost no file is one, and a page of series has tens of
+     *        thousands of files.
      * @param array<int, SonarrEpisode> $elsewhere The episode Sonarr has an entry's file on, by the entry,
      *        where it is another than the entry's own.
      */
@@ -113,6 +115,7 @@ final readonly class SonarrFilePlacement
                 RowCast::nullableString($row['release_date'] ?? null),
             );
         }
+        unset($named);
         if ($episodes === []) {
             return Result::successWithObject(new self([], [], []), 'No Sonarr row names a file record.', LogLevel::Debug);
         }
@@ -142,44 +145,32 @@ final readonly class SonarrFilePlacement
                 $entriesOf[$fileId][] = RowCast::int($row['media_entry_id'] ?? null);
             }
         }
+        unset($files);
 
         $byFile = array_map(static fn(string $record): array => $episodes[$record], $recordOf);
         $pairs = [];
-        foreach ($entriesOf as $fileId => $entryIds) {
-            $pairs[$fileId] = self::paired($entryIds, $byFile[$fileId]);
-        }
-
-        return Result::successWithObject(
-            new self($byFile, $pairs, self::entriesElsewhere($pairs)),
-            'Episodes Sonarr has the files on read.',
-            LogLevel::Debug,
-        );
-    }
-
-    /**
-     * The entries whose files Sonarr has on other episodes. An entry with a file Sonarr has on the
-     * entry's own episode is none of them, whatever episode another of its files is on, because what
-     * is read of an entry is read of that file too, as of one that holds the file Sonarr has on it
-     * beside a copy whose release name numbers this episode.
-     *
-     * @param array<int, array<int, SonarrEpisode>> $pairs
-     * @return array<int, SonarrEpisode>
-     */
-    private static function entriesElsewhere(array $pairs): array
-    {
         $own = [];
         $elsewhere = [];
-        foreach ($pairs as $episodes) {
-            foreach ($episodes as $entryId => $episode) {
+        foreach ($entriesOf as $fileId => $entryIds) {
+            $paired = self::paired($entryIds, $byFile[$fileId]);
+            foreach ($paired as $entryId => $episode) {
                 if ($episode->entryId === $entryId) {
                     $own[$entryId] = true;
                 } else {
                     $elsewhere[$entryId] ??= $episode;
+                    $pairs[$fileId] = $paired;
                 }
             }
         }
 
-        return array_diff_key($elsewhere, $own);
+        // An entry with a file Sonarr has on the entry's own episode is not elsewhere, whatever episode
+        // another of its files is on, because what is read of an entry is read of that file too, as of one
+        // that holds the file Sonarr has on it beside a copy whose release name numbers this episode.
+        return Result::successWithObject(
+            new self($byFile, $pairs, array_diff_key($elsewhere, $own)),
+            'Episodes Sonarr has the files on read.',
+            LogLevel::Debug,
+        );
     }
 
     /**

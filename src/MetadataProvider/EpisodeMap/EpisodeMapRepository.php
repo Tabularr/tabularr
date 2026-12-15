@@ -285,9 +285,9 @@ class EpisodeMapRepository
      */
     public function namedOtherwiseFiles(array $titleIds): Result
     {
-        $rows = [];
-        $placed = [];
-        foreach (array_chunk($titleIds, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
+        $otherwise = [];
+        // The files of a few series at a time, because a page of long series has tens of thousands of them.
+        foreach (array_chunk($titleIds, SettingsRegistry::EPISODE_MAP_TITLE_CHUNK) as $chunk) {
             $titles = SqlBoundList::in('me.media_title_id', $chunk, new SqlPlaceholderAllocator());
             /* sql-identifier: the bound list is a placeholder list of this method, and the winning row subquery and the connection predicate literals built from constants */
             $read = $this->runner->fetchAll(
@@ -306,18 +306,19 @@ class EpisodeMapRepository
             if ($read->isFailure()) {
                 return $read;
             }
-            array_push($rows, ...$read->getValue());
             $placement = SonarrFilePlacement::ofTitles($this->runner, $chunk);
             if ($placement->isFailure()) {
                 return $placement;
             }
+            $placed = [];
             foreach ($read->getValue() as $row) {
                 $fileId = RowCast::int($row['media_file_id'] ?? null);
                 $placed[$fileId] ??= $placement->getValue()->ofFile($fileId);
             }
+            $otherwise += FileNamedOtherwise::ofRows($read->getValue(), $placed);
         }
 
-        return Result::successWithArray(FileNamedOtherwise::ofRows($rows, $placed), 'Files to rename in Sonarr read.', LogLevel::Debug);
+        return Result::successWithArray($otherwise, 'Files to rename in Sonarr read.', LogLevel::Debug);
     }
 
     /**
