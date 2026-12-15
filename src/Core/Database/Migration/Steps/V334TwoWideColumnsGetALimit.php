@@ -41,7 +41,7 @@ final class V334TwoWideColumnsGetALimit implements MigrationStep
      *
      * @var array<string, array{form: string, column: string, width: string}>
      */
-    private const array LIMITS = [
+    private const array SHIPPED_FORMS = [
         'Audio Review' => ['form' => 'd9a0e3a284c27535ff4f1f39d069731d3574e8c7e411c8858f4bf49861d37623', 'column' => 'audio.format_commercial_if_any', 'width' => '260px'],
         'Audio review' => ['form' => 'd9a0e3a284c27535ff4f1f39d069731d3574e8c7e411c8858f4bf49861d37623', 'column' => 'audio.format_commercial_if_any', 'width' => '260px'],
         'Languages Overview' => ['form' => '10b23860e47b3db2824f7e02fcc5e213a5918fee5473fc526b4c3869e50c5aaa', 'column' => 'themoviedb_title.spoken_languages', 'width' => '200px'],
@@ -135,7 +135,7 @@ final class V334TwoWideColumnsGetALimit implements MigrationStep
      */
     private static function fixed(string $name, string $stored, string $source): ?string
     {
-        $limit = self::LIMITS[$name] ?? null;
+        $limit = self::SHIPPED_FORMS[$name] ?? null;
         if ($limit === null || self::isFollowingStarter($source)) {
             return null;
         }
