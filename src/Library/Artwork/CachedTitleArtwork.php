@@ -51,8 +51,13 @@ final class CachedTitleArtwork implements NotificationPosters
         private readonly ArtworkCacheStore $artworkCacheStore,
     ) {}
 
-    /** The title's image of one kind, or null when no source has one. */
-    public function image(int $mediaTitleId, ArtworkKind $kind, ?ArtworkAsk $ask = null): ?CoverImage
+    /**
+     * The title's image of one kind, or null when no source has one.
+     *
+     * @param ArtworkFetchDiagnostics|null $ahead collects why a source gave no image, for
+     *        {@see savePoster()}, whose image counts as one nobody opened yet
+     */
+    public function image(int $mediaTitleId, ArtworkKind $kind, ?ArtworkAsk $ask = null, ?ArtworkFetchDiagnostics $ahead = null): ?CoverImage
     {
         $image = $this->cachedOrResolved(
             self::cacheKey($mediaTitleId, $kind),
@@ -61,6 +66,7 @@ final class CachedTitleArtwork implements NotificationPosters
             fn(ArtworkFetchDiagnostics $diagnostics, ?ImageValidator $held): ?ResolvedArtwork => $this->artworkResolver->resolve($mediaTitleId, $kind, diagnostics: $diagnostics, held: $held),
             $kind === ArtworkKind::Poster,
             $ask,
+            $ahead,
         );
         if ($image === null && $ask?->wasRefused() !== true) {
             $this->logger->debug('No artwork for media_title_id=' . $mediaTitleId . ' type=' . $kind->value, LogCategory::forClass(self::class));
@@ -128,6 +134,45 @@ final class CachedTitleArtwork implements NotificationPosters
     }
 
     /**
+     * Whether a page that shows the title now waits for its poster to be fetched. It does not where
+     * the cache holds the poster, also one whose source is asked after the page shows it, nor
+     * where no source holds one.
+     */
+    public function posterWaits(int $mediaTitleId, ?TitleArtworkFacts $facts): bool
+    {
+        $kind = ArtworkKind::Poster;
+        $source = $this->pageSource($mediaTitleId, $facts, $kind);
+
+        return $facts !== null && $source !== ArtworkFrom::Nothing && $this->version($mediaTitleId, $kind, $source, match ($source) {
+            ArtworkFrom::Provider => $facts->providerOrigin($kind),
+            ArtworkFrom::Folder   => $facts->folderOrigin(),
+            default               => $facts->origin(),
+        }) === null;
+    }
+
+    /**
+     * Saves the title's poster ahead of the pages, from the source {@see pageSource()} named, as an
+     * image nobody opened yet. When the media managers and media servers hold none, the artwork
+     * route serves the provider's or the album folder's, so that one is saved then. One of them that
+     * did not answer saves nothing in its place, because it may hold the poster.
+     */
+    public function savePoster(int $mediaTitleId, ArtworkFrom $source, ArtworkFetchDiagnostics $ahead): ?CoverImage
+    {
+        if ($source === ArtworkFrom::Nothing) {
+            return null;
+        }
+        $image = $source === ArtworkFrom::Sources ? $this->image($mediaTitleId, ArtworkKind::Poster, ahead: $ahead) : null;
+        if ($image === null && $source !== ArtworkFrom::Folder && $ahead->errors === []) {
+            $image = $this->providerImage($mediaTitleId, ArtworkKind::Poster, ahead: $ahead);
+        }
+        if ($image === null && $source !== ArtworkFrom::Provider && $ahead->errors === []) {
+            $image = $this->folderImage($mediaTitleId, ahead: $ahead);
+        }
+
+        return $image;
+    }
+
+    /**
      * Makes the pictures of the titles asked about at their next look, as a Get Latest of them does.
      *
      * @param list<int> $mediaTitleIds
@@ -170,7 +215,7 @@ final class CachedTitleArtwork implements NotificationPosters
      * the expiry finds every provider image by its name. See docs/METADATA_PROVIDERS.md "Provider
      * artwork and credits".
      */
-    public function providerImage(int $mediaTitleId, ArtworkKind $kind, ?ArtworkAsk $ask = null): ?CoverImage
+    public function providerImage(int $mediaTitleId, ArtworkKind $kind, ?ArtworkAsk $ask = null, ?ArtworkFetchDiagnostics $ahead = null): ?CoverImage
     {
         return $this->cachedOrResolved(
             MetadataProviderImageKeys::TITLE_PREFIX . $mediaTitleId . '_' . $kind->value,
@@ -179,6 +224,7 @@ final class CachedTitleArtwork implements NotificationPosters
             fn(ArtworkFetchDiagnostics $diagnostics): ?ResolvedArtwork => $this->artworkResolver->resolveFromProviders($mediaTitleId, $kind, $diagnostics),
             $kind === ArtworkKind::Poster,
             $ask,
+            $ahead,
         );
     }
 
@@ -188,7 +234,7 @@ final class CachedTitleArtwork implements NotificationPosters
      * changed cover is read again and an unchanged one never is while the cache holds it. A title
      * with no such cover, which every movie and series is, records nothing.
      */
-    public function folderImage(int $mediaTitleId, ?ArtworkAsk $ask = null): ?CoverImage
+    public function folderImage(int $mediaTitleId, ?ArtworkAsk $ask = null, ?ArtworkFetchDiagnostics $ahead = null): ?CoverImage
     {
         $origin = $this->artworkResolver->folderOrigin($mediaTitleId);
         if ($origin === '') {
@@ -202,6 +248,7 @@ final class CachedTitleArtwork implements NotificationPosters
             fn(ArtworkFetchDiagnostics $diagnostics): ?ResolvedArtwork => $this->artworkResolver->resolveFromFolder($mediaTitleId, $diagnostics),
             true,
             $ask,
+            $ahead,
         );
     }
 
@@ -278,8 +325,9 @@ final class CachedTitleArtwork implements NotificationPosters
      * @param int|null $dueTitleId the title whose mark makes the image asked about, null for none
      * @param (\Closure(): string)|null $origin
      * @param \Closure(ArtworkFetchDiagnostics, ?ImageValidator): ?ResolvedArtwork $resolve
+     * @param ArtworkFetchDiagnostics|null $ahead as {@see image()} takes it
      */
-    private function cachedOrResolved(string $cacheKey, ?int $dueTitleId, ?\Closure $origin, \Closure $resolve, bool $isPoster, ?ArtworkAsk $ask): ?CoverImage
+    private function cachedOrResolved(string $cacheKey, ?int $dueTitleId, ?\Closure $origin, \Closure $resolve, bool $isPoster, ?ArtworkAsk $ask, ?ArtworkFetchDiagnostics $ahead = null): ?CoverImage
     {
         $read = fn(): ?ArtworkCacheEntry => $this->artworkCacheStore->read($cacheKey, $origin, $dueTitleId === null ? '' : self::dueKey($dueTitleId));
         $cached = $read();
@@ -301,7 +349,7 @@ final class CachedTitleArtwork implements NotificationPosters
             return null;
         }
         try {
-            return $this->resolveAndStore($cacheKey, $origin, $resolve, $isPoster);
+            return $this->resolveAndStore($cacheKey, $origin, $resolve, $isPoster, $ahead);
         } finally {
             $ask?->leave();
         }
@@ -316,14 +364,16 @@ final class CachedTitleArtwork implements NotificationPosters
      *
      * @param (\Closure(): string)|null $origin
      * @param \Closure(ArtworkFetchDiagnostics, ?ImageValidator): ?ResolvedArtwork $resolve
+     * @param ArtworkFetchDiagnostics|null $ahead as {@see image()} takes it
      */
-    private function resolveAndStore(string $cacheKey, ?\Closure $origin, \Closure $resolve, bool $isPoster): ?CoverImage
+    private function resolveAndStore(string $cacheKey, ?\Closure $origin, \Closure $resolve, bool $isPoster, ?ArtworkFetchDiagnostics $ahead = null): ?CoverImage
     {
         $heldEntry = $this->artworkCacheStore->heldEntry($cacheKey);
         // A picture of another item may be another work's, so it never stands in for this one.
         $held = $heldEntry !== null && ($origin === null || self::isSameSource($heldEntry['origin'], $origin())) ? $heldEntry['image'] : null;
         $diagnostics = new ArtworkFetchDiagnostics(quiet: true);
         $resolved = $resolve($diagnostics, $held?->validator);
+        $ahead?->add($diagnostics);
         if ($resolved === null) {
             if ($held === null || $diagnostics->errors === []) {
                 // A source that did not answer may hold the image, so that miss is asked about
@@ -340,7 +390,7 @@ final class CachedTitleArtwork implements NotificationPosters
         if ($image === null) {
             return null;
         }
-        $this->artworkCacheStore->storeImage($cacheKey, $image, $origin === null ? '' : $origin());
+        $this->artworkCacheStore->storeImage($cacheKey, $image, $origin === null ? '' : $origin(), neverOpened: $ahead !== null && $held === null);
 
         return $image;
     }

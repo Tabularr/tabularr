@@ -2017,6 +2017,11 @@
             "description": "The trash copies chosen with Delete on the Trash page are deleted for good, and their records say so. A copy whose trash folder does not answer stays with its record.",
             "icon": "fa-trash-can"
         },
+        "a858a242": {
+            "label": "Save Posters",
+            "description": "The poster of each title a library scan or Get Latest fetched is saved ahead of the pages, the newest title first, so a page shows it without waiting. The run pauses while a library scan runs, and stops when the space Tabularr keeps for artwork is full. A poster that is not saved loads when a page first shows it.",
+            "icon": "fa-image"
+        },
         "aa11a5b7": {
             "label": "Clean Up Tabularr Data",
             "description": "Data folder cleanup caps raw runtime logs, removes abandoned worker temp folders and HLS sessions, expires idle sessions, cached artwork, and icons, and deletes artifacts of retired components. It deletes the unfinished output of tasks that died from the .tmp folders beside library files, applies trash retention, which is off by default, records the drive each trash copy is on, and measures folder sizes for Settings → Status.",

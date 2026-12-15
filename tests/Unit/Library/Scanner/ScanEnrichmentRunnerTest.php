@@ -961,9 +961,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         foreach (glob($directory . '/*') ?: [] as $file) {
             touch($file, time() - 60);
         }
-        $titles = array_merge(...array_values($owed->owed()));
-        sort($titles);
-        self::assertSame([1, 2, 5], $titles);
+        self::assertSame([5, 2, 1], \App\Library\Artwork\PosterSavesOwed::newestFirst($owed->owed()));
     }
 
     public function testAFailedMergeOwesNoPoster(): void

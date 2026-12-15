@@ -397,6 +397,26 @@ each time, and fall back at once on a 404. A chat message takes the held image a
 which a new match makes, is the one exception. It may be another work's, so its source is waited for,
 and it is not served when the source does not answer.
 
+**A title's poster is saved before a page asks for it.** The final merge of a library scan, and of a
+Get Latest run, names the titles it merged in a file under `runtime/poster-saves-owed/`, through
+`PosterSavesOwed`, which took 8 ms for 69,613 titles, so no scan waits for a poster.
+`SavePostersDuty` in the background runner reads the files every 15 seconds and starts Save Posters,
+a system task, once one of the titles has a poster a page would wait for. A title whose poster the
+cache holds is passed over, also one whose source is asked at the next look, because the page shows
+the held one at once. The task saves one poster at a time, newest title first, from the source
+`CachedTitleArtwork::pageSource()` names, which is also the source a card's address names, and takes
+no turn of `PosterFetchLane`, so no page waits for it. A poster of a metadata provider or of an album's
+folder is saved only when every media manager and media server answered that it holds none.
+
+Saving never drops an image to make room. It stops at the size a trim leaves, 90 percent of
+`SettingsRegistry::MEDIA_ARTWORK_CACHE_MAX_BYTES`, about 1.8 GiB, and an image it saved has the access
+time `ArtworkCacheStore::NEVER_OPENED` until a page reads it, so a trim drops it before every image a
+person looked at. A title without room is no longer owed, because every later run would find the same
+full cache, and neither are the titles of a run a person stopped, nor those of a connection that did
+not answer. A page fetches the posters of all of these when it first shows them. A run that a library scan, its
+time limit, or a restart ended leaves its files, and the next run goes on with them. On a library of
+69,613 titles, every poster would take about 5 GB, so about the newest 25,000 are saved.
+
 A Get Latest run over particular folders marks their titles with a `.due` file each. The images and
 misses of a marked title are asked about at their next look, whatever their age. `RefreshedTitlePictures`
 marks at most 2,000 titles a run, and a run over a library marks none.

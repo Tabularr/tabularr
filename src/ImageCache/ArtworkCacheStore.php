@@ -51,6 +51,13 @@ final class ArtworkCacheStore
     /** The part of the limit a trim leaves, so the next writes do not trim again at once. */
     private const float TRIM_TO = 0.9;
 
+    /**
+     * When an image saved ahead of the pages counts as looked at until a page first shows it,
+     * 2000-01-01. It is older than any look, so a trim drops such an image before every image a
+     * person looked at, and no file system fails to keep it, as FAT does a time before 1980.
+     */
+    private const int NEVER_OPENED = 946_684_800;
+
     /** How old a recorded look gets before a read records another. */
     private const int LOOK_RECORD_SECONDS = 86_400;
 
@@ -166,13 +173,24 @@ final class ArtworkCacheStore
         return $missed > $this->dueSince($dueKey) && @file_get_contents($missPath) === $origin;
     }
 
-    /** The origin an image was stored with, read from its first line alone. */
+    /**
+     * The origin an image was stored with, read from its first line alone. Linux records a read as
+     * a look, so the time of an image nobody opened yet is set back, because this read is none.
+     */
     private function storedOrigin(string $path): ?string
     {
+        $looked = @fileatime($path);
+        $mtime = @filemtime($path);
         $handle = @fopen($path, 'rb');
         $line = $handle === false ? false : fgets($handle, 4096);
         if ($handle !== false) {
             fclose($handle);
+        }
+        if ($looked === self::NEVER_OPENED && $mtime !== false) {
+            clearstatcache(true, $path);
+            if (@fileatime($path) !== $looked) {
+                @touch($path, $mtime, $looked);
+            }
         }
 
         return $line === false ? null : explode("\t", rtrim($line, "\n"))[1] ?? '';
@@ -238,8 +256,10 @@ final class ArtworkCacheStore
      * @param string $origin What the image came from, which {@see read()} compares.
      * @param int|null $askAgainSeconds A shorter time until the source is asked again, for an image
      *                                  its source did not answer for.
+     * @param bool $neverOpened Whether nobody opened the image yet, because it is saved ahead of the
+     *                          pages, so a trim drops it before any image a person looked at.
      */
-    public function storeImage(string $key, CoverImage $image, string $origin = '', ?int $askAgainSeconds = null): void
+    public function storeImage(string $key, CoverImage $image, string $origin = '', ?int $askAgainSeconds = null, bool $neverOpened = false): void
     {
         $path = $this->pathFor($key, 'cache');
         if ($path === '' || !$this->ensureDirectory($path)) {
@@ -262,6 +282,9 @@ final class ArtworkCacheStore
                 $this->logger->debug('Cannot write complete artwork cache entry: ' . LogText::path($path), LogCategory::forClass(self::class));
 
                 return;
+            }
+            if ($neverOpened) {
+                @touch($temp, $now, self::NEVER_OPENED);
             }
             if (!@rename($temp, $path)) {
                 $this->logger->debug('Cannot install artwork cache entry: ' . LogText::path($path), LogCategory::forClass(self::class));
@@ -350,16 +373,63 @@ final class ArtworkCacheStore
         if ($bytes <= (int) @filesize($path)) {
             return true;
         }
-        $directory = dirname($path);
-        [$free, $total] = $this->diskRoom === null ? [@disk_free_space($directory), @disk_total_space($directory)] : ($this->diskRoom)($directory);
-        $least = min(SettingsRegistry::MEDIA_ARTWORK_MIN_FREE_BYTES, $total === false ? PHP_INT_MAX : $total * SettingsRegistry::MEDIA_ARTWORK_MIN_FREE_PART);
-        if ($free === false || $free >= $least) {
+        if (!$this->isDiskNearlyFull(dirname($path))) {
             return true;
         }
         @unlink($path);
         $this->logger->debug('The artwork cache keeps no new image, because its disk is nearly full.', LogCategory::forClass(self::class));
 
         return false;
+    }
+
+    /** Whether the disk the folder is on has less room left than the cache leaves on it. */
+    private function isDiskNearlyFull(string $directory): bool
+    {
+        [$free, $total] = $this->diskRoom === null ? [@disk_free_space($directory), @disk_total_space($directory)] : ($this->diskRoom)($directory);
+        $least = min(SettingsRegistry::MEDIA_ARTWORK_MIN_FREE_BYTES, $total === false ? PHP_INT_MAX : $total * SettingsRegistry::MEDIA_ARTWORK_MIN_FREE_PART);
+
+        return $free !== false && $free < $least;
+    }
+
+    /**
+     * How many bytes of images may still be saved ahead of the pages, or 0 for none. Such a save
+     * stops at the size a trim leaves, so it never makes a trim drop an image to make room for it.
+     */
+    public function roomToSaveAhead(int $maxBytes = SettingsRegistry::MEDIA_ARTWORK_CACHE_MAX_BYTES): int
+    {
+        $dir = $this->directory();
+
+        return $dir === '' ? 0 : max(0, (int) ($maxBytes * self::TRIM_TO) - array_sum(array_column(self::imagesIn($dir), 'size')));
+    }
+
+    /** Whether the cache's disk is nearly full, when {@see storeImage()} stores no new image. */
+    public function hasNearlyFullDisk(): bool
+    {
+        $dir = $this->directory();
+
+        return is_dir($dir) && $this->isDiskNearlyFull($dir);
+    }
+
+    /**
+     * Every image the folder holds, with when it was last looked at and its size, by its path.
+     *
+     * @return array<string, array{looked: int, size: int}>
+     */
+    private static function imagesIn(string $dir): array
+    {
+        $images = [];
+        if (!is_dir($dir)) {
+            return $images;
+        }
+        foreach (new \FilesystemIterator($dir, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::CURRENT_AS_PATHNAME) as $path) {
+            // Another process may delete the file between the listing and the look.
+            $stat = is_string($path) && str_ends_with($path, '.cache') ? @stat($path) : false;
+            if (is_string($path) && $stat !== false) {
+                $images[$path] = ['looked' => $stat['atime'], 'size' => $stat['size']];
+            }
+        }
+
+        return $images;
     }
 
     /** Records that an image was looked at, once a day, and leaves its age as it is. */
@@ -504,16 +574,8 @@ final class ArtworkCacheStore
         if ($dir === '' || !is_dir($dir)) {
             return 0;
         }
-        $total = 0;
-        $images = [];
-        foreach (new \FilesystemIterator($dir, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::CURRENT_AS_PATHNAME) as $path) {
-            // Another process may delete the file between the listing and the look.
-            $stat = is_string($path) && str_ends_with($path, '.cache') ? @stat($path) : false;
-            if (is_string($path) && $stat !== false) {
-                $images[$path] = ['looked' => $stat['atime'], 'size' => $stat['size']];
-                $total += $stat['size'];
-            }
-        }
+        $images = self::imagesIn($dir);
+        $total = array_sum(array_column($images, 'size'));
         if ($total <= $maxBytes) {
             return 0;
         }

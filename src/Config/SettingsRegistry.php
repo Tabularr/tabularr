@@ -5610,6 +5610,24 @@ final class SettingsRegistry
     public const int MEDIA_ARTWORK_MIN_FREE_BYTES = 5_368_709_120;
     public const float MEDIA_ARTWORK_MIN_FREE_PART = 0.1;
 
+    /**
+     * How many posters Save Posters saves before it reads the artwork cache's size again, because
+     * the pages save images beside it. Reading the size of 27,000 images takes about a second.
+     */
+    public const int SAVE_POSTERS_ROOM_LOOK = 100;
+
+    /** How many titles Save Posters and its duty look up at once to find those whose poster is not saved. */
+    public const int SAVE_POSTERS_LOOK_TITLES = 500;
+
+    /** How many posters Save Posters saves between two looks for a library scan, about 5 seconds' worth. */
+    public const int SAVE_POSTERS_SCAN_LOOK = 25;
+
+    /** How many requests in a row a connection leaves unanswered before Save Posters asks it no more. */
+    public const int SAVE_POSTERS_UNANSWERED_MAX = 5;
+
+    /** Save Posters has no limit, because a first run over a large library takes hours and a page never waits for it. */
+    public const int SYSTEM_SAVE_POSTERS_RUN_TIME_LIMIT_SECONDS = 0;
+
     /** One artwork cache write in this many checks the cache's size. */
     public const int MEDIA_ARTWORK_WRITES_PER_LIMIT_CHECK = 200;
 

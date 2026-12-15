@@ -248,7 +248,10 @@ final class TitleArtworkResolver
             if ($image !== null) {
                 return new ResolvedArtwork($image, $this->sourceName($connection));
             }
-            $diagnostics?->record(0, '', '');
+            if ($diagnostics !== null) {
+                $diagnostics->record(0, '', '');
+                $diagnostics->unansweredConnections[$connection->id] = true;
+            }
         }
 
         return null;
@@ -488,6 +491,7 @@ final class TitleArtworkResolver
             $this->logger->log($diagnostics?->quiet === true ? LogLevel::Debug : LogLevel::Warning, $message, LogCategory::forClass(self::class));
             if ($diagnostics !== null) {
                 $diagnostics->errors[] = $message;
+                $diagnostics->unansweredConnections[$connection->id] = true;
             }
         }
     }

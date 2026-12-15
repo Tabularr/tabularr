@@ -9,6 +9,8 @@ use App\Connections\Registry\Connection;
 use App\Connections\Tmdb\TmdbModule;
 use App\ImageCache\ArtworkCacheStore;
 use App\Library\Artwork\CachedTitleArtwork;
+use App\Library\Artwork\PosterSave;
+use App\Library\Artwork\PosterSaveOutcome;
 use App\Library\Artwork\TitlePosterSaver;
 use App\MetadataProvider\MetadataProviderImageKeys;
 use Tests\Support\Artwork\ArtworkTest;
@@ -37,7 +39,8 @@ final class TitlePosterSaverTest extends ArtworkTest
     {
         $this->tmdb();
 
-        self::assertSame([1], $this->saver->save([1], static fn(): bool => false));
+        self::assertSame([1], $this->saver->waiting([1]));
+        self::assertSame(PosterSaveOutcome::Saved, $this->save()->outcome);
 
         self::assertSame(['https://image.tmdb.org/t/p/w500/one.jpg'], $this->requests);
         self::assertSame(TinyImages::jpeg(7), $this->store->read(MetadataProviderImageKeys::TITLE_PREFIX . '1_poster')?->image?->body);
@@ -49,7 +52,7 @@ final class TitlePosterSaverTest extends ArtworkTest
         $this->tmdb();
         $this->link('sonarr');
 
-        $this->saver->save([1], static fn(): bool => false);
+        $this->save();
 
         self::assertNotSame([], $this->requests);
         foreach ($this->requests as $url) {
@@ -66,7 +69,7 @@ final class TitlePosterSaverTest extends ArtworkTest
         $this->link('emby', 2);
         $this->response = static fn(string $url): array => ['headers' => ['etag' => '"a"']] + self::http(200, TinyImages::jpeg(str_contains($url, 'tmdb') ? 7 : 4), 'image/jpeg');
 
-        $this->saver->save([1], static fn(): bool => false);
+        $this->save();
 
         self::assertSame(TinyImages::jpeg(4), $this->store->read('v' . CachedTitleArtwork::SOURCE_POLICY_VERSION . '_1_poster')?->image?->body);
         self::assertNull($this->store->read(MetadataProviderImageKeys::TITLE_PREFIX . '1_poster'));
@@ -77,29 +80,79 @@ final class TitlePosterSaverTest extends ArtworkTest
     {
         $this->tmdb();
         $this->link('radarr', 3);
-        $this->saver->save([1], static fn(): bool => false);
+        $this->save();
         $asked = count($this->requests);
 
-        $this->saver->save([1], static fn(): bool => false);
+        $this->save();
 
         self::assertGreaterThan(0, $asked);
         self::assertCount($asked, $this->requests);
     }
 
-    /** A title no source holds a poster for asks nothing, and the saver moves past it. */
+    /** A title no source holds a poster for is not waited for, and asks nothing. */
     public function testATitleWithoutAPosterAsksNothing(): void
     {
-        self::assertSame([1], $this->saver->save([1], static fn(): bool => false));
+        self::assertSame([], $this->saver->waiting([1]));
+        self::assertSame(PosterSaveOutcome::NoPoster, $this->save()->outcome);
         self::assertSame([], $this->requests);
     }
 
-    /** A saver that is out of time reaches no further title. */
-    public function testItStopsOnceOutOfTime(): void
+    /**
+     * When Sonarr answers that it holds no poster, the route shows the provider's, so that one is
+     * saved. When Sonarr does not answer, nothing is saved in its place, because it may hold one.
+     */
+    public function testTheProvidersPosterIsSavedOnlyWhenTheSourcesAnsweredNone(): void
     {
         $this->tmdb();
+        $this->link('sonarr');
+        $this->response = static fn(string $url): array => str_contains($url, 'tmdb') ? self::http(200, TinyImages::jpeg(7), 'image/jpeg') : self::http(503, '', 'text/plain');
 
-        self::assertSame([], $this->saver->save([1], static fn(): bool => true));
+        $down = $this->save();
+
+        self::assertSame(PosterSaveOutcome::Unanswered, $down->outcome);
+        self::assertSame(['connection_1'], $down->unanswered);
+        self::assertNull($this->store->read(MetadataProviderImageKeys::TITLE_PREFIX . '1_poster'));
+
+        $this->store->deleteKeysUnder(['v' . CachedTitleArtwork::SOURCE_POLICY_VERSION . '_1_']);
+        $this->response = static fn(string $url): array => str_contains($url, 'tmdb') ? self::http(200, TinyImages::jpeg(7), 'image/jpeg') : self::http(404, '', 'text/plain');
+
+        self::assertSame(PosterSaveOutcome::Saved, $this->save()->outcome);
+        self::assertSame(TinyImages::jpeg(7), $this->store->read(MetadataProviderImageKeys::TITLE_PREFIX . '1_poster')?->image?->body);
+        self::assertSame([], $this->saver->waiting([1]));
+    }
+
+    /** A connection the caller found not answering is sent no request. */
+    public function testAConnectionThatIsDownIsNotAsked(): void
+    {
+        $this->link('sonarr');
+        $asked = [];
+
+        $save = $this->saver->save(1, static function (int $connection) use (&$asked): bool {
+            $asked[] = $connection;
+
+            return true;
+        });
+
+        self::assertSame(PosterSaveOutcome::Unanswered, $save->outcome);
+        self::assertSame([$save->connection], $asked);
         self::assertSame([], $this->requests);
+    }
+
+    /** A poster the cache could not keep, as on a nearly full disk, is not counted as saved. */
+    public function testAPosterTheCacheRefusesIsNotSaved(): void
+    {
+        $this->tmdb();
+        $config = self::createStub(Config::class);
+        $config->method('getDataDir')->willReturn($this->root);
+        $full = new ArtworkCacheStore($config, $this->logger, static fn(string $directory): array => [1.0, 1_000_000_000_000.0]);
+        $this->saver = new TitlePosterSaver($this->facts, new CachedTitleArtwork($this->logger, $this->resolver, $full));
+
+        self::assertSame(PosterSaveOutcome::NotKept, $this->save()->outcome);
+    }
+
+    private function save(): PosterSave
+    {
+        return $this->saver->save(1, static fn(int $connection): bool => false);
     }
 
     private function tmdb(): void

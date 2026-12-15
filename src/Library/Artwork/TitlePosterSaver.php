@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Artwork;
 
+use App\ImageCache\ArtworkFetchDiagnostics;
 use App\Library\Models\ArtworkKind;
 
 /**
@@ -12,9 +13,9 @@ use App\Library\Models\ArtworkKind;
  *
  * The source is {@see CachedTitleArtwork::pageSource()}, the one a card's address names. A title
  * that a media manager or a media server gives a poster for saves that poster, and the provider's
- * only where the artwork route would serve the provider's anyway: when they all hold none. Each
- * read goes through {@see CachedTitleArtwork}, so a poster the cache holds and that is still
- * current asks no source, and one that aged asks its source whether it changed.
+ * or the album folder's only where the artwork route would serve it anyway: when they all hold
+ * none. A poster the cache holds is not fetched again, also one whose source is asked once a
+ * page shows it, because that page shows the saved one at once.
  */
 class TitlePosterSaver
 {
@@ -24,40 +25,46 @@ class TitlePosterSaver
     ) {}
 
     /**
-     * Saves the poster of each title in the order given, and stops once `$outOfTime` says so.
+     * The titles among these whose poster a page would wait for, in the order given. It asks no
+     * source, and reads the titles' sources in a fixed number of queries.
      *
      * @param list<int> $mediaTitleIds
-     * @param \Closure(): bool $outOfTime
-     * @return list<int> the titles it reached, whose poster is saved or which have none
+     * @return list<int>
      */
-    public function save(array $mediaTitleIds, \Closure $outOfTime): array
+    public function waiting(array $mediaTitleIds): array
     {
         $facts = $this->facts->forTitles($mediaTitleIds);
-        $reached = [];
-        foreach ($mediaTitleIds as $id) {
-            if ($outOfTime()) {
-                break;
-            }
-            $this->saveOne($id, $facts[$id] ?? null);
-            $reached[] = $id;
-        }
 
-        return $reached;
+        return array_values(array_filter($mediaTitleIds, fn(int $id): bool => $this->artwork->posterWaits($id, $facts[$id] ?? null)));
     }
 
     /**
-     * Reads the poster as the artwork route reads the address a card shows, which stores it: a plain
-     * address asks the media managers and media servers, and the provider when they give none.
+     * Saves the poster of one title.
+     *
+     * @param \Closure(int): bool $isDown whether the connection, by its row id, is one the caller
+     *        found not answering, which is not asked
      */
-    private function saveOne(int $id, ?TitleArtworkFacts $facts): void
+    public function save(int $mediaTitleId, \Closure $isDown): PosterSave
     {
-        $source = $this->artwork->pageSource($id, $facts, ArtworkKind::Poster);
-        if ($source === ArtworkFrom::Sources) {
-            if ($this->artwork->image($id, ArtworkKind::Poster) === null) {
-                $this->artwork->providerImage($id, ArtworkKind::Poster);
-            }
-        } elseif ($source === ArtworkFrom::Provider) {
-            $this->artwork->providerImage($id, ArtworkKind::Poster);
+        $facts = $this->facts->forTitle($mediaTitleId);
+        $source = $this->artwork->pageSource($mediaTitleId, $facts, ArtworkKind::Poster);
+        $connection = $facts->connectionAskedFirst(ArtworkKind::Poster, $source);
+        if ($connection !== null && $isDown($connection)) {
+            return new PosterSave(PosterSaveOutcome::Unanswered, connection: $connection);
         }
+        $diagnostics = new ArtworkFetchDiagnostics(quiet: true);
+        $image = $this->artwork->savePoster($mediaTitleId, $source, $diagnostics);
+        $unanswered = array_map(strval(...), array_keys($diagnostics->unansweredConnections));
+        if ($image === null) {
+            return new PosterSave($diagnostics->errors === [] ? PosterSaveOutcome::NoPoster : PosterSaveOutcome::Unanswered, connection: $connection, unanswered: $unanswered);
+        }
+
+        return new PosterSave(
+            // The cache refuses an image without a word, as on a nearly full disk, so it is asked.
+            $this->artwork->posterWaits($mediaTitleId, $facts) ? PosterSaveOutcome::NotKept : PosterSaveOutcome::Saved,
+            strlen($image->body),
+            $connection,
+            $unanswered,
+        );
     }
 }

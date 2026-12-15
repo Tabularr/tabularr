@@ -323,6 +323,30 @@ final class CachedTitleArtworkLifetimeTest extends ArtworkTest
         self::assertFileExists($this->path('looked'));
     }
 
+    /**
+     * A poster saved ahead of the pages counts as never looked at, so a trim drops it before an image
+     * a person looked at longest ago, until a page shows it. Naming its address for a page is no look.
+     */
+    public function testATrimDropsANeverOpenedPosterBeforeAViewedOne(): void
+    {
+        $this->store->storeImage('viewed', new CoverImage(str_repeat('v', 1000), 'image/png'));
+        touch($this->path('viewed'), time() - 170 * 86_400, time() - 170 * 86_400);
+        foreach (['saved', 'opened'] as $key) {
+            $this->store->storeImage($key, new CoverImage(str_repeat('s', 1000), 'image/png'), 'item', neverOpened: true);
+        }
+        clearstatcache();
+        self::assertNotNull($this->store->versionOf('saved', '', static fn(): string => 'item'));
+        self::assertNotNull($this->store->read('opened', static fn(): string => 'item'));
+        clearstatcache();
+        self::assertLessThan(time() - 3650 * 86_400, fileatime($this->path('saved')));
+        self::assertGreaterThan(time() - 60, fileatime($this->path('opened')));
+
+        self::assertSame(1, $this->store->enforceLimit(2_600));
+        self::assertFileDoesNotExist($this->path('saved'));
+        self::assertFileExists($this->path('viewed'));
+        self::assertFileExists($this->path('opened'));
+    }
+
     /** A page has the held image at once, and its source is asked once the page has it. */
     public function testAHeldImageIsShownAtOnceAndItsSourceAskedAfter(): void
     {

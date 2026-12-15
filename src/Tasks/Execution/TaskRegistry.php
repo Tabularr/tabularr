@@ -337,7 +337,8 @@ class TaskRegistry implements TaskLabels
      * video at a time for a subtitle sync a person may be waiting on, and a run that waited behind a long
      * task would leave the sync waiting as long. Rebuild Episode Matches is work Tabularr starts by
      * itself after an update, and a place it held would make the first task a person starts after
-     * the update wait for it.
+     * the update wait for it. Save Posters starts by itself after a scan, fetches one poster at a
+     * time, and can take hours after the first scan of a large library.
      *
      * @return list<string>
      */
@@ -348,6 +349,7 @@ class TaskRegistry implements TaskLabels
             $this->keyFor(\App\Tasks\System\ReadNewSubtitlesSystemTask::class),
             $this->keyFor(\App\Tasks\System\ReadSpeechProfilesSystemTask::class),
             $this->keyFor(\App\Tasks\System\RebuildEpisodeMatchesSystemTask::class),
+            $this->keyFor(\App\Tasks\System\SavePostersSystemTask::class),
         ];
     }
 
@@ -1504,6 +1506,29 @@ class TaskRegistry implements TaskLabels
             'system',
             showInTaskPicker: false,
             requiredTools: [ExternalTool::Ffprobe, ExternalTool::Ffmpeg],
+            writesFiles: false,
+            schedulable: Schedulable::StartedByTabularr,
+        );
+
+        // The save of the posters of the titles a scan or Get Latest fetched, which the background
+        // runner's SavePostersDuty starts while one of them is not saved, so it never shows in
+        // Run Task.
+        $definitions[] = new TaskDefinition(
+            'a858a242',
+            \App\Tasks\System\SavePostersSystemTask::class,
+            'Save Posters',
+            'The poster of each title a library scan or Get Latest fetched is saved ahead of the pages, the newest title first, so a page shows it without waiting. The run pauses while a library scan runs, and stops when the space Tabularr keeps for artwork is full. A poster that is not saved loads when a page first shows it.',
+            false,
+            false,
+            1,
+            TaskDefinition::SCOPE_SYSTEM,
+            [
+                ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL, 'folded' => true],
+            ],
+            ['run_time_limit_seconds' => SettingsRegistry::SYSTEM_SAVE_POSTERS_RUN_TIME_LIMIT_SECONDS],
+            'fa-image',
+            'system',
+            showInTaskPicker: false,
             writesFiles: false,
             schedulable: Schedulable::StartedByTabularr,
         );

@@ -8,13 +8,15 @@ use App\Config\AppDataRoot;
 use App\Core\Files\FolderListing;
 
 /**
- * The titles whose poster is owed a save ahead of the pages, which {@see PosterSaveDuty} works.
+ * The titles whose poster is owed a save ahead of the pages, which the Save Posters task saves.
  *
- * Each owing is a file of its own in the runtime folder, so two scans in two processes never write
- * the same file, and the duty deletes a file once it has saved every poster the file names. The
- * writer holds the file's lock while it writes, and a file the duty finds locked, or younger than
- * {@see self::SETTLED_SECONDS}, is left for its next look, because the moment between making a
- * file and locking it would otherwise show an empty file.
+ * A scan's final merge owes the titles the scan or the Get Latest run fetched. Each owing is a
+ * file of its own in the runtime folder, so two scans in two processes never write the same file.
+ * A run of the task deletes the files it read once it is done with every title they name, also
+ * with those it had no room for, and {@see \App\Tasks\System\SavePostersDuty} deletes the files
+ * none of whose titles needs a poster saved. The writer holds the file's lock while it writes, and
+ * a file that is locked, or younger than {@see self::SETTLED_SECONDS}, is left for the next look,
+ * because the moment between making a file and locking it would otherwise show an empty file.
  */
 class PosterSavesOwed
 {
@@ -23,7 +25,7 @@ class PosterSavesOwed
 
     private const string EXTENSION = '.ledger';
 
-    /** How long a file must be untouched before the duty reads it. */
+    /** How long a file must be untouched before it is read. */
     private const int SETTLED_SECONDS = 2;
 
     public function __construct(private readonly string $directory) {}
@@ -57,18 +59,17 @@ class PosterSavesOwed
     }
 
     /**
-     * Every settled file, oldest first, with the titles it names.
+     * Every settled file, oldest first, with the titles it names and when it was written.
      *
-     * @param list<string> $known files already read, which are left out
-     * @return array<string, list<int>> by the file's path
+     * @return array<string, array{titles: list<int>, at: int}> by the file's path
      */
-    public function owed(array $known = []): array
+    public function owed(): array
     {
         $found = [];
         // Listed by name, because a pattern would read a bracket in the data root's path.
         foreach (@FolderListing::scan($this->directory) ?: [] as $name) {
             $path = $this->directory . '/' . $name;
-            if (!str_ends_with($name, self::EXTENSION) || in_array($path, $known, true)) {
+            if (!str_ends_with($name, self::EXTENSION)) {
                 continue;
             }
             clearstatcache(true, $path);
@@ -79,20 +80,40 @@ class PosterSavesOwed
         }
         asort($found);
         $owed = [];
-        foreach (array_keys($found) as $path) {
+        foreach ($found as $path => $at) {
             $titles = $this->read((string) $path);
             if ($titles !== null) {
-                $owed[(string) $path] = $titles;
+                $owed[(string) $path] = ['titles' => $titles, 'at' => $at];
             }
         }
 
         return $owed;
     }
 
-    /** Deletes a file whose every poster was saved. */
-    public function settle(string $path): void
+    /**
+     * Every title these files name once, the newest title first, which Recently Added shows first.
+     *
+     * @param array<string, array{titles: list<int>, at: int}> $owed as {@see owed()} gives them
+     * @return list<int>
+     */
+    public static function newestFirst(array $owed): array
     {
-        @unlink($path);
+        $titles = array_unique(array_merge(...array_values(array_column($owed, 'titles'))));
+        rsort($titles);
+
+        return $titles;
+    }
+
+    /**
+     * Deletes the files, so their titles are no longer owed.
+     *
+     * @param list<string> $paths
+     */
+    public function settle(array $paths): void
+    {
+        foreach ($paths as $path) {
+            @unlink($path);
+        }
     }
 
     /**

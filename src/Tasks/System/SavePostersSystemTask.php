@@ -1,0 +1,279 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\System;
+
+use App\Config\Cli\RunOptions;
+use App\Config\SettingsRegistry;
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionReach;
+use App\Connections\Registry\ConnectionRegistry;
+use App\Connections\Registry\ConnectionRepository;
+use App\Connections\Registry\ConnectionsNotRead;
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\ResultHandler;
+use App\ImageCache\ArtworkCacheStore;
+use App\Library\Artwork\PosterSave;
+use App\Library\Artwork\PosterSaveOutcome;
+use App\Library\Artwork\PosterSavesOwed;
+use App\Library\Artwork\TitlePosterSaver;
+use App\Tasks\Contracts\ReadsConnections;
+use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
+use App\Tasks\Execution\Models\TaskOutcome;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Execution\TaskDeadline;
+use App\Tasks\Jobs\ActiveLibraryScans;
+use Override;
+
+/**
+ * Save Posters: saves the poster of each title a library scan or Get Latest fetched, before a page
+ * asks for it. {@see PosterSavesOwed} names the titles, {@see TitlePosterSaver} says which of them
+ * a page would wait for and saves each from the source a page reads first, and
+ * {@see SavePostersDuty} starts the run.
+ *
+ * The newest titles go first, because the Recently Added strip shows them, and one poster is
+ * fetched at a time, which takes no turn of {@see \App\ImageCache\PosterFetchLane}, so a page never
+ * waits for the run.
+ *
+ * It saves only while there is room. It stops at the size a trim of the artwork cache leaves, so it
+ * never makes the cache drop an image, and an image it saved counts as never looked at, so a trim
+ * drops it before any image a person looked at. The titles left then are no longer owed, because
+ * every later run would find the same full cache, and their posters load when a page first shows
+ * them. It leaves the posters of a connection that does not answer in the same way.
+ *
+ * A run that a library scan, its time limit, or a restart ended keeps its titles owed, so the next
+ * run goes on with the posters that are still not saved. A run a person stopped does not.
+ */
+#[ReadsConnections]
+final class SavePostersSystemTask implements ExecutableTask
+{
+    /** What the run does about the posters of one connection that did not answer, and of several. */
+    public const string NOT_READ_ONE = 'the posters it gives load when a page first shows them';
+    public const string NOT_READ_MANY = 'the posters they give load when a page first shows them';
+
+    /** How many posters pass between two progress lines. */
+    private const int PROGRESS_EVERY = 10;
+
+    /** @var array<int, Connection|null> the connection of each row id the run met */
+    private array $connections = [];
+
+    /** @var array<string, int> how many requests in a row each connection left unanswered, by its id */
+    private array $unanswered = [];
+
+    /** @var array<string, true> the connections the run asks no more, by their ids */
+    private array $down = [];
+
+    /** @var array<string, true> the connections the monitor was asked about since the last look, by their ids */
+    private array $askedMonitor = [];
+
+    /**
+     * @param int $cacheLimit The artwork cache's limit, which a test makes smaller.
+     */
+    public function __construct(
+        private readonly PosterSavesOwed $owed,
+        private readonly TitlePosterSaver $saver,
+        private readonly ArtworkCacheStore $cache,
+        private readonly ConnectionRepository $connectionRows,
+        private readonly ConnectionRegistry $registry,
+        private readonly ConnectionReach $reach,
+        private readonly ActiveLibraryScans $scans,
+        private readonly TaskDeadline $deadline,
+        private readonly RunOptions $runOptions,
+        private readonly ResultHandler $resultHandler,
+        private readonly int $cacheLimit = SettingsRegistry::MEDIA_ARTWORK_CACHE_MAX_BYTES,
+    ) {}
+
+    /** @return Result<null> */
+    #[Override]
+    public function validate(TaskExecutionContext $context): Result
+    {
+        return Result::success('Input validated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** @return Result<TaskOutcome|null> */
+    #[Override]
+    public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
+    {
+        if ($this->runOptions->isDryRun()) {
+            return Result::dryRunNoOp('Save Posters saves nothing during a dry run.');
+        }
+        $this->connections = $this->unanswered = $this->down = $this->askedMonitor = [];
+        $notRead = $this->reach->notRead();
+        $owed = $this->owed->owed();
+        $reporter->emit('running', 0, 'Looking for the titles whose poster is not saved yet.', null, 'info');
+        $waiting = [];
+        $stopped = '';
+        foreach (array_chunk(PosterSavesOwed::newestFirst($owed), SettingsRegistry::SAVE_POSTERS_LOOK_TITLES) as $titles) {
+            $stopped = $this->stopReason($reporter);
+            if ($stopped !== '') {
+                break;
+            }
+            $waiting = [...$waiting, ...$this->saver->waiting($titles)];
+        }
+
+        $total = count($waiting);
+        $counts = ['saved' => 0, 'none' => 0, 'unanswered' => 0];
+        $room = 0;
+        foreach ($stopped === '' ? $waiting : [] as $at => $titleId) {
+            if ($at % SettingsRegistry::SAVE_POSTERS_SCAN_LOOK === 0) {
+                $stopped = $this->stopReason($reporter);
+                $this->askedMonitor = [];
+            }
+            if ($at % SettingsRegistry::SAVE_POSTERS_ROOM_LOOK === 0) {
+                $room = $this->cache->roomToSaveAhead($this->cacheLimit);
+            }
+            if ($stopped === '' && $room <= 0) {
+                $stopped = 'room';
+            }
+            if ($stopped !== '') {
+                break;
+            }
+            $save = $this->saver->save($titleId, fn(int $connection): bool => $this->isDown($connection, $notRead));
+            $this->noteAnswers($save, $notRead);
+            if ($save->outcome === PosterSaveOutcome::NotKept) {
+                $stopped = $this->cache->hasNearlyFullDisk() ? 'disk' : 'kept';
+                break;
+            }
+            $room -= $save->bytes;
+            $counts[match ($save->outcome) {
+                PosterSaveOutcome::Saved    => 'saved',
+                PosterSaveOutcome::NoPoster => 'none',
+                default                     => 'unanswered',
+            }]++;
+            if (($at + 1) % self::PROGRESS_EVERY === 0) {
+                $reporter->emit('running', min(99, intdiv(100 * ($at + 1), $total)), self::savedOf($counts['saved'], $total), null, 'info');
+            }
+        }
+
+        if ($stopped === 'limit') {
+            $limit = $this->deadline->runLimitFailure();
+            if ($limit !== null) {
+                return $limit;
+            }
+        }
+        if ($stopped !== 'scan') {
+            $this->owed->settle(array_keys($owed));
+        }
+        if ($stopped === 'canceled') {
+            return Result::noOp(self::sentences($stopped, $counts, $total, ''), LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+        }
+        $message = self::sentences($stopped, $counts, $total, $notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY));
+        // A run that saved nothing and met no problem is no news, so it adds no row to the Events page.
+        $errors = in_array($stopped, ['disk', 'kept'], true) || !$notRead->isEmpty();
+        $notable = $counts['saved'] > 0 || $errors;
+
+        return Result::successWithObject(new SystemTaskOutcome($message, $notable, $errors), $message, $notable ? LogLevel::Info : LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The closing sentences: the connections that did not answer, how many posters were saved of how
+     * many, and why the rest were not.
+     *
+     * @param string $stopped why the run ended early: 'canceled', 'scan', 'room', 'disk', 'kept', or '' for a run that reached every title
+     * @param array{saved: int, none: int, unanswered: int} $counts
+     * @param int $total the titles whose poster was not saved when the run began
+     * @param string $lead the sentences that name the connections that did not answer, or ''
+     */
+    public static function sentences(string $stopped, array $counts, int $total, string $lead): string
+    {
+        if ($total === 0) {
+            return match ($stopped) {
+                'canceled' => 'Save Posters was stopped before it saved a poster.',
+                'scan'     => 'Paused for a library scan before it saved a poster. The next run starts after the scan.',
+                default    => 'The poster of every title was saved already.',
+            };
+        }
+        $left = $total - array_sum($counts);
+        $rest = $left === 1 ? 'The poster left loads when a page first shows it.' : 'The ' . CountFormatter::format($left) . ' posters left load when a page first shows them.';
+
+        return implode(' ', array_filter([
+            $lead,
+            self::savedOf($counts['saved'], $total),
+            $counts['none'] === 0 ? '' : 'No source has a poster for ' . CountFormatter::withNoun($counts['none'], 'title', 'titles') . '.',
+            $counts['unanswered'] === 0 || $lead !== '' ? '' : CountFormatter::withNoun($counts['unanswered'], 'poster', 'posters') . ' could not be fetched now, and ' . ($counts['unanswered'] === 1 ? 'loads when a page first shows it.' : 'load when a page first shows them.'),
+            match ($stopped) {
+                'canceled' => 'Save Posters was stopped. ' . $rest,
+                'scan'     => 'Paused for a library scan. The next run goes on after the scan.',
+                'room'     => 'Save Posters stopped because the space Tabularr keeps for artwork is full. ' . $rest,
+                'disk'     => 'Save Posters stopped because the disk that holds the data of Tabularr is nearly full. ' . $rest,
+                'kept'     => 'Save Posters stopped because Tabularr could not write to its artwork folder. ' . $rest,
+                default    => '',
+            },
+        ], static fn(string $sentence): bool => $sentence !== ''));
+    }
+
+    /** How many posters are saved of how many were not, such as "Saved 1,250 of 20,000 posters." */
+    private static function savedOf(int $saved, int $total): string
+    {
+        return 'Saved ' . CountFormatter::format($saved) . ' of ' . CountFormatter::withNoun($total, 'poster', 'posters') . '.';
+    }
+
+    /** Why the run ends before its next poster: 'canceled', 'limit', 'scan', or '' to go on. */
+    private function stopReason(TaskProgressReporter $reporter): string
+    {
+        if ($reporter->isCancelRequested()) {
+            return 'canceled';
+        }
+        if ($this->deadline->runLimitFailure() !== null) {
+            return 'limit';
+        }
+        $scan = $this->scans->any()->log($this->resultHandler, __METHOD__);
+
+        return $scan->isSuccess() && $scan->getValue() ? 'scan' : '';
+    }
+
+    /**
+     * Whether the run asks the connection nothing more, because it left
+     * {@see SettingsRegistry::SAVE_POSTERS_UNANSWERED_MAX} requests in a row unanswered, or because
+     * the connection monitor holds it unavailable, which is asked once between two looks for a scan.
+     */
+    private function isDown(int $rowId, ConnectionsNotRead $notRead): bool
+    {
+        $connection = $this->connection($rowId);
+        if ($connection === null) {
+            return false;
+        }
+        if (!isset($this->down[$connection->id]) && !isset($this->askedMonitor[$connection->id])) {
+            $this->askedMonitor[$connection->id] = true;
+            if ($this->reach->heldUnavailable($connection, $notRead)) {
+                $this->down[$connection->id] = true;
+            }
+        }
+
+        return isset($this->down[$connection->id]);
+    }
+
+    /** Counts the requests in a row a connection left unanswered, and gives it up at the most. */
+    private function noteAnswers(PosterSave $save, ConnectionsNotRead $notRead): void
+    {
+        $first = $save->connection === null ? null : $this->connection($save->connection);
+        if ($first !== null && $save->outcome !== PosterSaveOutcome::Unanswered && !in_array($first->id, $save->unanswered, true)) {
+            unset($this->unanswered[$first->id]);
+        }
+        foreach ($save->unanswered as $id) {
+            $this->unanswered[$id] = ($this->unanswered[$id] ?? 0) + 1;
+            $connection = $this->registry->getConnection($id);
+            if ($this->unanswered[$id] >= SettingsRegistry::SAVE_POSTERS_UNANSWERED_MAX && $connection !== null) {
+                $this->down[$id] = true;
+                $notRead->failed($connection, null);
+            }
+        }
+    }
+
+    private function connection(int $rowId): ?Connection
+    {
+        if (!array_key_exists($rowId, $this->connections)) {
+            $row = $this->connectionRows->resolveById($rowId)->log($this->resultHandler, __METHOD__);
+            $this->connections[$rowId] = $row->isFailure() || $row->getValue() === null ? null : $this->registry->getConnection($row->getValue()['config_key'] ?? '');
+        }
+
+        return $this->connections[$rowId];
+    }
+}

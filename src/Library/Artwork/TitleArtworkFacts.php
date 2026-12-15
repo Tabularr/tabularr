@@ -77,20 +77,43 @@ final readonly class TitleArtworkFacts
      */
     public function sourcesMayHold(ArtworkKind $kind): bool
     {
+        return $this->firstSourceConnection($kind) !== null;
+    }
+
+    /**
+     * The connection the artwork route asks first for an image of one kind from this source, or null
+     * for an album's own folder and for no source.
+     */
+    public function connectionAskedFirst(ArtworkKind $kind, ArtworkFrom $from): ?int
+    {
+        if ($from === ArtworkFrom::Provider) {
+            foreach ($this->providerRows($kind) as $row) {
+                if ($row['path'] !== '') {
+                    return $row['connection_id'];
+                }
+            }
+        }
+
+        return $from === ArtworkFrom::Sources ? $this->firstSourceConnection($kind) : null;
+    }
+
+    /** The connection of the first media manager or media server in the walk that may hold the kind. */
+    private function firstSourceConnection(ArtworkKind $kind): ?int
+    {
         foreach ($this->walk as $source) {
             if ($source === MetadataSource::SERVARR) {
                 if ($this->mediaManager !== null && ArtworkFlags::mediaManagerMayHold($kind, $this->mediaManager['artwork_flags'], $this->mediaManager['servarr_artist_id'] !== null)) {
-                    return true;
+                    return $this->mediaManager['connection_id'];
                 }
                 continue;
             }
             $row = $this->mediaServers[MediaServerService::tryFrom($source)->value ?? ''] ?? null;
             if ($row !== null && ArtworkFlags::mediaServerMayHold($kind, $row['artwork_flags'])) {
-                return true;
+                return $row['connection_id'];
             }
         }
 
-        return false;
+        return null;
     }
 
     /** Whether a usable metadata provider holds the kind. */

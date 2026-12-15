@@ -1,0 +1,292 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\System;
+
+use App\Config\Config;
+use App\Config\SettingsRegistry;
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionDataClearRepository;
+use App\Connections\Registry\ConnectionHealthLedger;
+use App\Connections\Registry\ConnectionOutage;
+use App\Connections\Registry\ConnectionRegistry;
+use App\Connections\Registry\ConnectionRepository;
+use App\Connections\Tmdb\TmdbModule;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Models\Result;
+use App\ImageCache\ArtworkCacheStore;
+use App\ImageCache\CoverImage;
+use App\Library\Artwork\CachedTitleArtwork;
+use App\Library\Artwork\PosterSavesOwed;
+use App\Library\Artwork\TitlePosterSaver;
+use App\MediaServer\Repositories\MediaServerSweepRepository;
+use App\MetadataProvider\MetadataProviderImageKeys;
+use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Execution\TaskDeadline;
+use App\Tasks\Jobs\ActiveLibraryScans;
+use App\Tasks\System\SavePostersSystemTask;
+use Tests\Support\Artwork\ArtworkTest;
+use Tests\Support\Artwork\TinyImages;
+use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Connections\ConnectionReaches;
+use Tests\Support\RunOptionsFactory;
+use Tests\Support\Tasks\TaskKeys;
+
+/**
+ * Save Posters saves the posters of the titles a scan owed, newest first, while the artwork cache has
+ * room, drops no image to make room, and says in its result how many it saved and why it stopped.
+ */
+final class SavePostersSystemTaskTest extends ArtworkTest
+{
+    private ArtworkCacheStore $store;
+
+    private PosterSavesOwed $owed;
+
+    private string $folder;
+
+    /** @var list<string> */
+    private array $lines = [];
+
+    private bool $cancel = false;
+
+    /** @var \Closure(int): bool whether a library scan runs at each look */
+    private \Closure $scanning;
+
+    private int $cacheLimit = SettingsRegistry::MEDIA_ARTWORK_CACHE_MAX_BYTES;
+
+    /** @var array<string, ConnectionOutage> */
+    private array $outages = [];
+
+    /** @var (\Closure(string): array{float, float})|null */
+    private ?\Closure $diskRoom = null;
+
+    #[\Override]
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->scanning = static fn(int $look): bool => false;
+        $this->store = $this->newStore();
+        $this->folder = $this->root . '/owed';
+        $this->owed = new PosterSavesOwed($this->folder);
+        $this->connections['tmdb'] = new Connection('tmdb', 'TMDB', TmdbModule::TYPE, true, '', 443, true, '', 'aaaa.bbbb.cccc', '');
+        self::assertTrue($this->db->exec("INSERT INTO connections (id, config_key, type) VALUES (5, 'tmdb', 'themoviedb')"));
+        $this->response = static fn(string $url): array => self::http(200, TinyImages::jpeg(7), 'image/jpeg');
+    }
+
+    public function testItSavesEachOwedPosterNewestFirstAndSaysHowMany(): void
+    {
+        $this->titles(1, 12);
+        $this->owe(range(1, 12));
+
+        $outcome = $this->runTask();
+
+        self::assertSame('Saved 12 of 12 posters.', $outcome->message);
+        self::assertTrue($outcome->notable);
+        self::assertSame('completed', $outcome->terminalStatus());
+        self::assertSame(['Looking for the titles whose poster is not saved yet.', 'Saved 10 of 12 posters.'], $this->lines);
+        self::assertStringEndsWith('/poster-12.jpg', $this->requests[0] ?? '');
+        self::assertStringEndsWith('/poster-1.jpg', $this->requests[11] ?? '');
+        self::assertSame([], $this->files(), 'Every owed title is done with.');
+
+        $this->owe(range(1, 12));
+        $again = $this->runTask();
+        self::assertSame('The poster of every title was saved already.', $again->message);
+        self::assertFalse($again->notable);
+        self::assertCount(12, $this->requests, 'A saved poster is not fetched again.');
+    }
+
+    /** It stops at the size a trim leaves, drops no picture, and owes the titles left no more. */
+    public function testItStopsWhenTheCacheHasNoMoreRoomAndDropsNoPicture(): void
+    {
+        $this->titles(1, 6);
+        $this->owe(range(1, 6));
+        $this->store->storeImage('viewed', new CoverImage(str_repeat('v', 5_000), 'image/jpeg'));
+        $one = strlen(TinyImages::jpeg(7));
+        // Room for two posters: the third starts with none left.
+        $this->cacheLimit = (int) ceil(($this->bytes() + 2 * $one) / 0.9);
+
+        $outcome = $this->runTask();
+
+        self::assertSame('Saved 2 of 6 posters. Save Posters stopped because the space Tabularr keeps for artwork is full. The 4 posters left load when a page first shows them.', $outcome->message);
+        self::assertSame('completed', $outcome->terminalStatus());
+        self::assertSame([6, 5], $this->saved());
+        self::assertNotNull($this->store->read('viewed'), 'Saving drops no picture.');
+        self::assertSame([], $this->files(), 'The titles left over start no further run.');
+
+        $this->owe([4]);
+        $full = $this->runTask();
+        self::assertSame('Saved 0 of 1 poster. Save Posters stopped because the space Tabularr keeps for artwork is full. The poster left loads when a page first shows it.', $full->message);
+        self::assertFalse($full->notable);
+        self::assertSame([6, 5], $this->saved());
+    }
+
+    /** A scan ends the run, which keeps its titles owed, so the next run goes on with the rest. */
+    public function testALibraryScanEndsTheRunAndTheNextRunGoesOn(): void
+    {
+        $step = SettingsRegistry::SAVE_POSTERS_SCAN_LOOK;
+        $this->titles(1, $step + 2);
+        $this->owe(range(1, $step + 2));
+        $this->scanning = static fn(int $look): bool => $look >= 3;
+
+        $paused = $this->runTask();
+
+        self::assertSame("Saved {$step} of 27 posters. Paused for a library scan. The next run goes on after the scan.", $paused->message);
+        self::assertCount(1, $this->files());
+
+        $this->scanning = static fn(int $look): bool => false;
+        self::assertSame('Saved 2 of 2 posters.', $this->runTask()->message);
+        self::assertSame([], $this->files());
+    }
+
+    /** A run a person stops owes its titles no more, so nothing starts again for them. */
+    public function testAStoppedRunOwesItsTitlesNoMore(): void
+    {
+        $this->titles(1, 2);
+        $this->owe([1, 2]);
+        $this->cancel = true;
+
+        self::assertTrue($this->execute()->isNoOp());
+
+        self::assertSame([], $this->requests);
+        self::assertSame([], $this->files());
+    }
+
+    /** A connection that leaves several requests in a row unanswered is asked no more, and the result names it. */
+    public function testAConnectionThatDoesNotAnswerIsGivenUp(): void
+    {
+        $most = SettingsRegistry::SAVE_POSTERS_UNANSWERED_MAX;
+        $this->titles(1, $most + 3);
+        $this->owe(range(1, $most + 3));
+        $this->response = static fn(string $url): array => self::http(503, '', 'text/plain');
+
+        $outcome = $this->runTask();
+
+        self::assertCount($most, $this->requests);
+        self::assertStringStartsWith('TMDB could not be read, so the posters it gives load when a page first shows them. ', $outcome->message);
+        self::assertStringEndsWith(' Saved 0 of 8 posters.', $outcome->message);
+        self::assertSame('completed_with_errors', $outcome->terminalStatus());
+        self::assertSame([], $this->files());
+    }
+
+    /** A connection the connection monitor holds unavailable is sent no request. */
+    public function testAConnectionTheMonitorHoldsUnavailableIsNotAsked(): void
+    {
+        $this->titles(1, 2);
+        $this->owe([1, 2]);
+        $this->outages = ['tmdb' => new ConnectionOutage('2026-12-14 10:00:00', '')];
+
+        $outcome = $this->runTask();
+
+        self::assertSame([], $this->requests);
+        self::assertStringStartsWith('TMDB was left out, so the posters it gives load when a page first shows them, because it has been unavailable since ', $outcome->message);
+        self::assertSame('completed_with_errors', $outcome->terminalStatus());
+    }
+
+    /** A nearly full disk keeps no new picture, so the run stops rather than fetch every poster for nothing. */
+    public function testANearlyFullDiskStopsTheRun(): void
+    {
+        $this->titles(1, 3);
+        $this->owe([1, 2, 3]);
+        $this->diskRoom = static fn(string $directory): array => [1.0, 1_000_000_000_000.0];
+        $this->store = $this->newStore();
+
+        $outcome = $this->runTask();
+
+        self::assertCount(1, $this->requests);
+        self::assertSame('Saved 0 of 3 posters. Save Posters stopped because the disk that holds the data of Tabularr is nearly full. The 3 posters left load when a page first shows them.', $outcome->message);
+        self::assertSame('completed_with_errors', $outcome->terminalStatus());
+    }
+
+    private function newStore(): ArtworkCacheStore
+    {
+        $config = self::createStub(Config::class);
+        $config->method('getDataDir')->willReturn($this->root);
+
+        return new ArtworkCacheStore($config, $this->logger, $this->diskRoom);
+    }
+
+    /** Titles TMDB gives a poster for. */
+    private function titles(int $from, int $to): void
+    {
+        foreach (range($from, $to) as $id) {
+            self::assertTrue($this->db->exec("INSERT INTO media_titles VALUES ({$id}, '/movies/{$id}', 'movie')"));
+            self::assertTrue($this->db->exec("INSERT INTO metadataprovider_titles VALUES ({$id}, 5, '/poster-{$id}.jpg', NULL, NULL, 1, '2026-11-13 12:00:00')"));
+        }
+    }
+
+    /** @param list<int> $titles */
+    private function owe(array $titles): void
+    {
+        $this->owed->owe($titles);
+        foreach ($this->files() as $file) {
+            touch($file, time() - 60);
+        }
+        clearstatcache();
+    }
+
+    /** @return list<string> */
+    private function files(): array
+    {
+        return glob($this->folder . '/*.ledger') ?: [];
+    }
+
+    /** @return list<int> the titles whose TMDB poster the cache holds, newest first */
+    private function saved(): array
+    {
+        return array_values(array_filter(range(50, 1), fn(int $id): bool => $this->store->read(MetadataProviderImageKeys::TITLE_PREFIX . $id . '_poster') !== null));
+    }
+
+    private function bytes(): int
+    {
+        return SettingsRegistry::MEDIA_ARTWORK_CACHE_MAX_BYTES - ($this->store->roomToSaveAhead((int) ceil(SettingsRegistry::MEDIA_ARTWORK_CACHE_MAX_BYTES / 0.9)));
+    }
+
+    private function runTask(): SystemTaskOutcome
+    {
+        $ran = $this->execute();
+        self::assertTrue($ran->isSuccess(), $ran->getMessage());
+        $outcome = $ran->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+
+        return $outcome;
+    }
+
+    /** @return Result<mixed> */
+    private function execute(): Result
+    {
+        $this->lines = [];
+        $look = 0;
+        $scans = self::createStub(ActiveLibraryScans::class);
+        $scans->method('any')->willReturnCallback(function () use (&$look): Result {
+            $look++;
+
+            return Result::successWithBool(($this->scanning)($look));
+        });
+        $reporter = self::createStub(TaskProgressReporter::class);
+        $reporter->method('emit')->willReturnCallback(function (string $status, int $percent, string $message): void {
+            $this->lines[] = $message;
+        });
+        $reporter->method('isCancelRequested')->willReturnCallback(fn(): bool => $this->cancel);
+        $registry = self::createStub(ConnectionRegistry::class);
+        $registry->method('getConnection')->willReturnCallback(fn(string $key): ?Connection => $this->connections[$key] ?? null);
+        $factory = new SqliteRunnerFactory();
+        $task = new SavePostersSystemTask(
+            $this->owed,
+            new TitlePosterSaver($this->facts, new CachedTitleArtwork($this->logger, $this->resolver, $this->store)),
+            $this->store,
+            new ConnectionRepository($this->main, $factory, $this->logger, new MediaServerSweepRepository($this->main, $factory, $this->logger), new ConnectionDataClearRepository($this->main, $this->logger, $factory)),
+            $registry,
+            ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class), $this->outages),
+            $scans,
+            new TaskDeadline(new SettableMonotonicClock()),
+            RunOptionsFactory::with(),
+            $this->results,
+            $this->cacheLimit,
+        );
+
+        return $task->execute(new TaskExecutionContext(7, TaskKeys::of(SavePostersSystemTask::class), [], [], null), $reporter);
+    }
+}

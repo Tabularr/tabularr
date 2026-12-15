@@ -74,6 +74,23 @@ final class TaskJobRepositoryCoverageTest extends TestCase
         ]);
     }
 
+    /** The last canceled run counts from its start, and one canceled before it started from its cancel. */
+    public function testLatestCanceledStartReadsOnlyTheTasksCanceledRuns(): void
+    {
+        $none = $this->outcome($this->repo->latestCanceledStart('posters'));
+        $this->db->exec("INSERT INTO jobs (id, task_key, status, created_at, started_at, canceled_at) VALUES
+            (3, 'posters', 'canceled', '2026-01-01 00:00:00', '2026-01-01 00:00:05', '2026-01-01 09:00:00'),
+            (4, 'posters', 'completed', '2026-01-03 00:00:00', '2026-01-03 00:00:05', NULL),
+            (5, 'other', 'canceled', '2026-01-04 00:00:00', '2026-01-04 00:00:05', '2026-01-04 00:01:00')");
+        $started = $this->outcome($this->repo->latestCanceledStart('posters'));
+        $this->db->exec("INSERT INTO jobs (id, task_key, status, created_at, started_at, canceled_at) VALUES
+            (6, 'posters', 'canceled', '2026-01-02 00:00:00', NULL, '2026-01-02 00:03:00')");
+
+        self::assertSame([['success', ''], ['success', '2026-01-01 00:00:05'], ['success', '2026-01-02 00:03:00']], [
+            $none, $started, $this->outcome($this->repo->latestCanceledStart('posters')),
+        ]);
+    }
+
     /** The scan summary selects the latest successful scan and retains its skipped count. */
     public function testLatestCompletedScanUsesTheScanFamilyAndCompletionTime(): void
     {
