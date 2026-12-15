@@ -497,6 +497,37 @@ final class ServarrProcessorTest extends TestCase
         self::assertSame(55, $result->getValue()->itemId);
     }
 
+    /**
+     * A series type Sonarr gives is read, a series it does not hold is a no-op, and an answer that
+     * is missing or says nothing is a failure, so no episode is named by a guess.
+     *
+     * @param Result<array<string, mixed>> $answer
+     */
+    #[DataProvider('seriesTypeAnswers')]
+    public function testTheTypeOfASeriesIsReadOrItsAbsenceSaid(Result $answer, string $expected): void
+    {
+        $this->contextProcessor->method('create')->willReturn($this->context);
+        $this->titleResolver->method('resolve')->willReturn($answer);
+
+        $type = $this->build()->seriesType(self::TITLE_PATH);
+
+        self::assertSame($expected, match (true) {
+            $type->isNoOp()    => 'not held',
+            $type->isSuccess() => $type->getValue()->value,
+            default            => 'not known',
+        });
+    }
+
+    /** @return iterable<string, array{Result<covariant mixed>, string}> */
+    public static function seriesTypeAnswers(): iterable
+    {
+        yield 'a daily series' => [Result::successWithArray(['id' => 55, 'seriesType' => 'daily']), 'daily'];
+        yield 'an answer with no type' => [Result::successWithArray(['id' => 55]), 'not known'];
+        yield 'a series it does not hold' => [Result::noOp('Sonarr holds no series there.'), 'not held'];
+        yield 'a folder with no ID' => [Result::invalidArgumentFailure('Not matched yet.', LogLevel::Warning), 'not held'];
+        yield 'no answer' => [Result::runtimeFailure('Sonarr did not answer.', LogLevel::Warning), 'not known'];
+    }
+
     // delegation for the other facade methods
 
     public function testSyncTitleFolderNameDelegatesWithTheResolvedRecord(): void

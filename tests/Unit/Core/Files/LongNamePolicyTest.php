@@ -212,24 +212,27 @@ final class LongNamePolicyTest extends TestCase
     }
 
     /**
-     * A long name of a daily series is cut in its episode title, found by the Daily Episode Format,
-     * where the movie format that its name alone would choose finds another part of the name.
+     * A long name of a daily series is cut in its episode title, which the Daily Episode Format
+     * finds, where a name no format matches loses the longest text in it, here its custom formats.
      */
     public function testADailyEpisodesNameIsCutByTheFormatOfItsSeries(): void
     {
         $config = new FixedLongNameConfig([
             'library.long_names' => 'fit_file_names',
-            'library.sonarr_daily_episode_format' => '{Series Title} - {Air-Date} - {Episode Title} - {Quality Full}',
-            'library.radarr_movie_filename_layout' => '{Movie Title} - {Quality Full}',
+            'library.sonarr_daily_episode_format' => '{Series Title} - {Air-Date} - {Episode Title} [{Quality Full}] {Custom Formats}',
         ]);
-        $path = '/tv/Show/' . str_repeat('Long Show ', 8) . '- 2024-03-15 - ' . str_repeat('Guest ', 40) . '- WEBDL-1080p.mkv';
+        $formats = trim(str_repeat('Studio Cut ', 14));
+        $path = '/tv/Show/Late Show - 2024-03-15 - ' . trim(str_repeat('Guest ', 20)) . ' [WEBDL-1080p] ' . $formats . '.mkv';
+        $cut = static function (?NamingFormat $format) use ($config, $path): string {
+            $result = FixedLongNameConfig::policyOver($config, HostPlatform::Linux, format: $format)->fit($path);
+            self::assertTrue($result->isSuccess(), $result->getMessage());
+            self::assertLessThanOrEqual(255, strlen(basename($result->getValue())));
 
-        $result = FixedLongNameConfig::policyOver($config, HostPlatform::Linux, format: NamingFormat::DailyEpisode)->fit($path);
-        self::assertTrue($result->isSuccess(), $result->getMessage());
-        $fitted = $result->getValue();
+            return $result->getValue();
+        };
 
-        self::assertStringStartsWith('/tv/Show/' . str_repeat('Long Show ', 8) . '- 2024-03-15 - Guest', $fitted);
-        self::assertStringEndsWith('- WEBDL-1080p.mkv', $fitted);
-        self::assertLessThanOrEqual(255, strlen(basename($fitted)));
+        self::assertStringStartsWith('/tv/Show/Late Show - 2024-03-15 - Guest', $cut(NamingFormat::DailyEpisode));
+        self::assertStringEndsWith(' [WEBDL-1080p] ' . $formats . '.mkv', $cut(NamingFormat::DailyEpisode));
+        self::assertStringNotContainsString($formats, $cut(null));
     }
 }

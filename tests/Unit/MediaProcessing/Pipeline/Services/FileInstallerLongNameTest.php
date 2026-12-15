@@ -201,6 +201,18 @@ final class FileInstallerLongNameTest extends TestCase
         self::assertFileDoesNotExist($original);
     }
 
+    /** The version tag goes where the naming format of the file's own series puts it, so the style is read for the file. */
+    public function testTheTagFollowsTheFormatOfTheFile(): void
+    {
+        [$original] = $this->episode('Late Show - 2024-03-15 - Guest.mkv');
+        $asked = [];
+
+        $planned = $this->installer('fit_file_names', asked: $asked)->planNewVersionPath(new TaskRunFile($original));
+
+        self::assertTrue($planned->isSuccess(), $planned->getMessage());
+        self::assertSame([$original], $asked);
+    }
+
     public function testANameThatDoesNotChangeIsNeverFittedOrRefused(): void
     {
         [$original] = $this->episode(self::S01E04);
@@ -229,7 +241,8 @@ final class FileInstallerLongNameTest extends TestCase
         return substr($path, 0, (int) strrpos($path, '.'));
     }
 
-    private function installer(string $mode, int $windowsPathLimit = 259, ?VersionTagStyle $style = null, ?LoggerInterface $taskLogger = null): FileInstaller
+    /** @param list<string|null> $asked Collects the file each version tag style was read for. */
+    private function installer(string $mode, int $windowsPathLimit = 259, ?VersionTagStyle $style = null, ?LoggerInterface $taskLogger = null, array &$asked = []): FileInstaller
     {
         $policy = FixedLongNameConfig::policy($mode, $windowsPathLimit);
         $logger = FileTransferFactory::silentLogger();
@@ -242,9 +255,12 @@ final class FileInstallerLongNameTest extends TestCase
         );
         $trash->method('toTrashRelative')->willReturn('original.mkv.trashed');
         $styleFactory = self::createStub(VersionTagStyleFactory::class);
-        $styleFactory->method('fromConfig')->willReturn(
-            $style ?? new VersionTagStyle(true, 'MB', VersionTagWrap::Brackets, VersionTagPlacement::CustomFormats, '', ''),
-        );
+        $style ??= new VersionTagStyle(true, 'MB', VersionTagWrap::Brackets, VersionTagPlacement::CustomFormats, '', '');
+        $styleFactory->method('fromConfig')->willReturnCallback(static function (?string $path = null) use ($style, &$asked): VersionTagStyle {
+            $asked[] = $path;
+
+            return $style;
+        });
 
         return new FileInstaller(
             new SidecarFiles($transfer, new ResultHandler($logger), $policy, \Tests\Support\Library\OwedSidecarMovesFactory::repository()),
