@@ -52,6 +52,7 @@ final class V315TemplateCopiesTakeTheThirdFixesTest extends TestCase
     private const string AT_V314 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v314.json';
     private const string AT_V316 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v316.json';
     private const string AT_V331 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v331.json';
+    private const string AT_V332 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v332.json';
 
     private SqliteConnection $db;
     private UiPresetRepository $repo;
@@ -316,7 +317,8 @@ final class V315TemplateCopiesTakeTheThirdFixesTest extends TestCase
     /**
      * The template this version ships: the file, or its form at v316 that
      * `tests/Fixtures/TemplateCopies/templates-at-v316.json` keeps, where step 318 changed it, or else
-     * its form at v331 that `templates-at-v331.json` keeps, where step 332 changed it.
+     * its form at v331 that `templates-at-v331.json` keeps, where step 332 changed it, or else
+     * its form at v332 that `templates-at-v332.json` keeps, where step 333 changed it.
      *
      * @return array{name: string, description: string, config: array<array-key, mixed>}
      */
@@ -331,6 +333,11 @@ final class V315TemplateCopiesTakeTheThirdFixesTest extends TestCase
         $atV331 = json_decode((string) file_get_contents(self::AT_V331), true, 512, JSON_THROW_ON_ERROR);
         if (isset($atV331[$id])) {
             return $atV331[$id];
+        }
+        /** @var array<string, array{name: string, description: string, config: array<array-key, mixed>}> $atV332 */
+        $atV332 = json_decode((string) file_get_contents(self::AT_V332), true, 512, JSON_THROW_ON_ERROR);
+        if (isset($atV332[$id])) {
+            return $atV332[$id];
         }
 
         /** @var array{name: string, description: string, config: array<array-key, mixed>} */

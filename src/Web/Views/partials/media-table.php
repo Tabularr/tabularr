@@ -315,7 +315,10 @@ if ($view !== 'tree' && $totalMatches !== null) {
                     ? MediaColumnReferenceCatalog::providerAutoWidths((string) $columnKey, $shownLabel)
                         ?? MediaColumnReferenceCatalog::taskResultAutoWidths((string) $columnKey, Cast::toString($columnMeta['type'] ?? ''), Cast::toString($columnMeta['scope'] ?? ''), $shownLabel)
                     : null;
-                $defaultWidth = $providerWidths['default_width'] ?? trim(Cast::toString($metadataByKey[$columnKey]['default_width'] ?? ''));
+                $defaultWidth = $providerWidths['default_width']
+                    ?? (($columnConfigByKey[$columnKey]['format'] ?? '') === 'relative'
+                        ? MediaColumnReferenceCatalog::openingWidthInFormat((string) $columnKey, 'relative')
+                        : trim(Cast::toString($metadataByKey[$columnKey]['default_width'] ?? '')));
                 $effectiveWidth = match ($widthMode) {
                     '', 'auto', 'max-content' => $defaultWidth,
                     default => $width,
@@ -338,9 +341,8 @@ if ($view !== 'tree' && $totalMatches !== null) {
                 // An Auto File Size column gives a size bar under its numbers its whole width
                 // level, which the grid's fit reads, so the column and the bar are never only as
                 // wide as the widest number. A width a person set keeps its own shorter bar.
-                $colDataBarWidth = in_array($widthMode, ['', 'auto'], true) && $defaultWidth !== '' && MediaColumnReferenceCatalog::autoWidthHoldsBar((string) $columnKey)
-                    ? ' data-auto-bar-width="' . ViewEscape::escape($defaultWidth) . '"'
-                    : '';
+                $barWidth = in_array($widthMode, ['', 'auto'], true) ? MediaColumnReferenceCatalog::autoBarWidth((string) $columnKey) : null;
+                $colDataBarWidth = $barWidth !== null ? ' data-auto-bar-width="' . ViewEscape::escape($barWidth) . '"' : '';
                 ?>
                 <col data-default-width="<?= ViewEscape::escape($defaultWidth); ?>" data-column-key="<?= ViewEscape::escape((string) $columnKey); ?>"<?= $colStyle; ?><?= $colDataWidthMode; ?><?= $colDataAutoMaximum; ?><?= $colDataHeaderWidth; ?><?= $colDataBarWidth; ?>>
             <?php endforeach; ?>

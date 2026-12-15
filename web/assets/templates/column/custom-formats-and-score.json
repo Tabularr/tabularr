@@ -34,7 +34,7 @@
     {
       "key": "mediamanager_file.custom_format_score",
       "label": "Score",
-      "width": "80px",
+      "width": "auto",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -43,7 +43,7 @@
     {
       "key": "mediamanager_file.quality_name",
       "label": "Quality",
-      "width": "160px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -52,7 +52,7 @@
     {
       "key": "mediamanager_title.quality_profile",
       "label": "Quality Profile",
-      "width": "160px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -61,7 +61,7 @@
     {
       "key": "mediamanager_file.quality_cutoff_not_met",
       "label": "Below Cutoff",
-      "width": "110px",
+      "width": "auto",
       "format": "yes_no",
       "pinned": false,
       "wrap": false,
@@ -70,7 +70,7 @@
     {
       "key": "mediamanager_file.release_group",
       "label": "Release Group",
-      "width": "130px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,

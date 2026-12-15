@@ -18,7 +18,7 @@
     {
       "key": "entry.volume_plus_entry",
       "label": "Position",
-      "width": "110px",
+      "width": "auto",
       "format": "standard",
       "pinned": false,
       "wrap": false,
@@ -28,7 +28,7 @@
       "key": "video.resolution",
       "shows_for": "video",
       "label": "Resolution",
-      "width": "110px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -38,7 +38,7 @@
       "key": "video.format",
       "shows_for": "video",
       "label": "Video",
-      "width": "100px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -47,7 +47,7 @@
     {
       "key": "audio.format",
       "label": "Audio",
-      "width": "110px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -56,7 +56,7 @@
     {
       "key": "audio.channels",
       "label": "Channels",
-      "width": "90px",
+      "width": "auto",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -65,7 +65,7 @@
     {
       "key": "audio.language_normalized",
       "label": "Audio Language",
-      "width": "130px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -74,7 +74,7 @@
     {
       "key": "general.text_count",
       "label": "Subtitles",
-      "width": "100px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -83,7 +83,7 @@
     {
       "key": "text.language_normalized",
       "label": "Subtitle Language",
-      "width": "140px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -92,7 +92,7 @@
     {
       "key": "general.duration",
       "label": "Duration",
-      "width": "100px",
+      "width": "auto",
       "format": "hms",
       "pinned": false,
       "wrap": false,
@@ -101,7 +101,7 @@
     {
       "key": "file.file_size",
       "label": "Size",
-      "width": "110px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,

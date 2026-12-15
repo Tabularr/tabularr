@@ -190,6 +190,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The columns of the column presets fit their values.** Most columns of the column presets that
+  come with Tabularr had a fixed width, which cut the languages, formats, and bitrates of a file with
+  several audio or subtitle tracks. They are Auto now, so they widen to show them, up to the column's
+  maximum. Only a column that would become very wide, such as the track titles, the cast, and the
+  summary, keeps a fixed width. Three more headers are short: FPS Mode, Track #, and Max Ch. Series
+  Completion says Seasons in every library, where it said Seasons / Discs, cut off, in a library with
+  music. While Auto-expand Columns is off, a column of short values, such as a year or a count, opens
+  narrow. A preset saved from one of them and never changed takes the new widths and headers, and one
+  you changed or renamed stays as it is.
 - **UI — Colorful title tags are softer in both themes.** A tag's color is now a hint behind its
   name, so the name is easier to read and a long list of tags stays calm. The tags on the details
   panel's header are slightly deeper than the others in the light theme, because a pale color looks
@@ -199,10 +208,9 @@ All notable changes to this project are documented here. The format follows
 - **UI — The column presets have short headers over short values.** A long header made its column
   wide over a single digit, so 67 headers in 23 of the column presets that come with Tabularr are
   shorter: Season and Episode is S & E, Audio Tracks is A:Tracks, Media Manager Status is MM Status,
-  and Rotten Tomatoes Critics Rating is RT Critics. Columns with a fixed width are narrower to match,
-  such as RT Critics at 100 pixels in place of 240. Point at a header to see the column's full name.
-  A preset saved from one of them and never changed takes the new headers and widths, and one you
-  changed or renamed stays as it is. Two Audience columns of different media servers in one table now
+  and Rotten Tomatoes Critics Rating is RT Critics. Point at a header to see the column's full name.
+  A preset saved from one of them and never changed takes the new headers, and one you changed or
+  renamed stays as it is. Two Audience columns of different media servers in one table now
   say which server each is from, as Plex:Audience and JF:Audience.
 - **UI — A folder you choose in Add Library shows at once, with a line that says its files are
   being counted.** The path is in the Folder box the moment the folder picker closes, and a

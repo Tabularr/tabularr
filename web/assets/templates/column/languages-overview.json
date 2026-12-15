@@ -24,7 +24,7 @@
     {
       "key": "title.original_language",
       "label": "Original Language",
-      "width": "140px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -33,7 +33,7 @@
     {
       "key": "audio.language_normalized",
       "label": "Audio",
-      "width": "120px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -42,7 +42,7 @@
     {
       "key": "text.language_normalized",
       "label": "Subtitles",
-      "width": "160px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -51,7 +51,7 @@
     {
       "key": "calc_audio.language_count",
       "label": "A:Languages",
-      "width": "120px",
+      "width": "auto",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -60,7 +60,7 @@
     {
       "key": "calc_text.language_count",
       "label": "S:Languages",
-      "width": "120px",
+      "width": "auto",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -69,7 +69,7 @@
     {
       "key": "calc_audio.undefined_language_count",
       "label": "Undefined",
-      "width": "110px",
+      "width": "auto",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -78,7 +78,7 @@
     {
       "key": "mediamanager_file.languages",
       "label": "MM Languages",
-      "width": "150px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -87,7 +87,7 @@
     {
       "key": "themoviedb_title.spoken_languages",
       "label": "TMDB Spoken Languages",
-      "width": "200px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,

@@ -18,7 +18,7 @@
     {
       "key": "volume.number",
       "label": "Season",
-      "width": "80px",
+      "width": "auto",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -27,7 +27,7 @@
     {
       "key": "entry.number",
       "label": "Episode",
-      "width": "80px",
+      "width": "auto",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -36,7 +36,7 @@
     {
       "key": "entry.absolute_number",
       "label": "Absolute",
-      "width": "90px",
+      "width": "auto",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -54,7 +54,7 @@
     {
       "key": "file.file_size",
       "label": "Size",
-      "width": "110px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -63,7 +63,7 @@
     {
       "key": "calc_volume.avg_file_size",
       "label": "Avg Size",
-      "width": "110px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -72,7 +72,7 @@
     {
       "key": "calc_volume.file_size_deviation_pct",
       "label": "Size vs Season",
-      "width": "120px",
+      "width": "auto",
       "format": "decimal_1",
       "pinned": false,
       "wrap": false,
@@ -81,7 +81,7 @@
     {
       "key": "general.duration",
       "label": "Duration",
-      "width": "100px",
+      "width": "auto",
       "format": "hms",
       "pinned": false,
       "wrap": false,
@@ -90,7 +90,7 @@
     {
       "key": "calc_volume.avg_duration",
       "label": "Avg Duration",
-      "width": "120px",
+      "width": "auto",
       "format": "hms",
       "pinned": false,
       "wrap": false,
@@ -99,7 +99,7 @@
     {
       "key": "general.overall_bit_rate",
       "label": "Bitrate",
-      "width": "110px",
+      "width": "auto",
       "format": "mbps",
       "pinned": false,
       "wrap": false,
@@ -108,7 +108,7 @@
     {
       "key": "calc_volume.avg_bit_rate",
       "label": "Avg Bitrate",
-      "width": "110px",
+      "width": "auto",
       "format": "mbps",
       "pinned": false,
       "wrap": false,
@@ -117,7 +117,7 @@
     {
       "key": "calc_entry.file_count",
       "label": "Files",
-      "width": "70px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,

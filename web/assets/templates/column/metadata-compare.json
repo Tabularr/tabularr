@@ -37,7 +37,7 @@
     {
       "key": "title.release_year",
       "label": "Year",
-      "width": "80px",
+      "width": "auto",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -55,7 +55,7 @@
     {
       "key": "mediamanager_title.year",
       "label": "MM Year",
-      "width": "100px",
+      "width": "auto",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -73,7 +73,7 @@
     {
       "key": "themoviedb_title.year",
       "label": "TMDB Year",
-      "width": "100px",
+      "width": "auto",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -91,7 +91,7 @@
     {
       "key": "thetvdb_title.year",
       "label": "TVDB Year",
-      "width": "100px",
+      "width": "auto",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -109,7 +109,7 @@
     {
       "key": "plex_title.year",
       "label": "Plex Year",
-      "width": "100px",
+      "width": "auto",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -127,7 +127,7 @@
     {
       "key": "jellyfin_title.year",
       "label": "Jellyfin Year",
-      "width": "110px",
+      "width": "auto",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -145,7 +145,7 @@
     {
       "key": "emby_title.year",
       "label": "Emby Year",
-      "width": "100px",
+      "width": "auto",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -154,7 +154,7 @@
     {
       "key": "mediamanager_title.original_language",
       "label": "MM Language",
-      "width": "130px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -163,7 +163,7 @@
     {
       "key": "themoviedb_title.original_language",
       "label": "TMDB Language",
-      "width": "140px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -172,7 +172,7 @@
     {
       "key": "thetvdb_title.original_language",
       "label": "TVDB Language",
-      "width": "140px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,

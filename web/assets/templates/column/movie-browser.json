@@ -18,7 +18,7 @@
     {
       "key": "title.release_year",
       "label": "Year",
-      "width": "80px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -28,7 +28,7 @@
       "key": "video.format",
       "shows_for": "video",
       "label": "Codec",
-      "width": "100px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -38,7 +38,7 @@
       "key": "video.resolution",
       "shows_for": "video",
       "label": "Resolution",
-      "width": "100px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -47,7 +47,7 @@
     {
       "key": "general.duration",
       "label": "Duration",
-      "width": "100px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -56,7 +56,7 @@
     {
       "key": "file.file_size",
       "label": "Size",
-      "width": "110px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -65,7 +65,7 @@
     {
       "key": "file.file_mtime",
       "label": "Modified",
-      "width": "160px",
+      "width": "auto",
       "format": "datetime",
       "pinned": false,
       "wrap": false,

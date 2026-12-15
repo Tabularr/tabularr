@@ -46,6 +46,7 @@ final class V275ColumnTemplatesLeaveTitleTest extends TestCase
 
     private const string DIR = __DIR__ . '/../../../../../../web/assets/templates/column/';
     private const string AT_V331 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v331.json';
+    private const string AT_V332 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v332.json';
 
     /** The label each template gave its Title column, where it was not "Title". */
     private const array TITLE_LABELS = ['Episode Anomalies' => 'Series', 'Season Consistency' => 'Series', 'TV Episode Browser' => 'Series'];
@@ -354,16 +355,18 @@ final class V275ColumnTemplatesLeaveTitleTest extends TestCase
     /**
      * The template of a name: its form at v331 that
      * `tests/Fixtures/TemplateCopies/templates-at-v331.json` keeps, where step 332 changed it, or else
-     * the file.
+     * its form at v332 that `templates-at-v332.json` keeps, where step 333 changed it, or else the file.
      *
      * @return array<string, mixed>
      */
     private static function byName(string $name): array
     {
-        foreach (self::template(self::AT_V331) as $template) {
-            $template = Cast::toStringKeyedArray($template);
-            if (($template['name'] ?? null) === $name) {
-                return $template;
+        foreach ([self::AT_V331, self::AT_V332] as $fixture) {
+            foreach (self::template($fixture) as $template) {
+                $template = Cast::toStringKeyedArray($template);
+                if (($template['name'] ?? null) === $name) {
+                    return $template;
+                }
             }
         }
         foreach (glob(self::DIR . '*.json') ?: [] as $path) {

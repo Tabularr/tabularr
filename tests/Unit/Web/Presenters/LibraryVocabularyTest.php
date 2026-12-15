@@ -163,4 +163,24 @@ final class LibraryVocabularyTest extends TestCase
 
         self::assertSame(['Old Name', 'Season / Disc + Episode / Track', 'Season + Episode', 'Disc + Track'], $catalog['default_labels']);
     }
+
+    /**
+     * Series Completion counts the seasons of a series, so its Seasons header stays in every library,
+     * and the tooltip still says the column's whole name. A Seasons / Discs or Discs header, which the
+     * column builder writes, is still a default that follows the libraries.
+     */
+    public function testTheSeasonsHeaderOfAShippedPresetStaysInEveryLibrary(): void
+    {
+        $key = 'calc_title.volume_count';
+        foreach ([[true, true, 'Seasons / Discs'], [false, true, 'Seasons'], [true, false, 'Discs']] as [$hasMusic, $hasSeries, $name]) {
+            $columns = [];
+            foreach ((new LibraryVocabulary($hasMusic, $hasSeries))->columns() as $column) {
+                $columns[\App\Core\Utils\Cast::toString($column['key'])] = $column;
+            }
+            $header = static fn(string $saved): array => (new HeaderLabelResolver())->resolve([$key], [$key => ['label' => $saved]], $columns)[$key];
+
+            self::assertSame(['label' => 'Seasons', 'tooltip' => 'Calculated Title: ' . $name], $header('Seasons'));
+            self::assertSame([$name, $name], [$header('Seasons / Discs')['label'], $header('Discs')['label']]);
+        }
+    }
 }
