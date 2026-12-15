@@ -65,6 +65,24 @@ class SameShowAnswerRepository
     }
 
     /**
+     * Whether the last check of an item found that this GUID names another show, whatever else the
+     * answer rests on, for a page that says what was found and asks the server nothing.
+     *
+     * @return Result<bool>
+     */
+    public function namesAnother(int $connectionId, string $remoteId, string $guid): Result
+    {
+        $row = $this->runner->fetchOne(
+            'SELECT answer FROM "runtime"."mediaserver_same_show_checks" WHERE connection_id = :connection_id AND remote_id = :remote_id AND guid = :guid',
+            [':connection_id' => [$connectionId, SQLITE3_INTEGER], ':remote_id' => [$remoteId, SQLITE3_TEXT], ':guid' => [$guid, SQLITE3_TEXT]],
+            'what the last same show check of an item found',
+            LogCategory::forClass(self::class),
+        );
+
+        return $row->isFailure() ? $row : Result::successWithBool(RowCast::string(($row->getValue() ?? [])['answer'] ?? null) === self::ANOTHER, '', LogLevel::Debug);
+    }
+
+    /**
      * Keeps what a check of an item found, in place of what an earlier check kept.
      *
      * @return Result<int>

@@ -1384,7 +1384,9 @@ while another step shows, so Back keeps its scroll and every check and choice.
   `SameShowCheck::dialogSentence()`, only on a read that is not kept-only), and says what it found:
   another show with the Fix Match step, the same show that the next sync of Plex takes, or that
   Tabularr could not check, with why. It writes nothing of the series, and where it finds the same
-  show it forgets a kept answer that says otherwise, so the next sync takes the GUID. A new GUID under
+  show it forgets a kept answer that says otherwise, so the next sync takes the GUID. A card asks Plex
+  nothing, so its panel names another show only where a sync found one, and says otherwise that the ID
+  is new and that the next sync checks it (`SameShowCheck::cardSentence()`). A new GUID under
   the same title, year, and IDs is written, as when Plex gives a show a new GUID of its own, so a sync does not see a move between two shows of one title and one year,
   and `EpisodeOrderPlanner::plan()` sees it instead: the list of an order a Plex server reads for
   the show is the new show's, and `EpisodeOrderPlanner::listsAnotherShow()` refuses the series where

@@ -421,7 +421,7 @@ class SetEpisodeOrderPreview
         $server = $this->servers->through($plain, $timed);
         $shows = $this->planner->shows($server, $target)->log($this->resultHandler, __METHOD__);
         if ($shows->isFailure()) {
-            $why = $shows->isInvalidArgumentFailure() && !$keptOnly ? $this->heldBack($round, $plain, $target) : null;
+            $why = $shows->isInvalidArgumentFailure() ? $this->heldBack($round, $keptOnly ? $server : $plain, $target, $keptOnly) : null;
             $preview = new OrderPreview($target->titleId, $target->name, [], null, $why ?? $this->notReadOf($round, $plain, $shows), null, server: $plain->typeLabel(), refused: $shows->isInvalidArgumentFailure());
 
             return $orders->lacked() ? null : Result::successWithObject($preview, '', LogLevel::Debug);
@@ -473,13 +473,19 @@ class SetEpisodeOrderPreview
      * Why a series refused because its item moved to another GUID of the same agent is refused, by
      * the test a sync takes a new GUID by, which reads the list of the item's order from the server,
      * see {@see SameShowCheck::dialogSentence()}. Only a read a person asked for makes it, and it
-     * writes nothing of the series. Null for a refusal of another kind, or where the server's items cannot be read.
+     * writes nothing of the series. A card, which asks the server nothing and reads `$server`'s kept
+     * read, says what the last sync found, {@see SameShowCheck::cardSentence()}. Null for a refusal of another kind, or where the server's items cannot be read.
      */
-    private function heldBack(SetEpisodeOrderRound $round, OrderServer $plain, OrderTarget $target): ?string
+    private function heldBack(SetEpisodeOrderRound $round, OrderServer $server, OrderTarget $target, bool $keptOnly): ?string
     {
-        $shows = $plain->orders->shows($plain->connection, $plain->baseUrl, $target->remoteIds)->log($this->resultHandler, __METHOD__);
+        $shows = $server->orders->shows($server->connection, $server->baseUrl, $target->remoteIds)->log($this->resultHandler, __METHOD__);
+        if ($shows->isFailure()) {
+            return null;
+        }
 
-        return $shows->isFailure() ? null : $this->sameShow->dialogSentence($round->rowId, $plain, $target, $shows->getValue());
+        return $keptOnly
+            ? $this->sameShow->cardSentence($round->rowId, $server, $target, $shows->getValue())
+            : $this->sameShow->dialogSentence($round->rowId, $server, $target, $shows->getValue());
     }
 
     /**

@@ -168,6 +168,28 @@ class SameShowCheck
     }
 
     /**
+     * What a card says of a series whose item the server shows under another GUID than the one Tabularr
+     * holds, which asks the server nothing: null where a sync found that the GUID names another show, so
+     * the refusal with the server's control that matches the series again stands, and otherwise only
+     * that the ID is new and that the next sync checks it, because nothing checked it yet.
+     *
+     * @param list<ServerShow> $shows The series' items as the last read of the server showed them.
+     */
+    public function cardSentence(int $connectionId, OrderServer $server, OrderTarget $target, array $shows): ?string
+    {
+        $show = array_find($shows, static fn(ServerShow $show): bool => $target->heldBack($show));
+        if ($show === null) {
+            return null;
+        }
+        $another = $this->answers->namesAnother($connectionId, $show->remoteId, $show->guid)->log($this->resultHandler, __METHOD__);
+        if ($another->isSuccess() && $another->getValue()) {
+            return null;
+        }
+
+        return $server->name() . ' shows this series under a new ID. The next sync of ' . $server->name() . ' checks whether it is still the same show.';
+    }
+
+    /**
      * What a kept answer rests on beside the GUID, which it is found by: the item's provider IDs as a
      * sync read them, which Plex changes once it reads the new show's metadata, and a digest of the
      * episode IDs Tabularr keeps of the series, which change when a person matches the series to another
