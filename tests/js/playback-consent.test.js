@@ -399,6 +399,40 @@ describe('decideVideoPlayback()', () => {
         expect(onConvertOnce).toHaveBeenCalledWith('480p');
     });
 
+    // The browser decodes the video, and the AVI file gives the server no way to copy it.
+    const aviWithBFrames = {
+        audio_tracks: [{ index: 1 }], video_mime: 'video/mp4; codecs="avc1.640028"', video_codec: 'AVC',
+        container_mime: 'video/x-msvideo', needs_video_encode: true,
+    };
+
+    it('converts a video its container cannot stream, though the browser decodes it', async () => {
+        window.mediaUiBootstrap.player = { videoTranscode: 'always', transcodeResolution: '1080p' };
+        const canPlayType = vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('');
+
+        const converted = await decideVideoPlayback(host(), new AbortController(), aviWithBFrames);
+        const copied = await decideVideoPlayback(host(), new AbortController(), { ...aviWithBFrames, needs_video_encode: false });
+        canPlayType.mockRestore();
+
+        expect(converted).toMatchObject({ outcome: 'play', videoPlayable: true, containerNeedsEncode: true, canDirectPlay: false, videoCodecParam: '&vcodec=h264&vres=1080p' });
+        expect(copied).toMatchObject({ canDirectPlay: false, videoCodecParam: '' });
+    });
+
+    it('asks first and names the AVI file as the reason, not the browser', async () => {
+        window.mediaUiBootstrap.player = { videoTranscode: 'ask', transcodeResolution: 'source' };
+        const canPlayType = vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('');
+        const element = host();
+
+        const pending = decideVideoPlayback(element, new AbortController(), aviWithBFrames);
+        expect(element.querySelector('.preview-consent-title').textContent).toBe('A browser cannot play AVC video from this AVI file');
+        element.querySelector('.preview-consent-decline').click();
+        const decision = await pending;
+        canPlayType.mockRestore();
+
+        expect(decision.outcome).toBe('declined');
+        expect(element.textContent).toContain('A browser cannot play this video from an AVI file');
+        expect(element.textContent).not.toContain('no decoder');
+    });
+
     it('skips the question for forced direct play and after a one-time consent', async () => {
         undecodableVideo();
         const info = { audio_tracks: [{ index: 0 }], video_mime: 'video/mp4; codecs="hvc1"' };

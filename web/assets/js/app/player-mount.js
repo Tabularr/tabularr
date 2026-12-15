@@ -435,12 +435,21 @@ export function playbackErrorHtml(err, converted = false) {
 }
 
 /**
+ * A reason the server gave for not starting a stream, which is a sentence written for the
+ * person. Any other error the player meets is one of shaka's or of the browser's, and its
+ * message is not.
+ */
+export class StreamRefusal extends Error {
+}
+
+/**
  * Turns whatever the player threw into a sentence a person can act on.
  *
  * Shaka's own `error.message` carries the error code and nothing else, which over an
  * all-x265 library on a machine with no HEVC decoder is what every file reports. The two
- * codes below are the ones this player provokes, so they are named, and everything else
- * keeps a generic message rather than showing a number that cannot be looked up.
+ * codes below are the ones this player provokes, so they are named, a {@link StreamRefusal}
+ * shows the server's own sentence, and everything else keeps a generic message rather than
+ * showing a number or a script error that cannot be looked up.
  *
  * The codes follow shaka.util.Error.Code and are written as literals, because the constant
  * is reachable only once shaka has loaded and one of these fires when it has not.
@@ -470,9 +479,9 @@ export function playbackErrorMessage(err, converted = false) {
         // NO_VARIANTS means the manifest parsed and nothing in it was playable.
         return "The transcoded stream contained nothing this browser can play.";
     }
-    return err?.message && !/^Shaka Error \d+$/.test(String(err.message))
-        ? String(err.message)
-        : "Playback failed. The file could not be transcoded.";
+    return err instanceof StreamRefusal && err.message !== ""
+        ? err.message
+        : "This file cannot be previewed, because the player could not read its stream.";
 }
 
 /**
@@ -1281,7 +1290,7 @@ async function probeStream(shakaHost, signal, probe) {
         const response = await fetch(probe.url, {credentials: "same-origin", signal});
         if (!response.ok) {
             const errJson = await response.json().catch(() => (/** @type {*} */ ({})));
-            throw new Error(extractErrorMessage(errJson, "Transcode failed (HTTP " + response.status + ")"));
+            throw new StreamRefusal(extractErrorMessage(errJson, "Transcode failed (HTTP " + response.status + ")"));
         }
     } catch (e) {
         settle();

@@ -19,6 +19,7 @@ use App\Library\Restore\TrashSourceResolver;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\Streaming\FfmpegCapabilities;
 use App\Streaming\HlsFfmpegCommandBuilder;
+use App\Streaming\HlsFirstSegment;
 use App\Streaming\HlsPlaylistBuilder;
 use App\Streaming\HlsProcessSupervisor;
 use App\Streaming\HlsSegmentLayout;
@@ -190,6 +191,7 @@ final class FileStreamControllerTest extends TestCase
             // running this suite, and nothing here spawns it.
             ToolAvailabilityFactory::configured(['ffmpeg' => PHP_BINARY]),
             $directoryWriteAccess ?? FixedDirectoryWriteAccess::allWritable(),
+            new HlsFirstSegment($processSupervisor),
         );
     }
 
@@ -378,6 +380,35 @@ final class FileStreamControllerTest extends TestCase
 
         self::assertSame(403, $response->getStatusCode());
         self::assertSame('access_denied', $this->errorEnvelope($response)['code']);
+    }
+
+    /**
+     * A copy that ended at its first picture is answered with a sentence the player shows, and a
+     * stream with a picture plays.
+     */
+    public function testHlsProbeRefusesAStreamWhoseFirstSegmentHoldsNoPicture(): void
+    {
+        $this->mediaFileRepository->method('findFileById')->willReturn(FileLookup::found($this->mediaFile($this->insideFile)));
+        $controller = $this->controller();
+        $manager = (new \ReflectionProperty($controller, 'hlsSessionManager'))->getValue($controller);
+        self::assertInstanceOf(HlsSessionManager::class, $manager);
+        $fixtures = dirname(__DIR__, 3) . '/Fixtures/Hls/';
+        $probe = function (string $session, string $segment) use ($controller, $manager, $fixtures): Response {
+            $directory = (new \ReflectionMethod($controller, 'resolveHlsDir'))->invoke($controller, 1, 0, $session, null, $manager->parseSubtitleBurnProfile(null));
+            self::assertIsString($directory);
+            mkdir($directory);
+            file_put_contents($directory . '/playlist.m3u8', "#EXTM3U\n");
+            file_put_contents($directory . '/.hls.lock', 'stopped:1790000000');
+            copy($fixtures . $segment . '.ts', $directory . '/' . HlsFirstSegment::FILE);
+
+            return $controller->hlsProbe($this->request('GET', ['mediaFileId' => '1', 'audioTrack' => '0'], ['sid' => $session]));
+        };
+
+        $refused = $probe('nopicture', 'no-picture');
+        self::assertSame(422, $refused->getStatusCode());
+        self::assertSame('no_picture', $this->errorEnvelope($refused)['code']);
+        self::assertStringContainsString(FileStreamController::NO_PICTURE, $refused->getBody());
+        self::assertSame(200, $probe('picture', 'picture')->getStatusCode());
     }
 
     // stream. Guard chain + a HEAD that returns before ffmpeg

@@ -63,7 +63,8 @@ final class VideoContainers
 
     /**
      * The preview plays it through HLS, copying a video the browser decodes and encoding any other
-     * to H.264. An AVI's HEVC does not copy into HLS, so an AVI plays only by the encode.
+     * to H.264. An AVI file stores no display time for its pictures, so one that holds B-frames is
+     * encoded too, as VideoCopyCheck says.
      *
      * @var list<string>
      */

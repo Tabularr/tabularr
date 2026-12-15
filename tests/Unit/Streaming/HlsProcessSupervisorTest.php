@@ -71,6 +71,22 @@ final class HlsProcessSupervisorTest extends TestCase
         unlink($tmpFile);
     }
 
+    public function testAnEncoderHasEndedOnceItsPidIsGoneOrItWasStopped(): void
+    {
+        $own = ProcessIdentity::current();
+        $lock = $this->createTemporaryFile('hls_test', 'hls_ended.tmp');
+        $ended = function (string $text) use ($lock): bool {
+            file_put_contents($lock, $text);
+
+            return $this->supervisor->hasEnded($lock);
+        };
+
+        self::assertFalse($ended('ts:1790000000'), 'The encoder has yet to start.');
+        self::assertFalse($ended(HlsProcessSupervisor::lockText($own)));
+        self::assertTrue($ended(HlsProcessSupervisor::lockText(new ProcessIdentity($own->pid, 'boot:1'))), 'Another process has the pid now.');
+        self::assertTrue($ended('stopped:1790000000'));
+    }
+
     public function testReadPidFromLockReturnsNullForMissingFile(): void
     {
         $pid = $this->supervisor->readPidFromLock('/nonexistent/path/hls.lock');

@@ -8,8 +8,8 @@ import {iconHtml} from "app/icons";
  * How a video plays in this browser: directly, as an HLS stream, or converted by the server,
  * and the consent a conversion needs.
  *
- * A file the browser cannot decode is converted by the server, and that conversion is asked
- * for rather than assumed, because it spends a full-rate encode per viewer. `ui.player_video
+ * A file the browser cannot decode, or whose container cannot be streamed without encoding its
+ * video, is converted by the server, and that conversion is asked for rather than assumed, because it spends a full-rate encode per viewer. `ui.player_video
  * _transcode` and `ui.player_transcode_resolution` carry the standing answer.
  * {@link decideVideoPlayback} is what a player's caller runs before it mounts.
  */
@@ -141,9 +141,11 @@ function rememberVideoTranscodePreference(mode, resolution) {
  * @param {HTMLElement} body the preview modal body, whose content the prompt replaces
  * @param {AbortController} sessionAbort aborted when the modal closes
  * @param {string} codecLabel the readable codec name, from friendlyVideoCodecLabel()
+ * @param {boolean} [fromContainer] whether the AVI file asks for the conversion rather than the
+ *   browser, which has a decoder for the video
  * @returns {Promise<{decision: "granted"|"declined", resolution: string}>}
  */
-function requestVideoTranscodeConsent(body, sessionAbort, codecLabel) {
+function requestVideoTranscodeConsent(body, sessionAbort, codecLabel, fromContainer = false) {
     const storedResolution = transcodeResolutionPreference();
     const preference = videoTranscodePreference();
     if (preference !== "ask") {
@@ -152,11 +154,14 @@ function requestVideoTranscodeConsent(body, sessionAbort, codecLabel) {
         });
     }
 
-    const accelNote = graphicsAccelerationNote();
+    const accelNote = fromContainer ? "" : graphicsAccelerationNote();
+    const title = fromContainer
+        ? `A browser cannot play ${codecLabel} video from this AVI file`
+        : `This browser cannot play ${codecLabel} video`;
     body.innerHTML = `
         <div class="preview-consent">
             <div class="preview-consent-icon">${iconHtml("status-warning")}</div>
-            <h2 class="preview-consent-title">This browser cannot play ${escapeHtml(codecLabel)} video</h2>
+            <h2 class="preview-consent-title">${escapeHtml(title)}</h2>
             <p class="preview-consent-text">The server can convert the video to H.264 while you watch, and it will
                 play. That conversion is a live video encode running on the server for as long as playback lasts,
                 once for every person watching, so it can put the machine under real load.</p>
@@ -229,14 +234,18 @@ function requestVideoTranscodeConsent(body, sessionAbort, codecLabel) {
  * @param {HTMLElement} body
  * @param {string} codecLabel
  * @param {() => void} onConvert reopens this preview with the conversion authorized
+ * @param {boolean} [fromContainer] as requestVideoTranscodeConsent() reads it
  */
-function renderTranscodeDeclinedPanel(body, codecLabel, onConvert) {
-    const accelNote = graphicsAccelerationNote();
+function renderTranscodeDeclinedPanel(body, codecLabel, onConvert, fromContainer = false) {
+    const accelNote = fromContainer ? "" : graphicsAccelerationNote();
+    const reason = fromContainer
+        ? "A browser cannot play this video from an AVI file, so nothing will appear in the player."
+        : "This browser has no decoder for it, so nothing will appear in the player.";
     body.innerHTML = `
         <div class="preview-consent">
             <div class="preview-consent-icon">${iconHtml("status-info")}</div>
             <h2 class="preview-consent-title">Not converting ${escapeHtml(codecLabel)} video</h2>
-            <p class="preview-consent-text">This browser has no decoder for it, so nothing will appear in the player.</p>
+            <p class="preview-consent-text">${reason}</p>
             ${accelNote !== "" ? `<p class="preview-consent-text preview-consent-hint">${iconHtml("status-info")} ${escapeHtml(accelNote)}</p>` : ""}
             <div class="preview-consent-actions">
                 <button type="button" class="btn btn--primary preview-consent-accept">Convert and Play This Once</button>
@@ -265,6 +274,8 @@ function containerQuestions(containerMime) {
  * @property {"play"|"declined"|"closed"} outcome `declined` when the conversion was refused,
  *   with the declined panel drawn in the host, and `closed` when the host went away first
  * @property {boolean} videoPlayable whether this browser decodes the file's video stream
+ * @property {boolean} containerNeedsEncode whether the file's container cannot be streamed
+ *   without encoding the video, as an AVI file with B-frames cannot
  * @property {boolean} containerPlayable whether this browser opens the file's container directly
  * @property {string} codecLabel the video codec's readable name
  * @property {string} videoCodecParam "" or the conversion parameters every HLS URL carries
@@ -314,6 +325,10 @@ async function decideVideoPlayback(host, sessionAbort, info, options = {}) {
     const containerPlayable = !containerMime
         || typeof document === "undefined"
         || containerQuestions(containerMime).some((type) => document.createElement("video").canPlayType(type) !== "");
+    // Whether the server can copy this video into a stream at all, which VideoCopyCheck reads
+    // from the file. It matters only where the file does not play from its serve URL.
+    const containerNeedsEncode = info?.needs_video_encode === true;
+    const playsDirectly = forceDirectPlay || (!needsTranscode && audioTracks.length <= 1 && videoPlayable && containerPlayable);
     const codecLabel = friendlyVideoCodecLabel(info?.video_codec ?? null);
     // The size the conversion is capped at, which is the install's setting unless the
     // convert-once button carries the size its own dialog was left on.
@@ -322,6 +337,7 @@ async function decideVideoPlayback(host, sessionAbort, info, options = {}) {
     const decision = /** @type {PlaybackDecision} */ ({
         outcome: "play",
         videoPlayable,
+        containerNeedsEncode,
         containerPlayable,
         codecLabel,
         videoCodecParam: "",
@@ -334,14 +350,15 @@ async function decideVideoPlayback(host, sessionAbort, info, options = {}) {
     // the question is asked unless it has already been answered for good. Forced direct
     // play, which is a trashed copy with no HLS endpoints behind it, has no conversion to
     // consent to.
-    if (!videoPlayable && !forceDirectPlay && options.forceTranscodeConsent !== true) {
-        const answer = await requestVideoTranscodeConsent(host, sessionAbort, codecLabel);
+    const fromContainer = videoPlayable && containerNeedsEncode;
+    if ((!videoPlayable || containerNeedsEncode) && !playsDirectly && options.forceTranscodeConsent !== true) {
+        const answer = await requestVideoTranscodeConsent(host, sessionAbort, codecLabel, fromContainer);
         if (sessionAbort.signal.aborted || !document.body.contains(host)) {
             return {...decision, outcome: "closed"};
         }
         resolution = answer.resolution;
         if (answer.decision !== "granted") {
-            renderTranscodeDeclinedPanel(host, codecLabel, () => options.onConvertOnce?.(answer.resolution));
+            renderTranscodeDeclinedPanel(host, codecLabel, () => options.onConvertOnce?.(answer.resolution), fromContainer);
             return {...decision, outcome: "declined"};
         }
     }
@@ -350,8 +367,8 @@ async function decideVideoPlayback(host, sessionAbort, info, options = {}) {
     // direct play is not an option and the transcode is the only way the file plays.
     return {
         ...decision,
-        videoCodecParam: videoPlayable ? "" : transcodeUrlParams(resolution),
-        canDirectPlay: forceDirectPlay || (!needsTranscode && audioTracks.length <= 1 && videoPlayable && containerPlayable),
+        videoCodecParam: videoPlayable && !containerNeedsEncode ? "" : transcodeUrlParams(resolution),
+        canDirectPlay: playsDirectly,
     };
 }
 

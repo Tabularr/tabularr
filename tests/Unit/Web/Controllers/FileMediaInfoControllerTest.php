@@ -23,6 +23,7 @@ use App\MediaInfo\Models\MediaInfoText;
 use App\MediaInfo\Parsing\MediaInfoJsonParser;
 use App\MediaManager\Models\MediaManagerFileRecord;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
+use App\Streaming\VideoCopyCheck;
 use App\Tasks\Staging\StagedOutputLocator;
 use App\Web\Controllers\FileMediaInfoController;
 use App\Web\Http\Request;
@@ -71,6 +72,8 @@ final class FileMediaInfoControllerTest extends TestCase
     private MediaManagerSatelliteRepository&Stub $mediaManagerSatelliteRepository;
     private Config&Stub $config;
     private CommandRunner&MockObject $execCommand;
+    /** What answers the copy check of an AVI, or null for an ffprobe that says nothing. */
+    private (CommandRunner&Stub)|null $copyCheckCommands = null;
 
     private string $lib;
     private string $outside;
@@ -146,6 +149,7 @@ final class FileMediaInfoControllerTest extends TestCase
             self::createStub(StagedOutputLocator::class),
             new \App\Tasks\Execution\History\TrashCompanionLocator($this->copies(), \Tests\Support\TrashLocationsFactory::forConfig($this->config), \Tests\Support\Files\ProbeGuardFactory::probesEverything()),
             self::createConfiguredStub(CliViewerTurn::class, ['take' => true]),
+            new VideoCopyCheck($this->copyCheckCommands ?? self::createStub(CommandRunner::class), ToolPaths::offPath(), self::createStub(LoggerInterface::class)),
         );
     }
 
@@ -262,6 +266,34 @@ final class FileMediaInfoControllerTest extends TestCase
         self::assertIsArray($unprobed);
         self::assertSame('video/x-matroska', $recorded['container_mime']);
         self::assertSame('video/x-matroska', $unprobed['container_mime']);
+    }
+
+    /** The player asks for the conversion of an AVI whose video cannot be copied, recorded or not. */
+    public function testMediaInfoSaysWhetherTheVideoHasToBeEncoded(): void
+    {
+        $this->copyCheckCommands = self::createConfiguredStub(CommandRunner::class, [
+            'run' => Result::success(),
+            'output' => '{"streams":[{"codec_name":"hevc","has_b_frames":2}]}',
+        ]);
+        $this->mediaFileRepository->method('findFileById')->willReturnOnConsecutiveCalls(
+            FileLookup::found($this->file(5, $this->lib . '/movie.avi')),
+            FileLookup::found($this->file(5, $this->lib . '/movie.avi')),
+            FileLookup::found($this->file(5, $this->lib . '/movie.mkv')),
+        );
+        $this->mediainfoRepository->method('findRecordByMediaFileId')->willReturnOnConsecutiveCalls(
+            Result::successWithObject(new MediaInfoRecord()),
+            Result::success(),
+            Result::successWithObject(new MediaInfoRecord()),
+        );
+
+        $answers = [];
+        for ($i = 0; $i < 3; $i++) {
+            $data = $this->json($this->controller()->mediainfo($this->routeRequest(5)))['data'];
+            self::assertIsArray($data);
+            $answers[] = $data['needs_video_encode'] ?? null;
+        }
+
+        self::assertSame([true, true, false], $answers);
     }
 
     public function testMediaInfoHasNoContainerOpinionForAnUnknownFile(): void
