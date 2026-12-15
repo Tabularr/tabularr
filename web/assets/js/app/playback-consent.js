@@ -156,13 +156,14 @@ function requestVideoTranscodeConsent(body, sessionAbort, codecLabel, fromContai
 
     const accelNote = fromContainer ? "" : graphicsAccelerationNote();
     const title = fromContainer
-        ? `A browser cannot play ${codecLabel} video from this AVI file`
+        ? "A browser cannot play this video from an AVI file"
         : `This browser cannot play ${codecLabel} video`;
+    const conversion = fromContainer ? "convert the video" : "convert the video to H.264";
     body.innerHTML = `
         <div class="preview-consent">
             <div class="preview-consent-icon">${iconHtml("status-warning")}</div>
             <h2 class="preview-consent-title">${escapeHtml(title)}</h2>
-            <p class="preview-consent-text">The server can convert the video to H.264 while you watch, and it will
+            <p class="preview-consent-text">The server can ${conversion} while you watch, and it will
                 play. That conversion is a live video encode running on the server for as long as playback lasts,
                 once for every person watching, so it can put the machine under real load.</p>
             ${accelNote !== "" ? `<p class="preview-consent-text preview-consent-hint">${iconHtml("status-info")} ${escapeHtml(accelNote)}</p>` : ""}
@@ -238,13 +239,14 @@ function requestVideoTranscodeConsent(body, sessionAbort, codecLabel, fromContai
  */
 function renderTranscodeDeclinedPanel(body, codecLabel, onConvert, fromContainer = false) {
     const accelNote = fromContainer ? "" : graphicsAccelerationNote();
+    const title = fromContainer ? "Not converting this video" : `Not converting ${codecLabel} video`;
     const reason = fromContainer
-        ? "A browser cannot play this video from an AVI file, so nothing will appear in the player."
+        ? "A browser cannot play it from an AVI file, so nothing will appear in the player."
         : "This browser has no decoder for it, so nothing will appear in the player.";
     body.innerHTML = `
         <div class="preview-consent">
             <div class="preview-consent-icon">${iconHtml("status-info")}</div>
-            <h2 class="preview-consent-title">Not converting ${escapeHtml(codecLabel)} video</h2>
+            <h2 class="preview-consent-title">${escapeHtml(title)}</h2>
             <p class="preview-consent-text">${reason}</p>
             ${accelNote !== "" ? `<p class="preview-consent-text preview-consent-hint">${iconHtml("status-info")} ${escapeHtml(accelNote)}</p>` : ""}
             <div class="preview-consent-actions">

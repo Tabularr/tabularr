@@ -455,11 +455,11 @@ async function openVideoPreviewModal(mediaFileId, filename, ext, urlConfig = nul
     // is appended rather than substituted, because the encode is running and the panel says
     // so. What it adds is the way to stop needing it.
     const conversionReason = !videoPlayable
-        ? `This browser cannot decode ${videoCodecLabel} video`
-        : videoCodecParam !== "" && !canDirectPlay ? `A browser cannot play ${videoCodecLabel} video from this AVI file` : "";
+        ? `This browser cannot decode ${videoCodecLabel} video, so it is being converted to H.264 for playback.`
+        : videoCodecParam !== "" && !canDirectPlay ? "A browser cannot play this video from an AVI file, so it is being converted for playback." : "";
     const videoNoteMsg = conversionReason === ""
         ? ""
-        : `${conversionReason}, so it is being converted to H.264 for playback. That runs an encode on the server, so playback may take a few seconds to start.`
+        : `${conversionReason} That runs an encode on the server, so playback may take a few seconds to start.`
             + (!videoPlayable && graphicsAccelerationNote() !== "" ? ` ${graphicsAccelerationNote()}` : "");
     const hevcWarningHtml = videoNoteMsg !== ""
         ? `<div class="preview-video-warn preview-video-hevc-note" hidden>${iconHtml("status-warning")} ${escapeHtml(videoNoteMsg)}</div>`

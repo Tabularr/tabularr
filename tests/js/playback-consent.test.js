@@ -423,13 +423,13 @@ describe('decideVideoPlayback()', () => {
         const element = host();
 
         const pending = decideVideoPlayback(element, new AbortController(), aviWithBFrames);
-        expect(element.querySelector('.preview-consent-title').textContent).toBe('A browser cannot play AVC video from this AVI file');
+        expect(element.querySelector('.preview-consent-title').textContent).toBe('A browser cannot play this video from an AVI file');
         element.querySelector('.preview-consent-decline').click();
         const decision = await pending;
         canPlayType.mockRestore();
 
         expect(decision.outcome).toBe('declined');
-        expect(element.textContent).toContain('A browser cannot play this video from an AVI file');
+        expect(element.textContent).toContain('A browser cannot play it from an AVI file');
         expect(element.textContent).not.toContain('no decoder');
     });
 
