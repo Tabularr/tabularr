@@ -2055,7 +2055,12 @@ class TaskQueueRepository
         // A job holding a `not_before` is invisible to every drain until that instant
         // passes. The column is canonical naive-UTC text, as CURRENT_TIMESTAMP is, so the
         // comparison is lexical and needs no conversion.
-        $sql = 'SELECT ' . TaskJobRepository::JOB_COLUMNS . ' FROM jobs WHERE status = :status AND task_key IN (' . $in->sql . ')'
+        //
+        // The first page finds the waiting runs by their status, wherever they are among the
+        // finished ones, and sorts them all. A later page walks the table from the run the last
+        // one ended at, because the rows after it are mostly waiting too, and sorting every
+        // waiting run again for each page took 48 s for 200,000 of them.
+        $sql = 'SELECT ' . TaskJobRepository::JOB_COLUMNS . ' FROM jobs' . ($afterId > 0 ? ' NOT INDEXED' : '') . ' WHERE status = :status AND task_key IN (' . $in->sql . ')'
             . ' AND id > :after_id AND ' . self::waitIsOver() . ' ORDER BY id ASC LIMIT :limit';
 
         /* sql-identifier: a run of named placeholders, one per bound task key */
