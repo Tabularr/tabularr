@@ -12,8 +12,9 @@ final readonly class SeriesRenameStop
      * @param string $reason What stops it where no file does.
      * @param string $who The media manager that names its files, where one does or may.
      * @param bool $unanswered Whether `$who` did not answer whether it still manages the series.
+     * @param list<string> $heldBy The providers, such as `TMDB`, whose search match is the series' only match, where that holds it back.
      */
-    private function __construct(public ?EpisodeRenameState $state, public string $reason = '', public string $who = '', public bool $unanswered = false) {}
+    private function __construct(public ?EpisodeRenameState $state, public string $reason = '', public string $who = '', public bool $unanswered = false, public array $heldBy = []) {}
 
     /** Files in this state stop it. */
     public static function files(EpisodeRenameState $state): self
@@ -31,6 +32,18 @@ final readonly class SeriesRenameStop
     public static function unansweredBy(string $manager): self
     {
         return new self(null, '', $manager, true);
+    }
+
+    /**
+     * The series' only match is one these providers found by searching its name, which nobody
+     * confirmed, so its order and episode titles are a guess no file name may take. See
+     * {@see \App\MetadataProvider\Support\SearchMatchHold}.
+     *
+     * @param non-empty-list<string> $providers The providers' names, such as `TMDB`.
+     */
+    public static function matchNotConfirmed(array $providers): self
+    {
+        return new self(null, heldBy: $providers);
     }
 
     /** The order is not there to rename to, as the reason says. */

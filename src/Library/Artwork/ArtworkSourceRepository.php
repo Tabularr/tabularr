@@ -296,7 +296,8 @@ final class ArtworkSourceRepository
 
     /**
      * The connections whose provider row of the title may give a file its image, because their match
-     * is no search match, as {@see SearchMatchHold::rowFeedsFilesSql()} decides. Write Artwork Files
+     * is no search match or a person confirmed its ID, as {@see SearchMatchHold::rowFeedsFilesSql()}
+     * decides. Write Artwork Files
      * reads a provider's image only from these, while the pages show every provider's.
      *
      * @return list<int>

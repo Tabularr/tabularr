@@ -2852,8 +2852,8 @@ A search match fills what a person sees, the plot, the genres, the cast, the epi
 dates, and the rest, but no file Tabularr writes takes anything from it until a person confirms it,
 because a guess written into a file name, an NFO file, or an image beside the video reaches Plex,
 Jellyfin, Emby, and Kodi and stays there after the guess is corrected. `SearchMatchHold` is the rule:
-a title is held back when an enabled TMDB or TheTVDB connection holds a search match of it and
-nothing else identifies it, which means no other provider row (a confirmed match, an ID a source
+a title is held back when an enabled TMDB or TheTVDB connection holds a search match of it that no
+person confirmed and nothing else identifies it, which means no other provider row (a confirmed match, an ID a source
 gave, an ID converted from another scheme, or the ID in the folder name), no media manager or media
 server row of an enabled connection, and no TMDB, TheTVDB, or IMDb ID of the title's own. A title
 nothing matched at all is written as before, from its folder and its files.
@@ -2862,7 +2862,26 @@ Write NFO Files, Write Artwork Files, Rename from Template, Bulk Rename's Templa
 Folders from Template, and Rename Files to Episode Order ask `SearchMatchHolds` before they write,
 and skip each file of a held title with the reason "The title's TMDB match must be confirmed first"
 and the instruction to confirm it in Metadata Matches, in the Edit menu of the title's right-click
-menu. The Bulk Rename dialog shows the same sentence on such a file in place of a new name. Write
+menu. The Bulk Rename dialog shows the same sentence on such a file in place of a new name.
+Rename Files to Episode Order reads the hold through its plan, because `EpisodeRenamePlanner`
+stops a held series with `SeriesRenameStop::matchNotConfirmed()`, and the Files on Disk panel of
+an Episode Matching card reads the same plan, so on a held series the panel says under Not possible
+that the provider's match must be confirmed before the files are renamed, and where, and offers no
+rename the run would refuse. The match block of the Metadata Matches dialog offers Confirm on a
+provider that matched the title by search, from the `searchMatchId` of
+`ProviderMatchReview::states()`, and the button posts that ID to `/ui/title/{id}/provider-match`
+exactly as Search Match's candidate of the same ID does, so `ProviderMatchReview::confirm()`
+records the decision and queues the title's Get Latest, and nothing new decides a match. The
+hold of that provider lifts at the click, because `SearchMatchHold` counts a confirmed choice in
+`metadataprovider_title_choices` of the same provider ID as the person's match, so the panel, the
+dialog, and every file writer agree at once, and a Get Latest that is queued, fails, or never runs
+holds nothing back again. The search row stays a search row until that fetch writes it with the
+`user` kind, so until then it identifies the title to no other provider, and a title another
+provider still holds by an unconfirmed search match stays held by that provider. A confirmed
+choice of another ID lifts nothing, and Clear Decision brings the hold back.
+`SearchMatchHold::rowFeedsFilesSql()` lets a confirmed search row give a file its image the same
+way. Reorder Files on a held series that no media manager manages says the same sentence as the
+panel and keeps no answer, because its rename is the same run. Write
 .plexmatch Files and Rename Temporary Episode Titles need a media server or a media manager, which
 identifies the title, so they never meet a held title. A file writer that takes a provider's image
 reads it through `TitleArtworkResolver::resolveFromProvidersForFiles()` or

@@ -55,9 +55,6 @@ use Tests\Support\SeriesWritersFactory;
 #[UsesClass(RenameMoveList::class)]
 final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
 {
-    /** The titles the test holds back as matched only by search, or null for none. */
-    private ?\Tests\Support\MetadataProvider\FixedSearchMatchHolds $searchMatchHolds = null;
-
     /** @var array<string, array<string, mixed>> The job's groups by key. */
     private array $groups = [];
 
@@ -107,6 +104,36 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
         self::assertSame('The title\'s TMDB match must be confirmed first', $first->report?->summary);
         self::assertSame(\App\MetadataProvider\SearchMatchHolds::CONFIRM_WHERE, ($first->report->details[0] ?? null)?->text);
         self::assertFalse($first->changed);
+        self::assertSame('Skipped. The title\'s TMDB match must be confirmed first.', $this->groups['series:' . $this->show]['summary']);
+    }
+
+    /**
+     * 637 EPISODE-CARD-HELD-SERIES-RENAME: the Files on Disk panel of an Episode Matching card reads
+     * the plan the run reads, so for a series matched only by search it offers no rename and says
+     * why, while the run leaves the files as they are, and once nothing holds the series back both
+     * rename it again.
+     */
+    public function testTheCardAndTheRunAgreeOnASeriesMatchedOnlyBySearch(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $before = $this->onDisk();
+        $this->searchMatchHolds = new \Tests\Support\MetadataProvider\FixedSearchMatchHolds([1 => ['TMDB']]);
+
+        $card = RenameToEpisodeOrder::planAlone($this->planner(), 1)->getValue();
+        self::assertSame([], $card->moves);
+        self::assertSame(
+            'The series\' TMDB match must be confirmed before its files are renamed. Confirm it in the Metadata Matches dialog, which the Edit menu of the series\' right-click menu in the Media Table opens.',
+            \App\Web\Presenters\EpisodeRenameStopWords::of($card),
+        );
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+        self::assertSame($before, $this->onDisk());
+
+        $this->searchMatchHolds = null;
+        $card = RenameToEpisodeOrder::planAlone($this->planner(), 1)->getValue();
+        self::assertSame('', \App\Web\Presenters\EpisodeRenameStopWords::of($card));
+        self::assertCount(2, $card->moves);
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+        self::assertNotSame($before, $this->onDisk());
     }
 
     public function testASeriesIsRenamedWithItsSubtitlesAndItsEmptiedFolderGoes(): void
@@ -909,7 +936,7 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
             $watchHistory = self::createStub(WatchPutBackService::class);
             $watchHistory->method('free')->willReturn(Result::success());
         }
-        $task = new class ($config, $this->logger, $handler, $taskOptions, $this->planner(), $this->renameRepository(), $this->runs($watchHistory, $broadcaster), $transfer, $sidecars, new FollowingSidecars($sidecars, $transfer, $handler, FixedLongNameConfig::policy('refuse')), $this->plexmatchNumbers(), MediaManagerPorts::pathContexts(), new MediaManagerTitleListings(['sonarr' => $this->sonarrListing()]), $this->searchMatchHolds ?? \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(), $this->joins()) extends RenameToEpisodeOrder {
+        $task = new class ($config, $this->logger, $handler, $taskOptions, $this->planner(), $this->renameRepository(), $this->runs($watchHistory, $broadcaster), $transfer, $sidecars, new FollowingSidecars($sidecars, $transfer, $handler, FixedLongNameConfig::policy('refuse')), $this->plexmatchNumbers(), MediaManagerPorts::pathContexts(), new MediaManagerTitleListings(['sonarr' => $this->sonarrListing()]), $this->joins()) extends RenameToEpisodeOrder {
             public ?\Closure $afterPlan = null;
 
             #[\Override]

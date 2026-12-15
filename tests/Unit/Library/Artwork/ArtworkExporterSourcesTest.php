@@ -37,6 +37,8 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
             'ALTER TABLE metadataprovider_titles ADD COLUMN episodes_fetched_at TEXT',
             'ALTER TABLE metadataprovider_titles ADD COLUMN service TEXT',
             "ALTER TABLE metadataprovider_titles ADD COLUMN match_kind TEXT NOT NULL DEFAULT 'source_id'",
+            'ALTER TABLE metadataprovider_titles ADD COLUMN provider_id TEXT',
+            'CREATE TABLE metadataprovider_title_choices (media_title_id INTEGER, service TEXT, provider_id TEXT, confirmed_at TEXT, PRIMARY KEY (media_title_id, service))',
             'CREATE TABLE metadataprovider_volumes (media_title_id INTEGER, connection_id INTEGER, season_number INTEGER, poster_path TEXT, joined INTEGER)',
         ] as $sql) {
             self::assertTrue($this->db->exec($sql), $sql);
@@ -96,6 +98,23 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
 
         self::assertSame([self::TVDB_POSTER], $this->requests);
         self::assertStringContainsString('Wrote poster.png from TheTVDB', $report);
+    }
+
+    /**
+     * A person's Confirm of the search match's own ID lets its image be written at once, before
+     * the fetch the Confirm queues writes the row as the person's match.
+     */
+    public function testAProviderMatchedBySearchWritesItsImageOnceAPersonConfirmedItsId(): void
+    {
+        $this->seedTitle();
+        $this->seedProviders();
+        self::assertTrue($this->db->exec("UPDATE metadataprovider_titles SET match_kind = 'search' WHERE connection_id = 5"));
+        self::assertTrue($this->db->exec("INSERT INTO metadataprovider_title_choices VALUES (1, 'themoviedb', '1001', '2026-12-15 00:00:00')"));
+
+        $report = $this->export([$this->video()]);
+
+        self::assertSame(self::TMDB_ORIGINAL . '/poster.jpg', $this->requests[0] ?? null);
+        self::assertStringContainsString('Wrote poster.png from TMDB', $report);
     }
 
     /** A named provider that did not answer is not said to have no image, because it may have one. */
@@ -246,8 +265,9 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
         $this->connections['tvdb'] = new Connection('tvdb', 'TheTVDB', TvdbModule::TYPE, true, '', 443, true, '', 'key', '');
         foreach ([
             "INSERT INTO connections (id, config_key, type) VALUES (5, 'tmdb', 'themoviedb'), (6, 'tvdb', 'thetvdb')",
-            "INSERT INTO metadataprovider_titles VALUES (1, 5, '/poster.jpg', '/backdrop.jpg', NULL, 5, '2026-11-13 12:00:00', '2026-11-13 12:00:00', 'themoviedb', 'source_id'),"
-                . " (1, 6, '/banners/posters/1.jpg', NULL, '/banners/graphical/1.jpg', 3, '2026-11-13 12:00:00', NULL, 'thetvdb', 'source_id')",
+            'INSERT INTO metadataprovider_titles (media_title_id, connection_id, poster_path, backdrop_path, banner_path, artwork_flags, fetched_at, episodes_fetched_at, service, match_kind, provider_id)'
+                . " VALUES (1, 5, '/poster.jpg', '/backdrop.jpg', NULL, 5, '2026-11-13 12:00:00', '2026-11-13 12:00:00', 'themoviedb', 'source_id', '1001'),"
+                . " (1, 6, '/banners/posters/1.jpg', NULL, '/banners/graphical/1.jpg', 3, '2026-11-13 12:00:00', NULL, 'thetvdb', 'source_id', '2001')",
         ] as $sql) {
             self::assertTrue($this->db->exec($sql), $sql);
         }
