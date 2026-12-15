@@ -399,7 +399,11 @@ final class LibraryDefinitions
                 ->constructorParameter('scanChangeFeedStep', get(\App\Library\Scanner\ScanChangeFeedStep::class))
                 ->constructorParameter('libraryRegistry', get(\App\Config\Registry\LibraryRegistry::class))
                 ->constructorParameter('metadataProviderDueTitles', get(\App\MetadataProvider\MetadataProviderDueTitles::class))
-                ->constructorParameter('mediaFileScopeRepository', get(\App\Library\Files\MediaFileScopeRepository::class)),
+                ->constructorParameter('mediaFileScopeRepository', get(\App\Library\Files\MediaFileScopeRepository::class))
+                ->constructorParameter('posterSaves', get(\App\Library\Artwork\PosterSavesOwed::class)),
+            // The posters a scan's final merge owes, which the background runner saves, are files of
+            // the runtime folder, so every process of this Tabularr owes into the one the runner reads.
+            \App\Library\Artwork\PosterSavesOwed::class => static fn(): \App\Library\Artwork\PosterSavesOwed => \App\Library\Artwork\PosterSavesOwed::atDefaultPath(),
 
             // The map keeps the scores of a series' other orders.
             \App\MetadataProvider\EpisodeMap\EpisodeMapBuilder::class => autowire()

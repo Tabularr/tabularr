@@ -150,10 +150,9 @@ class TitleArtworkUrls
     }
 
     /**
-     * Each kind's address and source for one title. A kind the media managers and media servers may
-     * hold, but which the cache records they answered none of, comes from a provider that holds it,
-     * because the route would serve that provider's image anyway, and the address then names the
-     * picture it shows.
+     * Each kind's address and source for one title, from the source
+     * {@see CachedTitleArtwork::pageSource()} names, so a kind the media managers and media servers
+     * answered none of has the address of the provider's picture the route serves for it.
      *
      * @param list<ArtworkKind> $kinds
      */
@@ -161,13 +160,8 @@ class TitleArtworkUrls
     {
         $urls = [];
         $from = [];
-        $origin = null;
         foreach ($kinds as $kind) {
-            $source = $facts === null || $id < 1 ? ArtworkFrom::Nothing : $facts->from($kind);
-            if ($source === ArtworkFrom::Sources && $facts !== null && $facts->providerHolds($kind)
-                && $this->cache->sourcesHoldNone($id, $kind, $origin ??= $facts->origin())) {
-                $source = ArtworkFrom::Provider;
-            }
+            $source = $this->cache->pageSource($id, $facts, $kind);
             $urls[$kind->value] = match ($source) {
                 ArtworkFrom::Sources  => $this->urls->build($id, $kind->value),
                 ArtworkFrom::Provider => $this->urls->buildProvider($id, $kind->value),

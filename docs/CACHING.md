@@ -391,7 +391,8 @@ has it, through `Response::afterSend()`, and the next look shows what it brought
 for the next look. A picture the cache does not hold yet, for a card, the detail panel, or a cast
 photo, waits for the same lane, and a request that finds it taken is answered 503. The cards ask again through `PosterQueue`, and
 every other picture through `app/picture-retry`, which hides it until a try loads, so its frame never shows the
-browser's broken picture icon. A chat message takes the held image and asks nothing. An image of another item,
+browser's broken picture icon. Both ask again for as long as the server is busy, one picture at a time and later
+each time, and fall back at once on a 404. A chat message takes the held image and asks nothing. An image of another item,
 which a new match makes, is the one exception. It may be another work's, so its source is waited for,
 and it is not served when the source does not answer.
 

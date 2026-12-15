@@ -935,6 +935,54 @@ final class ScanEnrichmentRunnerTest extends TestCase
         $this->runEnrichment(new ScanGates(forcePopulateServarr: true), rawDirs: ['/lib'], cleanupDirs: ['/lib'], identityRepository: $identities);
     }
 
+    /**
+     * The titles the scan fetched owe their posters once the merge commits, so the background
+     * runner saves them before a page asks, and a merge that failed owes none.
+     */
+    public function testAMergeThatCommitsOwesThePostersOfTheTitlesItMerged(): void
+    {
+        $this->titlePathResolver->method('getTitlePath')->willReturn('');
+        $this->servarrSyncService->method('syncForceForDirectories')
+            ->willReturnCallback(function (array $paths, bool $bulk, mixed $progress, array $skip, ?\App\Library\Merge\DeferredMerge $deferred): MediaManagerSyncStats {
+                $deferred?->owe([5]);
+                return $this->servarrStats();
+            });
+        $identities = self::createConfiguredStub(\App\Library\Identity\MediaIdentityRepository::class, [
+            'findTitleIdentitiesByPaths' => Result::successWithArray([]),
+            'findTitleIdsUnderPaths' => Result::successWithArray([1, 2]),
+        ]);
+        $directory = $this->createTemporaryDirectory('poster-saves');
+        $owed = new \App\Library\Artwork\PosterSavesOwed($directory);
+        $this->mergeService = $this->createMock(MetadataMergeService::class);
+        $this->mergeService->expects(self::once())->method('mergeTitles')->willReturn(Result::successWithInt(3));
+
+        $this->runEnrichment(new ScanGates(forcePopulateServarr: true), rawDirs: ['/lib'], cleanupDirs: ['/lib'], identityRepository: $identities, posterSaves: $owed);
+
+        foreach (glob($directory . '/*') ?: [] as $file) {
+            touch($file, time() - 60);
+        }
+        $titles = array_merge(...array_values($owed->owed()));
+        sort($titles);
+        self::assertSame([1, 2, 5], $titles);
+    }
+
+    public function testAFailedMergeOwesNoPoster(): void
+    {
+        $this->titlePathResolver->method('getTitlePath')->willReturn('');
+        $this->servarrSyncService->method('syncForceForDirectories')->willReturn($this->servarrStats());
+        $identities = self::createConfiguredStub(\App\Library\Identity\MediaIdentityRepository::class, [
+            'findTitleIdentitiesByPaths' => Result::successWithArray([]),
+            'findTitleIdsUnderPaths' => Result::successWithArray([1]),
+        ]);
+        $directory = $this->createTemporaryDirectory('poster-saves');
+        $this->mergeService = $this->createMock(MetadataMergeService::class);
+        $this->mergeService->expects(self::once())->method('mergeTitles')->willReturn(Result::databaseFailure('database is locked'));
+
+        $this->runEnrichment(new ScanGates(forcePopulateServarr: true), rawDirs: ['/lib'], cleanupDirs: ['/lib'], identityRepository: $identities, posterSaves: new \App\Library\Artwork\PosterSavesOwed($directory));
+
+        self::assertSame([], glob($directory . '/*') ?: []);
+    }
+
     public function testTheDebtIsRecordedBeforeTheFirstSatelliteWriteAndSettledAfterTheMerge(): void
     {
         $order = [];
@@ -5186,6 +5234,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         ?\App\MediaProcessing\Subtitles\Checks\EmbeddedTrackChecks $embeddedTrackChecks = null,
         ?\Closure $startWaveTwo = null,
         array $feedItemIds = [],
+        ?\App\Library\Artwork\PosterSavesOwed $posterSaves = null,
     ): void {
         $registry ??= StubConnectionRegistry::allScanProviders()->providers();
         // A stub answers with the first rule set for a method, so these only reach a test that set none.
@@ -5251,6 +5300,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
             embeddedTrackChecks: $embeddedTrackChecks,
             scanChangeFeedStep: $scanChangeFeedStep,
             mediaFileScopeRepository: $mediaFileScopeRepository,
+            posterSaves: $posterSaves,
         );
 
         $factory = self::buildScanProgressReporterFactory($registry);

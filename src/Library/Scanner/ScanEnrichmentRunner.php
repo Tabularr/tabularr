@@ -21,6 +21,7 @@ use App\Core\Utils\ListWords;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Library\Artwork\PosterSavesOwed;
 use App\Library\Extensions\FileTypeService;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaFileScopeRepository;
@@ -334,6 +335,7 @@ class ScanEnrichmentRunner
         private readonly ?ScanChangeFeedStep $scanChangeFeedStep = null,
         private readonly ?MediaFileScopeRepository $mediaFileScopeRepository = null,
         private readonly ?LibraryRegistry $libraryRegistry = null,
+        private readonly ?PosterSavesOwed $posterSaves = null,
     ) {
         $this->rowUpdatePublisher = new NullRowUpdatePublisher();
         $this->progress = $scanProgressReporterFactory->inert();
@@ -2080,7 +2082,10 @@ class ScanEnrichmentRunner
      * when an earlier scan died owing a merge. Only a committed merge settles this run's debt,
      * so a failed or interrupted one leaves it for the next scan.
      *
-     * It is the plan's last phase, counting the titles merged of the titles owed.
+     * It is the plan's last phase, counting the titles merged of the titles owed. A merge that
+     * commits owes the posters of the titles the scan fetched to {@see PosterSavesOwed}, which the
+     * background runner saves after the scan, so the first page that shows them finds them saved.
+     * A merge over the whole library owes only the titles a sync wrote.
      *
      * @param string[] $rawDirs
      * @param list<string> $deferredTitlePaths
@@ -2129,6 +2134,7 @@ class ScanEnrichmentRunner
             if ($merged->isSuccess()) {
                 $this->mergeAfterProviderRemoval();
                 $this->settleOwedMerges();
+                $this->posterSaves?->owe($this->deferredMerge->titleIds());
             }
             return true;
         }
@@ -2177,6 +2183,7 @@ class ScanEnrichmentRunner
         if ($merged->isSuccess()) {
             $this->mergeAfterProviderRemoval();
             $this->settleOwedMerges();
+            $this->posterSaves?->owe($titleIds);
         }
 
         return true;

@@ -448,7 +448,7 @@ $TabularrDataKinds = @{
             live = 'live'; 'launch-latches' = 'hashes'; pacing = 'hashes'; 'silent-shares' = 'hashes'; php = 'php'
             sessions = 'sessions'; startup = 'startup'; 'subtitle-received' = 'received'; 'embedded-text' = 'texts'
             updates = 'updates'; hls = 'hls'; caddy = 'caddy'; 'title-sorts' = 'sorts'; 'series-writers' = 'claims'
-            'media-server-owed' = 'ledgers'; 'nfo-reads-owed' = 'ledgers'; 'watch-history-owed' = 'ledgers'
+            'media-server-owed' = 'ledgers'; 'nfo-reads-owed' = 'ledgers'; 'watch-history-owed' = 'ledgers'; 'poster-saves-owed' = 'ledgers'
             'download-tickets-used' = 'ticketmarks'; 'metadata-provider-turns' = 'turns'
             'address-check-receipts' = 'receipts'
         }

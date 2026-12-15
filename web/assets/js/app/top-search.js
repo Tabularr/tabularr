@@ -593,8 +593,8 @@ export function initTopSearchDismissal() {
     }
 
     // Keep the fallback visible until the artwork has decoded. Artwork the server was too busy to
-    // send is asked for again by app/picture-retry and stays pending meanwhile, and one that
-    // fails after its last try removes the image alone, so the browser never shows its
+    // send is asked for again by app/picture-retry and stays pending meanwhile, and one no
+    // source holds removes the image alone, so the browser never shows its
     // broken-image glyph.
     suggestions.addEventListener("load", (event) => {
         const image = event.target;

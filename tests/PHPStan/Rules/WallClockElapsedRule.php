@@ -107,6 +107,9 @@ final class WallClockElapsedRule implements Rule
         'MediaServer/Notify/RemovalLedgers.php' => [
             'time() - $touched' => 'Ledger files coordinate a stopped run with another process by filesystem modification time.',
         ],
+        'Library/Artwork/PosterSavesOwed.php' => [
+            'time() - $touched' => 'Ledger files coordinate a scan with the background runner that saves the posters by filesystem modification time.',
+        ],
         'MediaServer/NfoReads/NfoReadLedgers.php' => [
             'time() - $touched' => 'Ledger files coordinate a run with the background runner that asks the media servers by filesystem modification time.',
         ],

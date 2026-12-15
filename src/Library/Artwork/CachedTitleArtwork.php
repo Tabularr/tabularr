@@ -88,6 +88,24 @@ final class CachedTitleArtwork implements NotificationPosters
     }
 
     /**
+     * Where a page reads a title's image of one kind. {@see TitleArtworkFacts::from()} decides it,
+     * except that a kind the media managers and media servers may hold, but which the cache records
+     * they answered none of, comes from a provider that holds it, because the artwork route would
+     * serve that provider's image anyway. {@see \App\Web\Services\TitleArtworkUrls} gives the page
+     * the address of that source, and {@see TitlePosterSaver} saves its poster ahead of the page.
+     */
+    public function pageSource(int $mediaTitleId, ?TitleArtworkFacts $facts, ArtworkKind $kind): ArtworkFrom
+    {
+        $source = $facts === null || $mediaTitleId < 1 ? ArtworkFrom::Nothing : $facts->from($kind);
+        if ($source === ArtworkFrom::Sources && $facts !== null && $facts->providerHolds($kind)
+            && $this->sourcesHoldNone($mediaTitleId, $kind, $facts->origin())) {
+            return ArtworkFrom::Provider;
+        }
+
+        return $source;
+    }
+
+    /**
      * Makes the pictures of the titles asked about at their next look, as a Get Latest of them does.
      *
      * @param list<int> $mediaTitleIds

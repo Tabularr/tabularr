@@ -197,7 +197,8 @@ which titles the library holds.
 
 A photo the cache does not hold waits for `PosterFetchLane`, which a card's poster takes, so a slow
 source never holds every worker. A request that finds the lane taken is answered 503 with
-`Retry-After`, and `app/picture-retry` asks again after about 1.5 s and 3 s before the panel shows the person's initials.
+`Retry-After`, and `app/picture-retry` asks again for as long as the server is busy, later each time, so the panel shows the
+person's initials only when the server answers that no source holds a photo.
 While the photo waits, it is hidden, so its frame shows the initials as it does while a photo loads rather than
 the browser's broken picture icon.
 `PlexCastPhotoSource` fetches the photo. `?source=provider` asks the metadata providers instead,
