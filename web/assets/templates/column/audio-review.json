@@ -45,7 +45,7 @@
     {
       "key": "audio.format_commercial_if_any",
       "label": "Commercial Name",
-      "width": "auto",
+      "width": "260px",
       "format": "auto",
       "pinned": false,
       "wrap": false,

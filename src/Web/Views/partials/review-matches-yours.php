@@ -39,7 +39,7 @@ $dates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dat
             <article class="card card--sm pm-row pm-row--matched" data-match-target data-match-title="<?= (int) $decision->titleId ?>" data-morph-key="title-<?= (int) $decision->titleId ?>">
                 <p class="pm-row-bar"><?= $decision->notOn ? Icon::MatchNotOnProvider->html('pm-row-bar__icon') : Icon::MatchesMatched->html('pm-row-bar__icon') ?> <?= ViewEscape::escape($row->stateLabel()) ?></p>
                 <header class="pm-row-head"<?= RowMenu::row('review-title', $row->name()) ?><?= RowMenu::paths([['path' => $decision->titlePath, 'folder' => true]]) ?>>
-                    <span class="media-panel-poster pm-poster">
+                    <span class="media-panel-poster<?= $row->poster === '' ? ' media-panel-poster--empty' : '' ?> pm-poster">
                         <?php if ($row->poster !== ''): ?>
                             <img src="<?= ViewEscape::escape($row->poster) ?>" alt="" loading="lazy" width="60" height="90" data-action-error="detail-panel.poster-fallback">
                         <?php else: ?>

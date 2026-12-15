@@ -14,6 +14,7 @@ use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\ImageCache\ArtworkFetchDiagnostics;
 use App\ImageCache\CoverImage;
 use App\ImageCache\ImageValidator;
 use App\MediaServer\MediaServerCastPhotoSource;
@@ -67,7 +68,7 @@ final readonly class JellyfinFamilyCastPhotoSource implements MediaServerCastPho
         return preg_match(self::URL_PATTERN, $photoUrl, $parts) === 1 ? $parts[2] : null;
     }
 
-    public function fetchPhoto(string $photoUrl, array $connections, ?ImageValidator $held = null): ?CoverImage
+    public function fetchPhoto(string $photoUrl, array $connections, ?ImageValidator $held = null, ?ArtworkFetchDiagnostics $diagnostics = null): ?CoverImage
     {
         if (preg_match(self::URL_PATTERN, $photoUrl, $parts) !== 1) {
             return null;
@@ -106,10 +107,15 @@ final readonly class JellyfinFamilyCastPhotoSource implements MediaServerCastPho
         if (!$response['ok'] || $response['status'] < 200 || $response['status'] >= 300) {
             // A 404 is a photo the server does not have, which is an answer rather than a failure.
             ConnectionFailure::logFor($this->logger, $response, $connection->name !== '' ? $connection->name : ConnectionTypeCatalog::label($connection->type), 'GET', $url, JellyfinFamilyAuth::headers($token), LogCategory::forClass(self::class), 'API key', [404]);
+            $diagnostics?->record($response['status'], '', '');
 
             return null;
         }
+        $image = CoverImage::fromFetchedBytes($response['body'], ImageValidator::of($url, $response['headers'] ?? []));
+        if ($image === null) {
+            $diagnostics?->record($response['status'], $response['body'], $response['content_type']);
+        }
 
-        return CoverImage::fromFetchedBytes($response['body'], ImageValidator::of($url, $response['headers'] ?? []));
+        return $image;
     }
 }

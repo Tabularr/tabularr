@@ -6,6 +6,7 @@ namespace App\MediaServer;
 
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionPort;
+use App\ImageCache\ArtworkFetchDiagnostics;
 use App\ImageCache\CoverImage;
 use App\ImageCache\ImageValidator;
 
@@ -25,6 +26,8 @@ interface MediaServerCastPhotoSource extends ConnectionPort
      *        fetched from them, and an absolute one may need none.
      * @param ImageValidator|null $held What the caller holds, which the server may confirm with
      *        {@see CoverImage::unchanged()} instead of sending it again.
+     * @param ArtworkFetchDiagnostics|null $diagnostics collects each request that got no answer, which
+     *        tells a server that may hold the photo from one that has none
      */
-    public function fetchPhoto(string $photoUrl, array $connections, ?ImageValidator $held = null): ?CoverImage;
+    public function fetchPhoto(string $photoUrl, array $connections, ?ImageValidator $held = null, ?ArtworkFetchDiagnostics $diagnostics = null): ?CoverImage;
 }

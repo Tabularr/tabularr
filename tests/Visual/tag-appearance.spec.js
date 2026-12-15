@@ -78,7 +78,7 @@ test("tag editor offers group inheritance only after assigning a group", async (
     await expect(groupDialog).toBeHidden();
 });
 
-test("title tag editor lists its tags under one heading per source", async ({page}, testInfo) => {
+test("title tag editor lists every tag under This library, with its last change", async ({page}, testInfo) => {
     await preparePage(page, "/media?sort=filename&dir=asc", themeOf(testInfo));
     await waitForMediaUi(page, "openDetailForFile");
     const fileId = await gridFileId(page, "Beacon Harbor");
@@ -89,13 +89,15 @@ test("title tag editor lists its tags under one heading per source", async ({pag
     }));
     const dialog = page.locator(".title-tag-dialog-backdrop");
     await expect(dialog).toBeVisible();
-    const rule = dialog.locator('.title-tag-editor-source[data-ttag-source="rule"]');
-    await expect(rule.locator(".title-tag-editor-source-title")).toHaveText("Assigned by a rule");
-    await expect(rule.locator(".title-tag-editor-source-aside")).toHaveText("Remove a tag to keep its rule off this title");
-    const automatic = rule.locator(".token-field-token.is-automatic");
-    await expect(automatic).toContainText("Needs Subtitles");
-    await expect(automatic).toHaveAttribute("data-tooltip", /^Rule: /);
-    await expect(dialog.locator(".title-tag-chip-auto")).toHaveCount(0);
+    // A tag is one state with its last change, so one a rule added is listed and removed as any other is.
+    const library = dialog.locator(".title-tag-editor-source");
+    await expect(library).toHaveCount(1);
+    await expect(library.locator(".title-tag-editor-source-title")).toHaveText("This library");
+    await expect(library.locator(".title-tag-editor-source-count")).toHaveText("1");
+    const tag = library.locator(".token-field-token");
+    await expect(tag).toContainText("Needs Subtitles");
+    await expect(tag).toHaveAttribute("data-tooltip", /^Added by the Auto Tagging rule “.+”, /);
+    await expect(tag.locator(".token-field-remove")).toBeVisible();
     await expect(dialog.locator(".title-tag-editor-add .token-field-text"))
         .toHaveAttribute("placeholder", "Search tags to add…");
     await expect(dialog.locator(".title-tag-editor-add [data-ttag-new-tag]")).toBeVisible();

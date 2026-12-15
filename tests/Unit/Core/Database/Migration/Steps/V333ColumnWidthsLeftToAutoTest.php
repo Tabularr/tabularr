@@ -40,11 +40,11 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * Each template's form at v332 is the file as v332 shipped it, which
  * `tests/Fixtures/TemplateCopies/templates-at-v332.json` keeps. It goes into the database through the
  * repository's own import, the path Templates takes, and must come out as the import stores the
- * template this version ships. A copy of the version 0.1.0-beta shipped takes steps 313 to 333 and
- * comes out the same, and a copy under a name its template had before is set to Auto too. A copy
- * one byte different, a renamed copy, a person's own preset under a template's name, and a starter
- * preset that follows its template keep what they hold, a fresh install has nothing to rewrite, and a
- * second run changes nothing more.
+ * template v333 shipped, the last version before step 334 changed two of them. A copy of the version
+ * 0.1.0-beta shipped takes steps 313 to 333 and comes out the same, and a copy under a name its
+ * template had before is set to Auto too. A copy one byte different, a renamed copy, a person's own
+ * preset under a template's name, and a starter preset that follows its template keep what they hold,
+ * a fresh install has nothing to rewrite, and a second run changes nothing more.
  */
 #[ReadsFolders('web/assets/templates/column')]
 final class V333ColumnWidthsLeftToAutoTest extends TestCase
@@ -55,6 +55,7 @@ final class V333ColumnWidthsLeftToAutoTest extends TestCase
     private const string AT_V312 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v312.json';
     private const string AT_V320 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v320.json';
     private const string AT_V332 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v332.json';
+    private const string AT_V333 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v333.json';
 
     private SqliteConnection $db;
     private UiPresetRepository $repo;
@@ -100,15 +101,15 @@ final class V333ColumnWidthsLeftToAutoTest extends TestCase
     }
 
     /**
-     * A copy saved at v332 holds afterwards what the import stores of the template this version
-     * ships, under the same name and with the same description.
+     * A copy saved at v332 holds afterwards what the import stores of the template v333
+     * shipped, under the same name and with the same description.
      */
     #[DataProvider('fixedTemplates')]
     public function testAnUnchangedCopyTakesItsTemplatesWidths(string $id): void
     {
         $then = self::fixture(self::AT_V332)[$id];
         $now = self::present($id);
-        self::assertNotSame(json_encode($then['config']), json_encode($now['config']), $id . ' changed in this version');
+        self::assertNotSame(json_encode($then['config']), json_encode($now['config']), $id . ' changed in v333');
         $this->import([['type' => 'column', 'name' => $then['name'], 'config' => $then['config'], 'description' => $then['description']]]);
 
         $this->apply(new V333ColumnWidthsLeftToAuto());
@@ -116,7 +117,7 @@ final class V333ColumnWidthsLeftToAutoTest extends TestCase
         $this->assertIsTemplate($id, $then['name']);
     }
 
-    /** A copy of the version 0.1.0-beta shipped takes every step since and ends as today's template. */
+    /** A copy of the version 0.1.0-beta shipped takes every step to 333 and ends as the template v333 shipped. */
     public function testACopyOfTheBetaTakesEveryStepAndEndsAsToday(): void
     {
         $beta = array_intersect_key(self::fixture(self::AT_V312), self::fixture(self::AT_V332));
@@ -275,7 +276,7 @@ final class V333ColumnWidthsLeftToAutoTest extends TestCase
         return [Cast::toString($row['config_json']), Cast::toString($row['description'])];
     }
 
-    /** Asserts that the preset of a name holds what the import stores of a template this version ships. */
+    /** Asserts that the preset of a name holds what the import stores of a template v333 shipped. */
     private function assertIsTemplate(string $id, string $name): void
     {
         $now = self::present($id);
@@ -297,9 +298,14 @@ final class V333ColumnWidthsLeftToAutoTest extends TestCase
         return json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
     }
 
-    /** @return array{name: string, description: string, config: array<array-key, mixed>} A template as this version ships it. */
+    /** @return array{name: string, description: string, config: array<array-key, mixed>} A template as v333 shipped it, from its fixture where step 334 changed it, or else the file. */
     private static function present(string $id): array
     {
+        $atV333 = self::fixture(self::AT_V333);
+        if (isset($atV333[$id])) {
+            return $atV333[$id];
+        }
+
         /** @var array{name: string, description: string, config: array<array-key, mixed>} */
         return json_decode((string) file_get_contents(self::TEMPLATES . $id . '.json'), true, 512, JSON_THROW_ON_ERROR);
     }

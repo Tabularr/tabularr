@@ -82,7 +82,8 @@ column very wide, because a fixed width never grows. A file with several tracks 
 one in a cell, so a fixed width over channels or languages cuts them. The columns that keep a fixed
 width are the titles of the video, audio, and subtitle tracks, the encoder's settings, the cast and the
 other people of a title, the lists of genres, collections, labels, tags, and custom formats, the fields
-Tabularr does not send, the summary, the tagline, the container's title, and the folder and root folder.
+Tabularr does not send, the summary, the tagline, the container's title, the folder and root folder,
+the commercial name of the audio tracks in Audio Review, and TMDB's spoken languages in Languages Overview.
 `ShippedTemplatesSayWhatTheyShowTest` names them in `FIXED_WIDTHS`, each with its reason, and refuses a
 fixed width on any other column. An Auto column needs no width for its header, because the table draws
 none narrower than its header.
@@ -117,6 +118,8 @@ score, because the header's tooltip holds the column's full name. The short form
 for Media Manager. The step also knows a copy under a name its template had before, such as Plex details.
 Schema step 333 sets every column to Auto except those that keep a fixed width, in the copies of the 31
 templates this changed, and gives three columns a shorter header: FPS Mode, `Track #`, and `Max Ch.`.
+Schema step 334 limits Commercial Name to 260 pixels in the copies of Audio Review, and TMDB Spoken
+Languages to 200 in those of Languages Overview, because Auto widened each one to 460.
 `ShippedTemplatesSayWhatTheyShowTest` refuses a header wider than 100 pixels that is more than twice as
 wide as its column's usual values, except the headers it lists. A copy takes a new name only while it
 has a name the template had and no other preset of its kind has the new one. The same test also holds a template that shows a media server column to the same column of every other media

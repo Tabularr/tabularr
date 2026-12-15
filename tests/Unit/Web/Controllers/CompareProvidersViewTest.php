@@ -8,6 +8,7 @@ use App\Config\Model\MediaKind;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\MetadataProvider\Matching\MatchEvidence;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureSettings;
 use App\Web\Controllers\ProviderMatchController;
@@ -21,6 +22,7 @@ use App\Web\Presenters\MatchesFigures;
 use App\Web\Presenters\MatchesMenu;
 use App\Web\Presenters\MatchesOverviewModel;
 use App\Web\Presenters\ReviewMatchesQuery;
+use App\Web\Presenters\ReviewMatchRow;
 use App\Web\Security\CsrfService;
 use App\Web\Services\CompareProviders;
 use App\Web\Services\MatchesOverview;
@@ -109,6 +111,24 @@ final class CompareProvidersViewTest extends TestCase
         self::assertStringNotContainsString('aria-label="Add to TMDB"', $body);
         self::assertStringContainsString('aria-label="Search TMDB"', $body);
         self::assertMatchesRegularExpression('#<a class="btn btn--sm" href="http://sonarr\.example:8989/series/famous-last-words" target="_blank" rel="noreferrer noopener" data-tooltip="Open in Sonarr" aria-label="Open in Sonarr">.*?Open in Sonarr</span></a>#s', $body, 'The row opens the title in the media manager it tells the person to change.');
+    }
+
+    /** A title with no poster, or that Tabularr draws no card facts of, has the empty frame, which centers its icon, in both views that draw one. */
+    public function testATitleWithNoPosterDrawsTheEmptyFrame(): void
+    {
+        $match = static fn(string $poster): ReviewMatchRow => new ReviewMatchRow(7, 'themoviedb', 'TMDB', 'Heat', 'Heat (1995)', MediaKind::Movie, 1995, $poster, new MatchEvidence(), [], [], 'review', true, []);
+        $title = static fn(?ReviewMatchRow $card): CompareTitleRow => new CompareTitleRow(7, MediaKind::Movie, 'Heat', 1995, '949', 'https://www.themoviedb.org/movie/949', '', '', '', match: $card);
+        $series = static fn(string $poster): CompareSeasonsRow => new CompareSeasonsRow(5, 'Elena of Avalor', 2016, $poster, '64441', '', '312964', '', '', '', [], [1 => 26], 'Aired', [1 => 25], 'Aired');
+        $empty = ['media-panel-poster media-panel-poster--empty pm-poster', 'i'];
+        $plain = ['media-panel-poster pm-poster', 'img'];
+
+        foreach ([
+            'compare-titles' => [['titles' => [$title(null), $title($match('')), $title($match('/poster/7'))], 'total' => 3], [$empty, $empty, $plain]],
+            'compare-seasons' => [['seasons' => [$series(''), $series('/poster/5')], 'total' => 2], [$empty, $plain]],
+        ] as $view => [$review, $frames]) {
+            preg_match_all('~<span class="(media-panel-poster[^"]*pm-poster)">\s*<(\w+)~', $this->area($review, ['view' => $view, 'has' => 'tmdb']), $found, PREG_SET_ORDER);
+            self::assertSame($frames, array_map(static fn(array $frame): array => [$frame[1], $frame[2]], $found), $view);
+        }
     }
 
     /** With two Sonarr connections on, Open in Sonarr says in its tooltip which one it opens. */

@@ -6,6 +6,7 @@ namespace App\MetadataProvider;
 
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionPort;
+use App\ImageCache\ArtworkFetchDiagnostics;
 use App\ImageCache\CoverImage;
 use App\Library\Models\ArtworkKind;
 
@@ -28,8 +29,11 @@ interface MetadataProviderArtwork extends ConnectionPort
     /** An episode's still, or null when the path or the fetch fails. */
     public function fetchEpisodeStill(Connection $connection, string $path): ?CoverImage;
 
-    /** A person's photo, or null when the path or the fetch fails. */
-    public function fetchPersonPhoto(Connection $connection, string $path): ?CoverImage;
+    /**
+     * A person's photo, or null when the path or the fetch fails. The `$diagnostics` collect a request
+     * that got no answer, which tells a provider that may hold the photo from one that has none.
+     */
+    public function fetchPersonPhoto(Connection $connection, string $path, ?ArtworkFetchDiagnostics $diagnostics = null): ?CoverImage;
 
     /**
      * The address on the provider's public image host that anyone may fetch the image at, with no key and

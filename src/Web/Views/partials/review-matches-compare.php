@@ -204,7 +204,7 @@ $siteButton = static function (string $label, Icon $icon, string $url, bool $fol
             <article class="card card--sm pm-row" data-match-target>
                 <p class="pm-row-bar"><?= ViewEscape::escape('Not on ' . $lacks) ?></p>
                 <header class="pm-row-head"<?= RowMenu::row('review-title', $titleRow->name()) ?><?= $card !== null ? RowMenu::paths([['path' => $card->titlePath, 'folder' => true]]) : '' ?>>
-                    <span class="media-panel-poster pm-poster">
+                    <span class="media-panel-poster<?= $card === null || $card->poster === '' ? ' media-panel-poster--empty' : '' ?> pm-poster">
                         <?php if ($card !== null && $card->poster !== ''): ?>
                             <img src="<?= ViewEscape::escape($card->poster) ?>" alt="" loading="lazy" width="60" height="90" data-action-error="detail-panel.poster-fallback">
                         <?php else: ?>
@@ -314,7 +314,7 @@ $siteButton = static function (string $label, Icon $icon, string $url, bool $fol
         <?php foreach ($review['seasons'] as $row): ?>
             <article class="card card--sm pm-row">
                 <header class="pm-row-head">
-                    <span class="media-panel-poster pm-poster">
+                    <span class="media-panel-poster<?= $row->poster === '' ? ' media-panel-poster--empty' : '' ?> pm-poster">
                         <?php if ($row->poster !== ''): ?>
                             <img src="<?= ViewEscape::escape($row->poster) ?>" alt="" loading="lazy" width="60" height="90" data-action-error="detail-panel.poster-fallback">
                         <?php else: ?>

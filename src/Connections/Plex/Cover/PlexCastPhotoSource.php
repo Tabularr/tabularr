@@ -11,6 +11,7 @@ use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\ImageCache\ArtworkFetchDiagnostics;
 use App\ImageCache\CoverImage;
 use App\ImageCache\ImageValidator;
 use App\MediaServer\MediaServerCastPhotoSource;
@@ -37,7 +38,7 @@ final readonly class PlexCastPhotoSource implements MediaServerCastPhotoSource
         return ['plex'];
     }
 
-    public function fetchPhoto(string $photoUrl, array $connections, ?ImageValidator $held = null): ?CoverImage
+    public function fetchPhoto(string $photoUrl, array $connections, ?ImageValidator $held = null, ?ArtworkFetchDiagnostics $diagnostics = null): ?CoverImage
     {
         if (str_contains($photoUrl, '\\') || preg_match('/[\\x00-\\x20\\x7f]/', $photoUrl) === 1) {
             return null;
@@ -52,7 +53,7 @@ final readonly class PlexCastPhotoSource implements MediaServerCastPhotoSource
                 || (isset($parts['port']) && $parts['port'] !== 443)) {
                 return null;
             }
-            return $this->fetchImage($photoUrl, null, $held, 'Plex');
+            return $this->fetchImage($photoUrl, null, $held, 'Plex', $diagnostics);
         }
         if (str_starts_with($photoUrl, '//') || ($parts['path'] ?? '') === '') {
             return null;
@@ -63,7 +64,7 @@ final readonly class PlexCastPhotoSource implements MediaServerCastPhotoSource
             if ($baseUrl === '') {
                 continue;
             }
-            $image = $this->fetchImage($baseUrl . '/' . ltrim($photoUrl, '/'), $connection->apiKey, $held, self::nameOf($connection));
+            $image = $this->fetchImage($baseUrl . '/' . ltrim($photoUrl, '/'), $connection->apiKey, $held, self::nameOf($connection), $diagnostics);
             if ($image !== null) {
                 return $image;
             }
@@ -72,7 +73,7 @@ final readonly class PlexCastPhotoSource implements MediaServerCastPhotoSource
     }
 
     /** Fetches a bounded raster image, typed by its bytes, with the shared artwork timeouts and no redirects. */
-    private function fetchImage(string $url, #[\SensitiveParameter] ?string $token, ?ImageValidator $held, string $label): ?CoverImage
+    private function fetchImage(string $url, #[\SensitiveParameter] ?string $token, ?ImageValidator $held, string $label, ?ArtworkFetchDiagnostics $diagnostics): ?CoverImage
     {
         $headers = ['Accept: image/*', ...($held?->conditions($url) ?? [])];
         if ($token !== null) {
@@ -91,10 +92,16 @@ final readonly class PlexCastPhotoSource implements MediaServerCastPhotoSource
         if (!$response['ok'] || $response['status'] < 200 || $response['status'] >= 300) {
             // A 404 is a photo the server does not have, which is an answer rather than a failure.
             ConnectionFailure::logFor($this->logger, $response, $label, 'GET', $url, $token === null ? [] : ['X-Plex-Token: ' . $token], LogCategory::forClass(self::class), 'token', [404]);
+            $diagnostics?->record($response['status'], '', '');
 
             return null;
         }
-        return CoverImage::fromFetchedBytes($response['body'], ImageValidator::of($url, $response['headers'] ?? []));
+        $image = CoverImage::fromFetchedBytes($response['body'], ImageValidator::of($url, $response['headers'] ?? []));
+        if ($image === null) {
+            $diagnostics?->record($response['status'], $response['body'], $response['content_type']);
+        }
+
+        return $image;
     }
 
     /** The name a failed request's line gives the connection. */

@@ -1,0 +1,230 @@
+{
+  "column/audio-review": {
+    "name": "Audio Review",
+    "description": "Shows audio codecs, channels, languages, bitrates, and default tracks.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.kind",
+        "label": "Kind",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.language_normalized",
+        "label": "Language",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.format",
+        "label": "Format",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.format_commercial_if_any",
+        "label": "Commercial Name",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.format_additional_features",
+        "label": "Features",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.channels",
+        "label": "Channels",
+        "width": "auto",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.channel_layout",
+        "label": "Layout",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.bit_rate",
+        "label": "Bitrate",
+        "width": "auto",
+        "format": "kbps",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.sampling_rate",
+        "label": "Sample Rate",
+        "width": "auto",
+        "format": "thousands",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.bit_depth",
+        "label": "Bit Depth",
+        "width": "auto",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.default",
+        "label": "Default",
+        "width": "auto",
+        "format": "yes_no",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.title",
+        "label": "Track Title",
+        "width": "180px",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_audio.language_count",
+        "label": "Languages",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_audio.max_channels",
+        "label": "Max Ch.",
+        "width": "auto",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  },
+  "column/languages-overview": {
+    "name": "Languages Overview",
+    "description": "Shows original languages beside the audio and subtitle languages of each file and their counts.",
+    "config": [
+      {
+        "key": "file.filename",
+        "label": "Filename",
+        "width": "auto",
+        "format": "auto",
+        "pinned": true,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "title.original_language",
+        "label": "Original Language",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "audio.language_normalized",
+        "label": "Audio",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "text.language_normalized",
+        "label": "Subtitles",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_audio.language_count",
+        "label": "A:Languages",
+        "width": "auto",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_text.language_count",
+        "label": "S:Languages",
+        "width": "auto",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "calc_audio.undefined_language_count",
+        "label": "Undefined",
+        "width": "auto",
+        "format": "raw",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "mediamanager_file.languages",
+        "label": "MM Languages",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      },
+      {
+        "key": "themoviedb_title.spoken_languages",
+        "label": "TMDB Spoken Languages",
+        "width": "auto",
+        "format": "auto",
+        "pinned": false,
+        "wrap": false,
+        "enabled": true
+      }
+    ]
+  }
+}

@@ -352,14 +352,17 @@ final class CachedTitleArtworkLifetimeTest extends ArtworkTest
     /**
      * The posters nobody opened all carry one time, so a trim reads how new their titles are and drops
      * the oldest title's first, from whichever source each poster is. An image of a title that is
-     * gone goes before them all, and the newest title's poster goes last.
+     * gone goes before them all, and the newest title's poster goes last. All of them are older than the
+     * newest titles, whose unopened posters a trim keeps.
      */
     public function testATrimDropsTheNeverOpenedPosterOfTheOldestTitleFirst(): void
     {
         $posters = ['provider_11_poster', 'v4_12_poster', 'folder_13_poster', 'provider_14_poster', 'provider_99_poster'];
         $left = function (bool $knowsAges) use ($posters): array {
             $titles = self::createStub(TitlesNewestFirst::class);
-            $titles->method('newestFirst')->willReturn($knowsAges ? Result::successWithArray([11, 13, 14, 12]) : Result::databaseFailure('locked'));
+            // The titles that keep their posters are newer than all of these.
+            $newer = range(1001, 1000 + SettingsRegistry::SAVE_POSTERS_ALWAYS_TITLES);
+            $titles->method('newestFirst')->willReturn($knowsAges ? Result::successWithArray([...$newer, 11, 13, 14, 12]) : Result::databaseFailure('locked'));
             $config = self::createStub(Config::class);
             $config->method('getDataDir')->willReturn($this->root);
             $store = new ArtworkCacheStore($config, $this->logger, titles: $titles);
@@ -378,6 +381,46 @@ final class CachedTitleArtworkLifetimeTest extends ArtworkTest
         self::assertSame(['11 12 13 14', '11 13 14', '11 13', '11'], $left(true));
         // Without the ages, a title with a lower id counts as older.
         self::assertSame(['12 13 14 99', '13 14 99', '14 99', '99'], $left(false));
+    }
+
+    /**
+     * A trim never drops the poster of one of the newest titles while nobody opened it, whatever source
+     * it is from, and drops the pictures looked at longest ago in its place, down to the size a trim
+     * leaves. The poster of such a title that a person opened has its place among the pictures looked
+     * at, and the title after the last of the newest has no such protection. When the ages of the titles
+     * cannot be read, the trim frees its room from every unopened poster.
+     */
+    public function testATrimKeepsTheUnopenedPostersOfTheNewestTitles(): void
+    {
+        $ages = range(1, SettingsRegistry::SAVE_POSTERS_ALWAYS_TITLES + 1);
+        $last = SettingsRegistry::SAVE_POSTERS_ALWAYS_TITLES;
+        $unopened = ['v4_1_poster', 'provider_2_poster', 'folder_' . $last . '_poster', 'v4_' . ($last + 1) . '_poster'];
+        $viewed = ['v4_3_poster', 'v4_3_fanart', 'person_7', 'v4_4_poster'];
+        $left = function (bool $knowsAges) use ($ages, $unopened, $viewed): array {
+            $titles = self::createStub(TitlesNewestFirst::class);
+            $titles->method('newestFirst')->willReturn($knowsAges ? Result::successWithArray($ages) : Result::databaseFailure('locked'));
+            $config = self::createStub(Config::class);
+            $config->method('getDataDir')->willReturn($this->root);
+            $store = new ArtworkCacheStore($config, $this->logger, titles: $titles);
+            foreach ($unopened as $key) {
+                $store->storeImage($key, new CoverImage(str_repeat('s', 1000), 'image/png'), neverOpened: true);
+            }
+            foreach ($viewed as $index => $key) {
+                $store->storeImage($key, new CoverImage(str_repeat('v', 1000), 'image/png'));
+                touch($this->path($key), time() - 100, time() - (10 - $index) * 86_400);
+            }
+            clearstatcache();
+
+            // Each image takes 1,013 bytes, so the five that fit in the 5,670 a trim leaves stay.
+            self::assertSame(3, $store->enforceLimit(6_300));
+            $total = array_sum(array_map(fn(string $key): int => (int) @filesize($this->path($key)), [...$unopened, ...$viewed]));
+            self::assertLessThanOrEqual(5_670, $total);
+
+            return array_values(array_filter([...$unopened, ...$viewed], fn(string $key): bool => is_file($this->path($key))));
+        };
+
+        self::assertSame(['v4_1_poster', 'provider_2_poster', 'folder_' . $last . '_poster', 'person_7', 'v4_4_poster'], $left(true));
+        self::assertSame(['v4_' . ($last + 1) . '_poster', ...$viewed], $left(false), 'Without the ages, a title with a lower id counts as older.');
     }
 
     /** A page has the held image at once, and its source is asked once the page has it. */
