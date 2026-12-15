@@ -8,7 +8,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Media Tracks is a column layout for checking a file's tracks, kept in the order it was made
- * with and with the short labels its owner chose, and Video Tracks, Audio Tracks, and Subtitle Tracks
+ * with and with short labels over short values, and Video Tracks, Audio Tracks, and Subtitle Tracks
  * are narrower forms of it for a screen too narrow for all of it. Each narrower form keeps the file
  * name and the wide layout's order and labels for its own tracks, so a person who switches between
  * them finds every column where the wide one has it.

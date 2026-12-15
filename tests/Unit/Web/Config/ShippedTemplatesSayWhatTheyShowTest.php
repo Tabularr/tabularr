@@ -92,11 +92,11 @@ final class ShippedTemplatesSayWhatTheyShowTest extends TestCase
         'rating_rt_critic' => 100, 'rating_rt_audience' => 100, 'rating_metacritic' => 100,
     ];
 
-    /** The headers past the limit whose words the owner chose on 2026-12-14. */
-    private const array WIDE_HEADERS_THE_OWNER_CHOSE = ['A:Languages', 'S:Languages', 'Title Folders', 'Ep. Monitored', 'Plex Thumbs', 'Jellyfin Thumbs'];
+    /** The headers past the limit that are as short as their columns can be named. */
+    private const array WIDE_HEADERS_KEPT = ['A:Languages', 'S:Languages', 'Title Folders', 'Ep. Monitored', 'Plex Thumbs', 'Jellyfin Thumbs'];
 
-    /** The headers past the limit that the owner has not decided yet. A new header never goes here. */
-    private const array WIDE_HEADERS_NOT_DECIDED = ['Below Cutoff', 'Genre Count', 'Max Channels', 'Plex Accessible', 'Season Missing', 'Track Number'];
+    /** The headers past the limit that still wait for a shorter name. A new header never goes here. */
+    private const array WIDE_HEADERS_TO_SHORTEN = ['Below Cutoff', 'Genre Count', 'Max Channels', 'Plex Accessible', 'Season Missing', 'Track Number'];
 
     /** The width or height a 4K filter compared once, which VideoResolution now names. */
     private const array TIER_SIDES = ['3840', '2160', '1920', '1080', '1280', '720', '7680', '4320'];
@@ -338,7 +338,7 @@ final class ShippedTemplatesSayWhatTheyShowTest extends TestCase
     #[DataProvider('columnTemplates')]
     public function testNoHeaderIsMuchWiderThanTheValuesUnderIt(string $file, array $template): void
     {
-        $listed = [...self::WIDE_HEADERS_THE_OWNER_CHOSE, ...self::WIDE_HEADERS_NOT_DECIDED];
+        $listed = [...self::WIDE_HEADERS_KEPT, ...self::WIDE_HEADERS_TO_SHORTEN];
         self::assertNotSame([], self::columns($template), $file . ': has no columns.');
         foreach (self::columns($template) as $column) {
             $label = Cast::toString($column['label'] ?? '');
@@ -366,7 +366,7 @@ final class ShippedTemplatesSayWhatTheyShowTest extends TestCase
                 }
             }
         }
-        foreach ([...self::WIDE_HEADERS_THE_OWNER_CHOSE, ...self::WIDE_HEADERS_NOT_DECIDED] as $label) {
+        foreach ([...self::WIDE_HEADERS_KEPT, ...self::WIDE_HEADERS_TO_SHORTEN] as $label) {
             self::assertArrayHasKey($label, $wide, $label . ' is no wide header any more, so it leaves the list.');
         }
     }
