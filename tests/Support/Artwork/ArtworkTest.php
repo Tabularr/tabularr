@@ -6,6 +6,7 @@ namespace Tests\Support\Artwork;
 
 use App\Config\Config;
 use App\Config\Model\MediaKind;
+use App\Config\SettingsRegistry;
 use App\Connections\Jellyfin\Cover\JellyfinFamilyArtworkClient;
 use App\Connections\Jellyfin\Cover\JellyfinFamilyArtworkSource;
 use App\Connections\Plex\Cover\PlexArtworkClient;
@@ -25,12 +26,16 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNamePolicy;
+use App\Core\Files\UnreachableRootGuard;
 use App\Core\Http\HttpClient;
 use App\Core\Models\Result;
+use App\Core\Process\CommandLine;
+use App\Core\Process\CommandRunner;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Library\Artwork\ArtworkExporter;
 use App\Library\Artwork\ArtworkSourceRepository;
+use App\Library\Artwork\FolderCoverReader;
 use App\Library\Artwork\ProviderArtworkSources;
 use App\Library\Artwork\TitleArtworkFactsReader;
 use App\Library\Artwork\TitleArtworkResolver;
@@ -52,11 +57,13 @@ use App\Tasks\User\Metadata\ExportArtwork;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLongNameConfig;
+use Tests\Support\Files\ProbeGuardFactory;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\RunOptionsFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\TitleTagPolicyFixture;
+use Tests\Support\ToolPaths;
 
 /** Builds the real artwork walk and file writer over disposable SQLite and HTTP responses. */
 abstract class ArtworkTest extends TestCase
@@ -95,6 +102,21 @@ abstract class ArtworkTest extends TestCase
     /** @var (\Closure(string, list<string>): array{ok: bool, status: int, body: string, error: string|null, errno: int, content_type: string, headers?: array<string, string>})|null */
     protected ?\Closure $response = null;
     protected ?LongNamePolicy $namePolicy = null;
+    /** The bytes ffmpeg copies out of a music file's embedded cover, or null for a run that fails. */
+    protected ?string $embeddedCover = null;
+    /** @var list<string> The commands ffmpeg was run with. */
+    protected array $ffmpegRuns = [];
+    /** What ffmpeg writes when it copies no cover, by default what it writes for a file that holds no picture. */
+    protected string $ffmpegError = "Stream map '0:v:0' matches no streams.";
+    /** Whether ffmpeg starts at all, which it does not where it is missing. */
+    protected bool $ffmpegStarts = true;
+
+    /** The clock the album cover reader measures its waits on. */
+    protected \Tests\Support\Clock\SettableMonotonicClock $readerClock;
+    /** Whether the ffmpeg run reaches its time limit, as one on a share that stopped answering does. */
+    protected bool $ffmpegTimesOut = false;
+    /** The guard every question about an album's files goes through, see {@see silenceTheAlbumFolder()}. */
+    protected UnreachableRootGuard $rootGuard;
 
     #[\Override]
     protected function setUp(): void
@@ -110,7 +132,9 @@ abstract class ArtworkTest extends TestCase
             'mediaserver_volumes (id INTEGER PRIMARY KEY, media_volume_id INTEGER, remote_id TEXT, connection_id INTEGER, service TEXT, remote_library_id TEXT)',
             'connections (id INTEGER PRIMARY KEY, config_key TEXT, type TEXT, deleted_at TEXT, enabled INTEGER NOT NULL DEFAULT 1)',
             'metadataprovider_titles (media_title_id INTEGER, connection_id INTEGER, poster_path TEXT, backdrop_path TEXT, banner_path TEXT, artwork_flags INTEGER, fetched_at TEXT)',
-            'media_files (id INTEGER PRIMARY KEY, media_item_id INTEGER)',
+            'media_files (id INTEGER PRIMARY KEY, media_item_id INTEGER, file_path TEXT, filename TEXT, edge_hash TEXT, file_size INTEGER, file_mtime INTEGER, deleted_at TEXT)',
+            'media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER)',
+            'mediainfo_music_tags (media_file_id INTEGER, cover INTEGER)',
             'media_entry_items (media_item_id INTEGER, media_entry_id INTEGER, position INTEGER)',
             'media_entries (id INTEGER PRIMARY KEY, media_volume_id INTEGER, number INTEGER, media_title_id INTEGER)',
             'media_volumes (id INTEGER PRIMARY KEY, number INTEGER, media_title_id INTEGER)',
@@ -148,6 +172,7 @@ abstract class ArtworkTest extends TestCase
             $this->titleOrder = $order,
             $this->facts = new TitleArtworkFactsReader($this->sources, $this->providerSources, $order),
             $this->results,
+            new FolderCoverReader($this->ffmpeg(), ToolPaths::offPath(), $this->results, $this->logger, $this->rootGuard = ProbeGuardFactory::probesEverything(), \Tests\Support\ToolAvailabilityFactory::configured(['ffmpeg' => $this->ffmpegProgram()]), $this->readerClock = new \Tests\Support\Clock\SettableMonotonicClock()),
         );
         $this->paths = self::createStub(TitlePathResolver::class);
         $this->paths->method('getTitlePath')->willReturnCallback(fn(string $path): string => $this->title);
@@ -163,6 +188,88 @@ abstract class ArtworkTest extends TestCase
     protected function tearDown(): void
     {
         $this->db->close();
+    }
+
+    /** The path the tests' ffmpeg is configured at, a file of its own until a test takes it away. */
+    private function ffmpegProgram(): string
+    {
+        $path = $this->root . '/tools/ffmpeg';
+        if (!is_dir(dirname($path))) {
+            mkdir(dirname($path), 0777, true);
+            file_put_contents($path, 'ffmpeg');
+            chmod($path, 0755);
+        }
+
+        return $path;
+    }
+
+    /** Takes the configured ffmpeg away, as an uninstalled one is. */
+    protected function takeFfmpegAway(): void
+    {
+        unlink($this->ffmpegProgram());
+    }
+
+    /** An ffmpeg that answers {@see $embeddedCover} and records each command it was run with. */
+    private function ffmpeg(): CommandRunner
+    {
+        $runner = self::createStub(CommandRunner::class);
+        $runner->method('run')->willReturnCallback(function (CommandLine $command): Result {
+            $this->ffmpegRuns[] = implode(' ', $command->argv());
+
+            return $this->embeddedCover === null || !$this->ffmpegStarts || $this->ffmpegTimesOut ? Result::commandFailure('ffmpeg failed: ' . $this->ffmpegError) : Result::success();
+        });
+        $runner->method('stdout')->willReturnCallback(fn(): string => $this->embeddedCover ?? '');
+        $runner->method('output')->willReturnCallback(fn(): string => $this->embeddedCover === null ? $this->ffmpegError : '');
+        $runner->method('programRan')->willReturnCallback(fn(): bool => $this->ffmpegStarts && !$this->ffmpegTimesOut);
+        $runner->method('timedOut')->willReturnCallback(fn(): bool => $this->ffmpegTimesOut);
+
+        return $runner;
+    }
+
+    /**
+     * Makes the album folder give no answer, as a share whose server went silent gives none, so the
+     * guard asks nothing about its files until {@see answerFromTheAlbumFolderAgain()}.
+     */
+    protected function silenceTheAlbumFolder(): void
+    {
+        $this->rootGuard->recordChildProbe($this->title . '/cover.jpg', SettingsRegistry::UNREACHABLE_ROOT_SLOW_PROBE_MS + 1);
+        self::assertFalse($this->rootGuard->shouldProbe($this->title . '/cover.jpg'));
+    }
+
+    protected function answerFromTheAlbumFolderAgain(): void
+    {
+        $this->rootGuard->retryNow([$this->title . '/cover.jpg']);
+    }
+
+    /**
+     * A file of title 1, an album's cover image or music file, with the cover flag MediaInfo
+     * records for it.
+     */
+    protected function seedAlbumFile(int $id, string $relative, ?int $cover = null, string $stamp = 'edge'): string
+    {
+        $path = $this->title . '/' . $relative;
+        if (!is_dir(dirname($path))) {
+            mkdir(dirname($path), 0777, true);
+        }
+        if (!is_file($path)) {
+            file_put_contents($path, 'file');
+        }
+        self::assertTrue($this->db->exec('INSERT OR IGNORE INTO media_items (id, media_title_id) VALUES (1, 1)'));
+        $statement = $this->db->prepare('INSERT OR REPLACE INTO media_files (id, media_item_id, file_path, filename, edge_hash, file_size, file_mtime) VALUES (:id, 1, :path, :name, :stamp, 4, 1)');
+        self::assertNotFalse($statement);
+        $statement->bindValue(':id', $id, SQLITE3_INTEGER);
+        $statement->bindValue(':path', $path, SQLITE3_TEXT);
+        $statement->bindValue(':name', basename($path), SQLITE3_TEXT);
+        $statement->bindValue(':stamp', $stamp, SQLITE3_TEXT);
+        $result = $statement->execute();
+        self::assertNotFalse($result);
+        $result->finalize();
+        $statement->close();
+        if ($cover !== null) {
+            self::assertTrue($this->db->exec('INSERT INTO mediainfo_music_tags (media_file_id, cover) VALUES (' . $id . ', ' . $cover . ')'));
+        }
+
+        return $path;
     }
 
     protected function seedTitle(MediaKind $kind = MediaKind::Movie): void

@@ -48,6 +48,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Library — An album shows its own cover art.** An album that no Lidarr or media server gives a
+  cover now shows the `cover.jpg` or `folder.jpg` image in its folder, or else the cover embedded in
+  its first music file that has one, on every page that shows the album, in place of a letter. The
+  cover is read once and kept by Tabularr, and nothing is written into the album folder. When the
+  album's share does not answer, pages do not wait for it: a cover shown before stays, and the
+  others appear once the share answers again. The Events page warns once about a damaged music file,
+  and once in all, not once for each album, when FFmpeg is not installed. Write Artwork Files writes
+  an embedded cover as the album's cover file, and never copies a cover image the folder already
+  holds.
 - **Library — A title whose folder moved merges by itself, and Title History shows what happened
   to each title.** When a show or film is moved to another drive, which copies its files and then
   deletes the old ones, the next scan makes the title at the old folder and the title at the new
@@ -295,6 +304,14 @@ All notable changes to this project are documented here. The format follows
   is named Middle English in the run's results when its file name or track says `enm`.
 
 ### Fixed
+
+- **Tasks — Write Artwork Files writes posters from TMDB and TVDB.** With only TMDB or TVDB
+  connected, Write Artwork Files wrote nothing, because it asked only media managers and media
+  servers. It now asks TMDB and TVDB after them, as every page does, for posters, backgrounds,
+  banners, and season posters, and saves each at its full size. When Sonarr, Radarr, Lidarr, or a
+  media server that has the title does not answer, nothing is written in place of its image, and the
+  result says that a source did not answer rather than that none has the image. Artwork Source lists
+  TMDB and TVDB when they are connected, and lists only the sources you have connected.
 
 - **Tasks — A run's card no longer says when it starts once it has started.** A run that waited for
   a later start, such as Compress Update Backups after an update, said "Starts at" on its card and in

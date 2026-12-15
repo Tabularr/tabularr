@@ -96,7 +96,10 @@ final class HotRequestStatementsTest extends TestCase
      * It rose by four more when steady and by five on the second worker, because its images come
      * from {@see \App\Web\Services\TitleArtworkUrls}, which reads the title's media managers, its
      * media servers, its metadata providers, and the source order a person chose for it, a statement
-     * each, where the panel once chose its images from the columns its own row carried.
+     * each, where the panel once chose its images from the columns its own row carried. It rose by
+     * one more when steady and by two on the second worker, which checks the plan, for an album's
+     * own cover art, which the authority reads for a title no metadata provider answered, as the
+     * fixture's series is.
      *
      * The Folder view reads the files of each folder its block lists with one statement, prepared
      * once and run again for each folder, so its first block, which lists a hundred folders of one
@@ -114,7 +117,7 @@ final class HotRequestStatementsTest extends TestCase
         'metadata matches' => ['steady' => 52, 'secondWorker' => 54],
         'metadata matches menu' => ['steady' => 23, 'secondWorker' => 23],
         'title page' => ['steady' => 86, 'secondWorker' => 90],
-        'media panel' => ['steady' => 30, 'secondWorker' => 39],
+        'media panel' => ['steady' => 31, 'secondWorker' => 41],
         'search' => ['steady' => 14, 'secondWorker' => 17],
     ];
 

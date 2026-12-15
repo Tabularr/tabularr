@@ -141,6 +141,7 @@ final class MediaArtworkControllerTest extends TestCase
                 $order,
                 new \App\Library\Artwork\TitleArtworkFactsReader($sources, $providers, $order),
                 new ResultHandler($logger),
+                new \App\Library\Artwork\FolderCoverReader(self::createStub(\App\Core\Process\CommandRunner::class), \Tests\Support\ToolPaths::offPath(), new ResultHandler($logger), $logger, \Tests\Support\Files\ProbeGuardFactory::probesEverything(), \Tests\Support\ToolAvailabilityFactory::configured()),
             ),
             new ArtworkCacheStore($this->config, $logger),
         ), new PosterFetchLane($this->dataDir . '/poster-fetch.lock'));

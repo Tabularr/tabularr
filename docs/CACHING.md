@@ -362,6 +362,7 @@ read records once a day.
 | Image | Served | Then | Deleted |
 |---|---|---|---|
 | A metadata provider's | 179 days | It is fetched again | After 179 days, and with its connection |
+| An album's cover from its own folder | 180 days | It is read again from the file | 180 days after it was last read |
 | Any other | 7 days | It is served on, and its source is asked whether it changed | 180 days after its source last answered for it |
 
 A provider's image is never asked about, because its path never changes its picture. The limit is a
@@ -408,9 +409,15 @@ its source.
 
 A miss of every media manager and media server is not the end of a title's image. The artwork route
 answers a plain address they gave no image for with the metadata provider's image, read under the
-provider's own key, and while the miss is recorded `TitleArtworkUrls` gives the provider's address
-in its place, so a card's version names the provider's picture. The plain key keeps the miss, and a
-chat message's poster and an export, which read that key, never get a provider's image. The keys of
+provider's own key, or else with an album's cover from its own folder, read under `folder_`, and
+while the miss is recorded `TitleArtworkUrls` gives that source's address in its place, so a card's
+version names the picture it shows. The plain key keeps the miss, and a chat message's poster, which
+reads that key, never gets a provider's image. An album folder's cover is named by its file and that
+file's edge hash, size, and modified time, so a changed cover is read again at the next look and an
+unchanged one is not read again while it is kept. Its folder may be on a share, so the route asks
+about the file through `UnreachableRootGuard`, and a folder that does not answer is an unanswered
+source: a cover read before goes on being served, and a first read is asked about again an hour
+later, as any source's that did not answer. The keys of
 the media sources carry `CachedTitleArtwork::SOURCE_POLICY_VERSION`, which went to 4 when the route
 began to answer that way, so a browser that kept the 404 of a recorded miss asks again.
 

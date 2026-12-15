@@ -20,6 +20,7 @@ use App\ImageCache\ArtworkCacheStore;
 use App\ImageCache\PosterFetchLane;
 use App\Library\Artwork\ArtworkSourceRepository;
 use App\Library\Artwork\CachedTitleArtwork;
+use App\Library\Artwork\FolderCoverReader;
 use App\Library\Artwork\ProviderArtworkSources;
 use App\Library\Artwork\TitleArtworkFactsReader;
 use App\Library\Artwork\TitleArtworkResolver;
@@ -81,6 +82,7 @@ trait ProvidersOnlyArtwork
             $order,
             $facts,
             $results,
+            self::createStub(FolderCoverReader::class),
         );
         $cache = new CachedTitleArtwork($logger, $resolver, new ArtworkCacheStore($config, $logger));
         $this->providersOnlyRoute = new MediaArtworkController($cache, new PosterFetchLane($dataDir . '/poster-fetch.lock'));

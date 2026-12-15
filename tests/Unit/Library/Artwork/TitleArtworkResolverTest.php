@@ -405,7 +405,7 @@ final class TitleArtworkResolverTest extends ArtworkTest
 
     public function testSeasonCoordinatesUseEachFilesPrimaryEntryAndPreserveTheEpisodeProjection(): void
     {
-        self::assertTrue($this->db->exec('INSERT INTO media_files VALUES (1, 10), (2, 11), (3, 12), (4, 13)'));
+        self::assertTrue($this->db->exec('INSERT INTO media_files (id, media_item_id) VALUES (1, 10), (2, 11), (3, 12), (4, 13)'));
         self::assertTrue($this->db->exec('INSERT INTO media_entry_items VALUES (10, 20, 1), (10, 21, 2), (11, 22, 1), (13, 23, 1)'));
         self::assertTrue($this->db->exec('INSERT INTO media_entries (id, media_volume_id, number) VALUES (20, 30, 5), (21, 31, 6), (22, 32, 1), (23, 30, NULL)'));
         self::assertTrue($this->db->exec('INSERT INTO media_volumes (id, number) VALUES (30, 2), (31, 3), (32, 0)'));
