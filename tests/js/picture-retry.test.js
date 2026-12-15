@@ -67,6 +67,17 @@ describe('askPictureAgain', () => {
         expect(image.classList.contains(PICTURE_WAITING)).toBe(false);
     });
 
+    it('leaves another picture alone that took the image while the old one waited for its try', () => {
+        const image = mountImage('/media/9/artwork?type=fanart');
+        askPictureAgain(image);
+
+        // The panel was drawn again meanwhile, and the same image now shows another title's picture.
+        image.setAttribute('src', '/media/4/artwork?type=poster');
+        vi.runOnlyPendingTimers();
+
+        expect(image.getAttribute('src')).toBe('/media/4/artwork?type=poster');
+    });
+
     it('never asks again for a picture that is not one of the server\'s artwork or photos', () => {
         const image = mountImage('/assets/img/title-header-placeholder.jpg');
 

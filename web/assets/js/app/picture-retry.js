@@ -57,7 +57,8 @@ export function askPictureAgain(image, {alongside = [], loaded} = {}) {
     url.searchParams.set("retry", String(tries + 1));
     const next = url.pathname + url.search;
     window.setTimeout(() => {
-        if (image.isConnected) {
+        // The panel may have been drawn again meanwhile, and the image then shows another picture.
+        if (image.isConnected && image.getAttribute("src") === source) {
             image.src = next;
         }
     }, PICTURE_RETRY_MS * 2 ** tries * (0.75 + Math.random() / 2));

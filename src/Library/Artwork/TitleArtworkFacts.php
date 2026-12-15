@@ -27,7 +27,7 @@ final readonly class TitleArtworkFacts
      * @param array<string, array{remote_id: string, artist_remote_id: string|null, connection_id: int, artwork_flags: int|null, remote_updated_at: string|null}> $mediaServers The winning row in use on each media server, by its type.
      * @param list<array{connection_id: int, config_key: string, type: string, poster_path: string, backdrop_path: string, banner_path: string}> $providers The provider rows of usable connections, in the title's order.
      * @param list<string> $walk The sources the artwork route asks, in the title's order.
-     * @param array{path: string, embedded: bool, stamp: string}|null $folderCover An album's own cover art, see {@see ArtworkSourceRepository::folderCoversOf()}.
+     * @param array{path: string, embedded: bool, stamp: string}|null $folderCover An album's own cover art, see {@see ArtworkSourceRepository::folderCoversOf()}. It is null until {@see TitleArtworkFactsReader} is asked to look it up.
      */
     public function __construct(
         public ?array $mediaManager,
@@ -36,6 +36,16 @@ final readonly class TitleArtworkFacts
         public array $walk,
         public ?array $folderCover = null,
     ) {}
+
+    /**
+     * The same facts with the album's own cover art, null for a title that has none.
+     *
+     * @param array{path: string, embedded: bool, stamp: string}|null $folderCover
+     */
+    public function withFolderCover(?array $folderCover): self
+    {
+        return new self($this->mediaManager, $this->mediaServers, $this->providers, $this->walk, $folderCover);
+    }
 
     /**
      * Where a page's image of one kind comes from. A media manager or media server that may hold the

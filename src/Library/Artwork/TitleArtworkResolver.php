@@ -102,7 +102,7 @@ final class TitleArtworkResolver
     /** What an album's cover from its own folder would come from now, see {@see TitleArtworkFacts::folderOrigin()}. */
     public function folderOrigin(int $mediaTitleId): string
     {
-        return $this->facts->forTitle($mediaTitleId)->folderOrigin();
+        return $this->facts->forTitleWithFolderCover($mediaTitleId)->folderOrigin();
     }
 
     /**
@@ -134,7 +134,7 @@ final class TitleArtworkResolver
      */
     public function resolveFromFolder(int $mediaTitleId, ?ArtworkFetchDiagnostics $diagnostics = null): ?ResolvedArtwork
     {
-        $cover = $this->facts->forTitle($mediaTitleId)->folderCover;
+        $cover = $this->facts->forTitleWithFolderCover($mediaTitleId)->folderCover;
         $image = $cover === null ? null : $this->folderCovers->read($cover, $diagnostics);
 
         if ($image === null || $cover === null) {
@@ -152,7 +152,7 @@ final class TitleArtworkResolver
      */
     public function folderCover(int $mediaTitleId): ?array
     {
-        return $this->facts->forTitle($mediaTitleId)->folderCover;
+        return $this->facts->forTitleWithFolderCover($mediaTitleId)->folderCover;
     }
 
     /**
@@ -230,8 +230,8 @@ final class TitleArtworkResolver
 
     /**
      * The first image a provider row's path fetches, in the rows' order. A provider named the path
-     * it answered with, so a path that fetches no image is recorded in the diagnostics as a request
-     * that failed, and the cache asks again an hour later rather than keep a miss for hours.
+     * it answered with, so a path that fetches no image is recorded in the diagnostics, under the
+     * provider's name, as a request that failed, and the cache asks again an hour later rather than keep a miss for hours.
      *
      * @param list<array{connection_id: int, path: string}> $rows
      * @param \Closure(MetadataProviderArtwork, Connection, string): ?CoverImage $fetch
@@ -248,7 +248,7 @@ final class TitleArtworkResolver
             if ($image !== null) {
                 return new ResolvedArtwork($image, $this->sourceName($connection));
             }
-            $diagnostics?->record(0, '', '');
+            $diagnostics?->recordFrom($this->sourceName($connection), 'Artwork request failed');
         }
 
         return null;
@@ -484,11 +484,9 @@ final class TitleArtworkResolver
     private function collectErrors(Connection $connection, ?ArtworkFetchDiagnostics $attempt, ?ArtworkFetchDiagnostics $diagnostics): void
     {
         foreach (array_unique($attempt->errors ?? []) as $error) {
-            $message = $this->sourceName($connection) . ': ' . $error;
-            $this->logger->log($diagnostics?->quiet === true ? LogLevel::Debug : LogLevel::Warning, $message, LogCategory::forClass(self::class));
-            if ($diagnostics !== null) {
-                $diagnostics->errors[] = $message;
-            }
+            $source = $this->sourceName($connection);
+            $this->logger->log($diagnostics?->quiet === true ? LogLevel::Debug : LogLevel::Warning, $source . ': ' . $error, LogCategory::forClass(self::class));
+            $diagnostics?->recordFrom($source, $error);
         }
     }
 

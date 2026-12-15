@@ -9,6 +9,7 @@ use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
 use App\Core\Models\LogLevel;
 use App\ImageCache\ArtworkCacheStore;
+use App\ImageCache\ArtworkFetchDiagnostics;
 use App\Library\Artwork\CachedTitleArtwork;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Results\ProcessOutcome;
@@ -213,8 +214,35 @@ final class AlbumFolderCoverReadTest extends ArtworkTest
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
 
         self::assertStringContainsString('The folder of 01 - One.flac did not answer, so the album cover was not read', (string) $outcome->report?->toLogLine());
+        self::assertStringNotContainsString('a source', (string) $outcome->report?->toLogLine(), 'The folder\'s own line already says what was not read.');
         self::assertSame([], $this->ffmpegRuns);
         self::assertSame([], glob($this->title . '/cover.*'));
+    }
+
+    /**
+     * The reason a cover was not read is the one that is true: a music file that is gone was not
+     * found, which says nothing about whether its folder answered, and a picture over the size limit
+     * is too large, which says nothing against the music file.
+     */
+    public function testTheReasonACoverWasNotReadIsTheTrueOne(): void
+    {
+        $path = $this->seedAlbumFile(2, '01 - One.flac', 1);
+        $this->ffmpegOutputTooLarge = true;
+        $diagnostics = new ArtworkFetchDiagnostics();
+        self::assertNull($this->resolver->resolveFromFolder(1, $diagnostics));
+        self::assertSame(['The cover embedded in 01 - One.flac was not read, because it is larger than 32 MB'], $diagnostics->unreadable);
+        self::assertSame([], $diagnostics->errors);
+        self::assertSame([], $this->logger->messagesAt(LogLevel::Warning));
+
+        // A run ended for its size says nothing against ffmpeg, so the next cover is read.
+        $this->ffmpegOutputTooLarge = false;
+        $this->embeddedCover = (string) base64_decode(self::PNG);
+        self::assertNotNull($this->resolver->resolveFromFolder(1));
+
+        unlink($path);
+        $diagnostics = new ArtworkFetchDiagnostics();
+        self::assertNull($this->resolver->resolveFromFolder(1, $diagnostics));
+        self::assertSame(['01 - One.flac was not found, so the album cover was not read'], $diagnostics->errors);
     }
 
     /** An album with a cover.jpg in its folder, as file 1. */

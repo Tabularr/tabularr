@@ -15086,7 +15086,7 @@
                     "key": "existing_files",
                     "label": "Existing Artwork Files",
                     "type": "select",
-                    "description": "Existing artwork is kept, replaced, or replaced only when its bytes differ. A replaced image goes to the trash.",
+                    "description": "Existing artwork is kept, replaced, or replaced only when its bytes differ. A replaced image goes to the trash. An album's existing cover may be named cover or folder.",
                     "default": "skip",
                     "heading": "Source and Location",
                     "choices": [

@@ -126,7 +126,7 @@ final class ExportArtwork extends AbstractBatchProcessor implements TaskOptionSc
         ['key' => 'export_season_posters', 'type' => 'checkbox', 'label' => 'Write Season Posters', 'description' => 'Series season posters are saved inside their season folders using the Plex convention.', 'heading' => 'Artwork'],
         ['key' => 'artwork_source', 'type' => 'select', 'label' => 'Artwork Source', 'description' => 'Automatic takes each image from the first source that has it: media managers and media servers in the order of Metadata Priority on the ' . SettingsPath::Metadata->value . ' page, then metadata providers, then, for an album, the cover embedded in its music files. A named source is the only one asked, with no fallback to another.', 'heading' => 'Source and Location', 'options' => [['value' => ArtworkExportOptions::AUTOMATIC, 'label' => 'Automatic']]],
         ['key' => 'save_location', 'type' => 'select', 'label' => 'Artwork Save Location', 'description' => 'Artwork is saved in the title folder or beside each movie video file. Series and albums always use the title folder.', 'heading' => 'Source and Location', 'options' => [['value' => 'title_folder', 'label' => 'Title Folder'], ['value' => 'beside_file', 'label' => 'Beside Video File']]],
-        ['key' => 'existing_files', 'type' => 'select', 'label' => 'Existing Artwork Files', 'description' => 'Existing artwork is kept, replaced, or replaced only when its bytes differ. A replaced image goes to the trash.', 'heading' => 'Source and Location', 'options' => [['value' => 'skip', 'label' => 'Skip'], ['value' => 'replace', 'label' => 'Replace'], ['value' => 'different', 'label' => 'Replace When Different']]],
+        ['key' => 'existing_files', 'type' => 'select', 'label' => 'Existing Artwork Files', 'description' => 'Existing artwork is kept, replaced, or replaced only when its bytes differ. A replaced image goes to the trash. An album\'s existing cover may be named cover or folder.', 'heading' => 'Source and Location', 'options' => [['value' => 'skip', 'label' => 'Skip'], ['value' => 'replace', 'label' => 'Replace'], ['value' => 'different', 'label' => 'Replace When Different']]],
         ['key' => 'poster_name', 'type' => 'text', 'label' => 'Poster Filename', 'description' => 'The poster uses this base name without an extension.', 'heading' => 'File Names', 'folded' => true],
         ['key' => 'album_cover_name', 'type' => 'text', 'label' => 'Album Cover Filename', 'description' => 'The album cover uses this base name without an extension.', 'heading' => 'File Names', 'folded' => true],
         ['key' => 'fanart_name', 'type' => 'text', 'label' => 'Background Filename', 'description' => 'The background uses this base name without an extension.', 'heading' => 'File Names', 'folded' => true],
@@ -251,7 +251,7 @@ final class ExportArtwork extends AbstractBatchProcessor implements TaskOptionSc
             return ItemResult::skipped(TaskSkip::of(self::NOT_IN_TITLE));
         }
         $summary = match (true) {
-            $result->failed => 'Could not export all artwork',
+            $result->failed => 'Could not write all the artwork',
             $result->written !== [] => 'Saved ' . CountFormatter::withNoun(count($result->written), 'artwork image', 'artwork images'),
             $result->wouldWrite => 'Would save artwork images',
             default => 'No artwork files changed',

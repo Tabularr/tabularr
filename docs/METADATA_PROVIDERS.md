@@ -2643,7 +2643,8 @@ a title's name and its poster come from the same provider where both answer.
 - Write Artwork Files asks the providers itself, after every media manager and media server, in
   the order the pages use, and fetches each image at its original size. With Automatic it takes a
   title's poster, background, and banner, and a season's poster, from the first source that has
-  it. When a media manager or media server does not answer, no provider and no album folder is
+  it. Each connection that failed has a line of its own in the result, under its name. When a media
+  manager or media server does not answer, no provider and no album folder is
   asked in its place, because a lower source's image written into the folder would stay there as
   the title's own. A provider whose match of the title is a search match is never asked, as
   [No file is written from a search match](#no-file-is-written-from-a-search-match) says. Its
@@ -2654,7 +2655,10 @@ a title's name and its poster come from the same provider where both answer.
   page gives the address with `source=folder`. The cover is an image named `cover` or `folder`, a
   JPEG or a PNG, in the album folder itself, and otherwise the cover embedded in the album's first
   music file, by path, whose MediaInfo records one. `ArtworkSourceRepository::folderCoversOf()`
-  finds it in the library's rows, so a page opens no folder and no file. The artwork route reads it
+  finds it in the library's rows, so a page opens no folder and no file. `TitleArtworkUrls` asks it
+  only for the albums that can show one, through `TitleArtworkFactsReader::withFolderCovers()`: an
+  album no media manager or media server may hold a poster for, and one whose miss of every source
+  the cache records. So a page of albums Lidarr holds looks up none. The artwork route reads it
   once, the image file as it is and an embedded cover through ffmpeg, which copies the picture out
   without converting it, and keeps it under `folder_` in the artwork cache, named by the file and its
   edge hash, size, and modified time, so a changed cover is read again. Every question about the file
@@ -2667,10 +2671,16 @@ a title's name and its poster come from the same provider where both answer.
   process for an hour, because the command runner warns about every start that fails. A movie and a series never
   read their folder's images, and nothing is written into the album folder. Write Artwork Files
   writes an album's embedded cover as its cover file, but never copies a cover image the folder
-  already holds.
+  already holds. Every `cover` or `folder` image in the folder counts as the album's existing cover
+  there, whatever name the task writes, so Skip writes none beside it and Replace moves it to the
+  trash, and the album keeps one cover. An embedded cover that could not be read is named in the
+  result with its file, through `ArtworkFetchDiagnostics::$unreadable`, which is no error, so the
+  cache keeps its miss as long as any other.
 - The library band's shelf and backdrop take a title whose only artwork is a provider's. The
   statistics keep the titles, and the band asks `TitleArtworkUrls` for their images when it shows
-  them, keeping for the backdrop the titles that have a wide image.
+  them, keeping for the backdrop the titles that have a wide image. Where none of them has one, as
+  in a music library whose albums have only covers, the backdrop takes a title of the shelf: one
+  with a wide image, or else one with a cover or a poster, drawn blurred.
 
 A title no other source credits takes the provider's credits. The request asks for them only for
 such a title, so a title Plex covers costs no byte more. A media server connection that is off credits
