@@ -149,7 +149,24 @@ final class EpisodeTitleAgreementTest extends TestCase
             'a group with a dash'      => ['Yu-Gi-Oh! Duel Monsters (2000) - S01E01 - 001 - [SDTV][x265] - The Heart of the Cards -F-R.mkv', 'The Heart of the Cards'],
             'a group of two words'     => ['Castle (2009) - S01E02 - [WEBDL-1080p][EAC3 5.1][x265] - Nanny McDead -cYpHer HONE.mkv', 'Nanny McDead'],
             'a dash with spaces stays' => ['Star Trek - S01E01 - [HDTV-720p] - Star Trek - The Cage.mkv', 'Star Trek - The Cage'],
+            // Tabularr writes a part's ending after Sonarr's name, release group and all, so the group comes off before it.
+            'a part ending after a group' => ['666 Park Avenue (2012) - S01E06 - [CMv1][WEBDL-1080p][AC3 5.1][x265] - Diabolic -ECI - part2.mkv', 'Diabolic - part2'],
+            'a part of a title stays'  => ['666 Park Avenue (2012) - S01E13 - [WEBDL-1080p][x265] - Lazarus Part 1 -ECI.mkv', 'Lazarus Part 1'],
         ];
+    }
+
+    /**
+     * Each part of an episode kept as parts in Reorder Files is named as Sonarr names the episode with
+     * the part's ending after it, so neither counts as named for another episode, while a part named
+     * for another episode still does.
+     */
+    public function testAPartNamedAfterSonarrsNameIsNamedForItsEpisode(): void
+    {
+        $part = static fn(int $index, string $title): string => '666 Park Avenue (2012) - S01E06 - [CMv1][WEBDL-1080p][AC3 5.1][x265] - ' . $title . ' -ECI - part' . $index . '.mkv';
+
+        self::assertFalse(\App\MetadataProvider\EpisodeMap\FileNamedOtherwise::namesOther($part(1, 'Diabolic'), ['Diabolic']));
+        self::assertFalse(\App\MetadataProvider\EpisodeMap\FileNamedOtherwise::namesOther($part(2, 'Diabolic'), ['Diabolic']));
+        self::assertTrue(\App\MetadataProvider\EpisodeMap\FileNamedOtherwise::namesOther($part(2, 'Downward Spiral'), ['Diabolic']));
     }
 
     /**

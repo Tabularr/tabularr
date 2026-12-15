@@ -334,6 +334,12 @@ final class ReorderFilesTest extends TestCase
         self::assertFalse($opened->changedSince([]), 'a dialog that sent nothing is drawn as it is');
     }
 
+    /** The tile of a part shows the episode title its file name gives in bold, without the release group or the part ending. */
+    public function testThePartsTitleIsBoldWithoutItsEnding(): void
+    {
+        self::assertSame(['Show - S01E06 - [WEBDL-1080p] - ', 'Diabolic', ' -ECI - part2.mkv'], ReorderFilesDialog::nameParts('Show - S01E06 - [WEBDL-1080p] - Diabolic -ECI - part2.mkv'));
+    }
+
     /** An episode title that ends in a mark of its own takes no second one, in the question or on the tiles. */
     public function testATitleThatEndsInAMarkTakesNoSecondOne(): void
     {

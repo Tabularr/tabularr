@@ -6,6 +6,7 @@ namespace App\Web\Presenters;
 
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\SentenceEnd;
+use App\Library\Scanner\MediaPartParser;
 use App\MetadataProvider\EpisodeMap\EpisodeMatchRun;
 use App\MetadataProvider\EpisodeMap\EpisodeTitleAgreement;
 use App\MetadataProvider\EpisodeMap\FileNamedOtherwise;
@@ -262,6 +263,11 @@ final readonly class ReorderFilesDialog
     {
         $title = EpisodeMatchRun::titleText($fileName);
         $at = $title === '' ? false : strrpos($fileName, $title);
+        // A part's title is read with its part ending after the release group, as "Diabolic - part2" of "Diabolic -ECI - part2", so the title alone is bold.
+        if ($at === false && MediaPartParser::partEnding($title) !== '') {
+            $title = rtrim(substr($title, 0, strlen($title) - strlen(MediaPartParser::partEnding($title))));
+            $at = $title === '' ? false : strrpos($fileName, $title);
+        }
 
         return $at === false ? [$fileName, '', ''] : [substr($fileName, 0, $at), $title, substr($fileName, $at + strlen($title))];
     }
