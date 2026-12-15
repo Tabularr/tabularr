@@ -33,12 +33,6 @@ covers:
   - src/Web/Presenters/ReviewMatchesQuery.php
   - src/Web/Presenters/ReviewMatchRow.php
   - src/Web/Presenters/ReviewMatchDetails.php
-  - src/Web/Presenters/MovedTitleRow.php
-  - src/Web/Services/MovedTitleReview.php
-  - src/Library/Identity/MediaTitleMovePairs.php
-  - src/Library/Identity/MovedTitleFold.php
-  - src/Tasks/System/KeepAsOneTitleLauncher.php
-  - task:7c4ee5d0
   - web/assets/js/app/review-matches-details.js
   - web/assets/js/app/review-matches-refill.js
   - web/assets/js/app/review-matches-search.js
@@ -115,7 +109,6 @@ Each view is named by a short term for the state of what it lists, and the term 
 | Name | Meaning |
 |---|---|
 | *No Match* | Tabularr could not match the title by itself on a provider it needs. Under With Candidates its search found more than one candidate and you choose the right one, and under No Candidates its search by the folder's name found nothing. |
-| *Moved* | The title was found again at a new folder after a move. |
 | *Missing* | The provider the name ends with has no match for the title yet, whatever the reason. |
 | *Matched* | The provider the name ends with has a match for the title. |
 | *Set by You* | You confirmed the title's match, or marked it as not on a provider. |
@@ -158,7 +151,6 @@ Each view is named by a short term for the state of what it lists, and the term 
 | View | Lists |
 |---|---|
 | *Title: No Match* | The titles Tabularr could not match by itself on a provider they need, described [below](#titles-with-no-match) |
-| *Title: Moved* | Titles found again at a new folder after a move that copied them, described [below](#titles-found-at-a-new-folder) |
 | *Title: Missing* with a provider's name, such as *Title: Missing TMDB* | Every movie and series that provider has no match for, whatever the reason, and every match you confirmed whose record the provider no longer has |
 | *Title: Matched* with a provider's name, such as *Title: Matched TMDB* | Every movie and series that provider has a match for, described [below](#titles-a-provider-has-matched) |
 | *Title: Hidden*, the link at the end of the list | The titles you hid, on every provider, each with why it still has no match, and under *Files* the files you hid on *Media Server Matching*, each with *Unhide*. Its count holds both, and it opens on *Files* when you hid files and no titles. Its page has the heading *Hidden* and no *Suggested* box, and the list under it is headed *Hidden Titles* or *Hidden Files* with its own count |
@@ -209,7 +201,7 @@ A title leaves the page by itself once Sonarr, Radarr, a media server, or its fo
 
 *Hide*, and *Unhide* on *Hidden*, update the page you are on in place, so the rows after the one that left move up, the page stays scrolled where it was, and the view's count and the pages follow. Every other title keeps its open *Details*, and an *Episode Matching* card stays open on its order. The focus moves to the same button of the next row, or of the row before when no row follows, so you can hide one row after another from the keyboard. When the row was the only one on the last page, the page before it opens. *Hide* on a card under *Media Server: No Match* does the same.
 
-Each title's box opens with a bar across its top, which says *Needs a match* for a title you haven't decided on yet, with a person with a check mark for a title with candidates on *Title: No Match*, or what the title holds, such as *Matched* with a check, so you can see where one title's possible matches end and the next title begins as you scroll. Then come the title's own poster, its folder, and the provider it is waiting on. On a *Missing* or *Hidden* view, a mark above its name says why it has no match, and a line under it separates the title from its candidates. Under its name is what its files tell Tabularr: runtime, audio languages, and, for a series, seasons and episodes. Then come the IDs it already has, each after its site's name, which links to the title's page on that site. Pointing at an ID shows a button after it that copies the ID alone. An ID that its own site, TMDB or TVDB, answered it no longer holds is marked *No longer exists*, and pointing at the mark says that the site deleted the record or merged it into the record of another title. Then come the other names its sources give it, which are shown in quotation marks when there are several or when one holds a comma, so a name such as “Crouching Tiger, Hidden Dragon” reads as one name. Its candidates follow under *Possible Matches*. A candidate shows:
+Each title's box opens with a bar across its top, which says *Needs a match* for a title you haven't decided on yet, with a person with a check mark for a title with candidates on *Title: No Match*, or what the title holds, such as *Matched* with a check, so you can see where one title's possible matches end and the next title begins as you scroll. Then come the title's own poster, its folder, and the provider it is waiting on. On a *Missing* or *Hidden* view, a mark above its name says why it has no match, and a line under it separates the title from its candidates. Under its name is what its files tell Tabularr: runtime, audio languages, and, for a series, seasons and episodes. When Sonarr, Radarr, or Lidarr holds the title, that app's name follows with its colored dot, and choosing it opens the title there in a new tab. It stands before the IDs, so it is in the same place on every title, however many IDs a title has. Then come the IDs it already has, each after its site's name, which links to the title's page on that site. Pointing at an ID shows a button after it that copies the ID alone. An ID that its own site, TMDB or TVDB, answered it no longer holds is marked *No longer exists*, and pointing at the mark says that the site deleted the record or merged it into the record of another title. Then come the other names its sources give it, which are shown in quotation marks when there are several or when one holds a comma, so a name such as “Crouching Tiger, Hidden Dragon” reads as one name. Its candidates follow under *Possible Matches*. A candidate shows:
 
 - its poster
 - its name and year, followed by the button *Edit on* the provider
@@ -265,7 +257,7 @@ While a view lists TVDB's candidates, a line under the view's description says "
 | *Mark as Not on* the provider, such as Mark as Not on TMDB | Records that the provider doesn't have the title, after you confirm it. Its fields and credits from every connection of that provider are cleared, and it isn't searched or fetched again until its folder name changes or you choose *Clear Decision*, even when Sonarr, Radarr, or an NFO file gives it that provider's ID. The ID Sonarr or Radarr holds still shows at the top of the media panel, labeled as theirs, such as “Sonarr's TMDB” |
 | *Hide* | Moves the title to *Hidden*. *Unhide* there brings it back |
 
-A right click on a title's heading opens its buttons in a menu at the mouse, such as *Details*, *Mark as Not on* the provider, and *Hide*, and on *Title: Moved* and the views of *Episode Matching* and *Media Server Matching* the buttons of those rows. The menu ends with *Copy Folder Path*, which copies the title's folder, and both folders of a moved title, one a line, as the server spells them. The menu offers no *Copy Full Path*, because every path this page lists is a folder, so it would copy the same text. When *Client Path Translation* names client mounts, *Copy Folder Path* follows again under a heading that names your computer, and copies the folders as your computer reaches them. The Menu key or Shift+F10 on a button of the row opens the menu under the row, the arrow keys move through it, and Escape closes it and returns to the button. A right click on a link, a field, or text you selected, or with Shift held, opens the browser's own menu.
+A right click on a title's heading opens its buttons in a menu at the mouse, such as *Details*, *Mark as Not on* the provider, and *Hide*, and on the views of *Episode Matching* and *Media Server Matching* the buttons of those rows. The menu ends with *Copy Folder Path*, which copies the title's folder as the server spells it. The menu offers no *Copy Full Path*, because every path this page lists is a folder, so it would copy the same text. When *Client Path Translation* names client mounts, *Copy Folder Path* follows again under a heading that names your computer, and copies the folders as your computer reaches them. The Menu key or Shift+F10 on a button of the row opens the menu under the row, the arrow keys move through it, and Escape closes it and returns to the button. A right click on a link, a field, or text you selected, or with Shift held, opens the browser's own menu.
 
 Just under the *Search Match* field, *Try searching for:* lists each other name Tabularr has for the title, such as the names Sonarr or Radarr gives it in other languages, with space between them and a faint background under the pointer. Choosing a name fills the field with it and searches at once.
 
@@ -295,32 +287,7 @@ Nothing in a *Matched* view waits for you, so its count in the *Matches* list is
 
 ## Titles found at a new folder
 
-A move between two drives copies every file to the new folder and then deletes the old one. Sonarr and Radarr move a show or film this way when its new root folder is on another drive. A scan that runs while the copy is under way finds both folders full, so it adds a second title for the new folder. Once the old files are gone, the first title has none of its files left, only your tags and its Sonarr or Radarr details, and the second title has the files.
-
-<!-- fold What is a root folder? -->
-A root folder is the top folder Sonarr or Radarr keeps your shows or films in, such as `/media/TV`. Changing a show's root folder in Sonarr moves its folder there. When both folders are on one drive the move is a rename and takes a moment. When they are on different drives, the files are copied and then deleted, which can take minutes for a large show.
-<!-- /fold -->
-
-*Title: Moved* lists such a pair once:
-
-- none of the first title's files are left
-- the last of them went missing or moved, rather than being deleted by you
-- the second title has the same folder name and the same TVDB, TMDB, or MusicBrainz ID
-
-It lists the same pair when you removed the first title's library or library path and a later scan found its folder at another place, so a library you removed and added again at a new folder keeps its tags by *Keep as One Title*. A title that was already in another library before you removed the first one is a second copy, and isn't listed, unless every file of the first title was found at that title's folder while the first title's own folder showed nothing. Then you moved the files and added the new folder before you removed the old one, so the pair is listed once you remove the old library or library path. It also lists a folder you renamed yourself: a scan that finds every file of a title moved to one new folder lists the pair whatever the two names are, when the new folder holds only those files and no ID that differs. A show renamed as it moved isn't listed when Sonarr or Radarr lists it at the new folder, because Tabularr moves it by itself. Each pair shows:
-
-- the first title's poster and name
-- its old folder
-- the folder that has the files now
-- how many files each title has
-- the first title's tags and apps
-
-| Action | Does |
-|---|---|
-| *Keep as One Title* | Moves the first title to the new folder with its tags, matches, and file history. Each file in the new folder joins the first title's episode, track, or film, so its history runs from the old file to the new one. The first title also takes over from the second the tags you added by hand, the app tags you hid, the rule tags you removed from it by hand, so they stay off, its kept folder name, and its metadata provider choices. The second title is removed, and {task:df67aee3} reads the folder again in the background. It runs as {task:7c4ee5d0}, which waits for any scan that is running |
-| *Keep Both* | Keeps both titles as they are and stops listing the pair |
-
-Nothing changes until you choose. A pair leaves the list by itself if a file of the first title comes back. When a scan is running, *Keep as One Title* says which scan it is waiting for, and the pair stays listed until the task has run.
+A show or film whose folder moved is not a matching question, so no view of this page lists it. A move between two drives copies every file to the new folder and then deletes the old one, and a scan that runs during the copy adds a second title for the new folder. Once the old files are gone, the scan merges the first title into the second by itself, with your tags, choices, and file history, and the title's [Title History](../tasks/title-history.md#merges-and-split-apart) shows the merge with a *Split Apart* button in case it was wrong.
 
 ## How a title gets matched by name
 

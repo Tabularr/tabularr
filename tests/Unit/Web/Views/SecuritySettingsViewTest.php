@@ -262,6 +262,22 @@ final class SecuritySettingsViewTest extends TestCase
         self::assertTrue($hidden(NetworkAccess::LocalOnly, AuthMethod::None));
     }
 
+    /**
+     * The note under Network Access gives devices outside the network as the reason Anywhere
+     * asks once, not this page, because the desktop window always reaches Tabularr over plain
+     * HTTP on this computer, where that is safe.
+     */
+    public function testThePlainHttpNoteNamesDevicesOutsideTheNetwork(): void
+    {
+        $note = $this->element($this->xpath($this->render(['plainHttpPage' => true])), '//*[@id="security-plain-http-note"]');
+        $text = preg_replace('/\s+/', ' ', $note->textContent);
+
+        self::assertSame(
+            'Saving Anywhere asks you to confirm once, because Tabularr answers over plain HTTP, and a password typed on a device outside your network would travel unencrypted.',
+            $text,
+        );
+    }
+
     /** A runtime that gives every visitor one address is named, and the page says so whatever is set. */
     public function testTheRelayedVisitorsCalloutShowsOnlyWhereVisitorsShareAnAddress(): void
     {

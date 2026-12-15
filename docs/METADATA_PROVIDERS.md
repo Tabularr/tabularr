@@ -530,10 +530,10 @@ need, whose switch parts the titles a search found more than one candidate for, 
 (`group=candidates`, attempts in review), from those it found nothing for, No Candidates
 (`group=none`, attempts not found). The view counts both halves, and opens on the half that holds
 a title, With Candidates first. The top bar links to it while titles wait, and Settings → Metadata and the
-Match block link to it always. Its Title: Moved view lists the pairs of titles a copy then a
-delete left, which the top bar counts too, and MEDIA_IDENTITY.md
-[A title copied then deleted is offered as a pair](MEDIA_IDENTITY.md#a-title-copied-then-deleted-is-offered-as-a-pair)
-describes them. A title waits on a usable connection that holds no fetched row
+Match block link to it always. A title whose folder moved is not a matching question, so no view
+lists it: a scan merges it by itself, as MEDIA_IDENTITY.md
+[A title whose folder moved merges by itself](MEDIA_IDENTITY.md#a-title-whose-folder-moved-merges-by-itself)
+says. A title waits on a usable connection that holds no fetched row
 for it, so a connection turned off leaves the count, and a title an earlier search still
 anchors stays matched. Title: No Match and the top bar count ask only about the providers
 `RequiredProviders` names for the title's kind, from `metadata.required_movie_providers` and
@@ -833,15 +833,22 @@ The merge stores what it chooses in `media_titles` and `media_title_details`, so
 connection is on changes nothing in the Media Table until the title is merged again.
 `ConnectionRepository::syncFromConfig()` therefore names every connection that a save took into use
 or out of it, by turning it on or off, deleting it, or bringing it back, to the
-`ConnectionUseChange` port, and `ConnectionUseOwedMerges` owes a plain merge of every title
-that a metadata provider, a media manager, or a media server among them holds a row of, through a
-title, a season, or an episode, in the same transaction as the save. The merge asks no source
-anything, because it reads the rows that are already stored. Every save that can turn a connection
+`ConnectionUseChange` port, and `ConnectionUseOwedMerges` records each of them in
+`connection_owed_title_merges`, in the same transaction as the save. The record names the
+connection alone, because reading every title a media server holds took over 4 seconds on a large
+library, too long for the save to wait. `MediaTitleOwedMergeRepository::oweRecordedConnections()`,
+which every repayment of owed merges and every scan calls first, then owes a plain merge of every
+title that a metadata provider, a media manager, or a media server among them holds a row of,
+through a title, a season, or an episode, in short writes outside the save. The merge asks no
+source anything, because it reads the rows that are already stored. Every save that can turn a connection
 on or off, on the Connections page, in Setup, from an imported settings file, or from a restored
 backup, closes through `ConnectionServingSave::afterSave()`, which `ConnectionFirstFill` implements,
-and a restore that brings no settings calls `mergeTitlesWaiting()` alone. Both start Rebuild Title
-Metadata with its option `owed_only` when a title waits, so the run merges only the titles that wait
-and nothing else, once. Runtime step 73 owes the same merge once for every title that a provider
+and a restore that brings no settings calls `queueConnectionUseRuns()` alone. Both start Rebuild Title
+Metadata with its option `owed_only` when a title or a recorded connection waits, so the run merges
+only the titles that wait and nothing else, once, and `ConnectionUseOwedDuty` starts that run when
+a record outlives a run that stopped. They queue Rebuild File Added Dates first, for the files of a
+media server so changed, which [DATABASE.md](DATABASE.md) describes under
+`V330FileAddedDatesFromServersInUse`. Runtime step 73 owes the same merge once for every title that a provider
 connection which is off or deleted already held when it ran, and runtime step 75 does the same for
 the media managers and the media servers.
 
@@ -1763,8 +1770,7 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   [Stored groups](#stored-groups) says. The counts of Title Matching, which the overview and the top bar read,
   are stored by `ProviderMatchReview::titleFigures()` once for every worker in `SharedCounts`, which
   FILTERS.md describes, until a table they read changes, keyed by the settings and the connections
-  they follow. The count of Title: Moved beside them is stored the same way, and reads the
-  stored `open` state of each pair through an index, which the scan and each decision keep current.
+  they follow.
 - The row read is the one the map reads, of the lowest connection that is on and holds episodes of the
   series, as [Which connection's row counts](#which-connections-row-counts) says.
 - The side by side list reads an order's places and the map. Any file can be given any episode of the
@@ -1957,6 +1963,8 @@ decides what each file is called and changes nothing, and the task renames in it
 | A series is renamed whole or not at all, unless it is renamed in part | Two numberings in one series show two episodes for one number |
 | In part, a file left in place keeps every other from its number, until none changes | Two files of one number play as two versions of one episode |
 | Files that hold the same episodes today may share a number | They are versions of one episode |
+| Files a person chose for one episode in Reorder Files share its number as its parts, named ` - part1` and ` - part2`, the later parts from the first part's new name with its part ending, and every other pair of one number stops the series | Plex stacks names that differ only by the part index, and a pair nobody chose may be two versions or a wrong match |
+| A run Join into One File asked for queues Join Video Parts on part 1 of each group once it named the group as parts, through `JoinAfterRename` | The queue keeps apart only tasks on one path, and the rename holds the series' folder while the join holds one file in it, so a join queued beside the rename would start at once and find no parts |
 | A file of several episodes is renamed where they follow each other in the order | A name can say `E15-E16` and nothing else |
 | A special the order does not hold keeps its name and stops nothing | An order's specials are seldom complete |
 | An absolute order is season 1 | A media server plays it so |

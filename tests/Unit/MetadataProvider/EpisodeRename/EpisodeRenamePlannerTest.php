@@ -265,10 +265,104 @@ final class EpisodeRenamePlannerTest extends EpisodeRenameDatabaseTest
         self::assertSame(['S02E01' => 'Show - S01E13.mkv'], $this->renames($this->plan()));
     }
 
-    /** @param list<string>|null $run */
-    private function plan(bool $seasonFolders = true, bool $inPart = false, ?array $run = null): SeriesRenamePlan
+    public function testTwoFilesAPersonChoseForOneEpisodeAreNamedAsItsPartsFromTheFirst(): void
     {
-        $planned = $this->planner()->plan(1, 'series', $seasonFolders, $inPart, $run);
+        $this->episode('Season 01/Show - S01E03 - Pilot.mkv', 1, [3], ['a']);
+        $this->episode('Season 01/Show - S01E05 - Pilot Continued.avi', 1, [5], ['a']);
+        $this->order = [[1, 3, 'a']];
+
+        $plan = $this->plan(parts: [[$this->fileId('Show - S01E03 - Pilot.mkv'), $this->fileId('Show - S01E05 - Pilot Continued.avi')]]);
+
+        self::assertNull($plan->stop);
+        self::assertSame([
+            'S01E03' => 'Season 01/Show - S01E03 - Pilot - part1.mkv',
+            'S01E05' => 'Season 01/Show - S01E03 - Pilot - part2.avi',
+        ], $this->renames($plan), 'part 1 already has the number and still takes its ending, and part 2 is named from part 1 with its own extension');
+        self::assertSame([1, 2], array_map(static fn(string $path): int => $plan->file($path)->part ?? 0, $plan->moves));
+    }
+
+    public function testTwoFilesOfOneNumberNobodyChoseAsPartsStillStopTheSeries(): void
+    {
+        $this->episode('Season 01/Show - S01E03 - Pilot.mkv', 1, [3], ['a']);
+        $this->episode('Season 01/Show - S01E05 - Pilot Continued.mkv', 1, [5], ['a']);
+        $this->episode('Season 01/Show - S01E06 - Other.mkv', 1, [6], ['b']);
+        $this->order = [[1, 3, 'a'], [1, 4, 'b']];
+
+        self::assertSame(EpisodeRenameState::Conflict, $this->plan()->stop?->state);
+
+        $this->exec('DELETE FROM media_files WHERE filename LIKE \'%E03%\'');
+        $other = $this->plan(parts: [[$this->fileId('Show - S01E05 - Pilot Continued.mkv'), $this->fileId('Show - S01E06 - Other.mkv')]]);
+        self::assertSame([
+            'S01E05' => 'Season 01/Show - S01E03 - Pilot Continued.mkv',
+            'S01E06' => 'Season 01/Show - S01E04 - Other.mkv',
+        ], $this->renames($other), 'a group the order places on two episodes is no group of parts');
+    }
+
+    public function testAChosenFirstPartKeepsItsPartEndingAndTheSecondIsNamedFromIt(): void
+    {
+        $this->episode('Season 02/Show - S02E01 - Pilot pt1.mkv', 2, [1], ['a']);
+        $this->episode('Season 02/Show - S02E02 - Something.mkv', 2, [2], ['a']);
+        $this->order = [[1, 7, 'a']];
+
+        $plan = $this->plan(parts: [[$this->fileId('Show - S02E01 - Pilot pt1.mkv'), $this->fileId('Show - S02E02 - Something.mkv')]]);
+
+        self::assertSame([
+            'S02E01' => 'Season 01/Show - S01E07 - Pilot pt1.mkv',
+            'S02E02' => 'Season 01/Show - S01E07 - Pilot pt2.mkv',
+        ], $this->renames($plan), 'part 2 is named from part 1 with its ending, and both move to part 1\'s season folder, so Plex stacks them');
+    }
+
+    public function testAPartEndingAFileHasIsKeptThroughARenumber(): void
+    {
+        $this->episode('Season 01/Show - S01E01 - Pilot - part1.mkv', 1, [1], ['a']);
+        $this->episode('Season 01/Show - S01E02 - Second pt2.mkv', 1, [2], ['b']);
+        $this->order = [[1, 4, 'a'], [1, 5, 'b']];
+
+        self::assertSame([
+            'S01E01' => 'Season 01/Show - S01E04 - Pilot - part1.mkv',
+            'S01E02' => 'Season 01/Show - S01E05 - Second pt2.mkv',
+        ], $this->renames($this->plan()));
+    }
+
+    public function testPartsSwapAndRotateWithOtherFilesWithoutTakingANameStillHeld(): void
+    {
+        // E01 and E02 swap, E03 and E04 rotate onto E03 as its parts, and E05 takes E04's number.
+        $this->episode('Season 01/Show - S01E01 - One.mkv', 1, [1], ['b']);
+        $this->episode('Season 01/Show - S01E02 - Two.mkv', 1, [2], ['a']);
+        $this->episode('Season 01/Show - S01E03 - Three.mkv', 1, [3], ['d']);
+        $this->episode('Season 01/Show - S01E04 - Four.mkv', 1, [4], ['c']);
+        $this->episode('Season 01/Show - S01E05 - Five.mkv', 1, [5], ['c']);
+        $this->order = [[1, 1, 'a'], [1, 2, 'b'], [1, 3, 'c'], [1, 4, 'd']];
+
+        $plan = $this->plan(parts: [[$this->fileId('Show - S01E04 - Four.mkv'), $this->fileId('Show - S01E05 - Five.mkv')]]);
+
+        self::assertNull($plan->stop);
+        self::assertSame([
+            'S01E01' => 'Season 01/Show - S01E02 - One.mkv',
+            'S01E02' => 'Season 01/Show - S01E01 - Two.mkv',
+            'S01E03' => 'Season 01/Show - S01E04 - Three.mkv',
+            'S01E04' => 'Season 01/Show - S01E03 - Four - part1.mkv',
+            'S01E05' => 'Season 01/Show - S01E03 - Four - part2.mkv',
+        ], $this->renames($plan));
+        // Each file waits for every file whose number it takes, so no two files are on one number midway.
+        $turns = array_flip(array_map(basename(...), $plan->moves));
+        self::assertLessThan($turns['Show - S01E04 - Four.mkv'], $turns['Show - S01E03 - Three.mkv'] ?? PHP_INT_MAX, 'E03 leaves its number before part 1 takes it');
+    }
+
+    private function fileId(string $name): int
+    {
+        $row = $this->rows("SELECT id FROM media_files WHERE filename = '" . str_replace("'", "''", $name) . "'")[0] ?? [];
+
+        return \App\Core\Utils\Cast::toInt($row['id'] ?? 0);
+    }
+
+    /**
+     * @param list<string>|null $run
+     * @param list<list<int>> $parts
+     */
+    private function plan(bool $seasonFolders = true, bool $inPart = false, ?array $run = null, array $parts = []): SeriesRenamePlan
+    {
+        $planned = $this->planner()->plan(1, 'series', $seasonFolders, $inPart, $run, parts: $parts);
         self::assertTrue($planned->isSuccess(), $planned->getMessage());
 
         return $planned->getValue();

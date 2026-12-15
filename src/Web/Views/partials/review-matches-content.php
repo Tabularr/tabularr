@@ -28,7 +28,6 @@ use App\Web\Presenters\MatchesArea;
 use App\Web\Presenters\MatchesMenu;
 use App\Web\Presenters\MatchesNote;
 use App\Web\Presenters\MatchesViewName;
-use App\Web\Presenters\MovedTitleRow;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Presenters\ReviewMatchRow;
@@ -50,8 +49,7 @@ use App\Web\Services\TopbarPagesNotifier;
  * a switch before the kind toggle between the titles a provider's search found more than one
  * candidate for, With Candidates, and those it found nothing for, No Candidates. Its heading counts
  * both halves, as the Matches list does, the switch counts each half, and a half that lists nothing
- * says when the other half holds titles, from `elsewhere`. Moved lists the pairs of titles a copy
- * then a delete left, each with Keep as One Title and Keep Both. A Missing view lists every title
+ * says when the other half holds titles, from `elsewhere`. A Missing view lists every title
  * one provider lacks, each with a badge saying why, and a Matched view every title one provider
  * holds, with the same candidates, Search Match, and decisions, and no Hide, because hiding is
  * about what is missing. Set by You lists each title match a person decided, with Clear Decision,
@@ -92,7 +90,7 @@ use App\Web\Services\TopbarPagesNotifier;
  * the page draws itself, so a view whose default is on never opens a moment after it shows, and
  * the script applies only a remembered choice that differs.
  *
- * @param array{rows: list<ReviewMatchRow>, pairs: list<MovedTitleRow>, orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, wrong: list<array{row: ShownEpisodeRow, link: string}>, yours?: list<\App\Web\Presenters\YourMatchRow>, seriesFiles?: array<int, int>, groups: array<string, int>, kinds?: array<string, int>, whole?: int, series: string, total: int, page: int, pages: int, label?: string, episodes?: bool, absent?: string, elsewhere?: int, error: string} $review
+ * @param array{rows: list<ReviewMatchRow>, orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, wrong: list<array{row: ShownEpisodeRow, link: string}>, yours?: list<\App\Web\Presenters\YourMatchRow>, seriesFiles?: array<int, int>, groups: array<string, int>, kinds?: array<string, int>, whole?: int, series: string, total: int, page: int, pages: int, label?: string, episodes?: bool, absent?: string, elsewhere?: int, error: string} $review
  * @param ReviewMatchesQuery $query The view, type, page and page size shown.
  *
  * While Match Titles by Name is off, `matching` is false and No Match says why it lists
@@ -109,7 +107,7 @@ use App\Web\Services\TopbarPagesNotifier;
  * Settings, as Compare Providers says what it needs.
  */
 
-/** @var array{rows: list<ReviewMatchRow>, pairs: list<MovedTitleRow>, orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, wrong: list<array{row: ShownEpisodeRow, link: string}>, yours?: list<\App\Web\Presenters\YourMatchRow>, seriesFiles?: array<int, int>, groups: array<string, int>, kinds?: array<string, int>, whole?: int, series: string, total: int, page: int, pages: int, label?: string, episodes?: bool, absent?: string, elsewhere?: int, error: string} $review */
+/** @var array{rows: list<ReviewMatchRow>, orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, wrong: list<array{row: ShownEpisodeRow, link: string}>, yours?: list<\App\Web\Presenters\YourMatchRow>, seriesFiles?: array<int, int>, groups: array<string, int>, kinds?: array<string, int>, whole?: int, series: string, total: int, page: int, pages: int, label?: string, episodes?: bool, absent?: string, elsewhere?: int, error: string} $review */
 /** @var ReviewMatchesQuery $query */
 if ($query->isCompare()) {
     // Compare Providers has a page of its own, with its side switch, tables, and season tables.
@@ -123,7 +121,6 @@ $missing = $query->missingProvider();
 $matchedView = $query->matchedProvider();
 $hidden = $query->isHidden();
 $hiddenFiles = $query->isHiddenFiles();
-$moved = $query->isMoved();
 $orders = $query->isOrders();
 $wrong = $query->isWrong();
 $notFound = $query->isNotFound();
@@ -158,7 +155,6 @@ $absent = $review['absent'] ?? '';
     $hiddenFiles => ['A file you hid stays hidden while the media server shows it wrong in the same way.', 'Each file listed here is one a media server shows as the wrong episode, or as no episode, that you hid on Media Server: No Match.'],
     $hidden => ['A title you unhide goes back to Title: No Match or its Title: Missing view.', 'Each title listed here is one you hid, with why it still has no match.'],
     $orders, $wrong => ['Each season table marks where the second order chosen above differs from the first.', 'Specials are not counted in how many episodes are at the same episode number.'],
-    $moved => ['Keep as One Title moves the title to the new folder with its tags, matches, and file history.', 'Each pair listed here is a title whose files are all gone and a title with the same folder name and ID at another folder, as a move that copies and then deletes leaves them.'],
     $matchedView !== null => ['Each title listed here has a ' . substr($viewLabel, strlen('Matched ')) . ' match.', ''],
     $notFound && $matchingOff => ['Match Titles by Name is off, so no title waits here to be matched.', ''],
     $notFound && $withCandidates => ['Each title here has more than one candidate on a provider it needs, and Tabularr could not decide between them.', ''],
@@ -166,7 +162,7 @@ $absent = $review['absent'] ?? '';
     $yoursView => ['Clear Decision gives a title back to automatic matching on its provider.', 'Each title listed here has a match you decided on one provider, a record you confirmed or that the provider does not hold the title, newest first.'],
     default => ['The mark above each title says why it has no ' . substr($viewLabel, strlen('Missing ')) . ' match.', ''],
 };
-$titlesView = !$orders && !$wrong && !$moved && !$hiddenFiles;
+$titlesView = !$orders && !$wrong && !$hiddenFiles;
 // No Match leads with the settings that choose what it lists, and the other views of Title Matching end with them.
 $toDecide = $notFound;
 // A Matched view starts with Details on, because a matched title's row has room for the comparison.
@@ -350,52 +346,10 @@ $halfTips = [];
     $yours = $review['yours'] ?? [];
     require __DIR__ . '/review-matches-yours.php';
     ?>
-<?php elseif ($searchText !== '' && $review['pairs'] === [] && $review['rows'] === []): ?>
+<?php elseif ($searchText !== '' && $review['rows'] === []): ?>
     <?= EmptyState::html('No title in this view matches “' . $searchText . '”.', $notFound && $elsewhere > 0
         ? 'Choose ' . $noMatchHalves[$otherHalf] . ' to list the ' . CountFormatter::withNoun($elsewhere, 'title there that matches it.', 'titles there that match it.')
         : 'The search looks in each series or movie title, year, folder name, and TMDB, TVDB, or IMDb ID.', icon: Icon::Search) ?>
-<?php elseif ($moved && $review['pairs'] === []): ?>
-    <?= EmptyState::html('No title is waiting at a new folder.', 'A scan lists a title here when all its files are gone and a title with the same folder name and ID holds files at another folder.', icon: Icon::ReviewMatches) ?>
-<?php elseif ($moved): ?>
-    <div class="pm-list">
-        <?php foreach ($review['pairs'] as $pairRow): ?>
-            <?php
-            $pair = $pairRow->pair;
-            $pairVals = Json::encodeValue(['from' => 'review']) ?? '{}';
-            ?>
-            <article class="card card--sm pm-row" data-match-target>
-                <p class="pm-row-bar">Found at a new folder</p>
-                <header class="pm-row-head"<?= RowMenu::row('review-title', TitleYear::name($pair->title, $pair->year)) ?><?= RowMenu::paths([['path' => $pair->titlePath, 'folder' => true], ['path' => $pair->newTitlePath, 'folder' => true]]) ?>>
-                    <span class="media-panel-poster pm-poster"<?= $pair->kind === MediaKind::Music ? ' data-album' : '' ?>>
-                        <?php if ($pairRow->poster !== ''): ?>
-                            <img src="<?= ViewEscape::escape($pairRow->poster) ?>" alt="" loading="lazy" width="60" height="90" data-action-error="detail-panel.poster-fallback">
-                        <?php else: ?>
-                            <?= Icon::ofNoPoster($pair->kind === MediaKind::Music)->html() ?>
-                        <?php endif; ?>
-                    </span>
-                    <div class="pm-row-id">
-                        <h2 class="pm-row-title"><?= ViewEscape::escape(TitleYear::name($pair->title, $pair->year)) ?></h2>
-                        <p class="pm-row-folder"><span><?= ViewEscape::escape($pairRow->kindLabel()) ?></span><span data-tooltip="The folder whose files went missing"><?= ViewEscape::shownPath($pair->titlePath) ?></span></p>
-                        <p class="pm-row-folder"><span>Now at <span data-tooltip="The folder that holds the files now"><?= ViewEscape::shownPath($pair->newTitlePath) ?></span></span></p>
-                        <p class="pm-row-facts">
-                            <?php foreach ($pairRow->facts() as $fact): ?>
-                                <span><?= ViewEscape::escape($fact) ?></span>
-                            <?php endforeach; ?>
-                        </p>
-                    </div>
-                    <div class="pm-row-actions">
-                        <button type="button" class="btn btn--sm btn--primary" data-row-action="keep-one" hx-post="/ui/moved-titles/<?= (int) $pair->pairId ?>/keep-one" hx-vals="<?= ViewEscape::escape($pairVals) ?>"
-                                hx-target="closest [data-match-target]" hx-swap="outerHTML"
-                                hx-confirm="<?= ViewEscape::escape($pairRow->keepOneConfirmation()) ?>"
-                                data-confirm-title="Keep as One Title" data-confirm-ok="Keep as One Title">Keep as One Title</button>
-                        <button type="button" class="btn btn--sm" data-row-action="keep-both" hx-post="/ui/moved-titles/<?= (int) $pair->pairId ?>/keep-both" hx-vals="<?= ViewEscape::escape($pairVals) ?>"
-                                hx-target="closest [data-match-target]" hx-swap="outerHTML"
-                                data-tooltip="Keep both titles and stop offering this pair">Keep Both</button>
-                    </div>
-                </header>
-            </article>
-        <?php endforeach; ?>
-    </div>
 <?php elseif ($review['rows'] === [] && $hidden): ?>
     <?php $filesHidden = $review['groups'][ReviewMatchesQuery::HIDDEN_FILES] ?? 0; ?>
     <?= EmptyState::html('No titles are hidden.', $filesHidden > 0
@@ -470,11 +424,17 @@ $halfTips = [];
                         <?php endif; ?>
                         <h2 class="pm-row-title"><?= ViewEscape::escape(TitleYear::name($row->title, $row->year)) ?></h2>
                         <p class="pm-row-folder"><span><?= ViewEscape::escape($row->kindLabel()) ?></span><span><?= ViewEscape::escape($row->label) ?></span><span data-tooltip="The title's folder"><?= ViewEscape::name($row->folder) ?></span></p>
-                        <?php if ($facts !== [] || $idLinks !== []): ?>
+                        <?php if ($facts !== [] || $idLinks !== [] || $row->managerLink !== null): ?>
                             <p class="pm-row-facts">
                                 <?php foreach ($facts as $fact): ?>
                                     <span><?= ViewEscape::escape($fact) ?></span>
                                 <?php endforeach; ?>
+                                <?php // The manager goes before the IDs, whose number differs from title to title, so it stands in one place on every row.?>
+                                <?php if ($row->managerLink !== null): ?>
+                                    <span><a class="pm-manager-link" href="<?= ViewEscape::escape($row->managerLink['url']) ?>" target="_blank" rel="noreferrer noopener"
+                                       style="--pm-manager: var(--<?= ViewEscape::escape($row->managerLink['type']) ?>, var(--accent))"
+                                       data-tooltip="<?= ViewEscape::escape('Open ' . TitleYear::name($row->title, $row->year) . ' in ' . $row->managerLink['label']) ?>"><?= ViewEscape::escape($row->managerLink['label']) ?></a></span>
+                                <?php endif; ?>
                                 <?php foreach ($idLinks as $link): ?>
                                     <span><?= SiteIdLink::withCopy($link['label'], $link['id'], $link['url'], $link['gone']) ?></span>
                                 <?php endforeach; ?>

@@ -1880,6 +1880,7 @@ class WebKernel
             $this->resolve($container, \App\Web\Controllers\SetupFirstScanController::class),
             $this->resolve($container, \App\Web\Controllers\SetupLibrariesController::class),
             $this->resolve($container, \App\Web\Controllers\FolderEventsController::class),
+            $this->resolve($container, \App\Web\Controllers\TitleHistoryController::class),
             $this->resolve($container, \App\Web\Controllers\OnlinePresetController::class),
             $this->resolve($container, \App\Web\Controllers\PresetBrowserController::class),
             $this->resolve($container, \App\Web\Controllers\PresetFlowController::class),

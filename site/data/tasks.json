@@ -5467,6 +5467,14 @@
                             "label": "Fit Windows Paths"
                         }
                     ]
+                },
+                {
+                    "key": "chosen_parts",
+                    "label": "Chosen Parts",
+                    "type": "text",
+                    "description": "Files a person chose for one episode are named as its parts, part1 and part2, rather than stopping the series. Reorder Files fills it in, and empty means an ordinary run.",
+                    "default": "",
+                    "in_picker": false
                 }
             ],
             "run_options": [
@@ -9262,6 +9270,56 @@
             "requires_one_of": [],
             "skips": []
         },
+        "54e25720": {
+            "label": "Compress Update Backups",
+            "description": "Each backup that Tabularr made before an update changed the database is compressed in the backup folder, unless Compress Backups is off on the Settings → Backups page. The update leaves the backup uncompressed, so Tabularr serves its pages again sooner.",
+            "notice": "",
+            "category": "system",
+            "labels": [
+                {
+                    "text": "Modifies",
+                    "tone": "neutral",
+                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                }
+            ],
+            "scope": "system",
+            "class_file": "src/Tasks/System/CompressUpdateBackupsSystemTask.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": false,
+                "mutates_files": false,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": false,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "system"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [],
+                "file_types": []
+            },
+            "options": [
+                {
+                    "key": "run_time_limit_seconds",
+                    "label": "Time Limit Per Run",
+                    "type": "number",
+                    "description": "The task stops after this long. 0 means no limit.",
+                    "default": 0,
+                    "min": 0,
+                    "unit": "seconds"
+                }
+            ],
+            "run_options": [],
+            "run_defaults": [],
+            "presets": [],
+            "requires_one_of": [],
+            "skips": []
+        },
         "55d2172f": {
             "label": "Read Audio for Subtitle Checks",
             "description": "The audio of each video a subtitle check asked for is read once, the latest ask first, and kept as a speech profile, so the check can line the subtitle up with the speech. The run pauses while a library scan runs.",
@@ -11754,60 +11812,6 @@
             "requires_one_of": [],
             "skips": []
         },
-        "7c4ee5d0": {
-            "label": "Keep as One Title",
-            "description": "A title whose files moved to another folder takes over that folder and the files of the second title found there, and the second title is removed. A Scan & Update of the folder follows.",
-            "notice": "",
-            "category": "system",
-            "labels": [],
-            "scope": "system",
-            "class_file": "src/Tasks/System/KeepAsOneTitleSystemTask.php",
-            "launch": {
-                "picker": false,
-                "requires_plan": false
-            },
-            "changes": {
-                "writes_files": false,
-                "mutates_files": false,
-                "stages_output": false,
-                "reversible": false,
-                "leaves_disc_trees_whole": false,
-                "resolves_sidecars": false,
-                "accepts_outside_library_paths": false,
-                "result_profile": "system"
-            },
-            "needs": {
-                "required_tools": [],
-                "tools_for": [],
-                "file_types": []
-            },
-            "options": [
-                {
-                    "key": "moved_title_pair_id",
-                    "label": "Title Pair to Join",
-                    "type": "number",
-                    "description": "This pair, from the Title: Moved view of Metadata Matches, becomes one title.",
-                    "default": 0,
-                    "in_picker": false,
-                    "min": 1,
-                    "filled_by_page": true
-                },
-                {
-                    "key": "run_time_limit_seconds",
-                    "label": "Time Limit Per Run",
-                    "type": "number",
-                    "description": "The task stops after this long. 0 means no limit.",
-                    "default": 300,
-                    "min": 0,
-                    "unit": "seconds"
-                }
-            ],
-            "run_options": [],
-            "run_defaults": [],
-            "presets": [],
-            "requires_one_of": [],
-            "skips": []
-        },
         "7d7227cb": {
             "label": "Find Mixed Release Groups",
             "description": "Lists seasons whose episode filenames name different release groups.",
@@ -12798,6 +12802,56 @@
                     "type": "number",
                     "description": "The task stops after this long. 0 means no limit.",
                     "default": 0,
+                    "min": 0,
+                    "unit": "seconds"
+                }
+            ],
+            "run_options": [],
+            "run_defaults": [],
+            "presets": [],
+            "requires_one_of": [],
+            "skips": []
+        },
+        "a37d48ec": {
+            "label": "Rebuild File Added Dates",
+            "description": "The files of each media server that was turned on or off, or deleted, take their File Added date again from the media servers in use. Tabularr starts it by itself after such a change, and it asks no media server anything.",
+            "notice": "",
+            "category": "system",
+            "labels": [
+                {
+                    "text": "Library data",
+                    "tone": "neutral",
+                    "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
+                }
+            ],
+            "scope": "system",
+            "class_file": "src/Tasks/System/RebuildFileAddedDatesSystemTask.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": false,
+                "mutates_files": false,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": false,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "system"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [],
+                "file_types": []
+            },
+            "options": [
+                {
+                    "key": "run_time_limit_seconds",
+                    "label": "Time Limit Per Run",
+                    "type": "number",
+                    "description": "The task stops after this long, and the next run goes on from there. 0 means no limit.",
+                    "default": 1800,
                     "min": 0,
                     "unit": "seconds"
                 }
@@ -16508,6 +16562,14 @@
                             "label": "Fit Windows Paths"
                         }
                     ]
+                },
+                {
+                    "key": "chosen_episodes",
+                    "label": "Chosen Episodes",
+                    "type": "text",
+                    "description": "Sonarr moves each file to the episode chosen for it before the files are renamed, and files chosen as the parts of one episode get part endings. Reorder Files fills it in, and empty means an ordinary run.",
+                    "default": "",
+                    "in_picker": false
                 }
             ],
             "run_options": [
@@ -16550,6 +16612,14 @@
                 "run-time-limit"
             ],
             "own_skips": [
+                {
+                    "reason": "Sonarr did not move the files to the episodes chosen for them",
+                    "when": "Reorder Files only: Sonarr did not move the files to the episodes chosen for them, so no file of the series is renamed. Its answer follows the reason."
+                },
+                {
+                    "reason": "Sonarr moved the file to the episode chosen for it and kept its name",
+                    "when": "Reorder Files only: Sonarr moved the file to the episode chosen for it and gives it no new name, because the name already is the one Sonarr gives that episode or Rename Episodes is unchecked in Sonarr's Media Management settings."
+                },
                 {
                     "reason": "Shorten Long Paths for Windows gave the file its name, which is kept",
                     "when": "The file has the shorter name *Shorten Long Paths for Windows* gave it, and *Rename Shortened Files* is off, so Sonarr or Radarr is not asked to rename it."

@@ -6,13 +6,14 @@ covers:
   - task:ea85805a
   - src/Tasks/System/RebuildTitleMetadataSystemTask.php
   - src/Web/Services/RebuildTitleMetadataTaskLauncher.php
+  - src/Tasks/System/ConnectionUseOwedDuty.php
 help:
   - task:ea85805a
 ---
 
 ## When to use it
 
-Tabularr starts it when you reorder the metadata priority list and when a library path stops reading its NFO files. When a connection is turned on or off, on {page:Settings.Connections}, in {page:Setup}, by an imported settings file, or by a restored backup, Tabularr starts it with *Merge Only Waiting Titles*, so it works out again only the titles that connection holds. A change of {setting:episode_guard.specials} on {page:Settings.Metadata} starts it the same way for each series with a special that a media server shows, so the specials are checked again. A change made while one is running queues another behind it. Run it yourself only when a title's name or year disagrees with the source you ranked first.
+Tabularr starts it when you reorder the metadata priority list and when a library path stops reading its NFO files. When a connection is turned on or off, on {page:Settings.Connections}, in {page:Setup}, by an imported settings file, or by a restored backup, Tabularr starts it with *Merge Only Waiting Titles*, so it works out again only the titles that connection holds. The *File Added* date of a media server's files is the work of {task:a37d48ec}, which the same change starts first, and this task waits until it ends. A change of {setting:episode_guard.specials} on {page:Settings.Metadata} starts it the same way for each series with a special that a media server shows, so the specials are checked again. A change made while one is running queues another behind it. Run it yourself only when a title's name or year disagrees with the source you ranked first.
 
 ## What it does
 
@@ -28,6 +29,8 @@ Each source's values are stored separately, and a title shows the value of the f
 4. It works out every title, season, and episode value again from each source's stored values.
 5. It finishes the work of any scan that crashed before working out its own titles.
 6. If anything changed, an open *Media Table* reloads its rows.
+
+It gives no file a new *File Added* date.
 
 ### Undo
 
@@ -58,6 +61,10 @@ It takes no folders, because doing only part of the library would leave titles r
 It has no schedule of its own. Each scan already does this for the titles it touched.
 
 ## Pitfalls and quirks
+
+### A stopped run goes on by itself
+
+If the run stops before it has worked out the titles of a connection you turned on or off, or an update finds a media server already off, Tabularr starts the task again by itself within a few minutes, but never in the first five minutes after it started, and it goes on from where it stopped. Turning a connection on or off yourself starts that run at once.
 
 ### A value no source holds stays blank
 

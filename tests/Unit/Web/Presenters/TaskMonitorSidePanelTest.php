@@ -84,11 +84,25 @@ final class TaskMonitorSidePanelTest extends TestCase
         $row = ['status' => 'queued', 'not_before' => '2026-10-16 22:04:00'];
         self::assertSame('Starts 2026-10-16 at 15:04', TaskMonitorSidePanel::targetDescription(self::assertSucceeded(TaskJob::fromRow($row)), $formatter));
         $row['target_summary'] = 'Jellyfin: 12 files in 1 title (Scrubs). Read 2 of 6.';
-        foreach (['queued', 'running'] as $status) {
-            $row['status'] = $status;
-            self::assertSame($row['target_summary'] . ' Starts 2026-10-16 at 15:04', TaskMonitorSidePanel::targetDescription(self::assertSucceeded(TaskJob::fromRow($row)), $formatter));
-        }
+        self::assertSame($row['target_summary'] . ' Starts 2026-10-16 at 15:04', TaskMonitorSidePanel::targetDescription(self::assertSucceeded(TaskJob::fromRow($row)), $formatter));
         self::assertSame('', TaskMonitorSidePanel::targetDescription(self::job([]), $formatter));
+    }
+
+    /**
+     * A run that waited for a later start says when it starts only while it waits. Once it runs or
+     * has ended, its Target line names the target alone, because the start is over (guest 1304,
+     * 2026-12-14, where a running Compress Update Backups still read "Starts at 8:42 PM").
+     */
+    public function testARunThatStartedNoLongerSaysWhenItStarts(): void
+    {
+        $formatter = new \App\Core\Utils\DateFormatter('iso', 'America/Los_Angeles');
+        $summary = 'Every backup made before an update that is not compressed yet.';
+        foreach (['starting', 'running', 'completed', 'completed_with_errors', 'failed', 'canceled'] as $status) {
+            $row = ['status' => $status, 'not_before' => '2026-10-16 22:04:00', 'target_summary' => $summary];
+            self::assertSame($summary, TaskMonitorSidePanel::targetDescription(self::assertSucceeded(TaskJob::fromRow($row)), $formatter), $status);
+            unset($row['target_summary']);
+            self::assertSame('', TaskMonitorSidePanel::targetDescription(self::assertSucceeded(TaskJob::fromRow($row)), $formatter), $status);
+        }
     }
 
     /**

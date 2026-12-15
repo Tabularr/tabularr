@@ -10,7 +10,6 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\ImageCache\CoverImage;
-use App\Library\Identity\MediaTitleMovePair;
 use App\MetadataProvider\Matching\MatchCandidate;
 use App\MetadataProvider\Matching\MatchCandidateFacts;
 use App\MetadataProvider\Matching\MatchEvidence;
@@ -27,14 +26,12 @@ use App\Web\Presenters\ConfirmedMatchDifferences;
 use App\Web\Presenters\MatchesFigures;
 use App\Web\Presenters\MatchesMenu;
 use App\Web\Presenters\MatchesOverviewModel;
-use App\Web\Presenters\MovedTitleRow;
 use App\Web\Presenters\ReviewMatchDetails;
 use App\Web\Presenters\ReviewMatchesQuery;
 use App\Web\Presenters\ReviewMatchRow;
 use App\Web\Security\CsrfService;
 use App\Web\Services\CompareProviders;
 use App\Web\Services\MatchesOverview;
-use App\Web\Services\MovedTitleReview;
 use App\Web\Services\ProviderMatchesNotifier;
 use App\Web\Services\ProviderMatchReview;
 use App\Web\Services\TitleModalArt;
@@ -702,26 +699,6 @@ final class ProviderMatchControllerTest extends TestCase
         return new Request('POST', '/ui/title/1/provider-match', [], [], $body, ['id' => '1']);
     }
 
-    /** Moved draws each pair with both folders, what the kept title holds, and its two actions. */
-    public function testMovedTitlesShowsEachPairWithItsTwoActions(): void
-    {
-        $pair = new MediaTitleMovePair(7, 2, 4, MediaKind::Series, 'Lab Show', 2020, '/media/Series/ANIME/Lab Show (2020)', '/media/Series/ANIME-DUB/Lab Show (2020)', 4, 4, ['Keep'], ['sonarr'], '2026-11-22 10:00:00');
-        $page = ['rows' => [], 'pairs' => [new MovedTitleRow($pair, '')], 'total' => 1, 'page' => 1, 'pages' => 1, 'label' => 'Moved'];
-
-        $body = $this->controller(self::reviewWith($page))->content(new Request('GET', '/partials/metadata-matches', ['view' => 'moved']))->getBody();
-
-        self::assertStringContainsString('Lab Show (2020)</h2>', $body);
-        self::assertStringContainsString('/media/Series/ANIME/Lab Show (2020)', $body);
-        self::assertStringContainsString('Now at <span data-tooltip="The folder that holds the files now">/<bdi>media</bdi>/<bdi>Series</bdi>/<bdi>ANIME-DUB</bdi>/<bdi>Lab Show (2020)</bdi></span>', $body);
-        self::assertStringContainsString('<span>4 files missing</span>', $body);
-        self::assertStringContainsString('<span>Tag Keep</span>', $body);
-        self::assertStringContainsString('<span>Sonarr</span>', $body);
-        self::assertStringContainsString('hx-post="/ui/moved-titles/7/keep-one"', $body);
-        self::assertStringContainsString('hx-post="/ui/moved-titles/7/keep-both"', $body);
-        self::assertStringContainsString('the 4 files there join it. The second title is removed.', $body);
-    }
-
-    /** Each action on a pair replaces its row with what it did and raises the event the top bar follows. */
     /**
      * Each decision tells every open page through Mercure, so the top bar's count, the overview,
      * and a view open in another tab follow it as the tab that decided does. A decision that
@@ -734,19 +711,16 @@ final class ProviderMatchControllerTest extends TestCase
         $review->method('confirm')->willReturn(Result::successWithString('Confirmed.', '', LogLevel::Debug));
         $review->method('differences')->willReturn(Result::successWithObject(new ConfirmedMatchDifferences('themoviedb', 'TMDB', [])));
         $review->method('markNotOnProvider')->willReturn(Result::invalidArgumentFailure('This title is gone.'));
-        $moved = self::createStub(MovedTitleReview::class);
-        $moved->method('keepOne')->willReturn(Result::successWithString('Kept as one title.', '', LogLevel::Debug));
         $publisher = $this->createMock(MercurePublisher::class);
-        $publisher->expects(self::exactly(4))
+        $publisher->expects(self::exactly(3))
             ->method('publishEvent')
             ->with(MercureTopics::tasks(), self::isInstanceOf(ProviderMatchesChangedEvent::class))
             ->willReturn(Result::success());
-        $controller = $this->controller($review, $moved, notifier: new ProviderMatchesNotifier($publisher, new ResultHandler(self::createStub(LoggerInterface::class))));
+        $controller = $this->controller($review, notifier: new ProviderMatchesNotifier($publisher, new ResultHandler(self::createStub(LoggerInterface::class))));
 
         $controller->hide($this->post(['service' => 'thetvdb', 'from' => 'review']));
         $controller->confirm($this->post(['service' => 'themoviedb', 'provider_id' => '949', 'from' => 'review']));
         $controller->notOnProvider($this->post(['service' => 'themoviedb', 'from' => 'review']));
-        $controller->keepOne(new Request('POST', '/ui/moved-titles/7/keep-one', body: ['from' => 'review'], routeParams: ['id' => '7']));
     }
 
     /**
@@ -773,23 +747,6 @@ final class ProviderMatchControllerTest extends TestCase
         $controller->notOnProvider($this->post(['service' => 'themoviedb', 'from' => 'review']));
 
         self::assertSame([[1], []], $titles);
-    }
-
-    public function testAnActionOnAPairReplacesItsRow(): void
-    {
-        $moved = self::createStub(MovedTitleReview::class);
-        $moved->method('keepOne')->willReturn(Result::successWithString('Kept as one title at /media/Series/ANIME-DUB/Lab Show (2020).', '', LogLevel::Debug));
-        $moved->method('keepBoth')->willReturn(Result::invalidArgumentFailure('This pair is no longer offered. Reload the page.'));
-        $request = new Request('POST', '/ui/moved-titles/7/keep-one', body: ['from' => 'review'], routeParams: ['id' => '7']);
-
-        $kept = $this->controller(self::createStub(ProviderMatchReview::class), $moved)->keepOne($request);
-        $both = $this->controller(self::createStub(ProviderMatchReview::class), $moved)->keepBoth($request);
-
-        self::assertSame(ProviderMatchController::CHANGED_EVENT, $kept->getHeaders()['HX-Trigger'] ?? null);
-        self::assertStringContainsString('Kept as one title at /media/Series/ANIME-DUB/Lab Show (2020).', $kept->getBody());
-        self::assertStringContainsString('inline-status--success', $kept->getBody());
-        self::assertStringContainsString('This pair is no longer offered.', $both->getBody());
-        self::assertStringContainsString('inline-status--error', $both->getBody());
     }
 
     /** The Metadata Matches overview's address draws the overview, and an older address that names a view opens that view in its area. */
@@ -830,10 +787,10 @@ final class ProviderMatchControllerTest extends TestCase
     {
         $controller = $this->controller(self::reviewWith(self::pageOf([])), overview: self::overviewOf(new MatchesFigures(toDecide: 3)));
 
-        $moved = $controller->area(new Request('GET', '/metadata-matches/servers', ['view' => 'moved'], routeParams: ['area' => 'servers']));
+        $yours = $controller->area(new Request('GET', '/metadata-matches/servers', ['view' => 'yours'], routeParams: ['area' => 'servers']));
         $unknown = $controller->area(new Request('GET', '/metadata-matches/nowhere', routeParams: ['area' => 'nowhere']));
 
-        self::assertSame('/metadata-matches/titles?view=moved', $moved->getHeaders()['Location'] ?? '');
+        self::assertSame('/metadata-matches/titles?view=yours', $yours->getHeaders()['Location'] ?? '');
         self::assertSame(404, $unknown->getStatusCode());
     }
 
@@ -949,7 +906,7 @@ final class ProviderMatchControllerTest extends TestCase
     public function testTheMenuRefreshBringsTheAreasSuggestedLineAlong(): void
     {
         $waiting = $this->controller(self::reviewWith(self::pageOf([])), overview: self::overviewOf(new MatchesFigures(toDecide: 3)))
-            ->menu(new Request('GET', '/partials/metadata-matches/menu', ['view' => 'moved']))->getBody();
+            ->menu(new Request('GET', '/partials/metadata-matches/menu', ['view' => 'yours']))->getBody();
         $settled = $this->controller(self::reviewWith(self::pageOf([])), overview: self::overviewOf(new MatchesFigures()))
             ->menu(new Request('GET', '/partials/metadata-matches/menu', ['view' => 'notfound']))->getBody();
         $overview = $this->controller(self::reviewWith(self::pageOf([])), overview: self::overviewOf(new MatchesFigures(toDecide: 3)))
@@ -992,14 +949,14 @@ final class ProviderMatchControllerTest extends TestCase
         $figures = new MatchesFigures(toDecide: 3);
         $named = $this->controller(self::reviewWith(self::pageOf([])), overview: self::overviewOf($figures))
             ->area(new Request('GET', '/metadata-matches/titles', ['view' => 'notfound', 'group' => 'none'], routeParams: ['area' => 'titles']))->getBody();
-        $other = $this->controller(self::reviewWith(self::pageOf([]) + ['pairs' => []]), overview: self::overviewOf($figures))
-            ->area(new Request('GET', '/metadata-matches/titles', ['view' => 'moved'], routeParams: ['area' => 'titles']))->getBody();
+        $other = $this->controller(self::reviewWith(self::pageOf([]) + ['yours' => []]), overview: self::overviewOf($figures))
+            ->area(new Request('GET', '/metadata-matches/titles', ['view' => 'yours'], routeParams: ['area' => 'titles']))->getBody();
         $refreshed = $this->controller(self::reviewWith(self::pageOf([])), overview: self::overviewOf($figures))
             ->menu(new Request('GET', '/partials/metadata-matches/menu', ['view' => 'notfound', 'group' => 'candidates']))->getBody();
 
         self::assertMatchesRegularExpression('/<p id="review-matches-suggestion" hidden><\/p>/', $named, 'No Match does not suggest itself on either half.');
         self::assertMatchesRegularExpression('/<p id="review-matches-suggestion" hidden><\/p>/', $refreshed, 'The refresh on No Match brings the empty place.');
-        self::assertMatchesRegularExpression('/<p[^>]*id="review-matches-suggestion"[^>]*>.*Choose a match for the 3&nbsp;titles that Tabularr could not match by itself\..*>Open Title: No Match</s', $other, 'Moved points to No Match.');
+        self::assertMatchesRegularExpression('/<p[^>]*id="review-matches-suggestion"[^>]*>.*Choose a match for the 3&nbsp;titles that Tabularr could not match by itself\..*>Open Title: No Match</s', $other, 'Set by You points to No Match.');
     }
 
     /**
@@ -1039,7 +996,7 @@ final class ProviderMatchControllerTest extends TestCase
         return $overview;
     }
 
-    private function controller(ProviderMatchReview $review, ?MovedTitleReview $moved = null, ?MatchesOverview $overview = null, ?CompareProviders $compare = null, ?ProviderMatchesNotifier $notifier = null): ProviderMatchController
+    private function controller(ProviderMatchReview $review, ?MatchesOverview $overview = null, ?CompareProviders $compare = null, ?ProviderMatchesNotifier $notifier = null): ProviderMatchController
     {
         $logger = self::createStub(LoggerInterface::class);
 
@@ -1050,7 +1007,6 @@ final class ProviderMatchControllerTest extends TestCase
             new MercureSettings('', null, null, false),
             new ResultHandler($logger),
             $logger,
-            $moved ?? self::createStub(MovedTitleReview::class),
             $overview ?? self::createStub(MatchesOverview::class),
             $compare ?? self::createStub(CompareProviders::class),
             self::createStub(TitleModalArt::class),

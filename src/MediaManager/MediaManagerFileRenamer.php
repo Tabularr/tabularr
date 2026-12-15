@@ -43,4 +43,22 @@ interface MediaManagerFileRenamer extends ConnectionPort
      * @return Result<mixed>
      */
     public function renameAndWait(MediaManagerTitle $title, array $fileIds): Result;
+
+    /**
+     * Moves files of the title to other episodes and waits, the way Sonarr's Manage Episodes does,
+     * which keeps every file where it is with its name. Every file moves in one step, and a file
+     * the media manager does not list, or two files sent to one episode, move nothing at all. A
+     * runtime failure means the media manager gave no answer and may still move them.
+     *
+     * @param array<string, list<int>> $moves The media manager's ids of the episodes each file holds, by the file's path.
+     * @return Result<mixed>
+     */
+    public function moveToEpisodes(MediaManagerTitle $title, array $moves): Result;
+
+    /**
+     * Whether the media manager renames files at all, which Sonarr's Rename Episodes in its Media
+     * Management settings decides: while it is unchecked, Sonarr's rename preview is empty and its
+     * rename gives no file a new name. Null when the media manager did not answer.
+     */
+    public function renamesFiles(MediaManagerTitle $title): ?bool;
 }

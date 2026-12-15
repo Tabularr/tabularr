@@ -10,6 +10,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileScopeRepository;
@@ -64,7 +65,7 @@ class UnparsedNameRereader
         }
 
         $candidates = $candidatesResult->getValue();
-        $now = gmdate('Y-m-d H:i:s');
+        $now = DbClock::now();
         $linked = 0;
 
         foreach ($candidates as $candidate) {

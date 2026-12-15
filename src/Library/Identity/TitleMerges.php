@@ -1,0 +1,293 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Library\Identity;
+
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\DbClock;
+use App\Core\Utils\ResultHandler;
+use App\Library\Extensions\AudioVideoExtensions;
+use App\Library\TitleHistory\TitleChangeCause;
+use App\MediaManager\MediaManagerPathRouter;
+use App\MediaManager\MediaManagerTitleListings;
+
+/**
+ * Finds the titles whose folder moved by a copy then a delete, and merges each into the title
+ * that holds its files now, once a scan has marked its files gone. See docs/MEDIA_IDENTITY.md
+ * "A title whose folder moved merges by itself".
+ *
+ * A title merges into another when it holds no live file, its last video or audio files left as
+ * missing, moved, or with their library or library path, and each of them has a successor in that
+ * one other title: a live file of the same edge hash and size first found at most
+ * {@see TitleMergeRepository::SUCCESSOR_DAYS} days before it left, or the file a scan matched to
+ * it while its storage listed nothing. When the files do not show it, because they changed on the
+ * way, Sonarr, Radarr, or Lidarr listing the title's item at a title first found in that window
+ * shows it. The two must be of one kind with no id that differs, a person must not have kept them
+ * apart, and the old folder must still open or be gone from a parent folder that answers, because
+ * a drive or a share that went away reads as empty. A title whose files went to two titles, or
+ * left with no copy, merges with nothing.
+ *
+ * Every scan looks at the titles that emptied in the window, so one that could not be decided,
+ * because its media manager did not answer or a copy was in two titles, is decided by a later
+ * scan, and after the window nothing merges any more. A merged title that holds a live file again
+ * is split apart, because the evidence that merged it is gone.
+ */
+class TitleMerges
+{
+    public function __construct(
+        private readonly TitleMergeRepository      $merges,
+        private readonly TitleMerge                $merge,
+        private readonly MediaIdentityRepository   $identity,
+        private readonly AudioVideoExtensions      $audioVideoExtensions,
+        private readonly TitleFolderName           $folderName,
+        private readonly MediaManagerPathRouter    $router,
+        private readonly MediaManagerTitleListings $listings,
+        private readonly ResultHandler             $resultHandler,
+        private readonly LoggerInterface           $logger,
+    ) {}
+
+    /**
+     * Splits the merged titles that hold a file again, marks the files this scan found gone as
+     * moved when they have a successor, and merges each title that moved. It returns the folders
+     * of the titles kept, which the scan reads again.
+     *
+     * @param list<int> $missingFileIds The files this scan marked missing.
+     * @param array<int, string> $awayMatches Each indexed file this scan matched while its storage listed nothing, with the title folder of the file that matched it.
+     * @return Result<list<string>>
+     */
+    public function settle(array $missingFileIds, array $awayMatches, string $now): Result
+    {
+        $split = $this->splitReturned($now);
+        if ($split->isFailure()) {
+            return $split;
+        }
+        foreach (array_chunk($missingFileIds, 500) as $chunk) {
+            $relabeled = $this->merges->relabelMovedCopies($chunk);
+            if ($relabeled->isFailure()) {
+                return $relabeled;
+            }
+        }
+        $since = DbClock::fromTimestamp((DbClock::parse($now) ?? time()) - TitleMergeRepository::SUCCESSOR_DAYS * 86400);
+        $emptied = $this->merges->findEmptiedSince($since);
+        if ($emptied->isFailure()) {
+            return $emptied;
+        }
+        $awayTitles = $this->awayTitles($awayMatches);
+        if ($awayTitles->isFailure()) {
+            return $awayTitles;
+        }
+
+        $kept = $split->getValue();
+        foreach ($emptied->getValue() as $titleId) {
+            $target = $this->targetOf($titleId, $awayTitles->getValue());
+            if ($target === null) {
+                continue;
+            }
+            [$keptId, $evidence, $keptPath] = $target;
+            $merged = $this->merge->merge($titleId, $keptId, TitleChangeCause::tabularr(), $evidence, $now)->log($this->resultHandler, __METHOD__);
+            if ($merged->isSuccess()) {
+                $kept[] = $keptPath;
+            }
+        }
+
+        return Result::successWithArray(array_values(array_unique($kept)), '', LogLevel::Debug);
+    }
+
+    /**
+     * Splits each merged title that holds a live file again from the title it is merged into.
+     *
+     * @return Result<list<string>> The folders of the titles split.
+     */
+    private function splitReturned(string $now): Result
+    {
+        $returned = $this->merges->findMergedHoldingFiles();
+        if ($returned->isFailure()) {
+            return $returned;
+        }
+        $folders = [];
+        foreach ($returned->getValue() as [$titleId, $keptId]) {
+            $split = $this->merge->split($titleId, TitleChangeCause::tabularr(), false, $now)->log($this->resultHandler, __METHOD__);
+            if (!$split->isSuccess()) {
+                continue;
+            }
+            $facts = $this->merges->findFacts([$titleId, $keptId])->log($this->resultHandler, __METHOD__);
+            foreach ($facts->isSuccess() ? $facts->getValue() : [] as $fact) {
+                $folders[] = $fact['path'];
+            }
+            $this->logger->info(sprintf('Title %d was split apart from title %d, because a file is back in its folder.', $titleId, $keptId), LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithArray($folders);
+    }
+
+    /**
+     * The title of each folder the scan's away matches name, by the file they matched.
+     *
+     * @param array<int, string> $awayMatches
+     * @return Result<array<int, int>>
+     */
+    private function awayTitles(array $awayMatches): Result
+    {
+        if ($awayMatches === []) {
+            return Result::successWithArray([]);
+        }
+        $titles = $this->identity->findTitleIdentitiesByPaths(array_values(array_unique($awayMatches)));
+        if ($titles->isFailure()) {
+            return $titles;
+        }
+        $byFile = [];
+        foreach ($awayMatches as $fileId => $folder) {
+            $title = $titles->getValue()[$folder] ?? null;
+            if ($title !== null) {
+                $byFile[$fileId] = $title['id'];
+            }
+        }
+
+        return Result::successWithArray($byFile);
+    }
+
+    /**
+     * The title `$titleId` moved to, with what showed it and its folder, or null when it moved
+     * nowhere one can tell.
+     *
+     * @param array<int, int> $awayTitles
+     * @return array{0: int, 1: string, 2: string}|null
+     */
+    private function targetOf(int $titleId, array $awayTitles): ?array
+    {
+        $files = $this->merges->findLastFiles($titleId)->log($this->resultHandler, __METHOD__);
+        if (!$files->isSuccess()) {
+            return null;
+        }
+        $media = array_values(array_filter($files->getValue(), fn(array $file): bool => $this->audioVideoExtensions->contains($file['extension'])));
+        if ($media === []) {
+            return null;
+        }
+        $targets = [];
+        $unsettled = false;
+        $evidence = 'files';
+        $emptiedAt = '';
+        foreach ($media as $file) {
+            if (!in_array($file['reason'], TitleMergeRepository::GONE_REASONS, true)) {
+                return null;
+            }
+            $emptiedAt = max($emptiedAt, $file['deleted_at']);
+            $successors = $file['successors'];
+            if (isset($awayTitles[$file['id']]) && $awayTitles[$file['id']] !== $titleId) {
+                $successors[] = $awayTitles[$file['id']];
+                $evidence = 'away';
+            }
+            $unsettled = $unsettled || $successors === [];
+            foreach ($successors as $successor) {
+                $targets[$successor] = true;
+            }
+        }
+        if (count($targets) > 1) {
+            return null;
+        }
+        $targetId = array_key_first($targets);
+        if ($unsettled) {
+            $targetId = $this->listedTarget($titleId, $targetId, $emptiedAt);
+            $evidence = 'manager';
+        }
+
+        return $targetId === null ? null : $this->guarded($titleId, $targetId, $evidence);
+    }
+
+    /**
+     * The one title first found in the window before `$emptiedAt` at whose folder the media
+     * manager lists the item of `$titleId`, asked about the title some files went to, else about
+     * the young titles that share its ids. Null when none or several answer, or the service does
+     * not.
+     */
+    private function listedTarget(int $titleId, ?int $fileTarget, string $emptiedAt): ?int
+    {
+        $since = DbClock::fromTimestamp((DbClock::parse($emptiedAt) ?? time()) - TitleMergeRepository::SUCCESSOR_DAYS * 86400);
+        $candidates = $this->merges->findYoungTitlesSharingAnId($titleId, $since)->log($this->resultHandler, __METHOD__);
+        $ids = $fileTarget !== null ? [$fileTarget] : ($candidates->isSuccess() ? $candidates->getValue() : []);
+        $facts = $this->merges->findFacts([$titleId, ...$ids])->log($this->resultHandler, __METHOD__);
+        $old = $facts->isSuccess() ? ($facts->getValue()[$titleId] ?? null) : null;
+        if ($old === null) {
+            return null;
+        }
+        $listed = [];
+        foreach ($ids as $id) {
+            $fact = $facts->getValue()[$id] ?? null;
+            if ($fact === null || $fact['found_at'] < $since) {
+                continue;
+            }
+            $listing = $this->router->serviceFor($this->listings, $fact['path']);
+            $answer = $listing?->listsTitleAt($old['path'], $fact['path'])->log($this->resultHandler, __METHOD__);
+            if ($answer !== null && $answer->isSuccess() && $answer->getValue() === true) {
+                $listed[] = $id;
+            }
+        }
+
+        return count($listed) === 1 ? $listed[0] : null;
+    }
+
+    /**
+     * The merge of `$titleId` into `$targetId`, when every guard lets it: one kind, no id that
+     * differs, the target merged nowhere and holding a file, the two not kept apart, and the old
+     * folder still opening or gone from a parent folder that answers.
+     *
+     * @return array{0: int, 1: string, 2: string}|null
+     */
+    private function guarded(int $titleId, int $targetId, string $evidence): ?array
+    {
+        $facts = $this->merges->findFacts([$titleId, $targetId])->log($this->resultHandler, __METHOD__);
+        $old = $facts->isSuccess() ? ($facts->getValue()[$titleId] ?? null) : null;
+        $new = $facts->isSuccess() ? ($facts->getValue()[$targetId] ?? null) : null;
+        if ($old === null || $new === null || $old['kind'] !== $new['kind'] || $new['merged_into'] !== null || !$new['live']) {
+            return null;
+        }
+        foreach (array_intersect_key($old['ids'], $new['ids']) as $column => $value) {
+            if ($new['ids'][$column] !== $value) {
+                return null;
+            }
+        }
+        $apart = $this->merges->keptApart($titleId, $targetId)->log($this->resultHandler, __METHOD__);
+        if (!$apart->isSuccess() || $apart->getValue()) {
+            return null;
+        }
+        if (!$this->folderAnswers($old['path'])) {
+            $this->logger->info(sprintf(
+                'Title %d was not merged into title %d, because the folder that held "%s" does not open, so its drive or share may be away.',
+                $titleId,
+                $targetId,
+                LogText::path($old['path']),
+            ), LogCategory::forClass(self::class));
+
+            return null;
+        }
+
+        return [$targetId, $evidence, $new['path']];
+    }
+
+    /**
+     * Whether the old folder still opens, or is gone while the nearest folder above it that is
+     * still there, up to its library folder, opens and lists an entry.
+     */
+    private function folderAnswers(string $path): bool
+    {
+        $phpPath = WindowsLongPath::forPhp($path);
+        if (is_dir($phpPath)) {
+            $handle = @opendir($phpPath);
+            if ($handle !== false) {
+                closedir($handle);
+
+                return true;
+            }
+
+            return false;
+        }
+
+        return TitleFolderPresence::isGoneFromAnsweringParent($path, max(1, $this->folderName->levels($path)));
+    }
+}

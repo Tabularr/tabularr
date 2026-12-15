@@ -250,7 +250,12 @@ final class V280FilterTableChangeCountsTest extends TestCase
         self::assertTrue($this->db->exec('DROP TABLE main.app_table_changes'));
         $logger = self::createStub(LoggerInterface::class);
         $ddl = new SchemaDdlOperations($this->main, $logger);
+        // V279 counts the moved title pairs, which a database of its day held and V331 drops.
+        self::assertTrue($this->db->exec('CREATE TABLE main.media_title_move_pairs (id INTEGER PRIMARY KEY, media_title_id INTEGER NOT NULL, new_media_title_id INTEGER NOT NULL, found_at TEXT NOT NULL, kept_apart_at TEXT)'));
         self::assertTrue((new V279TableChangeCounts())->apply($this->db, $ddl, $logger)->isSuccess());
+        // V331 drops the pairs table with its triggers and its count.
+        self::assertTrue($this->db->exec('DROP TABLE main.media_title_move_pairs'));
+        self::assertTrue($this->db->exec("DELETE FROM main.app_table_changes WHERE name = 'media_title_move_pairs'"));
         self::assertNotSame($fresh, $this->countObjects(), 'V279 alone counts fewer tables.');
 
         $step = new V280FilterTableChangeCounts();

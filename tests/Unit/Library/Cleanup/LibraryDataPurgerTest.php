@@ -2116,26 +2116,6 @@ final class LibraryDataPurgerTest extends TestCase
         self::assertTrue($purger->purgeByPath('/lib/scope')->isSuccess());
     }
 
-    /**
-     * Keep as One Title removes one title, whose few delete markers a merge of every index
-     * would cost about 1.3 s to reclaim on production's library, inside the click and holding
-     * the write lock. The weekly database optimize reclaims them instead.
-     */
-    public function testAFoldedTitleDoesNotRebuildTheSearchIndex(): void
-    {
-        $compactor = $this->createMock(SearchIndexCompactor::class);
-        $compactor->method('rowCounts')->willReturn(Result::successWithArray([]));
-        $compactor->expects(self::never())->method('compact');
-        $compactor->expects(self::never())->method('compactAfterRemoving');
-
-        $purger = $this->purgerWithPostTransactionDoubles(
-            $compactor,
-            Result::successWithArray(['titles_deleted' => 1]),
-        );
-
-        self::assertTrue($purger->purgeFoldedTitle(5, static fn(): Result => Result::successWithInt(1), static fn(): Result => Result::successWithInt(1))->isSuccess());
-    }
-
     public function testAPurgeWhoseTransactionFailedDoesNotCompact(): void
     {
         $compactor = $this->createMock(SearchIndexCompactor::class);

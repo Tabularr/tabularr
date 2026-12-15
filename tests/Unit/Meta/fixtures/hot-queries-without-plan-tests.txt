@@ -18,7 +18,6 @@ App\Core\Process\ProcessLeaseRepository
 App\Library\Files\MediaFileLifecycleRepository
 App\Library\Libraries\LibraryFirstScans
 App\Library\Libraries\LibraryRepository
-App\Library\Merge\MediaTitleOwedMergeRepository
 App\Library\Merge\ScanOwedMergeRepository
 App\Library\Release\ReleaseNameHistoryReader
 App\Library\Rename\OwedSidecarMoveRepository

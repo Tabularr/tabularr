@@ -2525,35 +2525,26 @@ once, because the scan leaves a title at it, moved or made, so the next scan ask
 it. A scan that moved nothing makes no request. The
 request runs outside every write transaction, and a service that does not answer moves nothing.
 
-## A copy then a delete is recorded once the merge ends
+## A title whose folder moved merges before the connections read
 
-A move done as a copy then a delete leaves a title at each folder, and the scan records the pair
-for Metadata Matches. `LibraryScanner` calls `MediaTitleMovePairs` after enrichment, once the final
-merge has written the new titles' TheTVDB, TMDB, and MusicBrainz IDs, which a Sonarr folder name
-usually lacks. It asks about the titles of the files this scan marked missing, a walk taken in
-included, and the titles in the changed-title ledger. MEDIA_IDENTITY.md
-[A title copied then deleted is offered as a pair](MEDIA_IDENTITY.md#a-title-copied-then-deleted-is-offered-as-a-pair)
+A move done as a copy then a delete leaves a title at each folder, and the scan merges the old
+title into the one that holds its files. `LibraryScanner` calls `TitleMerges::settle()` after the
+identity pass and the emptied-title hand-over and before the connections read, with the files this
+scan marked missing and the files it matched while their storage listed nothing. It relabels each
+missing file that has a live copy of the same content first found at most 7 days before it left as
+`moved`, merges each title that emptied in those 7 days into the one title that holds the copies of
+its video and audio files, and enters the kept title in the changed-title ledger, so this scan's
+connections read it with the choices it took. MEDIA_IDENTITY.md
+[A title whose folder moved merges by itself](MEDIA_IDENTITY.md#a-title-whose-folder-moved-merges-by-itself)
 states the conditions.
 
-It passes [Am I allowed to add this?](#am-i-allowed-to-add-this). It makes no request, and it
-scales with the delta: one query seeks each shared ID by its index, and a second reads the few
-titles that share one. A scan that changed nothing and marked nothing missing asks nothing. A first
-scan asks about every title once, about 0.17 s over the 14,000 titles of production's copy of
-2026-11-20. A pair is recorded once, and a scan that finds it again changes nothing.
-
-The first query gives only the pairs of a title that holds a live file and a title that holds
-none, because only those can be offered, and it reads the titles that hold none once for each ID
-the scan's titles hold, not once for each title. The titles are read a thousand at a time, so a
-scan never holds the pairs of every title at once. That matters for a library that holds many
-copies of one title, because every two copies that both hold files share an ID: 625 copies of 30
-series in 20,000 files make 11.7 million such pairs, which a scan with 4 GB of memory cannot hold.
-
-The first query names each ID's index and keeps its join order, because the planner cannot be
-left to choose them. A library no source has named holds no TheTVDB, TMDB, or MusicBrainz ID, so
-true statistics record every title under one value of each ID index, and the planner then read
-every title of a kind once per title. On a guest with 2 cores that took 1 min 31 s for 41,000
-titles and 6 min 2 s for 82,000, and the pinned query takes under a second for either.
-`MediaTitleSharedIdSeekTest` holds the plan under those statistics.
+It passes [Am I allowed to add this?](#am-i-allowed-to-add-this). It needs no ID the final merge
+writes, because the files are the link, and it scales with what left: the partial index of removed
+files finds the titles that emptied in the window, and each of their last files costs one seek of
+`idx_media_files_edge_live`, 0.012 ms a file on a copy of the live library. A scan that removed
+nothing in the window reads nothing else. Only a title the files did not settle asks its media
+manager, outside every write transaction, and a service that does not answer merges nothing, so a
+later scan in the window asks again. A merge is one write transaction of a few milliseconds.
 
 ## A full scan takes in the folders that changed while it ran
 
@@ -3496,7 +3487,7 @@ MediaInfo and the force passes that do not walk keep the calibrated weights.
 | A metadata provider | every new series at its `ConnectionScanWeights::$seriesTitleMicroseconds`, 174 ms for TMDB and an unmeasured provider and 123 ms for TheTVDB, every other new title that is not music at its `$titleMicroseconds`, 45 ms for TMDB and 63 ms for TheTVDB and an unmeasured provider, and 220 µs every other title it holds. A deep scan's pass asks about every movie and series in scope, the database's too, so it is priced at its requests a title at the rate limiter's 20 a second, which `ConnectionScanWeights` holds: 1 request a movie for both, and 3.42 a series for TMDB and 3.67 for TheTVDB, measured on the lab's large copy, where a movie took 50 ms and a series about 200 ms |
 | Companions and the unlisted check | 18 µs a title and 56 µs a file |
 | The merge | every title in scope after a forced pass and the walk's new titles otherwise, at 1.13 ms a title no source changed, and 5 ms a title a source changed plus 25 µs for each of its files. Until the scan counts the changed titles as the merge starts, the largest share any provider's pass has found changed so far stands for them. Guest 941 merged 938 series whose provider data had all changed, 34,923 files, in about 5.5 s |
-| The merges owed | 1.13 ms for each title `media_title_owed_merges` holds, which the merge step repays after its own titles and counts as part of its step. A connection turned on or off owes a merge of every title it touches, and on guest 941 the repayment of about 69,500 of them took 84 s of a Deep Scan & Update's 296 s while the bar stood at 99% |
+| The merges owed | 1.13 ms for each title `media_title_owed_merges` holds, which the merge step repays after its own titles and counts as part of its step. A connection turned on or off owes a merge of every title it touches, which the scan owes before it counts them when the save recorded the connection alone, and on guest 941 the repayment of about 69,500 of them took 84 s of a Deep Scan & Update's 296 s while the bar stood at 99% |
 | Media info beside the media servers' lanes | 4 times its cost while their first pass runs, which takes 20 s and 30 ms a title of the largest server lane's own list |
 | A media manager's owed reads in wave 2 | each owed title at its type's cost, 139 ms for Lidarr, which the lab measured for 14 albums whose artist Tabularr stored, in 1.62 and 2.26 s, and 21 ms for Radarr, Sonarr, and an unmeasured type. A pass that holds an album with no stored artist also reads Lidarr's artist list once, priced once at 1.45 s, the gap the lab measured between 1.59 s an album with the list and 139 ms without it. Those costs were measured on a Lidarr of 3,160 artists and stand only for a Lidarr connection that has no pace of its own yet. Each pass that walks a Lidarr connection's artists times it in three parts, the artist list, the tracks of each album, and the rest, which is the artists' part, and `MediaManagerReadPaces` keeps that pace in `runtime.mediamanager_read_paces`. The next scan prices the connection's owed reads at it: one artist for each stored artist of an owed album and one for each album with none, each album, and the list once when an album has no stored artist, at the slowest pace of the type's connections. A walk that failed keeps no pace |
 | The fixed reads after the group | 1.23 s for each media server the unlisted check reads, and 3.5 s for each metadata provider, before their first unit |

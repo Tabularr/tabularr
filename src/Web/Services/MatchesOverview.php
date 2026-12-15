@@ -87,7 +87,6 @@ class MatchesOverview implements SharedCountSource
             serversConnected: $this->serversConnected(),
             toDecide: $t['toDecide'],
             notFound: $t['notFound'],
-            moved: $t['moved'],
             hidden: $t['hidden'] + $hiddenFiles->getValue(),
             missing: $t['missing'],
             titles: $t['titles'],
@@ -174,7 +173,6 @@ class MatchesOverview implements SharedCountSource
             matchingOn: $this->titles->matchingIsOn(),
             toDecide: $t['toDecide'],
             notFound: $t['notFound'],
-            moved: $t['moved'],
             missing: $t['missing'],
         );
         $model = MatchesOverviewModel::of($figures);
@@ -194,7 +192,6 @@ class MatchesOverview implements SharedCountSource
             serversConnected: $this->serversConnected(),
             toDecide: $figures->toDecide,
             notFound: $figures->notFound,
-            moved: $figures->moved,
             missing: $figures->missing,
             orderGroups: $groups,
             serverGroups: $s['groups'],

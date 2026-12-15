@@ -28,6 +28,7 @@ use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Execution\Models\LongNamesTaskOption;
 use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\User\Rename\ChosenEpisodes;
 use App\Tasks\User\Rename\RenameFilesInMediaManager;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -64,6 +65,12 @@ final class RenameFilesInMediaManagerTest extends TestCase
 
     /** @var list<list<int>> The files whose series' kept reads each run forgot. */
     private array $forgotten = [];
+
+    private ?\App\MediaManager\MediaManagerScanSyncs $scanSyncs = null;
+
+    private ?\App\Library\Identity\RenumberedItems $items = null;
+
+    private ?\App\Connections\Servarr\Clients\SonarrManualImportClient $manualImport = null;
 
     private string $titlePath = '';
     private ServarrContext $context;
@@ -517,6 +524,173 @@ final class RenameFilesInMediaManagerTest extends TestCase
     }
 
     /**
+     * Sonarr leaves a part ending out of the name it gives, so the file keeps its ending: the app
+     * writes Sonarr's name with the ending and Sonarr rescans the title after, because Sonarr
+     * renames only to its own suggestion.
+     */
+    public function testAPartEndingSurvivesTheRename(): void
+    {
+        $file = $this->episode('Show - S01E03 - Old Title - part1.mkv');
+        $suggested = $this->titlePath . '/Season 01/Show - S01E03 - New Title.mkv';
+        $this->plan([$file->getRealPath() => MediaManagerFileRename::rename(1329, $file->getRealPath(), $suggested)]);
+        $this->commands->expects(self::never())->method('renameFilesAndWait');
+        $this->commands->expects(self::exactly(2))->method('rescanAndWait')
+            ->willReturn(Result::successWithObject(ServarrCommandStatus::Completed));
+
+        $outcome = self::outcome($this->runBatch([$file]), $file);
+
+        $kept = $this->titlePath . '/Season 01/Show - S01E03 - New Title - part1.mkv';
+        self::assertFileExists($kept);
+        self::assertFileDoesNotExist($suggested);
+        self::assertSame($kept, $outcome->outputs[0]->path ?? null);
+    }
+
+    /**
+     * The second part of an episode is a file Sonarr does not manage, so Sonarr's rename preview
+     * gives it no name. It is named from the first part's new name with its own ending, so the two
+     * still stack in Plex.
+     */
+    public function testTheSecondPartIsNamedFromTheFirstPartsNewName(): void
+    {
+        $first = $this->episode('Show - S01E03 - Old Title - part1.mkv');
+        $second = $this->episode('Show - S01E03 - Old Title - part2.mkv');
+        $suggested = $this->titlePath . '/Season 01/Show - S01E03 - New Title.mkv';
+        $this->plan([$first->getRealPath() => MediaManagerFileRename::rename(1329, $first->getRealPath(), $suggested)]);
+        $this->commands->expects(self::never())->method('renameFilesAndWait');
+
+        $batch = $this->runBatch([$first, $second]);
+
+        self::assertFileExists($this->titlePath . '/Season 01/Show - S01E03 - New Title - part1.mkv');
+        self::assertFileExists($this->titlePath . '/Season 01/Show - S01E03 - New Title - part2.mkv');
+        self::assertTrue(self::outcome($batch, $second)->changed);
+    }
+
+    /** A part file whose name is Sonarr's with its ending already keeps it, with nothing to rename. */
+    public function testAPartFileNamedAsSonarrNamesItIsLeftAsItIs(): void
+    {
+        $file = $this->episode('Show - S01E03 - New Title - part1.mkv');
+        $this->plan([$file->getRealPath() => MediaManagerFileRename::rename(1329, $file->getRealPath(), $this->titlePath . '/Season 01/Show - S01E03 - New Title.mkv')]);
+        $this->commands->expects(self::never())->method('renameFilesAndWait');
+
+        $outcome = self::outcome($this->runBatch([$file]), $file);
+
+        self::assertFalse($outcome->changed);
+        self::assertFileExists($file->getRealPath());
+        self::assertSame("Sonarr's file naming format already matches this file", self::summary($outcome));
+    }
+
+    /**
+     * Reorder Files hands the run the episodes a person chose. Sonarr moves every file in
+     * one Manual Import before the names are read, so each file gets the name of its new episode, and
+     * Tabularr reads the series from Sonarr again after.
+     */
+    public function testChosenEpisodesMoveTheFilesInOneStepBeforeTheRename(): void
+    {
+        $first = $this->episode('Show - S01E01 - Murmurations.mkv', 501);
+        $second = $this->episode('Show - S01E02 - Pilot.mkv', 502);
+        $order = [];
+        $this->manualImport([$first, $second]);
+        $this->commands->expects(self::once())->method('manualImportAndWait')->willReturnCallback(static function (ServarrContext $context, int $itemId, array $files) use (&$order): Result {
+            /** @var list<array{episodeIds: list<int>}> $files */
+            $order[] = 'move ' . implode(',', array_map(static fn(array $file): string => implode('+', $file['episodeIds']), $files));
+
+            return Result::successWithObject(ServarrCommandStatus::Completed);
+        });
+        $this->planner->method('plan')->willReturnCallback(static function () use (&$order, $first, $second): Result {
+            $order[] = 'plan';
+
+            return Result::successWithArray([
+                $first->getRealPath()  => MediaManagerFileRename::rename(2035, $first->getRealPath(), dirname($first->getRealPath()) . '/Show - S01E02 - Murmurations.mkv'),
+                $second->getRealPath() => MediaManagerFileRename::rename(2036, $second->getRealPath(), dirname($second->getRealPath()) . '/Show - S01E01 - Pilot.mkv'),
+            ]);
+        });
+        $this->commands->method('renameFilesAndWait')->willReturnCallback(static function (ServarrContext $context, int $itemId, array $fileIds) use ($first, $second): Result {
+            $from = $fileIds === [2035] ? $first->getRealPath() : $second->getRealPath();
+            rename($from, dirname($from) . ($fileIds === [2035] ? '/Show - S01E02 - Murmurations.mkv' : '/Show - S01E01 - Pilot.mkv'));
+
+            return Result::successWithObject(ServarrCommandStatus::Completed);
+        });
+        $synced = $this->syncsTitles();
+        $placed = [];
+        $this->items = $this->createMock(\App\Library\Identity\RenumberedItems::class);
+        $this->items->expects(self::exactly(2))->method('place')->willReturnCallback(static function (int $fileId, int $season, array $episodes) use (&$placed): Result {
+            $placed[$fileId] = [$season, $episodes];
+
+            return Result::successWithArray([]);
+        });
+
+        $this->runBatch([$first, $second], [RenameFilesInMediaManager::OPTION_CHOSEN_EPISODES => (new ChosenEpisodes([501 => [1229], 502 => [1228]], [], [501 => [1, 2], 502 => [1, 1]]))->toText()]);
+
+        self::assertSame(['move 1229,1228', 'plan'], $order);
+        self::assertFileExists($this->titlePath . '/Season 01/Show - S01E02 - Murmurations.mkv');
+        self::assertFileExists($this->titlePath . '/Season 01/Show - S01E01 - Pilot.mkv');
+        self::assertSame([[$this->titlePath]], $synced->getArrayCopy());
+        self::assertSame([501 => [1, [2]], 502 => [1, [1]]], $placed, 'Tabularr puts each moved file on its new episode, also where Sonarr kept its name');
+    }
+
+    /** A move Sonarr refuses renames no file of the series, so no file gets another episode's name. */
+    public function testAMoveSonarrRefusesRenamesNothing(): void
+    {
+        $file = $this->episode('Show - S01E01 - Murmurations.mkv', 501);
+        $this->manualImport([$file]);
+        $this->commands->method('manualImportAndWait')->willReturn(Result::commandFailure('Sonarr answered 500'));
+        $this->planner->expects(self::never())->method('plan');
+        $this->commands->expects(self::never())->method('renameFilesAndWait');
+
+        $outcome = self::outcome($this->runBatch([$file], [RenameFilesInMediaManager::OPTION_CHOSEN_EPISODES => (new ChosenEpisodes([501 => [1229]]))->toText()]), $file);
+
+        self::assertFileExists($file->getRealPath());
+        self::assertSame('Sonarr did not move the files to the episodes chosen for them', self::summary($outcome));
+    }
+
+    /**
+     * Two files a person chose as the parts of one episode: part 1 moves to the episode and gets
+     * Sonarr's name with " - part1", and part 2, which Sonarr still has on its old episode, is named
+     * from part 1's new name with " - part2", whatever Sonarr suggests for it.
+     */
+    public function testFilesChosenAsPartsGetPartEndings(): void
+    {
+        $first = $this->episode('Show - S01E03 - Crowd.mkv', 503);
+        $second = $this->episode('Show - S01E07 - Crowd continued.mkv', 507);
+        $this->manualImport([$first, $second]);
+        $this->commands->expects(self::once())->method('manualImportAndWait')->willReturn(Result::successWithObject(ServarrCommandStatus::Completed));
+        $this->plan([
+            $first->getRealPath()  => MediaManagerFileRename::rename(2037, $first->getRealPath(), dirname($first->getRealPath()) . '/Show - S01E05 - A Crowd of Demons.mkv'),
+            $second->getRealPath() => MediaManagerFileRename::rename(2038, $second->getRealPath(), dirname($second->getRealPath()) . '/Show - S01E07 - Downward Spiral.mkv'),
+        ]);
+        $this->commands->expects(self::never())->method('renameFilesAndWait');
+        $this->syncsTitles();
+        $parted = [];
+        $this->items = $this->items($parted);
+
+        $this->runBatch([$first, $second], [RenameFilesInMediaManager::OPTION_CHOSEN_EPISODES => (new ChosenEpisodes([503 => [1232]], [[503, 507]]))->toText()]);
+
+        self::assertFileExists($this->titlePath . '/Season 01/Show - S01E05 - A Crowd of Demons - part1.mkv');
+        self::assertFileExists($this->titlePath . '/Season 01/Show - S01E05 - A Crowd of Demons - part2.mkv');
+        self::assertFileDoesNotExist($this->titlePath . '/Season 01/Show - S01E07 - Downward Spiral.mkv');
+        self::assertSame([503 => 1, 507 => 2], $parted, 'each file\'s item becomes its part of the episode, so Join Video Parts finds the parts in the library');
+    }
+
+    /**
+     * Part 1 of a group a person chose may already have the name Sonarr gives its episode, so Sonarr
+     * suggests no new one. It still gets " - part1", so the two parts stack and Sonarr's rescan
+     * leaves part 2 to Tabularr, as measured on a lab Sonarr.
+     */
+    public function testPartOneWhoseNameSonarrKeepsStillGetsItsEnding(): void
+    {
+        $first = $this->episode('Show - S01E07 - Downward Spiral.mkv', 507);
+        $second = $this->episode('Show - S01E06 - Diabolic.mkv', 506);
+        $this->plan([]);
+        $this->commands->expects(self::never())->method('renameFilesAndWait');
+        $this->syncsTitles();
+
+        $this->runBatch([$first, $second], [RenameFilesInMediaManager::OPTION_CHOSEN_EPISODES => (new ChosenEpisodes([], [[507, 506]]))->toText()]);
+
+        self::assertFileExists($this->titlePath . '/Season 01/Show - S01E07 - Downward Spiral - part1.mkv');
+        self::assertFileExists($this->titlePath . '/Season 01/Show - S01E07 - Downward Spiral - part2.mkv');
+    }
+
+    /**
      * A suggested name past 255 bytes follows the Long Name Handling setting by default. The app
      * writes the shortened name, because Sonarr renames only to its own suggestion, and the
      * title is rescanned after.
@@ -692,12 +866,50 @@ final class RenameFilesInMediaManagerTest extends TestCase
 
     // helpers
 
-    private function episode(string $name): TaskRunFile
+    private function episode(string $name, int $mediaFileId = 0): TaskRunFile
     {
         $path = $this->titlePath . '/Season 01/' . $name;
         file_put_contents($path, 'video');
+        $file = new TaskRunFile($path);
+        if ($mediaFileId > 0) {
+            $file->setDbIdentityResolver(static fn(): array => ['media_file_id' => $mediaFileId, 'media_entry_ids' => [], 'title_path' => dirname($path, 2)]);
+        }
 
-        return new TaskRunFile($path);
+        return $file;
+    }
+
+    /**
+     * Has Sonarr's Manual Import list these files as the ones it manages.
+     *
+     * @param list<TaskRunFile> $files
+     */
+    private function manualImport(array $files): void
+    {
+        $listed = [];
+        foreach ($files as $index => $file) {
+            $listed[] = ['path' => $file->getRealPath(), 'relativePath' => 'Season 01/' . basename($file->getRealPath()), 'episodeFileId' => 2030 + $index, 'quality' => [], 'languages' => []];
+        }
+        $this->manualImport = self::createStub(\App\Connections\Servarr\Clients\SonarrManualImportClient::class);
+        $this->manualImport->method('files')->willReturn(Result::successWithArray($listed));
+    }
+
+    /** A Sonarr sync that records the title folders it reads again. */
+    /** @return \ArrayObject<int, array<int, string>> */
+    private function syncsTitles(): \ArrayObject
+    {
+        /** @var \ArrayObject<int, array<int, string>> $record */
+        $record = new \ArrayObject();
+        $sync = self::createStub(\App\MediaManager\MediaManagerScanSync::class);
+        $sync->method('types')->willReturn([$this->context->getType()]);
+        $sync->method('syncChangedTitles')->willReturnCallback(static function (string $type, array $paths) use ($record): \App\MediaManager\MediaManagerSyncStats {
+            /** @var array<int, string> $paths */
+            $record->append($paths);
+
+            return new \App\MediaManager\MediaManagerSyncStats();
+        });
+        $this->scanSyncs = new \App\MediaManager\MediaManagerScanSyncs([$this->context->getType() => $sync]);
+
+        return $record;
     }
 
     /** @param array<string, MediaManagerFileRename> $plan */
@@ -751,8 +963,8 @@ final class RenameFilesInMediaManagerTest extends TestCase
             $logger,
             $resultHandler,
             $titlePaths,
-            MediaManagerPorts::servarrTitles(MediaManagerPorts::servarrCommands($this->servarrProcessor, $this->commands, $this->planner), $logger),
-            MediaManagerPorts::servarrRenamers(MediaManagerPorts::servarrCommands($this->servarrProcessor, $this->commands, $this->planner)),
+            MediaManagerPorts::servarrTitles(MediaManagerPorts::servarrCommands($this->servarrProcessor, $this->commands, $this->planner, $this->manualImport), $logger),
+            MediaManagerPorts::servarrRenamers(MediaManagerPorts::servarrCommands($this->servarrProcessor, $this->commands, $this->planner, $this->manualImport)),
             new SidecarFiles($fileTransfer, $resultHandler, FixedLongNameConfig::policy($longNamesSetting, $windowsPathLimit), ($this->owed ??= new \Tests\Support\Library\OwedSidecarMovesFactory())->repository),
             $fileTransfer,
             RemoteRenameWaitFactory::onDisk(),
@@ -761,7 +973,27 @@ final class RenameFilesInMediaManagerTest extends TestCase
             $this->libraryRows ?? self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class),
             $this->shortenedNames(),
             $this->keptOrders(),
+            $this->scanSyncs ?? new \App\MediaManager\MediaManagerScanSyncs([]),
+            $this->items ?? $this->items(),
         );
+    }
+
+    /**
+     * Items that answer every placement, and note each file named as a part with its part.
+     *
+     * @param array<int, int> $parted
+     */
+    private function items(array &$parted = []): \App\Library\Identity\RenumberedItems
+    {
+        $items = self::createStub(\App\Library\Identity\RenumberedItems::class);
+        $items->method('place')->willReturn(Result::successWithArray([]));
+        $items->method('asPart')->willReturnCallback(static function (int $fileId, int $part) use (&$parted): Result {
+            $parted[$fileId] = $part;
+
+            return Result::successWithInt($fileId);
+        });
+
+        return $items;
     }
 
     private function keptOrders(): \App\MediaServer\EpisodeOrders\KeptOrderRepository

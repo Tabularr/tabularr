@@ -322,11 +322,14 @@ final class ScheduledTaskLauncherTest extends TestCase
             ->willReturn(Result::successWithArray([['id' => 1, 'config_key' => 'tv', 'name' => 'TV', 'description' => '', 'kind' => 'library']]));
         $this->taskHandler->expects($this->never())->method('launch');
 
+        // The scheduler logs the refusal it gets back, so the count includes that line.
         $result = $this->launcher->launch($this->schedule(taskKey: TaskKeys::scan('scan')));
+        (new ResultHandler($this->logger))->log($result, __METHOD__);
 
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('No active library paths', $result->getMessage());
-        self::assertCount(1, $this->logger->messagesAt(LogLevel::Warning), 'A library whose every folder is gone is a fault, so it warns once.');
+        self::assertSame(['No active library paths for scan schedule "Test Schedule".'], $this->logger->messagesAt(LogLevel::Warning), 'A library whose every folder is gone is a fault, so it warns once, with the schedule\'s name.');
+        self::assertSame([], $this->logger->messagesAt(LogLevel::Error));
     }
 
     /** A new install with no library is not at fault, so its scan schedules pass at debug and leave no Events row. */

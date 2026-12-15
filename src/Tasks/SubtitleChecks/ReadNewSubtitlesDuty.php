@@ -11,7 +11,7 @@ use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertRepository;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Facts\SubtitleFactsRules;
-use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\AfterStartupLauncher;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\ActiveLibraryScans;
 use App\Tasks\Jobs\TaskJobRepository;
@@ -32,6 +32,8 @@ use Override;
  * waits, and asks again after them, so a run a scan paused goes on once the scan ends. When a run
  * left rows owed and nothing was listed since, it waits before the next, twice as long each time
  * up to {@see LONGEST_WAIT_SECONDS}, so a row that no read can settle starts no run after run.
+ * A run it starts in the first minutes after Tabularr started waits until the startup wait ends,
+ * through {@see AfterStartupLauncher}.
  */
 final class ReadNewSubtitlesDuty implements BackgroundDuty
 {
@@ -46,6 +48,9 @@ final class ReadNewSubtitlesDuty implements BackgroundDuty
 
     /** The longest such wait. */
     private const int LONGEST_WAIT_SECONDS = 3600;
+
+    /** What a run reads, on its card's Target line, which also says when a run held by the startup wait starts. */
+    public const string TARGET_SUMMARY = 'Every subtitle on the New Subtitles page whose alerts Tabularr has not read yet.';
 
     private ?float $lastTick = null;
 
@@ -64,7 +69,7 @@ final class ReadNewSubtitlesDuty implements BackgroundDuty
         private readonly SubtitleChecks $checks,
         private readonly SubtitleFactsRules $rules,
         private readonly ActiveLibraryScans $scans,
-        private readonly TaskHandler $taskHandler,
+        private readonly AfterStartupLauncher $launcher,
         private readonly TaskRegistry $taskRegistry,
         private readonly TaskJobRepository $jobs,
         private readonly MonotonicClock $clock,
@@ -141,9 +146,10 @@ final class ReadNewSubtitlesDuty implements BackgroundDuty
         }
         $this->launchedFor = $state;
         $this->launchedAt = $now;
-        $launched = $this->taskHandler->launch([
+        $launched = $this->launcher->launch([
             'task_key'       => $taskKey,
             'trigger_source' => 'auto',
+            'target_summary' => self::TARGET_SUMMARY,
         ])->log($this->handler, __METHOD__);
 
         return $launched->isFailure() ? Result::noOp() : Result::success();

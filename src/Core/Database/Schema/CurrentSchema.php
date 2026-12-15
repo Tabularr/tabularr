@@ -113,9 +113,6 @@ final class CurrentSchema
 
         $this->createTitleTagTables();
 
-        /* sql-identifier: mediaTitleMovePairsDdl() returns only literal DDL */
-        $this->db->exec(self::mediaTitleMovePairsDdl());
-
         // media_volumes holds one row per season or disc, which is the grouping level.
         // Source-neutral canonical core. See docs/MEDIA_IDENTITY.md "Identity and resolved
         // metadata". `number` is the ordinal, a season for a series and a disc for an album,
@@ -1394,8 +1391,6 @@ final class CurrentSchema
         $this->ddl->addColumnIfMissing('library_paths', 'first_scanned_at', self::LIBRARY_PATH_FIRST_SCANNED_AT);
         // When a library scan first indexed a file of a library path. See LibraryFirstScans.
         $this->ddl->addColumnIfMissing('library_paths', 'first_scan_started_at', self::LIBRARY_PATH_FIRST_SCAN_STARTED_AT);
-        // Whether a pair's files matched while the old title's storage listed nothing. See MediaTitleMovePairs.
-        $this->ddl->addColumnIfMissing('media_title_move_pairs', 'matched_while_away', self::MOVE_PAIR_MATCHED_WHILE_AWAY);
         // When a person ignored a New Subtitles row, and the row's language. See V255NewSubtitleStates.
         $this->ddl->addColumnIfMissing('media_new_subtitles', 'ignored_at', self::NEW_SUBTITLE_IGNORED_AT);
         $this->ddl->addColumnIfMissing('media_new_subtitles', 'language', self::NEW_SUBTITLE_LANGUAGE);
@@ -1501,9 +1496,6 @@ final class CurrentSchema
         }
         // What each media server shows of an episode, after the columns it holds. See V285ShownEpisodeIndexes.
         $this->db->exec(self::MEDIASERVER_ENTRY_INDEX);
-        // Whether a moved title pair waits for a decision, and the index the count reads. See V287MovedTitlePairsOpen.
-        $this->ddl->addColumnIfMissing('media_title_move_pairs', 'open', self::MOVE_PAIR_OPEN);
-        $this->db->exec(self::MOVE_PAIR_OPEN_INDEX);
         // The key a title's credit is unique on, once per provider connection. See V289ProviderCastPerConnection.
         $this->db->exec(self::TITLE_CREDIT_UNIQUE_INDEX);
         // The indexes the counts of Metadata Matches read. See V291MatchesCountIndexes.
@@ -1559,6 +1551,13 @@ final class CurrentSchema
         // answered for. See docs/TITLE_TAG_SYNC.md "A tag's state".
         foreach (self::titleTagStateStatements() as $sql) {
             /* sql-identifier: titleTagStateStatements() returns only literal DDL */
+            $this->db->exec($sql);
+        }
+        // The title each title is merged into, the Title History with its triggers, and the
+        // titles a person kept apart. See V331TitleMergeAndHistory.
+        $this->ddl->addColumnIfMissing('media_titles', 'merged_into_id', self::TITLE_MERGED_INTO);
+        foreach (self::titleHistoryStatements() as $sql) {
+            /* sql-identifier: titleHistoryStatements() returns only literal DDL */
             $this->db->exec($sql);
         }
     }
@@ -2579,29 +2578,6 @@ SQL;
     }
 
     /**
-     * One row per pair of titles a copy then a delete left: `media_title_id` lost every file,
-     * and `new_media_title_id` holds the same folder name and id at another folder. Metadata
-     * Matches offers each pair until Keep as One Title folds it or Keep Both sets
-     * `kept_apart_at`. See docs/MEDIA_IDENTITY.md "A title copied then deleted is offered as a pair".
-     */
-    public static function mediaTitleMovePairsDdl(): string
-    {
-        return <<<'SQL'
-CREATE TABLE IF NOT EXISTS media_title_move_pairs (
-    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
-    media_title_id     INTEGER NOT NULL,
-    new_media_title_id INTEGER NOT NULL,
-    found_at           TEXT    NOT NULL,
-    kept_apart_at      TEXT,
-    UNIQUE (media_title_id, new_media_title_id),
-    FOREIGN KEY (media_title_id) REFERENCES media_titles(id) ON DELETE CASCADE,
-    FOREIGN KEY (new_media_title_id) REFERENCES media_titles(id) ON DELETE CASCADE
-);
-CREATE INDEX IF NOT EXISTS idx_media_title_move_pairs_new_title ON media_title_move_pairs(new_media_title_id);
-SQL;
-    }
-
-    /**
      * One row per title whose new folder Sonarr or Radarr has not taken yet, because it did
      * not answer when the title moved. `from_path` is the local folder the service held the
      * item at, and the folder is sent only while the service still holds the item there. See
@@ -2823,11 +2799,34 @@ SQL;
     }
 
     /**
+     * Each file's date from its media servers in use, as `media_file_id, added_at` rows, for the
+     * files that `$fileCondition` picks from `mediaserver_files`: the earliest `remote_added_at`
+     * of a connection in use from 1990 on. A file no such row dates gives no row. The triggers and
+     * {@see \App\Library\Statistics\FileAddedDatesOwed} both date a file with it.
+     * `$fileCondition` is code-built SQL over `media_file_id`, never a value.
+     */
+    public static function fileServerAddedDatesSql(string $fileCondition): string
+    {
+        return "SELECT media_file_id, MIN(CAST(strftime('%s', remote_added_at) AS INTEGER)) FROM mediaserver_files
+         WHERE {$fileCondition} AND remote_added_at >= '1990-01-01' AND " . ConnectionInUseSql::predicate('connection_id') . "
+         GROUP BY media_file_id HAVING MIN(CAST(strftime('%s', remote_added_at) AS INTEGER)) IS NOT NULL";
+    }
+
+    /**
      * When each title and each file joined the library, as unix epochs that triggers keep
      * current. `media_titles.added_at` is {@see titleAddedDateSql()}: its sources' earliest
      * date, else its files' oldest modified time. `media_file_server_added_dates` holds the
-     * earliest its media servers report for a file, and a file no server dates has no row. A
-     * source date before 1990 is a placeholder, such as `0001-01-01`, and is skipped.
+     * earliest its media servers in use report for a file, and a file no such server dates has
+     * no row. A source date before 1990 is a placeholder, such as `0001-01-01`, and is skipped.
+     *
+     * A connection turned off or on, or deleted, dates its titles again in the same statement,
+     * because a title holds few rows. Its files are dated again in a background run instead,
+     * because a media server can hold half a million file rows, which took 3 to 5 seconds to date
+     * again: the trigger `connections_file_added_in_use` records the connection in
+     * `connection_owed_file_dates` with the place the run has reached, and
+     * {@see \App\Library\Statistics\FileAddedDatesOwed} dates its files a range at a time from
+     * that place. A connection changed again while the run passes its files starts again from the
+     * first file.
      *
      * Triggers keep both, so no writer of the source tables or of the file chain can leave a
      * date stale. A file trigger works the title's date out again only when the change can
@@ -2846,9 +2845,7 @@ SQL;
             WHERE id = {$id} AND added_at IS NOT {$date};";
         $fileRecompute = static fn(string $id): string => "DELETE FROM media_file_server_added_dates WHERE media_file_id = {$id};
         INSERT INTO media_file_server_added_dates (media_file_id, added_at)
-        SELECT media_file_id, MIN(CAST(strftime('%s', remote_added_at) AS INTEGER)) FROM mediaserver_files
-         WHERE media_file_id = {$id} AND remote_added_at >= {$since}
-         GROUP BY media_file_id HAVING MIN(CAST(strftime('%s', remote_added_at) AS INTEGER)) IS NOT NULL;";
+        " . self::fileServerAddedDatesSql("media_file_id = {$id}") . ';';
         // The title of the item `$row` names, and its stored date.
         $titleOf = static fn(string $row): string => "(SELECT media_title_id FROM media_items WHERE id = {$row}.media_item_id)";
         $dateOf = static fn(string $row): string => "(SELECT mt.added_at FROM media_items mi JOIN media_titles mt ON mt.id = mi.media_title_id WHERE mi.id = {$row}.media_item_id)";
@@ -2867,9 +2864,14 @@ SQL;
                 FOREIGN KEY (media_file_id) REFERENCES media_files(id)
             )',
             'CREATE INDEX IF NOT EXISTS idx_media_file_server_added_dates_added_at ON media_file_server_added_dates(added_at)',
+            'CREATE TABLE IF NOT EXISTS connection_owed_file_dates (
+                connection_id INTEGER PRIMARY KEY,
+                after_file_id INTEGER NOT NULL DEFAULT 0
+            )',
             "CREATE TRIGGER IF NOT EXISTS mediaserver_files_added_inserted
     AFTER INSERT ON mediaserver_files
     WHEN NEW.remote_added_at >= {$since} AND strftime('%s', NEW.remote_added_at) IS NOT NULL
+     AND " . ConnectionInUseSql::predicate('NEW.connection_id') . "
     BEGIN
         INSERT INTO media_file_server_added_dates (media_file_id, added_at)
         VALUES (NEW.media_file_id, CAST(strftime('%s', NEW.remote_added_at) AS INTEGER))
@@ -2887,6 +2889,15 @@ SQL;
     WHEN OLD.remote_added_at >= {$since}
     BEGIN
         " . $fileRecompute('OLD.media_file_id') . "
+    END",
+            // A media server turned off or on, or deleted, owes its files a new date from its first file.
+            "CREATE TRIGGER IF NOT EXISTS connections_file_added_in_use
+    AFTER UPDATE OF enabled, deleted_at ON connections
+    WHEN " . ConnectionInUseSql::row('OLD') . ' IS NOT ' . ConnectionInUseSql::row('NEW') . "
+    BEGIN
+        INSERT INTO connection_owed_file_dates (connection_id, after_file_id)
+        SELECT NEW.id, 0 WHERE EXISTS (SELECT 1 FROM mediaserver_files WHERE connection_id = NEW.id)
+        ON CONFLICT(connection_id) DO UPDATE SET after_file_id = 0;
     END",
             "CREATE TRIGGER IF NOT EXISTS media_files_title_added_inserted
     AFTER INSERT ON media_files
@@ -3023,6 +3034,29 @@ SQL;
         return $statements;
     }
 
+    /**
+     * The names of the triggers {@see currentAddedDateStatements()} creates that keep a file's
+     * date from its media servers, which a step drops before it makes them again.
+     */
+    public const array FILE_ADDED_DATE_TRIGGERS = [
+        'connections_file_added_in_use',
+        'mediaserver_files_added_inserted', 'mediaserver_files_added_updated', 'mediaserver_files_added_deleted',
+    ];
+
+    /**
+     * The connections turned on or off, deleted, marked missing, or brought back whose titles a
+     * merge has not yet been owed for. A save writes one row for each such connection, and
+     * {@see \App\Library\Merge\MediaTitleOwedMergeRepository::oweRecordedConnections()} owes
+     * the merges of every title the connection holds a row of later, outside the save, because
+     * reading those titles took over 4 seconds for a media server on a large library. A
+     * connection recorded again gets a new `id`, which AUTOINCREMENT never gives twice, so a run
+     * that owed its titles before the second change leaves the newer row for the next run.
+     */
+    public const string CONNECTION_OWED_TITLE_MERGES_DDL = 'CREATE TABLE IF NOT EXISTS connection_owed_title_merges (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                connection_id INTEGER NOT NULL UNIQUE
+            )';
+
     /** The names of the triggers {@see currentAddedDateStatements()} creates that keep a title's date. */
     public const array TITLE_ADDED_DATE_TRIGGERS = [
         'connections_title_added_in_use',
@@ -3140,21 +3174,6 @@ SQL;
      */
     public const string LIBRARY_PATH_FIRST_SCAN_STARTED_AT = 'TEXT';
 
-    /**
-     * The type of `media_title_move_pairs.matched_while_away`, 1 when a scan matched every file
-     * of the old title to a file of the new one while the old title's storage listed nothing.
-     */
-    public const string MOVE_PAIR_MATCHED_WHILE_AWAY = 'INTEGER NOT NULL DEFAULT 0';
-
-    /**
-     * The type of `media_title_move_pairs.open`, 1 while the pair waits for a decision, which
-     * {@see \App\Library\Identity\MediaTitleMovePairRepository} keeps current, so the count the top
-     * bar shows reads {@see self::MOVE_PAIR_OPEN_INDEX} alone.
-     */
-    public const string MOVE_PAIR_OPEN = 'INTEGER NOT NULL DEFAULT 0';
-
-    /** The open moved title pairs, the earliest found first, which the count and the Moved Titles view read. */
-    public const string MOVE_PAIR_OPEN_INDEX = 'CREATE INDEX IF NOT EXISTS idx_media_title_move_pairs_open ON media_title_move_pairs(found_at, id) WHERE open = 1';
     /** When a person chose to ignore a row of the New Subtitles page, or NULL. See V255NewSubtitleStates. */
     public const string NEW_SUBTITLE_IGNORED_AT = 'TEXT';
     /** A New Subtitles row's language as an uppercase two-letter code, or NULL when it names none. See V255NewSubtitleStates. */
@@ -3316,6 +3335,251 @@ SQL;
         'CREATE INDEX IF NOT EXISTS idx_media_title_tags_tag_title ON media_title_tags(tag_id, media_title_id)',
         'CREATE INDEX IF NOT EXISTS idx_media_title_tags_source ON media_title_tags(source_kind, source_key)',
     ];
+
+    /**
+     * The type of `media_titles.merged_into_id`: the title this title is merged into, or NULL. A
+     * merged title holds no file row and keeps its own folder and rows, so Split Apart brings it
+     * back as it was. See docs/MEDIA_IDENTITY.md "A title whose folder moved merges by itself".
+     */
+    /**
+     * The type of `media_title_move_pairs.matched_while_away`, which V249 shipped naming. The
+     * fresh schema no longer has the table, because V331 drops it.
+     */
+    public const string MOVE_PAIR_MATCHED_WHILE_AWAY = 'INTEGER NOT NULL DEFAULT 0';
+
+    public const string TITLE_MERGED_INTO = 'INTEGER REFERENCES media_titles(id) ON DELETE SET NULL';
+
+    /**
+     * The time a Title History trigger writes, in Unix seconds, which SQLite 3.37 reads too, where
+     * `unixepoch()` needs 3.38.
+     */
+    private const string HISTORY_NOW = "CAST(strftime('%s', 'now') AS INTEGER)";
+
+    /**
+     * The Title History: the table, its indexes, the triggers that write a row for every change to
+     * a title's folder, its merges and splits, and each choice a person makes on it, the index of
+     * merged titles, and the pairs a person kept apart.
+     *
+     * A trigger runs inside the statement's own transaction, so the row commits or rolls back with
+     * the change and no writer can change a title without it. A trigger cannot know who acted, so
+     * a folder row says Tabularr and a choice row says a person, and
+     * `App\Library\TitleHistory\TitleHistory::record()` names the actor, the task run, and the merge
+     * or split a row belongs to for the rows written inside it. `action` holds an
+     * `App\Library\TitleHistory\TitleEventAction` value, which `TitleHistoryTriggersTest` keeps in
+     * step with the numbers here. `value` holds the old folder for a folder row, the tag id for a
+     * tag row, and a short JSON of the old and new parts for a choice row. A merge row's `value` is
+     * written by the merge, with what Split Apart needs. See docs/MEDIA_IDENTITY.md "Title History".
+     *
+     * `media_title_split_choices` holds each pair of titles a person kept apart, by Keep Both before
+     * V331 or by Split Apart, which Tabularr never merges.
+     *
+     * @return list<string>
+     */
+    public static function titleHistoryStatements(): array
+    {
+        $now = self::HISTORY_NOW;
+        $event = static fn(string $title, int $action, string $actor, string $value, string $other = 'NULL'): string
+            => "INSERT INTO media_title_events (media_title_id, at, action, actor, other_title_id, value) VALUES ($title, $now, $action, $actor, $other, $value);";
+        $trigger = static fn(string $name, string $when, string $table, string $condition, string $body): string
+            => "CREATE TRIGGER IF NOT EXISTS title_history_$name AFTER $when ON $table" . ($condition === '' ? '' : " WHEN $condition") . " BEGIN $body END";
+        $providerChoice = static fn(string $row): string => "json_object('id', $row.provider_id, 'c', $row.confirmed_at IS NOT NULL, 'eo', $row.episode_order,
+            'eon', $row.episode_order_name, 'np', $row.not_on_provider_at IS NOT NULL, 'h', $row.hidden_at IS NOT NULL,
+            'oh', $row.episode_orders_hidden_at IS NOT NULL, 'nh', $row.next_episode_hidden_at IS NOT NULL)";
+        $metadataChoice = static fn(string $row): string => "json_object('fs', $row.first_source, 'pl', $row.provider_language,
+            'cc', $row.certification_country, 'ot', $row.use_original_title)";
+        // A row deleted with its title, as a purge's foreign keys delete it, writes nothing, because
+        // the title it would name is gone.
+        $titleExists = static fn(string $row): string => "EXISTS (SELECT 1 FROM media_titles WHERE id = $row.media_title_id)";
+        // A provider choice row that holds no choice, as hiding a title and showing it again leaves
+        // one, is no change of the title, so adding or deleting it writes nothing.
+        $holdsAChoice = static fn(string $row): string => "($row.provider_id IS NOT NULL OR $row.confirmed_at IS NOT NULL OR $row.episode_order IS NOT NULL
+            OR $row.episode_order_name IS NOT NULL OR $row.not_on_provider_at IS NOT NULL OR $row.hidden_at IS NOT NULL
+            OR $row.episode_orders_hidden_at IS NOT NULL OR $row.next_episode_hidden_at IS NOT NULL)";
+        // An episode's title, which is NULL once the episode is gone, so its triggers write nothing then.
+        $titleOfEntry = static fn(string $row): string => "(SELECT media_title_id FROM media_entries WHERE id = $row.media_entry_id)";
+
+        return [
+            'CREATE TABLE IF NOT EXISTS media_title_events (
+                id             INTEGER PRIMARY KEY,
+                media_title_id INTEGER NOT NULL REFERENCES media_titles(id) ON DELETE CASCADE,
+                at             INTEGER NOT NULL,
+                action         INTEGER NOT NULL,
+                actor          INTEGER NOT NULL DEFAULT 0,
+                job_id         INTEGER REFERENCES jobs(id) ON DELETE SET NULL,
+                part_of        INTEGER,
+                other_title_id INTEGER REFERENCES media_titles(id) ON DELETE SET NULL,
+                value          TEXT
+            )',
+            'CREATE INDEX IF NOT EXISTS idx_media_title_events_title ON media_title_events(media_title_id, id)',
+            'CREATE INDEX IF NOT EXISTS idx_media_title_events_other ON media_title_events(other_title_id) WHERE other_title_id IS NOT NULL',
+            'CREATE INDEX IF NOT EXISTS idx_media_titles_merged_into ON media_titles(merged_into_id) WHERE merged_into_id IS NOT NULL',
+            'CREATE TABLE IF NOT EXISTS media_title_split_choices (
+                media_title_id       INTEGER NOT NULL REFERENCES media_titles(id) ON DELETE CASCADE,
+                other_media_title_id INTEGER NOT NULL REFERENCES media_titles(id) ON DELETE CASCADE,
+                kept_apart_at        TEXT    NOT NULL,
+                PRIMARY KEY (media_title_id, other_media_title_id)
+            ) WITHOUT ROWID',
+            'CREATE INDEX IF NOT EXISTS idx_media_title_split_choices_other ON media_title_split_choices(other_media_title_id)',
+            // 1, a folder moved or renamed: the old folder.
+            $trigger(
+                'folder',
+                'UPDATE OF title_path',
+                'media_titles',
+                "OLD.title_path IS NOT NEW.title_path AND OLD.title_path <> ''",
+                $event('OLD.id', 1, '0', 'OLD.title_path'),
+            ),
+            // 2 and 3, a merge: on the title kept, and on the title merged into it.
+            $trigger(
+                'merged',
+                'UPDATE OF merged_into_id',
+                'media_titles',
+                'NEW.merged_into_id IS NOT NULL AND OLD.merged_into_id IS NOT NEW.merged_into_id',
+                $event('NEW.merged_into_id', 2, '0', 'NULL', 'OLD.id') . ' ' . $event('OLD.id', 3, '0', 'NULL', 'NEW.merged_into_id'),
+            ),
+            // 4 and 5, a split: on the title kept, and on the title split from it.
+            $trigger(
+                'split',
+                'UPDATE OF merged_into_id',
+                'media_titles',
+                'OLD.merged_into_id IS NOT NULL AND NEW.merged_into_id IS NULL',
+                $event('OLD.merged_into_id', 4, '0', 'NULL', 'OLD.id') . ' ' . $event('OLD.id', 5, '0', 'NULL', 'OLD.merged_into_id'),
+            ),
+            // 10 and 11, a tag turned on or off by a person, or by Tabularr for a person: the tag id.
+            $trigger(
+                'tag_on',
+                'INSERT',
+                'media_title_tags',
+                "NEW.source_kind IN ('person', 'tabularr')",
+                $event('NEW.media_title_id', 10, "CASE NEW.source_kind WHEN 'person' THEN 1 ELSE 0 END", 'NEW.tag_id'),
+            ),
+            $trigger(
+                'tag_off',
+                'INSERT',
+                'title_tag_removals',
+                "NEW.source_kind IN ('person', 'tabularr')",
+                $event('NEW.media_title_id', 11, "CASE NEW.source_kind WHEN 'person' THEN 1 ELSE 0 END", 'NEW.tag_id'),
+            ),
+            $trigger(
+                'tag_off_again',
+                'UPDATE',
+                'title_tag_removals',
+                "NEW.source_kind IN ('person', 'tabularr') AND NEW.changed_at IS NOT OLD.changed_at",
+                $event('NEW.media_title_id', 11, "CASE NEW.source_kind WHEN 'person' THEN 1 ELSE 0 END", 'NEW.tag_id'),
+            ),
+            // 20, a match, Not on a provider, an episode order, or a hiding.
+            $trigger(
+                'provider_choice_added',
+                'INSERT',
+                'metadataprovider_title_choices',
+                $holdsAChoice('NEW'),
+                $event('NEW.media_title_id', 20, '1', "json_object('s', NEW.service, 'o', NULL, 'n', json(" . $providerChoice('NEW') . '))'),
+            ),
+            $trigger(
+                'provider_choice_changed',
+                'UPDATE',
+                'metadataprovider_title_choices',
+                'OLD.provider_id IS NOT NEW.provider_id
+                OR (OLD.confirmed_at IS NULL) <> (NEW.confirmed_at IS NULL) OR OLD.episode_order IS NOT NEW.episode_order
+                OR OLD.episode_order_name IS NOT NEW.episode_order_name OR (OLD.not_on_provider_at IS NULL) <> (NEW.not_on_provider_at IS NULL)
+                OR (OLD.hidden_at IS NULL) <> (NEW.hidden_at IS NULL) OR (OLD.episode_orders_hidden_at IS NULL) <> (NEW.episode_orders_hidden_at IS NULL)
+                OR (OLD.next_episode_hidden_at IS NULL) <> (NEW.next_episode_hidden_at IS NULL)',
+                $event('NEW.media_title_id', 20, '1', "json_object('s', NEW.service, 'o', json(" . $providerChoice('OLD') . "), 'n', json(" . $providerChoice('NEW') . '))'),
+            ),
+            $trigger(
+                'provider_choice_removed',
+                'DELETE',
+                'metadataprovider_title_choices',
+                $titleExists('OLD') . ' AND ' . $holdsAChoice('OLD'),
+                $event('OLD.media_title_id', 20, '1', "json_object('s', OLD.service, 'o', json(" . $providerChoice('OLD') . "), 'n', NULL)"),
+            ),
+            // 21, the metadata choices.
+            $trigger(
+                'metadata_choice_added',
+                'INSERT',
+                'media_title_metadata_choices',
+                '',
+                $event('NEW.media_title_id', 21, '1', "json_object('o', NULL, 'n', json(" . $metadataChoice('NEW') . '))'),
+            ),
+            $trigger(
+                'metadata_choice_changed',
+                'UPDATE',
+                'media_title_metadata_choices',
+                'OLD.first_source IS NOT NEW.first_source
+                OR OLD.provider_language IS NOT NEW.provider_language OR OLD.certification_country IS NOT NEW.certification_country
+                OR OLD.use_original_title IS NOT NEW.use_original_title',
+                $event('NEW.media_title_id', 21, '1', "json_object('o', json(" . $metadataChoice('OLD') . "), 'n', json(" . $metadataChoice('NEW') . '))'),
+            ),
+            $trigger(
+                'metadata_choice_removed',
+                'DELETE',
+                'media_title_metadata_choices',
+                $titleExists('OLD'),
+                $event('OLD.media_title_id', 21, '1', "json_object('o', json(" . $metadataChoice('OLD') . "), 'n', NULL)"),
+            ),
+            // 22, the folder name kept on purpose, with the reason Shorten Long Paths for Windows gives
+            // a name it shortened.
+            $trigger(
+                'folder_name_kept',
+                'INSERT',
+                'media_title_folder_choices',
+                '',
+                $event('NEW.media_title_id', 22, '1', "json_object('o', NULL, 'n', NEW.folder_name, 'r', NEW.reason)"),
+            ),
+            $trigger(
+                'folder_name_changed',
+                'UPDATE',
+                'media_title_folder_choices',
+                'OLD.folder_name IS NOT NEW.folder_name',
+                $event('NEW.media_title_id', 22, '1', "json_object('o', OLD.folder_name, 'n', NEW.folder_name, 'r', NEW.reason)"),
+            ),
+            $trigger(
+                'folder_name_released',
+                'DELETE',
+                'media_title_folder_choices',
+                $titleExists('OLD'),
+                $event('OLD.media_title_id', 22, '1', "json_object('o', OLD.folder_name, 'n', NULL)"),
+            ),
+            // 23, an app tag link hidden on the title or shown again: the link id.
+            $trigger(
+                'tag_link_hidden',
+                'INSERT',
+                'tag_mapping_exclusions',
+                '',
+                $event('NEW.media_title_id', 23, '1', "json_object('m', NEW.mapping_id, 'h', 1)"),
+            ),
+            $trigger(
+                'tag_link_shown',
+                'DELETE',
+                'tag_mapping_exclusions',
+                $titleExists('OLD'),
+                $event('OLD.media_title_id', 23, '1', "json_object('m', OLD.mapping_id, 'h', 0)"),
+            ),
+            // 24, an episode matched by hand, or the match cleared: the episode and the provider's ids.
+            $trigger(
+                'episode_matched',
+                'INSERT',
+                'metadataprovider_entry_matches',
+                "NEW.state = 'person' AND " . $titleOfEntry('NEW') . ' IS NOT NULL',
+                $event($titleOfEntry('NEW'), 24, '1', "json_object('e', NEW.media_entry_id, 's', NEW.service, 'o', NULL, 'n', NEW.provider_id)"),
+            ),
+            $trigger(
+                'episode_match_changed',
+                'UPDATE',
+                'metadataprovider_entry_matches',
+                "(OLD.state = 'person' OR NEW.state = 'person')
+                AND (OLD.state IS NOT NEW.state OR OLD.provider_id IS NOT NEW.provider_id) AND " . $titleOfEntry('NEW') . ' IS NOT NULL',
+                $event($titleOfEntry('NEW'), 24, '1', "json_object('e', NEW.media_entry_id, 's', NEW.service,
+                    'o', CASE WHEN OLD.state = 'person' THEN OLD.provider_id END, 'n', CASE WHEN NEW.state = 'person' THEN NEW.provider_id END)"),
+            ),
+            $trigger(
+                'episode_match_cleared',
+                'DELETE',
+                'metadataprovider_entry_matches',
+                "OLD.state = 'person' AND " . $titleOfEntry('OLD') . ' IS NOT NULL',
+                $event($titleOfEntry('OLD'), 24, '1', "json_object('e', OLD.media_entry_id, 's', OLD.service, 'o', OLD.provider_id, 'n', NULL)"),
+            ),
+        ];
+    }
 
     /**
      * The tables of a tag's off state, of what each link confirmed and owes, and of the items each
@@ -4156,6 +4420,7 @@ END',
                 data_went ' . self::OWED_MERGE_DATA_WENT . ',
                 FOREIGN KEY (media_title_id) REFERENCES media_titles(id)
             )',
+            self::CONNECTION_OWED_TITLE_MERGES_DDL,
             'CREATE INDEX IF NOT EXISTS idx_metadataprovider_volumes_fetched ON metadataprovider_volumes(fetched_at)',
             ...self::METADATA_PROVIDER_ENTRIES_INDEXES,
             self::METADATA_PROVIDER_ENTRIES_PROVIDER_ID_INDEX,

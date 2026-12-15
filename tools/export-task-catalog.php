@@ -167,7 +167,7 @@ function site_task_class_file(string $class, string $root): string
  * only where its description or warning mentions another option, a choice, or its own choice,
  * which the task page marks as Run Task does through TaskOptionNames. A field states
  * `filled_by_page` when its default is below its minimum, because the option then names a row
- * that the page starting the task always fills in, such as the pair Keep as One Title joins, and
+ * that the page starting the task always fills in, such as the file a restore puts back, and
  * the task page shows that rather than a default the option refuses.
  *
  * @param array<int|string, mixed> $schema

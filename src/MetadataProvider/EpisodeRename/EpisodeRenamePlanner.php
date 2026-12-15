@@ -19,6 +19,7 @@ use App\Library\Rename\EpisodeNumberRewriter;
 use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\SeasonFolderNames;
 use App\Library\Rename\SidecarFolderListing;
+use App\Library\Scanner\MediaPartParser;
 use App\Library\Scanner\SeriesEntryParser;
 use App\Library\ValueObjects\EntryNumbers;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
@@ -34,6 +35,11 @@ use App\MetadataProvider\SearchMatchHolds;
  * A series is renamed whole or not at all. One file the order does not place stops it, unless the
  * run renames in part, and then that file and every file that would take its number stay as they
  * are. See docs/METADATA_PROVIDERS.md "Renaming to an order".
+ *
+ * Two files that would take one number stop the series, unless a person chose them as the parts of
+ * that episode in Reorder Files. Those are named as its parts: the first keeps a part
+ * ending it has, such as ` pt1`, or takes ` - part1`, and every later part is named from the first
+ * one's new name with the same ending and its own index, so Plex stacks them.
  *
  * A series whose only match is a search match nobody confirmed is not renamed at all, as
  * {@see \App\MetadataProvider\Support\SearchMatchHold} decides, and its plan says so in its stop.
@@ -57,9 +63,10 @@ class EpisodeRenamePlanner
      * @param bool $seasonFolders Whether a file whose season changes moves to that season's folder.
      * @param bool $inPart Whether a series is renamed without the files that stop it.
      * @param list<string>|null $runPaths The files the run holds, null where it holds them all.
+     * @param list<list<int>> $parts The library ids of each group of files a person chose as the parts of one episode, part 1 first.
      * @return Result<SeriesRenamePlan>
      */
-    public function plan(int $titleId, string $order, bool $seasonFolders, bool $inPart, ?array $runPaths = null, ?LongNameMode $longNames = null): Result
+    public function plan(int $titleId, string $order, bool $seasonFolders, bool $inPart, ?array $runPaths = null, ?LongNameMode $longNames = null, array $parts = []): Result
     {
         $title = $this->repository->title($titleId);
         if ($title->isFailure()) {
@@ -105,6 +112,7 @@ class EpisodeRenamePlanner
         }
 
         $placed = $this->placed($files->getValue(), $matches->getValue(), $members);
+        $placed = self::asParts($placed, $parts);
         $placed = $this->named($placed, $titlePath, $members, $seasonFolders, $longNames);
         $run = $runPaths === null ? null : array_fill_keys($runPaths, true);
         foreach ($placed as $path => $file) {
@@ -190,6 +198,43 @@ class EpisodeRenamePlanner
         }
 
         return $this->withVersionsLeftBehind($placed);
+    }
+
+    /**
+     * The files of each group a person chose as the parts of one episode, marked as its parts in the
+     * group's order, where the order places every file of the group on that one episode. A part
+     * that already has the number is renamed too, because it takes a part ending. A group the order
+     * places otherwise, or one whose files the series does not hold, stays as it is, so its files
+     * keep each other from the number as any two files of one number do.
+     *
+     * @param array<string, EpisodeRenameFile> $files
+     * @param list<list<int>> $parts
+     * @return array<string, EpisodeRenameFile>
+     */
+    private static function asParts(array $files, array $parts): array
+    {
+        $byId = [];
+        foreach ($files as $path => $file) {
+            $byId[$file->mediaFileId][] = (string) $path;
+        }
+        foreach ($parts as $group) {
+            $paths = array_values(array_map(static fn(array $found): string => $found[0], array_filter(
+                array_map(static fn(int $id): array => $byId[$id] ?? [], $group),
+                static fn(array $found): bool => count($found) === 1,
+            )));
+            $placed = array_all($paths, static fn(string $path): bool => in_array($files[$path]->state, [EpisodeRenameState::Same, EpisodeRenameState::Rename], true));
+            $places = array_unique(array_map(static fn(string $path): string => implode(',', $files[$path]->placesAfter()), $paths));
+            if (count($paths) < 2 || count($paths) !== count($group) || !$placed || count($places) !== 1) {
+                continue;
+            }
+            $key = 'parts:' . implode(',', $group);
+            foreach ($paths as $index => $path) {
+                $file = $files[$path];
+                $files[$path] = $file->to($file->toSeason, $file->toEpisodes === [] ? $file->episodes : $file->toEpisodes, EpisodeRenameState::Rename)->asPart($key, $index + 1);
+            }
+        }
+
+        return $files;
     }
 
     /**
@@ -283,12 +328,55 @@ class EpisodeRenamePlanner
         $folders = $seasonFolders ? self::seasonFolders($files, $titlePath) : null;
         $listing = new SidecarFolderListing();
         foreach ($files as $path => $file) {
-            if ($file->state === EpisodeRenameState::Rename) {
+            if ($file->state === EpisodeRenameState::Rename && $file->part < 2) {
                 $files[$path] = $this->renamed($file, $titlePath, $members, $folders, $longNames, $listing);
+            }
+        }
+        foreach ($files as $path => $file) {
+            $first = $file->part > 1 ? array_find($files, static fn(EpisodeRenameFile $other): bool => $other->partsOf === $file->partsOf && $other->part === 1) : null;
+            if ($first !== null && $file->state === EpisodeRenameState::Rename) {
+                $files[$path] = $this->namedAfter($file, $first, $longNames, $listing);
+            }
+        }
+        // A part whose name already is the one it gets keeps it.
+        foreach ($files as $path => $file) {
+            if ($file->part > 0 && $file->state === EpisodeRenameState::Rename && $file->newPath === $file->path) {
+                $files[$path] = $file->as(EpisodeRenameState::Same);
             }
         }
 
         return $files;
+    }
+
+    /**
+     * A later part of an episode, named from the first part's new name with its own part ending and
+     * its own extension, in the first part's folder. It keeps the first part's state where that one
+     * cannot be renamed.
+     */
+    private function namedAfter(EpisodeRenameFile $file, EpisodeRenameFile $first, ?LongNameMode $longNames, SidecarFolderListing $listing): EpisodeRenameFile
+    {
+        if ($first->state !== EpisodeRenameState::Rename || $first->newPath === '') {
+            return $file->as($first->state, $first->detail);
+        }
+        $extension = pathinfo($file->path, PATHINFO_EXTENSION);
+        $stem = pathinfo($first->newPath, PATHINFO_FILENAME);
+        $newPath = dirname($first->newPath) . '/' . MediaPartParser::withoutPartEnding($stem)
+            . MediaPartParser::endingOfPart($file->part, MediaPartParser::partEnding($stem)) . ($extension === '' ? '' : '.' . $extension);
+        $episodes = $file->toEpisodes;
+        $read = $this->parser->parse($newPath);
+        if ($episodes === [] || $read->volumeNumber !== $file->toSeason || $read->entryNumbers !== $episodes) {
+            return $file->as(EpisodeRenameState::NoNumber);
+        }
+        $fitted = $this->nameFitter->fit($file->path, $newPath, true, $longNames, $listing);
+        if ($fitted->isFailure()) {
+            return $file->as(EpisodeRenameState::TooLong, $fitted->getMessage());
+        }
+        // A name cut short differs from the first part's by more than its ending, so Plex would not stack them.
+        if ($fitted->getValue() !== $newPath) {
+            return $file->as(EpisodeRenameState::TooLong);
+        }
+
+        return $file->to($file->toSeason, $episodes, EpisodeRenameState::Rename, $newPath);
     }
 
     private function renamed(EpisodeRenameFile $file, string $titlePath, EpisodeOrderMembers $members, ?SeasonFolderNames $folders, ?LongNameMode $longNames, SidecarFolderListing $listing): EpisodeRenameFile
@@ -310,6 +398,12 @@ class EpisodeRenamePlanner
             }
         }
         $newPath = $folder . '/' . $name;
+        // The first part of an episode a person chose files for as its parts keeps its part ending or takes one.
+        if ($file->part === 1) {
+            $extension = pathinfo($name, PATHINFO_EXTENSION);
+            $stem = pathinfo($name, PATHINFO_FILENAME);
+            $newPath = $folder . '/' . MediaPartParser::withoutPartEnding($stem) . MediaPartParser::endingOfPart(1, MediaPartParser::partEnding($stem)) . ($extension === '' ? '' : '.' . $extension);
+        }
         // What the scan will read decides, because a notation may take its season from the folder.
         $read = $this->parser->parse($newPath);
         if ($read->volumeNumber !== $file->toSeason || $read->entryNumbers !== $episodes) {

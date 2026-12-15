@@ -1541,6 +1541,24 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertTrue($review->answer(1, 1202, self::TMDB, ['43'])->isSuccess(), 'Sonarr does not manage S02E02.');
     }
 
+    /**
+     * The card of a series no media manager manages counts the files whose names give the title of
+     * another episode than the one Tabularr has them on, in the order Tabularr numbers the series by,
+     * by the comparison the Sonarr warning makes: a file named for another episode counts, and a file
+     * whose name gives no title, or whose episode Tabularr is not sure of, does not.
+     */
+    public function testTheCardCountsTheFilesNamedForOtherEpisodesThanTabularrHasThemOn(): void
+    {
+        $this->mapped();
+        $count = fn(): int => (self::assertSucceeded($this->review()->rowFor(1)) ?? self::fail('no row'))->namedInTabularr;
+        self::assertSame(0, $count(), 'S1E1.mkv gives no title');
+
+        $this->exec("UPDATE media_files SET filename = 'Series 1 - S01E01 - Salt and Copper.mkv' WHERE id = 1101");
+        $this->exec("UPDATE media_files SET filename = 'Series 1 - S02E01 - Salt and Copper.mkv' WHERE id = 1201");
+        $this->exec("UPDATE media_files SET filename = 'Series 1 - S02E02 - The Amber Gate.mkv' WHERE id = 1202");
+        self::assertSame(1, $count(), 'S01E01 is named for S01E02, S02E01 agrees, and Tabularr is not sure of S02E02');
+    }
+
     public function testASureMatchIsChangedAndTheFileThatHeldTheEpisodeIsMatchedAgain(): void
     {
         $this->mapped();
@@ -1817,6 +1835,31 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->exec("CREATE TRIGGER refuse BEFORE UPDATE OF episode_map_key ON metadataprovider_titles BEGIN SELECT RAISE(ABORT, 'refused'); END");
         self::assertTrue($this->review()->clearAnswers(1, self::TMDB)->isFailure());
         self::assertSame($answered, $matches(), 'The answers stand.');
+    }
+
+    /**
+     * Reorder Files keeps its answers together with the rename it queues, so a queue that fails, or an
+     * answer that fails after another was kept, leaves every match as it was, and a queue that
+     * succeeds keeps them all.
+     */
+    public function testAnswersKeptTogetherWithAStepThatFailsAreAllTakenBack(): void
+    {
+        $this->mapped();
+        $matches = fn(): array => $this->rows('SELECT media_entry_id, state, provider_id, provider_ids_json, proofs_json, joined FROM metadataprovider_entry_matches ORDER BY media_entry_id');
+        $before = $matches();
+        $review = $this->review();
+
+        $refused = $review->answerTogether(1, self::TMDB, [1101 => ['43'], 1202 => ['43']], static fn(): Result => Result::invalidArgumentFailure('The queue refused the rename.'));
+        self::assertSame('The queue refused the rename.', $refused->getMessage());
+        self::assertSame($before, $matches(), 'a queue that fails keeps no answer');
+
+        $halfway = $review->answerTogether(1, self::TMDB, [1101 => ['43'], 1202 => ['999']], static fn(): Result => Result::success());
+        self::assertTrue($halfway->isInvalidArgumentFailure());
+        self::assertSame($before, $matches(), 'an answer that fails takes back the one kept before it');
+
+        $queued = $review->answerTogether(1, self::TMDB, [1101 => ['43'], 1202 => ['43']], static fn(): Result => Result::success('Queued.'));
+        self::assertTrue($queued->isSuccess());
+        self::assertSame([EpisodeMatchState::Person->value, EpisodeMatchState::Person->value], array_column($this->rows("SELECT state FROM metadataprovider_entry_matches WHERE media_entry_id IN (1101, 1202) AND service = 'themoviedb' ORDER BY media_entry_id"), 'state'));
     }
 
     /** No count holds a special, so such a series fits with nothing to say of it. */

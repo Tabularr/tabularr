@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\System;
 
+use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -18,6 +19,7 @@ use App\Tasks\System\RebuildEpisodeMatchesSystemTask;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Tasks\HoldsRunsForTheStartupWait;
 
 /**
  * While a series has a map an earlier matcher built, the duty starts Rebuild Episode Matches by itself,
@@ -26,6 +28,7 @@ use Tests\Support\Clock\SettableMonotonicClock;
  */
 final class RebuildEpisodeMatchesDutyTest extends TestCase
 {
+    use HoldsRunsForTheStartupWait;
     use AssertsResults;
 
     /** @var list<array<mixed>> */
@@ -101,6 +104,27 @@ final class RebuildEpisodeMatchesDutyTest extends TestCase
         self::assertSame(60, $duty->secondsUntilNextTick(), 'While a series waits it looks every minute.');
     }
 
+
+    /**
+     * In the first five minutes after the background runner first started, the run waits on its row
+     * until the startup wait ends. A recycled runner keeps the first start, so a run its successor
+     * starts waits only for the rest of the wait, and once the wait has ended a run starts at once.
+     */
+    public function testARunStartedDuringTheStartupWaitWaitsForItsEnd(): void
+    {
+        $this->sinceRunnerStart = 60;
+        self::assertTrue($this->duty(new SettableMonotonicClock())->tick()->isSuccess());
+        self::assertSame([SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 60], $this->startDelays);
+
+        $this->sinceRunnerStart = 200;
+        self::assertTrue($this->duty(new SettableMonotonicClock())->tick()->isSuccess(), 'The runner recycled, and its successor looks at once.');
+        self::assertSame([SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 60, SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 200], $this->startDelays, 'The successor does not begin the wait again.');
+
+        $this->sinceRunnerStart = SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS;
+        self::assertTrue($this->duty(new SettableMonotonicClock())->tick()->isSuccess());
+        self::assertSame([SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 60, SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 200, null], $this->startDelays, 'The wait has ended, so the run starts at once.');
+        self::assertCount(3, $this->launched);
+    }
     private function duty(SettableMonotonicClock $clock): RebuildEpisodeMatchesDuty
     {
         $maps = self::createStub(EpisodeMapRepository::class);
@@ -112,7 +136,7 @@ final class RebuildEpisodeMatchesDutyTest extends TestCase
         $scans = self::createStub(ActiveLibraryScans::class);
         $scans->method('any')->willReturnCallback(fn(): Result => Result::successWithBool($this->scanning));
         $handler = self::createStub(TaskHandler::class);
-        $handler->method('launch')->willReturnCallback(function (array $input): Result {
+        $this->recordLaunchesOf($handler, function (array $input): Result {
             $this->launched[] = $input;
 
             return Result::successWithInt(7);
@@ -125,7 +149,7 @@ final class RebuildEpisodeMatchesDutyTest extends TestCase
             $maps,
             new EpisodeMapBuilder($maps),
             $scans,
-            $handler,
+            $this->afterStartupLauncher($handler),
             new TaskRegistry(),
             $jobs,
             $clock,

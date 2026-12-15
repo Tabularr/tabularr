@@ -122,7 +122,9 @@ has an item for the part, every row of the wrong item moves onto it together, an
 item stays. An item that a version shares with a part is left as it is, because renumbering it
 would carry the version along. Re-read Names renumbers a movie library's parts through
 `FilmPartRenumberer`, and an upgrade from a schema before V154 leaves that owed too. An
-episode's part is read only when one of its folder's videos arrives.
+episode's part is read only when one of its folder's videos arrives, and a rename that names files
+a person chose for one episode as its parts makes each file's item that part at once, through
+`RenumberedItems::asPart()`.
 
 Join Video Parts joins a stack into one file, and no identity row is created, renumbered, or
 deleted. The joined file is the replacement of part 1, so it keeps part 1's item, and its name
@@ -361,7 +363,7 @@ holds:
 | Its own folder is gone, and the folder that held it opens and lists an entry | A share that dropped reads as empty, and its titles stay where they are |
 
 An album Lidarr does not list at its new folder, and a folder renamed as it moved that no media
-manager lists, still become a new title, which Metadata Matches then offers as a pair with the old one. A title whose folder is gone and that moved nowhere
+manager lists, still become a new title, which the old title merges into once its files are gone, as [A title whose folder moved merges by itself](#a-title-whose-folder-moved-merges-by-itself) says. A title whose folder is gone and that moved nowhere
 stays as it was, files gone and rows kept, until a user-confirmed purge.
 
 The folder rule is one indexed read per title the scan would create, 0.013 ms each, so a first
@@ -454,96 +456,161 @@ A loose film is named by its file, so a rename of every part, as `pt1` and `pt2`
 `part2`, makes a new title and leaves the old one with no file, as the rename of a single loose
 film does.
 
-### A title copied then deleted is offered as a pair
+### A title whose folder moved merges by itself
 
-A move done as a copy then a delete leaves two titles, and Metadata Matches offers them as one.
-Sonarr and Radarr move this way between two filesystems, and a watch scan that runs while any
-move is underway sees the same. The scan that finds the copy sees the old folder still there,
-so neither rule above moves the title, and the new folder gets a title of its own. Nothing
-folds without the user, because only a user-confirmed action removes an identity chain.
+A move done as a copy then a delete leaves two titles. Sonarr and Radarr move this way between
+two filesystems, and so do a file manager and rsync. A scan that runs during the copy sees the
+old folder still there, so neither rule above moves the title, and the new folder becomes a title
+of its own. When the old folder's files then go, `TitleMerges` merges the old title into the new
+one, by itself and asking nothing, and a person who finds the merge wrong undoes it with Split
+Apart.
 
-`MediaTitleMovePairs` records a pair in `media_title_move_pairs` when every condition holds:
+The link is the files. A file that leaves has a successor when a live file of the same edge hash
+and size is on another title and either was first found at most 7 days before the file left, or
+was matched to it by the scan while the file's storage listed nothing, which `ScanState` keeps as
+an away match. The window tells a move from a copy kept on purpose: a copy made by a move arrived
+minutes before the delete, or a day before it on a share with no folder watcher and a daily scan,
+while a second copy a person keeps, such as a backup library, has been there for weeks when one of
+the two is deleted. A file the missing reconcile marked gone that has a successor is given the
+reason `moved`, so File History says it moved.
+
+A title merges into another when every condition holds:
 
 | Condition | Why |
 |---|---|
-| No file of the old title is live, its most recently removed file went missing or moved, where a rename is no removal, and the new title holds a live file | The old folder's content is now at the new one. A move between two filesystems goes file by file, so a scan during it records the files already copied as moved |
-| Or its most recently removed file left with its library or its library path, and the new title was first found at or after that removal | A library removed and added again at another place leaves each old title with its tags and choices, as a move does. A title found before the removal is a second copy the user kept in another library, so it makes no pair |
-| Both titles are of the same kind | A film and a show can carry one ID number |
-| Their folders have the same name, an album's with its artist folder where its library sets the title folders one folder down or deeper | A renamed folder is the media manager rule's case, and "Greatest Hits" repeats across artists |
-| They share a TheTVDB, TMDB, or MusicBrainz release group ID, and no ID they both hold differs | The ID says it is the same work |
+| It holds no live file, and its last video or audio files left as missing, moved, or with their library or library path | A title trashed in Tabularr was deleted by a person, and nothing merges it. Side files decide nothing, because Sonarr and Tabularr rewrite them |
+| Each of those files has a successor, and every successor is in one other title | The files are the link. A title whose files went to two titles merges with neither |
+| Or Sonarr, Radarr, or Lidarr lists the title's item at the other title's folder, and that title was first found at most 7 days before the old one emptied | The second proof, for files changed on the way. The window holds here too, so a kept copy that Sonarr was pointed at later merges nothing |
+| Both titles are of one kind, and no TheTVDB, TMDB, IMDb, or MusicBrainz ID they both hold differs | A film and a series can carry one number, and a differing ID says it is another work |
+| The old folder still opens, or it is gone and the nearest folder above it, up to its library folder, opens and lists an entry | A drive or a share that went away reads as empty, and one unplugged drive would otherwise merge hundreds of titles into their copies. The missing reconcile already keeps the files of storage that lists nothing |
+| No person kept the two apart, by Keep Both before V331 or by Split Apart | A person's decision stands |
+| The other title is merged into no title and holds a live file | A merge always lands on a title that holds files |
 
-A title whose every file one scan moved to a single other title's folder pairs with that title
-whatever their folders are named, when that title is of its kind, holds only the files that moved
-there, and holds no ID that differs. A folder renamed outside the app that no media manager lists
-becomes a new title by moves, and the files themselves say it is the same work. A folder whose
-files went to two folders pairs with neither.
+The title that holds the files is kept, and the other is marked `merged_into_id = <kept title>`.
+The kept title's folder and live files do not move, so `media_titles.title_path` stays unique and
+no lookup by folder needs to know about merges, and the scan that merges is the scan that places
+files on the kept title, so nothing it holds goes stale. The merged title keeps its own folder,
+the gone one, and its own rows. In one transaction, `TitleMerge`:
 
-A title whose every file matched a file at one other title's folder while the old storage listed
-nothing pairs with that title too, when its library or its library path is later removed, even
-though the new folder was added before the removal. A person who adds the new folder first and
-removes the old path after it does that, and the scan that indexes the new folder logs each such
-file as one that matches an indexed file whose storage lists nothing. `ScanState` keeps those
-matches, and `MediaTitleMovePairs` records the pair with `matched_while_away` set when the two
-titles are of one kind, every live file the old title held matched, the new title holds exactly
-those files, and no ID they both hold differs. A title some of whose files matched pairs with
-nothing, and so does a second copy kept on purpose in another library, because its old storage
-still lists its files and the scan matches none of them away. An indexed file that files in two
-title folders matched, as a placeholder copied into every folder does, names neither folder,
-because the file stays live while its storage is away and so every file with its bytes matches
-it again. The flag lets the pair open
-once its old title's files left with the library or its path, whether the new title was found
-before that removal or after it, and V249 adds it as 0 to the pairs recorded before it.
+1. Moves every file row of the merged title onto the kept title's item for the same episode,
+   track, part, or extra, found or created by the scan's rules, so each item's history runs from
+   the original to the copy. `media_files.media_item_id` is the only column written.
+2. Copies the subtitle checks a person marked onto the kept title's items, because a check is keyed
+   by the item and the content of both files, and the copies have the same content, and copies the
+   task states of the moved files, such as a rejected staged output, onto the live file of the same
+   content.
+3. Copies what a person set on the merged title where the kept title holds none of it, through
+   `TitleFoldRepository`: the tags a person or Tabularr turned on with the sends they owe, the
+   hidden app tag links, the rule tags removed by hand, the kept folder name, each part of the
+   metadata choices, each part of the provider choices, which are the match decision, the episode
+   order, and the hidings, with the order only for the record it was chosen for, and a person's
+   episode matches with the answers set aside for Sonarr. A tag a connection's sync put on is read
+   again by that sync.
+4. Moves the media manager and media server rows to the kept title for each connection it holds no
+   row of, and deletes the others, so no two titles answer for one Sonarr series or one Plex item.
+   The kept title's added date follows the rows it took, through the triggers that date titles.
+5. Writes the merge's row of the [Title History](#title-history) with what Split Apart needs: the
+   rows moved and the items they left, the copies made, and the kept title's choices before and
+   after the copy.
 
-The scan asks once its final merge has written the new titles' IDs, about the titles it marked a
-file missing for, the titles in its changed-title ledger, and the folders it moved files between. LIBRARY_SCAN_CONTRACT
-[A copy then a delete is recorded once the merge ends](LIBRARY_SCAN_CONTRACT.md#a-copy-then-a-delete-is-recorded-once-the-merge-ends)
-states its cost. V196 recorded the pairs the library already held: 42 on production's copy of
-2026-11-20, in 0.7 s, each old title holding its Sonarr row and 4 to 15 tags.
+A merged title holds no file row, so every list and count that reads files leaves it out, and
+Remove Empty Titles and the titles emptied by moves leave it out by its mark, because Split Apart
+needs it. A confirmed purge of the kept title first makes the merged title a plain title again.
 
-A pair is offered on Metadata Matches' Title: Moved view while nobody chose Keep Both, its old title
-holds no live file and its most recently removed file went missing or moved, or left with its
-library or its library path before the new title was found or with `matched_while_away` set,
-where a rename is no removal, and its
-new title holds a live file. A file that comes back closes it, and it opens again if the file goes. Keep Both sets `kept_apart_at`, and the pair is offered no more.
+`TitleMerges::settle()` runs in `LibraryScanner` after the identity pass and the emptied-title
+hand-over, before the connections read, so this scan's connections read the kept title with the
+choices it took, and the kept title joins the scan's changed-title ledger. It looks at every title
+that emptied in the last 7 days and is neither merged nor kept apart, so a title one scan could
+not decide, because its media manager did not answer or a copy was in two titles, is decided by a
+later scan, and after the window nothing merges any more. The partial index of removed files finds
+the titles, and each file's successors cost one seek of `idx_media_files_edge_live`, 0.012 ms a
+file on a copy of the live library. The media manager proof asks the network outside every write
+transaction, and only for a title the files did not settle.
 
-The pair's `open` column holds that answer, so the count of moved titles that the top bar reads and
-the view's page read the partial index on `open` rather than the files of every pair. They name the
-index, because a library with no pair has no planner statistics for the table, and SQLite then read
-every title and looked for its pairs. The scan sets
-`open` again for every pair of a title it changed, `MediaTitleMovePairRepository::markOpenOf()`,
-Keep Both sets it to 0, and when the stored count of moved titles is stale and no task run is
-running, the open pairs read from the files set every other pair through `markOpen()`, so a write
-that no scan made, such as a file restored by hand, is caught up on the next page. Keep as One Title
-still reads the full condition from the files. V287 added the column and set it from the files, in
-10 ms for one pair and 92 ms for a thousand on a copy of the live database.
+Each case comes out one scan at a time:
 
-Keep as One Title launches `KeepAsOneTitleSystemTask`, which conflicts with every scan-family
-task, so it waits for a running scan and no scan starts while it runs. A scan holds the ID of
-each title folder it resolved for its whole run, and a fold during it removes a title that scan
-still places files on. The task runs `MovedTitleFold`, in one transaction:
+| Case | What happens |
+|---|---|
+| One folder moved or renamed with no scan during the move | The two rules above move the title with its ID when the name carries an ID or the media manager lists it. A folder renamed by hand with neither becomes a new title by moved files, and the old title merges into it in the same scan |
+| One folder deleted | No file has a copy, so nothing merges |
+| A drive or share away | The reconcile keeps the files, so nothing goes and nothing merges |
+| Two copies of one show, and one deleted | The other copy arrived weeks before, or its bytes differ, so nothing merges |
+| A copy then a delete with a scan during the copy | The scan during the copy makes the new title, and the scan after the delete merges the old title into it |
+| Two gone, both into one new folder | Both merge into it, the first found first |
+| Two gone, identical copies into two new folders | Each file has successors in two titles, so neither merges |
+| Two kept apart, one moved to a third folder | The copy in the kept-apart folder is too old to count, so the moved title merges into the third |
+| A new folder beside one or two | No title empties, so nothing happens. A slow move whose original is deleted within 7 days merges |
 
-1. Each file version of the new title moves onto the old title's item for the same episode,
-   track, part, or extra, found or created by the scan's rules. `media_files.media_item_id` is
-   the only column written, so each item's history runs from its old version to its new one.
-2. The old title takes the tags a person or Tabularr turned on for the new title, which each link that sends then owes, its hidden links,
-   the rule tags a person removed from it, its kept folder name where it holds none, each part of its
-   metadata choices that the old title did not choose, each part of its provider choices that the
-   old title holds none of, and a person's episode matches where it holds none, with the choices set aside
-   while Sonarr manages the file. The parts of a provider choice are the match
-   decision, which is a confirmed match or the decision that the provider does not hold the title,
-   the episode order, and the hiding from Metadata Matches. The match decision is carried first, and
-   the episode order only when the old title's confirmed record is then the one the order was
-   chosen for, or it has none, because an order's group belongs to one record. A tag a
-   connection's sync put on the new title stays behind, because that sync reads it again at the
-   new folder.
-3. `LibraryDataPurger::purgeFoldedTitle()` removes the new title, which holds no file now, with
-   its satellites, its other tags and its own media manager row.
-4. The old title takes the new folder and keeps its ID, tags, matches, media manager and media
-   server rows.
+Split Apart, on the merge's row of the Title History, gives both titles back in one transaction:
+the file rows go back to the items they left, each copy the merge made is removed, and each choice
+the merge gave the kept title that still holds what it gave is written back to what it was. A
+change made after the merge stays with the kept title, because the person made it on the title
+whose folder holds the files, and every live file stays there too. The media manager and media
+server rows stay with the kept title, because the next sync reads them there. A person's split
+writes the pair to `media_title_split_choices`, so Tabularr never merges the two again, and Merge
+Again undoes it while the other title holds no live file. Tabularr splits a merge by itself when a
+live file appears in the merged title's own folder, because the evidence that merged it is gone,
+and keeps nothing apart then.
 
-The task then queues a Scan & Update of the folder, so the sources are read at the new place.
-The fold reads the pair again inside its transaction, so a scan that ran since the page was
-drawn cannot fold a pair that closed.
+V331 drops `media_title_move_pairs`, which held the pairs Metadata Matches offered before. The pairs
+a person kept apart with Keep Both are copied to `media_title_split_choices`. A pair still waiting is
+left to the first scan after the update, which merges it by the rule above when its title emptied
+within the window.
+
+### Title History
+
+`media_title_events` records each change to a title that would otherwise be lost: its folder
+moving or being renamed, its merges and splits, and each choice a person makes on it, a match, an
+episode order, a hiding, a metadata choice, a kept folder name, a tag turned on or off, a hidden app
+tag link, and an episode matched by hand. Values a source recomputes on every read, such as a
+title, a year, an ID, a kind, or a media manager or media server link, are not recorded, and
+neither is a file change, which File History holds. The title's first folder is the first folder
+row's old value, and when Tabularr found it is `media_titles.created_at`, so a title that never
+changed has no row.
+
+| Column | Holds |
+|---|---|
+| `media_title_id` | The title |
+| `at` | When, in Unix seconds |
+| `action` | A `TitleEventAction` value |
+| `actor` | 0 for Tabularr, 1 for a person |
+| `job_id` | The task run that made the change, or NULL |
+| `part_of` | The merge or split row a change made by a merge or a split belongs to |
+| `other_title_id` | The other title of a merge or a split |
+| `value` | The old folder, a tag ID, or a short JSON of the old and new parts of a choice. A merge row holds what Split Apart needs |
+
+Triggers write every row, inside the writer's own transaction, so the row commits or rolls back
+with the change, every writer is covered, a schema step and a bulk rewrite of folders included,
+and none can forget it. A trigger cannot know who acted, so a folder, merge, or split row says
+Tabularr and a choice row says a person, and a tag row says what its source says.
+`TitleHistory::record()` runs a write and names the cause on the rows it added, as the merge and
+the emptied-title hand-over do, and `TitleHistory::recordOn()` does the same on a repository's
+own runner inside its transaction, which names Tabularr on the choices that Shorten Long Paths
+for Windows keeps, on the episode matches Rename Episodes carries to a file's new episodes, on
+the answers a provider fetch takes back when a series' record changes, and on the match of an
+episode a purge removes. A provider choice row that holds no choice, as hiding a title and
+showing it again leaves one, writes no row when it is added or deleted. SQLite refuses to drop or
+rename a column that a trigger names, so a schema step that drops or renames a column of a table
+the Title History reads drops the `title_history_` triggers first and creates them again from
+`CurrentSchema::titleHistoryStatements()`, and a test that builds an older shape takes them off
+with `Tests\Support\BeforeTitleHistory`. `TitleChangeWritersRule` lists the classes that may write each
+recorded table or column, so a new writer decides its cause where it is added. A row is about 146
+bytes with its index, and a trigger costs about 1 µs for each folder it records, measured by
+changing all 69,613 folders of a copy of the live library at once. A sync's tag writes pay
+0.09 µs each and write nothing, because the tag triggers record only a person's and Tabularr's
+tags. A usual year of that library adds about 1 MB, and a year in which Sonarr or Radarr renames
+every folder adds about 12 MB.
+
+A merge is undone with Split Apart, and a person's split with Merge Again. Every other row is only
+recorded: a folder follows the disk, and a person changes a choice again where it was made.
+
+The Title History dialog opens from a title folder's menu and from a file's View submenu, beside
+History. It lists the rows newest first, each with one sentence, who made the change, and when, and
+the changes a merge or a split made under it. Show File Changes for This Title loads the Events
+list of the title's folder in place, which reads every file the title holds, the merged ones
+included, so the dialog repeats no file change.
+
+### A file inside one task run
 
 `App\MediaProcessing\Pipeline\Models\TaskRunFile` represents a file inside one task run. Its
 database identity is loaded once through `setDbIdentityResolver()` when an identity getter
@@ -622,7 +689,7 @@ Identity rows are removed only by user-confirmed purges in `LibraryDataPurger`. 
 modal warning that history links will be deleted, and runs as the Purge Scanned Data system
 task once the person confirms it. "Remove Empty Titles", "Remove Albums
 Without Audio or Video", and "Purge Orphaned Files" run as that task too, with the titles the
-person checked, and they and Metadata Matches' "Keep as One Title" remove the narrower sets
+person checked, and they remove the narrower sets
 described under
 [The one destructive path](#the-one-destructive-path-ref-counted-purge-scanned-data).
 
@@ -753,7 +820,6 @@ them. The narrower user-confirmed purges run through the same routine:
 |---|---|
 | "Remove Empty Titles", `purgeTitlesEmptiedByMoves()` | Titles whose every file was soft-deleted as moved or renamed, leaving out each one that holds a person's tags or choices unless the person checked it, and titles with a folder that hold no file row at all and no tag or choice of a person, as a scan leaves a title whose every file it placed in another title |
 | "Remove Albums Without Audio or Video", `purgeTitles()` through `AlbumsWithoutMediaCleaner` | The albums a person checks among those that hold a live file and never held audio or video, with every file record on them. The cleaner checks the checked albums again inside the purge's transaction, and one that gained a track rolls the purge back |
-| Metadata Matches' "Keep as One Title", `purgeFoldedTitle()` | The new title of a moved pair, once its files joined the old title's items |
 | "Purge Orphaned Files", `purgeOrphanedFiles()` | Titles whose `title_path` is empty, with every file on them, library files included. An ordinary orphan keeps its identity |
 
 A title with an empty `title_path` is safe to delete because nothing can resolve to it. The
@@ -968,7 +1034,7 @@ row the replacement's reason, because the file did not leave the library.
 | A task replaces the file, `processed`, `replaceProcessedFile` | Old soft-deleted, new row | Old snapshotted and purged, new repopulated | Kept | Inherited by the new row |
 | Purge Orphaned Files, `LibraryDataPurger::purgeOrphanedFiles` | Hard-deleted | Purged | Kept, except titles with an empty `title_path` | Not applicable, the row is gone |
 | Purge Scanned Data, `LibraryDataPurger::purgeByPath` and `purgeByLibrary` | Hard-deleted | Purged | Deleted, ref-counted | Nulled first |
-| Keep as One Title, `LibraryDataPurger::purgeFoldedTitle` | Kept, moved onto the old title's items | Kept | The new title's deleted, ref-counted | Moved to the old title's item |
+| A merge of a title whose folder moved, `TitleMerge` | Kept, moved onto the kept title's items | Kept | Kept, the merged title marked | Moved to the kept title's item |
 
 A path moved to another library in one save is not removed, because the library it joins still
 configures it. The save gives that library the path's own `library_paths` row, so the path keeps its
@@ -982,12 +1048,12 @@ moves a path in one edit does the same at the next start, where the bulk deletio
 of the path's files when a library that already exists takes the path.
 
 Only user-confirmed purges remove identity rows: "Purge Scanned Data" for its scope,
-"Purge Orphaned Files" for the titles with an empty `title_path`, and "Keep as One Title" for
-the new title of a moved pair.
+"Purge Orphaned Files" for the titles with an empty `title_path`, and "Remove Empty Titles" and
+"Remove Albums Without Audio or Video" for the titles a person checked. A merge removes none.
 `RegenerableFileDataCleaner` coordinates the Tier-1 purge that all of them share, covering
 `mediainfo_*`, `mediamanager_files`, `mediaserver_files`, and `media_file_releases`, and it is the
 single place that table list lives. A release row a person edited stays with a soft-deleted file,
-and only the three purges above that delete the file's own row take it.
+and only a purge above that deletes the file's own row takes it.
 [FILE_RESTORATION.md](FILE_RESTORATION.md#satellite-data-of-a-revived-row) says what a file that
 returns gets back.
 
@@ -1022,8 +1088,7 @@ Measured on a large library, where `optimize` took about the same time at every 
 `optimize` also leaves the smaller index at every share below 100%, and both pass FTS5's
 `integrity-check` against the table and find the same rows. `DatabaseOptimizeSystemTask`
 rebuilds every index before its vacuums, which also repairs any drift between an index and
-its table. Keep as One Title compacts nothing. Its one title leaves a few markers, and the
-weekly optimize reclaims them.
+its table.
 
 The task-replacement row is the processing transition rather than a cleanup. A
 `mutatesFiles` task that rewrites or renames a file in place installs through

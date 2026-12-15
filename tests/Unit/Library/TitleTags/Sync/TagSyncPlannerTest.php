@@ -81,6 +81,22 @@ final class TagSyncPlannerTest extends TestCase
         self::assertSame([], $plex->rows);
     }
 
+    /**
+     * A Plex link keyed by a label's number holds that label, and a label named by the same
+     * digits, which an earlier send made, counts as the link's label too. Neither is a new label,
+     * so automatic mode makes no second tag of it, and the link keeps the name it has, because a
+     * second tag on the label would take every send of the first as an addition made in Plex.
+     */
+    public function testAPlexLinkKeyedByALabelNumberHoldsThatLabelAndALabelNamedByTheNumber(): void
+    {
+        $plan = $this->plan('plex', self::settings(TagSyncMode::Automatic), [
+            ['key' => 'Lab Number', 'id' => '35614', 'name' => 'Lab Number', 'titles' => 4],
+            ['key' => '35614', 'id' => '35615', 'name' => '35614', 'titles' => 2],
+        ], [self::link(1, '35614', 5, 'bidirectional', 'Lab Number')]);
+
+        self::assertSame([], $plan->rows);
+    }
+
     public function testAPlexNameListedUnderTwoIdsIsOneRemoteTag(): void
     {
         // The live Plex Main lists "Newly Added Kids Shows" as labels 1460577 and 2816303.
@@ -257,7 +273,11 @@ final class TagSyncPlannerTest extends TestCase
         self::assertSame(TagSyncSkipReason::Unlinked, $plan->rows[0]->skipReason);
     }
 
-    /** Servarr ids and Plex names win when the alternate identity points at another catalog row. */
+    /**
+     * A Servarr id wins when the alternate identity points at another catalog row. A Plex key of
+     * digits names the label it numbers, as the sends do, and the label named by those digits is
+     * the link's label too, so neither is listed as new.
+     */
     public function testConflictingCatalogIdentitiesChooseTheAppsPrimaryKey(): void
     {
         $catalog = [
@@ -272,9 +292,9 @@ final class TagSyncPlannerTest extends TestCase
 
         self::assertSame([], $servarr->rowsOf(TagSyncRowKind::Rename));
         self::assertSame('8', $servarr->rowsOf(TagSyncRowKind::Review)[0]->remoteKey);
-        self::assertSame('7', $plex->rowsOf(TagSyncRowKind::Rename)[0]->remoteName);
-        self::assertSame(3, $plex->rowsOf(TagSyncRowKind::Rename)[0]->titles);
-        self::assertSame('kids', $plex->rowsOf(TagSyncRowKind::Review)[0]->remoteKey);
+        self::assertSame('kids', $plex->rowsOf(TagSyncRowKind::Rename)[0]->remoteName);
+        self::assertSame(2, $plex->rowsOf(TagSyncRowKind::Rename)[0]->titles);
+        self::assertSame([], $plex->rowsOf(TagSyncRowKind::Review));
     }
 
     /** Proposed Servarr names use the first catalog match. */

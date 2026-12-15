@@ -30,6 +30,8 @@ final class MediaTitleFolderChoiceRepositoryTest extends TestCase
         $this->db->exec('CREATE TABLE media_files (id INTEGER PRIMARY KEY, media_item_id INTEGER)');
         $this->db->exec(CurrentSchema::mediaTitleFolderChoicesDdl());
         $this->db->exec('ALTER TABLE media_title_folder_choices ADD COLUMN reason ' . CurrentSchema::FOLDER_CHOICE_REASON);
+        // The Title History a shortened name is recorded in, without its triggers, which read tables this schema leaves out.
+        $this->db->exec(CurrentSchema::titleHistoryStatements()[0]);
         $this->db->exec("INSERT INTO media_titles VALUES (1, '/media/Series/Law Order SVU (1999) {tvdb-75692}'), (2, '/media/Series/Other')");
         $this->db->exec('INSERT INTO media_items VALUES (10, 1), (20, 2), (30, NULL)');
         $this->db->exec('INSERT INTO media_files VALUES (100, 10), (101, 10), (200, 20), (300, 30), (400, NULL)');

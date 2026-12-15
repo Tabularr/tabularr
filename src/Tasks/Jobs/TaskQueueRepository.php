@@ -525,7 +525,7 @@ class TaskQueueRepository
                 ':job_id' => [$jobId, SQLITE3_INTEGER],
                 ':path'   => [$path, SQLITE3_TEXT],
                 ':status' => [JobFileState::Processing->statusWord(), SQLITE3_TEXT],
-                ':now'    => [gmdate('Y-m-d H:i:s'), SQLITE3_TEXT],
+                ':now'    => [DbClock::now(), SQLITE3_TEXT],
             ],
             'tryClaimFileForProcessing(along detail)',
             LogCategory::forClass(self::class),

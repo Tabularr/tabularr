@@ -123,8 +123,10 @@ final class RetiredTaskFilesTest extends TestCase
         yield 'Clean Up After Upgrades, its launcher from its first name' => ['MediaManagerUpgradeLauncher.php', 'CleanUpAfterUpgradesLauncher.php', 'System'];
         yield 'Rebuild Title Metadata, from its first name' => ['MetadataMergeSystemTask.php', 'RebuildTitleMetadataSystemTask.php', 'System'];
         yield 'Sync Title Tags' => ['TitleTagReconcileSystemTask.php', 'SyncTitleTagsSystemTask.php', 'System'];
-        yield 'Keep as One Title' => ['MovedTitleFoldSystemTask.php', 'KeepAsOneTitleSystemTask.php', 'System'];
-        yield 'Keep as One Title, its launcher' => ['MovedTitleFoldLauncher.php', 'KeepAsOneTitleLauncher.php', 'System'];
+        yield 'Keep as One Title, from its first name' => ['MovedTitleFoldSystemTask.php', 'LibraryScanSystemTask.php', 'System'];
+        yield 'Keep as One Title, its launcher from its first name' => ['MovedTitleFoldLauncher.php', 'LibraryScanSystemTask.php', 'System'];
+        yield 'Keep as One Title, which a library scan replaced' => ['KeepAsOneTitleSystemTask.php', 'LibraryScanSystemTask.php', 'System'];
+        yield 'Keep as One Title, its launcher' => ['KeepAsOneTitleLauncher.php', 'LibraryScanSystemTask.php', 'System'];
     }
 
     /**

@@ -36,7 +36,6 @@ final class MatchesSuggestionLinksTest extends TestCase
         yield 'titles to decide' => [new MatchesFigures(toDecide: 3, missing: self::PROVIDERS), MatchesArea::Titles, 'Title: No Match'];
         yield 'titles not found' => [new MatchesFigures(notFound: ['TMDB' => 2], missing: self::PROVIDERS), MatchesArea::Titles, 'Title: No Match'];
         yield 'one title not found' => [new MatchesFigures(notFound: ['TMDB' => 1], missing: self::PROVIDERS), MatchesArea::Titles, 'Title: No Match'];
-        yield 'titles moved' => [new MatchesFigures(moved: 4, missing: self::PROVIDERS), MatchesArea::Titles, 'Title: Moved'];
         yield 'titles missing a match while matching is off' => [
             new MatchesFigures(matchingOn: false, missing: [['service' => 'themoviedb', 'label' => 'TMDB', 'count' => 5, 'needed' => 5, 'unneeded' => [], 'fetchFailed' => 0]]),
             MatchesArea::Titles,

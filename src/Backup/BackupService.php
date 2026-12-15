@@ -40,6 +40,7 @@ use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\GzipFile;
 use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
@@ -638,7 +639,7 @@ class BackupService
 
         $mtime = @filemtime($path);
 
-        return gmdate('Y-m-d H:i:s', $mtime === false ? time() : $mtime);
+        return DbClock::fromTimestamp($mtime === false ? time() : $mtime);
     }
 
     /**
@@ -778,7 +779,7 @@ class BackupService
             return Result::databaseFailure('Failed to prepare backup metadata insert.')->withCategory(LogCategory::forClass(self::class));
         }
 
-        $now = gmdate('Y-m-d H:i:s');
+        $now = DbClock::now();
         // app_version and schema_version pin every backup to the code and schema that
         // wrote it. schema_version is the live database's PRAGMA user_version at backup
         // time, and it is diagnostic, because restore reads the file's own header.
@@ -966,7 +967,7 @@ class BackupService
                 ':reason_key' => ['$.' . BackupEnd::REASON, SQLITE3_TEXT],
                 ':reason'     => [$reason, SQLITE3_TEXT],
                 ':ended_key'  => ['$.' . BackupEnd::ENDED_AT, SQLITE3_TEXT],
-                ':ended'      => [gmdate('Y-m-d H:i:s'), SQLITE3_TEXT],
+                ':ended'      => [DbClock::now(), SQLITE3_TEXT],
                 ':id'         => [$backupId, SQLITE3_INTEGER],
             ],
             'BackupService failed backup row',
@@ -1716,11 +1717,11 @@ class BackupService
         // As a settings page save does, each connection the restore made serve a library
         // starts it unfilled, and one that serves its first library queues its Update. The sync
         // turned on or off each connection the restored table held otherwise than config.json, and
-        // the titles it left waiting are merged either way.
+        // the files it left waiting are dated and the titles merged either way.
         if ($bringsSettings) {
             $this->connectionServing->afterSave($servingBefore);
         } else {
-            $this->connectionServing->mergeTitlesWaiting();
+            $this->connectionServing->queueConnectionUseRuns();
         }
         $configSummary = $configApplied->isSuccess()
             ? $configApplied->getValue()
@@ -1761,7 +1762,7 @@ class BackupService
             backupId           : $backupId,
             backupName         : $backup->backupName,
             backupTakenAt      : $backup->createdAt,
-            restoredAt         : gmdate('Y-m-d H:i:s'),
+            restoredAt         : DbClock::now(),
             safetyBackupName   : $safetyBackupName,
             schedulesRealigned : $realigned->isSuccess() ? $realigned->getValue() : [],
             migrating          : false,
@@ -1917,7 +1918,7 @@ class BackupService
             backupId           : $backup->id,
             backupName         : $backup->backupName,
             backupTakenAt      : $backup->createdAt,
-            restoredAt         : gmdate('Y-m-d H:i:s'),
+            restoredAt         : DbClock::now(),
             safetyBackupName   : $safetyBackupName,
             schedulesRealigned : [],
             migrating          : false,

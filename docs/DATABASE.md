@@ -215,7 +215,8 @@ apart. Before the first step of an upgrade changes the database, `SchemaMigrator
 `UpdateBackup` port, which `App\Backup\PreUpdateBackup` implements, for a backup in the backup
 folder named `pre_update_`, which `App\Backup\Recovery\PreUpdateBackupName` spells and reads
 back, because an older version offers the newest one when it finds this database newer than it
-reads. A backup that cannot be made runs no step and records
+reads. The backup stays uncompressed while the update runs, and the Compress Update Backups task
+compresses it once the update has finished, as HEALTH.md "The migration gate" says. A backup that cannot be made runs no step and records
 `not_backed_up`, and a retry of a failed step or an upgrade that follows a restore makes no
 second one. An update that stopped before its first step and whose backup is gone since makes
 the backup again. A data root of throwaway data, whose `config.json` turns on both
@@ -469,6 +470,33 @@ with this step. They name `media_items`, which earlier steps rebuild, and SQLite
 a table into place while a trigger names it. A step that rebuilds `media_items`, `media_files`, or
 `connections` after this one drops the triggers `CurrentSchema::TITLE_ADDED_DATE_TRIGGERS` names
 first and creates them again from `CurrentSchema::currentAddedDateStatements()`.
+
+`V330FileAddedDatesFromServersInUse` makes a file's date in `media_file_server_added_dates` count
+only the media servers in use, as a title's date does. It replaces the triggers on
+`mediaserver_files` that `CurrentSchema::FILE_ADDED_DATE_TRIGGERS` names, so a sync of a server
+that is off writes no file date, and adds `connections_file_added_in_use`, which records a media
+server that is turned off, turned on, or deleted in `connection_owed_file_dates` with
+`after_file_id` 0. The trigger dates no file itself, because a server can hold half a million file
+rows, which took 3 to 5 seconds to date again, too long for the write lock of a settings save.
+`Library\Statistics\FileAddedDatesOwed` dates the files of each recorded connection again, 5,000
+file IDs at a time, each range in its own transaction that moves `after_file_id` on, and deletes the
+row after the last range. A connection changed again during the run is set back to 0. The system
+task Rebuild File Added Dates runs it, the save that changed the connection queues that run ahead of
+the merge of the connection's titles, and `ConnectionUseOwedDuty` starts it when no save did, as
+after this step, which records every media server connection that is already off or deleted and
+holds a file row. Until the run reaches a file, the file keeps the date it had.
+
+The step also makes `connection_owed_title_merges`, one row for each connection that a save turned
+on or off, deleted, marked missing, or brought back, with an AUTOINCREMENT `id`. Such a save used
+to owe the merge of every title the connection holds a row of inside its own transaction, which
+took about 5.5 seconds for a media server on a library of 700,000 files, almost all of it the read
+of the connection's episodes. `ConnectionUseOwedMerges` now writes only this row, and
+`MediaTitleOwedMergeRepository::oweRecordedConnections()`, which every repayment of owed merges and
+every scan calls first, reads the connection's titles outside any write transaction, owes them a
+merge 400 at a time in short writes of their own, and deletes the row by its `id`. A connection
+recorded again while its titles are owed gets a new `id`, so its row stays for the next repayment,
+which owes the titles again under the latest change. The step records no connection there, because
+a change before the update already owed its titles in `media_title_owed_merges`.
 
 ### Change journal
 

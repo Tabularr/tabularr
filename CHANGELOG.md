@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Before You Update
 
+- **Library — Metadata Matches no longer lists moved titles.** The Title: Moved view, Keep as One
+  Title, and Keep Both are gone, because a scan merges a title whose folder moved by itself. A pair
+  that waited on Title: Moved is merged by the first scan after the update when its old title lost
+  its files in the last 7 days and the files are at the new folder, and an older one stays two
+  titles. A pair you kept apart with Keep Both is never merged.
 - **Tasks — Seven tasks no longer do extra work by default.** A new run of Check Actual Subtitle
   Language copies no flagged track to the trash, Convert Embedded ASS to SRT and Convert Embedded
   VTT to SRT clean nothing, Fix Embedded Subtitles and Fix Subtitle Files neither clean nor remove
@@ -42,6 +47,57 @@ All notable changes to this project are documented here. The format follows
   the titles when you want it gone.
 
 ### Added
+
+- **Library — A title whose folder moved merges by itself, and Title History shows what happened
+  to each title.** When a show or film is moved to another drive, which copies its files and then
+  deletes the old ones, the next scan makes the title at the old folder and the title at the new
+  folder one title, with your tags, matches, choices, and each file's history. Tabularr merges only
+  when every video and audio file has a copy at the new folder that arrived at most 7 days before
+  the old one was deleted, or when Sonarr, Radarr, or Lidarr lists it there, so deleting one of two
+  copies you keep on purpose merges nothing, and nothing merges while a drive or share is away.
+  Title History, beside History on a title folder's menu and on a file's View menu, lists each
+  folder move, merge, and choice you made on the title, newest first, and Split Apart on a merge
+  gives both titles back as they were.
+- **Library — Reorder Files puts each file of a series on the episode it really is and renames
+  it in one step.** After TVDB changes the order of a season, the old file names, shuffled, are
+  often the right titles, and renaming the files as Sonarr has them would give each a wrong title.
+  A series' card under Episode Matching says how many files are named for other episodes, beside
+  Rename in Sonarr for a series Sonarr manages and in a notice of its own for a series no media
+  manager manages, and Reorder Files stands beside it. The dialog shows each file as a tile, with the
+  episode it is on now beside the list of the episode it is set to, opens with every file on the
+  episode it is on now, and marks each file whose name gives the title of another episode. Auto
+  Match by Title sets each file to the episode whose title its file name gives, and leaves a file
+  blank where no one episode has that title, and the button stays off while a file is blank. For a
+  series Sonarr manages, Sonarr moves every file to the episode you set in one step, the way its
+  Manage Episodes does, so no file is lost, and then renames them by its own naming settings, or
+  keeps their file names while Rename Episodes is unchecked in Sonarr. For a series no media manager
+  manages, Tabularr renames the files to the episodes you set, and their subtitles follow. Two files
+  set to one episode are never renamed without asking, whether Sonarr manages the series or not:
+  you keep them as the episode's parts, named ` - part1` and ` - part2` so Plex shows them as one
+  episode, join them into one file, or choose again. When the tools a join needs are missing, the
+  dialog says that the parts stay two files and which tools to set. Every file of an episode is
+  listed, and a later part moves with the first. When a scan, Sonarr, or another tab changed the
+  files after the dialog opened, its button moves nothing and the dialog shows the files as they
+  are now. For a series no media manager manages, the episodes you set are kept only with the
+  rename queued. The Rename in Sonarr dialog gains Open in Sonarr, and a file named
+  as one part of an episode, such as ` - part1`, keeps its part ending through Rename Files in Media
+  Manager, Rename Temporary Episode Titles, and Rename in Sonarr, and no longer counts as named for
+  another episode because of it.
+- **UI — A library in Setup can hold more than one folder, and a library you added can be edited.**
+  The Add Library dialog of Setup's Libraries step has Add Another Folder under the Folder box,
+  and each folder has its own box, folder picker, file count, and Remove. A library you added there
+  has Edit beside Remove, which opens the same dialog filled in, so a wrong media type no longer
+  means removing the library and adding it again, and its card lists every folder it holds.
+- **UI — Each title in Title Matching links to it in Sonarr, Radarr, or Lidarr.** A title that one
+  of them holds has the manager's name with its colored dot on the line under the title, before
+  the TMDB, TVDB, and IMDb IDs, and a click opens the title there in a new tab.
+- **Tasks — Rebuild File Added Dates.** When a Plex, Jellyfin, or Emby server is turned on or off,
+  deleted, marked missing, or brought back, this system task gives each of its files the File Added
+  date of the media servers still turned on. Tabularr starts it by itself, before Rebuild Title
+  Metadata for the server's titles, and a run that stops goes on from where it stopped. You can also
+  start it from Run Task. A run that Tabularr starts by itself in the first five minutes after it
+  starts waits until then, and the Tasks page shows when it starts, but turning a server on or off,
+  a restore, or a settings import starts that run at once.
 
 - **Connections — Edit Title Tags shows what changed each tag, and the title's History.** Each
   tag's tooltip says what changed it last and when, such as "Added by a change in Plex, Dec 12,
@@ -107,6 +163,35 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — A folder you choose in Add Library shows at once, with a line that says its files are
+  being counted.** The path is in the Folder box the moment the folder picker closes, and a
+  spinner says Tabularr is counting the files while it counts, such as while a network drive
+  wakes up. Add Library no longer waits for the count: a folder still being counted goes on the
+  library's card, and its count arrives there. A count that runs out of time before it reaches a
+  file says "Counting took too long" with a warning, where it said "More than 0 files" with a green
+  check.
+- **Security — The warning about plain HTTP names the devices it is about.** When you choose
+  Anywhere in Setup or on the Security page, the warning says that Tabularr answers over plain
+  HTTP, so a password typed on a device outside your network crosses the internet unencrypted.
+  It no longer says that the page you are reading is served over plain HTTP, which the desktop
+  app's window always is on its own computer, where that is safe.
+
+- **Backup — Compress Update Backups compresses the backup from before an update, on the Tasks
+  page.** Five minutes after an update that changed the database has finished, Tabularr starts the
+  new Compress Update Backups task, which compresses the backup it made before the update and shows
+  how far it is, so the pages you open first after the update are not slowed by it and nothing
+  works unseen. Until then the Tasks page lists the run with the time it starts. While Compress
+  Backups is off on the Settings → Backups page, no run starts. You can start it from Run Task too,
+  as after a run you stopped, and it starts at once. The next run removes the part of the
+  compressed backup that a stopped run left, and only that file, and compresses the backup.
+- **Tasks — What Tabularr starts by itself for the whole library waits five minutes after it starts.**
+  Rebuild Title Metadata, Rebuild Episode Matches, Fetch Other Orders, Read New Subtitles, and Read
+  Audio for Subtitle Checks, when Tabularr starts them by itself after a start or an update, wait
+  until five minutes after Tabularr started, so the pages you open first are not slowed by them.
+  Finish Media Server Reads waits too when it reads the files a scan found, and starts at once for a
+  series whose episode order you set. The Tasks page lists such a run with the time it starts. A
+  run you start from Run Task, turning a connection on or off, and a check you ask for from Sync to
+  Audio start at once, as before.
 - **UI — A time past an hour reads the same everywhere.** The Task Dashboard, a running task's
   card, and the runtime of a movie or an episode write the minutes after an hour with two digits,
   as "1h 05m", as the Task Monitor already did. A position in a file that Check Browser Stream
@@ -211,10 +296,50 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A run's card no longer says when it starts once it has started.** A run that waited for
+  a later start, such as Compress Update Backups after an update, said "Starts at" on its card and in
+  the task monitor's Run Info while it ran and after it ended. It now says it only while it waits.
+- **Tasks — A queued run names the run it waits for.** On the Tasks page and in its Monitor
+  window, a run that waits for another run says which, such as "Waiting for Rebuild File Added
+  Dates #6000 to finish.", and the line follows the queue. It said "Waiting for a conflicting task
+  to finish." without naming the task, and kept saying so after that task ended while the run still
+  waited for an earlier run of its own task.
+- **Tasks — Run Task names one file and one folder as "1 file and 1 folder selected".** The
+  target line said "1 file in 1 folder selected", which read as a file inside the folder, for a
+  file that is outside every folder you chose.
+- **UI — The facts under a title in Title Matching stand on one line.** The runtime, the
+  language, and the episode count sat a little higher than the TMDB, TVDB, and IMDb IDs beside
+  them, and than the "No longer exists" mark of an ID, on every view of Title Matching.
+- **UI — A percent sign or an underscore in a search matches only itself.** On the Events page and
+  in the list of values a filter offers, `%` matched any text and `_` matched any one character,
+  so searching for `%` listed every event.
+
+- **Tasks — A task you start is never held by a run Tabularr delayed.** Starting a task from Run
+  Task, or with a schedule's Run Now, while a run of it that Tabularr queued for later still waits
+  no longer joins that run and waits with it. Your run starts when its turn comes.
 - **Connections — A Plex link made from a label's number sends the label, not the number.** A link
   to a Plex label can be keyed by the label's number when it was made before Plex listed the label,
   such as from an imported settings file. Tabularr sent that number to Plex as the label's text, so
   each title got a new label named after the number. It now sends and reads the label by its name.
+  Sync Title Tags also no longer takes the label for a new one when a label named after the
+  number is left in Plex. On Automatic it made the label a second tag, and every title Tabularr
+  then sent the first tag to got the second tag too, recorded as a change made in Plex.
+- **Connections — A connection added to config.json by hand is used without a restart.** Once
+  `bin/run.php` has read the edited file, the schedules that come due use the new connection, or
+  stop using one you turned off, and the Connections page of Settings and System Schedules show the
+  change, as they do after a save on the Connections page. An open System Schedules page shows it
+  without a reload.
+
+- **Library — The first start after config.json was edited by hand reads it into the database
+  once.** Two parts of the web server that started together each read the edited file, one just
+  after the other, so the start did that work twice and was slower on a large library.
+
+- **UI — Setup says what Media Server Matching needs while no media server is connected.** The
+  list of steps beside each step and the Summary say "Media Server Matching needs a media server",
+  or name a media server that has no API key, as the Features step does, instead of calling the
+  feature on. Your switches stay as you saved them. A library whose every folder is gone now adds
+  one row to the Events page each time its scan comes due, not two.
+
 - **UI — An install with only TMDB and TheTVDB reads as finished.** Work that needs a media
   manager or a media server now says so once, where it lives, and does nothing until one is added.
   On System Schedules, Get Recent Changes from Managers and Servers says "Needs a media manager or
@@ -248,6 +373,19 @@ All notable changes to this project are documented here. The format follows
   subtitles only, so it now says the cleaner was not run on the SSA subtitle, and a row that names
   a format the cleaner does not take names the subtitle's own format rather than WebVTT.
 
+- **Library — A media server that is turned off no longer dates a file.** A file's File Added date,
+  which the file panel, the File Added column and its filter, and the API show, still counted the
+  date of a Plex, Jellyfin, or Emby server that was turned off or deleted, while the file's title
+  already left such a server out. It now counts only the media servers that are turned on. Turning
+  a media server off or on, or deleting it, dates its files again in Rebuild File Added Dates, which
+  the save starts in the background, and until that run reaches a file the file shows the date it
+  had. The update dates again the files of a media server that is already off.
+- **Settings — Turning a connection on or off no longer makes the save wait on a large library.**
+  A save on the Connections page, in Setup, from an imported settings file, or from a restored
+  backup that turned a Plex, Jellyfin, or Emby server on or off took up to 9 seconds on a library of
+  700,000 files, because the save itself looked up every title the server holds. The save now
+  records only the connection, and Rebuild Title Metadata, which the save starts in the background,
+  looks up those titles before it works them out again.
 - **Library — A title that no Sonarr, Radarr, Lidarr, or media server dates gets an added date.**
   Such a title takes the oldest modified date of its files, as a file without a media server's date
   already does. A library with only TMDB and TheTVDB now fills the Recently Added shelf of the

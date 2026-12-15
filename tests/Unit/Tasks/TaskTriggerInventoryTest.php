@@ -43,6 +43,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Clean Up After Media Manager Upgrades'         => null,
         'Clean Up Tabularr Data'                        => null,
         'Clear Connection Data'                         => null,
+        'Compress Update Backups'                       => Triggerable::WorksOnAFixedTarget,
         'Convert Embedded ASS to SRT'                   => Triggerable::Yes,
         'Convert Embedded VTT to SRT'                   => Triggerable::Yes,
         'Convert Subtitle Files'                        => Triggerable::Yes,
@@ -103,7 +104,6 @@ final class TaskTriggerInventoryTest extends TestCase
         'Install External Tools'                        => null,
         'Install Update'                                => null,
         'Join Video Parts'                              => Triggerable::NeedsAJudgment,
-        'Keep as One Title'                             => null,
         'Library Scan'                                  => Triggerable::Yes,
         'List Library File History'                     => Triggerable::Yes,
         'Lock Titles and Summaries in Media Servers'     => Triggerable::Yes,
@@ -124,6 +124,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Read Missing MediaInfo'                        => null,
         'Read New Subtitles'                            => null,
         'Rebuild Episode Matches'                       => null,
+        'Rebuild File Added Dates'                      => Triggerable::WorksOnAFixedTarget,
         'Rebuild Frame Count Metadata'                  => Triggerable::Yes,
         'Rebuild Music Credits'                         => Triggerable::WorksOnAFixedTarget,
         'Rebuild Title Metadata'                        => Triggerable::WorksOnAFixedTarget,
@@ -234,6 +235,7 @@ final class TaskTriggerInventoryTest extends TestCase
         yield 'Re-read Release Facts' => ['05b7ea32', $sentence('Re-read Release Facts', 'every library')];
         yield 'Rebuild Music Credits' => ['e6bac94b', $sentence('Rebuild Music Credits', 'every music library')];
         yield 'Rebuild Title Metadata' => ['ea85805a', $sentence('Rebuild Title Metadata', 'every title')];
+        yield 'Rebuild File Added Dates' => ['a37d48ec', $sentence('Rebuild File Added Dates', 'the files of each media server turned on or off')];
         yield 'Sync Title Tags' => ['15411cb5', $sentence('Sync Title Tags', 'every tag mapping')];
         yield 'Save Watch History' => ['eaed39c0', $sentence('Save Watch History', 'the media servers')];
         yield 'Find Unrecorded Trash Files' => ['ee46c31f', $sentence('Find Unrecorded Trash Files', 'every trash folder')];
@@ -270,7 +272,7 @@ final class TaskTriggerInventoryTest extends TestCase
         sort($withAnswer);
 
         self::assertSame($withTarget, $withAnswer);
-        self::assertCount(8, $withAnswer);
+        self::assertCount(10, $withAnswer);
     }
 
     /** A script that gives the answer names no target, so its refusal says what such a target is. */

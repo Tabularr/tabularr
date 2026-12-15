@@ -313,7 +313,7 @@ The tag's remote name and title count are the filter inputs throughout.
 
 | State | Result |
 |---|---|
-| A link already holds the remote key | Keep the link. A media server's link, or a link with no stored name, takes the app's name. A Servarr link whose stored name differs is held. A Servarr link keyed by a name matches the catalog tag of that name, never a tag whose number reads the same. |
+| A link already holds the remote key | Keep the link. A media server's link, or a link with no stored name, takes the app's name. A Servarr link whose stored name differs is held. A Servarr link keyed by a name matches the catalog tag of that name, never a tag whose number reads the same. A media server link keyed by digits that number a catalog label holds that label, because its sends name that label, and a label named by those digits, which an older send made, is the link's label too, so neither is a new tag. |
 | The remote key is remembered as unlinked or skipped | Leave it out and show that reason in Skipped. |
 | A connection filter excludes the tag | Leave it out and name the filter in Skipped. |
 | The connection is on Review | List it under To review. A person can import it, link it to a chosen tag, or remember a skip. |

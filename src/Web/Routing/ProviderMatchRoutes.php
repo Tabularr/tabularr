@@ -33,8 +33,6 @@ final class ProviderMatchRoutes
         $router->post('/ui/title/{id}/provider-match/unhide', fn(Request $request): Response => $controller->unhide($request));
         $router->post('/ui/title/{id}/not-on-provider', fn(Request $request): Response => $controller->notOnProvider($request));
         $router->post('/ui/metadata-matches/search-missing', fn(Request $request): Response => $controller->searchMissing($request));
-        $router->post('/ui/moved-titles/{id}/keep-one', fn(Request $request): Response => $controller->keepOne($request));
-        $router->post('/ui/moved-titles/{id}/keep-both', fn(Request $request): Response => $controller->keepBoth($request));
         $router->get('/ui/provider-match/poster', fn(Request $request): Response => $controller->poster($request));
         $router->get('/partials/title/{id}/episode-orders', fn(Request $request): Response => $orders->tab($request));
         $router->get('/partials/title/{id}/episode-order-card', fn(Request $request): Response => $orders->cardView($request));

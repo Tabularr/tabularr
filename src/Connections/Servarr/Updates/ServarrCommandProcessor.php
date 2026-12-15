@@ -104,6 +104,24 @@ class ServarrCommandProcessor
     }
 
     /**
+     * Moves files already in the series' folder to other episodes, as Sonarr's Manage Episodes
+     * does: one Manual Import command of every file, with the import mode `auto`, which Sonarr
+     * reads for a file in the series' folder as keeping the file where it is with its name. One
+     * command for every file means no file is ever on another's episode between two commands.
+     *
+     * @param list<array<string, mixed>> $files Each file as the command takes it.
+     * @return Result<ServarrCommandStatus>
+     */
+    public function manualImportAndWait(ServarrContext $context, int $itemId, array $files): Result
+    {
+        return $this->sendAndWait($context, $itemId, [
+            'name'       => 'ManualImport',
+            'files'      => $files,
+            'importMode' => 'auto',
+        ]);
+    }
+
+    /**
      * @param array<string, mixed> $payload
      * @return Result<ServarrCommandStatus>
      */

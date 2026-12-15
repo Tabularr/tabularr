@@ -23,7 +23,7 @@ use Tests\Support\StubConnectionRegistry;
  * is connected, and shows `ProviderAvailability::unmetSentence()` while it is not: Run Task, the
  * schedules on System Schedules and the scheduler that passes over them, the Metadata Matches card
  * of Media Server Matching, the notification event a media server sends, the Sync Title Tags run,
- * and Setup's Connections, Libraries, Automation, Features, First Scan, and Summary. A place that
+ * and Setup's Connections, Libraries, Automation, Features, First Scan, and Summary, and its rail. A place that
  * decided it by itself would drift from the others, which is how Setup asked for a media server
  * one step after it counted the files. `ConnectionNeedMustUseAuthorityRule` keeps the sentence in
  * `ConnectionNeed`, and this test keeps each place on the answer.
@@ -42,6 +42,7 @@ final class ConnectionNeedsAreReadFromOneAnswerTest extends TestCase
         yield 'Setup, Automation' => ['src/Web/Setup/SetupSchedules.php', '$this->unschedulable->connectionReason($recent)'];
         yield 'Setup, Summary' => ['src/Web/Setup/SetupChecklist.php', '$this->unschedulable->connectionReason($recent)'];
         yield 'Setup, Features' => ['src/Web/Setup/SetupFeaturesStep.php', '$this->providerAvailability->unmetSentence($need)'];
+        yield 'Setup, the rail and Summary of Features' => ['src/Web/Setup/SetupChecklist.php', '$this->providerAvailability->unmetSentence($need)'];
         yield 'Setup, Connections, Libraries, and First Scan' => ['src/Web/Controllers/SetupController.php', '$this->providerAvailability->unmetSentence(ConnectionNeed::managerOrServer())'];
         yield 'a notification event' => ['src/Web/Controllers/NotificationController.php', '$this->providerAvailability->unmetSentence($need)'];
         yield 'the Media Server Matching card' => ['src/Web/Services/MatchesOverview.php', '$this->providerAvailability->unmetSentence(ConnectionNeed::server())'];

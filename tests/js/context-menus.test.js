@@ -3098,10 +3098,10 @@ describe('the File submenu', () => {
         document.querySelector(`[data-action="${action}"]`).dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true}));
     }
 
-    it('puts Open Task Log under View, after History', () => {
+    it('puts Open Task Log under View, after History and Title History', () => {
         showContextMenu(20, 20, [7], 'E01.mkv');
 
-        expect(submenuRows('View').slice(0, 3)).toEqual(['History', 'Open Task Log', '--']);
+        expect(submenuRows('View').slice(0, 4)).toEqual(['History', 'Title History', 'Open Task Log', '--']);
         expect(document.querySelector('.ctx-menu > [data-action="task-log"]')).toBeNull();
     });
 

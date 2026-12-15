@@ -21,7 +21,7 @@ enum DeletedRun implements Consequence
             self::FileResults => 'Their result for each file, and with it Undo Rename',
             self::Log => 'Their logs',
             self::Settings => 'The options and presets they ran with',
-            self::Links => 'The link to them from file history, schedules, and other runs',
+            self::Links => 'The link to them from file history, Title History, schedules, and other runs',
             self::Locks => 'Undo Lock of what they locked in Plex, which stays locked',
         };
     }
@@ -34,7 +34,7 @@ enum DeletedRun implements Consequence
             self::Log => ['runtime.job_logs'],
             self::Settings => ['job_preset_snapshots', 'job_settings'],
             self::Locks => ['mediaserver_field_locks.job_id'],
-            self::Links => ['jobs.real_run_of_job_id', 'jobs.retry_of_job_id', 'media_file_events.job_id', 'schedules.last_job_id', 'task_processed_files.job_id'],
+            self::Links => ['jobs.real_run_of_job_id', 'jobs.retry_of_job_id', 'media_file_events.job_id', 'media_title_events.job_id', 'schedules.last_job_id', 'task_processed_files.job_id'],
         };
     }
 }
