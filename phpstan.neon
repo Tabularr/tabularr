@@ -375,6 +375,7 @@ services:
                 - App\Core\Database\Migration\Steps\V321RatingColumnsSayTheyAreRatings
                 - App\Core\Database\Migration\Steps\V324EnglishDefaultsKeepEnm
                 - App\Core\Database\Migration\Steps\V326TaskDefaultsMatchTheirNames
+                - App\Core\Database\Migration\Steps\V332ShortHeadersOverShortValues
                 # Per-domain DI definition providers — composition-root data that
                 # Bootstrap merges. Building products is their job, exactly like the
                 # Bootstrap closures they were split out of. See
@@ -1387,6 +1388,9 @@ services:
                 # replaceItemEntryLinks() rewrites an item's media_entry_items rows. The
                 # chain repository still may not call the deleteOrphaned*() methods.
                 - App\Library\Identity\MediaIdentityRepository
+                # deleteMadeIdentity() lets a person's Split Apart take back the items, episodes,
+                # and seasons its own merge made on the kept title, while nothing came to them.
+                - App\Library\Identity\TitleMergeRepository
         tags:
             - phpstan.rules.rule
     -

@@ -657,7 +657,9 @@ makes history and self-healing (a returning file reconnects to the *same* item I
   regenerable `mediainfo_*` and `mediamanager_files` data is purged.
 - One path deletes identity, and that is the explicit user-confirmed purge in
   `LibraryDataPurger`: `purgeByPath` and `purgeByLibrary`, and the narrower sets
-  MEDIA_IDENTITY.md lists under "The one destructive path".
+  MEDIA_IDENTITY.md lists under "The one destructive path". A person's Split Apart takes back only
+  the empty items, episodes, and seasons that its own merge made, through
+  `TitleMergeRepository::deleteMadeIdentity()`.
 - Resolve identity rather than recreating it. A new file goes through `resolveMediaItemId()`,
   which finds or creates by `title_path` plus season and episode.
 - The mkvmerge metadata cache in `runtime.db` is disposable and touches no identity.
@@ -1743,6 +1745,10 @@ manual, the guides, and the websites, and it comes before every other rule in th
   a longer text to a place that holds it, such as a help icon, and never cuts its words.
 - Names stay short because they are names. Options, buttons, field labels, and titles keep
   their limits, unless the name itself is misread.
+- Never cutting words is for sentences and descriptions, and a column header over a short value,
+  such as a count or a yes or no, is short, as `A:Tracks` and `S & E` are, because its tooltip holds
+  the column's full name. `ShippedTemplatesSayWhatTheyShowTest` holds the shipped column templates
+  to it.
 
 Say only what the person needs where the text stands. This chooses which facts a text holds,
 and it never cuts words from the sentences that hold them.
@@ -3461,7 +3467,7 @@ other in both directions, plus the count above.
 | `SettingReadMustMatchItsStoreRule` | A registered key is read through the store it is declared against, `setting*()` or `fileSetting*()` |
 | `SensitiveParameterMustBeAttributedRule` | A parameter named for a credential (password, API key, JWT, bearer token) carries `#[\SensitiveParameter]` |
 | `NoBracketPrefixInLogMessageRule` | No `[Category]` prefix inside a log message, because the category is its own argument |
-| `IdentityDeleteMustUsePurgerRule` | `MediaIdentityPurgeRepository`'s `deleteOrphaned*()` methods, and a raw `DELETE FROM` an identity table, are called only from `LibraryDataPurger` |
+| `IdentityDeleteMustUsePurgerRule` | `MediaIdentityPurgeRepository`'s `deleteOrphaned*()` methods, and a raw `DELETE FROM` an identity table, are called only from `LibraryDataPurger`, apart from Split Apart's own delete in `TitleMergeRepository` |
 | `MediaFilesBackboneMustNotGrowRule` | No `ALTER TABLE media_files ADD COLUMN` or `addColumnIfMissing('media_files', …)`, because new facts go in a side table |
 | `MediaFilesVersionColumnsAreWriteOnceRule` | No `UPDATE media_files` that sets a path, name, size, mtime, edge hash, or creation time, because a changed file gets a new row, except a fill of a NULL edge hash |
 | `TitleChangeWritersRule` | SQL that writes a title's folder, its merge, or a choice the Title History records appears only in the classes the rule lists, so each writer decides once who its change is from |

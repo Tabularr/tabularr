@@ -71,11 +71,11 @@ final class NewSubtitlesController
      */
     public function page(Request $request): Response
     {
-        // An address that leaves out Show, Origin, or Language draws a shell whose first request
-        // carries what the address names, such as a kind of alert or a status, with the filters
+        // An address that leaves out Show, Origin, Language, or Sort draws a shell whose first
+        // request carries what the address names, such as a kind of alert or a status, with what
         // this browser remembers for what it leaves out, so the list is drawn once and the address
-        // keeps what it names. An address that names all three is drawn at once.
-        $leftOut = array_filter(['show', 'origin', 'languages'], static fn(string $key): bool => $request->getQueryParam($key) === null);
+        // keeps what it names. An address that names all four is drawn at once.
+        $leftOut = array_filter(['show', 'origin', 'languages', 'sort'], static fn(string $key): bool => $request->getQueryParam($key) === null);
         $query = NewSubtitlesQuery::fromRequest($request);
         $model = $leftOut === [] ? $this->page->page($query) : null;
         $reviewId = Cast::toInt($request->getQueryParam(self::REVIEW_QUERY), 0);

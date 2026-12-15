@@ -10,12 +10,13 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Every rating column a shipped column template shows says in its header that it is a rating, and
- * its width holds that whole header. People and Ratings headed its ratings IMDb and TMDB, which a
- * person read as the title's IDs on those sites, and the media server templates headed an age
- * rating Rating and an audience rating Audience. A rating column is one whose field name holds
- * `rating`, such as `title.rating_imdb` and `plex_title.content_rating`. The header's width is the
- * label as `HeaderLabelWidth` reckons it in the header's font, with the header's own chrome that
+ * Every rating column a shipped column template shows says in its header that it is a rating, or has
+ * one of the short names that read as a rating by themselves, and its width holds that whole header.
+ * People and Ratings headed its ratings IMDb and TMDB, which a person read as the title's IDs on those
+ * sites, and the media server templates headed an age rating Rating, so those name themselves in full.
+ * A rating column is one whose field name holds `rating`, such as `title.rating_imdb` and
+ * `plex_title.content_rating`. The header's width is the label as `HeaderLabelWidth` reckons it in the
+ * header's font, with the header's own chrome that
  * `tests/Fixtures/MediaGrid/header-label-widths.json` keeps.
  */
 final class ColumnTemplateRatingLabelsTest extends TestCase
@@ -23,6 +24,9 @@ final class ColumnTemplateRatingLabelsTest extends TestCase
     private const string DIR = __DIR__ . '/../../../../web/assets/templates/column/';
 
     private const string HEADER_WIDTHS = __DIR__ . '/../../../Fixtures/MediaGrid/header-label-widths.json';
+
+    /** The short names that no person reads as something other than a rating. */
+    private const array SHORT_NAMES = ['RT Critics', 'RT Audience', 'Metacritic', 'Audience'];
 
     /** @return array<string, array{string, string, string}> The template, the column's label, and its width, by template and key. */
     public static function ratingColumns(): array
@@ -53,7 +57,7 @@ final class ColumnTemplateRatingLabelsTest extends TestCase
     #[DataProvider('ratingColumns')]
     public function testARatingColumnSaysItIsARating(string $template, string $label, string $width): void
     {
-        self::assertMatchesRegularExpression('/\bRating\b/', $label, $template . ' heads a rating column of ' . $width . ' "' . $label . '", which does not say it is a rating.');
+        self::assertTrue(in_array($label, self::SHORT_NAMES, true) || preg_match('/\bRating\b/', $label) === 1, $template . ' heads a rating column of ' . $width . ' "' . $label . '", which does not say it is a rating.');
     }
 
     #[DataProvider('ratingColumns')]

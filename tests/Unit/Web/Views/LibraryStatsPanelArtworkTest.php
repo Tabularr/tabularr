@@ -67,12 +67,29 @@ final class LibraryStatsPanelArtworkTest extends TestCase
         self::assertSame(['/media/42/artwork?type=fanart', '/media/42/artwork?type=poster'], self::backdrop($html));
     }
 
-    public function testAMusicLibraryUsesTheAlbumCoverAsItsBackdrop(): void
+    /** A music library draws an album's artist background, whichever Panel Background is chosen. */
+    public function testAMusicLibraryDrawsTheArtistBackground(): void
     {
-        $html = $this->renderPanel(['backdrop_titles' => [self::title(42)]], 'music');
+        foreach (['banner', 'fanart', 'none'] as $setting) {
+            $html = $this->renderPanel(['backdrop_titles' => [self::title(42)]], 'music', $setting);
 
-        self::assertStringContainsString('class="library-stats-panel library-stats-panel--music"', $html);
+            self::assertStringContainsString('class="library-stats-panel library-stats-panel--music"', $html);
+            self::assertSame('/media/42/artwork?type=fanart', self::backdrop($html)[0], $setting);
+            self::assertStringNotContainsString('data-backdrop="poster"', $html);
+        }
+    }
+
+    /**
+     * A music library with no wide image draws an album's cover blurred, because the cover stands in
+     * for the wide image it lacks, as a movie library's poster does.
+     */
+    public function testAMusicLibraryWithNoWideImageDrawsACoverBlurred(): void
+    {
+        $title = ['banner' => '', 'fanart' => ''] + self::title(42);
+        $html = $this->renderPanel(['backdrop_titles' => [$title]], 'music');
+
         self::assertSame(['/media/42/artwork?type=poster', self::placeholder()], self::backdrop($html));
+        self::assertStringContainsString('data-backdrop="poster"', $html);
     }
 
     /** A band with no background shows the placeholder, so the None setting draws it in place of the artwork. */
@@ -215,19 +232,19 @@ final class LibraryStatsPanelArtworkTest extends TestCase
         ], self::backdropNext($html));
     }
 
-    /** An album's cover that fails to load hands the backdrop to the placeholder. */
-    public function testAnAlbumCoverFallsBackToThePlaceholder(): void
+    /**
+     * An artist background that fails to load hands over to the banner, then to the album's cover,
+     * marked for the blur, and then to the placeholder.
+     */
+    public function testAnArtistBackgroundThatFailsHandsOverToTheBannerAndTheBlurredCover(): void
     {
         $html = $this->renderPanel(['backdrop_titles' => [self::title(42)]], 'music');
 
-        self::assertSame([['url' => self::placeholder(), 'look' => 'placeholder']], self::backdropNext($html));
-    }
-
-    public function testAnAlbumCoverStaysSharp(): void
-    {
-        $html = $this->renderPanel(['backdrop_titles' => [self::title(42)]], 'music');
-
-        self::assertStringNotContainsString('data-backdrop="poster"', $html);
+        self::assertSame([
+            ['url' => '/media/42/artwork?type=banner', 'look' => 'art'],
+            ['url' => '/media/42/artwork?type=poster', 'look' => 'poster'],
+            ['url' => self::placeholder(), 'look' => 'placeholder'],
+        ], self::backdropNext($html));
     }
 
     public function testWithNoArtworkAndNoConnectionTheShelfSaysWherePostersComeFrom(): void

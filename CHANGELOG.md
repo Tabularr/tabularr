@@ -58,6 +58,11 @@ All notable changes to this project are documented here. The format follows
   1,000 newest titles still get their posters saved, and older pictures are dropped for them: first
   the saved posters nobody has opened, then the pictures looked at longest ago. Any other poster
   loads when a page first shows it.
+- **UI — New Subtitles can list the newest first.** A Sort menu beside the status menu orders the
+  titles by Title, as before, or by Newest First, which lists the title with the newest subtitle
+  first. The subtitles of one title stay together in either order. The browser remembers the choice,
+  every page of the list follows it, and Review of several subtitles opens them in the order the
+  page lists them, so Checked goes to the next subtitle of the list.
 - **Library — An album shows its own cover art.** An album that no Lidarr or media server gives a
   cover now shows the `cover.jpg` or `folder.jpg` image in its folder, or else the cover embedded in
   its first music file that has one, on every page that shows the album, in place of a letter. The
@@ -66,7 +71,10 @@ All notable changes to this project are documented here. The format follows
   others appear once the share answers again. The Events page warns once about a damaged music file,
   and once in all, not once for each album, when FFmpeg is not installed. Write Artwork Files writes
   an embedded cover as the album's cover file, and never copies a cover image the folder already
-  holds.
+  holds. Behind the library's name, a music library now shows the background of one of its albums'
+  artists, where it stretched the album's cover across the band, and a library whose titles have no
+  background or banner, as a music library whose albums have only covers, shows one of its recently
+  added covers, blurred, in place of the placeholder picture.
 - **Library — A title whose folder moved merges by itself, and Title History shows what happened
   to each title.** When a show or film is moved to another drive, which copies its files and then
   deletes the old ones, the next scan makes the title at the old folder and the title at the new
@@ -182,6 +190,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The column presets have short headers over short values.** A long header made its column
+  wide over a single digit, so 67 headers in 23 of the column presets that come with Tabularr are
+  shorter: Season and Episode is S & E, Audio Tracks is A:Tracks, Media Manager Status is MM Status,
+  and Rotten Tomatoes Critics Rating is RT Critics. Columns with a fixed width are narrower to match,
+  such as RT Critics at 100 pixels in place of 240. Point at a header to see the column's full name.
+  A preset saved from one of them and never changed takes the new headers and widths, and one you
+  changed or renamed stays as it is. Two Audience columns of different media servers in one table now
+  say which server each is from, as Plex:Audience and JF:Audience.
 - **UI — A folder you choose in Add Library shows at once, with a line that says its files are
   being counted.** The path is in the Folder box the moment the folder picker closes, and a
   spinner says Tabularr is counting the files while it counts, such as while a network drive
@@ -321,6 +337,22 @@ All notable changes to this project are documented here. The format follows
   keeps asking while Tabularr is busy or starting again, and shows the empty frame only when no
   source has the poster, or when the source that may have it does not answer Tabularr. The same goes
   for the Posters view, the detail panel, Metadata Matches, and the photos of people.
+- **Tasks — Read Audio for Subtitle Checks says why it did not read a video.** Its closing line gave
+  a dubbed video as the example whatever the reason was. It now counts the videos by their reasons,
+  such as "Tabularr could not read the audio of 3 videos: 1 whose audio is only dubbed and 2 whose
+  files were not found." New Subtitles and Sync to Audio say too when the video's file was not found,
+  where they said that it changed since the last library scan.
+- **Settings — Searching Settings for "recalculate" finds Recalculate Now.** The search now lists
+  Library Statistics Refresh Interval, which holds the button.
+- **UI — Setup's Summary opens Connections for a media server with no API key.** While the Media
+  Server Matching line says that a connection has no API key, its button opens the Connections page of
+  Settings, where the key goes, rather than the Metadata page.
+- **UI — A title with no poster shows its icon in the middle of the frame in Title Matching.** The
+  icon sat in the top left corner of a dark frame.
+- **Library — The picture behind the library's name no longer disappears after it loaded.** When a
+  background did not load and the media panel was drawn again in the first seconds, the band could
+  drop the next title's picture as well, down to the placeholder or to no picture at all. It now
+  shows the first picture that loads.
 - **Tasks — Write Artwork Files writes posters from TMDB and TVDB.** With only TMDB or TVDB
   connected, Write Artwork Files wrote nothing, because it asked only media managers and media
   servers. It now asks TMDB and TVDB after them, as every page does, for posters, backgrounds,
@@ -328,6 +360,14 @@ All notable changes to this project are documented here. The format follows
   media server that has the title does not answer, nothing is written in place of its image, and the
   result says that a source did not answer rather than that none has the image. Artwork Source lists
   TMDB and TVDB when they are connected, and lists only the sources you have connected.
+
+- **Tasks — Write Artwork Files leaves an album one cover.** An album whose folder held a
+  `folder.jpg` got a `cover.jpg` from Lidarr or a media server beside it, so the folder held two
+  covers that could differ. With Existing Artwork Files set to Skip, a `folder.jpg`, `folder.jpeg`,
+  or `folder.png` now counts as the album's cover and nothing is written beside it. Replace moves it
+  to the trash and writes the new cover, and Replace When Different does so only when the pictures
+  differ. The result also names each connection that did not answer, TMDB and TVDB included, and
+  names the music file when the cover embedded in it could not be read.
 
 - **Tasks — A run's card no longer says when it starts once it has started.** A run that waited for
   a later start, such as Compress Update Backups after an update, said "Starts at" on its card and in

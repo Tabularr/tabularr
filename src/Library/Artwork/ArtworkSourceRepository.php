@@ -231,6 +231,29 @@ final class ArtworkSourceRepository
     }
 
     /**
+     * The albums among the titles.
+     *
+     * @param list<int> $mediaTitleIds
+     * @return list<int>
+     */
+    public function albumsAmong(array $mediaTitleIds): array
+    {
+        $ids = self::titleIds($mediaTitleIds);
+        if ($ids === []) {
+            return [];
+        }
+        $in = SqlFragment::placeholders($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $fetch = $this->sqliteStatementRunner->fetchAll(
+            'SELECT id FROM media_titles WHERE id IN (' . $in->sql . ') AND kind = :album',
+            $in->bindings + [':album' => [MediaKind::Music->titleKind(), SQLITE3_TEXT]],
+            'albumsAmong',
+            LogCategory::forClass(self::class),
+        );
+
+        return array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $fetch->isSuccess() ? $fetch->getValue() : []);
+    }
+
+    /**
      * The cover art each album holds in its own folder, read from what the library already knows, so
      * no folder or file is opened. An image named in {@see self::FOLDER_COVER_NAMES} that sits in the
      * album folder itself comes first, in that order, and otherwise the album's first music file, by

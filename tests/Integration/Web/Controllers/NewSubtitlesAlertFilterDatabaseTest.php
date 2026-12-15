@@ -92,8 +92,8 @@ final class NewSubtitlesAlertFilterDatabaseTest extends ControllerDatabaseTest
 
     /**
      * An address that names a kind of alert keeps it while this browser remembers a view: the
-     * page's first request asks for that kind, and the remembered Show, Origin, and languages fill
-     * in only what the address leaves out. An address that names all three is drawn at once.
+     * page's first request asks for that kind, and the remembered Show, Origin, languages, and order
+     * fill in only what the address leaves out. An address that names all four is drawn at once.
      */
     public function testAnAddressThatNamesAKindKeepsItAndTheRememberedViewFillsInTheRest(): void
     {
@@ -112,7 +112,7 @@ final class NewSubtitlesAlertFilterDatabaseTest extends ControllerDatabaseTest
             ['data-new-subtitles-remembered', 'hx-get="/partials/new-subtitles?show=shows&amp;alert=reads_as"'],
         );
         $this->assertHtml(
-            $controller->page(new Request('GET', '/new-subtitles', ['show' => '', 'origin' => '', 'languages' => ['en'], 'alert' => 'reads_as'])),
+            $controller->page(new Request('GET', '/new-subtitles', ['show' => '', 'origin' => '', 'languages' => ['en'], 'sort' => 'title', 'alert' => 'reads_as'])),
             200,
             ['id="new-subtitle-' . self::MISLABELED . '"'],
             ['data-new-subtitles-remembered', 'id="new-subtitle-' . self::ENGLISH . '"'],

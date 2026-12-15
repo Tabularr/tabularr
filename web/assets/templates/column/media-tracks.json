@@ -24,7 +24,7 @@
     },
     {
       "key": "entry.volume_plus_entry",
-      "label": "Season and Episode",
+      "label": "S & E",
       "width": "auto",
       "format": "x_plain",
       "pinned": false,
@@ -98,7 +98,7 @@
     {
       "key": "video.format",
       "shows_for": "video",
-      "label": "Video Format",
+      "label": "V:Format",
       "width": "auto",
       "format": "auto",
       "pinned": false,
@@ -144,7 +144,7 @@
     },
     {
       "key": "general.audio_count",
-      "label": "Audio Tracks",
+      "label": "A:Tracks",
       "width": "auto",
       "format": "auto",
       "pinned": false,
@@ -216,7 +216,7 @@
     },
     {
       "key": "general.text_count",
-      "label": "Subtitle Tracks",
+      "label": "S:Tracks",
       "width": "auto",
       "format": "auto",
       "pinned": false,

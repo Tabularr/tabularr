@@ -80,8 +80,8 @@
     },
     {
       "key": "calc_file.duplicate_group_size",
-      "label": "Duplicate Copies",
-      "width": "130px",
+      "label": "Duplicates",
+      "width": "110px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -89,8 +89,8 @@
     },
     {
       "key": "calc_file.item_file_count",
-      "label": "Files on Item",
-      "width": "120px",
+      "label": "Item Files",
+      "width": "110px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -98,8 +98,8 @@
     },
     {
       "key": "calc_file.directory_file_count",
-      "label": "Files in Folder",
-      "width": "130px",
+      "label": "Folder Files",
+      "width": "120px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -107,8 +107,8 @@
     },
     {
       "key": "calc_title.file_count",
-      "label": "Files in Title",
-      "width": "120px",
+      "label": "Title Files",
+      "width": "100px",
       "format": "auto",
       "pinned": false,
       "wrap": false,

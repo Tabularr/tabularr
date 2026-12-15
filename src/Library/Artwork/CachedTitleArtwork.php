@@ -100,6 +100,22 @@ final class CachedTitleArtwork implements NotificationPosters
     }
 
     /**
+     * The facts {@see pageSource()} chooses a poster's source by, with the folder cover of each album
+     * that can show one. The addresses of a page's posters and Save Posters both take them from here,
+     * so the poster that is saved ahead is the one the page shows.
+     *
+     * @param list<int> $mediaTitleIds
+     * @return array<int, TitleArtworkFacts>
+     */
+    public function posterFacts(TitleArtworkFactsReader $reader, array $mediaTitleIds): array
+    {
+        return $reader->withFolderCovers(
+            $reader->forTitles($mediaTitleIds),
+            fn(int $id, TitleArtworkFacts $title): bool => $this->sourcesHoldNone($id, ArtworkKind::Poster, $title->origin()),
+        );
+    }
+
+    /**
      * Where a page reads a title's image of one kind. {@see TitleArtworkFacts::from()} decides it,
      * except that a kind the media managers and media servers may hold, but which the cache records
      * they answered none of, comes from a provider that holds it, or else from the album's own

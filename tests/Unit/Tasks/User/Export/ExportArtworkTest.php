@@ -313,7 +313,7 @@ final class ExportArtworkTest extends ArtworkTest
         [$outcome] = $this->runTitle([$this->video()]);
         self::assertSame(!$equal, $outcome->changed);
         self::assertSame($equal ? [] : [$this->title . '/poster.png'], array_column($outcome->outputs, 'path'));
-        self::assertStringContainsString($equal ? 'bytes are identical' : 'Replaced poster.png', $this->report($outcome));
+        self::assertStringContainsString($equal ? 'because it is the same image' : 'Replaced poster.png', $this->report($outcome));
     }
 
     public function testTrashFailureLeavesTheOldFileAndWritesNothing(): void
@@ -342,6 +342,23 @@ final class ExportArtworkTest extends ArtworkTest
         self::assertTrue($outcome->isFailed());
         self::assertStringContainsString('Disk is full', $this->report($outcome));
         self::assertSame([], $outcome->outputs);
+    }
+
+    /** A folder that cannot be written keeps its image, and the result says what the system refused. */
+    public function testAFolderThatCannotBeWrittenKeepsItsImageAndSaysWhy(): void
+    {
+        $this->seedTitle();
+        $this->link('plex');
+        $this->options->initialize(['existing_files' => 'replace']);
+        file_put_contents($this->title . '/poster.jpg', 'old');
+        $transfer = $this->createMock(FileTransfer::class);
+        $transfer->method('createDirectory')->willReturn(Result::fileSystemFailure('Could not create the work folder, because the system refused it: Permission denied.'));
+        $transfer->expects(self::never())->method('writeFile');
+        $transfer->expects(self::never())->method('move');
+        [$outcome] = $this->runTitle([$this->video()], transfer: $transfer);
+        self::assertTrue($outcome->isFailed());
+        self::assertSame('old', file_get_contents($this->title . '/poster.jpg'));
+        self::assertStringContainsString('Could not write poster.png: Could not create the work folder, because the system refused it: Permission denied', $this->report($outcome));
     }
 
     /** Replace writes the new image first, so a failed write leaves the old one at its name. */
@@ -447,7 +464,7 @@ final class ExportArtworkTest extends ArtworkTest
         self::assertSame('old', file_get_contents($this->title . '/poster.jpg'));
         self::assertFileDoesNotExist($this->title . '/poster.png');
         self::assertDirectoryDoesNotExist($this->root . '/trash');
-        self::assertStringContainsString('Would replace poster.png from Plex', $this->report($outcome));
+        self::assertStringContainsString('Would replace poster.jpg with poster.png from Plex', $this->report($outcome));
     }
 
     public function testAFailedTitleFailsEachOfItsFiles(): void
@@ -459,7 +476,7 @@ final class ExportArtworkTest extends ArtworkTest
         [$first, $second] = $this->runTitle([$this->video('Part1.mkv'), $this->video('Part2.mkv', 2)], trashFailure: true);
         self::assertTrue($first->isFailed());
         self::assertTrue($second->isFailed());
-        self::assertSame('Could not export all artwork', $second->report?->summary);
+        self::assertSame('Could not write all the artwork', $second->report?->summary);
     }
 
     public function testADryRunSaysEachFileOfTheTitleWouldChange(): void
@@ -579,7 +596,7 @@ final class ExportArtworkTest extends ArtworkTest
         [$outcome] = $this->runTitle([$this->video()]);
         self::assertFalse($outcome->changed);
         self::assertSame([], $outcome->outputs);
-        self::assertStringContainsString('WebP from Plex was not written because Plex cannot read it', $this->report($outcome));
+        self::assertStringContainsString('WebP from Plex was not written, because Plex cannot read it', $this->report($outcome));
     }
 
     /** @return iterable<string, array{string, bool}> */
@@ -624,7 +641,7 @@ final class ExportArtworkTest extends ArtworkTest
         [$outcome] = $this->runTitle([$this->video('Season 02/E01.mkv')]);
         self::assertFalse($outcome->changed);
         self::assertSame([], $this->requests);
-        self::assertStringContainsString('Media managers hold no season art', $this->report($outcome));
+        self::assertStringContainsString('Media managers have no season posters', $this->report($outcome));
     }
 
     public function testSeasonSwitchOffDoesNotReadOrWriteASeasonPoster(): void

@@ -12,7 +12,8 @@ use App\Web\Services\SubtitleManager\SubtitleTree;
  * tree, which Checked in the dialog's strip follows.
  *
  * Review loads the video of the row it was pressed on with every subtitle of that video, and a
- * Review of a selection loads the videos of every selected row. Each subtitle of the tree that
+ * Review of a selection loads the videos of every selected row, which the tree lists in the order
+ * of the page, so Checked goes to the next subtitle of the list. Each subtitle of the tree that
  * waits on New Subtitles is a step of the walk, so the video's other new subtitles are steps too.
  * The walk starts at the row Review was pressed on, or at the first selected row in the tree's
  * order, and goes on in the tree's order, back round to the steps before the start, so Checked

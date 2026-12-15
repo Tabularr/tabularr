@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Services;
 
 use App\Config\Config;
 use App\Config\Model\MediaKind;
+use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Tmdb\TmdbModule;
 use App\Connections\Tvdb\TvdbModule;
@@ -183,6 +184,66 @@ final class TitleArtworkUrlsTest extends ArtworkTest
 
         self::assertTrue($this->db->exec("UPDATE media_files SET edge_hash = 'changed' WHERE id = 1"));
         self::assertSame(base64_decode(self::PNG), $this->body('/media/1/artwork?type=poster&source=folder'), 'A changed cover is read again.');
+    }
+
+    /**
+     * An album whose cover Lidarr or a media server may give shows that source's, so its folder's
+     * cover is not looked up, which on a page of two hundred albums is most of the page's reads.
+     */
+    public function testAnAlbumASourceMayGiveTheCoverOfAsksForNoFolderCover(): void
+    {
+        foreach (['lidarr', 'plex'] as $index => $type) {
+            $this->arrange('an album with a cover image in its folder');
+            $this->link($type, $index + 1, ArtworkFlags::POSTER);
+
+            [$cards, $runs] = $this->db->countingStatements(fn(): array => $this->urls->cardPosters([1]));
+
+            self::assertSame(['url' => '/media/1/artwork?type=poster', 'held' => false], $cards[1], $type);
+            self::assertSame([], self::folderLooks($runs), $type);
+            self::assertTrue($this->db->exec('DELETE FROM mediamanager_titles'));
+            self::assertTrue($this->db->exec('DELETE FROM mediaserver_titles'));
+        }
+    }
+
+    /** A page that asks for no poster looks up no folder cover, because a cover is only ever a poster. */
+    public function testAPageThatAsksForNoPosterLooksUpNoFolderCover(): void
+    {
+        $this->arrange('an album with a cover image in its folder');
+
+        [$artwork, $runs] = $this->db->countingStatements(fn(): TitleArtwork => $this->urls->forTitle(1, [ArtworkKind::Fanart]));
+
+        self::assertSame('', $artwork->url('fanart'));
+        self::assertSame([], self::folderLooks($runs));
+    }
+
+    /**
+     * Lidarr cannot prove a cover absent, so the first look gives the plain address. Once the cache
+     * records that Lidarr has none, the page gives the folder's cover, whose version names the picture.
+     */
+    public function testAnAlbumWhoseSourcesAnsweredNoneGetsItsFolderCover(): void
+    {
+        $this->arrange('an album Lidarr holds with a cover image in its folder');
+        $this->response = static fn(): array => self::http(404);
+        self::assertSame('/media/1/artwork?type=poster', $this->urls->cardPosters([1])[1]['url']);
+        self::assertSame(base64_decode(self::JPEG), $this->body('/media/1/artwork?type=poster'));
+
+        [$card, $runs] = $this->db->countingStatements(fn(): array => $this->urls->cardPosters([1])[1]);
+
+        self::assertStringStartsWith('/media/1/artwork?type=poster&source=folder&v=', $card['url']);
+        self::assertTrue($card['held']);
+        self::assertCount(1, self::folderLooks($runs));
+
+        // Once the record is past its time, the card gives the plain address again, which asks Lidarr
+        // again and shows the folder's cover meanwhile, because Lidarr may have a cover by now.
+        $record = glob($this->root . '/cache/artwork/v*_1_poster.miss') ?: [];
+        self::assertCount(1, $record);
+        self::assertTrue(touch($record[0], time() - SettingsRegistry::MEDIA_ARTWORK_MISS_CACHE_TTL_SECONDS - 10));
+        clearstatcache();
+        self::assertSame(['url' => '/media/1/artwork?type=poster', 'held' => false], $this->urls->cardPosters([1])[1]);
+        $asked = count($this->requests);
+        self::assertSame(base64_decode(self::JPEG), $this->body('/media/1/artwork?type=poster'));
+        self::assertGreaterThan($asked, count($this->requests), 'Lidarr is asked again.');
+        self::assertStringStartsWith('/media/1/artwork?type=poster&source=folder&v=', $this->urls->cardPosters([1])[1]['url']);
     }
 
     public function testAnEmbeddedCoverRunsFfmpegOnceOnTheFirstMusicFileThatHasOne(): void
@@ -385,6 +446,17 @@ final class TitleArtworkUrlsTest extends ArtworkTest
             'episode' => $this->urls->forEpisode(1, 2, 3),
             default   => $this->urls->forTitle(1, [ArtworkKind::from($kind)]),
         };
+    }
+
+    /**
+     * The statements that looked up an album's folder cover.
+     *
+     * @param array<string, int> $runs
+     * @return list<string>
+     */
+    private static function folderLooks(array $runs): array
+    {
+        return array_values(array_filter(array_keys($runs), static fn(string $sql): bool => str_contains($sql, 'mediainfo_music_tags')));
     }
 
     /** The status the artwork route answers an address with. */

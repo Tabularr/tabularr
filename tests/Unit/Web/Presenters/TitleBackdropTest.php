@@ -117,14 +117,22 @@ final class TitleBackdropTest extends TestCase
         ], TitleBackdrop::fromLibraryTitle(self::WIDE_AND_POSTER, false, 'fanart')->candidates);
     }
 
-    /** A music library's band is the album's cover, drawn sharp, whatever the setting says. */
-    public function testAMusicLibraryTitleDrawsItsCoverSharpThenThePlaceholder(): void
+    /**
+     * A music library's band tries an album's images as the album's own band does: the artist's
+     * fanart, the banner, and the cover, drawn blurred, whatever the setting says.
+     */
+    public function testAMusicLibraryTitleTriesTheImagesAnAlbumsOwnBandTries(): void
     {
-        foreach (['banner', 'none'] as $preference) {
+        foreach (['banner', 'fanart', 'none'] as $preference) {
+            $band = TitleBackdrop::fromLibraryTitle(self::WIDE_AND_POSTER, true, $preference)->candidates;
+
             self::assertSame([
-                ['url' => '/art/poster.jpg', 'look' => TitleBackdrop::LOOK_ART],
+                ['url' => '/art/fanart.jpg', 'look' => TitleBackdrop::LOOK_ART],
+                ['url' => '/art/banner.jpg', 'look' => TitleBackdrop::LOOK_ART],
+                ['url' => '/art/poster.jpg', 'look' => TitleBackdrop::LOOK_POSTER],
                 ['url' => TitleBackdrop::PLACEHOLDER, 'look' => TitleBackdrop::LOOK_PLACEHOLDER],
-            ], TitleBackdrop::fromLibraryTitle(self::WIDE_AND_POSTER, true, $preference)->candidates, $preference);
+            ], $band, $preference);
+            self::assertSame(TitleBackdrop::fromDetail(['kind' => 'album'] + self::WIDE_AND_POSTER, $preference)->candidates, $band, $preference);
         }
     }
 

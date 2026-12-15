@@ -115,6 +115,8 @@ abstract class ArtworkTest extends TestCase
     protected \Tests\Support\Clock\SettableMonotonicClock $readerClock;
     /** Whether the ffmpeg run reaches its time limit, as one on a share that stopped answering does. */
     protected bool $ffmpegTimesOut = false;
+    /** Whether the cover ffmpeg copies out is over the size limit, so the run is ended. */
+    protected bool $ffmpegOutputTooLarge = false;
     /** The guard every question about an album's files goes through, see {@see silenceTheAlbumFolder()}. */
     protected UnreachableRootGuard $rootGuard;
 
@@ -213,14 +215,23 @@ abstract class ArtworkTest extends TestCase
     private function ffmpeg(): CommandRunner
     {
         $runner = self::createStub(CommandRunner::class);
-        $runner->method('run')->willReturnCallback(function (CommandLine $command): Result {
+        // Clearing the output forgets how the run ended too, as the real runner does.
+        $ended = false;
+        $runner->method('clearOutput')->willReturnCallback(static function () use (&$ended): void {
+            $ended = false;
+        });
+        $runner->method('run')->willReturnCallback(function (CommandLine $command) use (&$ended): Result {
             $this->ffmpegRuns[] = implode(' ', $command->argv());
+            $ended = true;
 
-            return $this->embeddedCover === null || !$this->ffmpegStarts || $this->ffmpegTimesOut ? Result::commandFailure('ffmpeg failed: ' . $this->ffmpegError) : Result::success();
+            return $this->embeddedCover === null || !$this->ffmpegStarts || $this->ffmpegTimesOut || $this->ffmpegOutputTooLarge ? Result::commandFailure('ffmpeg failed: ' . $this->ffmpegError) : Result::success();
         });
         $runner->method('stdout')->willReturnCallback(fn(): string => $this->embeddedCover ?? '');
         $runner->method('output')->willReturnCallback(fn(): string => $this->embeddedCover === null ? $this->ffmpegError : '');
-        $runner->method('programRan')->willReturnCallback(fn(): bool => $this->ffmpegStarts && !$this->ffmpegTimesOut);
+        $runner->method('programRan')->willReturnCallback(fn(): bool => $this->ffmpegStarts && !$this->ffmpegTimesOut && !$this->ffmpegOutputTooLarge);
+        $runner->method('outputLimitReached')->willReturnCallback(function () use (&$ended): bool {
+            return $ended && $this->ffmpegOutputTooLarge;
+        });
         $runner->method('timedOut')->willReturnCallback(fn(): bool => $this->ffmpegTimesOut);
 
         return $runner;

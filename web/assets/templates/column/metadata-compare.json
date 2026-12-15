@@ -54,8 +54,8 @@
     },
     {
       "key": "mediamanager_title.year",
-      "label": "Media Manager Year",
-      "width": "160px",
+      "label": "MM Year",
+      "width": "100px",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -153,8 +153,8 @@
     },
     {
       "key": "mediamanager_title.original_language",
-      "label": "Media Manager Language",
-      "width": "190px",
+      "label": "MM Language",
+      "width": "130px",
       "format": "auto",
       "pinned": false,
       "wrap": false,

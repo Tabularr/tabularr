@@ -16,6 +16,17 @@ final class ArtworkFetchDiagnostics
     /** @var list<string> */
     public array $errors = [];
 
+    /** @var list<string> The name of each connection whose error is in {@see $errors}, once each. */
+    public array $sources = [];
+
+    /**
+     * Pictures that were there and could not be used, such as the cover embedded in a damaged music
+     * file. They are no errors, because the file answered, and asking again gives the same answer.
+     *
+     * @var list<string>
+     */
+    public array $unreadable = [];
+
     /**
      * The connections that gave no answer, by their ids in the configuration. A folder that gave none
      * is no connection, so it stands in the errors alone.
@@ -45,6 +56,17 @@ final class ArtworkFetchDiagnostics
     }
 
     /**
+     * Records the error of a connection under its name, so a report says which one it was.
+     */
+    public function recordFrom(string $source, string $error): void
+    {
+        $this->errors[] = $source . ': ' . $error;
+        if (!in_array($source, $this->sources, true)) {
+            $this->sources[] = $source;
+        }
+    }
+
+    /**
      * Records a source that gave no answer, such as an album folder on a share that does not
      * answer, so the image it may hold is asked about again as an unanswered request's is.
      */
@@ -57,6 +79,8 @@ final class ArtworkFetchDiagnostics
     public function add(self $other): void
     {
         $this->errors = [...$this->errors, ...$other->errors];
+        $this->sources = array_values(array_unique([...$this->sources, ...$other->sources]));
+        $this->unreadable = [...$this->unreadable, ...$other->unreadable];
         $this->unansweredConnections += $other->unansweredConnections;
     }
 }

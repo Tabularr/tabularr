@@ -59,7 +59,15 @@ FFmpeg, and the video on a drive Tabularr can read. *Run Task* does not offer it
 
 <!-- task:skips 55d2172f -->
 
-A video is not read when its every audio track is a dub in a language other than the film's original language, when its every track is a commentary or a description, when it has no audio, or when the file changed on its drive since the last library scan or while it was read, in which case the next scan reads the file first, and nothing read from the changed file is kept. Each of these is kept with its reason and not read again until a sync asks again.
+A video is not read when:
+
+- every audio track is a dub in a language other than the film's original language,
+- every audio track is a commentary or a description,
+- it has no audio,
+- its file is not found, such as a video on a share that is away, or
+- its file changed on its drive since the last library scan or while it was read, in which case the next scan reads the file first, and nothing read from the changed file is kept.
+
+Each of these is kept with its reason and not read again until a sync asks again. The closing line of the run counts the videos it did not read by these reasons.
 
 ## What overrides it
 
@@ -88,5 +96,9 @@ Paused for a library scan after reading the audio of 1 video. The next run goes 
 ```
 
 ```text title="Closing line of a run that found only a dubbed video"
-Tabularr could not read the audio of 1 video, such as a video whose audio is only dubbed.
+Tabularr could not read the audio of 1 video whose audio is only dubbed.
+```
+
+```text title="Closing line of a run that could not read videos for two reasons"
+Read the audio of 4 videos. Tabularr could not read the audio of 3 videos: 1 whose audio is only dubbed and 2 whose files were not found.
 ```

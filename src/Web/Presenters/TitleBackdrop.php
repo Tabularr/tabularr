@@ -14,11 +14,11 @@ use App\Web\Templating\AssetVersionStamp;
  * Each image that fails to load hands over to the next, and every list ends on the bundled
  * placeholder, so a band always ends on an image that loads, whichever source lacks one and
  * whatever the setting says. The detail band of a title or a file tries an episode's still
- * first, then the wide artwork the setting prefers and the other kind after it, then the poster,
- * drawn blurred, and then the title's poster behind a season's. The library band tries the same
- * wide artwork and poster of one title from its pool, and a music library's band tries the
- * album's cover, drawn sharp. An album draws its artist's fanart first whatever the setting
- * says, None included, and the None setting draws only the placeholder for any other title,
+ * first, then the wide artwork the setting prefers and the other kind after it, then the poster
+ * or the album's cover, drawn blurred, and then the title's poster behind a season's. The library
+ * band tries the same wide artwork and poster of one title from its pool. An album tries its
+ * artist's fanart first and then the banner whatever the setting says, None included, in its own
+ * band and in a music library's. The None setting draws only the placeholder for any other title,
  * because a band with no background shows the placeholder. The selection band and the shelf's
  * peek card draw the placeholder through this class too, so it is the one owner of its path.
  */
@@ -30,7 +30,7 @@ final readonly class TitleBackdrop
     /** An image drawn as it is. */
     public const string LOOK_ART = 'art';
 
-    /** A portrait image blurred into a wash of its colors. */
+    /** A poster or an album cover blurred into a wash of its colors. */
     public const string LOOK_POSTER = 'poster';
 
     /** The bundled placeholder. */
@@ -47,47 +47,44 @@ final readonly class TitleBackdrop
     public static function fromDetail(array $detail, string $preference): self
     {
         $isAlbum = MediaKind::fromTitleKind(Cast::toString($detail['kind'] ?? '')) === MediaKind::Music;
-        if (!$isAlbum && $preference !== 'banner' && $preference !== 'fanart') {
-            return self::placeholder();
-        }
-        $url = static fn(string $key): string => trim(Cast::toString($detail[$key] ?? ''));
-        $wide = $isAlbum || $preference === 'fanart' ? ['fanart', 'banner'] : ['banner', 'fanart'];
 
-        $images = [];
-        foreach ([['still', self::LOOK_ART], [$wide[0], self::LOOK_ART], [$wide[1], self::LOOK_ART], ['poster', self::LOOK_POSTER], ['poster_fallback', self::LOOK_POSTER]] as [$key, $look]) {
-            $images[] = ['url' => $url($key), 'look' => $look];
-        }
-
-        return self::ofImages($images);
+        return self::ofTitle($detail, $isAlbum, $preference);
     }
 
     /**
-     * The library band's images for one title of its backdrop pool under the same setting. A
-     * music library draws the album's cover sharp whatever the setting says, because the cover
-     * is the album's own picture.
+     * The library band's images for one title of its backdrop pool under the same setting, in the
+     * order {@see fromDetail()} tries them. A music library's pool holds albums, so its band draws
+     * the artist's fanart whatever the setting says, and an album's cover only blurred.
      *
      * @param array<array-key, mixed> $title the pool entry, with its `banner`, `fanart` and `poster` URLs
      */
     public static function fromLibraryTitle(array $title, bool $isMusicLibrary, string $preference): self
     {
-        $url = static fn(string $key): string => trim(Cast::toString($title[$key] ?? ''));
-        if ($isMusicLibrary) {
-            return self::ofImages([['url' => $url('poster'), 'look' => self::LOOK_ART]]);
-        }
-        $wide = match ($preference) {
-            'fanart' => ['fanart', 'banner'],
-            'banner' => ['banner', 'fanart'],
-            default => null,
+        return self::ofTitle($title, $isMusicLibrary, $preference);
+    }
+
+    /**
+     * One title's images in the order a band tries them, each read from the key that names its
+     * kind, and the placeholder alone where the setting wants no background for the title.
+     *
+     * @param array<array-key, mixed> $title
+     */
+    private static function ofTitle(array $title, bool $isAlbum, string $preference): self
+    {
+        $wide = match (true) {
+            $isAlbum, $preference === 'fanart' => ['fanart', 'banner'],
+            $preference === 'banner'           => ['banner', 'fanart'],
+            default                            => null,
         };
         if ($wide === null) {
             return self::placeholder();
         }
+        $images = [];
+        foreach ([['still', self::LOOK_ART], [$wide[0], self::LOOK_ART], [$wide[1], self::LOOK_ART], ['poster', self::LOOK_POSTER], ['poster_fallback', self::LOOK_POSTER]] as [$key, $look]) {
+            $images[] = ['url' => Cast::toString($title[$key] ?? ''), 'look' => $look];
+        }
 
-        return self::ofImages([
-            ['url' => $url($wide[0]), 'look' => self::LOOK_ART],
-            ['url' => $url($wide[1]), 'look' => self::LOOK_ART],
-            ['url' => $url('poster'), 'look' => self::LOOK_POSTER],
-        ]);
+        return self::ofImages($images);
     }
 
     /** The placeholder alone, for a band that has no artwork of its own, such as the selection band. */

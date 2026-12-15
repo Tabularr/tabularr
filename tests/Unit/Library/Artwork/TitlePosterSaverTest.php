@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Library\Artwork;
 
 use App\Config\Config;
+use App\Config\Model\MediaKind;
 use App\Connections\Registry\Connection;
 use App\Connections\Tmdb\TmdbModule;
 use App\ImageCache\ArtworkCacheStore;
@@ -150,6 +151,41 @@ final class TitlePosterSaverTest extends ArtworkTest
         $this->saver = new TitlePosterSaver($this->facts, new CachedTitleArtwork($this->logger, $this->resolver, $full));
 
         self::assertSame(PosterSaveOutcome::NotKept, $this->save()->outcome);
+    }
+
+    /**
+     * An album only its own folder has a cover for saves that cover, and one whose media manager
+     * answered that it has none does so too, as its card shows it.
+     */
+    public function testAnAlbumSavesTheCoverInItsFolderWhereNoOtherSourceHasOne(): void
+    {
+        $this->album();
+
+        self::assertSame([1], $this->saver->waiting([1]));
+        self::assertSame(PosterSaveOutcome::Saved, $this->save()->outcome);
+        self::assertSame(TinyImages::jpeg(5), $this->store->read(CachedTitleArtwork::FOLDER_PREFIX . '1_poster')?->image?->body);
+        self::assertSame([], $this->requests);
+        self::assertSame([], $this->saver->waiting([1]));
+    }
+
+    public function testAnAlbumItsMediaManagerHasNoCoverForSavesTheCoverInItsFolder(): void
+    {
+        $this->album();
+        $this->link('lidarr');
+        $this->response = static fn(string $url): array => self::http(404, '', 'text/plain');
+
+        self::assertSame(PosterSaveOutcome::Saved, $this->save()->outcome);
+
+        self::assertNotSame([], $this->requests, 'Lidarr is asked first.');
+        self::assertSame(TinyImages::jpeg(5), $this->store->read(CachedTitleArtwork::FOLDER_PREFIX . '1_poster')?->image?->body);
+        self::assertSame([], $this->saver->waiting([1]));
+    }
+
+    /** Title 1 as an album whose folder holds its cover. */
+    private function album(): void
+    {
+        self::assertTrue($this->db->exec("UPDATE media_titles SET kind = '" . MediaKind::Music->titleKind() . "' WHERE id = 1"));
+        file_put_contents($this->seedAlbumFile(9, 'cover.jpg'), TinyImages::jpeg(5));
     }
 
     private function save(): PosterSave

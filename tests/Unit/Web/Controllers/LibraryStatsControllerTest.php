@@ -185,6 +185,42 @@ final class LibraryStatsControllerTest extends TestCase
     }
 
     /**
+     * A library whose backdrop pool has no wide image draws its backdrop from the shelf: from the
+     * titles there with a wide image, and otherwise from those with a cover or a poster.
+     */
+    public function testABackdropPoolWithNoWideImageTakesTheShelfsCovers(): void
+    {
+        TitleArtworkUrlsFactory::seedMediaServer($this->db, 8, ArtworkFlags::POSTER);
+        TitleArtworkUrlsFactory::seedMediaServer($this->db, 9, ArtworkFlags::POSTER);
+        TitleArtworkUrlsFactory::seedMediaServer($this->db, 11, ArtworkFlags::POSTER | ArtworkFlags::FANART);
+        $poster = ['id' => 8, 'title' => 'Poster Only'];
+        $wide = ['id' => 11, 'title' => 'Wide'];
+        $shelf = [['id' => 9, 'title' => 'On the Shelf'], ['id' => 10, 'title' => 'No Cover']];
+        $request = self::createStub(Request::class);
+        $request->method('getStringQuery')->willReturn('');
+        $this->appSettingsRepo->method('getByKey')->willReturn(Result::successWithArray([]));
+        $this->libraryRepo->method('listLibraries')->willReturn(Result::successWithArray([]));
+        $this->statsService->method('getStats')->willReturnOnConsecutiveCalls(
+            Result::successWithArray(['recently_added_titles' => $shelf, 'backdrop_titles' => [$poster]]),
+            Result::successWithArray(['recently_added_titles' => [...$shelf, $wide], 'backdrop_titles' => [$poster]]),
+            Result::successWithArray(['recently_added_titles' => $shelf, 'backdrop_titles' => [$poster, $wide]]),
+        );
+        $pools = [];
+        $this->viewRenderer->method('render')->willReturnCallback(static function (string $view, array $data) use (&$pools): string {
+            $stats = is_array($data['stats'] ?? null) ? $data['stats'] : [];
+            $pools[] = array_column(is_array($stats['backdrop_titles'] ?? null) ? $stats['backdrop_titles'] : [], 'title');
+
+            return '';
+        });
+
+        foreach (range(1, 3) as $ignored) {
+            $this->controller->libraryPanel($request);
+        }
+
+        self::assertSame([['On the Shelf'], ['Wide'], ['Wide']], $pools);
+    }
+
+    /**
      * The backdrop pool gets the same artwork URLs as the shelf and keeps the candidates with a
      * wide image, and Show in Table gets its filter.
      */

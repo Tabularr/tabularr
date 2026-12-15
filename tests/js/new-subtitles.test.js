@@ -166,6 +166,24 @@ describe("new-subtitles", () => {
             expect(rememberedFilters()).toEqual({show: "shows", "languages[]": ["en", "none", "fr"]});
         });
 
+        it("sends the remembered order, unless the address names one", () => {
+            window.localStorage.setItem(STORAGE_KEYS.sort, "newest");
+            expect(rememberedFilters()).toEqual({sort: "newest"});
+
+            window.history.replaceState(null, "", "/new-subtitles?sort=title");
+            expect(rememberedFilters()).toEqual({});
+        });
+
+        it("remembers the order the person picks in the Sort menu, and the filters beside it", () => {
+            document.body.innerHTML = `<div id="new-subtitles"><form id="new-subtitles-filters">
+                <input type="radio" name="show" value="movies" checked>
+                <div id="ns-sort"><input type="hidden" name="sort" value="newest"></div></form></div>`;
+            document.querySelector('input[name="sort"]')?.dispatchEvent(new Event("change", {bubbles: true}));
+
+            expect(window.localStorage.getItem(STORAGE_KEYS.sort)).toBe("newest");
+            expect(window.localStorage.getItem(STORAGE_KEYS.show)).toBe("movies");
+        });
+
         it("drops a remembered language that is no code", () => {
             window.localStorage.setItem(STORAGE_KEYS.languages, "en,<b>,english");
 

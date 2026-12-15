@@ -132,7 +132,7 @@ final class LibraryStatsController
             $stats['recently_added_titles'] = self::withArtwork($shelf, $artwork);
         }
         if (isset($stats['backdrop_titles'])) {
-            $stats['backdrop_titles'] = self::backdropPool(self::withArtwork($backdrop, $artwork));
+            $stats['backdrop_titles'] = self::backdropPool(self::withArtwork($backdrop, $artwork), self::withArtwork($shelf, $artwork));
         }
 
         // Show in Table filters on the Title Added field from the start of the window the
@@ -242,16 +242,22 @@ final class LibraryStatsController
 
     /**
      * The backdrop's pool: the candidates with a wide image, so the band opens on a backdrop or a
-     * banner rather than a blurred poster where the library has one.
+     * banner rather than a blurred poster where the library has one. A library whose candidates have
+     * none, as a music library whose albums have only covers, takes the shelf's titles with a wide
+     * image, and otherwise the shelf's titles with a cover or a poster, which the band draws blurred.
      *
      * @param list<array<mixed>> $candidates
+     * @param list<array<mixed>> $shelf
      * @return list<array<mixed>>
      */
-    private static function backdropPool(array $candidates): array
+    private static function backdropPool(array $candidates, array $shelf): array
     {
-        $wide = array_values(array_filter($candidates, static fn(array $title): bool => ($title['fanart'] ?? '') !== '' || ($title['banner'] ?? '') !== ''));
+        $wide = static fn(array $title): bool => ($title['fanart'] ?? '') !== '' || ($title['banner'] ?? '') !== '';
+        $pool = array_filter($candidates, $wide)
+            ?: array_filter($shelf, $wide)
+            ?: array_filter($shelf, static fn(array $title): bool => ($title['poster'] ?? '') !== '');
 
-        return array_slice($wide, 0, LibraryStatisticsCalculator::BACKDROP_POOL_N);
+        return array_slice(array_values($pool), 0, LibraryStatisticsCalculator::BACKDROP_POOL_N);
     }
 
     /**

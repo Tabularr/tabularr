@@ -66,10 +66,45 @@ class TitleMerge
     }
 
     /**
+     * Merges `$otherId` into `$keptId` again after a person split them, and lets Tabularr merge them
+     * by itself from then on. It refuses a pair whose newest merge or split is not a person's Split
+     * Apart, because the request can name any two titles, and a refusal leaves the pair kept apart.
+     *
+     * @return Result<int>
+     */
+    public function mergeAgain(int $otherId, int $keptId, string $now): Result
+    {
+        $merged = $this->transaction->run(function () use ($otherId, $keptId, $now): Result {
+            $split = $this->merges->splitByPerson($keptId, $otherId);
+            if ($split->isFailure()) {
+                return $split;
+            }
+            if (!$split->getValue()) {
+                return Result::invalidArgumentFailure('These two titles were not split apart, so there is nothing to merge again.', LogLevel::Notice)
+                    ->withCategory(LogCategory::forClass(self::class));
+            }
+            $forgot = $this->merges->forgetKeptApart($keptId, $otherId);
+
+            return $forgot->isFailure() ? $forgot : $this->mergeInTransaction($otherId, $keptId, TitleChangeCause::person(), 'person', $now);
+        });
+        if (!$merged instanceof Result) {
+            return Result::databaseFailure('Title ' . $otherId . ' was not merged into title ' . $keptId . ' again.')->withCategory(LogCategory::forClass(self::class));
+        }
+        if ($merged->isSuccess()) {
+            $this->logger->info(sprintf('Title %d merged into title %d again, because a person asked for it.', $otherId, $keptId), LogCategory::forClass(self::class));
+        }
+
+        return $merged;
+    }
+
+    /**
      * Splits `$mergedId` apart from the title it is merged into, and returns the id of the split's
      * row on the kept title. A person's split keeps the two apart, so Tabularr never merges them
-     * again.
+     * again, and removes the items, episodes, and seasons the merge made on the kept title that are
+     * still empty. Tabularr's own split runs inside a scan, which deletes no identity, so it leaves
+     * them.
      *
+     * @param bool $keepApart Whether a person split them.
      * @return Result<int>
      */
     public function split(int $mergedId, TitleChangeCause $cause, bool $keepApart, string $now): Result
@@ -120,6 +155,10 @@ class TitleMerge
             return $mergeRow;
         }
         $mergeRowId = $mergeRow->getValue();
+        $marks = $this->merges->identityMarks();
+        if ($marks->isFailure()) {
+            return $marks;
+        }
 
         $moves = $this->moveFiles($mergedId, $keptId, $now);
         if ($moves->isFailure()) {
@@ -156,6 +195,10 @@ class TitleMerge
         if ($tagsAfter->isFailure()) {
             return $tagsAfter;
         }
+        $made = $this->merges->identityMadeAfter($keptId, $marks->getValue());
+        if ($made->isFailure()) {
+            return $made;
+        }
         $named = $this->history->name($cause->partOf($mergeRowId), $before->getValue());
         if ($named->isFailure()) {
             return $named;
@@ -163,6 +206,7 @@ class TitleMerge
         $value = Json::encodeStored([
             'evidence'      => $evidence,
             'moves'         => $moves->getValue(),
+            'made'          => $made->getValue(),
             'checks'        => $checks,
             'task_states'   => $taskStates->getValue(),
             'choices_before' => $choicesBefore->getValue(),
@@ -262,6 +306,10 @@ class TitleMerge
         if ($keptId === null) {
             return Result::invalidArgumentFailure('This title is not merged into another title.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
+        $keptFacts = $this->merges->findFacts([$keptId]);
+        if ($keptFacts->isFailure()) {
+            return $keptFacts;
+        }
         $mergeRow = $this->merges->findEvent($keptId, TitleEventAction::Merged, $mergedId);
         if ($mergeRow->isFailure()) {
             return $mergeRow;
@@ -289,7 +337,7 @@ class TitleMerge
             if (!is_array($move) || count($move) !== 3 || !is_array($move[2])) {
                 continue;
             }
-            $back = $this->merges->moveFilesBack(array_values(array_map(RowCast::int(...), $move[2])), RowCast::int($move[0]));
+            $back = $this->merges->moveFilesBack(array_values(array_map(RowCast::int(...), $move[2])), RowCast::int($move[0]), $keptId);
             if ($back->isFailure()) {
                 return $back;
             }
@@ -308,6 +356,14 @@ class TitleMerge
         $tags = $this->takeBackTags($keptId, $merge);
         if ($tags->isFailure()) {
             return $tags;
+        }
+        // A kept title merged on into a third one keeps its items, because that merge's row names
+        // them as the ones its own Split Apart gives the files back to.
+        if ($keepApart && ($keptFacts->getValue()[$keptId]['merged_into'] ?? null) === null) {
+            $removed = $this->merges->deleteMadeIdentity($keptId, self::idsByTable($merge['made'] ?? null));
+            if ($removed->isFailure()) {
+                return $removed;
+            }
         }
         if ($keepApart) {
             $kept = $this->merges->keepApart($mergedId, $keptId, $now);
@@ -370,6 +426,17 @@ class TitleMerge
         }
 
         return $snapshot;
+    }
+
+    /** @return array<string, list<int>> */
+    private static function idsByTable(mixed $value): array
+    {
+        $ids = [];
+        foreach (is_array($value) ? $value : [] as $table => $rows) {
+            $ids[(string) $table] = array_values(array_map(RowCast::int(...), is_array($rows) ? $rows : []));
+        }
+
+        return $ids;
     }
 
     /** @return list<array{0: string, 1: int}> */

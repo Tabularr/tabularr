@@ -77,8 +77,9 @@ final class SetupChecklistTest extends SettingsControllerFixture
     /**
      * While no media server is usable, the Media Server Matching line and its short state on the
      * rail say what the feature needs, in the sentence the Features step shows, which names a
-     * server that has no API key. The switches stay on, and once a server is usable the line says
-     * what it says with one.
+     * server that has no API key. The line then opens the Connections page, where the key is
+     * entered, and every other time the settings of the feature. The switches stay on, and once a
+     * server is usable the line says what it says with one.
      */
     public function testMediaServerMatchingSaysWhatItNeedsUntilAServerIsUsable(): void
     {
@@ -92,9 +93,12 @@ final class SetupChecklistTest extends SettingsControllerFixture
         $this->changeConfig(static fn(array $document): array => [...$document, 'connections' => [$plex + ['api_key' => '']]]);
         self::assertLine($this->lines()['Media Server Matching'], SetupMark::Done, 'The connection "Lab Plex" has no API key', '');
         self::assertStringContainsString('Media Server Matching: the connection "Lab Plex" has no API key,', $brief());
+        self::assertSame('/settings/connections', $this->lines()['Media Server Matching']->destinationUrl(), 'The connection the sentence names gets its key on the Connections page.');
+        self::assertSame('Connections', $this->lines()['Media Server Matching']->destinationLabel());
 
         $this->changeConfig(static fn(array $document): array => [...$document, 'connections' => [$plex + ['api_key' => 'key']]]);
         self::assertLine($this->lines()['Media Server Matching'], SetupMark::Done, 'On', rtrim(Feature::WrongEpisodes->lead(), '.'));
+        self::assertSame('/settings/metadata#title-matching', $this->lines()['Media Server Matching']->destinationUrl());
         self::assertSame('New Subtitles on, Title Matching on, Media Server Matching on, Online Presets on', $brief());
         foreach (Feature::WrongEpisodes->switches() as $switch) {
             self::assertTrue($this->service(Config::class)->settingBool($switch->key), $switch->label . ' stays as saved.');

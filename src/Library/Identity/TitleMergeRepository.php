@@ -16,6 +16,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\Library\Files\DeleteReason;
+use App\Library\TitleHistory\TitleChangeCause;
 use App\Library\TitleHistory\TitleEventAction;
 
 /**
@@ -26,8 +27,8 @@ use App\Library\TitleHistory\TitleEventAction;
  * title and was first found at most {@see SUCCESSOR_DAYS} days before the file left. The merge
  * moves the merged title's file rows onto the kept title's items, copies a person's choices to it
  * where it holds none, and moves its media manager and media server rows to it. The snapshots of
- * the kept title's choices before and after the copy let Split Apart take back exactly what the
- * merge gave and what nobody changed since.
+ * the kept title's choices before and after the copy, and the items, episodes, and seasons the merge
+ * made on it, let Split Apart take back what the merge gave and what nobody changed since.
  */
 class TitleMergeRepository
 {
@@ -78,6 +79,15 @@ class TitleMergeRepository
             'of' => "media_entry_id IN (SELECT id FROM media_entries WHERE media_title_id = :title) AND (state = 'person' OR set_aside_answer_json IS NOT NULL)",
         ],
     ];
+
+    /** The tables whose rows a merge can make on the kept title, children first. */
+    private const array IDENTITY_TABLES = ['media_items', 'media_entries', 'media_volumes'];
+
+    /** An item of `:title` among `:ids` that holds no file row and no subtitle check. */
+    private const string EMPTY_MADE_ITEM = 'mi.media_title_id = :title AND mi.id IN (SELECT value FROM json_each(:ids))
+                    AND NOT EXISTS (SELECT 1 FROM media_files x WHERE x.media_item_id = mi.id)
+                    AND NOT EXISTS (SELECT 1 FROM media_subtitle_checks x WHERE x.media_item_id = mi.id)
+                    AND NOT EXISTS (SELECT 1 FROM media_new_subtitles x WHERE x.media_item_id = mi.id)';
 
     private readonly SqliteStatementRunner $runner;
 
@@ -412,6 +422,134 @@ class TitleMergeRepository
     }
 
     /**
+     * Whether the newest merge or split of the two titles, on the kept title's Title History, is
+     * one a person split apart, which is when the dialog offers Merge Again.
+     *
+     * @return Result<bool>
+     */
+    public function splitByPerson(int $keptTitleId, int $otherTitleId): Result
+    {
+        $read = $this->runner->fetchOne(
+            'SELECT action, actor FROM media_title_events
+              WHERE media_title_id = :title AND other_title_id = :other AND action IN (:merged, :split)
+              ORDER BY id DESC',
+            [
+                ':title'  => [$keptTitleId, SQLITE3_INTEGER],
+                ':other'  => [$otherTitleId, SQLITE3_INTEGER],
+                ':merged' => [TitleEventAction::Merged->value, SQLITE3_INTEGER],
+                ':split'  => [TitleEventAction::Split->value, SQLITE3_INTEGER],
+            ],
+            'splitByPerson',
+            LogCategory::forClass(self::class),
+        );
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $newest = $read->getValue() ?? [];
+
+        return Result::successWithBool(RowCast::int($newest['action'] ?? null) === TitleEventAction::Split->value
+            && RowCast::int($newest['actor'] ?? null) === TitleChangeCause::PERSON);
+    }
+
+    /**
+     * The highest id of each of {@see IDENTITY_TABLES}, read before a merge writes, so
+     * {@see identityMadeAfter()} finds the rows it made.
+     *
+     * @return Result<array<string, int>>
+     */
+    public function identityMarks(): Result
+    {
+        $marks = [];
+        foreach (self::IDENTITY_TABLES as $table) {
+            $read = $this->runner->fetchScalarInt('SELECT COALESCE(MAX(id), 0) FROM ' . SqlIdentifier::quote($table), [], 'identityMarks', LogCategory::forClass(self::class));
+            if ($read->isFailure()) {
+                return $read;
+            }
+            $marks[$table] = $read->getValue();
+        }
+
+        return Result::successWithArray($marks);
+    }
+
+    /**
+     * The items, episodes, and seasons of a title made since `$marks` was read. The merge reads
+     * both inside its own write transaction, so the rows are the ones the merge made.
+     *
+     * @param array<string, int> $marks
+     * @return Result<array<string, list<int>>>
+     */
+    public function identityMadeAfter(int $titleId, array $marks): Result
+    {
+        $made = [];
+        foreach (self::IDENTITY_TABLES as $table) {
+            $read = $this->runner->fetchColumnList(
+                'SELECT /* bulk-read-allow: the rows one merge made on one title */ id FROM ' . SqlIdentifier::quote($table) . ' WHERE media_title_id = :title AND id > :mark ORDER BY id',
+                [':title' => [$titleId, SQLITE3_INTEGER], ':mark' => [$marks[$table] ?? PHP_INT_MAX, SQLITE3_INTEGER]],
+                'identityMadeAfter',
+                LogCategory::forClass(self::class),
+            );
+            if ($read->isFailure()) {
+                return $read;
+            }
+            $made[$table] = array_map(RowCast::int(...), $read->getValue());
+        }
+
+        return Result::successWithArray($made);
+    }
+
+    /**
+     * Deletes the items, episodes, and seasons a merge made on the kept title that nothing came to
+     * since, for a person's Split Apart. An item that holds a file row, a removed one included, or
+     * a subtitle check stays, and so does an episode or a season that an item, a media manager, a
+     * media server, an NFO file, a credit, or a match names, because a scan or a person put that
+     * there. See docs/MEDIA_IDENTITY.md "A title whose folder moved merges by itself".
+     *
+     * @param array<string, list<int>> $made What {@see identityMadeAfter()} answered at the merge.
+     * @return Result<int> The rows deleted.
+     */
+    public function deleteMadeIdentity(int $titleId, array $made): Result
+    {
+        $item = self::EMPTY_MADE_ITEM;
+        $deleted = 0;
+        foreach ([
+            'media_items' => [
+                'DELETE FROM media_entry_items WHERE media_item_id IN (SELECT mi.id FROM media_items mi WHERE ' . $item . ')',
+                'DELETE FROM media_items AS mi WHERE ' . $item,
+            ],
+            'media_entries' => [
+                'DELETE FROM media_entries AS me WHERE me.media_title_id = :title AND me.id IN (SELECT value FROM json_each(:ids))
+                    AND NOT EXISTS (SELECT 1 FROM media_entry_items x WHERE x.media_entry_id = me.id)
+                    AND NOT EXISTS (SELECT 1 FROM mediamanager_entries x WHERE x.media_entry_id = me.id)
+                    AND NOT EXISTS (SELECT 1 FROM mediaserver_entries x WHERE x.media_entry_id = me.id)
+                    AND NOT EXISTS (SELECT 1 FROM metadataprovider_entry_matches x WHERE x.media_entry_id = me.id)
+                    AND NOT EXISTS (SELECT 1 FROM media_entry_people x WHERE x.media_entry_id = me.id)
+                    AND NOT EXISTS (SELECT 1 FROM nfo_entries x WHERE x.media_entry_id = me.id)',
+            ],
+            'media_volumes' => [
+                'DELETE FROM media_volumes AS mv WHERE mv.media_title_id = :title AND mv.id IN (SELECT value FROM json_each(:ids))
+                    AND NOT EXISTS (SELECT 1 FROM media_entries x WHERE x.media_volume_id = mv.id)
+                    AND NOT EXISTS (SELECT 1 FROM mediamanager_volumes x WHERE x.media_volume_id = mv.id)
+                    AND NOT EXISTS (SELECT 1 FROM mediaserver_volumes x WHERE x.media_volume_id = mv.id)',
+            ],
+        ] as $table => $statements) {
+            $ids = Json::encodeValue($made[$table] ?? []);
+            if (($made[$table] ?? []) === [] || $ids === null) {
+                continue;
+            }
+            foreach ($statements as $sql) {
+                /* sql-identifier: each statement is a literal of this method, and the condition a constant of this class */
+                $ran = $this->runner->execute($sql, [':title' => [$titleId, SQLITE3_INTEGER], ':ids' => [$ids, SQLITE3_TEXT]], 'deleteMadeIdentity', LogCategory::forClass(self::class));
+                if ($ran->isFailure()) {
+                    return $ran;
+                }
+                $deleted += $ran->getValue();
+            }
+        }
+
+        return Result::successWithInt($deleted);
+    }
+
+    /**
      * The ids of the file rows of one item, removed ones among them.
      *
      * @return Result<list<int>>
@@ -429,15 +567,15 @@ class TitleMergeRepository
     }
 
     /**
-     * Puts the file rows a merge moved back on the item they left, wherever they are now. The
-     * rows are the merged title's own history, and the only thing that moves them on is a later
-     * merge of the title they went to, so the first merge's Split Apart takes them from the third
-     * title too.
+     * Puts the file rows a merge moved back on the item they left. The rows are the merged title's
+     * own history, and a later merge of the kept title moves them on, so they are taken from the
+     * kept title and from each title it is merged on into. A row on any other title was given back
+     * by the Split Apart of an earlier merge, and stays there.
      *
      * @param list<int> $fileIds
      * @return Result<int>
      */
-    public function moveFilesBack(array $fileIds, int $fromItemId): Result
+    public function moveFilesBack(array $fileIds, int $fromItemId, int $keptTitleId): Result
     {
         $ids = Json::encodeValue(array_values($fileIds));
         if ($fileIds === [] || $ids === null) {
@@ -445,8 +583,14 @@ class TitleMergeRepository
         }
 
         return $this->runner->execute(
-            'UPDATE media_files SET media_item_id = :back WHERE id IN (SELECT value FROM json_each(:ids)) AND media_item_id <> :back',
-            [':ids' => [$ids, SQLITE3_TEXT], ':back' => [$fromItemId, SQLITE3_INTEGER]],
+            'WITH RECURSIVE holders(id) AS (
+                SELECT :kept
+                UNION
+                SELECT t.merged_into_id FROM holders h JOIN media_titles t ON t.id = h.id WHERE t.merged_into_id IS NOT NULL)
+             UPDATE media_files SET media_item_id = :back
+              WHERE id IN (SELECT value FROM json_each(:ids))
+                AND (SELECT mi.media_title_id FROM media_items mi WHERE mi.id = media_files.media_item_id) IN (SELECT id FROM holders)',
+            [':ids' => [$ids, SQLITE3_TEXT], ':back' => [$fromItemId, SQLITE3_INTEGER], ':kept' => [$keptTitleId, SQLITE3_INTEGER]],
             'moveMergedFilesBack',
             LogCategory::forClass(self::class),
         );

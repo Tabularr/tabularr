@@ -33,7 +33,7 @@ class TitlePosterSaver
      */
     public function waiting(array $mediaTitleIds): array
     {
-        $facts = $this->facts->forTitles($mediaTitleIds);
+        $facts = $this->artwork->posterFacts($this->facts, $mediaTitleIds);
 
         return array_values(array_filter($mediaTitleIds, fn(int $id): bool => $this->artwork->posterWaits($id, $facts[$id] ?? null)));
     }
@@ -46,9 +46,9 @@ class TitlePosterSaver
      */
     public function save(int $mediaTitleId, \Closure $isDown): PosterSave
     {
-        $facts = $this->facts->forTitle($mediaTitleId);
+        $facts = $this->artwork->posterFacts($this->facts, [$mediaTitleId])[$mediaTitleId] ?? null;
         $source = $this->artwork->pageSource($mediaTitleId, $facts, ArtworkKind::Poster);
-        $connection = $facts->connectionAskedFirst(ArtworkKind::Poster, $source);
+        $connection = $facts?->connectionAskedFirst(ArtworkKind::Poster, $source);
         if ($connection !== null && $isDown($connection, $source)) {
             return new PosterSave(PosterSaveOutcome::Unanswered, connection: $connection);
         }
@@ -60,8 +60,9 @@ class TitlePosterSaver
         }
 
         return new PosterSave(
-            // The cache refuses an image without a word, as on a nearly full disk, so it is asked.
-            $this->artwork->posterWaits($mediaTitleId, $facts) ? PosterSaveOutcome::NotKept : PosterSaveOutcome::Saved,
+            // The cache refuses an image without a word, as on a nearly full disk, so it is asked. The
+            // facts are read again, because an album whose other sources hold none shows its folder's cover now.
+            $this->artwork->posterWaits($mediaTitleId, $this->artwork->posterFacts($this->facts, [$mediaTitleId])[$mediaTitleId] ?? null) ? PosterSaveOutcome::NotKept : PosterSaveOutcome::Saved,
             strlen($image->body),
             $connection,
             $unanswered,

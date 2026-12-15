@@ -38,7 +38,8 @@ use App\Web\Services\MediaResultLayoutComposer;
  * not and is treated as default, and the result is the clearer label either way. A shorter
  * label a shipped preset gives a column, which the catalog row lists as `preset_labels`, counts
  * as the default too and keeps its text, so the Media Tracks preset's two "Language" headers
- * read "A:Language" and "S:Language".
+ * read "A:Language" and "S:Language". A label that starts with a tag already, such as the "A:Tracks"
+ * a shipped preset gives a file's count of audio tracks, never takes a second one.
  *
  * Resolution happens at render time and never in storage. Qualifying labels when a preset
  * is saved would snapshot the collision, so dropping the Emby column later would leave a
@@ -138,7 +139,8 @@ final class HeaderLabelResolver
      * both move to their level-2 tag, which is unique per group.
      *
      * A group with no tag falls back to its full heading, and a member whose group is
-     * unknown is left bare, where the tooltip still identifies it.
+     * unknown is left bare, where the tooltip still identifies it. A label that starts with a
+     * tag already stays as it is, because "A:A:Tracks" says nothing that "A:Tracks" does not.
      *
      * @param  list<string>                                                       $sharedKeys
      * @param  array<string, array{label: string, is_default: bool, group: string}> $resolved
@@ -147,6 +149,7 @@ final class HeaderLabelResolver
     private function qualifyCollision(array $sharedKeys, array $resolved): array
     {
         $tags = MediaColumnReferenceCatalog::groupHeaderTags();
+        $knownTags = array_merge(...array_values($tags));
 
         /** @var array<string, array{0: string, 1: string}> $candidates */
         $candidates = [];
@@ -154,7 +157,8 @@ final class HeaderLabelResolver
         $levelOneUses = [];
 
         foreach ($sharedKeys as $columnKey) {
-            if (!$resolved[$columnKey]['is_default']) {
+            $label = $resolved[$columnKey]['label'];
+            if (!$resolved[$columnKey]['is_default'] || in_array(strstr($label, ':', true), $knownTags, true)) {
                 continue;
             }
 
