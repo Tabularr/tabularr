@@ -284,6 +284,21 @@ final class ArtworkCacheStoreTest extends TestCase
         self::assertNull($this->store->versionOf('k8', '', static fn(): string => 'c3d4'));
     }
 
+    /** A miss past its time, and one never recorded, say nothing, also for a title nobody marked. */
+    public function testAMissPastItsTimeIsNoMiss(): void
+    {
+        $this->store->storeMiss('k10', 'a1b2');
+        $path = $this->pathFor('k10', 'miss');
+        self::assertTrue($this->store->holdsMiss('k10', 'v3_10', 'a1b2'));
+
+        self::assertTrue(touch($path, time() - SettingsRegistry::MEDIA_ARTWORK_MISS_CACHE_TTL_SECONDS - 10));
+        clearstatcache();
+
+        self::assertFalse($this->store->holdsMiss('k10', 'v3_10', 'a1b2'));
+        self::assertNull($this->store->versionOf('k10', 'v3_10', static fn(): string => 'a1b2'));
+        self::assertNull($this->store->versionOf('never'));
+    }
+
     /** An image's address changes once the title is matched to another item, and its own date alone asks again. */
     public function testTheVersionFollowsTheOrigin(): void
     {

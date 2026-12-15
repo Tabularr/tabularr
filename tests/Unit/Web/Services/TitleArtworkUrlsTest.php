@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Services;
 
 use App\Config\Config;
 use App\Config\Model\MediaKind;
+use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Tmdb\TmdbModule;
 use App\Connections\Tvdb\TvdbModule;
@@ -231,6 +232,18 @@ final class TitleArtworkUrlsTest extends ArtworkTest
         self::assertStringStartsWith('/media/1/artwork?type=poster&source=folder&v=', $card['url']);
         self::assertTrue($card['held']);
         self::assertCount(1, self::folderLooks($runs));
+
+        // Once the record is past its time, the card gives the plain address again, which asks Lidarr
+        // again and shows the folder's cover meanwhile, because Lidarr may have a cover by now.
+        $record = glob($this->root . '/cache/artwork/v*_1_poster.miss') ?: [];
+        self::assertCount(1, $record);
+        self::assertTrue(touch($record[0], time() - SettingsRegistry::MEDIA_ARTWORK_MISS_CACHE_TTL_SECONDS - 10));
+        clearstatcache();
+        self::assertSame(['url' => '/media/1/artwork?type=poster', 'held' => false], $this->urls->cardPosters([1])[1]);
+        $asked = count($this->requests);
+        self::assertSame(base64_decode(self::JPEG), $this->body('/media/1/artwork?type=poster'));
+        self::assertGreaterThan($asked, count($this->requests), 'Lidarr is asked again.');
+        self::assertStringStartsWith('/media/1/artwork?type=poster&source=folder&v=', $this->urls->cardPosters([1])[1]['url']);
     }
 
     public function testAnEmbeddedCoverRunsFfmpegOnceOnTheFirstMusicFileThatHasOne(): void

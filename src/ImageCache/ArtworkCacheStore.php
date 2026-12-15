@@ -132,9 +132,9 @@ final class ArtworkCacheStore
         $due = $this->dueSince($dueKey);
         if ($mtime === false) {
             $missPath = $this->pathFor($key, 'miss');
-            $missed = $this->isFresh($missPath, SettingsRegistry::MEDIA_ARTWORK_MISS_CACHE_TTL_SECONDS) ? (int) @filemtime($missPath) : 0;
+            $missed = $this->freshMissSince($missPath);
 
-            return $missed > $due && ($origin === null || @file_get_contents($missPath) === $origin()) ? 'n' . $missed : null;
+            return $missed !== null && $missed > $due && ($origin === null || @file_get_contents($missPath) === $origin()) ? 'n' . $missed : null;
         }
         $fresh = self::ageOf($mtime) <= self::lifetimeOf($key);
         if (!$fresh && self::isProviderKey($key)) {
@@ -161,9 +161,9 @@ final class ArtworkCacheStore
             return false;
         }
         $missPath = $this->pathFor($key, 'miss');
-        $missed = $this->isFresh($missPath, SettingsRegistry::MEDIA_ARTWORK_MISS_CACHE_TTL_SECONDS) ? (int) @filemtime($missPath) : 0;
+        $missed = $this->freshMissSince($missPath);
 
-        return $missed > $this->dueSince($dueKey) && @file_get_contents($missPath) === $origin;
+        return $missed !== null && $missed > $this->dueSince($dueKey) && @file_get_contents($missPath) === $origin;
     }
 
     /** The origin an image was stored with, read from its first line alone. */
@@ -381,6 +381,14 @@ final class ArtworkCacheStore
         $mtime = @filemtime($path);
 
         return $mtime !== false && self::ageOf($mtime) <= $ttlSeconds;
+    }
+
+    /** When a miss was recorded, or null for one past its time and for none, so neither reads as a miss. */
+    private function freshMissSince(string $missPath): ?int
+    {
+        $missed = $this->isFresh($missPath, SettingsRegistry::MEDIA_ARTWORK_MISS_CACHE_TTL_SECONDS) ? @filemtime($missPath) : false;
+
+        return $missed === false ? null : $missed;
     }
 
     /** How long ago a file's time was, past every lifetime for one in the future. */

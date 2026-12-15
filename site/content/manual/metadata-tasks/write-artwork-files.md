@@ -77,7 +77,7 @@ When a media manager or media server that has the title does not answer, nothing
 
 ### Replace keeps the old image until the new one is written
 
-*Replace* writes the new image to a temporary file first, then moves the old images to the trash and puts the new one in place. When the write or the move fails, the old images stay, or come back from the trash, and the file fails with the cause.
+*Replace* writes the new image to a temporary file first, then moves the old images to the trash and puts the new one in place. When the write or the move fails, the old images stay, or come back from the trash, and the file fails with the cause. The result names an image that could not come back, which is then still in the trash. Nothing is written into a folder Tabularr could not read, because it may already hold an image.
 
 ### A file at the root of a library has no folder
 

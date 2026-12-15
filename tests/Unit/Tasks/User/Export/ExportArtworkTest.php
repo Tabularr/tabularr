@@ -344,6 +344,23 @@ final class ExportArtworkTest extends ArtworkTest
         self::assertSame([], $outcome->outputs);
     }
 
+    /** A folder that cannot be written keeps its image, and the result says what the system refused. */
+    public function testAFolderThatCannotBeWrittenKeepsItsImageAndSaysWhy(): void
+    {
+        $this->seedTitle();
+        $this->link('plex');
+        $this->options->initialize(['existing_files' => 'replace']);
+        file_put_contents($this->title . '/poster.jpg', 'old');
+        $transfer = $this->createMock(FileTransfer::class);
+        $transfer->method('createDirectory')->willReturn(Result::fileSystemFailure('Could not create the work folder, because the system refused it: Permission denied.'));
+        $transfer->expects(self::never())->method('writeFile');
+        $transfer->expects(self::never())->method('move');
+        [$outcome] = $this->runTitle([$this->video()], transfer: $transfer);
+        self::assertTrue($outcome->isFailed());
+        self::assertSame('old', file_get_contents($this->title . '/poster.jpg'));
+        self::assertStringContainsString('Could not write poster.png: Could not create the work folder, because the system refused it: Permission denied', $this->report($outcome));
+    }
+
     /** Replace writes the new image first, so a failed write leaves the old one at its name. */
     public function testAFailedWriteLeavesTheImageItWouldReplace(): void
     {

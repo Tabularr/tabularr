@@ -308,6 +308,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — The picture behind the library's name no longer disappears after it loaded.** When a
+  background did not load and the media panel was drawn again in the first seconds, the band could
+  drop the next title's picture as well, down to the placeholder or to no picture at all. It now
+  shows the first picture that loads.
 - **Tasks — Write Artwork Files writes posters from TMDB and TVDB.** With only TMDB or TVDB
   connected, Write Artwork Files wrote nothing, because it asked only media managers and media
   servers. It now asks TMDB and TVDB after them, as every page does, for posters, backgrounds,

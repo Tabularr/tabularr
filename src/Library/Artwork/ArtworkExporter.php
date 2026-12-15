@@ -321,8 +321,9 @@ final readonly class ArtworkExporter
 
             return false;
         };
-        if ($this->transfer->createDirectory($tempDir)->log($this->resultHandler, __METHOD__)->isFailure()) {
-            return $failed('Could not write ' . basename($path) . ': the work folder beside it could not be created');
+        $workFolder = $this->transfer->createDirectory($tempDir, 'work folder')->log($this->resultHandler, __METHOD__);
+        if ($workFolder->isFailure()) {
+            return $failed('Could not write ' . basename($path) . ': ' . $workFolder->getMessage());
         }
         try {
             $saved = $this->transfer->writeFile($tempImage, $body, TransferOptions::labeled('write-artwork-files'))->log($this->resultHandler, __METHOD__);
