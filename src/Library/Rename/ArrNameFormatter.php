@@ -25,6 +25,17 @@ final class ArrNameFormatter
         return $title;
     }
 
+    /**
+     * An episode's title as Sonarr writes it into a file name, without the dots, question marks, and
+     * spaces at its end, so `Let it R.I.P.` is `Let it R.I.P`. A title of nothing else is empty.
+     * Sonarr 4.0.20 does so for one episode and for each episode of a file that holds several, in
+     * the Standard, Daily, and Anime formats alike.
+     */
+    public static function episodeTitle(string $title): string
+    {
+        return rtrim($title, ' .?');
+    }
+
     public static function titleThe(string $title): string
     {
         if (trim($title) === '') {

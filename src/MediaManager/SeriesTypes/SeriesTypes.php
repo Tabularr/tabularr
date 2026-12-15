@@ -40,8 +40,10 @@ class SeriesTypes
 
     /**
      * The type of the series at a title folder, read from its Sonarr when the library does not hold
-     * it. It is Standard for a folder no Sonarr manages and for a series its Sonarr does not hold.
-     * A failure says why the type is not known, and nothing may be named by a guess then.
+     * it. It is Standard for a folder no Sonarr manages and for one its Sonarr was never recorded to
+     * hold and does not hold. A failure says why the type is not known, and nothing may be named by a
+     * guess then. A series the library has a record of and its Sonarr does not find is such a
+     * failure, because a wrong path mapping or a folder that just moved answers that way too.
      *
      * @return Result<SonarrSeriesType>
      */
@@ -61,6 +63,10 @@ class SeriesTypes
         }
         $read = $source->typeOfSeries($titlePath)->log($this->resultHandler, __METHOD__);
         if ($read->isNoOp()) {
+            if ($series->recorded) {
+                return Result::dependencyFailure('Sonarr does not find the series at this folder. Run Scan & Update on the folder, or check the path mappings of the Sonarr connection.', LogLevel::Debug);
+            }
+
             return Result::successWithObject(SonarrSeriesType::Standard, 'The media manager does not hold the series.', LogLevel::Debug);
         }
         if ($read->isFailure()) {

@@ -158,7 +158,7 @@ class TitleFolderTemplateRename
         }
         if ($plan->renamesTitleFolder()) {
             $newTitlePath = $plan->newTitlePath();
-            if (!FileTransfer::isCaseOnlyRename($titlePath, $newTitlePath) && file_exists(WindowsLongPath::forPhp($newTitlePath))) {
+            if (FileTransfer::isTakenByAnother($titlePath, $newTitlePath)) {
                 return TitleFolderTemplatePlan::keeps($titlePath, TitleFolderTemplateState::TargetExists, 'A folder or file named ' . LogText::name($plan->newName ?? '') . ' is already beside the title folder.');
             }
             $standing = $this->libraryHoldsAt($titlePath, $newTitlePath, 'title folder');
@@ -314,7 +314,7 @@ class TitleFolderTemplateRename
             if ($name === $entry) {
                 continue;
             }
-            $taken = isset($names[$name]) || (!FileTransfer::isCaseOnlyRename($titlePath . '/' . $entry, $titlePath . '/' . $name) && file_exists(WindowsLongPath::forPhp($titlePath . '/' . $name)));
+            $taken = isset($names[$name]) || FileTransfer::isTakenByAnother($titlePath . '/' . $entry, $titlePath . '/' . $name);
             if ($taken) {
                 return TitleFolderTemplatePlan::keeps($titlePath, TitleFolderTemplateState::TargetExists, 'The season folder ' . LogText::name($entry) . ' would take the name ' . LogText::name($name) . ', which a folder or file in the title folder already has.');
             }

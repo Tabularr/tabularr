@@ -464,7 +464,10 @@ final class TemplateContextLoader implements TemplateContextSource
         $cert = RowCast::nullableString($row['title_certification'] ?? null)
             ?? RowCast::nullableString($row['mmt_certification'] ?? null);
         $originalTitle = RowCast::nullableString($row['mmt_original_title'] ?? null);
-        $episodeName = count($entries) > 1 ? self::joinedEntryNames($entries) ?? $values['entry.name'] : $values['entry.name'];
+        $episodeName = count($entries) > 1 ? self::joinedEntryNames($entries) : null;
+        if ($episodeName === null && is_string($values['entry.name'])) {
+            $episodeName = ArrNameFormatter::episodeTitle(trim($values['entry.name']));
+        }
         $airDate = self::airDateSpaces(is_string($values['entry.release_date'] ?? null) ? $values['entry.release_date'] : null);
 
         $values['seriestitle'] = $title === '' ? null : $title;
@@ -779,8 +782,10 @@ final class TemplateContextLoader implements TemplateContextSource
     }
 
     /**
-     * The episode titles of a file holding two or more episodes, in order and each once,
-     * joined with " and " as the media manager names such a file.
+     * The episode titles of a file holding two or more episodes, in order and each once, joined
+     * with " and " as the media manager names such a file. Each ends as
+     * {@see ArrNameFormatter::episodeTitle()} says before they are compared, as in Sonarr, so `Same?`
+     * and `Same.` give one title, and one of nothing but such characters leaves its joining word.
      *
      * @param list<array{number: ?int, absolute: ?int, name: ?string, managerAbsolute: ?int}> $entries
      */
@@ -789,8 +794,12 @@ final class TemplateContextLoader implements TemplateContextSource
         $names = [];
         foreach ($entries as $entry) {
             $name = trim($entry['name'] ?? '');
-            if ($name !== '' && !in_array($name, $names, true)) {
-                $names[] = $name;
+            if ($name === '') {
+                continue;
+            }
+            $title = ArrNameFormatter::episodeTitle($name);
+            if (!in_array($title, $names, true)) {
+                $names[] = $title;
             }
         }
 

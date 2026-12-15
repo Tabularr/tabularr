@@ -16,7 +16,6 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
-use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
@@ -142,7 +141,7 @@ class ServarrFolderRenameProcessor
         // into it and replacing any file of the same name, so a taken name is refused before
         // anything is asked, in a dry run as well. A rename that changes only the letter case
         // of the same folder finds that folder itself on a file system that ignores case.
-        if (!FileTransfer::isCaseOnlyRename($currentTitlePath, $newTitlePath) && file_exists(WindowsLongPath::forPhp($newTitlePath))) {
+        if (FileTransfer::isTakenByAnother($currentTitlePath, $newTitlePath)) {
             $this->logger->warning(sprintf(
                 'Refusing to rename the title folder %s to "%s", because a folder or file of that name is already there, and the media manager would move the title\'s files into it and replace any file of the same name.',
                 LogText::path($currentTitlePath),

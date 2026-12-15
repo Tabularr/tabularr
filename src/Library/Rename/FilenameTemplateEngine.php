@@ -17,7 +17,8 @@ use App\Library\Scanner\FilmFileRole;
  * `{episode}`, skips when that number is missing. A season or episode number a template names
  * is needed whatever the file's media kind, so a film or a file in a work folder skips too. So is
  * the air date in a template that numbers its episodes by it alone, because every episode with no
- * date would take one name. A film's extra and a disc's own files keep
+ * date would take one name. A file of two or more episodes skips with such a template too, because
+ * its name would hold the first episode's date alone. A film's extra and a disc's own files keep
  * their names, because the film's name is not theirs. Each part of a multi-part film keeps its
  * name too, and so does each part of an episode in parts, such as `pt1` and `pt2`, because no
  * token spells a part and Plex stacks the parts by their names. Rendered, two parts of one
@@ -147,13 +148,33 @@ final class FilenameTemplateEngine
                 return ucfirst($required) . ' is missing.';
             }
         }
-        if (isset($named[FilenameTemplateTokenTable::AIR_DATE_KEY])
-            && array_intersect_key($named, array_flip(FilenameTemplateTokenTable::EPISODE_NUMBER_KEYS)) === []
-            && !$context->hasValue(FilenameTemplateTokenTable::AIR_DATE_KEY)) {
-            return 'Air date is missing.';
+        if (isset($named[FilenameTemplateTokenTable::AIR_DATE_KEY]) && !self::printsAnEpisodeNumber($named, $context)) {
+            if (!$context->hasValue(FilenameTemplateTokenTable::AIR_DATE_KEY)) {
+                return 'Air date is missing.';
+            }
+            // Sonarr reads such a name as the first episode alone and counts the others as missing.
+            if ($multiEpisode) {
+                return 'The file holds more than one episode, and this template would name it by the first air date alone.';
+            }
         }
 
         return null;
+    }
+
+    /**
+     * Whether the template names a token that numbers an episode and has a number to print.
+     *
+     * @param array<string, true> $named
+     */
+    private static function printsAnEpisodeNumber(array $named, TemplateContext $context): bool
+    {
+        foreach (FilenameTemplateTokenTable::EPISODE_NUMBER_KEYS as $key) {
+            if (isset($named[$key]) && $context->intOrNull($key) !== null) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

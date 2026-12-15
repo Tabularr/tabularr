@@ -155,8 +155,9 @@ final readonly class TitleFolderNameOptions
 
     /**
      * The name with its special characters replaced, in its parts, or `$given` in its parts when
-     * the option is off. A title the cleaning would leave with nothing, such as one that is a
-     * single symbol replaced with a blank, stays as it is, because a folder needs a name.
+     * the option is off. A title the cleaning would leave with nothing but dots and spaces, such as
+     * one that is a single symbol replaced with a blank or a dot, stays as it is, because a folder
+     * needs a name.
      *
      * @return array{name: string, before: string, title: string, after: string}
      */
@@ -168,17 +169,20 @@ final readonly class TitleFolderNameOptions
         }
         $clean = $this->characters->cleaner();
         $cleanTitle = trim(self::outsideIdTags($title, $clean));
-        $cleanTitle = $cleanTitle === '' ? $title : $cleanTitle;
+        // A title of dots alone would name the folder it stands in, or the one above that.
+        $cleanTitle = trim($cleanTitle, ' .') === '' ? $title : $cleanTitle;
         $cleanBefore = ltrim(self::outsideIdTags($before, $clean));
         $cleanAfter = rtrim(self::outsideIdTags($after, $clean));
         $name = $cleanBefore . $cleanTitle . $cleanAfter;
         if ($name !== $given) {
             // Windows keeps no folder name that ends in a dot or a space.
-            $ended = rtrim($name, ' .');
-            [$cleanBefore, $cleanTitle, $cleanAfter] = $cleanAfter === '' && $ended !== ''
-                ? [$cleanBefore, rtrim($cleanTitle, ' .'), '']
-                : [$cleanBefore, $cleanTitle, rtrim($cleanAfter, ' .')];
+            $cleanAfter = rtrim($cleanAfter, ' .');
+            $cleanTitle = $cleanAfter === '' ? rtrim($cleanTitle, ' .') : $cleanTitle;
+            $cleanBefore = $cleanAfter === '' && $cleanTitle === '' ? rtrim($cleanBefore, ' .') : $cleanBefore;
             $name = $cleanBefore . $cleanTitle . $cleanAfter;
+        }
+        if ($name === '') {
+            return ['name' => $given, 'before' => $before, 'title' => $title, 'after' => $after];
         }
 
         return ['name' => $name, 'before' => $cleanBefore, 'title' => $cleanTitle, 'after' => $cleanAfter];

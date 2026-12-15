@@ -13,6 +13,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\RowCast;
 use App\Library\Files\MediaFileRepository;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
@@ -159,7 +160,7 @@ class RenameTitleFoldersFromTemplate extends AbstractBatchProcessor implements R
      * option changes names, because two titles that would get the same name both keep their own.
      */
     #[\Override]
-    public function beforeRun(array $files): void
+    public function beforeRun(array $files, ?\Closure $report = null): void
     {
         $this->sharedNames = SharedFolderNames::none();
         if (!$this->nameOptions->any()) {
@@ -173,9 +174,13 @@ class RenameTitleFoldersFromTemplate extends AbstractBatchProcessor implements R
             }
         }
         $newPaths = [];
+        $planned = 0;
         foreach ($filesByTitle as $titlePath => $titleFiles) {
             if ($this->deadline->stopAsked() || $this->deadline->runLimitReached()) {
                 return;
+            }
+            if ($report !== null) {
+                $report(sprintf('Working out the new folder name of title %s of %s…', CountFormatter::format(++$planned), CountFormatter::format(count($filesByTitle))));
             }
             $plan = $this->planOf((string) $titlePath, $this->fileIdsOf($titleFiles));
             if ($plan->state === TitleFolderTemplateState::Changes && $plan->renamesTitleFolder()) {

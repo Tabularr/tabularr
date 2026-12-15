@@ -10,7 +10,6 @@ use App\Core\Files\TitleCutRules;
 use App\Core\Files\TitleFolderCut;
 use App\Core\Files\WholeWordFit;
 use App\Core\Models\Result;
-use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\PathNormalizer;
@@ -199,12 +198,12 @@ class TitleFolderShortening
      * beside it or by the shorter name of another title folder this run plans, or null when the
      * name is free. Sonarr and Radarr move a folder onto one that is already there by moving its
      * files into it and replacing any file of the same name, and two titles cannot share a folder.
-     * A name that differs from the folder's own only in letter case is the folder itself.
+     * The folder itself in another letter case is no other folder.
      */
     private function takenBy(string $titlePath, string $newTitlePath, string $manager): ?string
     {
         $newName = basename($newTitlePath);
-        if (!FileTransfer::isCaseOnlyRename($titlePath, $newTitlePath) && file_exists(WindowsLongPath::forPhp($newTitlePath))) {
+        if (FileTransfer::isTakenByAnother($titlePath, $newTitlePath)) {
             return sprintf('a folder or file named "%s" is already beside it, and %s would move the files into that folder and replace any file of the same name', $newName, $manager);
         }
         $key = PathNormalizer::onDiskKey($newTitlePath);

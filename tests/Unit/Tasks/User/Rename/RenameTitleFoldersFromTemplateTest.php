@@ -400,7 +400,11 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
         $files = [self::file($this->title . '/Season 1/Show - S01E01.mkv'), self::file($this->root . '/other/Other.mkv', 14)];
         $task = $this->task(byFolder: true, options: ['shorten_long_titles' => true, 'most_title_characters' => 19]);
 
-        $task->beforeRun(array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $files));
+        $lines = [];
+        $task->beforeRun(array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $files), static function (string $line) use (&$lines): void {
+            $lines[] = $line;
+        });
+        self::assertSame(['Working out the new folder name of title 1 of 2…', 'Working out the new folder name of title 2 of 2…'], $lines);
         $details = [];
         foreach ($files as $file) {
             $task->processBatch($batch = new BatchContext([$file]));

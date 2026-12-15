@@ -72,16 +72,15 @@ final class SeriesTypesDatabaseTest extends LibraryMutationDatabaseTest
         $this->series(2, '/tv4k/Show', [10 => 'daily', 20 => 'anime']);
         $this->series(3, '/loose/Show', [10 => 'daily', 20 => 'anime']);
 
-        self::assertEquals(new HeldSeriesType(1, true, 10, SonarrSeriesType::Daily), $this->heldAt('/tv/Show'));
-        self::assertEquals(new HeldSeriesType(2, true, 20, SonarrSeriesType::Anime), $this->heldAt('/tv4k/Show'));
-        self::assertEquals(new HeldSeriesType(3, true, 10, SonarrSeriesType::Daily), $this->heldAt('/loose/Show'), 'the Sonarr of the longest standing, where no library path names one');
+        self::assertEquals(new HeldSeriesType(1, true, 10, SonarrSeriesType::Daily, true), $this->heldAt('/tv/Show'));
+        self::assertEquals(new HeldSeriesType(2, true, 20, SonarrSeriesType::Anime, true), $this->heldAt('/tv4k/Show'));
+        self::assertEquals(new HeldSeriesType(3, true, 10, SonarrSeriesType::Daily, true), $this->heldAt('/loose/Show'), 'the Sonarr of the longest standing, where no library path names one');
     }
 
     /** A type is owed while the folder's own Sonarr gave none, whatever another Sonarr says. */
     public function testATypeIsOwedUntilTheFoldersOwnSonarrGaveOne(): void
     {
         $this->series(1, '/tv/Not Filled', [10 => null, 20 => 'anime']);
-        $this->series(2, '/tv/Not Listed', [10 => '']);
         $this->series(3, '/tv/Not Synced', []);
         $this->series(4, '/tv/Asked Before', []);
         $this->exec("INSERT INTO mediamanager_title_absences (media_title_id, probed_at) VALUES (4, 'now')");
@@ -89,10 +88,9 @@ final class SeriesTypesDatabaseTest extends LibraryMutationDatabaseTest
         $this->series(6, '/tv/Film', [], 'movie');
 
         self::assertTrue($this->heldAt('/tv/Not Filled')?->isOwed());
-        self::assertTrue($this->heldAt('/tv/Not Listed')?->isOwed());
         self::assertTrue($this->heldAt('/tv/Not Synced')?->isOwed());
-        self::assertEquals(new HeldSeriesType(4, false, 0, null), $this->heldAt('/tv/Asked Before'));
-        self::assertEquals(new HeldSeriesType(5, false, 0, null), $this->heldAt('/loose/By Hand'));
+        self::assertEquals(new HeldSeriesType(4, false, 0, null, false), $this->heldAt('/tv/Asked Before'));
+        self::assertEquals(new HeldSeriesType(5, false, 0, null, false), $this->heldAt('/loose/By Hand'));
         self::assertNull($this->heldAt('/tv/Film'));
         self::assertNull($this->heldAt('/tv/Nowhere'));
     }
@@ -119,35 +117,65 @@ final class SeriesTypesDatabaseTest extends LibraryMutationDatabaseTest
         self::assertSame('anime', $this->db->querySingle('SELECT series_type FROM mediamanager_titles WHERE media_title_id = 1'));
     }
 
-    /** No type is guessed while Sonarr does not answer, and a series Sonarr does not hold is Standard. */
+    /** No type is guessed while Sonarr does not answer, and a series no Sonarr ever held is Standard. */
     public function testNoTypeIsGuessedWhileSonarrDoesNotAnswer(): void
     {
         $this->series(1, '/tv/Show', [10 => null]);
         $this->series(2, '/loose/By Hand', []);
+        $this->series(3, '/tv/Not In Sonarr', []);
 
         self::assertTrue($this->types(Result::dependencyFailure('HD did not answer.'))->of('/tv/Show')->isFailure());
-        self::assertSame(SonarrSeriesType::Standard, self::assertSucceeded($this->types(Result::noOp('HD holds no such series.'))->of('/tv/Show')));
+        self::assertSame(SonarrSeriesType::Standard, self::assertSucceeded($this->types(Result::noOp('HD holds no such series.'))->of('/tv/Not In Sonarr')));
         $this->asked = [];
         self::assertSame(SonarrSeriesType::Standard, self::assertSucceeded($this->types(Result::dependencyFailure('not asked'))->of('/loose/By Hand')));
         self::assertSame([], $this->asked);
     }
 
-    /** The types fill in with one request to each Sonarr that owes any, and the next run asks none. */
+    /**
+     * The library says Sonarr manages the series, and Sonarr does not find its folder, as after a
+     * folder moved or with a wrong path mapping. Standard would be a guess that renames a daily or an
+     * anime file with the wrong format.
+     */
+    public function testASeriesItsSonarrDoesNotFindHasNoTypeRatherThanStandard(): void
+    {
+        $this->series(1, '/tv/Moved Away', [10 => null]);
+
+        $read = $this->types(Result::noOp('HD holds no series at this folder.'))->of('/tv/Moved Away');
+
+        self::assertTrue($read->isFailure());
+        self::assertStringContainsString('Scan & Update', $read->getMessage());
+        self::assertNull($this->db->querySingle('SELECT series_type FROM mediamanager_titles WHERE media_title_id = 1'));
+    }
+
+    /** A Sonarr that answers an empty list or part of one, as one that is still starting may, is asked again. */
+    public function testTypesComeInByThemselvesAfterASonarrAnsweredTooLittle(): void
+    {
+        $this->series(1, '/tv/One', [10 => null]);
+        $this->series(2, '/tv/Two', [10 => null]);
+        $reach = ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class));
+        $fill = fn(array $answer): int => self::assertSucceeded($this->types(all: Result::successWithArray($answer))->fillOwed($reach, $reach->notRead(), $reach->notRead()));
+
+        self::assertSame(0, $fill([]));
+        self::assertSame(1, $fill([100 => SonarrSeriesType::Daily]));
+        self::assertSame(1, $fill([100 => SonarrSeriesType::Daily, 200 => SonarrSeriesType::Anime]));
+
+        self::assertSame(['daily', 'anime'], array_column($this->rows('SELECT series_type FROM mediamanager_titles ORDER BY media_title_id'), 'series_type'));
+    }
+
+    /** The types fill in with one request to each Sonarr that owes any, and a Sonarr that owes none is not asked. */
     public function testTheTypesFillInWithOneRequestToEachSonarr(): void
     {
         $this->series(1, '/tv/One', [10 => null]);
         $this->series(2, '/tv/Two', [10 => null]);
         $this->series(3, '/tv/Changed Since', [10 => 'standard']);
-        $this->series(4, '/tv/Not Listed', [10 => null]);
         $this->series(5, '/tv4k/Known', [20 => 'daily']);
         $types = $this->types(all: Result::successWithArray([100 => SonarrSeriesType::Anime, 200 => SonarrSeriesType::Daily, 300 => SonarrSeriesType::Anime, 500 => SonarrSeriesType::Standard]));
         $notRead = ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class));
 
         self::assertSame(2, self::assertSucceeded($types->fillOwed($notRead, $notRead->notRead(), $notRead->notRead())));
-        self::assertSame(['anime', 'daily', 'standard', '', 'daily'], array_column($this->rows('SELECT series_type FROM mediamanager_titles ORDER BY media_title_id'), 'series_type'));
+        self::assertSame(['anime', 'daily', 'standard', 'daily'], array_column($this->rows('SELECT series_type FROM mediamanager_titles ORDER BY media_title_id'), 'series_type'));
         self::assertSame(0, self::assertSucceeded($types->fillOwed($notRead, $notRead->notRead(), $notRead->notRead())));
         self::assertSame(['all of HD'], $this->asked);
-        self::assertTrue($this->heldAt('/tv/Not Listed')?->isOwed(), 'a rename still asks about a series Sonarr did not list');
     }
 
     /** A Sonarr that is unavailable or does not answer leaves its types to the next run and fails nothing. */

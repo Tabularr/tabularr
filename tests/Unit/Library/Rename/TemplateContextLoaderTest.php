@@ -21,6 +21,7 @@ use App\Library\Rename\TemplateContext;
 use App\Library\Rename\TemplateContextLoader;
 use App\Library\Rename\TemplateFieldValueSource;
 use App\Library\Scanner\FilmFileRoleParser;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Connections\FakeConnectionModule;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -457,6 +458,47 @@ final class TemplateContextLoaderTest extends TestCase
         self::assertSame(3, $ctx->intOrNull('lastabsolute'));
         self::assertSame('Episode Title 1 and Episode Title 2 and Episode Title 3', $ctx->print('episodetitle'));
         self::assertSame('Episode Title 1', $ctx->print('entry.name'));
+    }
+
+    /**
+     * What Sonarr 4.0.20.3012 answered on the lab on 2026-12-15 for the CleanTitle token, whose rule
+     * was the same for the Standard, the Daily, and the Anime format.
+     *
+     * @return iterable<string, array{string, ?string, string, string}>
+     */
+    public static function endingsAsSonarrWritesThem(): iterable
+    {
+        yield 'a dot' => ['Let it R.I.P.', null, 'Let it R.I.P', 'Let it R.I.P'];
+        yield 'a question mark' => ['Who?', null, 'Who', 'Who'];
+        yield 'a mix with spaces' => ['Trail.?. .', null, 'Trail', 'Trail'];
+        yield 'a question mark before another character stays' => ['Really?!', null, 'Really!!', 'Really!!'];
+        yield 'a title of nothing else is empty' => ['. . ?', null, '', ''];
+        yield 'one character of an ellipsis is no dot' => ['Wait…', null, 'Wait…', 'Wait…'];
+        yield 'the start stays' => ['?What', null, '!What', '!What'];
+        yield 'each title of two' => ['Let it R.I.P.', 'Let it Go.', 'Let it R.I.P and Let it Go', 'Let it R.I.P and Let it Go'];
+        yield 'two titles the endings told apart are one' => ['Same?', 'Same.', 'Same', 'Same'];
+        yield 'two titles of nothing else are empty' => ['...', '???', '', ''];
+        yield 'one of two is nothing else' => ['???', 'Named', 'and Named', 'and Named'];
+        yield 'an ampersand and a slash' => ['A & B?', 'C/D.', 'A & B and C+D', 'A and B and C D'];
+    }
+
+    #[DataProvider('endingsAsSonarrWritesThem')]
+    public function testAnEpisodeTitleEndsAsSonarrWritesIt(string $first, ?string $second, string $title, string $cleanTitle): void
+    {
+        $db = $this->openDatabase();
+        $this->insertSeriesFile($db, 1, 'Show.mkv');
+        $db->exec("UPDATE media_entries SET name = '" . \SQLite3::escapeString($first) . "' WHERE id = 1");
+        if ($second !== null) {
+            $db->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, absolute_number, name, release_date)
+                VALUES (2, 1, 1, 2, 2, '" . \SQLite3::escapeString($second) . "', '2010-01-08')");
+            $db->exec('INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position) VALUES (2, 10, 1, 2)');
+        }
+
+        $ctx = $this->loader($db)->load([1])->getValue()[1];
+
+        self::assertSame("x[{$title}]", FilenameTemplateEngine::render('x[{Episode Title}]', $ctx)->stem ?? '' ?: 'x[]');
+        self::assertSame("x[{$cleanTitle}]", FilenameTemplateEngine::render('x[{Episode CleanTitle}]', $ctx)->stem ?? '' ?: 'x[]');
+        self::assertSame($first, $ctx->print('entry.name'), 'The field token prints the title as the library holds it.');
     }
 
     /**

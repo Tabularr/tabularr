@@ -11,7 +11,8 @@ use App\Config\Model\SonarrSeriesType;
  * not been asked for it, and whether a Sonarr manages the series at all.
  *
  * `$connectionId` is the Sonarr the type is read from, the one whose library path holds the
- * series' folder, and 0 for a series no Sonarr manages.
+ * series' folder, and 0 for a series no Sonarr manages. `$recorded` is whether the library holds
+ * a record of that Sonarr for the series, which only a Sonarr that held it leaves.
  */
 final readonly class HeldSeriesType
 {
@@ -20,6 +21,7 @@ final readonly class HeldSeriesType
         public bool $managed,
         public int $connectionId,
         public ?SonarrSeriesType $type,
+        public bool $recorded,
     ) {}
 
     /** Whether Sonarr manages the series and its type is still to be read. */

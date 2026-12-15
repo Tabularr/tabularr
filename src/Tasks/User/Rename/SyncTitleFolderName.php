@@ -180,7 +180,7 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
      * whose folder keeps its name takes no part.
      */
     #[\Override]
-    public function beforeRun(array $files): void
+    public function beforeRun(array $files, ?\Closure $report = null): void
     {
         $this->sharedNames = SharedFolderNames::none();
         $this->suggestions = [];
@@ -196,9 +196,13 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
         }
         $this->logger->info('Reading the folder names that Sonarr and Radarr suggest for ' . CountFormatter::withNoun(count($titlePaths), 'title folder', 'title folders') . ' before the first one is renamed.', LogCategory::forClass(self::class));
         $newPaths = [];
+        $read = 0;
         foreach ($titlePaths as $key => $titlePath) {
             if ($this->deadline->stopAsked() || $this->deadline->runLimitReached()) {
                 return;
+            }
+            if ($report !== null) {
+                $report(sprintf('Reading the suggested folder name of title %s of %s…', CountFormatter::format(++$read), CountFormatter::format(count($titlePaths))));
             }
             $context = $this->pathContexts->contextFor($titlePath);
             $renamer = $context === null ? null : $this->router->serviceFor($this->folderRenamers, $titlePath, 'suggestTitleFolder');

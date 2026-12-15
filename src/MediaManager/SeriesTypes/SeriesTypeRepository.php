@@ -28,8 +28,8 @@ use App\MediaManager\MediaManagerWinningRow;
  * `mediamanager_titles.series_type`, the type Sonarr gives each series.
  *
  * Every sync of a series writes the column with the rest of the row. It is NULL on a row no sync
- * has written since the column exists, and empty once Sonarr was asked and did not list the
- * series, so one such series does not have its whole Sonarr asked again every day.
+ * has written since the column exists, and stays NULL when Sonarr does not list the series, because
+ * a Sonarr that answers an empty list once, or one that is still starting, lists it the next time.
  */
 class SeriesTypeRepository
 {
@@ -84,7 +84,7 @@ class SeriesTypeRepository
         $managed = $heldBy > 0 || ($boundTo > 0 && !RowCast::bool($found['absent'] ?? null));
 
         return Result::successWithNullableObject(
-            new HeldSeriesType(RowCast::int($found['id'] ?? null), $managed, $managed ? ($heldBy > 0 ? $heldBy : $boundTo) : 0, SonarrSeriesType::of($found['series_type'] ?? null)),
+            new HeldSeriesType(RowCast::int($found['id'] ?? null), $managed, $managed ? ($heldBy > 0 ? $heldBy : $boundTo) : 0, SonarrSeriesType::of($found['series_type'] ?? null), $heldBy > 0),
             HeldSeriesType::class,
             'Read the type of the series.',
             LogLevel::Debug,
@@ -186,8 +186,8 @@ class SeriesTypeRepository
     }
 
     /**
-     * Stores the types of one Sonarr's series on its rows that have none, and marks each row whose
-     * series that Sonarr did not list as asked, in one transaction.
+     * Stores the types of one Sonarr's series on its rows that have none, in one transaction. A row
+     * whose series that Sonarr did not list keeps no type, so a later run asks again.
      *
      * @param array<int, SonarrSeriesType> $types Each series' type by its ID in Sonarr.
      * @return Result<int> The series that got their type.
@@ -216,14 +216,8 @@ class SeriesTypeRepository
                     $filled += $written->getValue();
                 }
             }
-            $asked = $this->runner->execute(
-                "UPDATE mediamanager_titles SET series_type = '' WHERE connection_id = :connection AND series_type IS NULL",
-                [':connection' => [$connectionId, SQLITE3_INTEGER]],
-                'mark the series a Sonarr does not list',
-                LogCategory::forClass(self::class),
-            );
 
-            return $asked->isFailure() ? $asked : Result::successWithInt($filled, 'Filled the types of the series.', LogLevel::Debug);
+            return Result::successWithInt($filled, 'Filled the types of the series.', LogLevel::Debug);
         }, 'fill the types of series');
     }
 }

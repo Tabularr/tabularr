@@ -357,7 +357,7 @@ abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements
 
     /** Each run asks Sonarr or Radarr afresh. */
     #[\Override]
-    public function beforeRun(array $files): void
+    public function beforeRun(array $files, ?\Closure $report = null): void
     {
         $this->askedGroups = [];
         $this->unansweredTags = [];

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\User\Rename;
 
 use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\UnicodeLower;
 
 /**
  * The title folders of one run that would get the same new folder name in the same parent folder,
@@ -12,7 +13,9 @@ use App\Core\Utils\PathNormalizer;
  *
  * Shortening two long titles that start with the same words gives one name, and so does replacing
  * the symbol that told two titles apart. The run works the names out before it renames the first
- * folder, because the title it reached first would otherwise take the name.
+ * folder, because the title it reached first would otherwise take the name. Two names that differ
+ * only in letter case are one name here on every system, because a share a Linux computer mounts
+ * can ignore case.
  */
 final readonly class SharedFolderNames
 {
@@ -29,7 +32,7 @@ final readonly class SharedFolderNames
     {
         $takers = [];
         foreach ($newPaths as $titlePath => $newPath) {
-            $takers[PathNormalizer::onDiskKey($newPath)][] = (string) $titlePath;
+            $takers[UnicodeLower::lower(PathNormalizer::onDiskKey($newPath))][] = (string) $titlePath;
         }
         $others = [];
         foreach ($takers as $titlePaths) {

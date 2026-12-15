@@ -723,7 +723,12 @@ final class SyncTitleFolderNameTest extends TestCase
         $files = array_map(static fn(string $name): TaskRunFile => new TaskRunFile('/media/Series/' . $name . '/e01.mkv'), ['one', 'two', 'three']);
         $task = $this->processor(options: ['shorten_long_titles' => true, 'most_title_characters' => 19]);
 
-        $task->beforeRun(array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $files));
+        $lines = [];
+        $task->beforeRun(array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $files), static function (string $line) use (&$lines): void {
+            $lines[] = $line;
+        });
+        self::assertSame('Reading the suggested folder name of title 1 of 3…', $lines[0] ?? null);
+        self::assertCount(3, $lines, 'a person sees the run move while Sonarr and Radarr are asked');
         $reports = [];
         foreach ($files as $file) {
             $task->processBatch($batch = new BatchContext([$file]));

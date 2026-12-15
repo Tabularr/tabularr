@@ -50,6 +50,8 @@ final class TitleFolderNameOptionsTest extends TestCase
         yield 'accented letters are replaced when asked' => [[...self::REPLACE, 'transliterate_accents' => true], 'Café Life (2020)', 'Cafe Life (2020)', $characters];
         yield 'a blank replacement leaves no doubled or trailing space' => [[...self::REPLACE, 'replacement_character' => ''], 'Lucky ★ Star ★ (2007) {tvdb-1}', 'Lucky Star (2007) {tvdb-1}', $characters];
         yield 'a title that is only a symbol stays' => [[...self::REPLACE, 'replacement_character' => ''], '★ (2007)', '★ (2007)', ''];
+        yield 'a title that is only a symbol is never a name of dots, which is the folder above' => [[...self::REPLACE, 'replacement_character' => '.'], '★★', '★★', ''];
+        yield 'a name of tags alone does not end in a space' => [[...self::REPLACE, 'replacement_character' => ' ', 'extra_characters' => [')']], '[REC] (2019)', '[REC] (2019', $characters];
         yield 'an ID tag survives every extra character' => [[...self::REPLACE, 'extra_characters' => ['{}[]-tvdb4=', 'i']], 'Wild-Life (2020) {tvdb-442839} [tmdbid=41]', 'W_l__L_fe (2020) {tvdb-442839} [tmdbid=41]', $characters];
         yield 'an ID tag that opens the name survives too' => [[...self::REPLACE, 'extra_characters' => ['{-']], '{imdb-tt0111161} Wild-Life', '{imdb-tt0111161} Wild_Life', $characters];
         yield 'a cleaned name does not end in a dot' => [self::REPLACE, 'To Be Continued…', 'To Be Continued', $characters];
