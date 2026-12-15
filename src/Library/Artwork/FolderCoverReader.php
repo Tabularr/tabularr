@@ -54,6 +54,13 @@ class FolderCoverReader
      */
     private static array $warned = [];
 
+    /**
+     * Until when, on the monotonic clock, this process does not start ffmpeg, after a start failed,
+     * as it does when ffmpeg was taken away after Tabularr found it. The command runner warns about
+     * every start that fails, which would be a warning for each album a page asks about.
+     */
+    private ?float $ffmpegDownUntil = null;
+
     public function __construct(
         private readonly CommandRunner $runner,
         private readonly ToolPathResolver $toolPaths,
@@ -126,6 +133,11 @@ class FolderCoverReader
 
             return null;
         }
+        if ($this->ffmpegDownUntil !== null && $this->clock->now() < $this->ffmpegDownUntil) {
+            $diagnostics?->recordUnanswered('ffmpeg could not run, so the cover embedded in ' . basename($path) . ' was not read');
+
+            return null;
+        }
         $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
             ->with('-nostdin', '-v', 'error')
             ->with('-i', WindowsLongPath::forToolArgument($path))
@@ -149,11 +161,18 @@ class FolderCoverReader
             $diagnostics?->recordUnanswered(self::unanswered($path));
         }
         if (!$ran && !$timedOut) {
-            // An ffmpeg that cannot run says nothing about the file, and the next ask may find it installed.
+            // An ffmpeg that cannot run says nothing about the file, and the next ask may find it
+            // installed. The command runner has warned about the start that failed.
             $diagnostics?->recordUnanswered('ffmpeg could not run, so the cover embedded in ' . basename($path) . ' was not read');
+            $this->ffmpegDownUntil = $this->clock->now() + SettingsRegistry::MEDIA_ARTWORK_UNANSWERED_RETRY_SECONDS;
         }
-        $quiet = $run->isSuccess() || $timedOut || ($ran && self::holdsNoPicture($output)) || !self::firstWarning($ran ? $path : ExternalTool::Ffmpeg->value);
-        $run->withLogLevel($quiet ? LogLevel::Debug : LogLevel::Warning)->log($this->resultHandler, __METHOD__);
+        $run->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
+        if ($ran && !$timedOut && !$run->isSuccess() && !self::holdsNoPicture($output) && self::firstWarning($path)) {
+            $this->logger->warning(
+                'The cover embedded in ' . LogText::path($path) . ' was not read, because ffmpeg could not read the file: ' . self::reason($output),
+                LogCategory::forClass(self::class),
+            );
+        }
 
         return $run->isFailureOrNoOp() || $bytes === '' ? null : $bytes;
     }
@@ -176,6 +195,19 @@ class FolderCoverReader
         }
 
         return false;
+    }
+
+    /** ffmpeg's first complaint about the file, its decoder's or demuxer's when it gave one. */
+    private static function reason(string $output): string
+    {
+        $lines = array_values(array_filter(array_map('trim', explode("\n", $output)), static fn(string $line): bool => $line !== ''));
+        foreach ($lines as $line) {
+            if (preg_match('/^\[[^\]]+ @ /', $line) === 1) {
+                return $line;
+            }
+        }
+
+        return $lines[0] ?? 'no reason given';
     }
 
     /** Whether this is the first warning of the process about a file or a tool, which it records. */

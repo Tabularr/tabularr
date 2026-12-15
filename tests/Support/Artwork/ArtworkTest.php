@@ -110,6 +110,9 @@ abstract class ArtworkTest extends TestCase
     protected string $ffmpegError = "Stream map '0:v:0' matches no streams.";
     /** Whether ffmpeg starts at all, which it does not where it is missing. */
     protected bool $ffmpegStarts = true;
+
+    /** The clock the album cover reader measures its waits on. */
+    protected \Tests\Support\Clock\SettableMonotonicClock $readerClock;
     /** Whether the ffmpeg run reaches its time limit, as one on a share that stopped answering does. */
     protected bool $ffmpegTimesOut = false;
     /** The guard every question about an album's files goes through, see {@see silenceTheAlbumFolder()}. */
@@ -169,7 +172,7 @@ abstract class ArtworkTest extends TestCase
             $this->titleOrder = $order,
             $this->facts = new TitleArtworkFactsReader($this->sources, $this->providerSources, $order),
             $this->results,
-            new FolderCoverReader($this->ffmpeg(), ToolPaths::offPath(), $this->results, $this->logger, $this->rootGuard = ProbeGuardFactory::probesEverything(), \Tests\Support\ToolAvailabilityFactory::configured(['ffmpeg' => $this->ffmpegProgram()])),
+            new FolderCoverReader($this->ffmpeg(), ToolPaths::offPath(), $this->results, $this->logger, $this->rootGuard = ProbeGuardFactory::probesEverything(), \Tests\Support\ToolAvailabilityFactory::configured(['ffmpeg' => $this->ffmpegProgram()]), $this->readerClock = new \Tests\Support\Clock\SettableMonotonicClock()),
         );
         $this->paths = self::createStub(TitlePathResolver::class);
         $this->paths->method('getTitlePath')->willReturnCallback(fn(string $path): string => $this->title);

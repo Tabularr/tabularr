@@ -124,6 +124,32 @@ final class AlbumFolderCoverReadTest extends ArtworkTest
         $warnings = $this->logger->messagesAt(LogLevel::Warning);
         self::assertCount(1, $warnings);
         self::assertStringContainsString('Header missing', $warnings[0]);
+        self::assertStringContainsString('01 - Damaged.mp3', $warnings[0], 'The warning names the file, which ffmpeg\'s last lines do not.');
+    }
+
+    /**
+     * An ffmpeg that fails to start, as one taken away after Tabularr found it does, is not run
+     * again for an hour, because the command runner warns about every start that fails, which
+     * would be a warning for each album a page asks about.
+     */
+    public function testAnFfmpegThatFailsToStartIsNotRunAgainForAnHour(): void
+    {
+        $this->seedAlbumFile(2, '01 - One.flac', 1, 'nostart-' . bin2hex(random_bytes(4)));
+        $this->ffmpegStarts = false;
+        $this->embeddedCover = null;
+        $this->ffmpegError = 'Failed to start ffmpeg. No program of that name is on PATH.';
+
+        self::assertNull($this->artwork->folderImage(1));
+        $this->ageMiss(SettingsRegistry::MEDIA_ARTWORK_UNANSWERED_RETRY_SECONDS + 1);
+        self::assertNull($this->artwork->folderImage(1));
+        self::assertCount(1, $this->ffmpegRuns, 'Within the hour ffmpeg is not started again.');
+
+        $this->ffmpegStarts = true;
+        $this->embeddedCover = (string) base64_decode(self::PNG);
+        $this->readerClock->advance(SettingsRegistry::MEDIA_ARTWORK_UNANSWERED_RETRY_SECONDS + 1);
+        $this->ageMiss(SettingsRegistry::MEDIA_ARTWORK_UNANSWERED_RETRY_SECONDS + 1);
+        self::assertSame(base64_decode(self::PNG), $this->artwork->folderImage(1)?->body);
+        self::assertCount(2, $this->ffmpegRuns);
     }
 
     /**
