@@ -235,12 +235,12 @@ readonly class NewSubtitleRows implements NewSubtitleReads
      * measured from MediaInfo, as before.
      *
      * The kinds of alert of each row it read are kept, which the Alerts filter finds the row by
-     * and which tell Read New Subtitles that the row is read. A row that waits for an extraction is
-     * not kept, so Read New Subtitles reads it once the extraction ends, also when no page is open
-     * then. A row whose comparison has no answer is not kept either, because its subtitle could not
-     * be read, such as on a drive that did not answer, or because the request compared its most
-     * already. What was kept for it before is taken away too, so Read New Subtitles tries it again,
-     * after waits that grow when nothing else changed.
+     * and which tell Read New Subtitles that the row is read. A row that waits for an extraction
+     * keeps the kinds it shows and stays owed, so Read New Subtitles reads it once the extraction
+     * ends, also when no page is open then. So does a row whose comparison has no answer, because its
+     * subtitle could not be read, such as on a drive that did not answer, or because the request
+     * compared its most already. Read New Subtitles tries it again, after waits that grow when
+     * nothing else changed.
      *
      * @param list<NewSubtitleListing> $listings
      * @param array<int, string> $ignoredAt
@@ -310,12 +310,16 @@ readonly class NewSubtitleRows implements NewSubtitleReads
         // whatever its timing check found. Read Audio for Subtitle Checks reads the video's speech
         // later, one file at a time and never while a library scan runs, and a check whose video's
         // speech is kept already runs from it.
+        // A track whose text cannot be read has no lines to check, so nothing is asked for it.
+        $byId = array_column(array_map(static fn(NewSubtitleListing $listing): array => [$listing->id, $listing], $listings), 1, 0);
         foreach ($requests as $listingId => $request) {
+            if (self::textUnreadable($byId[$listingId], $compared[$request->key()] ?? $kept[$request->key()] ?? null)) {
+                continue;
+            }
             $this->speech->askForNewSubtitle(SpeechCheckSubject::ofComparison($request, $listingId))->log($this->resultHandler, __METHOD__);
         }
         $rows = $this->rows($listings, $ignoredAt, $trackReads, $compared);
-        $this->keepAlertKinds(array_values(array_filter($rows, static fn(NewSubtitlePageRow $row): bool => !isset($unanswered[$row->listing->id]))), $context);
-        $this->alertKinds->forget(array_keys($unanswered))->log($this->resultHandler, __METHOD__);
+        $this->keepAlertKinds($rows, $context, $unanswered);
 
         return $rows;
     }
@@ -324,7 +328,9 @@ readonly class NewSubtitleRows implements NewSubtitleReads
      * Reads these rows as {@see self::readMissing()} does, for Read New Subtitles, and answers
      * the ids of the rows that wait for the tracks of a video to be extracted. Nobody waits on
      * these reads, so the extractions they start wait while a library scan runs, which
-     * {@see EmbeddedTextCache::inBackground()} says.
+     * {@see EmbeddedTextCache::inBackground()} says. However many rows it is handed, such as those
+     * of every video whose check against the audio ended, it reads them all, in parts of as many as
+     * one request compares.
      *
      * @param list<NewSubtitleListing> $listings
      * @return list<int>
@@ -332,9 +338,11 @@ readonly class NewSubtitleRows implements NewSubtitleReads
     public function readRows(array $listings): array
     {
         $waiting = [];
-        foreach ($this->extractions->inBackground(fn(): array => $this->readMissing($listings)) as $row) {
-            if ($row->factsWaitVideo !== null) {
-                $waiting[] = $row->listing->id;
+        foreach (array_chunk($listings, SubtitleComparisonService::COMPARE_LIMIT) as $part) {
+            foreach ($this->extractions->inBackground(fn(): array => $this->readMissing($part)) as $row) {
+                if ($row->factsWaitVideo !== null) {
+                    $waiting[] = $row->listing->id;
+                }
             }
         }
 
@@ -383,20 +391,22 @@ readonly class NewSubtitleRows implements NewSubtitleReads
 
     /**
      * Keeps the kinds of alert of each row, with the subtitle hash and the time it was listed
-     * that the row was read with, leaving out a row that waits for an extraction.
+     * that the row was read with. A row that waits for an extraction, or whose comparison has no
+     * answer yet, stays owed, and the Alerts filter finds it by the alerts it shows meanwhile.
      *
      * @param list<NewSubtitlePageRow> $rows
      * @param Context $context
+     * @param array<int, SubtitleComparisonRequest> $unanswered the requests with no answer, by listing id
      */
-    private function keepAlertKinds(array $rows, array $context): void
+    private function keepAlertKinds(array $rows, array $context, array $unanswered): void
     {
         $kept = [];
         foreach ($rows as $row) {
             $hash = $context['rows'][$row->listing->id]['hash'] ?? '';
-            if ($hash === '' || $row->factsWaitVideo !== null) {
+            if ($hash === '') {
                 continue;
             }
-            $kept[] = new NewSubtitleAlertRow($row->listing->id, $hash, $row->listing->listedAt, $row->alerts->kinds);
+            $kept[] = new NewSubtitleAlertRow($row->listing->id, $hash, $row->listing->listedAt, $row->alerts->kinds, $row->factsWaitVideo !== null || isset($unanswered[$row->listing->id]));
         }
         $this->alertKinds->save($kept, $this->facts->rulesKey())->log($this->resultHandler, __METHOD__);
     }
@@ -459,6 +469,12 @@ readonly class NewSubtitleRows implements NewSubtitleReads
     /** Why the cleaner and the checks of the text have not run on a text track whose text is not read yet. */
     public const string TRACK_NOT_CLEANED = 'Tabularr has not read the text of this track yet, so the cleaner, the checks for long lines and text errors, and the language check have not run on it. It reads the text when it checks the track against the audio.';
 
+    /** Why the cleaner and the checks of the text cannot run on a text track whose text no tool can extract. */
+    public const string TRACK_UNREADABLE = 'Tabularr could not read the text of this track from the video, so the cleaner, the checks for long lines and text errors, and the language check cannot run on it.';
+
+    /** Why nothing says where a track whose text no tool can extract ends, after the sentence that its cues could not be read. */
+    private const string TRACK_NO_TEXT = 'No text could be read from this track of the video.';
+
     /** Why the cleaner and the checks of the text cannot run on an image track. */
     public const string IMAGE_NOT_CHECKED = 'This subtitle is made of pictures, so the cleaner, the checks for long lines and text errors, and the language check cannot run on it.';
 
@@ -478,15 +494,30 @@ readonly class NewSubtitleRows implements NewSubtitleReads
      * @param int|null $lengthMs the length MediaInfo read, or null
      * @param int|null $cues how many cues MediaInfo counted, or null when it counted none
      * @param bool $image whether the track is made of pictures, such as PGS
+     * @param bool $unreadable whether the text of the track cannot be read, as {@see self::textUnreadable()} says
      */
-    public static function trackFacts(?int $lengthMs, ?int $cues, bool $image = false): ?SubtitleContentFacts
+    public static function trackFacts(?int $lengthMs, ?int $cues, bool $image = false, bool $unreadable = false): ?SubtitleContentFacts
     {
-        $note = $image ? self::IMAGE_NOT_CHECKED : self::TRACK_NOT_CLEANED;
+        $note = $image ? self::IMAGE_NOT_CHECKED : ($unreadable ? self::TRACK_UNREADABLE : self::TRACK_NOT_CLEANED);
         if ($cues === 0) {
             return new SubtitleContentFacts(0, null, null, null, $note, '');
         }
 
-        return $lengthMs === null || $lengthMs <= 0 ? null : new SubtitleContentFacts($cues ?? 1, 0, $lengthMs, null, $note, '');
+        if ($lengthMs === null || $lengthMs <= 0) {
+            // Neither MediaInfo nor the track's own cues say where it ends, and nothing ever will.
+            return $unreadable ? new SubtitleContentFacts(0, null, null, null, $note, self::TRACK_NO_TEXT) : null;
+        }
+
+        return new SubtitleContentFacts($cues ?? 1, 0, $lengthMs, null, $note, '');
+    }
+
+    /**
+     * Whether the text of a listed track cannot be read, because its comparison ended and read no
+     * line of it. No tool could extract the video's tracks, or the track holds no text.
+     */
+    private static function textUnreadable(NewSubtitleListing $listing, ?SubtitleComparison $comparison): bool
+    {
+        return $listing->isTrack() && $comparison !== null && $comparison->readNoLines();
     }
 
     /**
@@ -557,11 +588,13 @@ readonly class NewSubtitleRows implements NewSubtitleReads
         $content = $known[$detail['contentKey'] ?? ''] ?? null;
         $waitsFor = '';
         $waitsForVideo = null;
+        $unreadable = false;
         if ($listing->isTrack()) {
             $reading = $context['trackReadings'][$listing->mediaFileId][(int) $listing->trackNumber] ?? ['lengthMs' => null, 'cues' => null];
-            $measured = self::trackFacts($reading['lengthMs'], $reading['cues'], self::trackSource($listing, $context)?->format->isText() === false);
+            $unreadable = $content === null && self::textUnreadable($listing, $comparison);
+            $measured = self::trackFacts($reading['lengthMs'], $reading['cues'], self::trackSource($listing, $context)?->format->isText() === false, $unreadable);
             $read = $trackReads[$detail['hash']] ?? null;
-            if (!$this->readsCuesOf($listing, $context)) {
+            if ($unreadable || !$this->readsCuesOf($listing, $context)) {
                 // The facts of its text, once read from its extracted video, or MediaInfo's until then.
                 $content ??= $measured;
             } elseif ($content === null && $read !== null && $read->failedToRead()) {
@@ -580,7 +613,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
         $namedByFile = $video !== null && NewSubtitleRowText::episode($listing) === ''
             && NewSubtitleRowText::release($video['quality'], $video['resolution']) === '' && $video['fileName'] !== '';
         $facts = SubtitleRowFacts::describe($content, $video['lengthMs'] ?? null, $video['fps'] ?? null, SubtitleLineCoverage::runsTheWholeVideo($forced, $trackTitle), $comparison, $this->textLanguage($content, $languageCode));
-        $alerts = NewSubtitleAlerts::of($listing->reason, $facts, $speech?->check, $speechSetting, $comparedVideo !== null, $video !== null);
+        $alerts = NewSubtitleAlerts::of($listing->reason, $facts, $speech?->check, $speechSetting, $comparedVideo !== null && !$unreadable, $video !== null);
         // Whether the timing of the subtitle is in question: a comparison found it off, or could
         // not say, or had nothing to compare with. Such a row also links to the setting that
         // checks every new subtitle by itself, until a check is kept.
@@ -616,7 +649,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
             labelWaitUrl: $namedByFile ? $this->mercure->subscribeUrl([MercureTopics::mediaInfoRead()]) : '',
             speech: $speech?->check,
             // Any row the audio has not checked offers the check, because its green check waits for it.
-            offersSpeechCheck: $comparedVideo !== null && $speech === null,
+            offersSpeechCheck: $comparedVideo !== null && $speech === null && !$unreadable,
             speechHint: $timingInQuestion && $speechSetting !== SpeechCheckSetting::EveryNewSubtitle
                 && ($comparison?->status !== SubtitleComparisonStatus::NoReference || ($alerts->kinds & NewSubtitleAlertKind::Timing->bit()) !== 0),
         );

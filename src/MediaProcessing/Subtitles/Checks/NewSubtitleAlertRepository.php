@@ -13,7 +13,6 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
-use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 
 /**
@@ -24,7 +23,9 @@ use App\Core\Utils\RowCast;
  * it was read with, because a row whose subtitle changed, or that waits again because its video
  * changed, is listed again with a new time. {@see ALERT_KINDS} is the SQL of a row's kinds that
  * the page's Alerts filter tests, which reads a row with no kinds that hold as Not Read, so a row
- * nobody has read yet is under Not Read until it is read.
+ * nobody has read yet is under Not Read until it is read. A row read only in part, such as one
+ * that waits for a track of its video, keeps the kinds it shows and stays owed, so the filter finds
+ * it under every alert it shows.
  */
 class NewSubtitleAlertRepository
 {
@@ -50,6 +51,13 @@ class NewSubtitleAlertRepository
     /** The kinds of alert of the page's row `n` over {@see KEPT_KINDS_JOIN}, as {@see ALERT_KINDS} reads them. */
     public const string JOINED_ALERT_KINDS = "coalesce(ak.alert_kinds,
             :alerts_not_read | CASE WHEN n.reason_kind <> 'new' THEN :alerts_video_changed ELSE 0 END)";
+
+    /**
+     * What the stored rules key of a row that is still owed a read starts with, such as one that
+     * waits for its video's tracks. No rules key equals it, so every look for an owed row finds the
+     * row, while the Alerts filter, which reads no rules key, finds it by the kinds it shows now.
+     */
+    private const string OWED_PREFIX = 'owed:';
 
     private readonly SqliteStatementRunner $runner;
     private readonly SqliteTransactionRunner $transactions;
@@ -96,7 +104,7 @@ class NewSubtitleAlertRepository
                         ':id' => [$row->newSubtitleId, SQLITE3_INTEGER],
                         ':hash' => [$row->subtitleHash, SQLITE3_TEXT],
                         ':listed_at' => [$row->listedAt, SQLITE3_TEXT],
-                        ':rules_key' => [$rulesKey, SQLITE3_TEXT],
+                        ':rules_key' => [$row->owed ? self::OWED_PREFIX . $rulesKey : $rulesKey, SQLITE3_TEXT],
                         ':kinds' => [$row->kinds, SQLITE3_INTEGER],
                     ],
                     'Keep the alert kinds of a new subtitle',
@@ -206,27 +214,6 @@ class NewSubtitleAlertRepository
     }
 
     /**
-     * Deletes the kinds kept for these rows, whose alerts are not known any more because a read of
-     * the subtitle failed, so each row is owed a read again.
-     *
-     * @param list<int> $newSubtitleIds
-     * @return Result<int> How many it deleted.
-     */
-    public function forget(array $newSubtitleIds): Result
-    {
-        if ($newSubtitleIds === []) {
-            return Result::successWithInt(0, 'No alert kinds to forget.', LogLevel::Debug);
-        }
-
-        return $this->runner->execute(
-            'DELETE FROM runtime.cache_new_subtitle_alerts WHERE new_subtitle_id IN (SELECT value FROM json_each(:ids))',
-            [':ids' => [Json::encodeValue($newSubtitleIds) ?? '[]', SQLITE3_TEXT]],
-            'Forget the alert kinds of new subtitles that could not be read',
-            self::category(),
-        );
-    }
-
-    /**
      * Deletes the kinds kept under another rules key, which an update that changed the facts
      * leaves, and those of rows the page no longer holds.
      *
@@ -235,8 +222,8 @@ class NewSubtitleAlertRepository
     public function forgetStale(string $rulesKey): Result
     {
         $rules = $this->runner->execute(
-            'DELETE FROM runtime.cache_new_subtitle_alerts WHERE rules_key <> :rules_key',
-            [':rules_key' => [$rulesKey, SQLITE3_TEXT]],
+            'DELETE FROM runtime.cache_new_subtitle_alerts WHERE rules_key NOT IN (:rules_key, :owed_key)',
+            [':rules_key' => [$rulesKey, SQLITE3_TEXT], ':owed_key' => [self::OWED_PREFIX . $rulesKey, SQLITE3_TEXT]],
             'Forget the alert kinds of other rules',
             self::category(),
         );

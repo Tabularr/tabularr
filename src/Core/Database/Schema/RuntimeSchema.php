@@ -1289,7 +1289,7 @@ final class RuntimeSchema
      * `rules_key` is not the comparison's current key is compared again too.
      * `status` is `found`, `unsure`, or `no_reference`, `speed` a Basic Sync speed, `method` `text` or
      * `timing` or empty, and `compared_at` a Unix time. `spoken_lines` is the subtitle's spoken
-     * lines, each text once, `sibling_lines` the most of a track inside the video in its
+     * lines, each text once, `track_lines` the most of a track inside the video in its
      * language, each -1 when not counted, and `line_gaps` a JSON list of the stretches without
      * lines where that track has many, each `[from_ms, to_ms, lines]`, or empty.
      *
@@ -1315,7 +1315,7 @@ final class RuntimeSchema
                 confidence      REAL    NOT NULL,
                 compared_at     INTEGER NOT NULL,
                 spoken_lines    INTEGER NOT NULL DEFAULT -1,
-                sibling_lines   INTEGER NOT NULL DEFAULT -1,
+                track_lines     INTEGER NOT NULL DEFAULT -1,
                 line_gaps       TEXT    NOT NULL DEFAULT \'\',
                 PRIMARY KEY (subtitle_key, video_file_id)
             ) WITHOUT ROWID',

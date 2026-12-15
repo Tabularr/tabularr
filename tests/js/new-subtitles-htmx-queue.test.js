@@ -162,6 +162,63 @@ describe("new-subtitles with the shipped htmx", () => {
         await settle();
     });
 
+    it.each([500, 503])("keeps the rows of a request the server answered with %i for later, and asks for none at once", async (status) => {
+        resetFactsForTests();
+        sent.length = 0;
+        const list = rows(["501", "502"], [], true);
+        document.body.innerHTML = `<div id="new-subtitles">${content("2026-12-14 12:00:00", list)}</div>`;
+        const asked = () => sent.filter((request) => request.method === "POST").length;
+        vi.useFakeTimers();
+        try {
+            readUnreadRows();
+            unanswered("POST")[0].answer("The server is busy.", status);
+            await vi.advanceTimersByTimeAsync(1000);
+            // A scan draws the list again and again while the server cannot read the rows.
+            for (let drawing = 0; drawing < 5; drawing++) {
+                await followCount(new CustomEvent("new-subtitles-changed", {detail: {count: 2}}));
+                unanswered("GET").forEach((request) => request.answer(content("2026-12-14 12:01:00", list)));
+                await vi.advanceTimersByTimeAsync(100);
+            }
+            expect(asked(), "No drawing asks before the wait has passed.").toBe(1);
+
+            await vi.advanceTimersByTimeAsync(5000);
+            expect(asked(), "The rows are asked for again.").toBe(2);
+            unanswered("POST")[0].answer("The server is busy.", status);
+            await vi.advanceTimersByTimeAsync(6000);
+            expect(asked(), "The second wait is longer.").toBe(2);
+            await vi.advanceTimersByTimeAsync(5000);
+            expect(asked()).toBe(3);
+            unanswered("POST")[0].answer("");
+            await vi.advanceTimersByTimeAsync(100);
+        } finally {
+            vi.useRealTimers();
+        }
+        await settle();
+    });
+
+    it("reaches every unread row while the list is drawn after each request and the first rows cannot be read", async () => {
+        resetFactsForTests();
+        sent.length = 0;
+        const ids = Array.from({length: 30}, (_, i) => String(i + 601));
+        const stuck = new Set(ids.slice(0, 15));
+        const readOnServer = new Set();
+        const list = () => ids.map((id) => rows([id], [], !readOnServer.has(id))).join("");
+        document.body.innerHTML = `<div id="new-subtitles">${content("2026-12-14 12:00:00", list())}</div>`;
+        readUnreadRows();
+        for (let round = 0; round < 20; round++) {
+            // A drawing waits behind each request of the facts, as during a scan that lists subtitles.
+            await followCount(new CustomEvent("new-subtitles-changed", {detail: {count: 30}}));
+            unanswered("POST").forEach((request) => {
+                new URLSearchParams(request.body).getAll("ids[]").filter((id) => !stuck.has(id)).forEach((id) => readOnServer.add(id));
+                request.answer("");
+            });
+            unanswered("GET").forEach((request) => request.answer(content("2026-12-14 12:01:00", list())));
+            await settle();
+        }
+
+        expect(readOnServer).toEqual(new Set(ids.slice(15)));
+    });
+
     it("follows later changes after another tab marked a row while a facts request was on its way", async () => {
         resetFactsForTests();
         sent.length = 0;

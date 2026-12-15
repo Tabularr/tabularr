@@ -150,6 +150,15 @@ final readonly class SubtitleComparison
         return $this->status->countsLinesOnly();
     }
 
+    /**
+     * Whether the comparison ended with no spoken line to read, because the subtitle holds none or
+     * because its text cannot be read, as that of a track of a video whose tracks no tool extracts.
+     */
+    public function readNoLines(): bool
+    {
+        return $this->status === SubtitleComparisonStatus::NoReference && $this->lines === null;
+    }
+
     /** What a row says while the lines of its subtitle are still to be counted. */
     public function countingSentence(): string
     {

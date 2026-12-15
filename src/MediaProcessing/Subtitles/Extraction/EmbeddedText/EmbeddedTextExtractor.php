@@ -77,7 +77,7 @@ class EmbeddedTextExtractor
         $isMatroska = TrashDirectoryNames::extensionOf($videoPath) === 'mkv';
         $planned = $isMatroska ? $this->planMatroska($videoPath) : $this->planOther($videoPath);
         if ($planned->isFailure()) {
-            return Result::commandFailure($planned->getMessage())->withCategory(LogCategory::forClass(self::class));
+            return self::failed($planned->getMessage(), $planned)->withCategory(LogCategory::forClass(self::class));
         }
 
         /** @var list<array{track: EmbeddedTextTrack, tool: string, codec: string, index: int}> $plan */
@@ -86,7 +86,7 @@ class EmbeddedTextExtractor
 
         $ran = $isMatroska ? $this->runMatroska($videoPath, $outputDirectory, $plan) : $this->runFfmpeg($videoPath, $outputDirectory, $plan);
         if ($ran->isFailure()) {
-            return Result::commandFailure($ran->getMessage())->withCategory(LogCategory::forClass(self::class));
+            return self::failed($ran->getMessage(), $ran)->withCategory(LogCategory::forClass(self::class));
         }
 
         $tracks = [];
@@ -104,6 +104,25 @@ class EmbeddedTextExtractor
     }
 
     /**
+     * A failure that says which tool is not installed when that is why the one it comes from, or
+     * one of its causes, failed, so the caller can tell it from a video no tool can read.
+     *
+     * @param Result<mixed> $from
+     * @return Result<never>
+     */
+    private static function failed(string $message, Result $from): Result
+    {
+        for ($cause = $from; $cause !== null; $cause = $cause->getCause()) {
+            $reason = $cause->getFailureReason();
+            if ($reason instanceof ExternalTool) {
+                return Result::commandFailure($message)->withFailureReason($reason);
+            }
+        }
+
+        return Result::commandFailure($message);
+    }
+
+    /**
      * Lists the subtitle tracks of an `.mkv` from `mkvmerge -J`.
      *
      * The UID is read as a string, because a Matroska UID is an unsigned 64-bit number that
@@ -114,10 +133,10 @@ class EmbeddedTextExtractor
     private function planMatroska(string $videoPath): Result
     {
         $command = $this->toolPaths->commandLine(ExternalTool::MkvMerge)->with('-J', $videoPath);
-        $this->runner->run($command, logDebug: false, timeoutSeconds: SettingsRegistry::TOOL_IDENTIFY_TIMEOUT_SECONDS)->log($this->resultHandler, __METHOD__);
+        $identified = $this->runner->run($command, logDebug: false, timeoutSeconds: SettingsRegistry::TOOL_IDENTIFY_TIMEOUT_SECONDS)->log($this->resultHandler, __METHOD__);
         $data = Json::decodeValue($this->runner->output(), $jsonError, true, 512, JSON_BIGINT_AS_STRING);
         if (!is_array($data) || !is_array($data['tracks'] ?? null)) {
-            return Result::commandFailure('mkvmerge could not identify ' . LogText::path($videoPath) . ': ' . MkvMergeIdentifyProblem::fromOutput($this->runner->output(), 'its output has no track list.'));
+            return self::failed('mkvmerge could not identify ' . LogText::path($videoPath) . ': ' . MkvMergeIdentifyProblem::fromOutput($this->runner->output(), 'its output has no track list.'), $identified);
         }
 
         $plan = [];
@@ -153,7 +172,7 @@ class EmbeddedTextExtractor
     {
         $streams = $this->ffprobe->streamData($videoPath)->log($this->resultHandler, __METHOD__);
         if ($streams->isFailure()) {
-            return Result::commandFailure('ffprobe could not read ' . LogText::path($videoPath));
+            return self::failed('ffprobe could not read ' . LogText::path($videoPath), $streams);
         }
 
         $plan = [];
@@ -204,7 +223,7 @@ class EmbeddedTextExtractor
             if ($result->isFailure()) {
                 $result->log($this->resultHandler, __METHOD__);
 
-                return Result::commandFailure('mkvextract failed: ' . $result->getMessage());
+                return self::failed('mkvextract failed: ' . $result->getMessage(), $result);
             }
         }
 
@@ -283,7 +302,7 @@ class EmbeddedTextExtractor
         if ($result->isFailure()) {
             $result->log($this->resultHandler, __METHOD__);
 
-            return Result::commandFailure('ffmpeg failed: ' . $result->getMessage());
+            return self::failed('ffmpeg failed: ' . $result->getMessage(), $result);
         }
 
         return Result::success();

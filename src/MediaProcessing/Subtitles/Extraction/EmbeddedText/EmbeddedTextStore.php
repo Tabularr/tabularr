@@ -155,10 +155,15 @@ final class EmbeddedTextStore
         return ['video_path' => $videoPath, 'requested_at' => $mtime];
     }
 
-    /** @return Result<null> */
-    public function recordFailure(EmbeddedTextKey $key, string $reason): Result
+    /**
+     * Records why an extraction failed.
+     *
+     * @param int $attempts how many extractions in a row read this version of the video and got no subtitles from it
+     * @return Result<null>
+     */
+    public function recordFailure(EmbeddedTextKey $key, string $reason, int $attempts = 0): Result
     {
-        $json = Json::encodeValue(['reason' => $reason]);
+        $json = Json::encodeValue(['reason' => $reason, 'attempts' => $attempts]);
         if ($json === null) {
             return Result::invalidJsonFailure('Could not encode the embedded text failure for storage.');
         }
@@ -169,7 +174,7 @@ final class EmbeddedTextStore
         return Result::success();
     }
 
-    /** @return array{reason: string, failed_at: int}|null */
+    /** @return array{reason: string, failed_at: int, attempts: int}|null */
     public function readFailure(EmbeddedTextKey $key, ?string &$problem): ?array
     {
         $problem = null;
@@ -187,7 +192,7 @@ final class EmbeddedTextStore
             return null;
         }
 
-        return ['reason' => Cast::toString($data['reason'] ?? ''), 'failed_at' => $mtime];
+        return ['reason' => Cast::toString($data['reason'] ?? ''), 'failed_at' => $mtime, 'attempts' => Cast::toInt($data['attempts'] ?? 0)];
     }
 
     public function clearFailure(EmbeddedTextKey $key): void

@@ -164,6 +164,28 @@ final class EmbeddedTextCacheTest extends TestCase
         self::assertCount(1, $this->launched);
     }
 
+    /**
+     * A video whose extractions keep failing is not read again for a caller that asks for no retry,
+     * however old the failure is, while a person who opens the subtitle has it tried again.
+     */
+    public function testAFailureThatWillNotChangeIsRetriedOnlyForACallerThatAsksForIt(): void
+    {
+        $old = SettingsRegistry::EMBEDDED_TEXT_FAILURE_RETRY_SECONDS + 1;
+        self::assertSucceeded($this->store->recordFailure($this->key(), 'The subtitles could not be read from the video.', EmbeddedTextCache::LASTING_ATTEMPTS));
+        self::assertTrue($this->cache()->lookup(8, $this->video)->lasting);
+        $this->age('failure.json', $old);
+
+        $lookup = $this->cache()->lookup(8, $this->video, retriesLasting: false);
+        self::assertSame([EmbeddedTextState::Failed, true, []], [$lookup->state, $lookup->lasting, $this->launched]);
+        self::assertSame(EmbeddedTextState::Pending, $this->cache()->lookup(8, $this->video)->state);
+
+        self::assertSucceeded($this->store->recordFailure($this->key(), 'The subtitles could not be read from the video.', EmbeddedTextCache::LASTING_ATTEMPTS - 1));
+        self::assertFalse($this->cache()->lookup(8, $this->video, retriesLasting: false)->lasting, 'One failure may pass.');
+        $this->age('failure.json', $old);
+        $this->age('request.json', $old);
+        self::assertSame(EmbeddedTextState::Pending, $this->cache()->lookup(8, $this->video, retriesLasting: false)->state);
+    }
+
     public function testASpawnThatFailsIsRecordedAsAFailure(): void
     {
         $this->launchFails = true;

@@ -14,6 +14,7 @@ use App\MediaProcessing\Subtitles\Analysis\Embedded\EmbeddedSubtitleAnalysis;
 use App\MediaProcessing\Subtitles\Analysis\Embedded\EmbeddedSubtitleAnalysisService;
 use App\MediaProcessing\Subtitles\Cues\CueListLoader;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextCache;
+use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextLookup;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextState;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
@@ -58,7 +59,8 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleTimingComparison;
  * A video with no reference answers that it has none, and the subtitle's own check against the
  * speech decides. An answer is kept until the subtitle or the video changes, or until a check of
  * one of the video's subtitles ends. A read that failed, such as one of a drive that did not
- * answer, is not kept as an answer, so the subtitle is still owed its comparison.
+ * answer, is not kept as an answer, so the subtitle is still owed its comparison. A video whose
+ * tracks cannot be extracted however often it is read is settled instead, as one with no reference.
  *
  * It is non-final so a test of the page can answer for it.
  */
@@ -72,6 +74,9 @@ class SubtitleComparisonService
 
     /** The most tracks of one kind, extracted or not, that one subtitle is compared with. */
     public const int MAX_REFERENCES = 3;
+
+    /** How many times one call compares a subtitle whose references change while it compares, before it leaves the subtitle owed. */
+    private const int COMPARE_ATTEMPTS = 3;
 
     /** The stamp of a subtitle file that cannot be looked at. */
     public const string GONE = 'gone';
@@ -151,9 +156,16 @@ class SubtitleComparisonService
      * Compares one subtitle and keeps a settled answer. While the video's tracks are extracted for
      * it, and when a read failed, such as one of a drive that did not answer, it answers one that is
      * not settled and keeps nothing. A subtitle whose text holds no lines to read, such as a
-     * placeholder, is settled with no reference and no lines counted.
+     * placeholder, is settled with no reference and no lines counted, and so is a track of a video
+     * whose tracks cannot be extracted, as {@see EmbeddedTextLookup::$lasting} tells, because another
+     * read of the same video would end the same way.
      */
     public function compare(SubtitleComparisonRequest $request, int $comparedAt): SubtitleComparison
+    {
+        return $this->compareWithin($request, $comparedAt, self::COMPARE_ATTEMPTS);
+    }
+
+    private function compareWithin(SubtitleComparisonRequest $request, int $comparedAt, int $attempts): SubtitleComparison
     {
         $read = $this->inventory->tracksOf([$request->videoId])->log($this->resultHandler, __METHOD__);
         $tracks = $read->isSuccess() ? ($read->getValue()[$request->videoId] ?? null) : null;
@@ -176,14 +188,14 @@ class SubtitleComparisonService
                 if ($tracks === []) {
                     return SubtitleComparison::uncounted();
                 }
-                $lookup = $this->extractions->lookup($request->videoId, $videoPath);
+                $lookup = $this->extractions->lookup($request->videoId, $videoPath, retriesLasting: false);
                 if ($lookup->state === EmbeddedTextState::Pending) {
                     return $references === [] ? SubtitleComparison::counting() : SubtitleComparison::waiting($this->name($references[0], $tracks));
                 }
-                if ($lookup->manifest === null) {
+                if ($lookup->manifest === null && !$lookup->lasting) {
                     return self::unfinished($references);
                 }
-                $analysisByTrack = $this->analysisService->analyze($lookup->manifest, $analysisByTrack);
+                $analysisByTrack = $lookup->manifest === null ? $analysisByTrack : $this->analysisService->analyze($lookup->manifest, $analysisByTrack);
                 $subject = $analysisByTrack[$request->trackKey()] ?? null;
             }
             $lines = $subject === null || !$subject->readableText || $subject->placeholder ? null : $subject->dialogue;
@@ -214,8 +226,17 @@ class SubtitleComparisonService
         // answer saved after that delete would stay although the references are others now. The
         // check is stored before the delete, so reading the checks again after the save finds it.
         $inSyncNow = $this->inSync($request, $candidates, false);
+        if ($inSyncNow !== null && self::keysOf($inSyncNow) === self::keysOf($references)) {
+            return $comparison;
+        }
+        if ($inSyncNow !== null && $attempts > 1) {
+            return $this->compareWithin($request, $comparedAt, $attempts - 1);
+        }
+        // The checks could not be read again, or they changed each time, so the answer may rest on a
+        // track that is no reference any more. It is not kept, and the subtitle is compared later.
+        $this->repository->forget($request)->log($this->resultHandler, __METHOD__);
 
-        return $inSyncNow === null || self::keysOf($inSyncNow) === self::keysOf($references) ? $comparison : $this->compare($request, $comparedAt);
+        return self::unfinished($inSyncNow ?? $references);
     }
 
     /**
@@ -250,14 +271,14 @@ class SubtitleComparisonService
         if ($unextracted === []) {
             return $unsure ?? SubtitleComparison::noReference($now);
         }
-        $lookup = $this->extractions->lookup($videoId, $videoPath);
+        $lookup = $this->extractions->lookup($videoId, $videoPath, retriesLasting: false);
         if ($lookup->state === EmbeddedTextState::Pending) {
             return SubtitleComparison::waiting($this->name($unextracted[0], $tracks));
         }
         if ($lookup->manifest === null) {
             $this->logger->verbose('New Subtitles could not extract the subtitles of ' . LogText::path($videoPath) . ' to compare timing: ' . $lookup->reason, LogCategory::forClass(self::class));
 
-            return SubtitleComparison::pending();
+            return $lookup->lasting ? $unsure ?? SubtitleComparison::noReference($now) : SubtitleComparison::pending();
         }
         $analysisByTrack = $this->analysisService->analyze($lookup->manifest, $analysisByTrack);
 

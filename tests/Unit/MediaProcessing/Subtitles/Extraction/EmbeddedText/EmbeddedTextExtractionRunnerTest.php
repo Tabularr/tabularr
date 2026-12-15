@@ -6,6 +6,7 @@ namespace Tests\Unit\MediaProcessing\Subtitles\Extraction\EmbeddedText;
 
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Process\ExternalTool;
 use App\Core\Utils\ResultHandler;
 use App\Library\Contracts\LibraryScanActivity;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextCachePruner;
@@ -18,6 +19,7 @@ use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextManifest;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextStore;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextTrack;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextTrackKind;
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRepository;
 use App\Realtime\Mercure\Events\EmbeddedTextExtractedEvent;
 use App\Realtime\Mercure\MercureEvent;
 use App\Realtime\Mercure\MercurePublisher;
@@ -42,6 +44,9 @@ final class EmbeddedTextExtractionRunnerTest extends TestCase
     private array $published = [];
 
     private int $extractions = 0;
+
+    /** @var list<int> the videos whose kept comparisons a run took away */
+    private array $comparedAgain = [];
 
     /** @var \Closure(string, string): Result<list<EmbeddedTextTrack>> */
     private \Closure $extract;
@@ -206,6 +211,47 @@ final class EmbeddedTextExtractionRunnerTest extends TestCase
         self::assertSame('failed', $this->published[0]['payload']['state'] ?? null);
     }
 
+    /**
+     * A failure counts against the video only when the video is still there as it was and the tool
+     * ran, and the next extraction counts on from the record of the last one.
+     */
+    public function testOnlyAVideoThatWasReadAndGaveNoSubtitlesCountsAsAFailedAttempt(): void
+    {
+        $attempts = fn(): ?int => $this->store->readFailure($this->key, $problem)['attempts'] ?? null;
+        $this->extract = static fn(): Result => Result::commandFailure('mkvextract failed');
+        $this->runner()->run($this->key->directoryName());
+        self::assertSame(1, $attempts());
+        $this->runner()->run($this->key->directoryName());
+        self::assertSame(2, $attempts());
+
+        $this->extract = static fn(): Result => Result::commandFailure('mkvextract is not installed')->withFailureReason(ExternalTool::MkvExtract);
+        $this->runner()->run($this->key->directoryName());
+        self::assertSame(0, $attempts(), 'A tool that is not installed says nothing about the video.');
+
+        $this->extract = static function (string $video): Result {
+            unlink($video);
+            clearstatcache();
+
+            return Result::commandFailure('mkvextract failed');
+        };
+        $this->runner()->run($this->key->directoryName());
+        self::assertSame(0, $attempts(), 'A drive that went away says nothing about the video.');
+        self::assertSame('The video cannot be read.', $this->store->readFailure($this->key, $problem)['reason'] ?? null);
+    }
+
+    /** New Subtitles settles the rows of a video no extraction could read, so one that can reads them anew. */
+    public function testASuccessAfterAFailedAttemptHasTheRowsOfTheVideoComparedAgain(): void
+    {
+        $this->runner()->run($this->key->directoryName());
+        self::assertSame([], $this->comparedAgain);
+
+        $this->store->delete($this->key);
+        self::assertSucceeded($this->store->writeRequest($this->key, $this->video));
+        self::assertSucceeded($this->store->recordFailure($this->key, 'The subtitles could not be read from the video.', 2));
+        $this->runner()->run($this->key->directoryName());
+        self::assertSame([8], $this->comparedAgain);
+    }
+
     public function testASuccessfulRunClearsAnEarlierFailure(): void
     {
         self::assertSucceeded($this->store->recordFailure($this->key, 'old failure'));
@@ -256,6 +302,13 @@ final class EmbeddedTextExtractionRunnerTest extends TestCase
             return Result::success();
         });
 
+        $comparisons = self::createStub(SubtitleComparisonRepository::class);
+        $comparisons->method('deleteOfVideo')->willReturnCallback(function (int $videoId): Result {
+            $this->comparedAgain[] = $videoId;
+
+            return Result::successWithInt(1);
+        });
+
         return new EmbeddedTextExtractionRunner(
             new \App\Core\Utils\SystemMonotonicClock(),
             $this->store,
@@ -265,6 +318,7 @@ final class EmbeddedTextExtractionRunnerTest extends TestCase
             new ResultHandler($logger),
             $logger,
             self::createStub(\App\MediaProcessing\Subtitles\Analysis\Embedded\EmbeddedSubtitleAnalysisService::class),
+            $comparisons,
         );
     }
 }

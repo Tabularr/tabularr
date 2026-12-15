@@ -22,7 +22,7 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMethod;
  *
  * A row answers only while its video stamp and its rules key are the caller's, so a replaced
  * video or a changed comparison is compared again. A row also keeps what the comparison counted of
- * the subtitle's lines, `spoken_lines` and `sibling_lines` with -1 for a count it did not make and
+ * the subtitle's lines, `spoken_lines` and `track_lines` with -1 for a count it did not make and
  * `line_gaps` as JSON. runtime.db may lose the table, and a lost row is compared again.
  */
 class SubtitleComparisonRepository
@@ -33,7 +33,7 @@ class SubtitleComparisonRepository
     /** The days a comparison is kept before Prune History and Logs deletes it. */
     public const int KEEP_DAYS = 30;
 
-    /** What `spoken_lines` and `sibling_lines` hold for a number that was not counted. */
+    /** What `spoken_lines` and `track_lines` hold for a number that was not counted. */
     private const int NOT_COUNTED = -1;
 
     private readonly SqliteStatementRunner $runner;
@@ -67,7 +67,7 @@ class SubtitleComparisonRepository
                 /* sql-identifier: the conditions hold only bound placeholders */
                 'SELECT subtitle_key, video_file_id, video_stamp, status, reference_name, reference_key, method, offset_ms, speed,
                         agreeing, subject_lines, reference_lines, confidence, compared_at,
-                        spoken_lines, sibling_lines, line_gaps
+                        spoken_lines, track_lines, line_gaps
                    FROM runtime.cache_subtitle_timing_comparisons
                   WHERE rules_key = :rules_key AND (' . implode(' OR ', $conditions) . ')',
                 $params,
@@ -117,9 +117,9 @@ class SubtitleComparisonRepository
         if ($spoken === self::NOT_COUNTED) {
             return null;
         }
-        $sibling = RowCast::int($row['sibling_lines']);
+        $track = RowCast::int($row['track_lines']);
 
-        return new SubtitleLineCounts($spoken, $sibling === self::NOT_COUNTED ? null : $sibling, SubtitleLineCounts::gapsFromJson(RowCast::string($row['line_gaps'])));
+        return new SubtitleLineCounts($spoken, $track === self::NOT_COUNTED ? null : $track, SubtitleLineCounts::gapsFromJson(RowCast::string($row['line_gaps'])));
     }
 
     /**
@@ -134,15 +134,15 @@ class SubtitleComparisonRepository
         return $this->runner->execute(
             'INSERT INTO runtime.cache_subtitle_timing_comparisons
                 (subtitle_key, video_file_id, video_stamp, rules_key, status, reference_name, reference_key, method, offset_ms, speed,
-                 agreeing, subject_lines, reference_lines, confidence, compared_at, spoken_lines, sibling_lines, line_gaps)
+                 agreeing, subject_lines, reference_lines, confidence, compared_at, spoken_lines, track_lines, line_gaps)
             VALUES (:key, :video, :stamp, :rules_key, :status, :name, :reference, :method, :offset, :speed,
-                 :agreeing, :subject_lines, :reference_lines, :confidence, :compared_at, :spoken_lines, :sibling_lines, :line_gaps)
+                 :agreeing, :subject_lines, :reference_lines, :confidence, :compared_at, :spoken_lines, :track_lines, :line_gaps)
             ON CONFLICT(subtitle_key, video_file_id) DO UPDATE SET video_stamp = excluded.video_stamp, rules_key = excluded.rules_key,
                 status = excluded.status, reference_name = excluded.reference_name, reference_key = excluded.reference_key,
                 method = excluded.method, offset_ms = excluded.offset_ms, speed = excluded.speed, agreeing = excluded.agreeing,
                 subject_lines = excluded.subject_lines, reference_lines = excluded.reference_lines,
                 confidence = excluded.confidence, compared_at = excluded.compared_at,
-                spoken_lines = excluded.spoken_lines, sibling_lines = excluded.sibling_lines, line_gaps = excluded.line_gaps',
+                spoken_lines = excluded.spoken_lines, track_lines = excluded.track_lines, line_gaps = excluded.line_gaps',
             [
                 ':key' => [$request->subtitleKey, SQLITE3_TEXT],
                 ':video' => [$request->videoId, SQLITE3_INTEGER],
@@ -160,9 +160,25 @@ class SubtitleComparisonRepository
                 ':confidence' => [$match === null ? 0.0 : $match->confidence, SQLITE3_FLOAT],
                 ':compared_at' => [$comparison->comparedAt, SQLITE3_INTEGER],
                 ':spoken_lines' => [$comparison->lines === null ? self::NOT_COUNTED : $comparison->lines->spokenLines, SQLITE3_INTEGER],
-                ':sibling_lines' => [$comparison->lines->siblingLines ?? self::NOT_COUNTED, SQLITE3_INTEGER],
+                ':track_lines' => [$comparison->lines->trackLines ?? self::NOT_COUNTED, SQLITE3_INTEGER],
                 ':line_gaps' => [$comparison->lines?->gapsJson() ?? '', SQLITE3_TEXT],
             ],
+            __METHOD__,
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Deletes one subtitle's comparison with its video, which the comparison asks for when the
+     * answer it saved may rest on a track that is no reference any more.
+     *
+     * @return Result<int> how many comparisons it deleted
+     */
+    public function forget(SubtitleComparisonRequest $request): Result
+    {
+        return $this->runner->execute(
+            'DELETE FROM runtime.cache_subtitle_timing_comparisons WHERE subtitle_key = :key AND video_file_id = :video',
+            [':key' => [$request->subtitleKey, SQLITE3_TEXT], ':video' => [$request->videoId, SQLITE3_INTEGER]],
             __METHOD__,
             LogCategory::forClass(self::class),
         );

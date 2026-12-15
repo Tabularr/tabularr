@@ -9,6 +9,7 @@ use App\Core\Utils\RowCast;
 use App\MediaProcessing\Subtitles\Analysis\Embedded\EmbeddedSubtitleAnalysis;
 use App\MediaProcessing\Subtitles\Analysis\Embedded\EmbeddedSubtitleAnalysisService;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertKind;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleAlertRepository;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleReads;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Checks\SubtitleContentHash;
@@ -16,9 +17,13 @@ use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextCache;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextExtractionLauncher;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextKey;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextState;
+use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextStore;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRequest;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonService;
+use App\MediaProcessing\Subtitles\Facts\SubtitleContentFactsService;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheck;
+use App\MediaProcessing\Subtitles\Speech\SpeechCheckRow;
+use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckSubject;
 use App\MediaProcessing\Subtitles\Timing\DialogueCues;
@@ -358,16 +363,17 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
     }
 
     /**
-     * A read that failed, such as one of a drive that did not answer, is no answer: nothing is
-     * kept for the row, what was kept before is gone, and Read New Subtitles finds the row owed
-     * again. Once the file answers, the row is read as any other.
+     * A read that failed, such as one of a drive that did not answer, is no answer: no comparison is
+     * kept for the row, and Read New Subtitles finds the row owed again. The kinds of alert the row
+     * still shows are kept, so the Alerts filter finds it by each of them. Once the file answers, the
+     * row is read as any other.
      */
     public function testAReadThatFailedIsKeptAsNoAnswerAndIsOwedAgain(): void
     {
         $this->extracted = ['text:order:2' => $this->track(self::lines('English'))];
-        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+        $this->listFile('episode.en.srt', [...self::lines('English', 1_400), [265_000, 266_000, str_repeat('A long line. ', 20)]]);
         $this->readRow();
-        self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_new_subtitle_alerts'));
+        self::assertFalse($this->isOwed());
         $this->db->exec('DELETE FROM runtime.cache_subtitle_timing_comparisons');
         $file = $this->libraryPath . '/Example/episode.en.srt';
         rename($file, $file . '.away');
@@ -375,11 +381,155 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
         $row = $this->readRow();
 
         self::assertStringContainsString('Timing check waiting', $row);
+        self::assertStringContainsString('Long lines', $row);
         self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_subtitle_timing_comparisons'));
-        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_new_subtitle_alerts'));
+        self::assertTrue($this->isOwed(), 'Read New Subtitles tries the row again.');
+        self::assertSame(NewSubtitleAlertKind::LongLines->bit() | NewSubtitleAlertKind::NotRead->bit(), $this->keptKinds() & (NewSubtitleAlertKind::LongLines->bit() | NewSubtitleAlertKind::NotRead->bit() | NewSubtitleAlertKind::Timing->bit()));
+        self::assertStringContainsString('id="new-subtitle-1"', $this->filtered(NewSubtitleAlertKind::LongLines), 'The filter finds the row by an alert it shows.');
 
         rename($file . '.away', $file);
         self::assertStringContainsString('Runs 1.4 s late', $this->readRow());
+        self::assertFalse($this->isOwed());
+    }
+
+    /**
+     * A row that waits for a track to be extracted keeps the kinds of the alerts it shows meanwhile,
+     * and stays owed, so Read New Subtitles reads it once the extraction ends.
+     */
+    public function testARowThatWaitsForAnExtractionIsFoundByTheAlertsItShows(): void
+    {
+        $this->listFile('episode.en.srt', [...self::lines('English', 1_400), [265_000, 266_000, str_repeat('A long line. ', 20)]]);
+
+        $row = $this->readRow();
+
+        self::assertStringContainsString('Timing check running', $row);
+        self::assertStringContainsString('Long lines', $row);
+        self::assertStringContainsString('id="new-subtitle-1"', $this->filtered(NewSubtitleAlertKind::LongLines));
+        self::assertTrue($this->isOwed());
+        $rules = $this->service(SubtitleContentFactsService::class)->rulesKey();
+        self::assertTrue($this->service(NewSubtitleAlertRepository::class)->forgetStale($rules)->isSuccess());
+        self::assertStringContainsString('id="new-subtitle-1"', $this->filtered(NewSubtitleAlertKind::LongLines), 'A run of Read New Subtitles keeps them.');
+    }
+
+    /**
+     * A batch of more rows than one request compares, as the end of many audio checks hands over,
+     * is read whole in the background, so no row of it loses its alerts.
+     */
+    public function testABatchLargerThanOneRequestComparesIsReadWhole(): void
+    {
+        $this->db->exec('DELETE FROM mediainfo_text_tracks WHERE media_file_id = 1');
+        $this->listFile('episode.en.srt', self::lines('English'));
+        $count = SubtitleComparisonService::COMPARE_LIMIT + 5;
+        for ($i = 2; $i <= $count; $i++) {
+            $content = self::srt(self::lines('Copy ' . $i));
+            file_put_contents($this->libraryPath . '/Example/episode.en.' . $i . '.srt', $content);
+            $this->seedFile(100 + $i, 1, $this->libraryPath . '/Example/episode.en.' . $i . '.srt');
+            $this->insert('media_new_subtitles', [
+                'id' => $i, 'media_item_id' => 10, 'media_file_id' => 100 + $i, 'track_number' => null,
+                'subtitle_hash' => SubtitleContentHash::ofBytes($content), 'source_kind' => 'scan',
+                'reason_kind' => 'new', 'listed_at' => '2026-11-30 10:00:00', 'language' => 'EN',
+            ]);
+        }
+        $this->db->exec('UPDATE media_files SET library_id = 1');
+        $listings = $this->service(SubtitleChecks::class)->listingsByIds(range(1, $count));
+        self::assertTrue($listings->isSuccess());
+
+        $this->service(NewSubtitleReads::class)->readRows($listings->getValue());
+
+        self::assertSame($count, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_subtitle_timing_comparisons'));
+        self::assertFalse($this->isOwed());
+    }
+
+    /**
+     * A track of a video whose tracks no tool can extract is read as far as it ever will be: its
+     * video is not read again by a drawing or by Read New Subtitles, its row says what could not run
+     * rather than that it waits, and no run finds it owed. One failure may pass, so the row waits
+     * until the next extraction failed as well.
+     */
+    #[DataProvider('lengthsOfATrack')]
+    public function testATrackThatCanNeverBeExtractedIsSettled(?int $seconds, string $says): void
+    {
+        $this->referencesInSync = false;
+        $this->db->exec('UPDATE mediainfo_text_tracks SET duration = ' . ($seconds ?? 'NULL') . ' WHERE media_file_id = 1 AND stream_order = 2');
+        $this->config->setDatabaseSettings(['new_subtitles.languages' => 'en,fr', SpeechCheckSetting::KEY => 'every']);
+        $this->listTrack();
+        $key = EmbeddedTextKey::forFile(1, $this->libraryPath . '/Example/episode.mkv');
+        self::assertNotNull($key);
+        $store = $this->service(EmbeddedTextStore::class);
+
+        self::assertTrue($store->recordFailure($key, 'The subtitles could not be read from the video.', EmbeddedTextCache::LASTING_ATTEMPTS - 1)->isSuccess());
+        self::assertStringContainsString('Not read yet', $this->readRow());
+        self::assertTrue($this->isOwed());
+
+        self::assertTrue($store->recordFailure($key, 'The subtitles could not be read from the video.', EmbeddedTextCache::LASTING_ATTEMPTS)->isSuccess());
+        touch($store->entryDirectory($key) . '/failure.json', time() - 86_400);
+        $this->db->exec('DELETE FROM runtime.cache_speech_checks');
+        $this->launches = 0;
+        $row = $this->readRow();
+
+        self::assertStringNotContainsString('Not read yet', $row);
+        self::assertStringNotContainsString('Timing check', $row);
+        self::assertStringNotContainsString('data-unread', $row);
+        self::assertStringNotContainsString('class="ns-ok"', $row, 'A check that could not run is no green check.');
+        self::assertStringContainsString($says, $row);
+        self::assertStringContainsString('Tabularr cannot check this subtitle against the audio', $row);
+        self::assertFalse($this->isOwed());
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_checks'), 'A check that cannot read the lines is not asked for.');
+        self::assertStringNotContainsString('data-unread', $this->pageRow());
+        self::assertStringContainsString($says, $this->pageRow());
+        self::assertSame(0, $this->launches, 'The video was read again for nothing.');
+    }
+
+    /** @return iterable<string, array{int|null, string}> */
+    public static function lengthsOfATrack(): iterable
+    {
+        yield 'MediaInfo read its length' => [260, 'Tabularr could not read the text of this track from the video, so the cleaner'];
+        yield 'MediaInfo read a length under half of the video' => [60, 'Tabularr could not read the text of this track from the video, so the cleaner'];
+        yield 'MediaInfo read no length' => [null, 'Tabularr could not read the cues of this subtitle. No text could be read from this track of the video.'];
+    }
+
+    /** A subtitle file beside such a video is settled too, with no answer about its timing. */
+    public function testASubtitleWhoseReferenceCanNeverBeExtractedIsSettled(): void
+    {
+        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+        $key = EmbeddedTextKey::forFile(1, $this->libraryPath . '/Example/episode.mkv');
+        self::assertNotNull($key);
+        $store = $this->service(EmbeddedTextStore::class);
+        self::assertTrue($store->recordFailure($key, 'The subtitles could not be read from the video.', EmbeddedTextCache::LASTING_ATTEMPTS)->isSuccess());
+
+        $row = $this->readRow();
+
+        self::assertStringNotContainsString('Timing check', $row);
+        self::assertStringNotContainsString('data-unread', $row);
+        self::assertFalse($this->isOwed());
+        self::assertStringNotContainsString('data-unread', $this->pageRow());
+    }
+
+    /**
+     * The tracks in sync can change at every look, as when one check after another ends, and the
+     * comparison still ends: it keeps no answer it is not sure of, and the row is owed again.
+     */
+    public function testAComparisonWhoseReferencesKeepChangingEnds(): void
+    {
+        $this->extracted = ['text:order:2' => $this->track(self::lines('English'))];
+        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+        $looks = 0;
+        $speech = $this->createStub(SpeechChecks::class);
+        $speech->method('setting')->willReturn(SpeechCheckSetting::Off);
+        $speech->method('find')->willReturnCallback(function (array $subjects) use (&$looks): Result {
+            self::assertLessThan(50, ++$looks, 'The comparison goes round without end.');
+            self::assertInstanceOf(SpeechCheckSubject::class, $subjects[0] ?? null);
+            $check = SpeechCheckExamples::late($looks % 2 === 0 ? 3_000 : 40);
+
+            return Result::successWithArray([$subjects[0]->key() => new SpeechCheckRow('1', $subjects[0], null, false, '2026-12-09 10:00:00', $check, null)]);
+        });
+        $this->replaceService(SpeechChecks::class, $speech);
+
+        $answer = $this->service(SubtitleComparisonService::class)
+            ->compare(new SubtitleComparisonRequest('a', 1, $this->videoStamp(), 'en', $this->libraryPath . '/Example/episode.en.srt'), time());
+
+        self::assertFalse($answer->status->isSettled());
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_subtitle_timing_comparisons'));
     }
 
     /**
@@ -686,6 +836,34 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
             'subtitle_hash' => SubtitleContentHash::ofBytes($content), 'source_kind' => 'scan',
             'reason_kind' => 'new', 'listed_at' => '2026-11-30 10:00:00', 'language' => $language,
         ]);
+    }
+
+    /** Lists the episode's English track, number 2, on New Subtitles as row 1. */
+    private function listTrack(): void
+    {
+        $this->insert('media_new_subtitles', [
+            'id' => self::ROW, 'media_item_id' => 10, 'media_file_id' => 1, 'track_number' => 2,
+            'subtitle_hash' => 'track-2', 'source_kind' => 'scan',
+            'reason_kind' => 'new', 'listed_at' => '2026-11-30 10:00:00', 'language' => 'EN',
+        ]);
+    }
+
+    /** Whether Read New Subtitles would read a row again. */
+    private function isOwed(): bool
+    {
+        return $this->service(NewSubtitleAlertRepository::class)
+            ->anyOwed($this->service(SubtitleChecks::class)->settings(), $this->service(SubtitleContentFactsService::class)->rulesKey())->getValue();
+    }
+
+    private function keptKinds(): int
+    {
+        return (int) $this->db->querySingle('SELECT alert_kinds FROM runtime.cache_new_subtitle_alerts WHERE new_subtitle_id = 1');
+    }
+
+    /** The list as the page draws it with the Alerts filter on this kind. */
+    private function filtered(NewSubtitleAlertKind $kind): string
+    {
+        return $this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting', 'alert' => $kind->value]))->getBody();
     }
 
     /** The row as the request that reads the rows not read yet answers it. */

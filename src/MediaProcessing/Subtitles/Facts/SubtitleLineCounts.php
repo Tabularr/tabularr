@@ -22,12 +22,12 @@ final readonly class SubtitleLineCounts
 {
     /**
      * @param int $spokenLines the subtitle's spoken lines, each text once
-     * @param int|null $siblingLines the most spoken lines, each text once, of a track inside the video in the same language that is not marked as a subtitle of some lines, or null when the comparison had none at hand
+     * @param int|null $trackLines the most spoken lines, each text once, of a track inside the video in the same language that is not marked as a subtitle of some lines, or null when the comparison had none at hand
      * @param list<SubtitleLineGap> $gaps the stretches without lines where the subtitle the comparison lined it up with, in the same language, has many
      */
     public function __construct(
         public int $spokenLines,
-        public ?int $siblingLines = null,
+        public ?int $trackLines = null,
         public array $gaps = [],
     ) {}
 

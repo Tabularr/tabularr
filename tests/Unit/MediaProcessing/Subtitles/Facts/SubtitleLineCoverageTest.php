@@ -23,19 +23,19 @@ final class SubtitleLineCoverageTest extends TestCase
     /** @return iterable<string, array{SubtitleLineCounts, ?int, bool}> */
     public static function cases(): iterable
     {
-        yield 'a sibling with three times its lines' => [new SubtitleLineCounts(200, 600), self::HOUR, true];
-        yield 'a sibling with just under three times its lines' => [new SubtitleLineCounts(200, 599), self::HOUR, false];
-        yield 'a sibling with the most lines a full track had against another, 2.4 times' => [new SubtitleLineCounts(250, 600), self::HOUR, false];
+        yield 'a track with three times its lines' => [new SubtitleLineCounts(200, 600), self::HOUR, true];
+        yield 'a track with just under three times its lines' => [new SubtitleLineCounts(200, 599), self::HOUR, false];
+        yield 'a track with the most lines a full track had against another, 2.4 times' => [new SubtitleLineCounts(250, 600), self::HOUR, false];
         yield 'a forced track of 31 lines beside a full one of 812' => [new SubtitleLineCounts(31, 812), self::HOUR, true];
-        yield 'a sibling is believed whatever the lines a minute' => [new SubtitleLineCounts(400, 1_300), self::HOUR, true];
-        yield 'a short sibling says the subtitle is full, however few its lines a minute' => [new SubtitleLineCounts(30, 40), self::HOUR, false];
-        yield 'no spoken line beside a sibling' => [new SubtitleLineCounts(0, 3), self::HOUR, true];
-        yield 'no sibling, under two lines a minute' => [new SubtitleLineCounts(119, null), self::HOUR, true];
-        yield 'no sibling, two lines a minute' => [new SubtitleLineCounts(120, null), self::HOUR, false];
-        yield 'no sibling, the fewest lines a minute of a full track, 3.6' => [new SubtitleLineCounts(216, null), self::HOUR, false];
-        yield 'no sibling and no video length' => [new SubtitleLineCounts(3, null), null, false];
-        yield 'no sibling and a video of no length' => [new SubtitleLineCounts(3, null), 0, false];
-        yield 'a sibling and no video length' => [new SubtitleLineCounts(3, 300), null, true];
+        yield 'a track is believed whatever the lines a minute' => [new SubtitleLineCounts(400, 1_300), self::HOUR, true];
+        yield 'a short track says the subtitle is full, however few its lines a minute' => [new SubtitleLineCounts(30, 40), self::HOUR, false];
+        yield 'no spoken line beside a track' => [new SubtitleLineCounts(0, 3), self::HOUR, true];
+        yield 'no track, under two lines a minute' => [new SubtitleLineCounts(119, null), self::HOUR, true];
+        yield 'no track, two lines a minute' => [new SubtitleLineCounts(120, null), self::HOUR, false];
+        yield 'no track, the fewest lines a minute of a full track, 3.6' => [new SubtitleLineCounts(216, null), self::HOUR, false];
+        yield 'no track and no video length' => [new SubtitleLineCounts(3, null), null, false];
+        yield 'no track and a video of no length' => [new SubtitleLineCounts(3, null), 0, false];
+        yield 'a track and no video length' => [new SubtitleLineCounts(3, 300), null, true];
     }
 
     #[DataProvider('cases')]

@@ -214,8 +214,8 @@ final readonly class SubtitleRowFacts
     private static function forcedSentence(SubtitleLineCounts $counts, ?int $videoMs, bool $inEditSubtitles = false): string
     {
         $spoken = 'This subtitle has ' . CountFormatter::withNoun($counts->spokenLines, 'spoken line', 'spoken lines');
-        $because = $counts->siblingLines !== null
-            ? $spoken . ', and the subtitle track inside the video in its language has ' . CountFormatter::format($counts->siblingLines)
+        $because = $counts->trackLines !== null
+            ? $spoken . ', and the subtitle track inside the video in its language has ' . CountFormatter::format($counts->trackLines)
             : $spoken . ' over a video of ' . CountFormatter::withNoun(max(1, (int) round(($videoMs ?? 0) / 60_000)), 'minute', 'minutes')
                 . ', fewer than ' . (int) SubtitleLineCoverage::LINES_PER_MINUTE . ' a minute';
 

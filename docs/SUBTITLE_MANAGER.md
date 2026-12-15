@@ -982,9 +982,11 @@ the database by keyset when its turn comes, `NewSubtitleAlertRepository::owedIds
 domain that `NewSubtitleRows` implements, so the task and the page's own request read a row the
 same way, and `NewSubtitleRows::readMissing()` keeps the kinds of every row it read, the page's
 request included. A row whose video's tracks are being extracted, for its own cues or for the
-comparison with a track inside it, is not kept, so it stays owed. Neither is a row whose comparison
-has no answer because a read failed, such as one of a drive that did not answer: `forget()` takes away
-what was kept for it before. The task waits for
+comparison with a track inside it, is read only in part, and so is a row whose comparison has no
+answer because a read failed, such as one of a drive that did not answer. Such a row keeps the kinds
+it shows, Not Read among them, so the Alerts filter finds it under each, but with
+`NewSubtitleAlertRow::$owed`, which puts `owed:` before its rules key, so every look for owed rows
+still finds it. `readRows()` reads a batch of any size in parts of `COMPARE_LIMIT` rows. The task waits for
 those extractions at its end and reads each row as its extraction ends, looking every 5 seconds,
 for as long as one ends at least every `NEW_SUBTITLES_READ_EXTRACTION_WAIT_SECONDS`, 300, because
 the first rows of a library can wait on hundreds of videos, which took about four seconds each to
@@ -1274,7 +1276,7 @@ for such a word, because a film may be called "Signs".
 A forced subtitle that neither its flag, its file name, nor its title marks is told by how few
 spoken lines it has, which `SubtitleLineCoverage::mayBeForced()` judges from the
 `SubtitleLineCounts` the timing comparison kept: when a text track inside the video in its
-language, itself not marked as one of some lines, has at least `SIBLING_RATIO`, 3, times its
+language, itself not marked as one of some lines, has at least `TRACK_RATIO`, 3, times its
 spoken lines, whatever the check of that track against the speech found, because the rule counts
 lines and reads no times, and when there is no such track at hand, when it has fewer than `LINES_PER_MINUTE`, 2,
 spoken lines a minute of the video. Each text counts once, because an ASS subtitle of an anime
@@ -1394,7 +1396,19 @@ the video changes, and when a check against the speech of any subtitle of the vi
 `SpeechCheckFollowUp` then deletes the video's answers. `compare()` reads the checks once more after
 it saved an answer, so a check that ended while it compared is never missed. A read that failed, such
 as one of a drive that did not answer, is not kept as an answer, and its row stays owed to Read New
-Subtitles, whose waits between runs grow while nothing else changes.
+Subtitles, whose waits between runs grow while nothing else changes. When the tracks in sync change
+at each look, `compare()` stops after three tries, keeps nothing, and leaves the row owed.
+
+A video whose tracks no tool can extract is told apart from such a drive. The extraction counts in its
+`failure.json` how many times in a row it read the same version of the video and got no subtitles,
+leaving out a video that went away while it was read and a tool that is not installed. From
+`EmbeddedTextCache::LASTING_ATTEMPTS`, 2, on, `EmbeddedTextLookup::$lasting` is true, and a caller
+that passes `retriesLasting: false`, as New Subtitles and a check that no person asked for do, never
+has the video read again. `compare()` then settles the row with `NoReference`, with no lines counted
+when the row is a track of that video. `SubtitleComparison::readNoLines()` tells such a track, whose
+row says that its text could not be read and that it cannot be checked against the audio, and for
+which no check is asked. Opening the track in Edit Subtitles or asking for its check tries again, and an extraction
+that then succeeds deletes the video's answers, so its rows are read anew.
 
 Each settled answer also keeps the `SubtitleLineCounts` of the row, from what the comparison has at
 hand and reading no video: the row's spoken lines, the most of a track in its language whose analysis

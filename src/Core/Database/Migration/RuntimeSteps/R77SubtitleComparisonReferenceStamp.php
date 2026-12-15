@@ -14,9 +14,8 @@ use App\Core\Models\Result;
 
 /**
  * Adds `cache_subtitle_timing_comparisons.reference_stamp`, the size and modified time of the
- * subtitle file a kept timing comparison was made with, so a comparison is made again when that
- * file changes. A row kept before it has an empty stamp, which no reference file matches, so
- * each such row is compared again once, the next time its subtitle is shown.
+ * subtitle file that a comparison of that time was made with. R117 drops the column and every
+ * comparison kept, because a subtitle is compared only with a track inside its video.
  */
 final class R77SubtitleComparisonReferenceStamp implements RuntimeMigrationStep
 {
@@ -27,7 +26,7 @@ final class R77SubtitleComparisonReferenceStamp implements RuntimeMigrationStep
 
     public function describe(): string
     {
-        return 'Comparing a subtitle\'s timing again when the subtitle it was compared with changes';
+        return 'Dating the kept timing comparison of each new subtitle';
     }
 
     public function apply(SqliteConnection $main, RuntimeDdlOperations $ddl, LoggerInterface $logger): Result

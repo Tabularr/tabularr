@@ -196,6 +196,10 @@ All notable changes to this project are documented here. The format follows
   Sync fills in. After the update, Tabularr works out the alerts of every row again in the background,
   so a row says Not read yet until it is done. A row with no track to compare with no longer says
   Timing check waiting, and an answer no longer runs out after an hour.
+- **UI — New Subtitles says when the text of a subtitle track cannot be read.** Some videos are
+  damaged in a way that keeps Tabularr from getting their subtitle tracks out. The row of such a track
+  now says which checks could not run, where it said Not read yet for good, and Tabularr stops reading
+  the whole video again after two tries. Opening the track in Edit Subtitles tries once more.
 - **UI — A folder you choose in Add Library shows at once, with a line that says its files are
   being counted.** The path is in the Folder box the moment the folder picker closes, and a
   spinner says Tabularr is counting the files while it counts, such as while a network drive
@@ -348,8 +352,12 @@ All notable changes to this project are documented here. The format follows
 - **UI — New Subtitles rows no longer stay at Not read yet or Timing check waiting.** When the list
   was drawn again at the moment the page asked for its unread rows, the request was never sent and
   those rows waited until the page was reloaded. The page now asks again for every row that got no
-  answer. A subtitle that could not be read, such as one on a drive that did not answer, is tried
-  again later by itself.
+  answer, and after a wait when the server answered with an error. Rows that cannot be read yet no
+  longer keep the rows below them waiting. A subtitle that could not be read, such as one on a drive
+  that did not answer, is tried again later by itself.
+- **UI — The Alerts filter of New Subtitles finds a row by every alert it shows.** A row that waited
+  for the subtitle tracks of its video, or whose subtitle could not be read just then, was only under
+  Not Read while it showed other alerts too, such as Ads found or Long lines.
 - **Tasks — Write Artwork Files writes posters from TMDB and TVDB.** With only TMDB or TVDB
   connected, Write Artwork Files wrote nothing, because it asked only media managers and media
   servers. It now asks TMDB and TVDB after them, as every page does, for posters, backgrounds,

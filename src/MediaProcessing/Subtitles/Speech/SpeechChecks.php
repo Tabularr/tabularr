@@ -384,7 +384,8 @@ class SpeechChecks
     /**
      * The cues of the subtitle a check is about: a file read from its path, or a track from its
      * video's extracted text, which starts an extraction in the background when none is kept.
-     * False while the extraction runs, and null when there are no cues to read.
+     * False while the extraction runs, and null when there are no cues to read. A video whose tracks
+     * no extraction could read is read again only for a person who asked.
      */
     private function cuesOf(SpeechCheckRow $row): CueList|false|null
     {
@@ -403,7 +404,7 @@ class SpeechChecks
             return null;
         }
         $videoPath = $row->videoPath;
-        $lookup = $this->extractions->inBackground(fn() => $this->extractions->lookup($subject->videoId, $videoPath));
+        $lookup = $this->extractions->inBackground(fn() => $this->extractions->lookup($subject->videoId, $videoPath, retriesLasting: $row->askedByPerson));
         if ($lookup->state === EmbeddedTextState::Pending) {
             return false;
         }

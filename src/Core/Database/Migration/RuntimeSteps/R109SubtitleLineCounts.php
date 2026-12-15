@@ -14,9 +14,9 @@ use App\Core\Models\Result;
 
 /**
  * Adds `spoken_lines`, `sibling_lines`, and `line_gaps` to `runtime.cache_subtitle_timing_comparisons`,
- * what the timing comparison counted of a subtitle's lines beside the other subtitles of its
- * video, which New Subtitles reads to say that a subtitle may be forced or that it lacks lines in
- * a stretch. A kept row gets -1 and empty, which mean not counted, and its comparison runs again
+ * what the timing comparison counted of a subtitle's lines, which New Subtitles reads to say that a
+ * subtitle may be forced or that it lacks lines in a stretch. R117 renames `sibling_lines` to
+ * `track_lines`. A kept row gets -1 and empty, which mean not counted, and its comparison runs again
  * anyway, because the comparison's rules key changed with these columns.
  */
 final class R109SubtitleLineCounts implements RuntimeMigrationStep
@@ -35,7 +35,7 @@ final class R109SubtitleLineCounts implements RuntimeMigrationStep
 
     public function describe(): string
     {
-        return 'Keeping how many lines each new subtitle has beside the other subtitles of its video';
+        return 'Keeping how many lines each new subtitle has';
     }
 
     public function apply(SqliteConnection $main, RuntimeDdlOperations $ddl, LoggerInterface $logger): Result

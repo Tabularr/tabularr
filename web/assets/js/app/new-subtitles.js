@@ -535,13 +535,25 @@ document.addEventListener("ctx:selectionTrashed", followTrash);
  * ------------------------------------------------------------------------------------------ */
 
 /**
- * The rows drawn on the page whose request was answered, so a row the read could not fill is not
+ * The rows drawn on the page whose request read them, so a row the read could not fill is not
  * asked for again and again. It holds the drawn rows themselves and not their ids, so a row that a
  * later drawing of the list still draws unread is asked for again.
  *
  * @type {WeakSet<Element>}
  */
 let answeredRows = new WeakSet();
+
+/**
+ * The number of the request that last asked for each row, by the row's id. The rows asked for
+ * longest ago go first, so rows the server cannot read yet, which a later drawing of the list draws
+ * unread again, never keep the rows below them from their turn.
+ *
+ * @type {Map<string, number>}
+ */
+const lastAsked = new Map();
+
+/** How many requests for the facts of rows the page sent. */
+let factsRequests = 0;
 
 /** The ids of rows that something changed while a facts request was on its way, whose answer may be older than the change. */
 const changedMeanwhile = new Set();
@@ -569,12 +581,18 @@ export const FACTS_BATCH = 5;
 /** Whether a request for the facts of rows is on its way, so no second one starts beside it. */
 let factsOnTheirWay = false;
 
-/** How long the rows wait to be asked for again after a request that got no answer, at first and at most, in milliseconds. */
+/** How long the rows wait to be asked for again after a request that did not read them, at first and at most, in milliseconds. */
 const FACTS_RETRY_MS = 5000;
 const FACTS_RETRY_MOST_MS = 300000;
 
-/** The wait after the next request that gets no answer, which doubles with each one in a row, and its timer. */
-const factsRetry = {wait: FACTS_RETRY_MS, timer: /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined)};
+/**
+ * The wait after the next request that does not read its rows, which doubles with each one in a
+ * row, its timer, and whether every ask holds until it ends. They hold after the server answered with
+ * an error, such as 500 or 503, so a list that is drawn again and again does not ask a busy server
+ * each time. After a request that got no answer at all, the end of another request of the page
+ * says that the server answers again, so it asks at once.
+ */
+const factsRetry = {wait: FACTS_RETRY_MS, holds: false, timer: /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined)};
 
 /** Forgets what the facts requests remember, for the tests. */
 export function resetFactsForTests() {
@@ -583,6 +601,9 @@ export function resetFactsForTests() {
     factsOnTheirWay = false;
     clearTimeout(factsRetry.timer);
     factsRetry.wait = FACTS_RETRY_MS;
+    factsRetry.holds = false;
+    lastAsked.clear();
+    factsRequests = 0;
     pageRequestsOnTheirWay = 0;
     stopWaitingForVideoLabels();
 }
@@ -599,34 +620,40 @@ export function resetFactsForTests() {
  * It sends nothing while another request of the page is on its way, such as a drawing of the list,
  * because HTMX keeps only the last request that waits, drops the others without a word, and settles
  * the promise of each at once as if it had ended. The end of that other request asks again. A row
- * counts as asked for only once its request was answered, and after a request that got no answer,
- * such as one sent while the connection was lost, the rows are asked for again after a wait.
+ * counts as asked for only once its request read it, and after a request that got no answer, such as
+ * one sent while the connection was lost, or an error, the rows are asked for again after a wait.
  *
  * The request draws each row again in its place, which would uncheck a row a person checked while
  * it was on its way, so the check marks of the rows it asked for are put back once it ends.
  */
 export function readUnreadRows() {
     const htmx = /** @type {any} */ (window).htmx;
-    if (!htmx || factsOnTheirWay || pageRequestsOnTheirWay > 0) {
+    if (!htmx || factsOnTheirWay || factsRetry.holds || pageRequestsOnTheirWay > 0) {
         return;
     }
     const ids = Array.from(page()?.querySelectorAll("[data-new-subtitle-row][data-unread]") ?? [])
         .filter((row) => !answeredRows.has(row))
         .map((row) => String(/** @type {HTMLElement} */ (row).dataset.id))
+        .sort((a, b) => (lastAsked.get(a) ?? 0) - (lastAsked.get(b) ?? 0))
         .slice(0, FACTS_BATCH);
     if (ids.length === 0) {
         return;
     }
     clearTimeout(factsRetry.timer);
     factsOnTheirWay = true;
+    factsRequests++;
+    ids.forEach((id) => lastAsked.set(id, factsRequests));
     changedMeanwhile.clear();
     const values = {"ids[]": ids};
-    let answered = false;
+    let read = false;
+    let refused = false;
     /** @param {Event} event HTMX passes the values object on unchanged, so it tells this request from any other. */
     const hearAnswer = (event) => {
         const detail = /** @type {any} */ (/** @type {CustomEvent} */ (event).detail);
-        if (detail?.etc?.values === values && Number(detail.xhr?.status) > 0) {
-            answered = true;
+        if (detail?.etc?.values === values) {
+            const status = Number(detail.xhr?.status);
+            read = status >= 200 && status < 300;
+            refused = status > 0 && !read;
         }
     };
     document.addEventListener("htmx:afterRequest", hearAnswer);
@@ -648,8 +675,12 @@ export function readUnreadRows() {
         });
         syncSelection();
         factsOnTheirWay = false;
-        if (!answered) {
-            factsRetry.timer = setTimeout(readUnreadRows, factsRetry.wait);
+        if (!read) {
+            factsRetry.holds = refused;
+            factsRetry.timer = setTimeout(() => {
+                factsRetry.holds = false;
+                readUnreadRows();
+            }, factsRetry.wait);
             factsRetry.wait = Math.min(FACTS_RETRY_MOST_MS, factsRetry.wait * 2);
             return;
         }

@@ -104,7 +104,7 @@ final class SubtitleComparisonRepositoryTest extends TestCase
 
     /**
      * What the comparison counted of a subtitle's lines comes back as it was kept: the spoken
-     * lines, the sibling's, none for a sibling not counted, and every stretch without lines.
+     * lines, the track's, none for a track not counted, and every stretch without lines.
      */
     public function testTheLineCountsAreKeptWithTheAnswer(): void
     {

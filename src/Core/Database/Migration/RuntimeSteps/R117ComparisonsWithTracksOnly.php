@@ -17,7 +17,8 @@ use App\Core\Models\Result;
  * `cache_subtitle_timing_comparisons.reference_stamp`. A comparison kept before the step could rest
  * on another subtitle file beside the video, as could its count of lines and the alerts made from
  * it, and a subtitle is compared only with a track inside its video. The column dated such a file,
- * and a track is dated by its video. Read New Subtitles compares and reads every row again in the
+ * and a track is dated by its video. `sibling_lines`, which counted the lines of another subtitle of
+ * the video, becomes `track_lines`, because it now counts those of a track inside the video. Read New Subtitles compares and reads every row again in the
  * background, and until then a row is under Not Read.
  */
 final class R117ComparisonsWithTracksOnly implements RuntimeMigrationStep
@@ -44,6 +45,10 @@ final class R117ComparisonsWithTracksOnly implements RuntimeMigrationStep
         }
         if (!$ddl->dropColumnIfPresent($main, 'cache_subtitle_timing_comparisons', 'reference_stamp')) {
             return Result::databaseFailure('Could not drop runtime.cache_subtitle_timing_comparisons.reference_stamp: ' . $main->lastErrorMsg())->withCategory($category);
+        }
+        if ($ddl->columnExists($main, 'cache_subtitle_timing_comparisons', 'sibling_lines')
+            && !$main->exec('ALTER TABLE "runtime"."cache_subtitle_timing_comparisons" RENAME COLUMN sibling_lines TO track_lines')) {
+            return Result::databaseFailure('Could not rename runtime.cache_subtitle_timing_comparisons.sibling_lines: ' . $main->lastErrorMsg())->withCategory($category);
         }
 
         return Result::success('Every new subtitle is compared again with the tracks inside its video.', LogLevel::Debug)->withCategory($category);

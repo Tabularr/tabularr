@@ -12,11 +12,13 @@ final readonly class NewSubtitleAlertRow
 {
     /**
      * @param int $kinds The bits {@see NewSubtitleAlertKind::maskOf()} gives.
+     * @param bool $owed Whether a part of the row is still to be read, so Read New Subtitles reads it again, while the Alerts filter finds it by the kinds it shows until then.
      */
     public function __construct(
         public int $newSubtitleId,
         public string $subtitleHash,
         public string $listedAt,
         public int $kinds,
+        public bool $owed = false,
     ) {}
 }
