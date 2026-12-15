@@ -222,8 +222,8 @@ All notable changes to this project are documented here. The format follows
   Timing check waiting, and an answer no longer runs out after an hour.
 - **UI — New Subtitles says when the text of a subtitle track cannot be read.** Some videos are
   damaged in a way that keeps Tabularr from getting their subtitle tracks out. The row of such a track
-  now says which checks could not run, where it said Not read yet for good, and Tabularr stops reading
-  the whole video again after two tries. Opening the track in Edit Subtitles tries once more.
+  now says which checks could not run, where it waited for good before, and Tabularr stops reading the
+  whole video again after two tries. Opening the track in Edit Subtitles tries once more.
 - **UI — A folder you choose in Add Library shows at once, with a line that says its files are
   being counted.** The path is in the Folder box the moment the folder picker closes, and a
   spinner says Tabularr is counting the files while it counts, such as while a network drive

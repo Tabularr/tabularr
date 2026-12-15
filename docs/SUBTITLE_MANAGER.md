@@ -1262,7 +1262,12 @@ The page sends that request, `POST /ui/new-subtitles/facts`, for at most five ro
 never while an earlier one is on its way, so the reads of a long list hold one web worker for
 about a second at a time and a redraw starts no second request. Only a drawing that settles
 inside the list starts one, so a dialog that opens over the page starts none, and the list itself
-sends it, so a dialog the body loads does not wait behind it in HTMX's queue. The request lets go
+sends it, so a dialog the body loads does not wait behind it in HTMX's queue. The page sends it only
+while no other request of its own is on its way, because HTMX drops a waiting request that a later one
+replaces, and the end of that other request asks again. The rows asked for longest ago go first, so
+rows that cannot be read yet never hold back the rows below them. After an answer such as 500 or 503,
+or none, the page waits 5 seconds before it asks again, twice as long each time up to 5 minutes. The
+request lets go
 of the session before it reads a file, because it is a POST, which the kernel's release for GET
 and HEAD does not cover. It asks no subtitle manager, as
 [SUBTITLE_MANAGER_CONNECTIONS.md](SUBTITLE_MANAGER_CONNECTIONS.md#what-tabularr-keeps-of-a-download)
@@ -1407,8 +1412,8 @@ that passes `retriesLasting: false`, as New Subtitles and a check that no person
 has the video read again. `compare()` then settles the row with `NoReference`, with no lines counted
 when the row is a track of that video. `SubtitleComparison::readNoLines()` tells such a track, whose
 row says that its text could not be read and that it cannot be checked against the audio, and for
-which no check is asked. Opening the track in Edit Subtitles or asking for its check tries again, and an extraction
-that then succeeds deletes the video's answers, so its rows are read anew.
+which no check is asked. Opening the track in Edit Subtitles or asking for its check tries again, and
+an extraction that then succeeds deletes the video's answers, so its rows are read anew.
 
 Each settled answer also keeps the `SubtitleLineCounts` of the row, from what the comparison has at
 hand and reading no video: the row's spoken lines, the most of a track in its language whose analysis

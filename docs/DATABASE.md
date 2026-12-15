@@ -335,8 +335,9 @@ empty, because a lost check is asked for again. SUBTITLE_MANAGER.md
 `cache_subtitle_timing_comparisons` in `runtime.db` keeps, beside each timing comparison of New
 Subtitles, what the comparison counted of the subtitle's lines: `spoken_lines` and `track_lines`,
 each -1 when not counted, and `line_gaps`, a JSON list of the stretches without lines, each
-`[from_ms, to_ms, lines]`. R109 adds the three columns to an existing `runtime.db`, `track_lines` under its
-earlier name `sibling_lines`, where a kept row reads as not counted until the row is compared again, which happens because its rules key differs from the current one.
+`[from_ms, to_ms, lines]`. R109 adds the three columns to an existing `runtime.db`, `track_lines` under
+its earlier name `sibling_lines`, and a kept row reads as not counted until it is compared again, which
+happens because its rules key differs from the current one.
 SUBTITLE_MANAGER.md "What a row says about its subtitle" says what New Subtitles reads from them.
 R117 empties the table and the kept alerts of New Subtitles, drops `reference_stamp`, and renames
 `sibling_lines` to `track_lines`, because a row kept before it could rest on another subtitle file
