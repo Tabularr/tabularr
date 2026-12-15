@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\User\Rename;
 
 use App\Config\Config;
-use App\Config\Model\MediaKind;
+use App\Config\Model\SonarrSeriesType;
 use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -13,6 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\RowReference;
 use App\Core\Utils\Cast;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Files\MediaFileRepository;
@@ -20,6 +21,7 @@ use App\Library\Rename\FilenameTemplate;
 use App\Library\Rename\NamingFormats;
 use App\Library\Rename\TemplateDetailedMediaInfoNeed;
 use App\MediaInfo\DetailedMediaInfoNeed;
+use App\MediaManager\SeriesTypes\SeriesTypes;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaTable\Presets\UiPreset;
 use App\MediaTable\Presets\UiPresetRepository;
@@ -48,9 +50,10 @@ use App\Tasks\User\Manage\RenameFiles;
 
 /**
  * Rebuilds filenames from the Naming Formats, a Template rename preset, or a raw Sonarr-style
- * template. With no preset and no template, an episode is named with the Standard Episode Format
- * and a movie with the Standard Movie Format, see {@see NamingFormats}, and a file of another kind
- * keeps its name.
+ * template. With no preset and no template, an episode is named with the format of the type Sonarr
+ * gives its series and a movie with the Standard Movie Format, see {@see NamingFormats}, and a file
+ * of another kind keeps its name. A series whose type the library does not hold yet is read from
+ * Sonarr first, and its files are skipped when Sonarr does not answer.
  *
  * It drives {@see RenameFiles} in template plan mode so render and accounting stay one
  * path. A missing required season or episode, or a name collision, skips that file. A
@@ -121,11 +124,14 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
     #[SkipReason(when: 'The file has no library record, as when no library scan has found it yet, so the template has no title, season, or episode to fill in.', blocked: true)]
     private const string NOT_IN_LIBRARY = 'The file is not in the library';
 
+    #[SkipReason(when: 'The run names files with the Naming Formats, Sonarr manages the series, and Tabularr does not know yet whether the series is Standard, Daily, or Anime, and Sonarr did not answer when the run asked. The file would otherwise be named with the wrong format.', blocked: true)]
+    private const string SERIES_TYPE_NOT_READ = 'Sonarr did not say whether the series is Standard, Daily, or Anime';
+
     private string $template = '';
 
     /**
-     * The Naming Formats' template for each media kind, by its value, when the run has no preset
-     * and no template of its own, or empty when it has one.
+     * The template of each Naming Format that names a file, by its value, when the run has no
+     * preset and no template of its own, or empty when it has one.
      *
      * @var array<string, array{template: string, label: string}>
      */
@@ -139,6 +145,15 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
 
     /** @var array<string, mixed>|null */
     private ?array $rules = null;
+
+    /**
+     * The type of each series the run named a file of with the Naming Formats, by the on-disk key of
+     * its title folder, or the message that says why it is not known, so Sonarr is asked about a
+     * series once.
+     *
+     * @var array<string, SonarrSeriesType|string>
+     */
+    private array $seriesTypes = [];
 
     /** The plan of the batch's title folder when Rename Title Folders is on, or null. */
     private ?TitleFolderTemplatePlan $folderPlan = null;
@@ -154,6 +169,7 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
         private readonly MediaFileRepository $mediaFileRepository,
         private readonly NamingFormats $namingFormats,
         private readonly TitleFolderTemplateRename $titleFolders,
+        private readonly SeriesTypes $seriesTypeReader,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -171,6 +187,7 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
         $this->detailedNeed = null;
         $this->presetName = '';
         $this->rules = null;
+        $this->seriesTypes = [];
 
         $presetId = $this->presetId();
         $template = trim(Cast::toString($this->taskRunOptions->get('template', '')));
@@ -184,11 +201,8 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
             )->withCategory(LogCategory::forClass(self::class));
         }
         if (!$hasPreset && !$hasTemplate) {
-            foreach ([MediaKind::Series, MediaKind::Movie] as $kind) {
-                $format = $this->namingFormats->fileFormatFor($kind);
-                if ($format !== null) {
-                    $this->namingFormatTemplates[$kind->value] = ['template' => $this->namingFormats->format($format), 'label' => $format->label()];
-                }
+            foreach (NamingFormats::fileFormats() as $format) {
+                $this->namingFormatTemplates[$format->value] = ['template' => $this->namingFormats->format($format), 'label' => $format->label()];
             }
             $this->logger->debug('prepareDiscovery: using the Naming Formats.', LogCategory::forClass(self::class));
 
@@ -442,6 +456,10 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
         if (!$this->namesFiles()) {
             return false;
         }
+        $entries = $this->withSeriesTypes($entries);
+        if ($entries === []) {
+            return false;
+        }
         $raw = [
             'version'  => 1,
             'mode'     => RenamePlan::MODE_TEMPLATE,
@@ -474,6 +492,46 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
     }
 
     /**
+     * The entries with the type of each file's series, which decides its Naming Format, and without
+     * the files of a series whose type is not known, which keep their names. A run with a template of
+     * its own needs no type.
+     *
+     * @param list<array{media_file_id: int, path: string}> $entries
+     * @return list<array{media_file_id: int, path: string, series_type?: string}>
+     */
+    private function withSeriesTypes(array $entries): array
+    {
+        if ($this->namingFormatTemplates === []) {
+            return $entries;
+        }
+        $typed = [];
+        foreach ($entries as $entry) {
+            $type = $this->seriesTypeOf($entry['path']);
+            if ($type instanceof SonarrSeriesType) {
+                $typed[] = [...$entry, 'series_type' => $type->value];
+            }
+        }
+
+        return $typed;
+    }
+
+    /** The type of the series the file belongs to, or the message that says why it is not known. */
+    private function seriesTypeOf(string $path): SonarrSeriesType|string
+    {
+        $titlePath = $this->titleFolders->titlePathOf($path);
+        if ($titlePath === '') {
+            return SonarrSeriesType::Standard;
+        }
+        $key = PathNormalizer::onDiskKey($titlePath);
+        if (!isset($this->seriesTypes[$key])) {
+            $read = $this->seriesTypeReader->of($titlePath)->log($this->resultHandler, __METHOD__);
+            $this->seriesTypes[$key] = $read->isSuccess() ? $read->getValue() : $read->getMessage();
+        }
+
+        return $this->seriesTypes[$key];
+    }
+
+    /**
      * @return Result<ProcessOutcome>
      */
     #[\Override]
@@ -481,6 +539,12 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
     {
         if (($taskRunFile->getMediaFileId() ?? 0) <= 0) {
             return ItemResult::skippedReason(TaskSkip::of(self::NOT_IN_LIBRARY));
+        }
+        if ($this->namingFormatTemplates !== []) {
+            $type = $this->seriesTypeOf($taskRunFile->getRealPath());
+            if (!$type instanceof SonarrSeriesType) {
+                return ItemResult::skippedReason(TaskSkip::of(self::SERIES_TYPE_NOT_READ)->withDetail(FileReportDetail::output($type)));
+            }
         }
 
         return $this->renameFiles->processPlanItem(

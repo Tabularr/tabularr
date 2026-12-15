@@ -33,6 +33,7 @@ use App\Connections\Servarr\Services\ServarrTitleCommands;
 use App\Connections\Servarr\Services\ServarrTitleEdits;
 use App\Connections\Servarr\Services\ServarrTitleRecords;
 use App\Connections\Servarr\Services\SonarrPlexmatchConsumer;
+use App\Connections\Servarr\Services\SonarrSeriesTypes;
 use App\Connections\Servarr\Services\VersionTagCustomFormatPusher;
 use App\Connections\Servarr\Tags\ServarrRemoteTagGateway;
 use App\Connections\Servarr\Updates\ServarrSyncCoordinator;
@@ -143,6 +144,7 @@ final class ServarrModule implements ConnectionModule
             ServarrWebhookSetup::class,
             ServarrHistoryFeed::class,
             SonarrPlexmatchConsumer::class,
+            SonarrSeriesTypes::class,
             ServarrNfoWriter::class,
         ];
     }

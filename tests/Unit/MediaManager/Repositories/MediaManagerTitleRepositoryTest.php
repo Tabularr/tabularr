@@ -315,20 +315,37 @@ final class MediaManagerTitleRepositoryTest extends TestCase
         $db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr-1', 'Sonarr', 'sonarr'), (2, 'sonarr-2', 'Sonarr 4K', 'sonarr')");
         $db->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at) VALUES (1, '/lib/Show', '{$this->now}', '{$this->now}'), (2, '/lib/Show 2', '{$this->now}', '{$this->now}')");
         $repo = $this->repository();
-        $data = ['remote_id' => 101, 'title' => 'Show', 'monitored' => true, 'quality_profile' => 'HD', 'metadata_language' => 'English', 'episode_order' => 'official', 'episode_order_name' => 'Aired', 'tags' => [3]];
+        $data = ['remote_id' => 101, 'title' => 'Show', 'monitored' => true, 'quality_profile' => 'HD', 'metadata_language' => 'English', 'episode_order' => 'official', 'episode_order_name' => 'Aired', 'series_type' => 'standard', 'tags' => [3]];
         self::assertTrue($repo->upsertTitle(1, 1, $data, $this->now)->isSuccess());
         self::assertTrue($repo->upsertTitle(2, 1, $data, $this->now)->isSuccess());
         self::assertTrue($repo->upsertTitle(1, 2, $data, $this->now)->isSuccess());
 
-        $updated = $repo->updateEditedFields(1, '101', new MediaManagerTitleState(false, 'Ultra-HD', null, 'dvd', 'DVD', ['9']), '2026-10-25 12:00:00');
+        $updated = $repo->updateEditedFields(1, '101', new MediaManagerTitleState(false, 'Ultra-HD', null, 'dvd', 'DVD', 'anime', ['9']), '2026-10-25 12:00:00');
 
         self::assertSame(2, $updated->getValue());
         self::assertSame(
-            '1:0 Ultra-HD - dvd DVD [3] Show 2026-10-25 12:00:00,1:1 HD English official Aired [3] Show 2026-07-10 00:00:00,2:0 Ultra-HD - dvd DVD [3] Show 2026-10-25 12:00:00',
+            '1:0 Ultra-HD - dvd DVD anime [3] Show 2026-10-25 12:00:00,1:1 HD English official Aired standard [3] Show 2026-07-10 00:00:00,2:0 Ultra-HD - dvd DVD anime [3] Show 2026-10-25 12:00:00',
             $this->scalar($db, "SELECT group_concat(media_title_id || ':' || monitored || ' ' || quality_profile || ' ' || COALESCE(metadata_language, '-') || ' '
-                                    || episode_order || ' ' || episode_order_name || ' ' || tags_json || ' ' || title || ' ' || updated_at, ',')
+                                    || episode_order || ' ' || episode_order_name || ' ' || series_type || ' ' || tags_json || ' ' || title || ' ' || updated_at, ',')
                                   FROM (SELECT * FROM mediamanager_titles ORDER BY media_title_id, connection_id)"),
         );
+    }
+
+    /** A row from before the type was kept does not hold the series, so the next sync of it writes its type. */
+    public function testARowWithoutASeriesTypeIsWrittenByTheNextSync(): void
+    {
+        $db = $this->db();
+        $db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr-1', 'Sonarr', 'sonarr')");
+        $db->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at) VALUES (1, '/lib/Show', '{$this->now}', '{$this->now}')");
+        $repo = $this->repository();
+        $data = ['remote_id' => 101, 'title' => 'Show', 'series_type' => 'daily'];
+        self::assertTrue($repo->upsertTitle(1, 1, $data, $this->now)->isSuccess());
+        self::assertTrue($repo->holdsTitle(1, 1, $data)->getValue());
+
+        $db->exec('UPDATE mediamanager_titles SET series_type = NULL');
+        self::assertFalse($repo->holdsTitle(1, 1, $data)->getValue());
+        self::assertTrue($repo->upsertTitle(1, 1, $data, $this->now)->isSuccess());
+        self::assertSame('daily', $this->scalar($db, 'SELECT series_type FROM mediamanager_titles'));
     }
 
     /** The held titles of a connection are the titles it has a row of, and no other connection's. */

@@ -764,6 +764,26 @@ final class TemplateContextLoaderTest extends TestCase
         }
     }
 
+    /**
+     * The anime format needs an absolute number on every episode of the file, by Sonarr's own record
+     * of each, and by the library's number for an episode Sonarr has no record of.
+     */
+    public function testAFileIsNumberedWhenSonarrNumbersEachOfItsEpisodes(): void
+    {
+        $db = $this->openDatabase();
+        $this->insertFullyPopulatedFile($db);
+        $numbered = fn(): bool => $this->loader($db)->load([1])->getValue()[1]->hasValue(FilenameTemplateEngine::ABSOLUTE_NUMBERS_KEY);
+
+        $db->exec('UPDATE mediamanager_entries SET absolute_number = 44');
+        self::assertTrue($numbered());
+        $db->exec('UPDATE mediamanager_entries SET absolute_number = NULL');
+        self::assertFalse($numbered(), 'Sonarr holds the episode without a number, though the library has one');
+        $db->exec('DELETE FROM mediamanager_entries');
+        self::assertTrue($numbered(), 'Sonarr has no record of the episode');
+        $db->exec('UPDATE media_entries SET absolute_number = NULL');
+        self::assertFalse($numbered());
+    }
+
     /** The collection tokens read the merged collection, as Radarr's read its own, and a movie in none leaves them empty. */
     public function testTheCollectionTokensReadTheMergedCollection(): void
     {

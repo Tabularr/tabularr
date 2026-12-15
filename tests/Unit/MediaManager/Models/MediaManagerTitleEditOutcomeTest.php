@@ -58,6 +58,6 @@ final class MediaManagerTitleEditOutcomeTest extends TestCase
 
     private static function state(): MediaManagerTitleState
     {
-        return new MediaManagerTitleState(true, 'HD-1080p', null, null, null, ['1']);
+        return new MediaManagerTitleState(true, 'HD-1080p', null, null, null, 'daily', ['1']);
     }
 }

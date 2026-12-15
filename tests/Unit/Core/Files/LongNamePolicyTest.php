@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Files;
 
 use App\Config\Model\MountMap;
+use App\Config\Model\NamingFormat;
 use App\Core\Files\FittedFileName;
 use App\Core\Files\LongNameFailure;
 use App\Core\Files\LongNameMode;
@@ -208,5 +209,27 @@ final class LongNamePolicyTest extends TestCase
 
         self::assertStringContainsString('is 256 bytes, past the 255', LongNamePolicy::exactNameRefusal('//nas/media/' . $name, HostPlatform::Windows));
         self::assertStringContainsString('is 256 bytes, past the 255', LongNamePolicy::exactNameRefusal('\\\\nas\\media\\' . $name, HostPlatform::Windows));
+    }
+
+    /**
+     * A long name of a daily series is cut in its episode title, found by the Daily Episode Format,
+     * where the movie format that its name alone would choose finds another part of the name.
+     */
+    public function testADailyEpisodesNameIsCutByTheFormatOfItsSeries(): void
+    {
+        $config = new FixedLongNameConfig([
+            'library.long_names' => 'fit_file_names',
+            'library.sonarr_daily_episode_format' => '{Series Title} - {Air-Date} - {Episode Title} - {Quality Full}',
+            'library.radarr_movie_filename_layout' => '{Movie Title} - {Quality Full}',
+        ]);
+        $path = '/tv/Show/' . str_repeat('Long Show ', 8) . '- 2024-03-15 - ' . str_repeat('Guest ', 40) . '- WEBDL-1080p.mkv';
+
+        $result = FixedLongNameConfig::policyOver($config, HostPlatform::Linux, format: NamingFormat::DailyEpisode)->fit($path);
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $fitted = $result->getValue();
+
+        self::assertStringStartsWith('/tv/Show/' . str_repeat('Long Show ', 8) . '- 2024-03-15 - Guest', $fitted);
+        self::assertStringEndsWith('- WEBDL-1080p.mkv', $fitted);
+        self::assertLessThanOrEqual(255, strlen(basename($fitted)));
     }
 }

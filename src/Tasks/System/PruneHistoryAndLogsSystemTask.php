@@ -19,6 +19,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
 use App\MediaManager\MediaManagerFilenameLayoutSources;
+use App\MediaManager\SeriesTypes\SeriesTypes;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRepository;
 use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfiles;
@@ -83,6 +84,8 @@ use Override;
  * above have deleted the rows that held them.
  * {@see MediaManagerFilenameLayoutSources} refreshes the Automatic naming layout of each
  * media manager type that has one, which are Sonarr's and Radarr's.
+ * {@see SeriesTypes} fills the type of each series that has none, such as every series after the
+ * update that began to keep it, and asks no Sonarr once each has one.
  * {@see PlannerStatisticsRefresher} rebuilds `sqlite_stat1` so the query planner sizes
  * tables from what they hold now. It runs last because it is the most expensive step, at
  * about 5.7 seconds on a 5.9 GB library, and because the steps above are what changed the
@@ -105,6 +108,10 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
     private const string LAYOUT_ONE = 'its filename layout was not refreshed';
     private const string LAYOUT_MANY = 'their filename layouts were not refreshed';
 
+    /** What the run did about one media manager whose series types it could not read, and about several. */
+    private const string TYPES_ONE = 'the types of its series were not read';
+    private const string TYPES_MANY = 'the types of their series were not read';
+
     public function __construct(
         private readonly TaskHistoryPruner  $taskHistoryPruner,
         private readonly EventsPruner       $eventsPruner,
@@ -118,6 +125,7 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
         private readonly NfoRowSweeper $nfoRowSweeper,
         private readonly SharedStringSweeper $sharedStringSweeper,
         private readonly MediaManagerFilenameLayoutSources $filenameLayouts,
+        private readonly SeriesTypes $seriesTypes,
         private readonly PlannerStatisticsRefresher $plannerStatisticsRefresher,
         private readonly ProviderRequestLog $plexProviderRequests,
         private readonly SubtitleComparisonRepository $subtitleComparisons,
@@ -144,6 +152,7 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
         $this->logger->debug('execute: jobId=' . $context->getJobId(), LogCategory::forClass(self::class));
 
         $notRead = $this->reach->notRead();
+        $typesNotRead = $this->reach->notRead();
 
         // Each entry pairs a label with a deferred call, so the work happens inside the
         // loop, where progress is reported, rather than while the array is built.
@@ -170,6 +179,7 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
             ['label' => 'NFO files not read any more (main database)', 'did' => 'NFO files not read any more', 'run' => fn(): Result => $this->nfoRowSweeper->run()],
             ['label' => 'Unused shared strings (main database)', 'did' => 'unused overviews and encoder settings', 'run' => fn(): Result => $this->sharedStringSweeper->run()],
             ['label' => 'Naming Formats', 'run' => fn(): Result => $this->pullFilenameLayouts($notRead)],
+            ['label' => 'Series types', 'run' => fn(): Result => $this->seriesTypes->fillOwed($this->reach, $typesNotRead, $notRead)],
             // This step has no `did`. Its count is index rows recorded rather than rows
             // removed, and a refresh that changed nothing is not news the closing sentence
             // should carry.
@@ -211,6 +221,12 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
                 continue;
             }
 
+            if ($step['label'] === 'Series types' && !$typesNotRead->isEmpty()) {
+                $stages->failed('The types of the series in ' . ListWords::joined($typesNotRead->names()) . ' were not read.');
+                $reporter->emit('running', $percent, $typesNotRead->sentences(self::TYPES_ONE, self::TYPES_MANY), null, 'warning');
+                continue;
+            }
+
             if ($result->getValue() > 0 && isset($step['did'])) {
                 $did[] = $step['did'];
             }
@@ -228,7 +244,8 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
         $cleaned = $did === []
             ? 'Prune History and Logs found nothing to clean up.'
             : 'Prune History and Logs cleaned up ' . ListWords::joined($did) . '.';
-        $connections = $notRead->sentences(self::LAYOUT_ONE, self::LAYOUT_MANY);
+        $connections = trim($notRead->sentences(self::LAYOUT_ONE, self::LAYOUT_MANY) . ' ' . $typesNotRead->sentences(self::TYPES_ONE, self::TYPES_MANY));
+        $allRead = $notRead->isEmpty() && $typesNotRead->isEmpty();
 
         if ($failures !== []) {
             $message = trim($connections . ' ' . implode(' ', $failures) . ' ' . ($did === [] ? '' : $cleaned));
@@ -239,9 +256,9 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
         $message = trim($connections . ' ' . $cleaned);
 
         return Result::successWithObject(
-            new SystemTaskOutcome($message, $did !== [] || !$notRead->isEmpty(), withErrors: !$notRead->isEmpty()),
+            new SystemTaskOutcome($message, $did !== [] || !$allRead, withErrors: !$allRead),
             $message,
-            $did !== [] || !$notRead->isEmpty() ? LogLevel::Info : LogLevel::Debug,
+            $did !== [] || !$allRead ? LogLevel::Info : LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -276,10 +293,6 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
             }
             if ($result->isSuccess()) {
                 $pulled++;
-                $warning = $result->getValue()['warning'] ?? '';
-                if ($warning !== '') {
-                    $this->logger->info($warning, LogCategory::forClass(self::class));
-                }
             }
         }
 

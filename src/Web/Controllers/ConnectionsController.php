@@ -376,14 +376,7 @@ final class ConnectionsController
 
         $layoutSource = $this->layoutSources->forType($type);
         if ($enabled && $layoutSource !== null) {
-            $pulled = $layoutSource->pullIfAutomatic($type)
-                ->log($this->resultHandler, __METHOD__);
-            if ($pulled->isSuccess()) {
-                $warning = $pulled->getValue()['warning'] ?? '';
-                if ($warning !== '') {
-                    $this->logger->info($warning, LogCategory::forClass(self::class));
-                }
-            }
+            $layoutSource->pullIfAutomatic($type)->log($this->resultHandler, __METHOD__);
         }
 
         $libraries = [];

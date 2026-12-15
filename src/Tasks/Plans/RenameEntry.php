@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\Plans;
 
+use App\Config\Model\SonarrSeriesType;
+
 /**
  * One entry in a {@see RenamePlan}. It carries the base identity, the explicit target
  * basename in explicit mode or null in rules mode where the worker recomputes the name, and
@@ -27,6 +29,8 @@ final readonly class RenameEntry implements PlanEntryInterface
         public string  $newFolder = '',
         /** @var array<string, string> */
         public array   $plexPlaces = [],
+        /** The type Sonarr gives the file's series, for a plan of the Naming Formats. */
+        public SonarrSeriesType $seriesType = SonarrSeriesType::Standard,
     ) {}
 
     #[\Override]

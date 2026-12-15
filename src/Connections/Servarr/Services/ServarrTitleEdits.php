@@ -688,6 +688,7 @@ final class ServarrTitleEdits implements MediaManagerTitleEditor
             SonarrSeriesFields::metadataLanguage($answer),
             SonarrSeriesFields::episodeOrder($answer),
             SonarrSeriesFields::episodeOrderName($answer),
+            SonarrSeriesFields::seriesType($answer)?->value,
             $after,
         );
 

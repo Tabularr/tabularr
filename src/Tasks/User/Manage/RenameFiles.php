@@ -1144,7 +1144,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
             return ['name' => null, 'skip' => TaskSkip::of(self::NO_LIBRARY_RECORD), 'error' => null];
         }
 
-        $template = $plan->templateFor($context->scope);
+        $template = $plan->templateFor($entry, $context);
         if ($template === null) {
             return ['name' => null, 'skip' => TaskSkip::of(self::NO_NAMING_FORMAT), 'error' => null];
         }

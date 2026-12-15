@@ -75,7 +75,7 @@ final class MediaManagerTitleEditServiceTest extends TestCase
             [],
             [],
             [],
-            new MediaManagerTitleState(false, 'Ultra-HD', 'French', 'dvd', 'DVD order', ['33']),
+            new MediaManagerTitleState(false, 'Ultra-HD', 'French', 'dvd', 'DVD order', 'daily', ['33']),
         ));
 
         $result = $this->save(self::SONARR, ['monitored' => false, 'qualityProfileId' => '7']);
@@ -104,7 +104,7 @@ final class MediaManagerTitleEditServiceTest extends TestCase
             self::NOW,
             self::NOW,
         ));
-        $this->editor->answer = $this->sonarrAccepted(new MediaManagerTitleState(false, 'HD', null, null, null, ['33']));
+        $this->editor->answer = $this->sonarrAccepted(new MediaManagerTitleState(false, 'HD', null, null, null, 'daily', ['33']));
 
         $this->save(self::SONARR, ['monitored' => false]);
 
@@ -119,7 +119,7 @@ final class MediaManagerTitleEditServiceTest extends TestCase
             [new MediaManagerTitleRefusal('qualityProfileId', 'Quality profile', '4', 'HD-1080p')],
             [],
             [],
-            new MediaManagerTitleState(true, 'HD-1080p', null, null, null, ['7']),
+            new MediaManagerTitleState(true, 'HD-1080p', null, null, null, 'daily', ['7']),
         ));
 
         $result = $this->save(self::RADARR, ['qualityProfileId' => '9']);
@@ -144,7 +144,7 @@ final class MediaManagerTitleEditServiceTest extends TestCase
             [],
             [new MediaManagerTitleFieldOption('44', 'anime')],
             [],
-            new MediaManagerTitleState(true, 'HD', null, null, null, ['33', '44']),
+            new MediaManagerTitleState(true, 'HD', null, null, null, 'daily', ['33', '44']),
         ));
 
         $result = $this->save(self::SONARR, ['seriesType' => 'anime']);
@@ -172,7 +172,7 @@ final class MediaManagerTitleEditServiceTest extends TestCase
             [],
             [],
             [new MediaManagerTitleFieldOption('33', 'dont-dl-x265')],
-            new MediaManagerTitleState(true, 'HD', null, null, null, []),
+            new MediaManagerTitleState(true, 'HD', null, null, null, 'daily', []),
         ));
 
         $result = $this->save(self::SONARR, ['qualityProfileId' => '2']);
@@ -187,7 +187,7 @@ final class MediaManagerTitleEditServiceTest extends TestCase
 
     public function testATagChangedInTheAppSinceTheLastSyncIsMirroredWithNoRuleLine(): void
     {
-        $this->editor->answer = $this->sonarrAccepted(new MediaManagerTitleState(true, 'HD', null, null, null, ['33', '50']));
+        $this->editor->answer = $this->sonarrAccepted(new MediaManagerTitleState(true, 'HD', null, null, null, 'daily', ['33', '50']));
 
         $result = $this->save(self::SONARR, ['monitored' => true]);
 

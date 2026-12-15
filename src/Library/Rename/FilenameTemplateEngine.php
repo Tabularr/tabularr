@@ -39,6 +39,9 @@ final class FilenameTemplateEngine
     /** The context key that holds how many parts an episode in parts has, set only above one. */
     public const string EPISODE_PARTS_KEY = 'file.episode_parts';
 
+    /** Set when Sonarr gives every episode of the file an absolute number, which the anime format needs. */
+    public const string ABSOLUTE_NUMBERS_KEY = 'file.absolute_numbers';
+
     /**
      * Sonarr wrapping, the tags `{edition-{…}}`, `{imdb-{…}}`, `{tmdb-{…}}` and `{tvdb-{…}}`,
      * then `{group.field}`. A tag with no value prints nothing, its braces included.

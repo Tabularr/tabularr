@@ -1560,6 +1560,8 @@ final class CurrentSchema
             /* sql-identifier: titleHistoryStatements() returns only literal DDL */
             $this->db->exec($sql);
         }
+        // The type Sonarr gives each series. See V335SeriesTypes.
+        $this->ddl->addColumnIfMissing('mediamanager_titles', 'series_type', 'TEXT');
     }
 
     /**

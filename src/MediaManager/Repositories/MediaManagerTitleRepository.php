@@ -42,7 +42,7 @@ use App\MediaManager\Models\MediaManagerTitleState;
  *     remote_id?: int|null, title?: string|null, slug?: string|null,
  *     title_sort?: string|null, original_title?: string|null, collection?: string|null,
  *     names?: list<TitleName>,
- *     episode_order?: string|null, episode_order_name?: string|null, metadata_language?: string|null,
+ *     series_type?: string|null, episode_order?: string|null, episode_order_name?: string|null, metadata_language?: string|null,
  *     status?: string|null, year?: int|null, release_date?: string|null, home_release_date?: string|null,
  *     duration?: float|null, tvdb_id?: int|null, tmdb_id?: int|null, imdb_id?: string|null,
  *     tvmaze_id?: int|null,
@@ -119,6 +119,7 @@ class MediaManagerTitleRepository
         'musicbrainz_release_group_id' => ':musicbrainz_release_group_id',
         'musicbrainz_artist_id'        => ':musicbrainz_artist_id',
         'artwork_flags'                => ':artwork_flags',
+        'series_type'                  => ':series_type',
         'episode_order'                => ':episode_order',
         'episode_order_name'           => ':episode_order_name',
         'metadata_language'            => ':metadata_language',
@@ -165,7 +166,7 @@ class MediaManagerTitleRepository
                  monitored, quality_profile, rating_imdb, rating_tmdb, rating_metacritic, rating_rt_critic,
                  rating_community, remote_added_at,
                  album_type, artist_title, artist_remote_id, musicbrainz_release_group_id, musicbrainz_artist_id, artwork_flags,
-                 episode_order, episode_order_name, metadata_language,
+                 series_type, episode_order, episode_order_name, metadata_language,
                  remote_updated_at, created_at, updated_at)
              VALUES
                 (:media_title_id, :connection_id, (SELECT type FROM connections WHERE id = :connection_id AND type IN (' . ConnectionRole::MediaManager->sqlLiteral() . ')), :remote_id, :title, :slug,
@@ -174,7 +175,7 @@ class MediaManagerTitleRepository
                  :monitored, :quality_profile, :rating_imdb, :rating_tmdb, :rating_metacritic, :rating_rt_critic,
                  :rating_community, :remote_added_at,
                  :sub_type, :artist_title, :artist_remote_id, :musicbrainz_release_group_id, :musicbrainz_artist_id, :artwork_flags,
-                 :episode_order, :episode_order_name, :metadata_language,
+                 :series_type, :episode_order, :episode_order_name, :metadata_language,
                  :remote_updated_at, :created_at, :updated_at)
              ON CONFLICT(media_title_id, connection_id) DO UPDATE SET
                 remote_id = excluded.remote_id,
@@ -212,6 +213,7 @@ class MediaManagerTitleRepository
                 musicbrainz_release_group_id = excluded.musicbrainz_release_group_id,
                 musicbrainz_artist_id = excluded.musicbrainz_artist_id,
                 artwork_flags = excluded.artwork_flags,
+                series_type = excluded.series_type,
                 episode_order = excluded.episode_order,
                 episode_order_name = excluded.episode_order_name,
                 metadata_language = excluded.metadata_language,
@@ -537,7 +539,7 @@ class MediaManagerTitleRepository
             'UPDATE mediamanager_titles
                 SET monitored = :monitored, quality_profile = :quality_profile,
                     metadata_language = :metadata_language, episode_order = :episode_order,
-                    episode_order_name = :episode_order_name, updated_at = :now
+                    episode_order_name = :episode_order_name, series_type = :series_type, updated_at = :now
               WHERE connection_id = :connection_id AND remote_id = :remote_id',
             [
                 ':monitored'          => self::intOrNull($state->monitored === null ? null : (int) $state->monitored),
@@ -545,6 +547,7 @@ class MediaManagerTitleRepository
                 ':metadata_language'  => self::textOrNull($state->metadataLanguage),
                 ':episode_order'      => self::textOrNull($state->episodeOrder),
                 ':episode_order_name' => self::textOrNull($state->episodeOrderName),
+                ':series_type'        => self::textOrNull($state->seriesType),
                 ':now'                => [$now, SQLITE3_TEXT],
                 ':connection_id'      => [$connectionId, SQLITE3_INTEGER],
                 ':remote_id'          => [$remoteId, SQLITE3_TEXT],
@@ -598,6 +601,7 @@ class MediaManagerTitleRepository
             ':musicbrainz_release_group_id' => self::textOrNull($data['musicbrainz_release_group_id'] ?? null),
             ':musicbrainz_artist_id'        => self::textOrNull($data['musicbrainz_artist_id'] ?? null),
             ':artwork_flags'     => self::intOrNull($data['artwork_flags'] ?? null),
+            ':series_type'        => self::textOrNull($data['series_type'] ?? null),
             ':episode_order'      => self::textOrNull($data['episode_order'] ?? null),
             ':episode_order_name' => self::textOrNull($data['episode_order_name'] ?? null),
             ':metadata_language'  => self::textOrNull($data['metadata_language'] ?? null),
