@@ -15,6 +15,8 @@ use App\Core\Process\ProcessLeaseRepository;
 use App\Core\Process\ProcessLeaseStatus;
 use App\Core\Process\ProcessSwitch;
 use App\Core\Process\ServerProcess;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ProcessUtils;
@@ -22,8 +24,9 @@ use App\Core\Utils\ResultHandler;
 
 /**
  * Starts a background runner when the lease heartbeat is stale, when its holder has died on
- * this host, or when the server its holder belongs to has ended, and does nothing while a
- * live holder of a live server keeps it fresh.
+ * this host, when the server its holder belongs to has ended, or when the runner it launched
+ * last ended while it started, and does nothing while a live holder of a live server keeps the
+ * lease fresh or a launched runner is still starting.
  *
  * The web worker boot and a throttled per-request backstop both call it. It reads one
  * indexed lease row, so the runner comes back after a crash with no deployment
@@ -88,6 +91,9 @@ class BackgroundSupervisor
      */
     public const string DISABLED_SUMMARY = 'Background runner disabled by ' . self::DISABLED_ENV . '.';
 
+    /** How many runners in a row end while they start before the Events page says so. */
+    private const int FAILED_STARTS_UNTIL_WARNING = 2;
+
     private ?float $lastCheckAt = null;
 
     /** The holder whose late heartbeat this process has already logged, so the wait is said once. */
@@ -102,6 +108,9 @@ class BackgroundSupervisor
      *        {@see ProcessUtils::startMarkBySpawning()}, which starts `ps` on macOS only.
      * @param ?\Closure(): ?ServerProcess $currentServer Names the server this process is, and
      *        defaults to {@see ServerProcess::current()}.
+     * @param RunnerLaunchRecord $launchRecord Names the runner process a claim of this class launched.
+     * @param ?\Closure(int): bool $processIsAliveBySpawning Answers for a launched runner where
+     *        $processIsAlive cannot, {@see ProcessUtils::isAlive()} by default.
      */
     public function __construct(
         private readonly MonotonicClock $monotonicClock,
@@ -112,6 +121,8 @@ class BackgroundSupervisor
         private readonly ?\Closure              $processIsAlive = null,
         private readonly ?\Closure              $startMarkOf = null,
         private readonly ?\Closure              $currentServer = null,
+        private readonly RunnerLaunchRecord     $launchRecord = new RunnerLaunchRecord(),
+        private readonly ?\Closure              $processIsAliveBySpawning = null,
     ) {}
 
     /**
@@ -178,6 +189,13 @@ class BackgroundSupervisor
         }
 
         $lease = $leaseResult->getValue();
+        $launch = $this->launchOf($lease);
+        if ($launch !== null) {
+            $answer = $this->answerForAStart($lease, $launch);
+            if ($answer !== null) {
+                return $answer;
+            }
+        }
         if ($lease->isStale(SettingsRegistry::BACKGROUND_STALE_SECONDS)) {
             $late = $this->lateButRunning($lease);
             if ($late === null) {
@@ -215,6 +233,137 @@ class BackgroundSupervisor
     }
 
     /**
+     * The recorded launch this lease was claimed for, or null when the lease stands for another,
+     * as after a recycle, when its holder is on another host, or when nothing was recorded.
+     *
+     * A recorded clock ahead of this machine's was read before the machine last started.
+     */
+    private function launchOf(ProcessLeaseStatus $lease): ?RunnerLaunch
+    {
+        if ($lease->instanceToken === '' || !self::isOnThisHost($lease)) {
+            return null;
+        }
+        $launch = $this->launchRecord->read();
+
+        return $launch !== null && $launch->leaseToken === $lease->instanceToken && $launch->startedClock <= $this->monotonicClock->now() ? $launch : null;
+    }
+
+    /**
+     * What to do about a runner that is still starting or that ended while it started, or null
+     * when the launch is neither and the lease is judged as any other is.
+     *
+     * Until a launched runner takes the lease over, the lease names the process that launched it,
+     * which says nothing about the runner. The launch record names the runner's own process:
+     *
+     *  - A runner that still runs is only slow to start, as with a large database on a slow disk or
+     *    while Optimize Databases holds the database. No second runner starts beside it until
+     *    {@see SettingsRegistry::BACKGROUND_UNRESPONSIVE_SECONDS} have passed.
+     *  - A runner that ended while it started is replaced
+     *    {@see SettingsRegistry::BACKGROUND_START_SECONDS} after its launch, and each such start in
+     *    a row doubles the wait, so a runner that can never start is not launched again and again
+     *    without a pause. A runner that took the lease over and ended within that time counts too.
+     *
+     * A server that has ended leaves the lease to the rules for that, which start a runner at once.
+     *
+     * @return ?Result<null>
+     */
+    private function answerForAStart(ProcessLeaseStatus $lease, RunnerLaunch $launch): ?Result
+    {
+        $tookOver = $lease->holderPid !== $launch->launcherPid;
+        $ended = $tookOver ? $this->holderIsGone($lease) : $this->launchedRunnerHasEnded($launch);
+        if ($ended === null || $tookOver && !$ended) {
+            return null;
+        }
+        $gaveWay = $this->whyALiveHolderGivesWay($lease);
+        if ($gaveWay !== null && (!$ended || $lease->server !== null)) {
+            return null;
+        }
+        $age = (int) ($this->monotonicClock->now() - $launch->startedClock);
+        $wait = Result::success('', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+
+        if (!$ended) {
+            if ($age < SettingsRegistry::BACKGROUND_UNRESPONSIVE_SECONDS) {
+                $this->noteSlowStart($launch, $age);
+
+                return $wait;
+            }
+
+            return $this->launchUnderClaim($lease, sprintf(
+                'The background runner, pid %d, has been starting for %s and has not finished, so a new runner starts.',
+                $launch->pid,
+                DurationFormatter::words(self::wholeMinutes($age)),
+            ));
+        }
+
+        if (!self::endedWhileStarting($lease, $launch)) {
+            return null;
+        }
+        if ($age < self::waitAfterFailedStart($launch->failedStarts)) {
+            return $wait;
+        }
+
+        return $this->launchUnderClaim($lease, failedStarts: $launch->failedStarts + 1, failedLaunch: $launch);
+    }
+
+    /**
+     * Whether the process a launch started has ended, or null when nothing can tell, as for a
+     * launch whose pid was never learned.
+     */
+    private function launchedRunnerHasEnded(RunnerLaunch $launch): ?bool
+    {
+        if ($launch->spawnError !== '') {
+            return true;
+        }
+        if ($launch->pid < 1) {
+            return null;
+        }
+
+        $runner = new ServerProcess($launch->pid, $launch->startMark);
+        $startMarkOf = $this->startMarkOf ?? ProcessUtils::startMarkBySpawning(...);
+        $ended = $runner->hasEnded($this->isAlive(), $startMarkOf);
+        // The probe that starts a program is asked only about a launch old enough to act on.
+        if ($ended === null && $this->monotonicClock->now() - $launch->startedClock >= SettingsRegistry::BACKGROUND_START_SECONDS) {
+            return $runner->hasEnded($this->processIsAliveBySpawning ?? ProcessUtils::isAlive(...), $startMarkOf);
+        }
+
+        return $ended;
+    }
+
+    /** Whether a runner that has ended never took the lease over, or ended soon after it did. */
+    private static function endedWhileStarting(ProcessLeaseStatus $lease, RunnerLaunch $launch): bool
+    {
+        $lastHeartbeat = $lease->heartbeatAt === null ? null : DbClock::parse($lease->heartbeatAt);
+
+        return $lastHeartbeat === null || $lastHeartbeat - $launch->startedAt < SettingsRegistry::BACKGROUND_START_SECONDS;
+    }
+
+    /** The seconds between a launch that ended while it started and the next one, after `$failedStarts` such launches before it. */
+    private static function waitAfterFailedStart(int $failedStarts): int
+    {
+        return min(SettingsRegistry::BACKGROUND_UNRESPONSIVE_SECONDS, SettingsRegistry::BACKGROUND_START_SECONDS << min(10, max(0, $failedStarts)));
+    }
+
+    /** Says once per runner that it is slow to start, which is why no schedule runs meanwhile. */
+    private function noteSlowStart(RunnerLaunch $launch, int $age): void
+    {
+        if ($age < SettingsRegistry::BACKGROUND_STALE_SECONDS || $this->lateHolderNoted === $launch->pid) {
+            return;
+        }
+        $this->lateHolderNoted = $launch->pid;
+        $this->logger->info(sprintf(
+            'The background runner, pid %d, has been starting for %s and still runs, so no second runner starts. A start waits while Optimize Databases holds the database.',
+            $launch->pid,
+            DurationFormatter::words(self::wholeMinutes($age)),
+        ), LogCategory::forClass(self::class));
+    }
+
+    /** Whole minutes from one minute on, because a line says about how long something took. */
+    private static function wholeMinutes(int $seconds): int
+    {
+        return $seconds >= 60 ? intdiv($seconds, 60) * 60 : $seconds;
+    }
+
+    /**
      * The seconds since the heartbeat of a stale lease whose holder still runs on this host, for
      * a server that has not ended, or null when the holder is gone, cannot be asked about, or
      * runs elsewhere.
@@ -236,8 +385,7 @@ class BackgroundSupervisor
         if ($late === null) {
             return null;
         }
-        // Whole minutes, because the line says how long the runner has been silent, not when.
-        $late = $late >= 60 ? intdiv($late, 60) * 60 : $late;
+        $late = self::wholeMinutes($late);
         if ($this->lateHolderNoted !== $lease->holderPid) {
             $this->lateHolderNoted = $lease->holderPid;
             $this->logger->info(sprintf(
@@ -343,17 +491,19 @@ class BackgroundSupervisor
      * starts.
      *
      * The lease is never released here, and the child owns it from the moment it starts
-     * renewing. Holding it costs a bounded delay: a spawn that dies before adopting leaves
-     * the lease held until the heartbeat goes stale, after
-     * {@see SettingsRegistry::BACKGROUND_STALE_SECONDS}, and the next check launches again.
+     * renewing. {@see RunnerLaunchRecord} keeps which process the claim launched, so a later
+     * check replaces a child that ended before it took the lease over, as
+     * {@see answerForAStart()} says.
      *
      * A takeover from a live runner leaves that runner running. One whose server has ended
      * finds it gone before its next duty and exits, and one that names no server finds the
      * lease lost at its next renewal. Such a takeover logs its reason at info.
      *
+     * @param int $failedStarts How many launches in a row before this one ended while they started.
+     * @param ?RunnerLaunch $failedLaunch The last of them, whose reason the log names.
      * @return Result<null>
      */
-    private function launchUnderClaim(?ProcessLeaseStatus $takenLease, ?string $liveHolderReason = null): Result
+    private function launchUnderClaim(?ProcessLeaseStatus $takenLease, ?string $liveHolderReason = null, int $failedStarts = 0, ?RunnerLaunch $failedLaunch = null): Result
     {
         $token = 'supervisor-' . bin2hex(random_bytes(8));
         $pid = getmypid() !== false ? getmypid() : 0;
@@ -376,6 +526,8 @@ class BackgroundSupervisor
             // Info, because it names a runner that keeps running after its lease is taken,
             // which nothing but its own next pass ends.
             $this->logger->info($liveHolderReason, LogCategory::forClass(self::class));
+        } elseif ($failedLaunch !== null) {
+            $this->reportFailedStart($failedLaunch, $failedStarts);
         } else {
             $this->logger->debug(
                 $takenLease === null
@@ -385,6 +537,61 @@ class BackgroundSupervisor
             );
         }
 
-        return $this->launcher->launch($token, $server, $liveHolderReason !== null)->log($this->resultHandler, __METHOD__);
+        $launch = new RunnerLaunch(
+            leaseToken  : $token,
+            launcherPid : $pid,
+            pid         : 0,
+            startMark   : '',
+            startedClock: $this->monotonicClock->now(),
+            startedAt   : time(),
+            failedStarts: $failedStarts,
+            logOffset   : $this->launchRecord->logSize(),
+        );
+        // Written before the spawn too, so no check reads the launch before this one meanwhile.
+        $this->launchRecord->write($launch);
+        $spawned = $this->launcher->launch($token, $server, $liveHolderReason !== null);
+        if ($spawned->isFailure()) {
+            $this->launchRecord->write($launch->withOutcome(0, '', $spawned->getMessage()));
+
+            // The first failure of a row of them is the one Events row, and the next ones go to the log.
+            return Result::commandFailure($spawned->getMessage(), $failedStarts === 0 ? $spawned->getLogLevel() : LogLevel::Verbose)
+                ->withCategory(LogCategory::forClass(self::class))
+                ->log($this->resultHandler, __METHOD__);
+        }
+        $runnerPid = $spawned->getValue();
+        $startMark = $runnerPid > 0 ? ($this->startMarkOf ?? ProcessUtils::startMarkBySpawning(...))($runnerPid) : null;
+        $this->launchRecord->write($launch->withOutcome($runnerPid, $startMark ?? '', ''));
+
+        return Result::success($spawned->getMessage(), $spawned->getLogLevel())
+            ->withCategory(LogCategory::forClass(self::class))
+            ->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
+     * Says that a runner ended while it started. The second time in a row is a warning, which is
+     * the one Events row about it. A single time may be a machine that was short of memory for a
+     * moment, and every later time says the same thing again, so those go to the log alone.
+     */
+    private function reportFailedStart(RunnerLaunch $failed, int $failedStarts): void
+    {
+        $reason = $this->launchRecord->reasonFor($failed);
+        if ($failedStarts === self::FAILED_STARTS_UNTIL_WARNING && $failed->spawnError === '') {
+            $this->logger->warning(
+                'The background runner stops each time it starts, so no schedule runs, no connection is checked, and no folder is watched. Tabularr starts it again after a longer wait each time, up to '
+                . DurationFormatter::words(SettingsRegistry::BACKGROUND_UNRESPONSIVE_SECONDS) . '. '
+                . ($reason === ''
+                    ? 'The runner wrote no reason to its log.'
+                    : 'The runner wrote: ' . $reason),
+                LogCategory::forClass(self::class),
+            );
+
+            return;
+        }
+        $this->logger->verbose(sprintf(
+            'The background runner%s ended while it started, %s in a row, so a new one starts now.%s',
+            $failed->pid > 0 ? ', pid ' . $failed->pid . ',' : '',
+            CountFormatter::withNoun($failedStarts, 'time', 'times'),
+            $reason === '' ? '' : ' The runner wrote: ' . $reason,
+        ), LogCategory::forClass(self::class));
     }
 }

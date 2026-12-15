@@ -604,11 +604,12 @@ class TaskHandler
             }
         }
 
-        // Per-file exclusivity applies only to a task that mutates the file in place, by
+        // Path exclusivity applies only to a task that mutates a file in place, by
         // editing or renaming it. A file-safe task, whether read-only or produce-new, such
         // as a library scan, mediainfo or an analyzer, skips the check and pays no database
-        // cost on the hot path. The match is on the exact file against other mutating jobs,
-        // so a directory-scoped batch never blocks other tasks on files under it.
+        // cost on the hot path. The match here is on the exact path, which is what a repeat of
+        // the same launch folds into. A job on a folder also holds what is under it, and
+        // QueuedJobGate, which starts every job, makes this one wait for that.
         //
         // A read-only task running alongside a mutating task on the same file is intended:
         // Add Release Group Tags, which is read-only, and convert-vtt, which mutates, both fire
@@ -980,7 +981,7 @@ class TaskHandler
                 'Queued job #%d for %s. It is waiting because %s.',
                 $jobId,
                 LogText::name($definition->getLabel()),
-                $queueReasons === [] ? 'worker capacity is full' : implode('; ', array_map(
+                $queueReasons === [] ? 'worker capacity is full, or another job holds its files or a folder around them' : implode('; ', array_map(
                     static fn(string $reason): string => match ($reason) {
                         'active_path_conflict' => 'another job is using the same path',
                         'task_conflict' => 'a conflicting task is running',

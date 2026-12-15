@@ -129,6 +129,70 @@ final class TitleMergeTest extends TestCase
         self::assertNull($this->scalar("SELECT merged_into_id FROM media_titles WHERE id = $old"));
     }
 
+    /**
+     * An episode that was gone before the copy was made is in no copy, so it says nothing about the
+     * move, whatever took it. Split Apart gives its row back with the others.
+     *
+     * @param string $goneAt When the episode's file left, beside the others that left at the move.
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith(['trashed', self::MONTH_AGO])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['missing', self::MONTH_AGO])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['trashed', '2026-12-07 09:59:59'])]
+    public function testAnEpisodeGoneLongBeforeTheMoveDoesNotKeepTheTitlesApart(string $reason, string $goneAt): void
+    {
+        [$old, $oldFiles] = $this->series($this->old, [1, 2, 3], live: false);
+        $this->leftEarlier($oldFiles[1], $reason, $goneAt);
+        [$new] = $this->series($this->new, [1, 3], live: true, foundAt: self::HOUR_AGO);
+
+        self::assertSame([$this->new], self::assertSucceeded($this->merges()->settle([$oldFiles[0], $oldFiles[2]], [], self::NOW)));
+        self::assertSame($new, $this->scalar("SELECT merged_into_id FROM media_titles WHERE id = $old"));
+        self::assertSame($reason, $this->scalar("SELECT deleted_reason FROM media_files WHERE id = {$oldFiles[1]}"), 'The episode did not move, and File History still says how it left.');
+
+        self::assertSucceeded($this->merge()->split($old, TitleChangeCause::person(), true, self::NOW));
+        self::assertNull($this->scalar("SELECT merged_into_id FROM media_titles WHERE id = $old"));
+        self::assertSame(3, $this->scalar("SELECT COUNT(*) FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id WHERE mi.media_title_id = $old"));
+        self::assertSame(2, $this->scalar("SELECT COUNT(*) FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id WHERE mi.media_title_id = $new"));
+    }
+
+    /**
+     * An episode that left within 7 days of the title's last file may have left with the move, so it
+     * counts, and one with no copy keeps the two apart.
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith(['trashed', '2026-12-12 10:00:00'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['missing', '2026-12-12 10:00:00'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['missing', '2026-12-07 10:00:00'])]
+    public function testAnEpisodeThatLeftAroundTheMoveWithNoCopyKeepsTheTitlesApart(string $reason, string $goneAt): void
+    {
+        [$old, $oldFiles] = $this->series($this->old, [1, 2, 3], live: false);
+        $this->leftEarlier($oldFiles[1], $reason, $goneAt);
+        $this->series($this->new, [1, 3], live: true, foundAt: self::HOUR_AGO);
+
+        self::assertSame([], self::assertSucceeded($this->merges()->settle([$oldFiles[0], $oldFiles[2]], [], self::NOW)));
+        self::assertNull($this->scalar("SELECT merged_into_id FROM media_titles WHERE id = $old"));
+    }
+
+    /** A series of which half the files reached the new folder did not all move there. */
+    public function testASeriesThatLostHalfItsFilesAtTheMoveMergesNothing(): void
+    {
+        [$old, $oldFiles] = $this->series($this->old, [1, 2, 3, 4], live: false);
+        $this->series($this->new, [1, 2], live: true, foundAt: self::HOUR_AGO);
+
+        self::assertSame([], self::assertSucceeded($this->merges()->settle($oldFiles, [], self::NOW)));
+        self::assertNull($this->scalar("SELECT merged_into_id FROM media_titles WHERE id = $old"));
+    }
+
+    /** Two copies of one series that both stay are two titles, whatever episode one of them lost. */
+    public function testTwoCopiesThatBothStayMergeNothing(): void
+    {
+        [$old, $oldFiles] = $this->series($this->old, [1, 2], live: true);
+        $this->leftEarlier($oldFiles[1], 'trashed', self::MONTH_AGO);
+        [$new] = $this->series($this->new, [1, 2], live: true, foundAt: self::HOUR_AGO);
+
+        self::assertSame([], self::assertSucceeded($this->merges()->settle([$oldFiles[1]], [], self::NOW)));
+        self::assertNull($this->scalar("SELECT merged_into_id FROM media_titles WHERE id = $old"));
+        self::assertNull($this->scalar("SELECT merged_into_id FROM media_titles WHERE id = $new"));
+    }
+
     /** A title a person trashed in Tabularr was deleted, even when a copy is elsewhere. */
     public function testATrashedTitleMergesNothing(): void
     {
@@ -501,6 +565,12 @@ final class TitleMergeTest extends TestCase
         }
 
         return [$titleId, $files];
+    }
+
+    /** Makes the file leave at `$goneAt` for `$reason`, instead of at the move. */
+    private function leftEarlier(int $fileId, string $reason, string $goneAt): void
+    {
+        $this->db()->exec("UPDATE media_files SET deleted_at = '$goneAt', deleted_reason = '$reason' WHERE id = $fileId");
     }
 
     private function titleItem(int $titleId): int

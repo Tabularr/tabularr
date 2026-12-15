@@ -22,9 +22,11 @@ use App\MediaManager\MediaManagerTitleListings;
  * that holds its files now, once a scan has marked its files gone. See docs/MEDIA_IDENTITY.md
  * "A title whose folder moved merges by itself".
  *
- * A title merges into another when it holds no live file, its last video or audio files left as
- * missing, moved, or with their library or library path, and each of them has a successor in that
- * one other title: a live file of the same edge hash and size first found at most
+ * A title merges into another when it holds no live file, the video or audio files that left at
+ * most {@see TitleMergeRepository::SUCCESSOR_DAYS} days before the last of them left as missing,
+ * moved, or with their library or library path, and each of them has a successor in that one other
+ * title. An episode whose file was gone before that says nothing, because no copy could hold it,
+ * and the copy is made in that window. A successor is a live file of the same edge hash and size first found at most
  * {@see TitleMergeRepository::SUCCESSOR_DAYS} days before it left, or the file a scan matched to
  * it while its storage listed nothing. When the files do not show it, because they changed on the
  * way, Sonarr, Radarr, or Lidarr listing the title's item at a title first found in that window
@@ -73,7 +75,7 @@ class TitleMerges
                 return $relabeled;
             }
         }
-        $since = DbClock::fromTimestamp((DbClock::parse($now) ?? time()) - TitleMergeRepository::SUCCESSOR_DAYS * 86400);
+        $since = self::windowBefore($now);
         $emptied = $this->merges->findEmptiedSince($since);
         if ($emptied->isFailure()) {
             return $emptied;
@@ -169,15 +171,18 @@ class TitleMerges
         if ($media === []) {
             return null;
         }
+        $emptiedAt = max(array_column($media, 'deleted_at'));
+        $leftWithTheMove = self::windowBefore($emptiedAt);
         $targets = [];
         $unsettled = false;
         $evidence = 'files';
-        $emptiedAt = '';
         foreach ($media as $file) {
+            if ($file['deleted_at'] < $leftWithTheMove) {
+                continue;
+            }
             if (!in_array($file['reason'], TitleMergeRepository::GONE_REASONS, true)) {
                 return null;
             }
-            $emptiedAt = max($emptiedAt, $file['deleted_at']);
             $successors = $file['successors'];
             if (isset($awayTitles[$file['id']]) && $awayTitles[$file['id']] !== $titleId) {
                 $successors[] = $awayTitles[$file['id']];
@@ -200,6 +205,12 @@ class TitleMerges
         return $targetId === null ? null : $this->guarded($titleId, $targetId, $evidence);
     }
 
+    /** The time {@see TitleMergeRepository::SUCCESSOR_DAYS} days before `$time`. */
+    private static function windowBefore(string $time): string
+    {
+        return DbClock::fromTimestamp((DbClock::parse($time) ?? time()) - TitleMergeRepository::SUCCESSOR_DAYS * 86400);
+    }
+
     /**
      * The one title first found in the window before `$emptiedAt` at whose folder the media
      * manager lists the item of `$titleId`, asked about the title some files went to, else about
@@ -208,7 +219,7 @@ class TitleMerges
      */
     private function listedTarget(int $titleId, ?int $fileTarget, string $emptiedAt): ?int
     {
-        $since = DbClock::fromTimestamp((DbClock::parse($emptiedAt) ?? time()) - TitleMergeRepository::SUCCESSOR_DAYS * 86400);
+        $since = self::windowBefore($emptiedAt);
         $candidates = $this->merges->findYoungTitlesSharingAnId($titleId, $since)->log($this->resultHandler, __METHOD__);
         $ids = $fileTarget !== null ? [$fileTarget] : ($candidates->isSuccess() ? $candidates->getValue() : []);
         $facts = $this->merges->findFacts([$titleId, ...$ids])->log($this->resultHandler, __METHOD__);

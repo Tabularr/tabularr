@@ -1015,6 +1015,7 @@ services:
                 - App\Config\Loading\DirectoryValidator
                 - App\Config\Writing\ConfigJsonStore
                 - App\Core\Background\BackgroundLauncher
+                - App\Core\Background\RunnerLaunchRecord
                 - App\Core\Background\RunnerStartupWait
                 - App\Core\Database\Migration\MigrationLock
                 - App\Core\Database\Migration\MigrationRunnerLauncher

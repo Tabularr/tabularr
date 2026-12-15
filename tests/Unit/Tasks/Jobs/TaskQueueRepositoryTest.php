@@ -2279,7 +2279,7 @@ final class TaskQueueRepositoryTest extends TestCase
         }
         $sameFile = new SameFileOnDisk(null, $platform);
         $repo = ($this->onHost)($platform);
-        $waitKey = new \ReflectionMethod(TaskQueueRepository::class, 'waitKey');
+        $waitKey = new \ReflectionMethod(\App\Tasks\Jobs\PathHolds::class, 'waitKey');
 
         foreach ($bases as $wanted) {
             $plainForPath = 0;

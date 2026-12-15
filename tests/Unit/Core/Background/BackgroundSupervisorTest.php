@@ -7,6 +7,7 @@ namespace Tests\Unit\Core\Background;
 use App\Config\SettingsRegistry;
 use App\Core\Background\BackgroundLauncher;
 use App\Core\Background\BackgroundSupervisor;
+use App\Core\Background\RunnerLaunchRecord;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -47,7 +48,7 @@ final class BackgroundSupervisorTest extends TestCase
     public function testAStaleLeaseLaunchesTheRunnerRegardlessOfAnyWatchCapability(): void
     {
         $launcher = $this->createMock(BackgroundLauncher::class);
-        $launcher->expects(self::once())->method('launch')->willReturn(Result::success('launched'));
+        $launcher->expects(self::once())->method('launch')->willReturn(Result::successWithInt(7001, 'launched'));
 
         self::assertTrue($this->supervisorWithLease($this->staleLease(), $launcher)->ensureRunning()->isSuccess());
     }
@@ -146,7 +147,7 @@ final class BackgroundSupervisorTest extends TestCase
         $launcher->expects(self::once())->method('launch')
             ->willReturnCallback(function (?string $token) use (&$launchedWith): Result {
                 $launchedWith = $token;
-                return Result::success('launched');
+                return Result::successWithInt(7001, 'launched');
             });
 
         self::assertTrue($this->supervisorWith($lease, $launcher)->ensureRunning()->isSuccess());
@@ -255,7 +256,7 @@ final class BackgroundSupervisorTest extends TestCase
         putenv(BackgroundSupervisor::DISABLED_ENV . '=' . $value);
 
         $launcher = $this->createMock(BackgroundLauncher::class);
-        $launcher->expects(self::once())->method('launch')->willReturn(Result::success('launched'));
+        $launcher->expects(self::once())->method('launch')->willReturn(Result::successWithInt(7001, 'launched'));
 
         self::assertTrue($this->supervisorWithLease($this->staleLease(), $launcher)->ensureRunning()->isSuccess());
     }
@@ -293,8 +294,19 @@ final class BackgroundSupervisorTest extends TestCase
         self::assertNotSame(BackgroundSupervisor::ALREADY_CHECKED_SUMMARY, $summary);
     }
 
+    private string $runtimeDir = '';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->runtimeDir = sys_get_temp_dir() . '/supervisor_test_' . bin2hex(random_bytes(6));
+        mkdir($this->runtimeDir, 0777, true);
+    }
+
     protected function tearDown(): void
     {
+        array_map(unlink(...), glob($this->runtimeDir . '/*') ?: []);
+        rmdir($this->runtimeDir);
         // putenv() with no '=' removes the variable from this process for good; leaving it
         // set would switch the gate on for every test that runs after this class in the
         // same process, and those all assert that a launch DID happen.
@@ -381,7 +393,7 @@ final class BackgroundSupervisorTest extends TestCase
         $launcher->expects(self::once())->method('launch')
             ->willReturnCallback(function (?string $token) use (&$launchedWith): Result {
                 $launchedWith = $token;
-                return Result::success('launched');
+                return Result::successWithInt(7001, 'launched');
             });
 
         $probed = [];
@@ -493,7 +505,7 @@ final class BackgroundSupervisorTest extends TestCase
             ->willReturnCallback(function (?string $token, ?ServerProcess $server, bool $replacesALiveRunner) use (&$launched): Result {
                 $launched = [$token, $server, $replacesALiveRunner];
 
-                return Result::success('launched');
+                return Result::successWithInt(7001, 'launched');
             });
 
         $logger = new SpyLogger();
@@ -584,7 +596,7 @@ final class BackgroundSupervisorTest extends TestCase
                 return Result::successWithBool(true);
             });
         $launcher = $this->createMock(BackgroundLauncher::class);
-        $launcher->expects(self::once())->method('launch')->with(self::isString(), $thisServer, true)->willReturn(Result::success('launched'));
+        $launcher->expects(self::once())->method('launch')->with(self::isString(), $thisServer, true)->willReturn(Result::successWithInt(7001, 'launched'));
 
         $logger = new SpyLogger();
         $supervisor = $this->supervisorWith(
@@ -640,7 +652,7 @@ final class BackgroundSupervisorTest extends TestCase
         $lease->expects(self::never())->method('claim');
         $lease->expects(self::once())->method('takeOver')->with(LeaseRole::Background, $holder)->willReturn(Result::successWithBool(true));
         $launcher = $this->createMock(BackgroundLauncher::class);
-        $launcher->expects(self::once())->method('launch')->with(self::isString(), null, true)->willReturn(Result::success('launched'));
+        $launcher->expects(self::once())->method('launch')->with(self::isString(), null, true)->willReturn(Result::successWithInt(7001, 'launched'));
 
         self::assertTrue($this->supervisorWith($lease, $launcher, static fn(int $pid): bool => true)->ensureRunning()->isSuccess());
     }
@@ -650,7 +662,7 @@ final class BackgroundSupervisorTest extends TestCase
     {
         foreach ([false, null] as $answer) {
             $launcher = $this->createMock(BackgroundLauncher::class);
-            $launcher->expects(self::once())->method('launch')->willReturn(Result::success('launched'));
+            $launcher->expects(self::once())->method('launch')->willReturn(Result::successWithInt(7001, 'launched'));
             $lease = self::createStub(ProcessLeaseRepository::class);
             $lease->method('read')->willReturn(Result::successWithObject($this->leaseOnThisHost(4242, 600)));
             $lease->method('claim')->willReturn(Result::successWithBool(true));
@@ -673,7 +685,7 @@ final class BackgroundSupervisorTest extends TestCase
                 return Result::successWithBool(true);
             });
         $launcher = $this->createMock(BackgroundLauncher::class);
-        $launcher->expects(self::once())->method('launch')->with(self::isString(), $thisServer, false)->willReturn(Result::success('launched'));
+        $launcher->expects(self::once())->method('launch')->with(self::isString(), $thisServer, false)->willReturn(Result::successWithInt(7001, 'launched'));
 
         $supervisor = $this->supervisorWith($lease, $launcher, null, null, static fn(): ServerProcess => $thisServer);
 
@@ -705,6 +717,7 @@ final class BackgroundSupervisorTest extends TestCase
             $processIsAlive,
             $startMarkOf,
             $currentServer,
+            new RunnerLaunchRecord($this->runtimeDir . '/runner-launch.json', $this->runtimeDir . '/background-runner.log'),
         );
     }
 

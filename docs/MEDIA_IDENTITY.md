@@ -478,7 +478,7 @@ A title merges into another when every condition holds:
 
 | Condition | Why |
 |---|---|
-| It holds no live file, and its last video or audio files left as missing, moved, or with their library or library path | A title trashed in Tabularr was deleted by a person, and nothing merges it. Side files decide nothing, because Sonarr and Tabularr rewrite them |
+| It holds no live file, and the video or audio files that left with the move did so as missing, moved, or with their library or library path. These are the last file of each episode, track, or part that left at most 7 days before the last of them | A title trashed in Tabularr was deleted by a person, and nothing merges it. An episode trashed or lost more than 7 days before the last file left says nothing, because no copy could hold it, and one that left within the 7 days counts, because it may have left with the move. Side files decide nothing, because Sonarr and Tabularr rewrite them |
 | Each of those files has a successor, and every successor is in one other title | The files are the link. A title whose files went to two titles merges with neither |
 | Or Sonarr, Radarr, or Lidarr lists the title's item at the other title's folder, and that title was first found at most 7 days before the old one emptied | The second proof, for files changed on the way. The window holds here too, so a kept copy that Sonarr was pointed at later merges nothing |
 | Both titles are of one kind, and no TheTVDB, TMDB, IMDb, or MusicBrainz ID they both hold differs | A film and a series can carry one number, and a differing ID says it is another work |

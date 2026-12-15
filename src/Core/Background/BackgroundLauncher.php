@@ -64,6 +64,12 @@ class BackgroundLauncher
         private readonly LoggerInterface $logger,
     ) {}
 
+    /** The runner's own log, which holds what PHP wrote before Tabularr's log was open. */
+    public static function logFile(): string
+    {
+        return AppDataRoot::runtimeDir() . DIRECTORY_SEPARATOR . self::RUNTIME_DIR . DIRECTORY_SEPARATOR . 'background-runner.log';
+    }
+
     /**
      * The arguments after the runner script's path, none today. `cli_boot()` refuses an option
      * it does not know, so a test holds any option here to the registered ones.
@@ -82,7 +88,8 @@ class BackgroundLauncher
      *        child so it ends when that server has ended. Null starts a runner of no server.
      * @param bool $replacesALiveRunner Whether a runner that may still hold the log runs, as
      *        after a takeover. See {@see windowsLogFile()}.
-     * @return Result<null>
+     * @return Result<int> The runner's pid, or 0 when the host named none. Under `php -S` on
+     *         Windows it is the pid of the `cmd.exe` that runs it, which ends when the runner does.
      */
     public function launch(#[\SensitiveParameter] ?string $leaseToken = null, ?ServerProcess $server = null, bool $replacesALiveRunner = false): Result
     {
@@ -107,7 +114,7 @@ class BackgroundLauncher
 
     /**
      * @param array<string, string> $env
-     * @return Result<null>
+     * @return Result<int>
      */
     private function launchWindows(string $command, #[\SensitiveParameter] array $env, bool $replacesALiveRunner): Result
     {
@@ -117,7 +124,7 @@ class BackgroundLauncher
         }
 
         $logFile = self::windowsLogFile(
-            $runtimeDir . DIRECTORY_SEPARATOR . 'background-runner.log',
+            self::logFile(),
             $replacesALiveRunner,
             static function (string $path): bool {
                 $handle = @fopen($path, 'ab');
@@ -135,12 +142,12 @@ class BackgroundLauncher
         // DetachedProcess rather than exec() over 'cmd /C start "" /B ...', which does not
         // detach. That form returns only when the grandchild exits, and this process never
         // does, so the web server's first boot against a fresh database never completes.
-        $spawn = DetachedProcess::spawnWindows($command, $logFile, $env);
+        $spawn = DetachedProcess::spawnWindowsReturningPid($command, $logFile, $env);
         if ($spawn->isFailure()) {
             return $spawn;
         }
 
-        return Result::success('Background runner started.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt($spawn->getValue(), 'Background runner started.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -165,7 +172,7 @@ class BackgroundLauncher
 
     /**
      * @param array<string, string> $env
-     * @return Result<null>
+     * @return Result<int>
      */
     private function launchPosix(string $command, string $scriptPath, string $phpBinary, #[\SensitiveParameter] array $env): Result
     {
@@ -173,7 +180,7 @@ class BackgroundLauncher
         if (!is_dir($runtimeDir) && !@mkdir($runtimeDir, 0775, true) && !is_dir($runtimeDir)) {
             return Result::fileSystemFailure('Failed to create runtime folder: ' . LogText::path($runtimeDir))->withCategory(LogCategory::forClass(self::class));
         }
-        $logFile = $runtimeDir . '/background-runner.log';
+        $logFile = self::logFile();
 
         // Descriptor cleanup, `exec`, redirection, and pid capture live in
         // ProcessUtils::detachedShellCommand(). A copy of the cleanup loop run under /bin/sh,
@@ -187,7 +194,7 @@ class BackgroundLauncher
         }
         $this->logger->debug('Background runner spawned: pid=' . $spawn->getValue(), LogCategory::forClass(self::class));
 
-        return Result::success('Background runner started.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt($spawn->getValue(), 'Background runner started.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

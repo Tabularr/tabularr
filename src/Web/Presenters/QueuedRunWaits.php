@@ -8,6 +8,7 @@ use App\Core\Utils\DbClock;
 use App\Core\Utils\ListWords;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Jobs\PathHolds;
 use App\Tasks\Jobs\TaskJob;
 
 /**
@@ -19,8 +20,9 @@ use App\Tasks\Jobs\TaskJob;
  * is queued, and keeps that line until it starts, so the line named no run, and it stayed after the
  * conflicting run ended while the run still waited for an earlier run of its own task. The rules
  * here are the queue's own, as {@see \App\Tasks\Execution\QueuedJobGate} applies them: a run waits
- * while a run of a task it conflicts with is starting, running, or stopping, and while an earlier run
- * of its own task is active when the task runs one at a time. A run that waits for a later start, or for
+ * while a run of a task it conflicts with is starting, running, or stopping, while an earlier run
+ * of its own task is active when the task runs one at a time, and, when its task changes files, while
+ * a run at work or an earlier waiting run holds one of its paths, as {@see PathHolds} says. A run that waits for a later start, or for
  * nothing these rules name, keeps the line it stored.
  */
 final readonly class QueuedRunWaits
@@ -41,6 +43,16 @@ final readonly class QueuedRunWaits
         $byId = $activeJobs;
         usort($byId, static fn(TaskJob $a, TaskJob $b): int => $a->id <=> $b->id);
         $lines = [];
+        $held = new PathHolds();
+        $jobs = [];
+        foreach ($byId as $job) {
+            $jobs[$job->id] = $job;
+            $definition = $registry->get($job->taskKey);
+            if ($definition !== null && $definition->mutatesFiles() && self::hasStarted($job)) {
+                $held->hold($job->id, $job->targetPaths, !$definition->runsDry($job->options));
+            }
+        }
+        $waiting = new PathHolds();
         foreach ($byId as $queued) {
             if ($queued->status !== JobLifecycle::Queued->value || self::waitsForLaterStart($queued, $now)) {
                 continue;
@@ -55,8 +67,7 @@ final readonly class QueuedRunWaits
                 if ($other->id === $queued->id) {
                     continue;
                 }
-                $started = in_array($other->status, [JobLifecycle::Starting->value, JobLifecycle::Running->value, JobLifecycle::CancelRequested->value], true);
-                if ($started && in_array($other->taskKey, $conflicting, true)) {
+                if (self::hasStarted($other) && in_array($other->taskKey, $conflicting, true)) {
                     $holders[] = $other;
                 }
             }
@@ -66,6 +77,14 @@ final readonly class QueuedRunWaits
                         $holders = [$other];
                         break;
                     }
+                }
+            }
+            if ($holders === [] && $definition->mutatesFiles()) {
+                $changesFiles = !$definition->runsDry($queued->options);
+                $holderId = $held->holderOf($queued->targetPaths, $changesFiles) ?? $waiting->holderOf($queued->targetPaths, $changesFiles);
+                if ($holderId !== null) {
+                    $holders = [$jobs[$holderId]];
+                    $waiting->hold($queued->id, $queued->targetPaths, $changesFiles);
                 }
             }
             if ($holders === []) {
@@ -85,6 +104,11 @@ final readonly class QueuedRunWaits
     public function lineFor(TaskJob $job, string $stored): string
     {
         return $this->lines[$job->id] ?? $stored;
+    }
+
+    private static function hasStarted(TaskJob $job): bool
+    {
+        return in_array($job->status, [JobLifecycle::Starting->value, JobLifecycle::Running->value, JobLifecycle::CancelRequested->value], true);
     }
 
     private static function waitsForLaterStart(TaskJob $job, int $now): bool

@@ -11,6 +11,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Process\ProcessIdentity;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\Models\TaskDefinition;
+use App\Tasks\Jobs\PathHolds;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskQueueRepository;
 
@@ -31,10 +32,16 @@ use App\Tasks\Jobs\TaskQueueRepository;
  *   - the per-task parallelLimit;
  *   - the global tasks.max_parallel_workers cap, which a task that runs beside every other
  *     task neither counts toward nor waits for, see {@see TaskRegistry::keysBesideEveryTask()};
- *   - per-file exclusivity among mutating tasks only. Two tasks that edit or rename the same
- *     file may not run at once, because they would clobber each other's output. A file-safe
- *     task never contends. The match is on the exact file, so a directory-scoped job never
- *     blocks other tasks on files under it.
+ *   - path exclusivity among mutating tasks only. Two tasks that edit or rename the same file may
+ *     not run at once, because they would clobber each other's output, and a task on a folder
+ *     takes turns with every task on what is under it, because it may move the file the other
+ *     was given. A file-safe task never contends, and neither does a dry run, except with another
+ *     run on its own path. {@see \App\Tasks\Jobs\PathHolds} holds the rule.
+ *
+ * A run that waits for a path alone keeps its turn: no later run starts on a path that overlaps
+ * its own. A run on a whole library would otherwise wait for as long as small runs keep arriving
+ * on its files. Each run waits only for runs at work and for runs queued before it, so no two
+ * runs ever wait for each other.
  *
  * The claim is an atomic `UPDATE ... WHERE status = 'queued'`, so two workers cannot claim
  * the same job, and it checks the task itself among its conflicts when the task allows one run
@@ -93,6 +100,10 @@ class QueuedJobGate
         $capHasRoom = null;
         $besideKeys = $this->taskRegistry->keysBesideEveryTask();
         $launcher = null;
+        // The paths of the runs at work, read once for the sweep, and those of the earlier runs
+        // that wait for a path and keep their turn.
+        $held = null;
+        $waiting = new PathHolds();
         $remainingTaskKeys = array_values($taskKeys);
         $afterId = 0;
 
@@ -132,12 +143,20 @@ class QueuedJobGate
                     continue;
                 }
 
-                if (!$this->filesAreFree($job, $definition)) {
-                    continue;
+                $changesFiles = !$definition->runsDry($job->options);
+                if ($definition->mutatesFiles()) {
+                    $held ??= $this->heldPaths();
+                    if ($held === null) {
+                        return null;
+                    }
+                    if ($held->holderOf($job->targetPaths, $changesFiles) !== null || $waiting->holderOf($job->targetPaths, $changesFiles) !== null) {
+                        $waiting->hold($job->id, $job->targetPaths, $changesFiles);
+                        continue;
+                    }
                 }
 
-                // A mutating task claims the job and the per-file lock in one atomic
-                // transaction, so two workers cannot both start on the same file. The path
+                // A mutating task claims the job and its path locks in one atomic
+                // transaction, so two workers cannot both start on the same path. The path
                 // check above is a cheap pre-filter, and this claim is the arbiter that
                 // closes the check-then-act race. A file-safe task never contends, so it takes
                 // the plain row claim.
@@ -149,13 +168,16 @@ class QueuedJobGate
                 $launcher ??= ProcessIdentity::current();
                 $claimChecks = self::claimChecks($job->taskKey, $definition, $conflictingTaskKeys);
                 $claimResult = $definition->mutatesFiles()
-                    ? $this->taskQueueRepository->claimQueuedJobWithPathLocks($job->id, $workerPid, $job->targetPaths, $claimChecks, $launcher)
+                    ? $this->taskQueueRepository->claimQueuedJobWithPathLocks($job->id, $workerPid, $job->targetPaths, $claimChecks, $launcher, $changesFiles)
                         ->log($this->resultHandler, __METHOD__)
                     : $this->taskQueueRepository->claimQueuedJob($job->id, $workerPid, $claimChecks, $launcher)
                         ->log($this->resultHandler, __METHOD__);
                 if ($claimResult->isFailure() || !$claimResult->getValue()) {
                     // The race went to another worker, or a live mutating job holds the file by
                     // database arbitration, so the next queued job is tried.
+                    if ($definition->mutatesFiles()) {
+                        $waiting->hold($job->id, $job->targetPaths, $changesFiles);
+                    }
                     continue;
                 }
 
@@ -263,31 +285,18 @@ class QueuedJobGate
     }
 
     /**
-     * Per-file exclusivity, mirroring the launch-time check in TaskHandler. Only a mutating
-     * task contends, and only on the exact same file. A file-safe task neither gates nor gets
-     * gated, so a library scan is unaffected and pays no cost here. runningOnly is true and
-     * this job's own id is excluded, so two queued mutating jobs on one file cannot deadlock:
-     * FIFO lets the oldest start and the rest wait for the file. A repository failure counts as
-     * not free, so a transient error never causes a premature or duplicate launch.
+     * The paths the running mutating jobs hold, or null when they cannot be read, so a transient
+     * error never causes a premature or duplicate launch.
      *
-     * Keep this scoped to mutatesFiles(). A file-safe task is meant to run concurrently,
-     * including against the same file as a mutating job, so widening this to serialize every
-     * task would throw that away. See TaskDefinition::mutatesFiles().
+     * Keep this scoped to mutatesFiles(). A file-safe task is meant to run concurrently, including
+     * against the same file as a mutating job, so widening this to serialize every task would
+     * throw that away. See TaskDefinition::mutatesFiles().
      */
-    private function filesAreFree(TaskJob $job, TaskDefinition $definition): bool
+    private function heldPaths(): ?PathHolds
     {
-        if (!$definition->mutatesFiles()) {
-            return true;
-        }
-        $mutatingTaskKeys = $this->taskRegistry->mutatingTaskKeys();
-        foreach ($job->targetPaths as $path) {
-            $pathResult = $this->taskQueueRepository->hasActiveJobForPath($path, $mutatingTaskKeys, [$job->id], true, true)
-                ->log($this->resultHandler, __METHOD__);
-            if ($pathResult->isFailure() || $pathResult->getValue()) {
-                return false;
-            }
-        }
+        $held = $this->taskQueueRepository->runningPathHolds($this->taskRegistry->mutatingTaskKeys())
+            ->log($this->resultHandler, __METHOD__);
 
-        return true;
+        return $held->isSuccess() ? $held->getValue() : null;
     }
 }
