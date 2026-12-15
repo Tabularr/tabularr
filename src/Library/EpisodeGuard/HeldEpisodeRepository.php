@@ -17,9 +17,12 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
+use App\Library\Extensions\FileTypeService;
 use App\MediaManager\MediaManagerWinningRow;
+use App\MediaManager\SonarrFilePlacement;
 use App\MetadataProvider\EpisodeMap\EpisodeName;
 use App\MetadataProvider\EpisodeMap\EpisodeProof;
+use App\MetadataProvider\EpisodeMap\FileNamedOtherwise;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 
 /**
@@ -80,8 +83,9 @@ class HeldEpisodeRepository
     }
 
     /**
-     * The episodes of each live file of a series, in the file's order. A file Sonarr manages holds
-     * the episode Sonarr has it on and is named by Sonarr's episode title. For a file Sonarr does not
+     * The episodes of each live video file of a series, in the file's order. A file Sonarr manages holds
+     * the episode Sonarr has it on, which {@see SonarrFilePlacement} reads, and is named by Sonarr's
+     * title of it. For a file Sonarr does not
      * manage, whose own name names its episode where Sonarr's names another, Sonarr's name and date
      * are of that other episode, so they are left out, as the guard leaves them out, and where no
      * person chose its episode yet it is not known and named by the episode its file name gives.
@@ -92,7 +96,7 @@ class HeldEpisodeRepository
     {
         /* sql-identifier: entryWinningIdSubquery() and listsFile() are literal SQL */
         $files = $this->runner->fetchAll(
-            'SELECT mf.file_path, mei.media_entry_id, mme.id AS manager_id, mme.title AS manager_name, mme.release_date, mv.number AS season,
+            'SELECT mf.id AS media_file_id, mf.file_path, mf.filename, mf.file_extension, mei.media_entry_id, mme.id AS manager_id, mme.title AS manager_name, mme.release_date, mv.number AS season,
                     ' . MediaManagerWinningRow::listsFile('mf.id') . ' AS listed
                FROM media_items mi
                JOIN media_files mf ON mf.media_item_id = mi.id AND mf.deleted_at IS NULL
@@ -125,13 +129,31 @@ class HeldEpisodeRepository
         if ($proved->isFailure()) {
             return $proved;
         }
+        $placement = SonarrFilePlacement::ofTitles($this->runner, [$titleId]);
+        if ($placement->isFailure()) {
+            return $placement;
+        }
+        $primary = array_fill_keys(FileTypeService::primaryMediaExtensions(), true);
         $held = [];
         foreach ($files->getValue() as $row) {
+            // A subtitle or another sidecar beside the video holds no episode of its own, and no media server lists it as one.
+            if (!isset($primary[strtolower(RowCast::string($row['file_extension'] ?? null))])) {
+                continue;
+            }
             $entryId = RowCast::int($row['media_entry_id'] ?? null);
-            $of = $known->getValue()[$entryId] ?? ['names' => [], 'dates' => [], 'ids' => [], 'sonarrDiffers' => false];
+            $fileId = RowCast::int($row['media_file_id'] ?? null);
+            $placed = $placement->getValue()->fileElsewhere($fileId, $entryId);
+            // The matches of the entry are of the file Sonarr has on the entry's own episode where it holds one
+            // beside a copy Sonarr has elsewhere, so the copy's are those of the entry of its own episode.
+            $matchesOf = $placed === null || $placement->getValue()->elsewhere($entryId)?->entryId === $placed->entryId ? $entryId : $placed->entryId;
+            if ($placed !== null) {
+                $row['manager_name'] = $placed->title;
+                $row['release_date'] = $placed->releaseDate;
+            }
+            $of = $known->getValue()[$matchesOf] ?? ['names' => [], 'dates' => [], 'ids' => [], 'sonarrDiffers' => false];
             $manager = $of['sonarrDiffers'] ? ['name' => '', 'date' => ''] : ['name' => RowCast::string($row['manager_name'] ?? null), 'date' => RowCast::string($row['release_date'] ?? null)];
             $names = self::filled([$manager['name'], ...$of['names']]);
-            $other = array_values(array_diff($disputed->getValue()[$entryId] ?? [], $names));
+            $other = array_values(array_diff($disputed->getValue()[$matchesOf] ?? [], $names));
             $managed = ($row['manager_id'] ?? null) !== null && RowCast::int($row['listed'] ?? null) === 1;
             $held[RowCast::string($row['file_path'] ?? null)][] = new HeldEpisode(
                 $managed ? $names[0] ?? '' : $other[0] ?? $names[0] ?? '',
@@ -142,13 +164,14 @@ class HeldEpisodeRepository
                 $of['sonarrDiffers'],
                 $seriesKeys->getValue(),
                 $other,
-                $proved->getValue()[$entryId]['why'] ?? HeldEpisode::TO_CHECK,
-                $proved->getValue()[$entryId]['ids'] ?? [],
-                $proved->getValue()[$entryId]['whyNot'] ?? [],
+                $proved->getValue()[$matchesOf]['why'] ?? HeldEpisode::TO_CHECK,
+                $proved->getValue()[$matchesOf]['ids'] ?? [],
+                $proved->getValue()[$matchesOf]['whyNot'] ?? [],
                 // Sonarr's title stands for the file only where Sonarr manages the file, because a file it does not manage keeps its own name as its evidence.
                 $managed ? RowCast::string($row['manager_name'] ?? null) : null,
                 $entryId,
                 $managed,
+                FileNamedOtherwise::numbersOther(RowCast::string($row['filename'] ?? null), $placement->getValue()->ofFile($fileId)),
             );
         }
 

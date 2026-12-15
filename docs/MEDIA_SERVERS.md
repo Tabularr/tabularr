@@ -1370,8 +1370,24 @@ while another step shows, so Back keeps its scroll and every check and choice.
   makes that read, and only for an item whose GUID the write held back
   (`MediaServerTitleRepository::keptGuid()`) and whose episode IDs can tell a show
   (`EpisodeOrderPlanner::tellsAShow()`, read before Plex is asked), so a page load or a preview never
-  does. A new GUID under the same title, year, and IDs is written, as when Plex gives a show a
-  new GUID of its own, so a sync does not see a move between two shows of one title and one year,
+  does. The sync keeps a list that names another show, and a list Plex could not give, in
+  `runtime.mediaserver_same_show_checks` (`SameShowAnswerRepository`) with all the answer rests on: the
+  GUID, the item's TMDB, TheTVDB, and IMDb IDs, and a digest of the episode IDs the providers list for
+  the series. A later sync reads the list again only where one of them changed, or once the answer is
+  `SAME_SHOW_ANSWER_DAYS` old, because Plex can change the list while the GUID stays, so no series is
+  kept out for good by an old answer. A series that really moved stays held until Plex reads the new
+  show or a person uses Fix Match, and without the kept answer each Get Latest read its list again,
+  about 0.2 s of Plex's metadata service for each series. A failed check is still asked again at the
+  next sync, and it is a warning the first time, an Info line while the same answer is kept.
+  The Set Episode Order dialog a person opens makes the same test itself for a series whose item Plex
+  shows under another GUID of the same agent (`OrderTarget::heldBack()`,
+  `SameShowCheck::dialogSentence()`, only on a read that is not kept-only), and says what it found:
+  another show with the Fix Match step, the same show that the next sync of Plex takes, or that
+  Tabularr could not check, with why. It writes nothing of the series, and where it finds the same
+  show it forgets a kept answer that says otherwise, so the next sync takes the GUID. A card asks Plex
+  nothing, so its panel names another show only where a sync found one, and says otherwise that the ID
+  is new and that the next sync checks it (`SameShowCheck::cardSentence()`). A new GUID under
+  the same title, year, and IDs is written, as when Plex gives a show a new GUID of its own, so a sync does not see a move between two shows of one title and one year,
   and `EpisodeOrderPlanner::plan()` sees it instead: the list of an order a Plex server reads for
   the show is the new show's, and `EpisodeOrderPlanner::listsAnotherShow()` refuses the series where
   that list holds none of the episodes the providers list for the series, which Tabularr keeps

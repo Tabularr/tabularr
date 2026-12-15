@@ -48,6 +48,9 @@ final readonly class PlannedEpisode
      *                     the server scans its library. An Episode Matching card's cell counts no such
      *                     episode, because the file it held is on disk under another path, which the
      *                     cell counts as missing.
+     * @param list<HeldEpisode> $fileHolds The episodes of a file that holds more of them than the server
+     *                                     shows it as, where `$held` is null because no one of them is the
+     *                                     episode the server shows.
      */
     public function __construct(
         public ServerEpisode $now,
@@ -56,6 +59,7 @@ final readonly class PlannedEpisode
         public array $origins,
         bool $byFile = false,
         public bool $onDisk = true,
+        public array $fileHolds = [],
     ) {
         $this->unlisted = $byFile && $then === null;
         $shownNow = ShownAs::of($held, $now);

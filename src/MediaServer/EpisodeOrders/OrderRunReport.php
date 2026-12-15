@@ -52,6 +52,25 @@ final class OrderRunReport
         return $this;
     }
 
+    /**
+     * The report once the reads soon after the change ended: a series the server showed in the new
+     * order names no wait, and a series whose follow-up the read a minute after the change stopped
+     * says, as a warning, which files the server still shows otherwise, as its kept outcome does,
+     * and no longer that the server is still applying the order.
+     */
+    public function afterSoonReads(OrderSoonReads $reads): self
+    {
+        $this->shownAtLast($reads->shown);
+        foreach ($reads->stopped as $titleId => $sentence) {
+            $name = $this->namesById[$titleId] ?? null;
+            if ($name !== null && isset($this->outcomes[$name])) {
+                $this->outcomes[$name] = $this->outcomes[$name]->shownAtLast()->withWarning($sentence);
+            }
+        }
+
+        return $this;
+    }
+
     /** Whether anything needs a look. */
     public function hasWarnings(): bool
     {

@@ -325,7 +325,9 @@ class MetadataProviderTitleSync
      * reads it again. Each refresh also
      * refetches every title past the age limit, the day's slice of those nearest it, and every title
      * asked in another language or country than it now would be. A title whose NFO file names an id the
-     * provider answered it holds nothing under that long ago is asked again too.
+     * provider answered it holds nothing under that long ago is asked again too. Last, it asks the
+     * episode links of the series whose links were never asked, see
+     * {@see EpisodeIdConversions::askMissing()}.
      *
      * @return Result<MetadataProviderSyncStats>
      */
@@ -412,6 +414,9 @@ class MetadataProviderTitleSync
         $this->work($context, $titles, $force, $progress);
         if (!$context->pass->isOver()) {
             $this->markFeedCovered($context, $firstUnread === null ? $context->startedAt : $firstUnread->format('Y-m-d H:i:s'));
+            // A series that came before the conversions were asked gets them over the first refreshes, not at its next refetch.
+            $progress->note('asking the episode links of series that have none');
+            $this->episodeIds->askMissing($context);
         }
 
         return $this->finish($context);

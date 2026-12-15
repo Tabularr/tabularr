@@ -146,6 +146,7 @@ final class MediaManagerPorts
         ServarrCommandProcessor    $commandProcessor,
         ServarrFileRenameProcessor $fileRenameProcessor,
         ?\App\Connections\Servarr\Clients\SonarrManualImportClient $manualImport = null,
+        ?\App\Connections\Servarr\Clients\ServarrNamingConfigClient $naming = null,
     ): ServarrTitleCommands {
         return new ServarrTitleCommands(
             $servarrProcessor,
@@ -153,7 +154,7 @@ final class MediaManagerPorts
             $fileRenameProcessor,
             $manualImport ?? (new \ReflectionClass(\App\Connections\Servarr\Clients\SonarrManualImportClient::class))->newInstanceWithoutConstructor(),
             new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger()),
-            (new \ReflectionClass(\App\Connections\Servarr\Clients\ServarrNamingConfigClient::class))->newInstanceWithoutConstructor(),
+            $naming ?? (new \ReflectionClass(\App\Connections\Servarr\Clients\ServarrNamingConfigClient::class))->newInstanceWithoutConstructor(),
         );
     }
 }

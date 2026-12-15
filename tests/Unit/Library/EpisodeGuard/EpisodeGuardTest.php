@@ -371,8 +371,8 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         $repository = $this->repository();
 
         self::assertSame([1 => [
-            ['connectionId' => 5, 'name' => 'Jellyfin', 'service' => 'jellyfin', 'files' => 2, 'another' => 1, 'unmatched' => 0, 'specials' => 0, 'unknown' => 1],
-            ['connectionId' => 2, 'name' => 'Plex', 'service' => 'plex', 'files' => 3, 'another' => 1, 'unmatched' => 1, 'specials' => 0, 'unknown' => 0],
+            ['connectionId' => 5, 'name' => 'Jellyfin', 'service' => 'jellyfin', 'files' => 2, 'another' => 1, 'unmatched' => 0, 'specials' => 0, 'unknown' => 1, 'shared' => 0],
+            ['connectionId' => 2, 'name' => 'Plex', 'service' => 'plex', 'files' => 3, 'another' => 1, 'unmatched' => 1, 'specials' => 0, 'unknown' => 0, 'shared' => 0],
         ]], $repository->seriesOnServers([1, 2])->getValue(), 'Emby is off, series 2 no server holds, and Jellyfin holds no episode ID of the series, so the file it does not show wrong is not known.');
         self::assertSame(1, $repository->hide([ShownEpisodeKind::Unmatched], null, 1)->getValue());
         self::assertSame(['files' => 3, 'another' => 1, 'unmatched' => 1], array_intersect_key(

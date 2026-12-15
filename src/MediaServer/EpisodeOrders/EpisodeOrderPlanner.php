@@ -506,6 +506,7 @@ final class EpisodeOrderPlanner
 
         return array_map(static function (ServerEpisode $episode) use ($list, $held, $mapper, $atPath, $origins, $byFile): PlannedEpisode {
             $holds = null;
+            $fileHolds = [];
             $locals = [];
             foreach ($episode->paths as $path) {
                 $local = $mapper->toLocal($path);
@@ -518,9 +519,10 @@ final class EpisodeOrderPlanner
                 $there = $atPath[$path] ?? [];
                 $part = array_search($episode->remoteId, $there, true);
                 $holds ??= $part !== false && count($known) === count($there) ? $known[$part] : null;
+                $fileHolds = $fileHolds === [] && count($known) > count($there) ? $known : $fileHolds;
             }
 
-            return new PlannedEpisode($episode, $holds, $list[$episode->code()] ?? null, $origins[$episode->remoteId] ?? [$episode->remoteId], $byFile, self::onDisk($locals, $held));
+            return new PlannedEpisode($episode, $holds, $list[$episode->code()] ?? null, $origins[$episode->remoteId] ?? [$episode->remoteId], $byFile, self::onDisk($locals, $held), $holds === null ? $fileHolds : []);
         }, $episodes);
     }
 

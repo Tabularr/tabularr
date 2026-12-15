@@ -71,6 +71,52 @@ final class EpisodeMapNamedOtherwiseTest extends EpisodeOrderDatabaseTest
         self::assertSame([], $this->files(), 'Sonarr gives the episode no title to compare with.');
     }
 
+    /**
+     * A file whose name numbers another episode than the one Sonarr has it on, as a release's own name
+     * where Sonarr imported the file onto another episode with Rename Episodes off, is named for another
+     * episode whatever its title says, so the card offers Rename in Sonarr for it (567 1, lab guest 1243).
+     */
+    public function testAFileSonarrHasOnAnotherEpisodeThanItsNameNumbersCounts(): void
+    {
+        // Each Sonarr row keeps Sonarr's season and episode numbers, as the sync writes them.
+        $this->exec('UPDATE mediamanager_entries SET volume_number = (SELECT mv.number FROM media_entries me JOIN media_volumes mv ON mv.id = me.media_volume_id WHERE me.id = mediamanager_entries.media_entry_id),
+                                                    entry_number = (SELECT me.number FROM media_entries me WHERE me.id = mediamanager_entries.media_entry_id)');
+        $this->named(102, 'Some Show - S01E02 - Two.mkv');
+        $this->exec("UPDATE mediamanager_files SET remote_file_id = '5102' WHERE media_file_id = 102");
+        self::assertSame([], $this->files(), 'The title agrees, and no Sonarr row names the record yet.');
+
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = 5102 WHERE media_entry_id = 2010');
+        self::assertSame([102], $this->files(), 'Sonarr has the file on another episode than its name numbers.');
+
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = 5102 WHERE media_entry_id = 1020');
+        self::assertSame([], $this->files(), 'A file Sonarr has on the episode its name numbers too, as a file of two episodes, is named rightly.');
+
+        // Rename in Sonarr gives the file the name of Sonarr's episode, and the scan keeps its media item on the
+        // episode of its old name, so the numbers in the new name are what agree with Sonarr (lab guest 1243).
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = NULL WHERE media_entry_id = 1020');
+        $numbers = $this->main->getDb()->querySingle('SELECT mv.number || \'x\' || me.number FROM media_entries me JOIN media_volumes mv ON mv.id = me.media_volume_id WHERE me.id = 2010');
+        [$season, $episode] = array_map(intval(...), explode('x', \App\Core\Utils\RowCast::string($numbers)));
+        $title = \App\Core\Utils\RowCast::string($this->main->getDb()->querySingle('SELECT title FROM mediamanager_entries WHERE media_entry_id = 2010'));
+        $this->named(102, sprintf('Some Show - S%02dE%02d - %s.mkv', $season, $episode, $title));
+        self::assertSame([], $this->files(), 'The name now numbers and titles the episode Sonarr has the file on.');
+    }
+
+    /**
+     * A name that numbers one episode Sonarr has the file on and one it does not is out of date too, as
+     * S01E01E02 of a file Sonarr has on S01E02 and S02E01, while a name that numbers only the first of
+     * the file's episodes, as S01E02-03 does, says nothing wrong.
+     */
+    public function testANameThatNumbersAnEpisodeSonarrDoesNotHaveTheFileOnCounts(): void
+    {
+        $this->named(102, 'Some Show - S01E01E02.mkv');
+        $this->exec("UPDATE mediamanager_files SET remote_file_id = '5102' WHERE media_file_id = 102");
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = 5102 WHERE media_entry_id IN (1020, 2010)');
+        self::assertSame([102], $this->files());
+
+        $this->named(102, 'Some Show - S01E02.mkv');
+        self::assertSame([], $this->files());
+    }
+
     /** A file Sonarr does not manage keeps its own name as its evidence, and a file no longer on disk is none. */
     public function testAFileSonarrDoesNotManageOrThatIsGoneIsNotCounted(): void
     {
@@ -118,6 +164,21 @@ final class EpisodeMapNamedOtherwiseTest extends EpisodeOrderDatabaseTest
         self::assertArrayNotHasKey(104, $byId, 'a subtitle is no file to reorder');
         self::assertSame([true, false], [$byId[102]['listed'] ?? null, $byId[103]['listed'] ?? null]);
         self::assertSame($byId[102]['episodeIds'] ?? null, $byId[103]['episodeIds'] ?? null, 'part 2 is on the episode Tabularr has it on');
+    }
+
+    /**
+     * Reorder Files starts each file on the episode Sonarr has it on, which Sonarr's own row names, also
+     * where Sonarr kept a file name that numbers another episode, as it does after a reorder while its
+     * Rename Episodes is unchecked.
+     */
+    public function testReorderFilesStartsAFileOnTheEpisodeWhoseSonarrRowNamesItsRecord(): void
+    {
+        $this->named(102, 'Some Show - S01E02.mkv');
+        $this->exec("UPDATE mediamanager_files SET remote_file_id = '5102' WHERE media_file_id = 102");
+        self::assertSame([102], array_column(self::assertSucceeded($this->repository()->sonarrPlacement(1))['files'], 'episodeIds', 'fileId')[102] ?? null, 'No Sonarr row names the record yet.');
+
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = 5102 WHERE media_entry_id IN (2010, 2020)');
+        self::assertSame([201, 202], array_column(self::assertSucceeded($this->repository()->sonarrPlacement(1))['files'], 'episodeIds', 'fileId')[102] ?? null);
     }
 
     /** Names the file as given and has Sonarr manage it, as a sync from Sonarr records it. */
