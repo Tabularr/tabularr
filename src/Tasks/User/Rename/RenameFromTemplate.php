@@ -124,7 +124,7 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
     #[SkipReason(when: 'The file has no library record, as when no library scan has found it yet, so the template has no title, season, or episode to fill in.', blocked: true)]
     private const string NOT_IN_LIBRARY = 'The file is not in the library';
 
-    #[SkipReason(when: 'The run names files with the Naming Formats, Sonarr manages the series, and Tabularr does not know yet whether the series is Standard, Daily, or Anime, and Sonarr did not answer when the run asked. The file would otherwise be named with the wrong format.', blocked: true)]
+    #[SkipReason(when: 'The run names files with the Naming Formats, Sonarr manages the series, and Tabularr does not know yet whether the series is Standard, Daily, or Anime, and Sonarr did not answer when the run asked or did not find the series at its folder. The file would otherwise be named with the wrong format.', blocked: true)]
     private const string SERIES_TYPE_NOT_READ = 'Sonarr did not say whether the series is Standard, Daily, or Anime';
 
     private string $template = '';

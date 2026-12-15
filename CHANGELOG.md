@@ -335,10 +335,21 @@ All notable changes to this project are documented here. The format follows
   and an episode the format Sonarr would name it with: the Standard, Daily, or Anime Episode Format
   by the series' type in Sonarr, and the Standard one for a series no Sonarr manages. A special of a
   daily series and an anime episode with no absolute number take the Standard Episode Format, as in
-  Sonarr. An empty format stands for the built-in one, and a file that is neither keeps its name.
+  Sonarr. A file that holds two or more episodes keeps its name when the Daily Episode Format would
+  name it by the first air date alone, because Sonarr would then count the other episodes as missing.
+  An empty format stands for the built-in one, and a file that is neither keeps its name.
   Rename Title Folders, in the Advanced section and off at first, renames each title folder too
   after its files, as Rename Title Folders from Template does, and Undo Rename then gives the files
   their names back in the renamed folder, which keeps its new name, as Undo's confirmation says.
+- **Library — An episode title in a file name ends as in Sonarr.** Rename from Template writes
+  `{Episode Title}` and `{Episode CleanTitle}` without the dots, question marks, and spaces at the end
+  of the title, so `Let it R.I.P.` becomes `Let it R.I.P` and `Who?` becomes `Who`, where it kept the
+  dot and wrote `Who!` before. Split Multi-Episode Files ends the titles of its new files the same
+  way. Files you named before get the new name the next time you rename them.
+- **Connections — Add Titles Back to Media Manager gives a series the type it had.** A daily series
+  came back to Sonarr as Standard, and an anime series came back as Anime only when its genres
+  included Anime. A series now comes back as the Standard, Daily, or Anime series it was. Only a
+  series whose type Tabularr never read still goes by its genres.
 - **Library — The version tag and Long Name Handling follow the format of each series' type.** An
   episode of a daily or anime series gets its version tag where the Daily or Anime Episode Format holds
   Custom Formats, and a long name of it is shortened by that format, where both followed the Standard
@@ -409,6 +420,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A queued run no longer works on the folders of a command someone typed.** When a system
+  task was started with `bin/run.php`, such as a library scan with `--dir`, the same program then took
+  the runs that waited in the queue, and each of them got the folders and files of the command line on
+  top of its own. A task meant for one file could so rename, change, or delete files in a folder it
+  was never given. `--dry-run` carried over too, and a scan of other folders could start again without
+  end. Each queued run now works on its own folders and files with its own options, and what you write
+  on the command line holds for the run it starts.
+- **Library — A title folder is never moved onto another one whose folder name differs only in letter
+  case.** On a disk that tells upper and lower case apart, as most Linux disks do, a task that renames
+  title folders took such a folder for the title's own. Sonarr or Radarr would then have moved the
+  files into it and replaced files of the same name. The folder now keeps its name, with the reason.
 - **UI — The preview plays an AVI whose video it could not copy.** An AVI with HEVC or H.264 video
   and B-frames, as most encoders write it, showed "Cannot read properties of null" in place of the
   video, because an AVI does not store when each picture is shown. The preview now asks to convert

@@ -87,9 +87,9 @@ A title whose files were all removed from the library is skipped, so only the ti
 
 ## Pitfalls and quirks
 
-### A series comes back as anime only by its genre
+### A series whose type Tabularr never read
 
-Sonarr numbers and names the episodes of daily and anime series their own way. This task takes the type of a series from its genres alone: a series whose genres include Anime comes back as anime, and every other series as standard. Check the series type in Sonarr after adding a daily series, or an anime series without that genre.
+Sonarr numbers and names the episodes of daily and anime series their own way, so a series comes back with the type Sonarr gave it: Standard, Daily, or Anime. A series that left Sonarr before Tabularr read its type comes back as Anime when its genres include Anime, and as Standard otherwise. Check the series type in Sonarr after adding such a series.
 
 ### An artist Lidarr holds already is skipped
 

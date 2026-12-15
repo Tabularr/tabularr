@@ -64,8 +64,10 @@ kind names. A file whose template names `{season}` or `{episode}` skips when tha
 is missing, whatever its scope, because `FilenameTemplateTokenTable::NEEDED_NUMBER_KEYS`
 lists them. A film or a file in a work folder therefore skips rather than renders `SE`. No
 other missing number skips a movie or a music file. Year is never required. A template that names
-the air date and neither of these nor `{absolute}`, such as Sonarr's Daily Episode Format, tells the
-episodes apart by the date alone, so a file with no air date skips with "Air date is missing."
+the air date and prints neither an episode nor an absolute number, such as Sonarr's Daily Episode
+Format, tells the episodes apart by the date alone. A file with no air date then skips with "Air date
+is missing.", and a file of two or more episodes skips too, because its name would hold the first
+date alone and Sonarr would count the other episodes as missing. A season is no episode number.
 
 A render in which every token came back empty is a skip, not a name. The literals
 between the tokens would otherwise be the whole filename: the TRaSH Standard layout
@@ -229,8 +231,8 @@ a modifier outside the list above.
 | `{Episode}` / `{episode:00}` | `episode` | `entry.number` | Padding via `:00`. |
 | `{Absolute}` / `{absolute:000}` | `absolute` | `entry.absolute_number` | Padding via `:000`. |
 | `{Air Date}` / `{Air-Date}` | `airdate` | `entry.release_date` | Spaces, separator rewrites. |
-| `{Episode Title}` | `episodetitle` | `entry.name` | Raw episode name. |
-| `{Episode CleanTitle}` | `episodecleantitle` | `entry.name` | Sonarr CleanTitle. |
+| `{Episode Title}` | `episodetitle` | `entry.name` | The episode title without the dots, question marks, and spaces at its end, as Sonarr writes it. A file of several episodes joins their titles with "and", each ended that way first. |
+| `{Episode CleanTitle}` | `episodecleantitle` | `entry.name` | Sonarr CleanTitle of the same text. |
 | `{Original Title}` | `originaltitle` | | Empty. Scene name is not stored. |
 | `{Original Filename}` | `originalfilename` | | Empty. Scene filename is not stored. |
 | `{Release Group}` | `releasegroup` | `mediamanager_file.release_group`, `release.release_group` | Servarr then release. |

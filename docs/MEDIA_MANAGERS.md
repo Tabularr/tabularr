@@ -183,12 +183,17 @@ Format except for a file of season 0, an anime series takes the Anime Episode Fo
 of the file has an absolute number, and every other file takes the Standard Episode Format.
 
 - A sync of a series and a save in Edit Title store the type. The column is null for a series no
-  sync has read since the schema step added it, and empty for one its Sonarr was asked about and
-  does not hold, so neither is asked about again and again.
+  sync has read since the schema step added it.
 - `SeriesTypes::fillOwed()` fills the null rows in each run of Prune History and Logs, with one
-  `GET /series` to each Sonarr that has such a row and none once every type is known.
+  `GET /series` to each Sonarr that has such a row and none once every type is known. A row Sonarr
+  did not list stays null and is asked about in the next run, because a Sonarr that answers an empty
+  list once may answer rightly the next time.
 - `SeriesTypes::of()` reads the type of one series before Rename from Template names its files. When Sonarr
   does not answer, the files are skipped, because a guess could give them another name than Sonarr's.
+  They are skipped too when Sonarr does not find a series the library has a record of, because a
+  wrong path mapping or a folder that just moved answers that way.
+- Add Titles Back to Media Manager adds a series with the stored type, and as Anime or Standard by
+  its genres only when no type is stored.
 - When two Sonarr connections hold a title, the one the library path of the title folder is bound to
   decides, and a title no Sonarr holds is Standard.
 - `App\Core\Files\NamingFormatOfFile` is the port through which the version tag and Long Name Handling
