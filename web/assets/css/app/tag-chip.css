@@ -9,13 +9,15 @@
 
    Two styles share one markup, and `ui.title_tag_style` picks one through `data-tag-style`
    on the root element. Simple is the base rule: a neutral chip with no border, the tag's
-   color on its icon or on a dot. Colorful fills the chip with the color's fill token, a
-   pastel in light and a dark shade in dark, and keeps the ordinary label in both. A tag
-   with no color is the neutral chip in either style. A missing attribute reads as Simple.
+   color on its icon or on a dot. Colorful fills the chip with the color's fill token, a hint
+   of the color that is pale in light and dark in dark, so the ordinary label is what a
+   person reads. A tag with no color is the neutral chip in either style. A missing attribute
+   reads as Simple.
 
    A chip carries `--title-tag-color`, and a palette color also carries its
    `--title-tag-fill`. The fill of any other color is derived below from the theme's fill
-   lightness and chroma. A surface that sets `--title-tag-chip-ground` gives a chip with no
+   lightness and chroma, with the lift the theme gives a yellow. A Soft pill of a table style has fills of its own, which are stronger,
+   because there the color is the value. A surface that sets `--title-tag-chip-ground` gives a chip with no
    color fill of its own that ground in place of the theme's neutral fill, as the lists of
    the Title Tags page do.
 
@@ -26,7 +28,12 @@
     /* Unset here, so a chip with no color of its own never inherits one and its icon, dot
        and fill fall back to the neutral values below. The writers set it inline. */
     --title-tag-color: initial;
-    --title-tag-fill: oklch(from var(--title-tag-color) var(--title-tag-fill-l) min(c, var(--title-tag-fill-c)) h);
+    /* How near the color's hue is to yellow: 1 at 105 degrees, and 0 at 50 degrees away. */
+    --title-tag-yellow-share: max(0, 1 - max(h - 105, 105 - h) / 50);
+    --title-tag-fill: oklch(from var(--title-tag-color)
+        calc(var(--title-tag-fill-l) + var(--title-tag-yellow-l-step) * var(--title-tag-yellow-share))
+        min(c, var(--title-tag-fill-c) + var(--title-tag-yellow-c-step) * var(--title-tag-yellow-share)) h);
+    --title-tag-drawn-fill: var(--title-tag-fill);
     --title-tag-ink: var(--title-tag-color, var(--text-muted));
 
     display: inline-flex;
@@ -61,13 +68,13 @@
     background: var(--title-tag-ink, var(--text-muted));
 }
 
-/* Colorful: the fill carries the color, so the dot goes and the icon takes a deep shade of
+/* Colorful: the fill hints at the color, so the dot goes and the icon takes a deep shade of
    the color in light and a bright one in dark. A chip with no color keeps the neutral fill,
    because its fill and ink are unset and fall back. */
 [data-tag-style="colorful"] .title-tag-chip {
-    --title-tag-ink: oklch(from var(--title-tag-color) var(--title-tag-icon-l) calc(c * 1.1) h);
+    --title-tag-ink: oklch(from var(--title-tag-color) var(--title-tag-icon-l) calc(c * var(--title-tag-icon-c-scale)) h);
 
-    background: var(--title-tag-fill, var(--title-tag-chip-ground, var(--title-tag-neutral-fill)));
+    background: var(--title-tag-drawn-fill, var(--title-tag-chip-ground, var(--title-tag-neutral-fill)));
 }
 
 [data-tag-style="colorful"] .title-tag-chip-dot {
@@ -93,9 +100,12 @@
 }
 
 /* "A rule or a mapping put this here, so you cannot take it off." A trailing wand is a
-   mark, and it is the only marker: the tooltip names the source in words. */
+   mark, and it is the only marker: the tooltip names the source in words. It says the same
+   thing on every tag, so it is the label's color at half strength in both styles and never
+   takes the tag's color. The strength is in the color rather than in `opacity`, because the
+   media table draws its chips on a canvas from their computed colors. */
 .title-tag-chip > .title-tag-chip-auto {
-    color: var(--text-muted);
+    color: color-mix(in srgb, currentcolor 50%, transparent);
     /* Below the smallest chip's own font size, which is --text-caption in the
        detail-panel lane: a marker the size of the label reads as a word. */
     font-size: var(--text-micro);
@@ -167,6 +177,18 @@
     max-width: 12rem;
     padding: 1px var(--space-4);
     font-size: var(--text-caption);
+}
+
+/* A tag on the details panel's header lies on a dark band. A pale fill looks paler there than
+   the same fill on a white page, so in a light theme a tag on the band is a step deeper than a
+   tag anywhere else, and the two look the same to the eye. They are different colors on
+   purpose, so do not make them equal. A dark theme's band and pages are both dark, so its step
+   is 0 and its scale is 1.
+
+   Only a chip that lies in the lane itself matches. The panel of the +N chip is inside the lane
+   too, but it opens on the page's own ground, so its tags keep the fill of every other tag. */
+.title-tag-lane > .title-tag-chip {
+    --title-tag-drawn-fill: oklch(from var(--title-tag-fill) calc(l + var(--title-tag-band-l-step)) calc(c * var(--title-tag-band-c-scale)) h);
 }
 
 /* `display: none` has to be said, because the chip's own `display` beats the `hidden`

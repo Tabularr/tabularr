@@ -444,17 +444,11 @@
         --style-white-on-fill: oklch(92.0% 0.005 260.0);
         --style-black-on-fill: oklch(0.45 0.01 260.01);
 
-        /* The title tag chip. The neutral fill is the chip of the Simple style and of a tag with
-           no color. The Colorful style fills a chip with its color's fill below, or with one
-           derived at this lightness and at most this chroma for a color outside the palette, and
-           draws the icon at the icon lightness. The fills are balanced to one chroma, so no hue
-           reads louder than another. */
-        --title-tag-neutral-fill: color-mix(in oklch, var(--text-emphasis) 10%, var(--bg-elevated));
-        /* A dark theme's neutral fill is already quiet enough in a long list. */
-        --title-tag-quiet-fill: var(--title-tag-neutral-fill);
-        --title-tag-fill-l: 0.34;
-        --title-tag-fill-c: 0.10;
-        --title-tag-icon-l: 0.82;
+        /* A Soft pill of a table style takes its color's fill below, or one derived at this
+           lightness and at most this chroma for a color outside the palette. The fills are
+           balanced to one chroma, so no hue reads louder than another. */
+        --style-soft-fill-l: 0.34;
+        --style-soft-fill-c: 0.10;
         --style-red-fill: oklch(0.340 0.100 22.4);
         --style-orange-fill: oklch(0.400 0.094 57.64);
         --style-amber-fill: oklch(0.420 0.085 81.88);
@@ -475,6 +469,50 @@
         --style-brown-fill: oklch(0.360 0.060 66.4);
         --style-white-fill: oklch(0.340 0.003 260);
         --style-black-fill: oklch(0.340 0.007 260.01);
+
+        /* The title tag chip. The neutral fill is the chip of the Simple style and of a tag with
+           no color. */
+        --title-tag-neutral-fill: color-mix(in oklch, var(--text-emphasis) 10%, var(--bg-elevated));
+        /* A dark theme's neutral fill is already quiet enough in a long list. */
+        --title-tag-quiet-fill: var(--title-tag-neutral-fill);
+
+        /* The Colorful style fills a chip with its color's fill below, or with one at this
+           lightness and at most this chroma for a color outside the palette. Every fill has one
+           lightness and a hint of its color, so the label is what a person reads. No yellow needs
+           the light theme's lift here, so the yellow steps are 0.
+
+           The icon is the tag's color at the icon lightness, with its chroma times the icon scale.
+
+           The details panel's header band and the pages are both dark here, so a tag on the band
+           has the fill it has everywhere, and the band's step and scale change nothing. */
+        --title-tag-fill-l: 0.345;
+        --title-tag-fill-c: 0.038;
+        --title-tag-yellow-l-step: 0;
+        --title-tag-yellow-c-step: 0;
+        --title-tag-icon-l: 0.80;
+        --title-tag-icon-c-scale: 0.85;
+        --title-tag-band-l-step: 0;
+        --title-tag-band-c-scale: 1;
+        --title-tag-red-fill: oklch(0.345 0.038 22.4);
+        --title-tag-orange-fill: oklch(0.345 0.036 57.64);
+        --title-tag-amber-fill: oklch(0.345 0.032 81.88);
+        --title-tag-yellow-fill: oklch(0.345 0.034 100);
+        --title-tag-lime-fill: oklch(0.345 0.029 116.74);
+        --title-tag-green-fill: oklch(0.345 0.034 151.35);
+        --title-tag-teal-fill: oklch(0.345 0.026 185);
+        --title-tag-cyan-fill: oklch(0.345 0.026 210);
+        --title-tag-blue-fill: oklch(0.345 0.032 255.23);
+        --title-tag-indigo-fill: oklch(0.345 0.032 278.37);
+        --title-tag-purple-fill: oklch(0.345 0.036 298);
+        --title-tag-violet-fill: oklch(0.345 0.036 329);
+        --title-tag-pink-fill: oklch(0.345 0.038 349.56);
+        --title-tag-rose-fill: oklch(0.345 0.038 8.87);
+        --title-tag-coral-fill: oklch(0.345 0.038 34.48);
+        --title-tag-slate-fill: oklch(0.345 0.013 259.98);
+        --title-tag-gray-fill: oklch(0.345 0.003 260);
+        --title-tag-brown-fill: oklch(0.345 0.023 66.4);
+        --title-tag-white-fill: oklch(0.345 0.001 260);
+        --title-tag-black-fill: oklch(0.345 0.003 260.01);
 
         /* Neutral control, as dark.css sets it. */
         --ctl-border: var(--edge);

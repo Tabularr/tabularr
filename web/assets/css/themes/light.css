@@ -469,18 +469,11 @@
     --style-white-on-fill: oklch(0.83 0 0);
     --style-black-on-fill: oklch(0.46 0 0);
 
-    /* The title tag chip. The neutral fill is the chip of the Simple style and of a tag with
-       no color. The Colorful style fills a chip with its color's fill below, or with one
-       derived at this lightness and at most this chroma for a color outside the palette, and
-       draws the icon at the icon lightness. The fills are balanced to one chroma, so no hue
-       reads louder than another. */
-    --title-tag-neutral-fill: color-mix(in oklch, var(--text-emphasis) 7%, var(--bg-elevated));
-    /* The quiet fill is the ground of a chip in a long list, such as the Title Tags page's, where
-       a light theme's neutral fill makes a column of tags read as buttons. */
-    --title-tag-quiet-fill: color-mix(in oklch, var(--text-emphasis) 3%, var(--bg-elevated));
-    --title-tag-fill-l: 0.88;
-    --title-tag-fill-c: 0.09;
-    --title-tag-icon-l: 0.45;
+    /* A Soft pill of a table style takes its color's fill below, or one derived at this
+       lightness and at most this chroma for a color outside the palette. The fills are
+       balanced to one chroma, so no hue reads louder than another. */
+    --style-soft-fill-l: 0.88;
+    --style-soft-fill-c: 0.09;
     --style-red-fill: oklch(0.835 0.089 21.16);
     --style-orange-fill: oklch(0.855 0.090 55.97);
     --style-amber-fill: oklch(0.860 0.100 78.15);
@@ -501,6 +494,53 @@
     --style-brown-fill: oklch(0.840 0.070 71.11);
     --style-white-fill: oklch(0.880 0 0);
     --style-black-fill: oklch(0.880 0 0);
+
+    /* The title tag chip. The neutral fill is the chip of the Simple style and of a tag with
+       no color. */
+    --title-tag-neutral-fill: color-mix(in oklch, var(--text-emphasis) 7%, var(--bg-elevated));
+    /* The quiet fill is the ground of a chip in a long list, such as the Title Tags page's, where
+       a light theme's neutral fill makes a column of tags read as buttons. */
+    --title-tag-quiet-fill: color-mix(in oklch, var(--text-emphasis) 3%, var(--bg-elevated));
+
+    /* The Colorful style fills a chip with its color's fill below, or with one at this
+       lightness and at most this chroma for a color outside the palette. Each fill is a hint
+       of its color, so the label is what a person reads. A yellow, a lime, or an amber looks
+       olive or brown at the lightness of the others, so those three are lighter. The yellow
+       steps lift a color outside the palette the same way, the more the nearer it is to yellow.
+
+       The icon is the tag's color at the icon lightness, with its chroma times the icon scale.
+
+       The details panel's header lays its tags on a dark band, where a pale fill looks paler
+       than the same fill on a white page, so there the fill is a step deeper and has more of
+       its color. See the band rule in tag-chip.css. */
+    --title-tag-fill-l: 0.945;
+    --title-tag-fill-c: 0.030;
+    --title-tag-yellow-l-step: 0.02;
+    --title-tag-yellow-c-step: 0.02;
+    --title-tag-icon-l: 0.56;
+    --title-tag-icon-c-scale: 1.1;
+    --title-tag-band-l-step: -0.02;
+    --title-tag-band-c-scale: 1.37;
+    --title-tag-red-fill: oklch(0.945 0.027 21.16);
+    --title-tag-orange-fill: oklch(0.945 0.032 55.97);
+    --title-tag-amber-fill: oklch(0.953 0.038 78.15);
+    --title-tag-yellow-fill: oklch(0.965 0.050 104.48);
+    --title-tag-lime-fill: oklch(0.960 0.044 114.29);
+    --title-tag-green-fill: oklch(0.945 0.036 153.52);
+    --title-tag-teal-fill: oklch(0.945 0.033 186.15);
+    --title-tag-cyan-fill: oklch(0.945 0.031 210.34);
+    --title-tag-blue-fill: oklch(0.945 0.026 253.88);
+    --title-tag-indigo-fill: oklch(0.945 0.026 280.23);
+    --title-tag-purple-fill: oklch(0.945 0.029 297);
+    --title-tag-violet-fill: oklch(0.945 0.031 333);
+    --title-tag-pink-fill: oklch(0.945 0.030 355.32);
+    --title-tag-rose-fill: oklch(0.945 0.028 5.44);
+    --title-tag-coral-fill: oklch(0.945 0.028 35.05);
+    --title-tag-slate-fill: oklch(0.945 0.011 260);
+    --title-tag-gray-fill: oklch(0.945 0 0);
+    --title-tag-brown-fill: oklch(0.945 0.025 71.11);
+    --title-tag-white-fill: oklch(0.945 0 0);
+    --title-tag-black-fill: oklch(0.945 0 0);
 
     /* Neutral control (filled, default) */
     --ctl-bg: var(--bg-elevated);
@@ -599,9 +639,14 @@
  *   Task scope:         --task-system, --task-user
  *   Progress:           --gradient-progress-start, --gradient-progress-end
  *   Style palette:      the twenty --style-<color> tokens users pick for their styles
- *   Tag chips:          --title-tag-neutral-fill, --title-tag-quiet-fill, --title-tag-fill-l,
- *                       --title-tag-fill-c, --title-tag-icon-l, and the twenty
+ *   Soft pills:         --style-soft-fill-l, --style-soft-fill-c, and the twenty
  *                       --style-<color>-fill tokens
+ *   Tag chips:          --title-tag-neutral-fill, --title-tag-quiet-fill, --title-tag-fill-l,
+ *                       --title-tag-fill-c, --title-tag-yellow-l-step,
+ *                       --title-tag-yellow-c-step, --title-tag-icon-l,
+ *                       --title-tag-icon-c-scale, --title-tag-band-l-step,
+ *                       --title-tag-band-c-scale, and the twenty --title-tag-<color>-fill
+ *                       tokens
  *
  * The role overrides, each optional, which THEME_OVERRIDE_TOKENS in the token contract
  * lists in full:

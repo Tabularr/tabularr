@@ -8,7 +8,7 @@
         "color": "style-red",
         "icon": "fa-tag"
       },
-      "expected": "<span class=\"title-tag-chip\" style=\"--title-tag-color:var(--style-red);--title-tag-fill:var(--style-red-fill)\"><i class=\"fa-solid fa-tag\" aria-hidden=\"true\"></i><span class=\"title-tag-chip-label\"><bdi>Anime</bdi></span></span>"
+      "expected": "<span class=\"title-tag-chip\" style=\"--title-tag-color:var(--style-red);--title-tag-fill:var(--title-tag-red-fill)\"><i class=\"fa-solid fa-tag\" aria-hidden=\"true\"></i><span class=\"title-tag-chip-label\"><bdi>Anime</bdi></span></span>"
     },
     {
       "name": "a palette color without an icon draws the dot",
@@ -16,7 +16,7 @@
         "label": "Kids",
         "color": "style-green"
       },
-      "expected": "<span class=\"title-tag-chip\" style=\"--title-tag-color:var(--style-green);--title-tag-fill:var(--style-green-fill)\"><span class=\"title-tag-chip-dot\" aria-hidden=\"true\"></span><span class=\"title-tag-chip-label\"><bdi>Kids</bdi></span></span>"
+      "expected": "<span class=\"title-tag-chip\" style=\"--title-tag-color:var(--style-green);--title-tag-fill:var(--title-tag-green-fill)\"><span class=\"title-tag-chip-dot\" aria-hidden=\"true\"></span><span class=\"title-tag-chip-label\"><bdi>Kids</bdi></span></span>"
     },
     {
       "name": "no color and no icon",
@@ -56,7 +56,7 @@
         "color": "style-blue",
         "href": "/media?temp_filters=%5B%5D&library_ids=__all__"
       },
-      "expected": "<a class=\"title-tag-chip\" href=\"/media?temp_filters=%5B%5D&amp;library_ids=__all__\" data-temp-filter style=\"--title-tag-color:var(--style-blue);--title-tag-fill:var(--style-blue-fill)\"><span class=\"title-tag-chip-dot\" aria-hidden=\"true\"></span><span class=\"title-tag-chip-label\"><bdi>4K</bdi></span></a>"
+      "expected": "<a class=\"title-tag-chip\" href=\"/media?temp_filters=%5B%5D&amp;library_ids=__all__\" data-temp-filter style=\"--title-tag-color:var(--style-blue);--title-tag-fill:var(--title-tag-blue-fill)\"><span class=\"title-tag-chip-dot\" aria-hidden=\"true\"></span><span class=\"title-tag-chip-label\"><bdi>4K</bdi></span></a>"
     },
     {
       "name": "an automatic chip names its source and carries the wand",
@@ -68,7 +68,7 @@
         "automatic": true,
         "tooltip": "Rule: Anime titles"
       },
-      "expected": "<a class=\"title-tag-chip is-automatic\" href=\"/media\" data-temp-filter data-tooltip=\"Rule: Anime titles\" style=\"--title-tag-color:var(--style-red);--title-tag-fill:var(--style-red-fill)\"><i class=\"fa-solid fa-tag\" aria-hidden=\"true\"></i><span class=\"title-tag-chip-label\"><bdi>Anime</bdi></span><i class=\"fa-solid fa-wand-magic-sparkles title-tag-chip-auto\" aria-hidden=\"true\"></i></a>"
+      "expected": "<a class=\"title-tag-chip is-automatic\" href=\"/media\" data-temp-filter data-tooltip=\"Rule: Anime titles\" style=\"--title-tag-color:var(--style-red);--title-tag-fill:var(--title-tag-red-fill)\"><i class=\"fa-solid fa-tag\" aria-hidden=\"true\"></i><span class=\"title-tag-chip-label\"><bdi>Anime</bdi></span><i class=\"fa-solid fa-wand-magic-sparkles title-tag-chip-auto\" aria-hidden=\"true\"></i></a>"
     },
     {
       "name": "an extra class follows the automatic marker class",

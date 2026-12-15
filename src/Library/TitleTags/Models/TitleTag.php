@@ -47,13 +47,16 @@ final readonly class TitleTag
      * Resolves a stored color into the fill of a Colorful chip, for `--title-tag-fill`.
      *
      * It mirrors `colorFillCssValue()` in the browser. Only a palette token has a fill of its
-     * own, a theme token, and any other color is null because tag-chip.css derives its fill.
+     * own, a theme token such as `--title-tag-red-fill`, and any other color is null because
+     * tag-chip.css derives its fill.
      */
     public static function cssFill(?string $stored): ?string
     {
         $raw = trim((string) $stored);
 
-        return in_array($raw, self::COLOR_TOKENS, true) ? 'var(--' . $raw . '-fill)' : null;
+        return in_array($raw, self::COLOR_TOKENS, true)
+            ? 'var(--title-tag-' . substr($raw, strlen('style-')) . '-fill)'
+            : null;
     }
 
     /** This tag's color as a CSS value, or null when it has none. */
