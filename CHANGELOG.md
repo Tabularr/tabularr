@@ -64,7 +64,7 @@ All notable changes to this project are documented here. The format follows
   the originals. Going back changes nothing. An MP4 that takes its subtitle as it is stays an MP4 in
   the same run. Label and Move to Trash ask the same for a subtitle track inside a MOV, an AVI, or a
   WebM.
-- **Languages — A track tagged `ice` is Icelandic.** Tabularr showed such a track as an unknown
+- **MediaInfo — A track tagged `ice` is Icelandic.** Tabularr showed such a track as an unknown
   language, and a language option with Icelandic in it did not cover the track. In a file name, `ice`
   is still read as the word, so `Black.Ice.srt` is not an Icelandic subtitle.
 - **Tasks — Save Posters saves the posters of new titles before you open a page.** After a library
