@@ -2083,8 +2083,8 @@ class ScanEnrichmentRunner
      * so a failed or interrupted one leaves it for the next scan.
      *
      * It is the plan's last phase, counting the titles merged of the titles owed. A merge that
-     * commits owes the posters of the titles the scan fetched to {@see PosterSavesOwed}, which the
-     * background runner saves after the scan, so the first page that shows them finds them saved.
+     * commits owes the posters of the titles the scan fetched to {@see PosterSavesOwed}, which the Save
+     * Posters task saves after the scan, so the first page that shows them finds them saved.
      * A merge over the whole library owes only the titles a sync wrote.
      *
      * @param string[] $rawDirs
