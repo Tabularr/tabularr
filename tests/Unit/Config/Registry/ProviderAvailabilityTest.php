@@ -6,6 +6,7 @@ namespace Tests\Unit\Config\Registry;
 
 use App\Config\Model\MetadataSource;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionNeed;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\StubConnectionRegistry;
@@ -111,6 +112,21 @@ final class ProviderAvailabilityTest extends TestCase
 
         self::assertTrue($availability->has(MetadataSource::from('plex')));
         self::assertSame(['plex' => 1], $availability->counts());
+    }
+
+    /**
+     * A media server that is set up but holds no API key is named, as Run Task names it, because
+     * "Needs a media server" would tell a person who has one that they have none. With no such
+     * connection, the need's own sentence stands.
+     */
+    public function testAnUnmetNeedNamesTheConnectionThatLacksItsKey(): void
+    {
+        $keyless = StubConnectionRegistry::of([StubConnectionRegistry::connection('plex', apiKey: '')])->providers();
+
+        self::assertSame('The connection "Plex" has no API key', $keyless->unmetSentence(ConnectionNeed::server()));
+        self::assertSame('The connection "Plex" has no API key', $keyless->unmetSentence(ConnectionNeed::managerOrServer()));
+        self::assertSame('Needs a media server', StubConnectionRegistry::of([StubConnectionRegistry::connection('sonarr', apiKey: '')])->providers()->unmetSentence(ConnectionNeed::server()));
+        self::assertSame('', StubConnectionRegistry::withTypes('plex')->providers()->unmetSentence(ConnectionNeed::server()));
     }
 
     /** Sources come back in enum order, so the payload the views read is stable. */

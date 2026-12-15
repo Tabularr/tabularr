@@ -399,6 +399,26 @@ final class LibraryStatisticsServiceAggregationTest extends TestCase
         ], $stats['media_manager_coverage']);
     }
 
+    /**
+     * A metadata provider's coverage sums each kind across the libraries, so TMDB over a Movies
+     * and a Series library holds both kinds and the panel picks those the settings name.
+     */
+    public function testAProvidersKindsSumAcrossLibraries(): void
+    {
+        $stats = $this->aggregateOf(
+            ['metadata_provider_coverage' => ['themoviedb' => ['movie' => ['total' => 10, 'linked' => 8]]]],
+            ['metadata_provider_coverage' => [
+                'themoviedb' => ['movie' => ['total' => 2, 'linked' => 2], 'series' => ['total' => 6, 'linked' => 5]],
+                'thetvdb'    => ['series' => ['total' => 6, 'linked' => 6]],
+            ]],
+        );
+
+        self::assertSame([
+            'themoviedb' => ['movie' => ['total' => 12, 'linked' => 10], 'series' => ['total' => 6, 'linked' => 5]],
+            'thetvdb'    => ['series' => ['total' => 6, 'linked' => 6]],
+        ], $stats['metadata_provider_coverage']);
+    }
+
     /** A payload with no coverage map at all contributes nothing rather than fataling. */
     public function testAPayloadWithNoCoverageMapContributesNothing(): void
     {

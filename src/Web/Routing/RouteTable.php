@@ -157,6 +157,7 @@ final class RouteTable
         \App\Web\Controllers\SetupFirstScanController $setupFirstScanController,
         \App\Web\Controllers\SetupLibrariesController $setupLibrariesController,
         \App\Web\Controllers\FolderEventsController $folderEventsController,
+        \App\Web\Controllers\TitleHistoryController $titleHistoryController,
         \App\Web\Controllers\OnlinePresetController $onlinePresetController,
         \App\Web\Controllers\PresetBrowserController $presetBrowserController,
         \App\Web\Controllers\PresetFlowController $presetFlowController,
@@ -174,7 +175,7 @@ final class RouteTable
         \App\Web\Controllers\TopbarController $topbarController,
     ): void {
         PathNavigationRoutes::register($router, $pathNavController, $pathListController);
-        MediaRoutes::register($router, $controller, $mediaDetailController, $mediaTreeController, $presetController, $libraryMaintenanceController, $selectionTrashController, $valueCatalogController, $styleRangeController, $folderEventsController, $onlinePresetController, $presetBrowserController, $presetFlowController, $newInstallLanding);
+        MediaRoutes::register($router, $controller, $mediaDetailController, $mediaTreeController, $presetController, $libraryMaintenanceController, $selectionTrashController, $valueCatalogController, $styleRangeController, $folderEventsController, $titleHistoryController, $onlinePresetController, $presetBrowserController, $presetFlowController, $newInstallLanding);
         TaskRoutes::register($router, $tasksController, $taskPartialsController, $serveController, $mediainfoController, $stagedFilesController, $stagedFilesPageController, $taskPinsController, $mediaTitleFolderChoicesController, $matcherCalibrationController);
         LibraryRoutes::register($router, $libraryController, $connectionsController, $libraryMaintenanceController, $workFolderController, $noticeController, $mediaLocationController, $connectionAutofillController, $connectionDataController, $libraryPathMetadataController);
         SettingsRoutes::register($router, $libraryStatsController, $settingsController, $settingsSaveController, $settingsToolsController, $settingsDirectoryController, $settingsStatusController, $versionTagSettingsController, $settingsBackupController, $pathMappingController, $scheduleController, $taskPresetPageController, $triggerController, $settingsSearchController, $settingsKeyboardController, $titleTagController, $titleTagPageController, $titleTagSyncController, $titleTagEditorController, $metadataSettingsController, $titleTagStarterController, $titleTagSetController);

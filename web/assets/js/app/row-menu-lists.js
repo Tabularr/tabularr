@@ -80,7 +80,7 @@ declareRowMenu("trashed-file", {
     ],
 });
 
-// Metadata Matches: a title, a moved title, an episode order, and a file a media server shows wrong.
+// Metadata Matches: a title, an episode order, and a file a media server shows wrong.
 declareRowMenu("review-title", {
     groups: [
         [
@@ -89,8 +89,6 @@ declareRowMenu("review-title", {
             {action: "open", icon: "open-in-player"},
         ],
         [
-            {action: "keep-one", label: "Keep as One Title", icon: "match-confirm"},
-            {action: "keep-both", label: "Keep Both", icon: "grouped-items"},
             {action: "use-order", icon: "episode-order"},
             {action: "set-in-plex", label: "Set Episode Order…", icon: "episode-order"},
             {action: "clear-decision", label: "Clear Decision", icon: "reset"},

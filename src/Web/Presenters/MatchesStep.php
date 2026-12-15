@@ -11,7 +11,8 @@ use App\Core\Utils\CountFormatter;
  * counts less than it could, a progress bar with its sentence, and what waits in it.
  *
  * A card with nothing waiting reads "Nothing waiting" and keeps its button, because every area is
- * always open. The first line that waits gives the area's suggestion, the one sentence its
+ * always open, except a card whose area needs a connection that is not there, which says what it
+ * needs in their place. The first line that waits gives the area's suggestion, the one sentence its
  * Suggested box shows, and the overview's when the card is the first with something waiting.
  */
 final readonly class MatchesStep
@@ -26,6 +27,7 @@ final readonly class MatchesStep
      * @param string $suggestion The sentence that says what to do first in the area, or '' when nothing waits.
      * @param array{0: string, 1: string} $noun What the area's waiting count counts, for one and for more.
      * @param array{0: string, 1: string}|array{} $opens The view and group that list what the suggestion names, which the area's address opens, or none while nothing waits.
+     * @param string $needs What the area needs while no connection serves it, such as "Needs a media server", or ''.
      */
     public function __construct(
         public MatchesArea $area,
@@ -38,6 +40,7 @@ final readonly class MatchesStep
         public string $suggestion = '',
         public array $noun = ['title', 'titles'],
         public array $opens = [],
+        public string $needs = '',
     ) {}
 
     /** What waits in the area, which is the sum of its lines that wait. */

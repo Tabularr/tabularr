@@ -155,7 +155,7 @@ final class V280FilterTableChangeCountsTest extends TestCase
         foreach ([
             'media_entry_people' => 'credit_detail', 'media_file_releases' => 'release_group', 'media_file_server_added_dates' => 'added_at',
             'media_new_subtitles' => 'checked_at', 'media_subtitle_downloads' => 'read_at', 'media_title_names' => 'name',
-            'media_title_people' => 'credit_detail', 'media_title_tags' => 'updated_at', 'mediamanager_entries' => 'title',
+            'media_title_people' => 'credit_detail', 'media_title_tags' => 'changed_at', 'mediamanager_entries' => 'title',
             'mediamanager_file_custom_formats' => 'mediamanager_custom_format_id', 'mediamanager_files' => 'quality_name', 'mediamanager_volumes' => 'updated_at',
             'mediaserver_files' => 'edition_title', 'mediaserver_libraries' => 'title', 'mediaserver_volumes' => 'updated_at',
             'metadataprovider_entry_matches' => 'state', 'nfo_entries' => 'updated_at', 'nfo_files' => 'updated_at', 'nfo_titles' => 'updated_at',
@@ -250,7 +250,12 @@ final class V280FilterTableChangeCountsTest extends TestCase
         self::assertTrue($this->db->exec('DROP TABLE main.app_table_changes'));
         $logger = self::createStub(LoggerInterface::class);
         $ddl = new SchemaDdlOperations($this->main, $logger);
+        // V279 counts the moved title pairs, which a database of its day held and V331 drops.
+        self::assertTrue($this->db->exec('CREATE TABLE main.media_title_move_pairs (id INTEGER PRIMARY KEY, media_title_id INTEGER NOT NULL, new_media_title_id INTEGER NOT NULL, found_at TEXT NOT NULL, kept_apart_at TEXT)'));
         self::assertTrue((new V279TableChangeCounts())->apply($this->db, $ddl, $logger)->isSuccess());
+        // V331 drops the pairs table with its triggers and its count.
+        self::assertTrue($this->db->exec('DROP TABLE main.media_title_move_pairs'));
+        self::assertTrue($this->db->exec("DELETE FROM main.app_table_changes WHERE name = 'media_title_move_pairs'"));
         self::assertNotSame($fresh, $this->countObjects(), 'V279 alone counts fewer tables.');
 
         $step = new V280FilterTableChangeCounts();

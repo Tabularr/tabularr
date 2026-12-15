@@ -81,8 +81,6 @@ final readonly class MatchesOverviewModel
         }
         $noMatch = $figures->noMatch();
         $ordered = [[$noMatch, ['Choose a match for the title that Tabularr could not match by itself.', 'Choose a match for the ' . CountFormatter::format($noMatch) . ' titles that Tabularr could not match by itself.'], [ReviewMatchesQuery::NOT_FOUND, '']]];
-        $counts[] = new MatchesCount($figures->moved, 'title was found at a new folder.', 'titles were found at a new folder.', MatchesTone::Wait);
-        $ordered[] = [$figures->moved, ['Decide the title that was found at a new folder.', 'Decide the ' . CountFormatter::format($figures->moved) . ' titles that were found at a new folder.'], [ReviewMatchesQuery::MOVED, '']];
         $quiet = [];
         $answers = [];
         foreach ($figures->missing as $missing) {
@@ -166,8 +164,11 @@ final readonly class MatchesOverviewModel
 
     private static function servers(MatchesFigures $figures): MatchesStep
     {
+        if ($figures->serversNeeded !== '') {
+            return new MatchesStep(MatchesArea::Servers, [], progressText: 'Tabularr checks every episode a media server shows after each sync.', noun: ['series', 'series'], needs: $figures->serversNeeded);
+        }
         if (!$figures->serversOn) {
-            return new MatchesStep(MatchesArea::Servers, [], [$figures->serversConnected > 0 ? MatchesNote::ServerNotRead : MatchesNote::NoServer], progressText: 'Tabularr checks every episode a media server shows after each sync.', noun: ['series', 'series']);
+            return new MatchesStep(MatchesArea::Servers, [], [MatchesNote::ServerNotRead], progressText: 'Tabularr checks every episode a media server shows after each sync.', noun: ['series', 'series']);
         }
         $switch = $figures->serverGroup(EpisodeOrderGroup::Switch);
         $needs = $figures->serverGroup(EpisodeOrderGroup::Needs);

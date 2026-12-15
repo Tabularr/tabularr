@@ -329,7 +329,7 @@ text the Tabularr Metadata Provider answers, and what a provider is asked in all
   `UntranslatedText` tells one by a title that is the original one in another language, and by an episode or
   season that is a word and a number with no summary beside it, as TMDB's `Folge 3`.
 - A first source with nothing for a field, or with no row at all, falls through.
-- A search match nobody confirmed still gives no title, year, or ID.
+- A search match nobody confirmed still gives no title, year, release date, or ID.
 - A match on an NFO file's ID gives a title and a year, but no ID.
 - A title no source gives an original title keeps its usual one. An album has none, because a source's
   original title there is a track's artist.
@@ -435,7 +435,8 @@ A metadata provider's expiry and deletion, Clear Connection Data for any connect
 item a merge newly judges another work, and an NFO file that says less than it did or went owe the merge.
 A connection of any source turned on or off, deleted, or brought back owes a plain merge of the
 titles it holds a row of, with `data_went` 0, because the merge then reads another connection's row,
-or none. "A connection that is off" below has the rule.
+or none. The save records the connection alone, and the next repayment or scan owes its titles
+before it merges. "A connection that is off" below has the rule.
 Any merge of a title that owes one merges it as the repayment does, so a scan or a sync that reaches
 the title first gives the same values as the repayment, which then changes nothing.
 
@@ -488,7 +489,10 @@ Provider and Subtitle Score columns read what a subtitle manager such as Bazarr 
 connection is in use, so a Bazarr that is off leaves them empty as well. A title's stored added
 date leaves out the dates of a connection that is off too, and a trigger works it out again for each
 title the connection holds a row of when the connection is turned off, turned on, or deleted, which
-[DATABASE.md](DATABASE.md) describes under `V327TitleAddedDatesFromFiles`.
+[DATABASE.md](DATABASE.md) describes under `V327TitleAddedDatesFromFiles`. A file's stored added
+date, the File Added field, leaves out a media server that is off as well, and its files are dated
+again by the system task Rebuild File Added Dates after such a change, which DATABASE.md describes
+under `V330FileAddedDatesFromServersInUse`.
 
 A read of a connection's own rows passes `everyConnection` to a winning row builder, as the Sources tab
 and the Overview in the Media Table do, so they show what a connection that is off holds and say that

@@ -15,7 +15,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
 use App\Library\TitleTags\Remote\HeldTagLink;
-use App\Library\TitleTags\Remote\TitleTagOutboundDiffer;
+use App\Library\TitleTags\State\TitleTagSendStatus;
 use App\MediaServer\MediaServerService;
 use App\MetadataProvider\Support\ShownTitleIdentity;
 
@@ -63,16 +63,6 @@ final class TagEditorQuery
             return Result::success('The tag no longer exists.', LogLevel::Debug);
         }
 
-        $sources = $this->runner->fetchAll(
-            'SELECT source_kind, source_key, COUNT(DISTINCT media_title_id) AS titles
-               FROM media_title_tags WHERE tag_id = :id GROUP BY source_kind, source_key',
-            [':id' => [$tagId, SQLITE3_INTEGER]],
-            'editor tag sources',
-            LogCategory::forClass(self::CATEGORY),
-        );
-        if ($sources->isFailure()) {
-            return $sources;
-        }
         $total = $this->runner->fetchOne(
             'SELECT COUNT(DISTINCT media_title_id) AS titles FROM media_title_tags WHERE tag_id = :id',
             [':id' => [$tagId, SQLITE3_INTEGER]],
@@ -82,32 +72,19 @@ final class TagEditorQuery
         if ($total->isFailure()) {
             return $total;
         }
-        $byLink = [];
-        $manual = 0;
-        $rule = 0;
-        foreach ($sources->getValue() as $source) {
-            $titles = RowCast::int($source['titles'] ?? null);
-            $kind = RowCast::string($source['source_kind'] ?? null);
-            $key = RowCast::string($source['source_key'] ?? null);
-            if ($kind === 'integration' && str_starts_with($key, 'mapping:')) {
-                $byLink[(int) substr($key, 8)] = $titles;
-            } elseif ($kind === 'manual') {
-                $manual += $titles;
-            } elseif ($kind === 'rule') {
-                $rule += $titles;
-            }
-        }
-
         /* sql-identifier: HeldTagLink builds the held test from the literal alias it is given */
         $links = $this->runner->fetchAll(
             'SELECT m.id, m.connection_id, c.name AS connection_name, c.type AS connection_type,
-                    m.remote_key, m.remote_name, m.direction, ' . HeldTagLink::columnsSql('m') . ',
-                    (SELECT COUNT(*) FROM tag_owed_pushes o WHERE o.mapping_id = m.id AND o.last_error IS NOT NULL) AS waiting_pushes,
-                    (SELECT o.last_error FROM tag_owed_pushes o WHERE o.mapping_id = m.id AND o.last_error IS NOT NULL
-                      ORDER BY o.updated_at DESC, o.id DESC LIMIT 1) AS waiting_reason
+                    m.remote_key, m.remote_name, m.direction, ' . HeldTagLink::columnsSql('m') . ",
+                    (SELECT COUNT(*) FROM tag_mapping_titles r WHERE r.mapping_id = m.id AND r.confirmed IN (1, 2)) AS title_count,
+                    (SELECT COUNT(*) FROM tag_mapping_titles r WHERE r.mapping_id = m.id AND r.send_state IN ('waiting', 'sent')) AS waiting_sends,
+                    (SELECT COUNT(*) FROM tag_mapping_titles r WHERE r.mapping_id = m.id AND r.send_state IN ('waiting', 'sent')
+                        AND COALESCE(r.last_error, '') <> '') AS waiting_pushes,
+                    (SELECT r.last_error FROM tag_mapping_titles r WHERE r.mapping_id = m.id AND r.send_state IN ('waiting', 'sent')
+                        AND COALESCE(r.last_error, '') <> '' ORDER BY r.id DESC LIMIT 1) AS waiting_reason
                FROM tag_mappings m JOIN connections c ON c.id = m.connection_id
               WHERE m.tag_id = :id AND c.deleted_at IS NULL
-              ORDER BY c.name COLLATE NOCASE, m.remote_name COLLATE NOCASE, m.id',
+              ORDER BY c.name COLLATE NOCASE, m.remote_name COLLATE NOCASE, m.id",
             [':id' => [$tagId, SQLITE3_INTEGER]],
             'editor tag links',
             LogCategory::forClass(self::CATEGORY),
@@ -117,11 +94,10 @@ final class TagEditorQuery
         }
         $items = [];
         foreach ($links->getValue() as $link) {
-            $link['title_count'] = $byLink[RowCast::int($link['id'] ?? null)] ?? 0;
             $item = TagViewLink::fromRow($link);
             // A held link under another name says what Keep New Name would send into that tag.
             if ($item->appName !== '') {
-                $adds = TitleTagOutboundDiffer::addsOnceKept($this->runner, $item->id);
+                $adds = TitleTagSendStatus::addsOnceKept($this->runner, $item->id);
                 if ($adds->isFailure()) {
                     return $adds;
                 }
@@ -134,8 +110,6 @@ final class TagEditorQuery
             $tagRow,
             $items,
             RowCast::int($total->getValue()['titles'] ?? null),
-            $manual,
-            $rule,
         ), 'Tag loaded.', LogLevel::Debug);
     }
 

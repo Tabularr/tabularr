@@ -32,6 +32,15 @@ final class LibraryPurgeConfirmTest extends ControllerDatabaseTest
         'nfo_people.person_id' => 'a foreign key clears the link to a person the purge deletes, and no scan writes one',
     ];
 
+    /** A purge that removes titles writes these to the Title History of what it keeps, and the reader loses nothing by it. */
+    private const array TITLES_GONE_UNLISTED = [
+        'media_titles.merged_into_id' => 'a title merged into a purged title stays, as a title of its own',
+        'media_title_events.other_title_id' => 'a Title History row that named a purged title names none',
+        'media_title_events.actor' => 'the Title History rows the purge writes say Tabularr made them',
+        'media_title_events.job_id' => 'the Title History rows the purge writes say Tabularr made them',
+        'media_title_events.part_of' => 'the Title History rows the purge writes say Tabularr made them',
+    ];
+
     /** A title the purge keeps that its files dated, which a trigger dates again from the files it keeps. */
     private const string DATED_AGAIN = 'a title dated by its files is dated again by the files it keeps, and the files come back with their date';
 
@@ -50,7 +59,7 @@ final class LibraryPurgeConfirmTest extends ControllerDatabaseTest
 
         $writes = $this->writesOf(fn(): Result => $scope === 'path' ? $purger->purgeByPath($this->libraryPath) : $purger->purgeByLibrary(1));
 
-        self::assertConfirmListsTheWrites(ScannedData::cases(), $writes, self::PURGE_UNLISTED);
+        self::assertConfirmListsTheWrites(ScannedData::cases(), $writes, [...self::PURGE_UNLISTED, ...self::TITLES_GONE_UNLISTED]);
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM media_titles'));
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM media_title_tags'), 'A tag a person added goes with its title.');
         self::assertFileExists($this->libraryPath . '/Example/episode.mkv');
@@ -80,7 +89,7 @@ final class LibraryPurgeConfirmTest extends ControllerDatabaseTest
 
         $writes = $this->writesOf(fn(): Result => $this->service(LibraryDataPurger::class)->purgeOrphanedFiles());
 
-        self::assertConfirmListsTheWrites(ScannedData::ofTitles(), $writes, self::PURGE_UNLISTED);
+        self::assertConfirmListsTheWrites(ScannedData::ofTitles(), $writes, [...self::PURGE_UNLISTED, ...self::TITLES_GONE_UNLISTED]);
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM media_titles'));
     }
 
@@ -92,7 +101,7 @@ final class LibraryPurgeConfirmTest extends ControllerDatabaseTest
         // The title holds a manual tag, so it goes only when checked.
         $writes = $this->writesOf(fn(): Result => $this->service(LibraryDataPurger::class)->purgeTitlesEmptiedByMoves([1]));
 
-        self::assertConfirmListsTheWrites(ScannedData::ofTitles(), $writes, self::PURGE_UNLISTED);
+        self::assertConfirmListsTheWrites(ScannedData::ofTitles(), $writes, [...self::PURGE_UNLISTED, ...self::TITLES_GONE_UNLISTED]);
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM media_titles'));
     }
 
@@ -163,7 +172,7 @@ final class LibraryPurgeConfirmTest extends ControllerDatabaseTest
         $this->insert('media_entries', ['id' => 1, 'media_title_id' => 1, 'media_volume_id' => 1, 'number' => 1, 'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00']);
         $this->insert('media_entry_items', ['media_entry_id' => 1, 'media_item_id' => $this->db->querySingle('SELECT media_item_id FROM media_files WHERE id = 1'), 'media_title_id' => 1, 'created_at' => '2026-01-01 00:00:00']);
         $this->insert('tags', ['id' => 1, 'tag_key' => 'mine', 'label' => 'Mine', 'label_normalized' => 'mine', 'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00']);
-        $this->insert('media_title_tags', ['media_title_id' => 1, 'tag_id' => 1, 'source_kind' => 'manual', 'source_key' => 'user', 'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00']);
+        $this->insert('media_title_tags', ['media_title_id' => 1, 'tag_id' => 1, 'source_kind' => 'person', 'source_key' => '', 'changed_at' => '2026-01-01 00:00:00']);
         $this->insert('media_file_events', ['media_file_id' => 1, 'kind' => 'modified']);
         $this->insert('media_file_trash_entries', ['media_file_id' => 2, 'trashed_path' => $this->root . '/trash/old.mkv']);
     }

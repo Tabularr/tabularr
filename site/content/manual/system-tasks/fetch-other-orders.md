@@ -1,7 +1,7 @@
 ---
 title: Fetch Other Orders
 description: Fetch Other Orders fetches the episode orders TMDB and TVDB offer, such as DVD and Absolute, for every series whose orders Tabularr does not hold yet, so each series' Episode Matching card counts your files in each of them.
-order: 61
+order: 62
 covers:
   - task:6e993606
   - src/Tasks/System/FetchOtherOrdersSystemTask.php
@@ -40,7 +40,7 @@ After it, a series' orders are fetched again only on a day the provider's own li
 
 ### The run after an update
 
-The first start after an update from a version whose scans did not fetch every order marks the run as owed. While it is owed, Tabularr starts the task by itself about a minute later, with the task's own priority and time limit, and only when no run of it is unfinished. It asks only the providers whose connections are turned on, and it waits while neither TMDB nor TVDB is on. A run that stops at its time limit leaves the run owed, so Tabularr starts the next one about 10 minutes after it ended, and that one fetches the rest.
+The first start after an update from a version whose scans did not fetch every order marks the run as owed. While it is owed, Tabularr starts the task by itself five minutes after it started, so the pages you open first are not slowed by it, with the task's own priority and time limit, and only when no run of it is unfinished. It asks only the providers whose connections are turned on, and it waits while neither TMDB nor TVDB is on. A run that stops at its time limit leaves the run owed, so Tabularr starts the next one about 10 minutes after it ended, and that one fetches the rest.
 
 A series that TMDB or TVDB did not answer for, because the provider was down, did not answer in time, or was held by the connection monitor, keeps the run owed too. Its closing line says how many series wait for which provider, and Tabularr asks them again by itself about an hour later, then again after each wait an order that failed sets, until every series has had an answer. A provider that says it holds no such series or order has answered. Once a run reaches its end with an answer for every series, whether Tabularr or you started it, nothing starts it by itself again.
 

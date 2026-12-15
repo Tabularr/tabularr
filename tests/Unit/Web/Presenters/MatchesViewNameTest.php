@@ -24,7 +24,6 @@ final class MatchesViewNameTest extends TestCase
     {
         yield 'no title match' => [ReviewMatchesQuery::NOT_FOUND, '', '', null, 'No Match', 'Title: No Match'];
         yield 'missing' => [ReviewMatchesQuery::MISSING_PREFIX . 'thetvdb', '', 'TVDB', null, 'Missing TVDB', 'Title: Missing TVDB'];
-        yield 'moved' => [ReviewMatchesQuery::MOVED, '', '', null, 'Moved', 'Title: Moved'];
         yield 'matched' => [ReviewMatchesQuery::MATCHED_PREFIX . 'themoviedb', '', 'TMDB', null, 'Matched TMDB', 'Title: Matched TMDB'];
         yield 'set by you' => [ReviewMatchesQuery::YOURS, '', '', null, 'Set by You', 'Title: Set by You'];
         yield 'hidden' => [ReviewMatchesQuery::HIDDEN, '', '', null, 'Hidden', 'Title: Hidden'];
@@ -76,7 +75,7 @@ final class MatchesViewNameTest extends TestCase
     {
         $terms = static fn(MatchesArea $area): array => array_column(MatchesViewName::legend($area), 'term');
 
-        self::assertSame(['No Match', 'Moved', 'Missing', 'Matched', 'Set by You', 'Hidden'], $terms(MatchesArea::Titles));
+        self::assertSame(['No Match', 'Missing', 'Matched', 'Set by You', 'Hidden'], $terms(MatchesArea::Titles));
         self::assertSame([MatchesViewName::NO_MATCH, ...array_map(static fn(EpisodeOrderGroup $group): string => $group->label(), EpisodeOrderGroup::cases())], $terms(MatchesArea::Episodes));
         self::assertSame([MatchesViewName::NO_MATCH, 'Wrong Order', 'No Perfect Match'], $terms(MatchesArea::Servers));
         self::assertSame(['Only on', 'Unlinked Records', 'Different Seasons'], $terms(MatchesArea::Compare));

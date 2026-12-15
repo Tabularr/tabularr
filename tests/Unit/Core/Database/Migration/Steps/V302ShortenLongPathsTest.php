@@ -7,6 +7,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 use App\Core\Database\Migration\Steps\V302ShortenLongPaths;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Tasks\Execution\TaskRegistry;
+use Tests\Support\BeforeTitleHistory;
 use Tests\Support\LibraryMutationDatabaseTest;
 
 /**
@@ -104,6 +105,7 @@ final class V302ShortenLongPathsTest extends LibraryMutationDatabaseTest
     public function testTheReasonAndTheRecordOfShortenedNamesAreAdded(): void
     {
         $this->exec('DROP TABLE media_file_shortened_names');
+        BeforeTitleHistory::main($this->db);
         $this->exec('ALTER TABLE media_title_folder_choices DROP COLUMN reason');
 
         $this->applyTwice();

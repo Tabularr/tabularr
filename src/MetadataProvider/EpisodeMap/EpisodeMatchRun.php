@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MetadataProvider\EpisodeMap;
 
+use App\Library\Scanner\MediaPartParser;
 use App\MetadataProvider\Models\MetadataProviderEpisode;
 
 /**
@@ -1137,13 +1138,17 @@ final class EpisodeMatchRun
      * group follows a dash with no space after it, and its name may hold an underscore, a dash, or a
      * second word, as `-Koten_Gars`, `-F-R`, and `-cYpHer HONE` do. An absolute number or a year that
      * stands before the title on its own, as `S18E44 - 987 - A Dream Encounter!` and
-     * `S01E004 - 1982 - The Chopper` have, is no part of it.
+     * `S01E004 - 1982 - The Chopper` have, is no part of it. A part ending after the group, as Tabularr
+     * writes one after Sonarr's name in `Diabolic -ECI - part2`, stays after the title, as `Diabolic -
+     * part2`, so the title is read without the group and the part is still told.
      */
     public static function titleText(string $fileName): string
     {
         $tail = self::withoutRelease(preg_split('/s\d{1,4}e\d{1,4}(?:[-e]+\d{1,4})*/i', $fileName, 2)[1] ?? '');
-        $tail = preg_replace('/\.\w{2,4}$/', '', rtrim($tail)) ?? $tail;
-        $tail = preg_replace('/\s-[\p{L}\p{N}][^\s]*(?:\s[\p{L}\p{N}][^\s]*)?$/u', '', rtrim($tail)) ?? $tail;
+        $tail = rtrim(preg_replace('/\.\w{2,4}$/', '', rtrim($tail)) ?? $tail);
+        $ending = MediaPartParser::partEnding($tail);
+        $tail = substr($tail, 0, strlen($tail) - strlen($ending));
+        $tail = (preg_replace('/\s-[\p{L}\p{N}][^\s]*(?:\s[\p{L}\p{N}][^\s]*)?$/u', '', rtrim($tail)) ?? $tail) . $ending;
 
         return trim(preg_replace('/^[\s._-]*(?:\d{1,4}\s+-\s+(?:[\s._-]*-\s+)?)?/', '', $tail) ?? $tail);
     }

@@ -549,6 +549,12 @@ services:
         tags:
             - phpstan.rules.rule
     -
+        # The release date a person sees goes through ShownTitleIdentity; the rule's ALLOWED list
+        # holds the classes that read the title's own date on purpose, each with its reason.
+        class: Tests\PHPStan\Rules\TitleReleaseDateMustUseShownAuthorityRule
+        tags:
+            - phpstan.rules.rule
+    -
         # No quote-doubling str_replace escapes and no string-returning
         # build*Condition methods anywhere in App: a value is bound through
         # SqlFragment and an identifier goes through SqlIdentifier::quote().
@@ -992,7 +998,8 @@ services:
                 # record of the webhooks an app may have saved late, the metadata providers' shared
                 # turns, the addresses of the Plex connections' host names, the names of this computer that
                 # only the resolver gives, the receipts of the address check's codes, a person's request that
-                # the background runner release its memory, the marker that names
+                # the background runner release its memory, the background runner's first start that the
+                # startup wait counts from, the marker that names
                 # the checkout whose code owns a development data root's database copy, and the data root's
                 # own folders.
                 - App\Backup\Recovery\NewerDataRestore
@@ -1005,6 +1012,7 @@ services:
                 - App\Config\Loading\DirectoryValidator
                 - App\Config\Writing\ConfigJsonStore
                 - App\Core\Background\BackgroundLauncher
+                - App\Core\Background\RunnerStartupWait
                 - App\Core\Database\Migration\MigrationLock
                 - App\Core\Database\Migration\MigrationRunnerLauncher
                 - App\Core\Database\Migration\MigrationRunnerStartClaim
@@ -1151,6 +1159,10 @@ services:
             # The engine words its own reasons as FileReport::REASON_* constants.
             engineNamespacePrefixes:
                 - App\Tasks\Batch\
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\DatabaseTimestampMustUseDbClockRule
         tags:
             - phpstan.rules.rule
     -
@@ -1427,6 +1439,61 @@ services:
         tags:
             - phpstan.rules.rule
     -
+        # The writers of what the Title History records. Triggers write each change's row, and a
+        # writer whose change is not the one its trigger names, Tabularr for a folder and a person
+        # for a choice, names its cause through TitleHistory::record(). See docs/MEDIA_IDENTITY.md
+        # "Title History".
+        class: Tests\PHPStan\Rules\TitleChangeWritersRule
+        arguments:
+            tables:
+                metadataprovider_title_choices:
+                    - App\Library\Identity\TitleFoldRepository
+                    - App\MetadataProvider\NextEpisode\NextEpisodeRepository
+                    - App\MetadataProvider\Repositories\MetadataProviderTitleChoiceRepository
+                    - App\Web\Repositories\EpisodeOrderReviewRepository
+                media_title_metadata_choices:
+                    - App\Library\Identity\TitleFoldRepository
+                    - App\Library\MetadataChoices\TitleMetadataChoiceRepository
+                media_title_folder_choices:
+                    - App\Library\Identity\TitleFoldRepository
+                    - App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository
+                tag_mapping_exclusions:
+                    - App\Library\Identity\TitleFoldRepository
+                    - App\Library\TitleTags\TitleTagMappingExclusionRepository
+                metadataprovider_entry_matches:
+                    - App\Library\Identity\TitleFoldRepository
+                    - App\MetadataProvider\EpisodeMap\EpisodeMapRepository
+                    - App\MetadataProvider\Repositories\MetadataProviderTitleRepository
+                media_title_tags:
+                    - App\Library\TitleTags\State\TitleTagChanges
+                title_tag_removals:
+                    - App\Library\TitleTags\State\TitleTagChanges
+                media_title_events:
+                    - App\Library\Identity\MediaIdentityPurgeRepository
+                    - App\Library\Identity\TitleMergeRepository
+                    - App\Library\TitleHistory\TitleHistory
+                media_title_split_choices:
+                    - App\Library\Identity\MediaIdentityPurgeRepository
+                    - App\Library\Identity\TitleMergeRepository
+            columns:
+                media_titles:
+                    columns:
+                        - title_path
+                        - merged_into_id
+                    classes:
+                        - App\Library\Identity\MediaIdentityRepository
+                        - App\Library\Identity\MediaIdentityPurgeRepository
+                        - App\Library\Identity\TitleMergeRepository
+                        - App\MediaManager\Repositories\MediaManagerSatelliteRepository
+            allowlistedPrefixes:
+                # A schema step and the fresh schema write rows the triggers record or create.
+                - App\Core\Database\Migration\Steps\
+                - App\Core\Database\Schema\
+                # Fixtures seed rows in every shape a test needs.
+                - Tests\
+        tags:
+            - phpstan.rules.rule
+    -
         # FrankenPHP worker mode: the container is built once per process and then serves
         # thousands of requests, so anything written onto $this outlives the request that
         # produced it. The first request through each worker would pin its answer for every
@@ -1651,6 +1718,13 @@ services:
         # outside ConnectionInUseSql. The migration steps keep their SQL. See CODING_STANDARDS.md
         # "Connections in use — `ConnectionInUseSql` is the single authority".
         class: Tests\PHPStan\Rules\ConnectionInUseMustUseAuthorityRule
+        tags:
+            - phpstan.rules.rule
+
+    -
+        # No string in App\ or in a view template says by hand what connection a piece of work
+        # needs, outside ConnectionNeed. See CODING_STANDARDS.md "Work that needs a connection".
+        class: Tests\PHPStan\Rules\ConnectionNeedMustUseAuthorityRule
         tags:
             - phpstan.rules.rule
 

@@ -24,7 +24,6 @@ final readonly class MatchesFigures
      *        a server whose series Tabularr has not read yet is told from no server at all.
      * @param int $toDecide The titles the half of No Match with candidates lists.
      * @param array<string, int> $notFound The titles the half of No Match with no candidates lists, keyed by the provider's label.
-     * @param int $moved The pairs Moved lists.
      * @param int $hidden The titles and the files Hidden lists.
      * @param list<array{service: string, label: string, count: int, needed: int, unneeded: array<string, int>, fetchFailed: int}> $missing
      *        Each usable provider: the titles its Missing view lists, how many of them are of a kind
@@ -41,6 +40,7 @@ final readonly class MatchesFigures
      * @param int $yours The title matches a person decided, which Set by You lists.
      * @param bool $tmdbOn Whether TMDB is usable, which Title Matching says when it is not.
      * @param bool $plexConnected Whether a Plex connection is turned on, which the overview's line about moving Plex libraries needs.
+     * @param string $serversNeeded What Media Server Matching needs while no media server is connected, as {@see \App\Config\Registry\ProviderAvailability::unmetSentence()} says it, or ''.
      */
     public function __construct(
         public bool $matchingOn = true,
@@ -49,7 +49,6 @@ final readonly class MatchesFigures
         public int $serversConnected = 0,
         public int $toDecide = 0,
         public array $notFound = [],
-        public int $moved = 0,
         public int $hidden = 0,
         public array $missing = [],
         public int $titles = 0,
@@ -63,6 +62,7 @@ final readonly class MatchesFigures
         public int $yours = 0,
         public bool $tmdbOn = true,
         public bool $plexConnected = false,
+        public string $serversNeeded = '',
     ) {}
 
     /** The titles No Match lists: those with candidates and those with none. */

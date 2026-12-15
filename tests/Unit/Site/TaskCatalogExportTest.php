@@ -175,7 +175,7 @@ final class TaskCatalogExportTest extends TestCase
 
     /**
      * An option whose default is below its minimum is one the page that starts the task always
-     * fills in, such as the pair Keep as One Title joins, so `tasks.json` marks it and its task
+     * fills in, such as the version Restore File Version puts back, so `tasks.json` marks it and its task
      * page shows "Filled in by the page" rather than a default the option refuses.
      */
     public function testAnOptionWhoseDefaultIsBelowItsMinimumIsFilledInByThePage(): void
@@ -202,10 +202,10 @@ final class TaskCatalogExportTest extends TestCase
             }
         }
 
-        self::assertContains('7c4ee5d0 moved_title_pair_id', $filled, 'Title Pair to Join of Keep as One Title is filled in by the Metadata Matches page.');
+        self::assertContains('397a792f restore_media_file_id', $filled, 'Version to Restore of Restore File Version is filled in by File History.');
         self::assertStringContainsString(
-            '| *Title Pair to Join* | Filled in by the page | This pair, from the Title: Moved view of Metadata Matches, becomes one title. At least 1. |',
-            $blocks->expand('<!-- task:options 7c4ee5d0 -->')['markdown'],
+            '| *Version to Restore* | Filled in by the page | This version returns to its path. At least 1. |',
+            $blocks->expand('<!-- task:options 397a792f -->')['markdown'],
         );
     }
 

@@ -11,8 +11,8 @@ use App\Core\Utils\CountFormatter;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\Models\TitleTag;
 use App\Library\TitleTags\Models\TitleTagDeleteImpact;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
-use App\Library\TitleTags\Remote\TitleTagPushDrainer;
+use App\Library\TitleTags\State\TitleTagChanges;
+use App\Library\TitleTags\State\TitleTagRemoteClear;
 use App\Library\TitleTags\Sync\TagSkipRepository;
 
 /**
@@ -31,8 +31,8 @@ final class TitleTagDeleteService
         private readonly TitleTagReferenceStore $references,
         private readonly TitleTagIntegrationService $integration,
         private readonly TagSkipRepository $skips,
-        private readonly TitleTagOwedPushRepository $owedPushes,
-        private readonly TitleTagPushDrainer $drainer,
+        private readonly TitleTagRemoteClear $remoteClear,
+        private readonly TitleTagChanges $changes,
         private readonly MediaWriteTransaction $transaction,
     ) {}
 
@@ -184,9 +184,9 @@ final class TitleTagDeleteService
             }
         }
 
-        $assignments = $this->tags->deleteAssignments($tag->id);
-        if ($assignments->isFailure()) {
-            return $assignments;
+        $forgotten = $this->changes->forgetTag($tag->id);
+        if ($forgotten->isFailure()) {
+            return $forgotten;
         }
         $workspaces = $this->references->deleteTitleTagWorkspaces($tag->tagKey);
         if ($workspaces->isFailure()) {
@@ -230,27 +230,16 @@ final class TitleTagDeleteService
             if (!$pushes->getValue()) {
                 return Result::invalidArgumentFailure('Only a link that pushes to the linked connection can clear its titles there.');
             }
-            $queued = $this->integration->queueRemoteClear($linkId);
-            if ($queued->isFailure()) {
-                return $queued;
-            }
         }
         if ($chosen === []) {
             return Result::successWithInt(0, 'No connection tag to clear.', LogLevel::Debug);
         }
 
-        $drained = $this->drainer->drainAll();
-        if ($drained->isFailure()) {
-            return $drained;
+        $cleared = $this->remoteClear->clear($chosen);
+        if ($cleared->isFailure()) {
+            return $cleared;
         }
-        $pending = 0;
-        foreach ($chosen as $linkId) {
-            $left = $this->owedPushes->pendingForMapping($linkId);
-            if ($left->isFailure()) {
-                return $left;
-            }
-            $pending += $left->getValue();
-        }
+        $pending = $cleared->getValue();
         if ($pending > 0) {
             return Result::invalidArgumentFailure(sprintf(
                 '%s did not reach the linked connection, so the tag was kept. Try again once it answers.',

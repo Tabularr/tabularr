@@ -12,7 +12,11 @@ use App\Library\EpisodeGuard\HeldEpisodeRepository;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\EpisodeGuard\ShownEpisodeSeries;
-use App\Library\Identity\MediaTitleMovePairRepository;
+use App\Library\TitleTags\State\TitleTagChange;
+use App\Library\TitleTags\State\TitleTagChanges;
+use App\Library\TitleTags\State\TitleTagSends;
+use App\Library\TitleTags\State\TitleTagSendStatus;
+use App\Library\TitleTags\State\TitleTagSource;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckStore;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileAsks;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileStore;
@@ -26,8 +30,10 @@ use App\Web\Models\MediaQueryState;
 use App\Web\Query\FolderGroupQueryBuilder;
 use App\Web\Query\MediaTableQueryBuilder;
 use App\Web\Query\SharedTitleSets;
+use App\Web\Query\TitleTagHistoryQuery;
 use App\Web\Repositories\CompareProvidersRepository;
 use App\Web\Repositories\CompareSites;
+use App\Web\Services\TitleManagerLinks;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Database\LiveLibraryStatistics;
@@ -144,6 +150,21 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(MediaServerTitleRepository::class)->itemsOfTitle(7)->isSuccess());
 
         self::assertStringContainsString('USING INDEX idx_mediaserver_titles_media_title (media_title_id=?)', $this->naming($plans, 'mediaserver_titles'));
+    }
+
+    /**
+     * LITTLE-THINGS 9: a page of Title Matching reads the media manager row of each of its titles
+     * by the title's own key and the manager table's title index, never by reading every title or
+     * every manager row, so the link to Sonarr, Radarr, or Lidarr costs a page nothing it can feel.
+     */
+    public function testTheManagerLinksOfAPageSeekTheirTitles(): void
+    {
+        $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(TitleManagerLinks::class)->forTitles([7, 8, 9])->isSuccess());
+        $plan = $this->naming($plans, 'mediamanager_titles');
+
+        self::assertStringContainsString('SEARCH mt USING INTEGER PRIMARY KEY (rowid=?)', $plan);
+        self::assertStringContainsString('SEARCH s USING COVERING INDEX sqlite_autoindex_mediamanager_titles_1 (media_title_id=?)', $plan);
+        self::assertStringNotContainsString('SCAN mmt', $plan);
     }
 
     /**
@@ -291,22 +312,6 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
     }
 
     /**
-     * IDLE-SLOWNESS-FIX: the count of moved titles in the top bar reads the open pairs through
-     * their own index, one entry for each open pair. A library with no pair has no statistics for
-     * the table, and without the index named SQLite read every title and looked for its pairs.
-     */
-    public function testTheMovedTitleCountReadsTheOpenPairsIndex(): void
-    {
-        $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(MediaTitleMovePairRepository::class)->countOpen()->isSuccess());
-
-        // The index is partial, holding only the open pairs, so reading it whole is one entry
-        // for each open pair. Reading every title and looking for its pairs is what it replaced.
-        $plan = $this->naming($plans, 'media_title_move_pairs');
-        self::assertStringContainsString('p USING INDEX idx_media_title_move_pairs_open', $plan);
-        self::assertStringNotContainsString('SCAN o', $plan);
-    }
-
-    /**
      * POSTERS-FIRST-CLICK: the Posters view's set is stored once for every worker, and a worker
      * that did not build it finds the newest set of its key through the key's index and reads a
      * block of its titles by the set and position, so finding and reading a stored set reads
@@ -388,6 +393,27 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         self::assertSame([], $scans, 'These Folder view slices do not seek their folder.');
     }
 
+    /**
+     * A Release Date range, on the date a person sees, filters the titles' details before it joins
+     * the files, as a rule on the stored date did, because the rule tests the stored date as a column
+     * and names the details row as required. Read with a provider's date beside it, the same range
+     * took about 115 ms a request against about 95 ms on a large library, and with the
+     * details filtered first it took about 25 ms.
+     */
+    public function testAReleaseDateRangeFiltersTheTitlesDetailsFirst(): void
+    {
+        $state = $this->folderState();
+        $state->view = 'flat';
+        $state->filterRules = [
+            ['source' => 'title', 'field' => 'release_date', 'operator' => 'gte', 'values' => ['2019-01-01'], 'connector' => 'and'],
+            ['source' => 'title', 'field' => 'release_date', 'operator' => 'lt', 'values' => ['2020-01-01'], 'connector' => 'and'],
+        ];
+
+        $plan = $this->planOf((new MediaTableQueryBuilder())->buildCountQuery($state));
+
+        self::assertStringContainsString('BLOOM FILTER ON mtd (media_title_id=?)', $plan);
+    }
+
     private function folderState(): MediaQueryState
     {
         $state = new MediaQueryState();
@@ -407,6 +433,87 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         $state->directChildrenOnly = false;
 
         return $state;
+    }
+
+    /**
+     * TITLE-TAG-SYNC-REDESIGN 7: the History section of Edit Title Tags reads the title's newest
+     * changes through the history's title index, never every change runtime.db keeps.
+     */
+    public function testTheTagHistoryOfATitleSeeksItsTitle(): void
+    {
+        $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(TitleTagHistoryQuery::class)->forTitle(7)->isSuccess());
+
+        self::assertStringContainsString('USING INDEX idx_title_tag_changes_title (media_title_id=?)', $this->naming($plans, 'title_tag_changes'));
+    }
+
+    /**
+     * TITLE-TAG-SYNC-REDESIGN 7: Edit Title Tags reads what each link owes the title through the
+     * link records' title index, never every record of every link.
+     */
+    public function testTheSendsOfATitleSeekItsTitle(): void
+    {
+        $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(TitleTagSendStatus::class)->sendsForTitle(7)->isSuccess());
+
+        self::assertStringContainsString('USING INDEX idx_tag_mapping_titles_title (media_title_id=?)', $this->naming($plans, 'tag_mapping_titles'));
+    }
+
+    /**
+     * TITLE-TAG-SYNC-REDESIGN 3: a change a person makes reads the state, the removals, and the
+     * history of each pair it names by the pair's key, never the whole of a table, so a change
+     * costs the same on a library of 200,000 tags as on an empty one.
+     */
+    public function testAChangeSeeksThePairsItNames(): void
+    {
+        $db = $this->appDb();
+        $db->exec("INSERT INTO media_titles (id, title, title_normalized, title_path, kind, created_at, updated_at) VALUES (7, 'T', 't', '/t', 'movie', '', '')");
+        $db->exec("INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at) VALUES (3, 'kids', 'Kids', 'kids', '', '')");
+        $change = [TitleTagChange::add(7, 3, TitleTagSource::person())];
+        [$ran, $texts] = $db->recordingStatements(fn(): bool => $this->service(TitleTagChanges::class)->apply($change)->isSuccess());
+        self::assertTrue($ran, $db->lastErrorMsg());
+        // The statements read a temporary table the change drops when it ends, so it is made again to plan them.
+        $setups = (new \ReflectionClassConstant(TitleTagChanges::class, 'SETUP'))->getValue();
+        self::assertIsArray($setups);
+        foreach ($setups as $setup) {
+            self::assertIsString($setup);
+            self::assertTrue($db->exec($setup), $db->lastErrorMsg());
+        }
+        $plans = [];
+        foreach ($texts as $sql) {
+            // The plan auditor's own EXPLAIN statements run on the connection too, and are left out.
+            if (str_contains($sql, 'temp.tag_changes_in') && !str_starts_with(ltrim($sql), 'EXPLAIN')
+                && preg_match('/\b(media_title_tags|title_tag_removals|title_tag_changes)\b/', $sql) === 1) {
+                $plans[$sql] = $this->explainWrite($db, $sql);
+            }
+        }
+
+        foreach (['media_title_tags', 'title_tag_removals', 'title_tag_changes'] as $table) {
+            $plan = $this->naming($plans, $table);
+            self::assertDoesNotMatchRegularExpression('/SCAN (t|r|h|' . $table . ')\b(?! USING)/', $plan, $table);
+        }
+    }
+
+    /**
+     * TITLE-TAG-SYNC-REDESIGN 3: the sender claims the sends that are due through the index of the
+     * send state, deleting a tag takes its removals by the tag's index, and a purge forgets a title's
+     * connection items by the title's index, so none of them reads a whole table.
+     */
+    public function testTheTagStateWritesSeekTheirIndexes(): void
+    {
+        $db = $this->appDb();
+        [$ran, $texts] = $db->recordingStatements(fn(): bool => $this->service(TitleTagSends::class)->claimReady(10)->isSuccess()
+            && $this->service(TitleTagChanges::class)->forgetTag(3)->isSuccess()
+            && $this->service(TitleTagChanges::class)->forgetTitles([7])->isSuccess());
+        self::assertTrue($ran, $db->lastErrorMsg());
+        $plans = [];
+        foreach ($texts as $sql) {
+            if (!str_starts_with(ltrim($sql), 'EXPLAIN') && preg_match('/^\s*(SELECT|DELETE|UPDATE|WITH)\b/i', $sql) === 1) {
+                $plans[$sql] = $this->explainWrite($db, $sql);
+            }
+        }
+
+        self::assertStringContainsString('idx_tag_mapping_titles_send', $this->naming($plans, 'tag_mapping_titles'));
+        self::assertStringContainsString('idx_title_tag_removals_tag', $this->naming($plans, 'title_tag_removals'));
+        self::assertStringContainsString('idx_tag_connection_items_title', $this->naming($plans, 'tag_connection_items'));
     }
 
     private function planOf(BuiltQuery $query): string
@@ -446,6 +553,22 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         self::assertNotSame([], $found, 'No statement read ' . $table . '. It ran: ' . implode("\n", array_keys($plans)));
 
         return implode("\n", $found);
+    }
+
+    /** The plan of a statement that writes, which the connection prepares rather than runs as a query. */
+    private function explainWrite(SqliteConnection $db, string $sql): string
+    {
+        $statement = $db->prepare('EXPLAIN QUERY PLAN ' . $sql);
+        self::assertNotFalse($statement, $db->lastErrorMsg() . ' in ' . $sql);
+        $rows = $statement->execute();
+        self::assertNotFalse($rows, $db->lastErrorMsg() . ' in ' . $sql);
+        $plan = [];
+        while (($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $plan[] = RowCast::string($row['detail'] ?? null);
+        }
+        $statement->close();
+
+        return implode(' | ', $plan);
     }
 
     private function explain(SqliteConnection $db, string $sql): string

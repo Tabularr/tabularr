@@ -69,6 +69,8 @@ use Tests\Support\ToolPaths;
 abstract class ArtworkTest extends TestCase
 {
     use CreatesTemporaryDirectories;
+    /** The titles the test holds back as matched only by search, or null for none. */
+    protected ?\Tests\Support\MetadataProvider\FixedSearchMatchHolds $searchMatchHolds = null;
 
     /** The safety policies of a test that has one, set before the subject is built. */
     protected ?\App\Library\TitleTags\TitleTagPolicyService $titleTagPolicies = null;
@@ -308,7 +310,7 @@ abstract class ArtworkTest extends TestCase
     {
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn(RunOptionsFactory::with(['dry_run' => $dryRun]));
-        return new ExportArtwork($config, $this->logger, $this->results, $this->paths, $this->exporter($transfer, $trashFailure), $this->options);
+        return new ExportArtwork($config, $this->logger, $this->results, $this->paths, $this->exporter($transfer, $trashFailure), $this->options, $this->searchMatchHolds ?? \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none());
     }
 
     protected function video(string $name = 'Movie.mkv', int $id = 1): TaskRunFile

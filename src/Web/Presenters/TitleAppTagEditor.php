@@ -17,7 +17,7 @@ use App\Library\TitleTags\Models\EffectiveTitleTag;
 use App\Library\TitleTags\Models\TitleAppTagEditOutcome;
 use App\Library\TitleTags\Remote\RemoteTagGatewayRegistry;
 use App\Library\TitleTags\Remote\RemoteTagOperation;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
+use App\Library\TitleTags\State\TitleTagSendStatus;
 use App\Library\TitleTags\Sync\TagSyncConnection;
 use App\Library\TitleTags\Sync\TagSyncSettingsRepository;
 use App\Library\TitleTags\TitleTagMappingExclusionRepository;
@@ -41,9 +41,10 @@ use App\Web\Query\TitleAppTagEditorTag;
  * @phpstan-type EditorOption array{remote_key: string, remote_name: string, label: string, color: string, icon: string, current: bool, linked_tag: int|null, links: list<EditorLink>, add_warnings: list<string>, remove_warnings: list<string>, hide: list<HideChoice>}
  * @phpstan-type HiddenTag array{mapping_id: int, remote_key: string, label: string, color: string, icon: string}
  * @phpstan-type RefusedPush array{mapping_id: int, operation: string, copy: bool, reason: string, remote_key: string, label: string, message: string}
+ * @phpstan-type WaitingSend array{mapping_id: int, operation: string, sent: bool, remote_key: string, label: string, message: string}
  * @phpstan-type TagLink array{tag_id: int, remote_name: string, both_ways: bool, hidden: bool}
  * @phpstan-type TagTitles array{tag_id: int, titles: int}
- * @phpstan-type EditorSection array{connection_id: int, name: string, type: string, tag_noun: string, normalize_names: bool, current_tags: list<EditorOption>, options: list<EditorOption>, hidden_tags: list<HiddenTag>, refused_pushes: list<RefusedPush>, settings_url: string, note: string, tag_links: list<TagLink>, tag_titles: list<TagTitles>, save_sends: int}
+ * @phpstan-type EditorSection array{connection_id: int, name: string, type: string, tag_noun: string, normalize_names: bool, current_tags: list<EditorOption>, options: list<EditorOption>, hidden_tags: list<HiddenTag>, refused_pushes: list<RefusedPush>, waiting_sends: list<WaitingSend>, settings_url: string, note: string, tag_links: list<TagLink>, tag_titles: list<TagTitles>, save_sends: int}
  * @phpstan-type EditorResult array{connection_id: int, connection_name: string, tag_key: string, tag_label: string, operation: string, status: string, message: string, rule_names: list<string>, created: bool, text: string, settings_url: string, hide: list<HideChoice>}
  * @phpstan-type EditorConfig array{connections: list<EditorSection>, results: list<EditorResult>, mapping_ids: list<int>}
  */
@@ -54,7 +55,7 @@ final readonly class TitleAppTagEditor
         private TagSyncSettingsRepository $settings,
         private RemoteTagGatewayRegistry $gateways,
         private TitleTagMappingExclusionRepository $exclusions,
-        private TitleTagOwedPushRepository $owedPushes,
+        private TitleTagSendStatus $sendStatus,
         private AppTagWarningPresenter $warnings,
         private ConnectionRegistry $connections,
         private MediaManagerDeepLinks $deepLinks,
@@ -79,9 +80,9 @@ final readonly class TitleAppTagEditor
         if ($hidden->isFailure()) {
             return $hidden;
         }
-        $refused = $this->owedPushes->refusedForTitle($titleId)->log($this->resultHandler, __METHOD__);
-        if ($refused->isFailure()) {
-            return $refused;
+        $sends = $this->sendStatus->sendsForTitle($titleId)->log($this->resultHandler, __METHOD__);
+        if ($sends->isFailure()) {
+            return $sends;
         }
 
         $byId = [];
@@ -154,13 +155,12 @@ final readonly class TitleAppTagEditor
                     'label' => $link->tag->label, 'color' => $link->tag->color ?? '', 'icon' => $link->tag->icon ?? ''];
             }
             $refusedLines = [];
-            foreach ($refused->getValue() as $push) {
+            $waitingLines = [];
+            foreach ($sends->getValue() as $send) {
                 foreach ($links as $link) {
-                    if ($link->id !== $push['mapping_id'] || $link->connectionId !== $connectionId || !$link->enabled) {
+                    if ($link->id !== $send['mapping_id'] || $link->connectionId !== $connectionId || !$link->enabled) {
                         continue;
                     }
-                    $action = $push['operation'] === 'add' ? 'removed' : 'added';
-                    $afterTag = $push['operation'] === 'add' ? 'again' : 'back';
                     $remoteKey = $link->remoteKey;
                     foreach ($tags[$connectionId] as $tag) {
                         if (isset($byKey[$connectionId][self::key($tag->key, $connection)][$link->id])) {
@@ -168,13 +168,24 @@ final readonly class TitleAppTagEditor
                             break;
                         }
                     }
-                    $refusedLines[] = $push + ['remote_key' => $remoteKey, 'label' => $link->tag->label,
-                        'message' => $push['copy'] ? $push['reason'] : sprintf(
-                            '%s %s %s %s after the sync sent it. The sync does not send it again until it changes here.',
+                    $adds = $send['operation'] === 'add';
+                    if (in_array($send['state'], ['waiting', 'sent'], true)) {
+                        $waitingLines[] = ['mapping_id' => $link->id, 'operation' => $send['operation'], 'sent' => $send['state'] === 'sent',
+                            'remote_key' => $remoteKey, 'label' => $link->tag->label,
+                            'message' => $send['state'] === 'sent'
+                                ? sprintf('%s was sent to %s, which has not confirmed it yet.', $adds ? 'Adding ' . $link->tag->label : 'Removing ' . $link->tag->label, $connection->name)
+                                : sprintf('%s waits to be %s in %s.', $link->tag->label, $adds ? 'added' : 'removed', $connection->name)];
+                        continue;
+                    }
+                    $copy = $send['state'] === 'copy';
+                    $refusedLines[] = ['mapping_id' => $link->id, 'operation' => $send['operation'], 'copy' => $copy, 'reason' => $send['reason'],
+                        'remote_key' => $remoteKey, 'label' => $link->tag->label,
+                        'message' => $copy ? $send['reason'] : sprintf(
+                            '%s %s %s %s each time it was sent. Tabularr sends it again once it changes here.',
                             $connection->name,
-                            $action,
+                            $adds ? 'removed' : 'added',
                             $link->tag->label,
-                            $afterTag,
+                            $adds ? 'again' : 'back',
                         )];
                 }
             }
@@ -193,7 +204,7 @@ final readonly class TitleAppTagEditor
             $sections[] = ['connection_id' => $connectionId, 'name' => $connection->name, 'type' => $connection->type,
                 'tag_noun' => $noun, 'normalize_names' => ConnectionRole::forType($connection->type) === ConnectionRole::MediaManager,
                 'current_tags' => array_values(array_filter($options, static fn(array $option): bool => $option['current'])),
-                'options' => $options, 'hidden_tags' => $hiddenTags, 'refused_pushes' => $refusedLines,
+                'options' => $options, 'hidden_tags' => $hiddenTags, 'refused_pushes' => $refusedLines, 'waiting_sends' => $waitingLines,
                 'settings_url' => $url->getValue(),
                 'note' => sprintf('Other programs that edit %s %ss can change them again.', $connection->name, $noun),
                 'tag_links' => $tagLinks, 'tag_titles' => $tagTitles, 'save_sends' => SettingsRegistry::TITLE_TAG_PUSH_INLINE_LIMIT];
@@ -268,12 +279,9 @@ final readonly class TitleAppTagEditor
     }
 
     /**
-     * The warning lines for removing or hiding one link's tag on the title, as
-     * TITLE_TAG_SYNC.md "Ownership cleanup" describes them.
-     *
-     * A removal takes the integration owner of every visible link to the tag, because the pull
-     * follows the app. Only a pushing link's removal also takes the manual and rule owners.
-     * A hide takes the hidden link's integration owner alone.
+     * The warning lines for removing one link's tag on the title in its app's section. The
+     * removal is a person's change, so the tag comes off the title here and every other
+     * connection whose link sends it and holds it loses it too. A hide changes no tag.
      *
      * @param list<TitleAppTagEditorLink> $matched
      * @param list<TitleAppTagEditorLink> $sameTag
@@ -285,39 +293,25 @@ final readonly class TitleAppTagEditor
      */
     private function ownerWarnings(TitleAppTagEditorLink $target, bool $removal, array $matched, array $sameTag, array $hidden, array $connections, array $effective, array $heldLinkIds): array
     {
-        $sources = [];
-        foreach ($effective as $owned) {
-            if ($owned->tag->id === $target->tag->id) {
-                $sources = $owned->sources;
-            }
+        // A hide changes no tag here, so it takes the tag off no other connection.
+        if (!$removal) {
+            return [];
         }
-        $removedIds = $removal ? array_column(array_filter($matched, static fn(TitleAppTagEditorLink $link): bool
-            => $link->enabled && !in_array($link->id, $hidden, true)), 'id') : [$target->id];
-        $cleanup = $removal && $target->pushes();
-        $remaining = array_values(array_filter($sources, static function (string $source) use ($cleanup, $removedIds): bool {
-            if (!str_starts_with($source, 'integration:mapping:')) {
-                return !$cleanup;
-            }
-            return !in_array((int) substr($source, strlen('integration:mapping:')), $removedIds, true);
-        }));
+        $on = false;
+        foreach ($effective as $owned) {
+            $on = $on || $owned->tag->id === $target->tag->id;
+        }
+        if (!$on) {
+            return [];
+        }
         $lines = [];
         foreach ($sameTag as $other) {
             if ($other->connectionId === $target->connectionId
-                || !$other->enabled || in_array($other->id, $hidden, true)) {
+                || !$other->enabled || in_array($other->id, $hidden, true) || !$other->pushes() || !isset($heldLinkIds[$other->id])) {
                 continue;
             }
-            $name = $connections[$other->connectionId]->name;
             $noun = ConnectionTypes::find($connections[$other->connectionId]->type)->tagNoun ?? 'tag';
-            if ($cleanup && in_array('integration:mapping:' . $other->id, $remaining, true)) {
-                $lines[] = sprintf(
-                    '%s also gives this title the tag, so the link adds it back to %s. Remove it there too.',
-                    $name,
-                    $connections[$target->connectionId]->name,
-                );
-            }
-            if ($remaining === [] && $sources !== [] && $other->pushes() && isset($heldLinkIds[$other->id])) {
-                $lines[] = sprintf('%s loses this %s too, because nothing else here gives this title the tag.', $name, $noun);
-            }
+            $lines[] = sprintf('%s loses this %s too, because the tag comes off this title here.', $connections[$other->connectionId]->name, $noun);
         }
 
         return array_values(array_unique($lines));

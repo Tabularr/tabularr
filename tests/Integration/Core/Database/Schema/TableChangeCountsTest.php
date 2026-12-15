@@ -255,6 +255,8 @@ final class TableChangeCountsTest extends TestCase
             }
         }
         self::assertTrue($this->db->exec('DROP TABLE main.app_table_changes'));
+        // V279 counts the moved title pairs, which a database of its day held and V331 drops.
+        self::assertTrue($this->db->exec('CREATE TABLE main.media_title_move_pairs (id INTEGER PRIMARY KEY, media_title_id INTEGER NOT NULL, new_media_title_id INTEGER NOT NULL, found_at TEXT NOT NULL, kept_apart_at TEXT)'));
         $steps = [new V279TableChangeCounts(), new V280FilterTableChangeCounts(), new V284FetchTimesCountedWhenSet(), new V286FileSignaturesCounted(), new V288LibrariesCounted(), new V320MediaServerLibraryOrdersCounted()];
         $logger = self::createStub(LoggerInterface::class);
         self::assertSame(279, $steps[0]->targetVersion());
@@ -267,15 +269,20 @@ final class TableChangeCountsTest extends TestCase
             self::assertTrue($step->apply($this->db, new SchemaDdlOperations($this->main, $logger), $logger)->isSuccess());
         }
 
-        self::assertSame($fresh, $this->countObjects());
         self::assertSame($counts, $this->counts());
-        self::assertCount(count(TableChangeCounts::MAIN) + count(TableChangeCounts::RUNTIME), $counts);
+        // V331 drops the pairs table with its triggers and its count.
+        self::assertTrue($this->db->exec('DROP TABLE main.media_title_move_pairs'));
+        self::assertTrue($this->db->exec("DELETE FROM main.app_table_changes WHERE name = 'media_title_move_pairs'"));
+
+        self::assertSame($fresh, $this->countObjects());
+        self::assertCount(count(TableChangeCounts::MAIN) + count(TableChangeCounts::RUNTIME), $this->counts());
     }
 
     /** @return iterable<string, array{string}> Each table V280 and R86 count, keyed `main.name` or `runtime.name`. */
     public static function tablesCountedSinceV280(): iterable
     {
         $v279 = ['connections', 'media_files', 'media_items', 'media_title_move_pairs', 'media_titles', 'metadataprovider_title_choices', 'metadataprovider_titles', 'media_entries', 'media_title_details', 'mediaserver_entries', 'mediaserver_order_changes', 'mediaserver_titles', 'metadataprovider_entries', 'metadataprovider_episode_orders', 'metadataprovider_volumes'];
+        // V331 dropped media_title_move_pairs, which V279 counted.
         foreach (array_diff(array_keys(TableChangeCounts::MAIN), $v279) as $table) {
             yield 'main.' . $table => ['main.' . $table];
         }

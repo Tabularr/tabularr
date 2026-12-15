@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\SubtitleChecks;
 
+use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -20,6 +21,7 @@ use App\Tasks\SubtitleChecks\ReadNewSubtitlesDuty;
 use App\Tasks\System\ReadNewSubtitlesSystemTask;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Tasks\HoldsRunsForTheStartupWait;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -29,6 +31,7 @@ use Tests\Support\Tasks\TaskKeys;
  */
 final class ReadNewSubtitlesDutyTest extends TestCase
 {
+    use HoldsRunsForTheStartupWait;
     private SettableMonotonicClock $clock;
     private string $latest = '2026-12-07 10:00:00';
     private bool $owed = true;
@@ -49,7 +52,7 @@ final class ReadNewSubtitlesDutyTest extends TestCase
         $duty = $this->duty();
 
         self::assertTrue($duty->tick()->isSuccess());
-        self::assertSame([['task_key' => TaskKeys::of(ReadNewSubtitlesSystemTask::class), 'trigger_source' => 'auto']], $this->launched);
+        self::assertSame([['task_key' => TaskKeys::of(ReadNewSubtitlesSystemTask::class), 'trigger_source' => 'auto', 'target_summary' => ReadNewSubtitlesDuty::TARGET_SUMMARY]], $this->launched);
     }
 
     public function testALibraryScanHoldsTheRunUntilItEnds(): void
@@ -146,6 +149,27 @@ final class ReadNewSubtitlesDutyTest extends TestCase
         self::assertCount(4, $this->launched, 'A new listing starts a run at once.');
     }
 
+
+    /**
+     * In the first five minutes after the background runner first started, the run waits on its row
+     * until the startup wait ends. A recycled runner keeps the first start, so a run its successor
+     * starts waits only for the rest of the wait, and once the wait has ended a run starts at once.
+     */
+    public function testARunStartedDuringTheStartupWaitWaitsForItsEnd(): void
+    {
+        $this->sinceRunnerStart = 60;
+        self::assertTrue($this->duty()->tick()->isSuccess());
+        self::assertSame([SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 60], $this->startDelays);
+
+        $this->sinceRunnerStart = 200;
+        self::assertTrue($this->duty()->tick()->isSuccess(), 'The runner recycled, and its successor looks at once.');
+        self::assertSame([SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 60, SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 200], $this->startDelays, 'The successor does not begin the wait again.');
+
+        $this->sinceRunnerStart = SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS;
+        self::assertTrue($this->duty()->tick()->isSuccess());
+        self::assertSame([SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 60, SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 200, null], $this->startDelays, 'The wait has ended, so the run starts at once.');
+        self::assertCount(3, $this->launched);
+    }
     /** Runs one pass of the duty, whose answer each test reads from what it launched. */
     private function tick(ReadNewSubtitlesDuty $duty): void
     {
@@ -187,12 +211,12 @@ final class ReadNewSubtitlesDutyTest extends TestCase
         $jobs = $this->createStub(TaskJobRepository::class);
         $jobs->method('countActiveByTaskKey')->willReturnCallback(fn(): Result => Result::successWithInt($this->active));
         $handler = $this->createStub(TaskHandler::class);
-        $handler->method('launch')->willReturnCallback(function (array $options): Result {
+        $this->recordLaunchesOf($handler, function (array $options): Result {
             $this->launched[] = $options;
 
             return Result::successWithArray(['job_id' => count($this->launched), 'status' => 'starting']);
         });
 
-        return new ReadNewSubtitlesDuty($alerts, $checks, $facts, $scans, $handler, new TaskRegistry(), $jobs, $this->clock, new ResultHandler($this->createStub(LoggerInterface::class)));
+        return new ReadNewSubtitlesDuty($alerts, $checks, $facts, $scans, $this->afterStartupLauncher($handler), new TaskRegistry(), $jobs, $this->clock, new ResultHandler($this->createStub(LoggerInterface::class)));
     }
 }

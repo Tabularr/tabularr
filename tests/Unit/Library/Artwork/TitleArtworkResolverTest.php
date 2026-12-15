@@ -135,6 +135,29 @@ final class TitleArtworkResolverTest extends ArtworkTest
         ], $this->requests);
     }
 
+    /**
+     * A file Tabularr writes takes no provider's image through a search match, while the pages show
+     * it: with TheTVDB first, its search match's poster is what a page shows, and the poster for a
+     * file comes from TMDB, whose match an app's ID gave. With both matches found by searching, no
+     * provider gives a file an image.
+     */
+    public function testAFileTakesNoProvidersImageThroughASearchMatch(): void
+    {
+        $this->seedProviders();
+        self::assertTrue($this->db->exec('ALTER TABLE metadataprovider_titles ADD COLUMN match_kind TEXT'));
+        self::assertTrue($this->db->exec("UPDATE metadataprovider_titles SET match_kind = CASE connection_id WHEN 5 THEN 'source_id' ELSE 'search' END"));
+        $this->precedence = [TvdbModule::TYPE, TmdbModule::TYPE];
+
+        self::assertSame('TheTVDB', $this->resolver->resolveFromProviders(1, ArtworkKind::Poster)?->sourceName);
+        self::assertSame('TMDB', $this->resolver->resolveFromProvidersForFiles(1, ArtworkKind::Poster)?->sourceName);
+        self::assertNull($this->resolver->resolveFromProvidersForFiles(1, ArtworkKind::Banner), 'Only TheTVDB holds a banner, through its search match.');
+
+        self::assertTrue($this->db->exec("UPDATE metadataprovider_titles SET match_kind = 'search'"));
+        $this->requests = [];
+        self::assertNull($this->resolver->resolveFromProvidersForFiles(1, ArtworkKind::Poster));
+        self::assertSame([], $this->requests);
+    }
+
     /** A provider that fails moves the read to the next, and a disabled one is never asked. */
     public function testAFailedProviderFallsThroughAndADisabledOneIsSkipped(): void
     {

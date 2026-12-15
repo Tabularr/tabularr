@@ -134,7 +134,8 @@ and [A scan of a whole library](LIBRARY_SCAN_CONTRACT.md#a-scan-of-a-whole-libra
 - The merge, the Media Table, a rename, the statistics, and matching read a title's, a season's,
   and an episode's manager row through `MediaManagerWinningRow`, which reads only a connection in
   use, so the row of a connection that is off or deleted gives the title nothing while it stays
-  stored, and a toggle owes a merge of every title the connection holds. A read of a connection's
+  stored, and a toggle owes a merge of every title the connection holds, which the run the save
+  queues writes after the save. A read of a connection's
   own rows, as the Sources tab makes, passes `everyConnection`. METADATA_SOURCES.md
   [A connection that is off](METADATA_SOURCES.md#a-connection-that-is-off) has the whole rule.
   `MediaManagerWinningRow::listsFile()` asks the same of a file, which matching reads to tell a file Sonarr
@@ -603,3 +604,31 @@ Release Info offers Rename in Sonarr or Radarr after a save. It queues the renam
 Titles First off, because the release fields are the manager's own data and its suggestion already
 reflects them. When only some files update there, those are renamed, and Retry Update takes the
 files that failed.
+
+### A part ending, and files moved to other episodes
+
+Sonarr's names leave out a part ending such as ` - part1`, so `AbstractMediaManagerRename` keeps
+it through `MediaManagerPartEndings`: a suggested name gets the file's own ending back and the app
+writes it, as an adjusted name, then rescans the title, and a part Sonarr does not manage is named
+from the new name of the part beside it. A rename a person starts in Sonarr drops the ending.
+
+Reorder Files hands Rename Files in Media Manager its `chosen_episodes` option, see
+`ChosenEpisodes`. Before the names are read, `MediaManagerFileRenamer::moveToEpisodes()` has Sonarr
+move the files in one `ManualImport` command with the import mode `auto`, which is what Sonarr's
+Manage Episodes sends for a file whose episodes changed. Measured on a lab Sonarr 4, it keeps every
+file of a swap and of a rotation where it is with its name, and a Manual Import with the mode
+`move` keeps the names of files already in the series' folder too, so the rename after it is what
+gives the new names. `PUT /episodeFile/bulk` answers 202 and ignores `episodeIds`. Two files sent
+to one episode keep the last and drop the other from Sonarr with no warning, so the dialog asks
+first, and the move refuses such a pair. After the batch, `RenumberedItems::place()` puts each
+moved file's item on its new episode, because an item keeps its episode through a scan, and the
+title is read from Sonarr again. With Rename Episodes unchecked, Sonarr's rename preview is empty,
+so the files keep their names.
+
+Files a person chose for one episode keep a part ending the first one has, such as ` pt1`, and
+take ` - part1` otherwise, and each later part takes the first part's new name with that ending
+and its own index, `MediaPartParser::endingOfPart()`. `RenumberedItems::asPart()` then makes each
+file's item that part of the episode, as a library scan does when a part arrives, so Join Video
+Parts finds the parts in the library. For a series no media manager manages, the dialog hands the
+same groups to Rename Files to Episode Order as its `chosen_parts` option, and
+`EpisodeRenamePlanner` names them, see METADATA_PROVIDERS.md "Renaming to an order".

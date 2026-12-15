@@ -504,7 +504,7 @@ class TaskWorkerService
         putenv('TASK_ID=' . $taskKey);
         putenv('TASK_HANDLE=' . $definition->handle());
         putenv('TASK_TRIGGER_SOURCE=' . $job->triggerSource);
-        putenv('TASK_STARTED_AT=' . gmdate('Y-m-d H:i:s'));
+        putenv('TASK_STARTED_AT=' . DbClock::now());
 
         // Part of the same run environment. When the launch recorded that its caller had
         // finished writing the paths it named, those files are ones an external writer has

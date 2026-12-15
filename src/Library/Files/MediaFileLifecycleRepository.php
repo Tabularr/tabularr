@@ -758,8 +758,8 @@ class MediaFileLifecycleRepository
             $existingNewId,
             $edgeHashBinary
         ): array|Result|null {
-            // The source's item is read under the write lock. Keep as One Title does not wait for
-            // a processing task, and it moves the source to another item and removes the one left.
+            // The source's item is read under the write lock. A merge of two titles, which a scan
+            // makes, does not wait for a processing task, and it moves the source to another item.
             $item = $this->currentItemOf($oldId);
             if ($item->isFailure()) {
                 return $item;

@@ -62,6 +62,7 @@ final class TitleController
         private readonly TagQuery $tags,
         private readonly LibraryScanService $libraryScanService,
         private readonly TitleAppTagEditService $titleAppTagEditService,
+        private readonly \App\Library\TitleTags\TitleTagService $titleTagService,
         private readonly MercurePublisher $mercurePublisher,
         private readonly V1JobAnswer $jobAnswer,
         private readonly SearchRules $searchRules,
@@ -333,7 +334,13 @@ final class TitleController
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_write_close();
         }
-        $saved = $this->titleAppTagEditService->save($title->id, $tagIds, [])->log($this->resultHandler, __METHOD__);
+        // The keys name the tags a person gave the title, so a tag a rule or a connection gave it
+        // last stays unless the list names it.
+        $kept = $this->titleTagService->tagsNotGivenByAPerson($title->id)->log($this->resultHandler, __METHOD__);
+        if ($kept->isFailure()) {
+            return V1Read::failed($request, 'title tags');
+        }
+        $saved = $this->titleAppTagEditService->save($title->id, array_values(array_unique([...$kept->getValue(), ...$tagIds])), [])->log($this->resultHandler, __METHOD__);
         if ($saved->isFailure()) {
             return V1Responder::problem($request, new Problem(
                 $saved->isInvalidArgumentFailure() ? ErrorCode::ValidationFailed : ErrorCode::InternalError,

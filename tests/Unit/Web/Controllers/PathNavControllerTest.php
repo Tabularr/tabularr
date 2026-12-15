@@ -146,8 +146,8 @@ final class PathNavControllerTest extends TestCase
 
         for ($i = 0; $i < $titles; $i++) {
             $link = $this->db->prepare(
-                'INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-                 VALUES (:title, :tag, "manual", "", "2026-01-01 00:00:00", "2026-01-01 00:00:00")',
+                'INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+                 VALUES (:title, :tag, "person", "", "2026-01-01 00:00:00")',
             );
             self::assertNotFalse($link);
             $link->bindValue(':title', $tagId * 1000 + $i, SQLITE3_INTEGER);

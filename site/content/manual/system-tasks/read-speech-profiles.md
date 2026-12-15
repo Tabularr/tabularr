@@ -1,7 +1,7 @@
 ---
 title: Read Audio for Subtitle Checks
 description: Read Audio for Subtitle Checks reads the audio of each video that a subtitle check asks for, in the background, and keeps where people speak in it, so the check can line a subtitle up with the people speaking in the video.
-order: 62
+order: 63
 covers:
   - task:55d2172f
   - src/Tasks/System/ReadSpeechProfilesSystemTask.php
@@ -65,7 +65,7 @@ A video is not read when its every audio track is a dub in a language other than
 
 <!-- task:overrides 55d2172f -->
 
-Tabularr starts it only while no run of it is going and no library scan runs or waits. When a run leaves videos unread or subtitles unchecked and nothing was asked for since, such as a run you canceled or a subtitle whose track waits to be extracted from its video, the next run waits a minute after that run ended, then two, and so on up to an hour. A video or a subtitle asked for anew starts a run at once. A run that found nothing to do adds no row to {page:Settings.Events} and raises no notification. A dry run reads nothing.
+Tabularr starts it only while no run of it is going and no library scan runs or waits. When a run leaves videos unread or subtitles unchecked and nothing was asked for since, such as a run you canceled or a subtitle whose track waits to be extracted from its video, the next run waits a minute after that run ended, then two, and so on up to an hour. A video or a subtitle asked for anew starts a run at once. In the first five minutes after Tabularr started, a run waits until those minutes have passed, and {page:Tasks} shows when it starts, but a check you asked for yourself, such as *Sync to Audio*, starts it at once. A run that found nothing to do adds no row to {page:Settings.Events} and raises no notification. A dry run reads nothing.
 
 ## Pitfalls and quirks
 

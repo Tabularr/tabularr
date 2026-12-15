@@ -60,6 +60,9 @@ use App\Library\Libraries\Location\MediaLocationMoveJournal;
 use App\Library\Merge\ScanOwedMergeRepository;
 use App\Library\MetadataChoices\LibraryPathChoices;
 use App\MediaServer\MediaServerIdentityRefresh;
+use App\Realtime\Mercure\Events\ConnectionsChangedEvent;
+use App\Realtime\Mercure\MercurePublisher;
+use App\Realtime\Mercure\MercureTopics;
 
 class LibraryConfigSyncService implements LibraryProjection
 {
@@ -110,6 +113,7 @@ class LibraryConfigSyncService implements LibraryProjection
         private readonly HeldLibraries              $heldLibraries,
         private readonly ScanOwedMergeRepository $scanOwedMerges,
         private readonly AppFolderPlaces            $appFolderPlaces,
+        private readonly MercurePublisher           $publisher,
     ) {}
 
     /**
@@ -166,11 +170,9 @@ class LibraryConfigSyncService implements LibraryProjection
         $signature = $signatureResult->getValue();
         /** @var array{config_json_mtime: int, config_json_hash: string} $status */
         $status = $this->getSyncStatus();
-        $storedMtime = (int) ($status['config_json_mtime'] ?? 0);
-        $storedHash = (string) ($status['config_json_hash'] ?? '');
 
         /** @var array{mtime: int, hash: string} $signature */
-        if (!$force && $storedMtime === (int) $signature['mtime'] && $storedHash === (string) $signature['hash']) {
+        if (!$force && self::isStamped($status, $signature)) {
             $this->retireStaleHold();
 
             return Result::noOp('Config file and database sync metadata already match.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -194,6 +196,14 @@ class LibraryConfigSyncService implements LibraryProjection
         }
 
         try {
+            // Another worker may have synced this same config.json between the read above and
+            // this claim, because the claim is free again once that sync ends. Two web workers
+            // that start after a hand edit do that about 9 ms apart, and the second then ran
+            // the whole sync again: the library affinity update, every cache bump, and the
+            // connections.changed event a second time. The stamp is read again under the claim.
+            if (!$force && self::isStamped($this->getSyncStatus(), $signature)) {
+                return Result::noOp('Another worker has synced this config.json.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            }
             // A forced sync is a person acting, having saved settings or answered the
             // guard's own confirmation. Either way the intent the guard exists to ask for
             // is given, so only the unattended pass is guarded.
@@ -212,6 +222,19 @@ class LibraryConfigSyncService implements LibraryProjection
                     ->log($this->resultHandler, __METHOD__);
             }
         }
+    }
+
+    /**
+     * Whether the sync status names this signature of config.json, so its contents are already in
+     * the database.
+     *
+     * @param array<string, mixed> $status
+     * @param array{mtime: int, hash: string} $signature
+     */
+    private static function isStamped(array $status, array $signature): bool
+    {
+        return Cast::toInt($status['config_json_mtime'] ?? 0) === (int) $signature['mtime']
+            && Cast::toString($status['config_json_hash'] ?? '') === (string) $signature['hash'];
     }
 
     /**
@@ -302,6 +325,15 @@ class LibraryConfigSyncService implements LibraryProjection
      */
     private function runSync(array $signature, string $direction, bool $guarded = false, ?array $libraries = null): Result
     {
+        // config.json changed since the last sync, or a person asked for one, so every cache built
+        // from the file is read again, as a save in the app has it read again. A hand edit synced
+        // by bin/run.php then reaches the web workers and the runner on their next request or pass
+        // rather than at their next restart. The bump comes before the libraries are read, so a
+        // long-lived worker that cached the file before the edit syncs what the file holds now.
+        foreach ([CacheNamespace::CONFIG_GLOBAL, CacheNamespace::CONFIG_CONNECTIONS, CacheNamespace::CONFIG_LIBRARIES] as $namespace) {
+            $this->versionedCache->bump($namespace)->log($this->resultHandler, __METHOD__);
+        }
+
         // Work folders are config.json entries too, and an entry left out here is soft-deleted.
         $libraries ??= $this->libraryRegistry->getLibrariesAndWorkFolders();
 
@@ -317,6 +349,11 @@ class LibraryConfigSyncService implements LibraryProjection
         if ($connectionSyncResult->isFailure()) {
             return $connectionSyncResult;
         }
+        // The map from library path to connection joins the table just written, so it is read
+        // again only now, as after a save of the connections. Each open page that says what a
+        // piece of work needs reads it again too.
+        $this->versionedCache->bump(CacheNamespace::LIBRARY_PATHS)->log($this->resultHandler, __METHOD__);
+        $this->publisher->publishEvent(MercureTopics::tasks(), new ConnectionsChangedEvent())->log($this->resultHandler, __METHOD__);
         $this->reportLostReferences($libraries, $connections->getValue());
 
         // This runs before any library is written. The reconciliation reads config.json and
@@ -554,6 +591,10 @@ class LibraryConfigSyncService implements LibraryProjection
         $this->mediaServerIdentityRefresher->refreshAll();
 
         $this->recordConnectionChanges($before, $connectionModels);
+        // Each open page that says what a piece of work needs, such as a schedule's row that waits
+        // for a media manager, reads it again. A publish that fails is logged, and the next page
+        // load catches up.
+        $this->publisher->publishEvent(MercureTopics::tasks(), new ConnectionsChangedEvent())->log($this->resultHandler, __METHOD__);
 
         return Result::successWithArray([
             'config_path'    => $configPath,
@@ -928,10 +969,6 @@ class LibraryConfigSyncService implements LibraryProjection
      */
     private function removeHeld(HeldRemoval $held): Result
     {
-        // A worker may have cached the file before a hand edit this reading has seen.
-        foreach ([CacheNamespace::CONFIG_CONNECTIONS, CacheNamespace::CONFIG_LIBRARIES] as $namespace) {
-            $this->versionedCache->bump($namespace)->log($this->resultHandler, __METHOD__);
-        }
         $synced = $this->runSync($held->signature, 'file_to_db', libraries: $held->configured);
         if ($synced->isSuccess()) {
             $this->recordLibraryChanges(self::byId($held->stored), $held->configured);

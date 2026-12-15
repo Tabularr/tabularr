@@ -1020,8 +1020,8 @@ class ScannedFilePipeline
         if ($classification->class === FileClass::Renamed || $classification->class === FileClass::Moved) {
             \assert($classification->matchedLive !== null);
             if (!$this->moveSourceStorageAnswers($scanned->filePath, $classification->matchedLive['file_path'], $state)) {
-                // The match is kept, so the old title pairs with the new one once its library
-                // path is removed, when every one of its files matched. See MediaTitleMovePairs.
+                // The match is kept, so the old title merges into the new one once its library
+                // path is removed, when every one of its files matched. See TitleMerges.
                 $state->noteAwayMatch($classification->matchedLive['media_file_id'], $scanned->titlePath);
                 $this->insertNewFile($scanned, $state);
                 return;

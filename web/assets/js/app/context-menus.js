@@ -2308,8 +2308,8 @@ function viewerToolIcon(service) {
 }
 
 /**
- * Builds a single file's View submenu: History, Open Task Log while the row shows a task,
- * then the four viewer rows.
+ * Builds a single file's View submenu: History, which is File History, Title History, Open Task
+ * Log while the row shows a task, then the four viewer rows.
  *
  * @param {string} disabledClass
  * @param {string} disabledTitle
@@ -2318,6 +2318,7 @@ function viewerToolIcon(service) {
  */
 function ctxViewerItems(disabledClass, disabledTitle, taskLog = false) {
     return ctxItem("history", `<i class="${iconClasses("history")}"></i> History`)
+        + ctxItem("title-history", `<i class="${iconClasses("history")}"></i> Title History`)
         + (taskLog ? ctxItem("task-log", `<i class="${iconClasses("view-log")}"></i> Open Task Log`) : "")
         + '<div class="menu-sep"></div>'
         + `<div class="menu-item${disabledClass}" data-action="viewer-mediainfo"${disabledTitle}>${viewerToolIcon("mediainfo")} MediaInfo</div>`
@@ -2473,6 +2474,13 @@ function handleContextMenuAction(action, taskKey, targetIds, label, isSingle, fi
                 openHistoryModal("file", {fileId: firstId});
             }
             break;
+        case "title-history": {
+            const titleId = Number(getMediaRowById(firstId)?.getAttribute("data-title-id") || 0);
+            if (isSingle && titleId > 0) {
+                openHistoryModal("title", {titleId});
+            }
+            break;
+        }
         case "viewer-internal-xml":
             if (isSingle) {
                 openInternalXmlWindow(Number(firstId), label);
@@ -2631,6 +2639,10 @@ function showFolderContextMenu(x, y, folderPath, folderName, scanPaths) {
     if (!isMulti) {
         html += ctxItem("folder-history", `<i class="${iconClasses("history")}"></i> History`);
     }
+    // A title folder also has the Title History of the title it holds.
+    if (!isMulti && folderTrEl?.dataset.titleScope === "1") {
+        html += ctxItem("folder-title-history", `<i class="${iconClasses("history")}"></i> Title History`);
+    }
     html += '<div class="menu-sep"></div>';
 
     html += ctxSubmenu(`<i class="${iconClasses("copy-action")}"></i> Copy`, ctxFolderCopyRows());
@@ -2737,6 +2749,11 @@ function handleFolderContextMenuAction(action, folderPath, folderName, scanPaths
         case "folder-history":
             if (!isMulti) {
                 openHistoryModal("folder", {path: folderPath, name: folderName, granularity: "week"});
+            }
+            break;
+        case "folder-title-history":
+            if (!isMulti) {
+                openHistoryModal("title", {path: folderPath, name: folderName});
             }
             break;
         case "folder-run-task": {

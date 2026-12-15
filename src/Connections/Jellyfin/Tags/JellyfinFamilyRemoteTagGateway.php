@@ -7,11 +7,14 @@ namespace App\Connections\Jellyfin\Tags;
 use App\Config\Model\MediaKind;
 use App\Connections\Jellyfin\Clients\JellyfinFamilyApiClient;
 use App\Connections\Jellyfin\Services\JellyfinFamilySyncService;
+use App\Connections\Jellyfin\Support\JellyfinFamilyItemMapper;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\UnicodeLower;
 use App\Library\TitleTags\Remote\RemoteTagApplyOutcome;
 use App\Library\TitleTags\Remote\RemoteTagConnection;
 use App\Library\TitleTags\Remote\RemoteTagGateway;
@@ -42,6 +45,9 @@ use Override;
  */
 final class JellyfinFamilyRemoteTagGateway implements RemoteTagGateway
 {
+    /** How many items one read-back request asks for, which the server answers in one page. */
+    private const int READ_BACK_IDS = 200;
+
     public function __construct(
         private readonly JellyfinFamilyApiClient $apiClient,
     ) {}
@@ -50,6 +56,81 @@ final class JellyfinFamilyRemoteTagGateway implements RemoteTagGateway
     public function types(): array
     {
         return JellyfinFamilySyncService::familyTypes();
+    }
+
+    #[Override]
+    public function confirmsWrites(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Reads which items hold the tag, by their IDs, 200 items a request. A write needs no
+     * read-back, because the write reads each item back and its answer carries the item's tags,
+     * but the first read of the server after the update reads the items it has not read since.
+     * An item missing from the answer is unread, not untagged, so it is left out.
+     *
+     * @param list<RemoteTagItem> $items
+     * @return Result<array<array-key, bool>>
+     */
+    #[Override]
+    public function readBack(RemoteTagConnection $target, RemoteTagIdentity $tag, array $items): Result
+    {
+        $read = $this->readBackTags($target, [$tag], $items);
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $holds = $read->getValue()[$tag->key] ?? [];
+
+        return Result::successWithArray($holds, sprintf('Read the tag of %s item(s) back.', CountFormatter::format(count($holds))), LogLevel::Debug);
+    }
+
+    /**
+     * Reads each item once by its ID, 200 a request, and answers every tag from the tags the item
+     * holds, so reading many tags costs no more requests than reading one.
+     *
+     * @param list<RemoteTagIdentity> $tags
+     * @param list<RemoteTagItem> $items
+     * @return Result<array<string, array<array-key, bool>>>
+     */
+    #[Override]
+    public function readBackTags(RemoteTagConnection $target, array $tags, array $items): Result
+    {
+        $user = $this->administrator($target);
+        if ($user->isFailure()) {
+            return $user;
+        }
+        $ids = [];
+        foreach ($items as $item) {
+            $id = trim($item->remoteId);
+            if ($id !== '') {
+                $ids[$id] = true;
+            }
+        }
+        $wanted = [];
+        $out = [];
+        foreach ($tags as $tag) {
+            $wanted[$tag->key] = UnicodeLower::lower($tag->key);
+            $out[$tag->key] = [];
+        }
+        foreach (array_chunk(array_map(strval(...), array_keys($ids)), self::READ_BACK_IDS) as $chunk) {
+            $read = $this->apiClient->getItemsByIds($target->baseUrl, $target->credential, $chunk, true, $user->getValue());
+            if ($read->isFailure()) {
+                return $read;
+            }
+            foreach ($read->getValue() as $row) {
+                $id = Cast::toString($row['Id'] ?? '');
+                if ($id === '' || !isset($ids[$id])) {
+                    continue;
+                }
+                $held = array_flip(array_map(UnicodeLower::lower(...), JellyfinFamilyItemMapper::labels($row)));
+                foreach ($wanted as $key => $lower) {
+                    $out[$key][$id] = isset($held[$lower]);
+                }
+            }
+        }
+
+        return Result::successWithArray($out, sprintf('Read the tags of %s item(s) back.', CountFormatter::format(count($ids))), LogLevel::Debug);
     }
 
     #[Override]

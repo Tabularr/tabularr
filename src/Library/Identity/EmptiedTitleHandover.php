@@ -10,7 +10,11 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Files\MediaWriteTransaction;
-use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
+use App\Library\TitleHistory\TitleChangeCause;
+use App\Library\TitleHistory\TitleHistory;
+use App\Library\TitleTags\State\TitleTagChange;
+use App\Library\TitleTags\State\TitleTagChanges;
+use App\Library\TitleTags\State\TitleTagSource;
 
 /**
  * Hands a title's matches to the new titles that took its files, once a scan has left it with no
@@ -52,9 +56,10 @@ class EmptiedTitleHandover
         private readonly TitleHandoverRepository $handovers,
         private readonly TitleFoldRepository     $folds,
         private readonly MediaWriteTransaction   $transaction,
-        private readonly TitleTagPushEnqueuer    $tagPushes,
+        private readonly TitleTagChanges         $tagChanges,
         private readonly OwedHandoverRepository  $owed,
         private readonly LoggerInterface         $logger,
+        private readonly TitleHistory            $history,
     ) {}
 
     /**
@@ -243,7 +248,8 @@ class EmptiedTitleHandover
             $sources = $targets[$targetId];
             // The emptied title that gave the most files is asked first, so its row wins.
             uksort($sources, static fn(int $a, int $b): int => [$sources[$b], $a] <=> [$sources[$a], $b]);
-            $carried = $this->transaction->run(function () use ($targetId, $sources, $titleMoves, $now): Result {
+            // The choices it copies are Tabularr's change, which the Title History names.
+            $carried = $this->transaction->run(fn(): Result => $this->history->record(TitleChangeCause::tabularr(), function () use ($targetId, $sources, $titleMoves, $now): Result {
                 $tagIds = [];
                 foreach (array_keys($sources) as $sourceId) {
                     $whole = count($titleMoves[$sourceId]) === 1
@@ -261,8 +267,11 @@ class EmptiedTitleHandover
 
                 return $tagIds === []
                     ? Result::successWithInt(0)
-                    : $this->tagPushes->enqueueForTitles([$targetId], array_values(array_unique($tagIds)));
-            });
+                    : $this->tagChanges->applyInTransaction(array_map(
+                        static fn(int $tagId): TitleTagChange => TitleTagChange::add($targetId, $tagId, TitleTagSource::tabularr()),
+                        array_values(array_unique($tagIds)),
+                    ));
+            }));
             if ($carried === null) {
                 return Result::databaseFailure('The transaction handing matches to title ' . $targetId . ' returned nothing.')
                     ->withCategory(LogCategory::forClass(self::class));
@@ -284,7 +293,7 @@ class EmptiedTitleHandover
     /**
      * Copies one emptied title's matches onto one new title, where the new title holds none.
      *
-     * @return Result<list<int>> The manual tags carried, which owe pushes.
+     * @return Result<list<int>> The tags on for the emptied title and off for the new one, which it carries.
      */
     private function carry(int $sourceId, int $targetId, bool $wentWhole, string $now): Result
     {
@@ -314,6 +323,6 @@ class EmptiedTitleHandover
             }
         }
 
-        return $this->folds->carryManualTags($sourceId, $targetId, $now);
+        return $this->folds->tagsToCarry($sourceId, $targetId);
     }
 }

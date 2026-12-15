@@ -95,6 +95,31 @@ final class EpisodeMapNamedOtherwiseTest extends EpisodeOrderDatabaseTest
         self::assertSame([301], $this->files());
     }
 
+    /**
+     * Reorder Files lists every video file of a series Sonarr manages, also a part 2 Sonarr never
+     * imported, which it marks as one Sonarr does not list, on the episode Tabularr has it on, and
+     * leaves a subtitle out.
+     */
+    public function testThePlacementListsAVideoSonarrDoesNotManageAndNoSidecar(): void
+    {
+        $this->named(102, 'Some Show - S01E02 - Two - part1.mkv');
+        // The stored columns alone, because a generated one takes no value.
+        $columns = implode(', ', array_map(\App\Core\Utils\Cast::toString(...), array_column($this->rows("SELECT name FROM pragma_table_xinfo('media_files') WHERE hidden = 0"), 'name')));
+        foreach ([103 => ['Some Show - S01E02 - Two - part2.mkv', 'mkv'], 104 => ['Some Show - S01E02 - Two - part1.en.srt', 'srt']] as $id => [$name, $extension]) {
+            $this->exec("CREATE TEMP TABLE copied AS SELECT {$columns} FROM media_files WHERE id = 102");
+            $this->exec("UPDATE copied SET id = {$id}, filename = '{$name}', file_path = '/tv/Some Show/{$name}', file_extension = '{$extension}'");
+            $this->exec("INSERT INTO media_files ({$columns}) SELECT {$columns} FROM copied");
+            $this->exec('DROP TABLE copied');
+        }
+
+        $files = self::assertSucceeded($this->repository()->sonarrPlacement(1))['files'];
+        $byId = array_column($files, null, 'fileId');
+
+        self::assertArrayNotHasKey(104, $byId, 'a subtitle is no file to reorder');
+        self::assertSame([true, false], [$byId[102]['listed'] ?? null, $byId[103]['listed'] ?? null]);
+        self::assertSame($byId[102]['episodeIds'] ?? null, $byId[103]['episodeIds'] ?? null, 'part 2 is on the episode Tabularr has it on');
+    }
+
     /** Names the file as given and has Sonarr manage it, as a sync from Sonarr records it. */
     private function named(int $fileId, string $name): void
     {

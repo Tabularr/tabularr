@@ -15,6 +15,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\GzipFile;
 use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
@@ -140,7 +141,7 @@ class StoppedBackups
             $metadata = Json::decodeArrayOrEmpty(Cast::toString($row['metadata_json'] ?? ''));
             if ($status === BackupStatus::Stopped) {
                 $metadata[BackupEnd::REASON] = $this->stoppedBy(Cast::toInt($metadata[BackupEnd::JOB_ID] ?? 0));
-                $metadata[BackupEnd::ENDED_AT] = gmdate('Y-m-d H:i:s');
+                $metadata[BackupEnd::ENDED_AT] = DbClock::now();
             }
             $update = $this->runnerFactory->createStatementRunner($db, $this->logger)->execute(
                 'UPDATE system_backups SET status = :status, backup_size_bytes = :size, metadata_json = :metadata WHERE id = :id AND status = :creating',
@@ -204,7 +205,7 @@ class StoppedBackups
             [
                 ':stopped' => [BackupStatus::Stopped->value, SQLITE3_TEXT],
                 ':failed'  => [BackupStatus::Failed->value, SQLITE3_TEXT],
-                ':cutoff'  => [gmdate('Y-m-d H:i:s', time() - SettingsRegistry::ENDED_BACKUP_ROW_SECONDS), SQLITE3_TEXT],
+                ':cutoff'  => [DbClock::fromTimestamp(time() - SettingsRegistry::ENDED_BACKUP_ROW_SECONDS), SQLITE3_TEXT],
             ],
             'StoppedBackups ended rows',
             LogCategory::forClass(self::class),

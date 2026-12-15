@@ -26,6 +26,8 @@ use App\Core\Utils\RowCast;
 use App\Library\Identity\PeopleRepository;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
 use App\Library\Models\ArtworkFlags;
+use App\Library\TitleHistory\TitleChangeCause;
+use App\Library\TitleHistory\TitleHistory;
 use App\MediaManager\MediaManagerWinningRow;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\Models\MetadataProviderAnchor;
@@ -579,7 +581,9 @@ class MetadataProviderTitleRepository
                             return false;
                         }
                     }
-                    $answers = $this->runner->execute(
+                    // Tabularr takes the answers back, which the Title History names, because
+                    // its trigger would otherwise say a person cleared each one.
+                    $answers = TitleHistory::recordOn($this->runner, TitleChangeCause::tabularr(), fn(): Result => $this->runner->execute(
                         self::OTHER_RECORDS_ANSWERS_CLEAR,
                         [
                             ':media_title_id' => [$write->mediaTitleId, SQLITE3_INTEGER],
@@ -590,7 +594,7 @@ class MetadataProviderTitleRepository
                         ],
                         "another record's episode answers clear",
                         LogCategory::forClass(self::class),
-                    );
+                    ));
                     if ($answers->isFailure()) {
                         $failure = $answers;
 

@@ -1,7 +1,7 @@
 ---
 title: Install Update
 description: Install Update downloads the newest release of Tabularr for Windows, checks that it is genuine, and runs its installer, after which Tabularr restarts on the new version.
-order: 55
+order: 56
 covers:
   - task:a41edb3f
   - src/Tasks/System/InstallUpdateSystemTask.php

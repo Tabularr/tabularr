@@ -17,8 +17,6 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleTags\Models\TitleTag;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
-use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
 use App\Library\TitleTags\TitleTagAssignmentRepository;
 use App\Library\TitleTags\TitleTagRepository;
 use App\Library\TitleTags\TitleTagService;
@@ -32,8 +30,8 @@ use App\Web\Services\MediaServerGroupVisibility;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\ProvidesDefaultExtensionGroups;
 use Tests\Support\RecordingRemoteTagGateway;
-use Tests\Support\RemoteTagPushFixture;
 use Tests\Support\StubConnectionRegistry;
+use Tests\Support\TitleTagStackFactory;
 
 /**
  * Exercises the production schema and repositories together so provenance,
@@ -41,6 +39,8 @@ use Tests\Support\StubConnectionRegistry;
  */
 final class TitleTagServiceTest extends TestCase
 {
+    use \Tests\Support\AssertsResults;
+
     use \Tests\Support\Config\BuildsWebSettings;
 
     use ProvidesDefaultExtensionGroups;
@@ -71,7 +71,7 @@ final class TitleTagServiceTest extends TestCase
         ))->create();
 
         $this->tags = new TitleTagRepository($mainDatabase, $logger, $runnerFactory);
-        $this->assignments = new TitleTagAssignmentRepository($mainDatabase, $logger, $runnerFactory);
+        $this->assignments = new TitleTagAssignmentRepository($mainDatabase, $logger, $runnerFactory, TitleTagStackFactory::over($mainDatabase, $logger, $runnerFactory)->changes);
         $this->presets = new UiPresetRepository(
             $mainDatabase,
             $logger,
@@ -95,28 +95,7 @@ final class TitleTagServiceTest extends TestCase
             new ResultHandler($logger),
         ), $this->webSettings());
         $this->gateway = new RecordingRemoteTagGateway();
-        $this->service = new TitleTagService(
-            $this->tags,
-            $this->assignments,
-            $this->presets,
-            $this->pins,
-            $transaction,
-            new TitleTagPushEnqueuer(
-                $mainDatabase,
-                $logger,
-                $runnerFactory,
-                new TitleTagOwedPushRepository($mainDatabase, $logger, $runnerFactory),
-            ),
-            RemoteTagPushFixture::drainer(
-                $mainDatabase,
-                $logger,
-                $runnerFactory,
-                $transaction,
-                gateway: $this->gateway,
-                connections: StubConnectionRegistry::withTypes('sonarr'),
-            ),
-            new ResultHandler($logger),
-        );
+        $this->service = (new TitleTagStackFactory($mainDatabase, $logger, $runnerFactory, $transaction, $this->gateway, StubConnectionRegistry::withTypes('sonarr')))->tagService($this->tags, $this->assignments, $this->presets, $this->pins);
 
         $this->seedTitle(1, 10, 100, '/media/Movie.mkv');
         $this->seedTitle(2, 20, 200, '/media/Show/S01E01.mkv');
@@ -376,40 +355,34 @@ final class TitleTagServiceTest extends TestCase
         }
     }
 
-    public function testReplacingManualOwnershipPreservesRuleAndIntegrationSources(): void
+    /**
+     * A saved set leaves a tag it keeps as it is, whoever turned it on, and turns off a tag it
+     * drops as a person's removal, because a tag is one state with no owners.
+     */
+    public function testASavedSetKeepsATagAsItIsAndTurnsOffOneItDrops(): void
     {
         $tag = $this->createTag('Anime');
-        $this->insertAssignment(1, $tag->id, 'rule', 'rule-7');
-        $this->insertAssignment(1, $tag->id, 'integration', 'plex-label');
+        $this->insertAssignment(1, $tag->id, 'rule', '7');
 
-        $manual = $this->service->saveManualForTitle(1, [$tag->id]);
-        self::assertTrue($manual->isSuccess(), $manual->getMessage());
+        $kept = $this->service->saveForTitle(1, [$tag->id]);
+        self::assertSame(0, self::assertSucceeded($kept));
         $effective = $this->assignments->listEffectiveForTitle(1)->getValue();
         self::assertCount(1, $effective);
-        self::assertTrue($effective[0]->hasManualAssignment);
-        self::assertEqualsCanonicalizing(
-            ['rule:rule-7', 'integration:plex-label', 'manual:manual'],
-            $effective[0]->sources,
-        );
+        self::assertFalse($effective[0]->givenByAPerson(), 'Keeping a tag in the set is no change.');
 
-        $cleared = $this->service->saveManualForTitle(1, []);
-        self::assertTrue($cleared->isSuccess(), $cleared->getMessage());
-        $remaining = $this->assignments->listEffectiveForTitle(1)->getValue();
-        self::assertCount(1, $remaining);
-        self::assertFalse($remaining[0]->hasManualAssignment);
-        self::assertEqualsCanonicalizing(
-            ['rule:rule-7', 'integration:plex-label'],
-            $remaining[0]->sources,
-        );
+        $cleared = $this->service->saveForTitle(1, []);
+        self::assertSame(1, self::assertSucceeded($cleared));
+        self::assertSame([], $this->assignments->listEffectiveForTitle(1)->getValue());
+        self::assertSame('person', $this->db->querySingle('SELECT source_kind FROM title_tag_removals WHERE media_title_id = 1 AND tag_id = ' . $tag->id));
     }
 
     public function testMergeDeduplicatesOverlappingProvenanceRowsTransactionally(): void
     {
         $source = $this->createTag('Source');
         $target = $this->createTag('Target');
-        $this->insertAssignment(1, $source->id, 'rule', 'shared');
-        $this->insertAssignment(1, $target->id, 'rule', 'shared');
-        $this->insertAssignment(2, $source->id, 'manual', 'manual');
+        $this->insertAssignment(1, $source->id, 'rule', '5');
+        $this->insertAssignment(1, $target->id, 'rule', '5');
+        $this->insertAssignment(2, $source->id, 'person', '');
 
         $merged = $this->service->merge($source->id, $target->id);
         self::assertTrue($merged->isSuccess(), $merged->getMessage());
@@ -584,15 +557,15 @@ final class TitleTagServiceTest extends TestCase
              VALUES (7, 'outbound', 1, '208', 'source', {$source->id}, 1, '{$now}', '{$now}')",
         ));
         self::assertTrue($this->db->exec(
-            "INSERT INTO tag_owed_pushes (mapping_id, media_title_id, operation, available_at, created_at, updated_at)
-             VALUES (7, 1, 'add', '{$now}', '{$now}', '{$now}')",
+            "INSERT INTO tag_mapping_titles (mapping_id, media_title_id, confirmed, send_operation, send_state, available_at)
+             VALUES (7, 1, 0, 'add', 'waiting', '{$now}')",
         ));
 
         $merged = $this->service->merge($source->id, $target->id);
 
         self::assertTrue($merged->isSuccess(), $merged->getMessage());
         self::assertNull($this->tags->findById($source->id)->getValue());
-        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM tag_owed_pushes'));
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
         // The mapping itself is carried over to the surviving tag, so the reconcile's
         // difference pass queues whatever it still owes.
         self::assertSame(
@@ -627,10 +600,13 @@ final class TitleTagServiceTest extends TestCase
         $selected = $this->createTag('Selected');
         $this->seedPushMapping($previous->id, 1);
         $this->seedPushMapping($selected->id, 2);
-        $this->insertAssignment(1, $previous->id, 'manual', 'manual');
+        $this->insertAssignment(1, $previous->id, 'person', '');
+        // Sonarr's last read held the previous tag, and it answers the sends with the selected one.
+        self::assertTrue($this->db->exec("INSERT INTO tag_mapping_titles (mapping_id, media_title_id, confirmed, confirmed_at) VALUES (1, 1, 1, '2026-01-01')"));
+        $this->gateway->reportTagsByTitle = [1 => ['2']];
         self::assertTrue($this->db->exec("UPDATE media_files SET deleted_at = '2026-10-01' WHERE id = 100"));
 
-        $result = $this->service->saveManualForTitle(1, [$selected->id]);
+        $result = $this->service->saveForTitle(1, [$selected->id]);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(2, $result->getValue());
@@ -638,7 +614,7 @@ final class TitleTagServiceTest extends TestCase
             ['operation' => 'remove', 'tag' => '1', 'title_ids' => [1], 'connection_id' => 1],
             ['operation' => 'add', 'tag' => '2', 'title_ids' => [1], 'connection_id' => 1],
         ], $this->gateway->applied);
-        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM tag_owed_pushes'));
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
         self::assertSame('[2]', $this->db->querySingle('SELECT tags_json FROM mediamanager_titles WHERE media_title_id = 1'));
     }
 
@@ -648,17 +624,17 @@ final class TitleTagServiceTest extends TestCase
         $previous = $this->createTag('Previous');
         $selected = $this->createTag('Selected');
         $this->seedPushMapping($selected->id, 2);
-        $this->insertAssignment(1, $previous->id, 'manual', 'manual');
-        self::assertTrue($this->db->exec("CREATE TRIGGER refuse_push BEFORE INSERT ON tag_owed_pushes
+        $this->insertAssignment(1, $previous->id, 'person', '');
+        self::assertTrue($this->db->exec("CREATE TRIGGER refuse_push BEFORE INSERT ON tag_mapping_titles
             BEGIN SELECT RAISE(ABORT, 'push refused'); END"));
 
-        $result = $this->service->saveManualForTitle(1, [$selected->id]);
+        $result = $this->service->saveForTitle(1, [$selected->id]);
 
         self::assertTrue($result->isFailure());
         self::assertSame(\App\Core\Models\ResultSubtype::DatabaseFailure, $result->getSubtype());
-        self::assertSame($previous->id, $this->db->querySingle("SELECT tag_id FROM media_title_tags WHERE media_title_id = 1 AND source_kind = 'manual'"));
+        self::assertSame($previous->id, $this->db->querySingle("SELECT tag_id FROM media_title_tags WHERE media_title_id = 1 AND source_kind = 'person'"));
         self::assertSame([], $this->gateway->applied);
-        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM tag_owed_pushes'));
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
     }
 
     /** A remote refusal preserves the committed selection and its queued intent. */
@@ -668,13 +644,13 @@ final class TitleTagServiceTest extends TestCase
         $this->seedPushMapping($selected->id, 2);
         $this->gateway->refuseTitleIds = [1];
 
-        $result = $this->service->saveManualForTitle(1, [$selected->id]);
+        $result = $this->service->saveForTitle(1, [$selected->id]);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(1, $result->getValue());
-        self::assertSame($selected->id, $this->db->querySingle("SELECT tag_id FROM media_title_tags WHERE media_title_id = 1 AND source_kind = 'manual'"));
-        self::assertSame(1, $this->db->querySingle('SELECT attempts FROM tag_owed_pushes WHERE media_title_id = 1'));
-        self::assertSame('add', $this->db->querySingle('SELECT operation FROM tag_owed_pushes WHERE media_title_id = 1'));
+        self::assertSame($selected->id, $this->db->querySingle("SELECT tag_id FROM media_title_tags WHERE media_title_id = 1 AND source_kind = 'person'"));
+        self::assertSame(1, $this->db->querySingle('SELECT attempts FROM tag_mapping_titles WHERE send_state IS NOT NULL AND media_title_id = 1'));
+        self::assertSame('add', $this->db->querySingle('SELECT send_operation FROM tag_mapping_titles WHERE send_state IS NOT NULL AND media_title_id = 1'));
         self::assertCount(1, $this->gateway->applied);
     }
 
@@ -686,6 +662,9 @@ final class TitleTagServiceTest extends TestCase
         self::assertTrue($this->db->exec("INSERT OR IGNORE INTO mediamanager_titles
             (media_title_id, connection_id, service, remote_id, tags_json, created_at, updated_at)
             VALUES (1, 1, 'sonarr', '1', '[1]', '2026-01-01', '2026-01-01')"));
+        // Sonarr has read the title, so a change of its tags is compared and sent.
+        self::assertTrue($this->db->exec("INSERT OR IGNORE INTO tag_connection_items (connection_id, media_title_id, remote_item_id, tags_read_at)
+            VALUES (1, 1, '1', '2026-01-01')"));
         self::assertTrue($this->db->exec("INSERT INTO tag_mappings
             (id, direction, connection_id, remote_key, remote_name, tag_id, created_at, updated_at)
             VALUES ({$mappingId}, 'outbound', 1, '{$mappingId}', 'Remote {$mappingId}', {$tagId}, '2026-01-01', '2026-01-01')"));
@@ -722,12 +701,10 @@ final class TitleTagServiceTest extends TestCase
     }
 
     /**
-     * The chip tooltip used to read "Rule: 4" and "Integration: mapping:7". Row
-     * ids nothing in the UI shows and nobody can look up. The names are resolved
-     * in SQL so the lane, the tooltip and the editor's locked tokens all say the
-     * same thing without three lookups.
+     * The tag's last change names the rule or the connection that made it, never a row id
+     * nothing in the page shows.
      */
-    public function testAssignmentSourcesResolveToNamesRatherThanRowIds(): void
+    public function testTheLastChangeNamesTheRuleOrTheConnection(): void
     {
         $now = '2026-07-29 00:00:00';
         $tag = $this->createTag('Anime');
@@ -736,40 +713,28 @@ final class TitleTagServiceTest extends TestCase
              VALUES (4, 'rule', 'Anime titles', 'anime titles', 1, '{}', '{$now}', '{$now}')",
         ));
         self::assertTrue($this->db->exec("INSERT OR IGNORE INTO connections (id, config_key, name, type) VALUES (1, 'sonarr', 'Sonarr', 'sonarr')"));
-        self::assertTrue($this->db->exec(
-            "INSERT INTO mediamanager_tags (remote_tag_id, service, name, connection_id) VALUES (208, 'sonarr', 'anime', 1)",
-        ));
-        self::assertTrue($this->db->exec(
-            "INSERT INTO tag_mappings (id, direction, connection_id, remote_key, remote_name,
-                                       tag_id, enabled, created_at, updated_at)
-             VALUES (7, 'inbound', 1, '208', '', {$tag->id}, 1, '{$now}', '{$now}')",
-        ));
-
         $this->insertAssignment(1, $tag->id, 'rule', '4');
-        $this->insertAssignment(1, $tag->id, 'integration', 'mapping:7');
-        self::assertTrue($this->service->saveManualForTitle(1, [$tag->id])->isSuccess());
+        $this->insertAssignment(2, $tag->id, 'connection', '1');
 
-        $effective = $this->assignments->listEffectiveForTitle(1)->getValue();
-        self::assertCount(1, $effective);
-        self::assertEqualsCanonicalizing(
-            ['Rule: Anime titles', 'Sonarr: anime', 'Manual'],
-            $effective[0]->sourceLabels,
-        );
+        $byRule = $this->assignments->listEffectiveForTitle(1)->getValue();
+        $byConnection = $this->assignments->listEffectiveForTitle(2)->getValue();
+
+        self::assertSame(['Anime titles', 'rule'], [$byRule[0]->sourceName, $byRule[0]->automaticOrigin()]);
+        self::assertSame(['Sonarr', 'sonarr'], [$byConnection[0]->sourceName, $byConnection[0]->automaticOrigin()]);
     }
 
     /**
-     * A rule deleted after it assigned the tag resolves to nothing. The label then
-     * falls back to the raw key rather than to blank. An assignment that plainly
-     * has an owner must not read as having none.
+     * A rule deleted after it turned the tag on has no name, and the state keeps the rule's number,
+     * so the tag still reads as turned on by a rule.
      */
-    public function testADeletedRuleFallsBackToItsRawKey(): void
+    public function testADeletedRuleKeepsItsNumberAndHasNoName(): void
     {
         $tag = $this->createTag('Anime');
         $this->insertAssignment(1, $tag->id, 'rule', '99');
 
         $effective = $this->assignments->listEffectiveForTitle(1)->getValue();
 
-        self::assertSame(['rule:99'], $effective[0]->sourceLabels);
+        self::assertSame(['', '99', 'rule'], [$effective[0]->sourceName, $effective[0]->sourceKey, $effective[0]->automaticOrigin()]);
     }
 
     /** A rejected insert rolls back removal of the title's previous manual selection. */
@@ -777,30 +742,29 @@ final class TitleTagServiceTest extends TestCase
     {
         $previous = $this->createTag('Previous');
         $selected = $this->createTag('Selected');
-        $this->insertAssignment(1, $previous->id, 'manual', 'manual');
+        $this->insertAssignment(1, $previous->id, 'person', '');
         $this->db->exec("CREATE TRIGGER refuse_assignment BEFORE INSERT ON media_title_tags BEGIN SELECT RAISE(ABORT, 'assignment refused'); END");
 
-        $result = $this->service->saveManualForTitle(1, [$selected->id]);
+        $result = $this->service->saveForTitle(1, [$selected->id]);
         self::assertTrue($result->isFailure());
-        self::assertSame($previous->id, $this->db->querySingle("SELECT tag_id FROM media_title_tags WHERE media_title_id = 1 AND source_kind = 'manual'"));
+        self::assertSame($previous->id, $this->db->querySingle("SELECT tag_id FROM media_title_tags WHERE media_title_id = 1 AND source_kind = 'person'"));
     }
 
-    /** A title keeps its manual tags when its last file is soft-deleted. */
-    public function testManualAssignmentAndRemovalAfterTheLastFileIsSoftDeleted(): void
+    /** A title keeps taking a person's changes when its last file is soft-deleted. */
+    public function testAPersonsChangesAfterTheLastFileIsSoftDeleted(): void
     {
         $tag = $this->createTag('Retained');
+        $other = $this->createTag('Other');
         $this->insertAssignment(1, $tag->id, 'rule', '99');
         $this->db->exec("UPDATE media_files SET deleted_at = '2026-10-01 00:00:00' WHERE id = 100");
 
-        $assigned = $this->service->saveManualForTitle(1, [$tag->id]);
-        self::assertTrue($assigned->isSuccess(), $assigned->getMessage());
-        self::assertSame(1, $assigned->getValue());
-        self::assertSame(1, $this->db->querySingle("SELECT COUNT(*) FROM media_title_tags WHERE media_title_id = 1 AND source_kind = 'manual'"));
+        $assigned = $this->service->saveForTitle(1, [$tag->id, $other->id]);
+        self::assertSame(1, self::assertSucceeded($assigned));
+        self::assertSame('person', $this->db->querySingle("SELECT source_kind FROM media_title_tags WHERE media_title_id = 1 AND tag_id = {$other->id}"));
 
-        $removed = $this->service->saveManualForTitle(1, []);
-        self::assertTrue($removed->isSuccess(), $removed->getMessage());
-        self::assertSame(1, $removed->getValue());
-        self::assertSame('rule:99', $this->db->querySingle("SELECT source_kind || ':' || source_key FROM media_title_tags WHERE media_title_id = 1"));
+        $removed = $this->service->saveForTitle(1, [$other->id]);
+        self::assertSame(1, self::assertSucceeded($removed));
+        self::assertSame([$other->id], array_map(static fn($t): int => $t->tag->id, $this->assignments->listEffectiveForTitle(1)->getValue()));
     }
 
     /** Stale title selections cannot insert an assignment after identity is purged. */
@@ -811,36 +775,26 @@ final class TitleTagServiceTest extends TestCase
         $this->db->exec('DELETE FROM media_titles WHERE id = 3');
 
         foreach (['add', 'remove', 'replace', 'clear'] as $operation) {
-            $result = $this->assignments->applyManualOperation([3], [$tag->id], $operation);
+            $result = $this->assignments->applyPersonOperation([3], [$tag->id], $operation);
             self::assertTrue($result->isSuccess(), $result->getMessage());
-            self::assertSame(0, $result->getValue());
+            self::assertSame(0, $result->getValue()->changed(), $operation);
         }
-        $result = $this->service->saveManualForTitle(3, [$tag->id]);
+        $result = $this->service->saveForTitle(3, [$tag->id]);
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(0, $result->getValue());
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM media_title_tags'));
     }
 
-    /** Assignment tooltips use a remote rename and retain a name after catalog deletion. */
-    public function testIntegrationSourceUsesRenamedCatalogThenMappingThenRawOwner(): void
+    /** A connection's change names the connection and its type, which the tooltip and the fold read. */
+    public function testAConnectionsChangeNamesTheConnection(): void
     {
         $tag = $this->createTag('Retained');
-        $this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr', 'Sonarr', 'sonarr')");
-        $this->db->exec("INSERT INTO mediamanager_tags (remote_tag_id, service, name, connection_id) VALUES ('7', 'sonarr', 'Renamed|Tag', 1)");
-        $this->db->exec("INSERT INTO tag_mappings (id, direction, connection_id, remote_key, remote_name, tag_id, created_at, updated_at)
-            VALUES (7, 'inbound', 1, '7', 'Original', {$tag->id}, '2026-01-01', '2026-01-01')");
-        $this->insertAssignment(1, $tag->id, 'integration', 'mapping:7');
+        $this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr', 'Sonarr 4K', 'sonarr')");
+        $this->insertAssignment(1, $tag->id, 'connection', '1');
 
-        foreach (['Sonarr: Renamed Tag', 'Sonarr: Original', 'integration:mapping:7'] as $index => $label) {
-            $result = $this->assignments->listEffectiveForTitle(1);
-            self::assertTrue($result->isSuccess(), $result->getMessage());
-            self::assertSame([$label], $result->getValue()[0]->sourceLabels);
-            if ($index === 0) {
-                $this->db->exec('DELETE FROM mediamanager_tags WHERE connection_id = 1');
-            } elseif ($index === 1) {
-                $this->db->exec('DELETE FROM tag_mappings WHERE id = 7');
-            }
-        }
+        $effective = $this->assignments->listEffectiveForTitle(1)->getValue();
+
+        self::assertSame(['Sonarr 4K', 'sonarr', '1'], [$effective[0]->sourceName, $effective[0]->sourceType, $effective[0]->sourceKey]);
     }
 
     private function insertAssignment(int $titleId, int $tagId, string $sourceType, string $sourceKey): void
@@ -848,9 +802,9 @@ final class TitleTagServiceTest extends TestCase
         $now = '2026-07-29 00:00:00';
         self::assertTrue($this->db->exec(
             "INSERT INTO media_title_tags
-                (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
+                (media_title_id, tag_id, source_kind, source_key, changed_at)
              VALUES
-                ({$titleId}, {$tagId}, '{$sourceType}', '{$sourceKey}', '{$now}', '{$now}')",
+                ({$titleId}, {$tagId}, '{$sourceType}', '{$sourceKey}', '{$now}')",
         ));
     }
 }

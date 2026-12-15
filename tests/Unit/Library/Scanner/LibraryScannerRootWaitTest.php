@@ -363,7 +363,7 @@ final class LibraryScannerRootWaitTest extends TestCase
             new ResultHandler($logger),
             $registry,
             \Tests\Support\Library\InMemoryLibraryFirstScans::none(),
-            self::createConfiguredStub(\App\Library\Identity\MediaTitleMovePairs::class, ['record' => Result::successWithInt(0)]),
+            self::createConfiguredStub(\App\Library\Identity\TitleMerges::class, ['settle' => Result::successWithArray([])]),
             new \App\Library\Scanner\ScanMediaInfoSwitch(self::createConfiguredStub(\App\Config\Config::class, ['settingBool' => true])),
         );
         $scanner->setProgressListener($listener);

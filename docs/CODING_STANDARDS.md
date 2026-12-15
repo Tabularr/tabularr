@@ -31,7 +31,7 @@ Read this header, then the sections the table below names for what your change t
 | The schema or a table | [Schema changes](#schema-changes), [SQL & Database Handling](#sql--database-handling), [Schema naming](#schema-naming), [Media identity](#media-identity-is-durable--never-auto-delete-it) |
 | A repository or a query | [SQL & Database Handling](#sql--database-handling), [Database row models](#database-row-models--final-readonly--fromrow), [Speed checks](#speed-checks), [Casting `mixed` Values](#casting-mixed-values-phpstan) |
 | A setting | [Settings storage](#settings-storage--one-owner-per-key), ["Automatic" settings](#automatic-settings--the-app-sizes-it-for-this-machine), [Caching](#caching--cross-worker-invalidation-appcorecache) |
-| A task | [Task options](#task-options--three-tiers-one-owner), [Task identity](#task-identity), [ProcessOutcome](#processoutcome--one-resolution--orthogonal-effects), [File reports](#file-reports--every-result-says-what-happened-to-the-file), [Skip reasons](#skip-reasons--declared-on-the-task), [Output-file identity](#output-file-identity--install-through-fileinstaller-never-declare-a-replacement), [Scheduling](#scheduling--the-scheduler-enqueues-it-never-executes) |
+| A task | [Work that needs a connection](#work-that-needs-a-connection), [Task options](#task-options--three-tiers-one-owner), [Task identity](#task-identity), [ProcessOutcome](#processoutcome--one-resolution--orthogonal-effects), [File reports](#file-reports--every-result-says-what-happened-to-the-file), [Skip reasons](#skip-reasons--declared-on-the-task), [Output-file identity](#output-file-identity--install-through-fileinstaller-never-declare-a-replacement), [Scheduling](#scheduling--the-scheduler-enqueues-it-never-executes) |
 | The scan | [A library scan fills what it finds](#a-library-scan-fills-what-it-finds--refreshes-belong-to-scan--update), [Media identity](#media-identity-is-durable--never-auto-delete-it) |
 | A file on disk | [Moving a media file](#moving-a-media-file--filetransfer-owns-every-byte), [Paths](#paths--pathnormalizer-is-the-single-normalizer) |
 | A view, a partial, or JS | [Frontend](#frontend-htmx-and-mercure-first), [Tabularr draws its own menus](#tabularr-draws-its-own-menus), [The page stays where the person left it](#the-page-stays-where-the-person-left-it), [A native title](#a-native-title-is-only-for-a-clipped-value-set-through-one-helper), [Prose — text the user reads](#prose--text-the-user-reads), [A confirm that destroys data](#a-confirm-that-destroys-data), [Displaying dates & times](#displaying-dates--times--dateformatter-is-the-single-authority), [Mercure](#mercure-real-time-push) |
@@ -96,8 +96,9 @@ These rules hold for every change.
 - [Displaying sizes — `ByteFormatter` is the single authority](#displaying-sizes--byteformatter-is-the-single-authority)
 - [Video resolutions — `VideoResolution` is the single authority](#video-resolutions--videoresolution-is-the-single-authority)
 - [Connections in use — `ConnectionInUseSql` is the single authority](#connections-in-use--connectioninusesql-is-the-single-authority)
+- [Work that needs a connection](#work-that-needs-a-connection)
 - [Title artwork addresses](#title-artwork-addresses)
-- [A title's year and IDs — `ShownTitleIdentity` is the single authority](#a-titles-year-and-ids--showntitleidentity-is-the-single-authority)
+- [A title's year, date, and IDs — `ShownTitleIdentity` is the single authority](#a-titles-year-date-and-ids--showntitleidentity-is-the-single-authority)
 - [Displaying counts](#displaying-counts)
 - [Mercure (Real-Time Push)](#mercure-real-time-push)
 - [HTMX/API Error Responses Must Be Logged](#htmxapi-error-responses-must-be-logged)
@@ -243,6 +244,15 @@ has none, and a stored hash is never rewritten. Enforced:
 `MediaFilesVersionColumnsAreWriteOnceRule`, which allowlists V123's path repair and lets
 `MediaFileLifecycleRepository` fill the hash where it is NULL.
 
+A change to a title's folder, to the title it is merged into, or to a choice a person makes on
+it is recorded in its Title History by triggers, inside the writer's own transaction, so no
+writer can change a title without its record. A trigger cannot know who acted, so a folder row
+says Tabularr and a choice row says a person, and a writer whose change is another's, such as a
+merge that copies a person's choices, runs inside `TitleHistory::record()` with the cause.
+Enforced: `TitleChangeWritersRule`, which lists the classes that may write each recorded table
+or column, so a new writer decides its cause where it is added. See MEDIA_IDENTITY.md
+"Title History".
+
 A stored path changes in place in three cases, and each changes how the path is spelled
 rather than which file it names. V63 changed every separator to `/`, V123 repaired paths a
 trim had damaged, and `MediaLocationMover` moves every path under one location to another.
@@ -346,12 +356,17 @@ Datetime storage is UTC instants with local presentation. A DB column that repre
 instant (`created_at`, `queued_at`, `last_run_at`, …) uses canonical naive-UTC text
 `Y-m-d H:i:s`, which matches `CURRENT_TIMESTAMP`, and is written via
 `App\Core\Utils\DbClock::now()` or `fromTimestamp()` rather than `date()` or a local-time
-`DateTimeImmutable`. Never mix text shapes, meaning naive, `...Z`, and offset, in one column,
+`DateTimeImmutable`. Only `DbClock` calls `gmdate()` in that format, which
+`DatabaseTimestampMustUseDbClockRule` enforces. Never mix text shapes, meaning naive, `...Z`, and offset, in one column,
 because that breaks lexical chronological ordering. Normalize an external instant with
 `DbClock::normalize()` at the adapter boundary. A calendar date (`release_date`) and a
 source-owned string (`encoded_date`) keep their source representation. A log timestamp is
 different, and uses the configured timezone with an explicit offset (see
 [Logging](#logging)).
+
+A `LIKE` pattern built from what a person types goes through `App\Core\Database\LikePattern`
+and pairs with `ESCAPE '\'`, so a `%` or an `_` in a search matches that character rather than
+any text, and no class keeps its own copy of the escaping.
 
 A statement error is never swallowed.
 
@@ -1300,6 +1315,36 @@ only work that calls the service, such as a media manager's library binding or f
 - `Connection::isUsable()` is the PHP answer for one loaded connection, which also asks for an
   address.
 
+## Work that needs a connection
+
+A task, a schedule, a feature, a notification event, or a row of Setup that cannot work without a
+media manager, a media server, or another connection declares a
+`App\Connections\Registry\ConnectionNeed`, and `ProviderAvailability::meets()` is the one answer to
+whether it is connected. A task declares its need as `requiredConnections`, which
+`TaskConnectionPreflight::needOf()` turns into a `ConnectionNeed`, so Run Task and every schedule
+of the task read the same answer. A feature declares `Feature::connectionNeed()`, and a
+notification event `NotificationEventType::connectionNeed()`.
+
+While the need is not met, the work is unavailable, not broken. The page that offers it shows
+`ProviderAvailability::unmetSentence()`, such as "Needs a media manager or media server", once,
+where the work lives, and offers no control that would do nothing or fail, such as a schedule's
+Run Now. A connection that would meet the need but holds no API key is named in its place, as Run
+Task names it, because the need's sentence would tell a person who has the connection that they
+have none. A page that says it follows `connections-changed`, which every save of the connections
+announces, so it changes in every open tab. The work does not run, and a
+schedule of it is passed over with no log line, so it starts on its own once a connection is
+added. With only metadata providers connected, Setup names them where it would speak of a
+person's apps.
+
+- No string in `App\` or in a view template says by hand what connection a piece of work needs,
+  whether written whole, joined from pieces whose values PHPStan knows, or made by `sprintf()`.
+  Enforced: `ConnectionNeedMustUseAuthorityRule`, which cannot read a piece known only at run
+  time, such as `'Needs a ' . $role`. No script says it either, which
+  `ConnectionNeedsAreReadFromOneAnswerTest` checks, because the rule reads only PHP. A website
+  page may quote the sentence, because it describes what the app shows.
+- `ConnectionNeedsAreReadFromOneAnswerTest` checks that each surface that offers such work reads
+  `ProviderAvailability` for it.
+
 ---
 
 ## Title artwork addresses
@@ -1331,25 +1376,31 @@ source each image comes from.
 
 ---
 
-## A title's year and IDs — `ShownTitleIdentity` is the single authority
+## A title's year, date, and IDs — `ShownTitleIdentity` is the single authority
 
-`App\MetadataProvider\Support\ShownTitleIdentity` gives the year a person sees on a title and
-the IDs a search finds it by. The year is the title's own year, else the year of its winning
-TheTVDB row, else of its winning TMDB row, as `MetadataProviderWinningRow` picks each, because a
-match TMDB or TheTVDB found by searching the title's name fills none of the title's own year and
-IDs until a person confirms it. A search by a TMDB, TheTVDB, or IMDb ID finds a title by its own
-ID or by its winning provider row's. Every place that shows, sorts, filters, groups, or counts a
+`App\MetadataProvider\Support\ShownTitleIdentity` gives the year and the release date a person
+sees on a title and the IDs a search finds it by. The year is the title's own year, else the year
+of its winning TheTVDB row, else of its winning TMDB row, as `MetadataProviderWinningRow` picks
+each, because a match TMDB or TheTVDB found by searching the title's name fills none of the title's
+own year, date, and IDs until a person confirms it. The date is the title's own date, else the date
+of the provider whose year is the year the title shows, read in the same order, so the date and the
+year never come from two providers. A search by a TMDB, TheTVDB, or IMDb ID finds a title by its
+own ID or by its winning provider row's. Every place that shows, sorts, filters, groups, or counts a
 title's year reads `titleYearSql()` or `yearSql()`: the media table's Year column with its filters,
 sorts, and comparisons, the Posters view, the title page, the statistics, the New Subtitles page,
-the tag editor, the watch history, and both searches.
+the tag editor, the watch history, and both searches. Every place that shows, sorts, or filters a
+title's release date reads `titleDateSql()` or `dateSql()`: the media table's Release Date column
+with its filters, sorts, comparisons, and styles, the Posters, Tree, and Folder views, and the title
+page with the detail panel's title section.
 
 - A rename, a `.plexmatch` file, an NFO file, a tag sync, a send to an app, the History rows that
-  tasks and the library list export read, a match, and the API read the title's own year and IDs,
-  because an unconfirmed guess must never reach them. Enforced:
-  `TitleYearMustUseShownAuthorityRule`, whose `ALLOWED` list names each class that reads the
-  title's own year with the reason, and `TitleOwnYearReadersTest`, which pins the work paths.
+  tasks and the library list export read, a match, and the API read the title's own year, date, and
+  IDs, because an unconfirmed guess must never reach them. Enforced:
+  `TitleYearMustUseShownAuthorityRule` and `TitleReleaseDateMustUseShownAuthorityRule`, whose
+  `ALLOWED` lists name each class that reads the title's own year or date with the reason, and
+  `TitleOwnYearReadersTest`, which pins the work paths.
 - The authority is read-time SQL and stores nothing, so the title's own columns stay what the
-  merge wrote. See [METADATA_PROVIDERS.md](./METADATA_PROVIDERS.md#the-year-and-ids-a-person-sees).
+  merge wrote. See [METADATA_PROVIDERS.md](./METADATA_PROVIDERS.md#the-year-date-and-ids-a-person-sees).
 
 ---
 
@@ -2766,6 +2817,7 @@ not added, and the task takes the listed one.
 | Clean | Takes unwanted text out of subtitles |
 | Clean Up | Deletes what the app or a task left behind |
 | Clear | Deletes what a connection supplied |
+| Compress | Shrinks the app's own files into compressed archives |
 | Convert | Writes media in another format or container |
 | Copy | Copies files into another folder |
 | Cover | Hides part of the picture under an overlay |
@@ -2784,7 +2836,6 @@ not added, and the task takes the listed one.
 | Import | Brings files from outside the library into it |
 | Install | Downloads and installs a program |
 | Join | Joins the parts of one film or episode into one file |
-| Keep | Holds two folders as one title |
 | List | Lists the files the library holds or held, from its history, without judging them |
 | Lock | Holds a value on a media server against its refresh |
 | Look for | Asks a service and a media server to read a title again, so a choice they now offer shows |
@@ -3351,7 +3402,7 @@ All custom rules live in `tests/PHPStan/Rules/` (fixtures in `tests/PHPStan/data
 registered in `phpstan.neon`, and each has a matching `*Test`. The full mechanics and
 allowlists are documented on the rule classes. When adding a rule, document it in the relevant
 section above and add a row here. This table is the completeness check, and it lists exactly
-the classes in `tests/PHPStan/Rules/` (79 as of 2026-12; EntryPointScope and SourceTree are helpers, not
+the classes in `tests/PHPStan/Rules/` (83 as of 2026-12; EntryPointScope and SourceTree are helpers, not
 rules). Enforced: `PhpstanRuleInventoryTest`, which checks the class, the `phpstan.neon`
 registration, the `*RuleTest`, this table and a mention in a section above against each
 other in both directions, plus the count above.
@@ -3391,6 +3442,7 @@ other in both directions, plus the count above.
 | `FileTransferMustBeUsedRule` | No `rename()` or `copy()` in `App\` outside an allowlist of non-media callers, because media bytes move through `FileTransfer` |
 | `FileCreationMustUseFileTransferRule` | No `file_put_contents()`, writing `fopen()`, `touch()`, `mkdir()`, `tempnam()`, `link()` or `symlink()` in `App\` outside an allowlist of callers that never create anything in a library, because what lands there takes its folder's permissions through `FileTransfer` |
 | `IsWritableMustNotDecideRule` | No `is_writable()` in `App\` outside an allowlist that tries a no again by a write, because `DirectoryWriteProbe` answers by a write |
+| `DatabaseTimestampMustUseDbClockRule` | No `gmdate()` in the database timestamp format `Y-m-d H:i:s` outside `DbClock`, which every datetime column is written through |
 | `DateDisplayMustUseFormatterRule` | No `date()`, `gmdate()` or `strftime()` in `App\Web\Views` or `App\Web\Presenters`, which use `DateFormatter` |
 | `AppPageHrefMustUseAppLinkRule` | A literal settings, Dashboard, or Staged Files href in Web markup goes through `AppLink` |
 | `MediaQueryMustBindValuesRule` | No quote-doubling `str_replace` escape in `App\`, and a `build*Condition` method returns `SqlFragment` rather than `string` |
@@ -3412,6 +3464,7 @@ other in both directions, plus the count above.
 | `IdentityDeleteMustUsePurgerRule` | `MediaIdentityPurgeRepository`'s `deleteOrphaned*()` methods, and a raw `DELETE FROM` an identity table, are called only from `LibraryDataPurger` |
 | `MediaFilesBackboneMustNotGrowRule` | No `ALTER TABLE media_files ADD COLUMN` or `addColumnIfMissing('media_files', …)`, because new facts go in a side table |
 | `MediaFilesVersionColumnsAreWriteOnceRule` | No `UPDATE media_files` that sets a path, name, size, mtime, edge hash, or creation time, because a changed file gets a new row, except a fill of a NULL edge hash |
+| `TitleChangeWritersRule` | SQL that writes a title's folder, its merge, or a choice the Title History records appears only in the classes the rule lists, so each writer decides once who its change is from |
 | `NoRequestStateOnLongLivedServiceRule` | No `Request`, superglobal, or per-run option value written onto an instance property, while holding the per-run options object is required |
 | `NoDiagnosticOutputRule` | No `error_log()`, `trigger_error()`, `user_error()`, `var_dump()`, `debug_print_backtrace()`, or output-mode `print_r()` or `var_export()` |
 | `LayerDependencyMustPointDownRule` | A name in `App\` points at its own layer or a lower one, apart from the vocabulary types and allowed edges on the rule |
@@ -3430,10 +3483,12 @@ other in both directions, plus the count above.
 | `RequestInputMustUseRequestJsonRule` | JSON read from a request is decoded only by `RequestJson`, under the limits of a request body, wherever the value is handed |
 | `TaskKeyMustNotBeSpelledRule` | No issued task key in a string in `src/` or `bin/` outside its `#[Task]`, system `TaskDefinition`, or media server descriptor, apart from the migration steps and the schema |
 | `TitleYearMustUseShownAuthorityRule` | No SQL in `src/` reads a title's year as `<alias>.release_year`, with the alias written out, interpolated, or joined on, outside `ShownTitleIdentity`, apart from the classes its `ALLOWED` list names with a reason, the migration steps, and the schema |
+| `TitleReleaseDateMustUseShownAuthorityRule` | No SQL in `src/` reads a title's release date through `media_title_details` or its side alias, such as `mtd.release_date`, outside `ShownTitleIdentity`, apart from the classes its `ALLOWED` list names with a reason, the migration steps, and the schema |
 | `ScanWorkStaysInsideItsPathsRule` | Scan code hands a media server, a media manager, a metadata provider, or the change feed only the scan's `ScanFence` or the `ScanPaths` it selected, never plain paths, and only scan code builds a fence over selected paths |
 | `FileFormatListMustUseCatalogRule` | No hand-written list in `src/` of the file types a feature takes outside `VideoContainers` and `SubtitleFormat`, apart from task defaults and the classes on its list |
 | `EpisodeCodeMustUseAuthorityRule` | No episode code built by hand in `src/` outside `EpisodeCode`, apart from `EpisodeParser`'s own lines |
 | `DurationTextMustUseFormatterRule` | No clock pattern or unit after time arithmetic in `src/` outside `DurationFormatter`, apart from the file formats on its list |
 | `CountNounMustUseFormatterRule` | No ternary in `src/` chooses a noun's singular or plural by a count of 1 outside `CountFormatter` |
 | `ConnectionInUseMustUseAuthorityRule` | No SQL in `App\` spells whether a connection is in use or can be asked outside `ConnectionInUseSql`, apart from the migration steps |
+| `ConnectionNeedMustUseAuthorityRule` | No string in `App\` or in a view template says by hand what connection a piece of work needs outside `ConnectionNeed` |
 | `ScriptTaskApiOnlyRule` | A file in a listed folder, starting with `examples/script-tasks`, names only PHP built-ins, classes marked `#[ScriptTaskApi]`, and classes in its own folder |

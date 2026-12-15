@@ -44,6 +44,8 @@ final class EveryIndexIsNamedByAPlanTestTest extends TestCase
         'idx_mediaserver_titles_service' => 'No statement reads it on a large library\'s statistics, and no index is removed. Every statement that filters on `service` reads `idx_mediaserver_titles_added` instead, whose first column is `service` too.',
         'idx_mediaserver_volumes_service' => 'No statement reads it on a large library\'s statistics, and no index is removed. Every statement that filters on `service` reads `idx_mediaserver_volumes_added` instead, whose first column is `service` too.',
         'idx_mediaserver_entries_service' => 'No statement reads it on a large library\'s statistics, and no index is removed. Every statement that filters on `service` reads `idx_mediaserver_entries_added` instead, whose first column is `service` too.',
+        'idx_media_title_events_other' => 'No statement reads it on a large library\'s statistics, and no index is removed. A purge of titles sets `other_title_id` to NULL on the rows of the Title History that name a title it deletes, and SQLite finds those rows through this index rather than reading every row of the history.',
+        'idx_media_title_split_choices_other' => 'No statement reads it on a large library\'s statistics, and no index is removed. A purge of titles deletes the pairs kept apart that name a title it deletes as the other title, and SQLite finds them through this index rather than reading every pair.',
         'idx_mediainfo_video_tracks_media_file_format' => 'No statement reads it on a large library\'s statistics, and no index is removed. No statement filters the video tracks by their file and their format together.',
     ];
 

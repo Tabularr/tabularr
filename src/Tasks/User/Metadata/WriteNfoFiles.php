@@ -32,6 +32,7 @@ use App\Library\Paths\TitlePathResolver;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\NfoReads\NfoReadRun;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
+use App\MetadataProvider\SearchMatchHolds;
 use App\Nfo\OtherWriters\NfoOtherWriterStatus;
 use App\Nfo\Scan\NfoRole;
 use App\Nfo\Writing\NfoFieldName;
@@ -56,6 +57,7 @@ use App\Tasks\Batch\Results\MetadataChangeFact;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\SkipsSearchMatchedTitles;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
@@ -168,6 +170,8 @@ use App\Tasks\Execution\TaskRunOptions;
 )]
 final class WriteNfoFiles extends AbstractBatchProcessor implements SettlesFoundPathsInterface, RunCompletionProcessorInterface, ClosingNoteInterface, WritesNfoFiles, NamesRowSubjectInterface
 {
+    use SkipsSearchMatchedTitles;
+
     public const string OPTION_MOVIE_NAME = 'movie_file_name';
     public const string OPTION_OTHERS = 'files_written_by_others';
     public const string OPTION_LEAVE_OUT = 'provider_to_leave_out';
@@ -251,6 +255,7 @@ final class WriteNfoFiles extends AbstractBatchProcessor implements SettlesFound
         private readonly TaskRunOptions $taskRunOptions,
         private readonly NfoReadRun $reads,
         private readonly NfoWrittenRepository $written,
+        private readonly SearchMatchHolds $searchMatchHolds,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -420,6 +425,10 @@ final class WriteNfoFiles extends AbstractBatchProcessor implements SettlesFound
         if ($target->getValue() === null) {
             return ProcessOutcome::skipped()->withReport($refusal === NfoVideoRefusal::SeveralAlbums ? TaskSkip::of(self::SEVERAL_ALBUMS) : TaskSkip::of(self::NOT_COVERED));
         }
+        $held = $this->searchMatchSkip($this->searchMatchHolds, $target->getValue()->titleId);
+        if ($held !== null) {
+            return ProcessOutcome::skipped()->withReport($held);
+        }
         $planned = $this->writer->plan($target->getValue(), $this->writeOptions())->log($this->resultHandler, __METHOD__);
         if ($planned->isFailure()) {
             return self::failed($planned);
@@ -473,6 +482,12 @@ final class WriteNfoFiles extends AbstractBatchProcessor implements SettlesFound
         }
         if ($targets->getValue() === []) {
             return $refusal === NfoVideoRefusal::NoNumbers ? ItemResult::skipped(TaskSkip::of(self::NO_NUMBERS)) : ItemResult::skipped(TaskSkip::of(self::NOT_COVERED));
+        }
+        foreach ($targets->getValue() as $target) {
+            $held = $this->searchMatchSkip($this->searchMatchHolds, $target->titleId);
+            if ($held !== null) {
+                return ItemResult::skipped($held);
+            }
         }
         $plans = [];
         foreach ($targets->getValue() as $target) {

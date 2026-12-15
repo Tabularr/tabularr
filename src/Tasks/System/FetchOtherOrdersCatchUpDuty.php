@@ -11,7 +11,7 @@ use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch;
 use App\MetadataProvider\Models\ExternalIdScheme;
-use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\AfterStartupLauncher;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJobRepository;
 use Override;
@@ -25,7 +25,9 @@ use Override;
  * while neither TMDB nor TVDB is connected, because the run would have nothing to ask. A run that
  * left series without an answer sets when they are asked again, and the duty starts nothing before
  * then, nor while no series is due, as when each that waits has a failed order whose own wait is
- * not over. The run asks only the providers whose connections are on.
+ * not over. The run asks only the providers whose connections are on. A run it starts in the first
+ * minutes after Tabularr started waits until the startup wait ends, through
+ * {@see AfterStartupLauncher}.
  */
 final class FetchOtherOrdersCatchUpDuty implements BackgroundDuty
 {
@@ -39,7 +41,7 @@ final class FetchOtherOrdersCatchUpDuty implements BackgroundDuty
     public function __construct(
         private readonly FetchOtherOrdersOwed $owed,
         private readonly EpisodeOrderFetch $fetch,
-        private readonly TaskHandler $taskHandler,
+        private readonly AfterStartupLauncher $launcher,
         private readonly TaskRegistry $taskRegistry,
         private readonly TaskJobRepository $jobs,
         private readonly MonotonicClock $clock,
@@ -88,7 +90,7 @@ final class FetchOtherOrdersCatchUpDuty implements BackgroundDuty
         if ($recent->isFailure() || $recent->getValue() > 0) {
             return Result::noOp();
         }
-        $launched = $this->taskHandler->launch([
+        $launched = $this->launcher->launch([
             'task_key'       => $taskKey,
             'target_paths'   => [],
             'trigger_source' => 'auto',

@@ -110,7 +110,7 @@ When the folders you check are two or more and every folder inside one parent fo
 
 A task that works on what the *Media Table* shows has no folder step. [Export Table View as CSV](../export-tasks/export-table-view-as-csv.md) is one. Its options show *This view*, with the number of files and the filter, sort, and columns the file will have. Selecting rows doesn't narrow it. The {page:Tasks} has no table, so it doesn't offer these tasks.
 
-A task that always covers the same things has no folder step either, and its options name what it covers in place of the files. {task:ee46c31f} covers every trash folder, {task:05b7ea32} every library, {task:e6bac94b} every music library, {task:ea85805a} every title, {task:15411cb5} every tag mapping, and {task:eaed39c0} the media servers. The rows you selected don't change what they do.
+A task that always covers the same things has no folder step either, and its options name what it covers in place of the files. {task:ee46c31f} covers every trash folder, {task:05b7ea32} every library, {task:e6bac94b} every music library, {task:ea85805a} every title, {task:a37d48ec} the files of each media server turned on or off, {task:15411cb5} every tag mapping, and {task:eaed39c0} the media servers. The rows you selected don't change what they do.
 
 With {setting:tasks_outside_libraries} set to *Allowed* on {page:Settings.General}, a switch of *Libraries* and *Outside Libraries* appears above the list. *Outside Libraries* takes the path of a folder outside every library. Each folder directly inside it counts as one title, so give the folder that holds the releases. The folder button beside it opens *Choose a Folder*, which [Choose a folder](../settings/general.md#choose-a-folder) describes. Tabularr remembers the path as a work folder, and {page:Settings.Libraries} lists your work folders and lets you remove them.
 
@@ -184,7 +184,7 @@ A run starts at once unless something else has to finish first. It waits in the 
 - another run of the same task is going
 - {setting:tasks.max_parallel_workers} runs are already working. {task:344efb6d} is not counted, because it runs beside every other task.
 
-It starts by itself when the way is clear. Starting the same task on the same files with the same options again, while the first run is still waiting, doesn't add a second run.
+It starts by itself when the way is clear. Starting the same task on the same files with the same options again, while the first run is still waiting, doesn't add a second run. A run that Tabularr queued by itself to start at a later time, which the {page:Tasks} shows with the time it starts, is the exception: the run you start is a run of its own and is not held until that time.
 
 ### Before a library's first scan
 

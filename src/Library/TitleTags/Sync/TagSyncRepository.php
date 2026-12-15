@@ -175,8 +175,8 @@ final class TagSyncRepository
     }
 
     /**
-     * Whether a tag has a use besides the given links: another link, an assignment those links
-     * did not pull, or a rule or policy.
+     * Whether a tag has a use besides the given links: another link, a title it is on for whose
+     * last change was not one of those links' connections, or a rule or policy.
      *
      * @param list<int> $mappingIds
      * @return Result<bool>
@@ -190,7 +190,7 @@ final class TagSyncRepository
             $ids[] = ':id' . $index;
             $keys[] = ':key' . $index;
             $bindings[':id' . $index] = [$mappingId, SQLITE3_INTEGER];
-            $bindings[':key' . $index] = ['mapping:' . $mappingId, SQLITE3_TEXT];
+            $bindings[':key' . $index] = [$mappingId, SQLITE3_INTEGER];
         }
         $idList = $ids === [] ? '(NULL)' : '(' . implode(', ', $ids) . ')';
         $keyList = $keys === [] ? '(NULL)' : '(' . implode(', ', $keys) . ')';
@@ -199,7 +199,8 @@ final class TagSyncRepository
         return $this->runner->exists(
             "SELECT 1 WHERE EXISTS (SELECT 1 FROM tag_mappings WHERE tag_id = :tag_id AND id NOT IN {$idList})
                 OR EXISTS (SELECT 1 FROM media_title_tags WHERE tag_id = :tag_id
-                            AND NOT (source_kind = 'integration' AND source_key IN {$keyList}))
+                            AND NOT (source_kind = 'connection'
+                                     AND source_key IN (SELECT CAST(connection_id AS TEXT) FROM tag_mappings WHERE id IN {$keyList})))
                 OR EXISTS (SELECT 1 FROM tag_definition_tags WHERE tag_id = :tag_id)",
             $bindings,
             'tag used beyond links',

@@ -24,6 +24,7 @@ use SQLite3;
 use Tests\Support\AssertsResults;
 use Tests\Support\MainDatabaseWrites;
 use Tests\Support\MigrationStates;
+use Tests\Support\RuntimeAttachment;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -435,9 +436,9 @@ final class MediaIdentityRepositoryTest extends TestCase
         foreach ([$orphanTitleId, $referencedTitleId] as $titleId) {
             self::assertTrue($db->exec(
                 "INSERT INTO media_title_tags
-                    (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
+                    (media_title_id, tag_id, source_kind, source_key, changed_at)
                  VALUES
-                    ({$titleId}, 1, 'manual', 'manual', '{$now}', '{$now}')",
+                    ({$titleId}, 1, 'person', '', '{$now}')",
             ));
         }
 
@@ -763,8 +764,12 @@ final class MediaIdentityRepositoryTest extends TestCase
 
     private function createMediaIdentityPurgeRepository(): MediaIdentityPurgeRepository
     {
+        $main = $this->createMainDatabase();
+        // A purge deletes the title's tag history from the runtime database, which the stub migration does not attach.
+        RuntimeAttachment::ensure($main->getDb());
+
         return new MediaIdentityPurgeRepository(
-            $this->createMainDatabase(),
+            $main,
             self::createStub(LoggerInterface::class),
             new SqliteRunnerFactory(),
         );

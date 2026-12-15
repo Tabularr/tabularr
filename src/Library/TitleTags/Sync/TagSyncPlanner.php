@@ -66,12 +66,17 @@ final readonly class TagSyncPlanner
             $key = $link['remote_key'];
             $name = $mediaServer ? $key : ServarrTagKey::nameOf($key);
             $index = match (true) {
-                $mediaServer => $byName[UnicodeLower::lower($key)] ?? $byId[$key] ?? null,
+                $mediaServer => self::serverLabelIndex($key, $byName, $byId),
                 $name === null => $byId[$key] ?? null,
                 default => $byName[UnicodeLower::lower($name)] ?? null,
             };
             if ($index !== null) {
                 $linked[$index] = true;
+                // A label named by the digits of a key that numbers another label is the link's
+                // label too, as its reads take it, so it is no new label either.
+                if ($mediaServer && isset($byName[UnicodeLower::lower($key)])) {
+                    $linked[$byName[UnicodeLower::lower($key)]] = true;
+                }
                 $entry = $catalog[$index];
                 // A Servarr link keeps the name it was made on, so a new name for its id holds it
                 // until a person settles it, as TITLE_TAG_SYNC.md "Held links" says.
@@ -112,6 +117,27 @@ final readonly class TagSyncPlanner
         }
 
         return Result::successWithObject(TagSyncPlan::of($connection, $settings, $catalog !== [], $rows));
+    }
+
+    /**
+     * The catalog entry of a media server link's label, by the rule the sends and reads follow in
+     * {@see \App\Library\TitleTags\Remote\TitleTagRemoteMatches::serverLabel()}: a key of digits
+     * that numbers a label names that label, even where an earlier send made a label whose name
+     * is those digits, and any other key names the label of that name in any letter case, else the
+     * label it numbers. Were the label named by the digits taken first, the label the link sends
+     * would look unlinked, and Automatic mode would make it a second tag that every send of the
+     * first turns on as a change made in the server.
+     *
+     * @param array<string, int> $byName catalog entries by their name without case
+     * @param array<array-key, int> $byId catalog entries by their id
+     */
+    private static function serverLabelIndex(string $key, array $byName, array $byId): ?int
+    {
+        if (ctype_digit($key) && isset($byId[$key])) {
+            return $byId[$key];
+        }
+
+        return $byName[UnicodeLower::lower($key)] ?? $byId[$key] ?? null;
     }
 
     /**

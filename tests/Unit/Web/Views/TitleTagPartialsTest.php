@@ -343,24 +343,20 @@ final class TitleTagPartialsTest extends TestCase
      * The lane's cue for "you did not put this here" is a trailing wand, and the
      * tooltip beside it names the source in words.
      *
-     * It used to be a dashed border, which reads as a broken chip rather than as
-     * an informative one, and the tooltip named a row id. Still ONE cue: the wand
-     * replaced the dashes, it was not added beside them.
+     * The tooltip is the tag's last change, which the presenter words. There is one
+     * cue: the wand, never a dashed border beside it.
      */
     public function testTheLaneCarriesOneAutomaticCueAndNamesTheSourceInWords(): void
     {
         $html = $this->renderLane([
             EffectiveTitleTag::fromRow($this->effectiveRow([
-                'sources' => 'rule:4',
-                'source_labels' => 'Rule: Anime titles',
-                'has_manual_assignment' => 0,
+                'source_kind' => 'rule', 'source_key' => '4',
             ])),
-        ]);
+        ], tagTooltips: [7 => 'Added by the rule Anime titles, Dec 12, 2026']);
 
         self::assertStringContainsString('title-tag-chip is-automatic', $html);
         self::assertSame(1, substr_count($html, 'fa-wand-magic-sparkles'));
-        self::assertStringContainsString('data-tooltip="Rule: Anime titles"', $html);
-        self::assertStringNotContainsString('Rule: 4', $html);
+        self::assertStringContainsString('data-tooltip="Added by the rule Anime titles, Dec 12, 2026"', $html);
     }
 
     /**
@@ -374,17 +370,15 @@ final class TitleTagPartialsTest extends TestCase
     {
         $automatic = [
             EffectiveTitleTag::fromRow($this->effectiveRow([
-                'sources' => 'rule:4',
-                'source_labels' => 'Rule: Anime titles',
-                'has_manual_assignment' => 0,
+                'source_kind' => 'rule', 'source_key' => '4',
             ])),
         ];
 
-        $compact = $this->renderLane($automatic, compact: true);
+        $compact = $this->renderLane($automatic, compact: true, tagTooltips: [7 => 'Added by the rule Anime titles, Dec 12, 2026']);
         self::assertStringContainsString('title-tag-lane--sm', $compact);
         self::assertStringContainsString('title-tag-chip is-automatic', $compact);
         self::assertSame(1, substr_count($compact, 'fa-wand-magic-sparkles'));
-        self::assertStringContainsString('data-tooltip="Rule: Anime titles"', $compact);
+        self::assertStringContainsString('data-tooltip="Added by the rule Anime titles, Dec 12, 2026"', $compact);
 
         $full = $this->renderLane($automatic);
         self::assertStringNotContainsString('title-tag-lane--sm', $full);
@@ -425,7 +419,7 @@ final class TitleTagPartialsTest extends TestCase
             $href = htmlspecialchars(TitleTag::filterUrl('tag-' . $number), ENT_QUOTES, 'UTF-8');
             self::assertSame(
                 $number > 3,
-                str_contains($html, 'href="' . $href . '" data-temp-filter data-tooltip="Manual" hidden'),
+                str_contains($html, 'href="' . $href . '" data-temp-filter hidden'),
                 'Tag ' . $number,
             );
         }
@@ -442,9 +436,7 @@ final class TitleTagPartialsTest extends TestCase
                 'id' => 1,
                 'tag_key' => 'from-rule',
                 'label' => 'A from rule',
-                'sources' => 'rule:4',
-                'source_labels' => 'Rule: Anime titles',
-                'has_manual_assignment' => 0,
+                'source_kind' => 'rule', 'source_key' => '4',
             ])),
             EffectiveTitleTag::fromRow($this->effectiveRow(['id' => 2, 'tag_key' => 'by-hand', 'label' => 'By hand'])),
         ], displayMode: 'fit');
@@ -471,17 +463,13 @@ final class TitleTagPartialsTest extends TestCase
                 'id' => 2,
                 'tag_key' => 'season-10',
                 'label' => 'Season 10',
-                'sources' => 'rule:4',
-                'source_labels' => 'Rule: Seasons',
-                'has_manual_assignment' => 0,
+                'source_kind' => 'rule', 'source_key' => '4',
             ])),
             EffectiveTitleTag::fromRow($this->effectiveRow([
                 'id' => 3,
                 'tag_key' => 'anime',
                 'label' => 'anime',
-                'sources' => 'rule:5',
-                'source_labels' => 'Rule: Anime',
-                'has_manual_assignment' => 0,
+                'source_kind' => 'rule', 'source_key' => '5',
             ])),
             EffectiveTitleTag::fromRow($this->effectiveRow(['id' => 4, 'tag_key' => 'season-9', 'label' => 'Season 9'])),
         ];
@@ -515,20 +503,14 @@ final class TitleTagPartialsTest extends TestCase
                 'id' => 10 + $number,
                 'tag_key' => 'best-' . $number,
                 'label' => 'Best collection ' . $number,
-                'sources' => 'integration:mapping:' . $number,
-                'source_labels' => 'Plex: Best collection ' . $number,
-                'source_origins' => 'plex',
-                'has_manual_assignment' => 0,
+                'source_kind' => 'connection', 'source_key' => '1', 'source_type' => 'plex',
             ]));
         }
         $effective[] = EffectiveTitleTag::fromRow($this->effectiveRow([
             'id' => 21,
             'tag_key' => 'skip-1',
             'label' => 'Skip 1',
-            'sources' => 'integration:mapping:21',
-            'source_labels' => 'Sonarr: skip 1',
-            'source_origins' => 'sonarr',
-            'has_manual_assignment' => 0,
+            'source_kind' => 'connection', 'source_key' => '2', 'source_type' => 'sonarr',
         ]));
 
         $html = $this->renderLane($effective, displayMode: 'group');
@@ -574,52 +556,30 @@ final class TitleTagPartialsTest extends TestCase
         self::assertStringNotContainsString('fa-wand-magic-sparkles', $html);
     }
 
-    /** Rule-owned tags remain locked tokens in This library, with their exclusion control. */
-    public function testTheLibraryEditorKeepsRuleTokensAndLeavesAppTokensToTheirSections(): void
+    /**
+     * This library lists every tag that is on, each one removable, because a tag is one state with
+     * no owners: a tag a rule or a connection turned on is selected like a tag a person added.
+     */
+    public function testTheLibraryEditorListsEveryTagThatIsOnAsRemovable(): void
     {
         $html = $this->renderLane(
             mappingIds: [7],
             effective: [
-                EffectiveTitleTag::fromRow($this->effectiveRow([
-                    'sources' => 'rule:4',
-                    'source_labels' => 'Rule: Anime titles',
-                    'has_manual_assignment' => 0,
-                ])),
+                EffectiveTitleTag::fromRow($this->effectiveRow(['source_kind' => 'rule', 'source_key' => '4'])),
                 EffectiveTitleTag::fromRow($this->effectiveRow([
                     'id' => 8,
                     'tag_key' => 'kids',
                     'label' => 'Kids',
-                    'sources' => 'integration:mapping:7',
-                    'source_labels' => 'Sonarr: kids',
-                    'has_manual_assignment' => 0,
+                    'source_kind' => 'connection', 'source_key' => '2', 'source_type' => 'sonarr',
                 ])),
             ],
             editing: true,
         );
 
-        self::assertStringContainsString('"reason":"Rule: Anime titles","rule_id":4', $html);
-        self::assertStringNotContainsString('"reason":"Sonarr: kids","rule_id":0', $html);
+        self::assertStringContainsString('"selected":[7,8]', $html);
+        self::assertStringContainsString('"locked":[]', $html);
         self::assertStringNotContainsString('Stop rule', $html);
-        self::assertStringNotContainsString('title-tag-rule-exclusions', $html);
-
-        self::assertStringNotContainsString('App tags are managed in the connected app.', $html);
         self::assertStringNotContainsString('Some tags on this title come from an app or a rule.', $html);
-    }
-
-    /** A link of a connection with no app section, such as a disabled one, keeps its tag here. */
-    public function testATagOwnedByALinkWithNoAppSectionStaysALockedToken(): void
-    {
-        $kids = EffectiveTitleTag::fromRow($this->effectiveRow([
-            'id' => 8,
-            'tag_key' => 'kids',
-            'label' => 'Kids',
-            'sources' => 'integration:mapping:7|integration:mapping:9',
-            'source_labels' => 'Sonarr: kids|Jellyfin: kids',
-            'has_manual_assignment' => 0,
-        ]));
-
-        self::assertStringContainsString('"rule_id":0', $this->renderLane([$kids], editing: true, mappingIds: [7]));
-        self::assertStringNotContainsString('"rule_id":0', $this->renderLane([$kids], editing: true, mappingIds: [7, 9]));
     }
 
     /** A push the app stripped offers its tag as an add, and one the app put back offers nothing. */
@@ -642,31 +602,6 @@ final class TitleTagPartialsTest extends TestCase
         self::assertStringContainsString('data-app-tag-status', $html);
     }
 
-    /** Each locked tag carries the origin that picks its section, null for several sources. */
-    public function testTheEditorNamesEachLockedTagsOrigin(): void
-    {
-        $html = $this->renderLane(editing: true, effective: [
-            EffectiveTitleTag::fromRow($this->effectiveRow([
-                'sources' => 'rule:4', 'source_labels' => 'Rule: Anime titles', 'source_origins' => 'rule',
-                'has_manual_assignment' => 0,
-            ])),
-            EffectiveTitleTag::fromRow($this->effectiveRow([
-                'id' => 8, 'tag_key' => 'kids', 'label' => 'Kids',
-                'sources' => 'integration:mapping:7', 'source_labels' => 'Jellyfin: kids', 'source_origins' => 'jellyfin',
-                'has_manual_assignment' => 0,
-            ])),
-            EffectiveTitleTag::fromRow($this->effectiveRow([
-                'id' => 9, 'tag_key' => 'both', 'label' => 'Both',
-                'sources' => 'rule:4|integration:mapping:7', 'source_labels' => 'Rule: Anime titles|Jellyfin: both',
-                'source_origins' => 'rule|jellyfin', 'has_manual_assignment' => 0,
-            ])),
-        ]);
-
-        self::assertStringContainsString('"rule_id":4,"origin":"rule","origin_label":""', $html);
-        self::assertStringContainsString('"rule_id":0,"origin":"jellyfin","origin_label":"Jellyfin"', $html);
-        self::assertStringContainsString('"rule_id":4,"origin":null,"origin_label":""', $html);
-    }
-
     /** The search and New tag share a row, and the sections have hosts before and after the app sections. */
     public function testTheEditorDrawsItsTagsBySource(): void
     {
@@ -675,7 +610,8 @@ final class TitleTagPartialsTest extends TestCase
             'note' => '', 'settings_url' => '', 'refused_pushes' => [],
         ]]);
 
-        self::assertStringNotContainsString('This library', $html);
+        // This library is the picker's own section, which the modal script draws from the config.
+        self::assertStringNotContainsString('>This library<', $html);
         self::assertMatchesRegularExpression('/class="title-tag-editor-add">\s*<div id="title-tag-editor-picker"><\/div>\s*<button class="btn btn--sm" type="button" data-ttag-new-tag>/', $html);
         $sources = strpos($html, 'data-title-tag-sources>');
         $app = strpos($html, 'data-app-tag-section="4"');
@@ -781,6 +717,7 @@ final class TitleTagPartialsTest extends TestCase
      * @param list<EffectiveTitleTag> $effective
      * @param list<int> $mappingIds
      * @param list<array<string, mixed>> $connections
+     * @param array<int, string> $tagTooltips
      */
     private function renderLane(
         array $effective,
@@ -791,6 +728,7 @@ final class TitleTagPartialsTest extends TestCase
         string $tagOrder = 'manual_first',
         array $mappingIds = [],
         array $connections = [],
+        array $tagTooltips = [],
     ): string {
         $mediaTitleId = 42;
         $appEditor = ['connections' => $connections, 'results' => [], 'mapping_ids' => $mappingIds];
@@ -830,9 +768,9 @@ final class TitleTagPartialsTest extends TestCase
             'created_at' => '2024-01-01 00:00:00',
             'updated_at' => '2024-01-01 00:00:00',
             'media_title_id' => 42,
-            'sources' => 'manual:user',
-            'source_labels' => 'Manual',
-            'has_manual_assignment' => 1,
+            'source_kind' => 'person',
+            'source_key' => '',
+            'changed_at' => '2026-12-01 00:00:00',
         ];
     }
 

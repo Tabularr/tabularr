@@ -176,6 +176,11 @@ final class MediaServerSatelliteWriter
             return MediaServerTitleWrite::Held;
         }
         $run->stats->recordTouchedTitle($mediaTitleId);
+        // A null list of labels keeps the stored one, as a Plex section listing does, so only a
+        // row written with its labels is a read of the title's tags.
+        if (!array_key_exists('labels', $data) || $data['labels'] !== null) {
+            $run->stats->recordTagsRead($mediaTitleId);
+        }
         if (self::changedARow($result)) {
             $run->stats->changedRows()->title($mediaTitleId);
         }

@@ -60,6 +60,7 @@ class TaskRegistry implements TaskLabels
         'a1cde7de' => 'Find Low Video Bitrate',
         '4b2a5646' => 'Find Missing English Subtitles',
         '8b06341c' => 'Find Multiple Audio Tracks',
+        '7c4ee5d0' => 'Keep as One Title',
     ];
 
     /**
@@ -1024,6 +1025,34 @@ class TaskRegistry implements TaskLabels
             fixedTarget: 'every title',
         );
 
+        // Registered before the tasks that conflict with every writer of a connection's rows, so it
+        // waits for them as Rebuild Title Metadata does. It conflicts with Rebuild Title Metadata
+        // too, so the merge a change of a connection's use queues behind it waits until the files
+        // are dated, as it did when one run did both, and the save spawns one worker, not two.
+        $definitions[] = new TaskDefinition(
+            'a37d48ec',
+            \App\Tasks\System\RebuildFileAddedDatesSystemTask::class,
+            'Rebuild File Added Dates',
+            'The files of each media server that was turned on or off, or deleted, take their File Added date again from the media servers in use. Tabularr starts it by itself after such a change, and it asks no media server anything.',
+            false,
+            false,
+            1,
+            TaskDefinition::SCOPE_SYSTEM,
+            [
+                ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long, and the next run goes on from there. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
+            ],
+            ['run_time_limit_seconds' => SettingsRegistry::SYSTEM_REBUILD_FILE_ADDED_DATES_RUN_TIME_LIMIT_SECONDS],
+            'fa-calendar',
+            'system',
+            showInTaskPicker: true,
+            systemEffect: TaskEffect::LibraryData,
+            writesFiles: false,
+            schedulable: Schedulable::StartedByTabularr,
+            triggerable: Triggerable::WorksOnAFixedTarget,
+            fixedTarget: 'the files of each media server turned on or off',
+            conflictsWith: self::keysOfClasses($definitions, [\App\Tasks\System\RebuildTitleMetadataSystemTask::class]),
+        );
+
         $definitions[] = new TaskDefinition(
             '15411cb5',
             \App\Tasks\System\SyncTitleTagsSystemTask::class,
@@ -1315,6 +1344,10 @@ class TaskRegistry implements TaskLabels
             writesFiles: false,
             schedulable: Schedulable::Yes,
             conflictsWith: self::scanFamilyKeys($definitions),
+            // With no media manager or media server there is nothing to ask, so its schedule
+            // says so on System Schedules and runs nothing until one is added.
+            requiredConnections: [ConnectionRole::MediaManager, ConnectionRole::MediaServer],
+            anyRequiredConnection: true,
         );
 
         $definitions[] = new TaskDefinition(
@@ -1359,33 +1392,6 @@ class TaskRegistry implements TaskLabels
             showInTaskPicker: false,
             schedulable: Schedulable::StartedByTabularr,
             writesFiles: false,
-        );
-
-        // Keep as One Title removes a title a running scan may hold the id of for the rest of
-        // its run, so it conflicts with every scan-family task and waits for the one running.
-        $definitions[] = new TaskDefinition(
-            '7c4ee5d0',
-            \App\Tasks\System\KeepAsOneTitleSystemTask::class,
-            'Keep as One Title',
-            'A title whose files moved to another folder takes over that folder and the files of the second title found there, and the second title is removed. A Scan & Update of the folder follows.',
-            false,
-            false,
-            1,
-            TaskDefinition::SCOPE_SYSTEM,
-            [
-                ['key' => 'moved_title_pair_id', 'type' => 'number', RowReference::KEY => RowReference::Record, 'label' => 'Title Pair to Join', 'description' => 'This pair, from the Title: Moved view of Metadata Matches, becomes one title.', 'min' => 1, 'showInTaskPicker' => false],
-                ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
-            ],
-            [
-                'moved_title_pair_id'    => SettingsRegistry::SYSTEM_KEEP_AS_ONE_TITLE_PAIR_ID,
-                'run_time_limit_seconds' => SettingsRegistry::SYSTEM_KEEP_AS_ONE_TITLE_RUN_TIME_LIMIT_SECONDS,
-            ],
-            'fa-link',
-            'system',
-            showInTaskPicker: false,
-            writesFiles: false,
-            schedulable: Schedulable::NeedsItsDialog,
-            conflictsWith: self::scanFamilyKeys($definitions),
         );
 
         // Purge Scanned Data deletes the files and titles of a library a batch at a time, so it
@@ -1649,6 +1655,34 @@ class TaskRegistry implements TaskLabels
             // at 00:30 on a large library can still run when the backup at 01:00 is due.
             schedulable: Schedulable::Yes,
             conflictsWith: self::keysOfClasses($definitions, [\App\Tasks\System\DatabaseOptimizeSystemTask::class]),
+        );
+
+        // Queued by bin/migrate.php once an update has finished, so the compression of the
+        // backup the update made runs as a task a person sees rather than in the process that
+        // migrated. A person may start it from Run Task too, as after a run they stopped.
+        $definitions[] = new TaskDefinition(
+            '54e25720',
+            \App\Tasks\System\CompressUpdateBackupsSystemTask::class,
+            'Compress Update Backups',
+            'Each backup that Tabularr made before an update changed the database is compressed in the backup folder, unless Compress Backups is off on the ' . SettingsPath::Backups->value . ' page. The update leaves the backup uncompressed, so Tabularr serves its pages again sooner.',
+            false,
+            false,
+            1,
+            TaskDefinition::SCOPE_SYSTEM,
+            [
+                ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
+            ],
+            ['run_time_limit_seconds' => SettingsRegistry::SYSTEM_COMPRESS_UPDATE_BACKUPS_RUN_TIME_LIMIT_SECONDS],
+            'fa-compress',
+            'system',
+            showInTaskPicker: true,
+            writesFiles: false,
+            schedulable: Schedulable::StartedByTabularr,
+            fixedTarget: 'every backup made before an update',
+            triggerable: Triggerable::WorksOnAFixedTarget,
+            // Each backup is replaced by its archive, which holds the same data and restores the
+            // same, so Run Task labels it as a task that changes its files and keeps a way back.
+            systemEffect: TaskEffect::Modifies,
         );
 
         // The shareable counterpart to the backup above: the same copy without any
@@ -2188,6 +2222,7 @@ class TaskRegistry implements TaskLabels
     {
         $writers = [
             \App\Tasks\System\RebuildTitleMetadataSystemTask::class,
+            \App\Tasks\System\RebuildFileAddedDatesSystemTask::class,
             \App\Tasks\System\SyncTitleTagsSystemTask::class,
             \App\Tasks\System\DatabaseOptimizeSystemTask::class,
             \App\Tasks\System\PruneHistoryAndLogsSystemTask::class,
@@ -2195,7 +2230,6 @@ class TaskRegistry implements TaskLabels
             \App\Tasks\System\RecentChangesSyncSystemTask::class,
             \App\Tasks\System\CleanUpAfterUpgradesSystemTask::class,
             \App\Tasks\System\FinishRestoresSystemTask::class,
-            \App\Tasks\System\KeepAsOneTitleSystemTask::class,
             \App\Tasks\System\RebuildMusicCreditsSystemTask::class,
         ];
         $keys = [];

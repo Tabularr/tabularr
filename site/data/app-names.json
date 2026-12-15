@@ -638,12 +638,12 @@
         "metadata.required_movie_providers": {
             "label": "Movie Matching",
             "page": "Settings.Metadata",
-            "description": "The Metadata Matches page asks you about a movie that has no ID on the provider chosen here, or on either provider when Both is chosen, and a saved change shows there at once."
+            "description": "The Metadata Matches page asks you about a movie that has no ID on the provider chosen here, or on either provider when Both is chosen. The Sources section of Explore Library counts the movies each of those providers has not matched, and a saved change shows in both at once."
         },
         "metadata.required_series_providers": {
             "label": "Series Matching",
             "page": "Settings.Metadata",
-            "description": "The Metadata Matches page asks you about a series that has no ID on the provider chosen here, or on either provider when Both is chosen, and a saved change shows there at once."
+            "description": "The Metadata Matches page asks you about a series that has no ID on the provider chosen here, or on either provider when Both is chosen. The Sources section of Explore Library counts the series each of those providers has not matched, and a saved change shows in both at once."
         },
         "metadata.source_precedence": {
             "label": "Metadata Priority",
@@ -1812,6 +1812,11 @@
             "description": "Files a stopped task left in the trash are recorded, so Trash lists them and Restore can put them back. A title Delete Title did not finish gets its files put back.",
             "icon": "fa-route"
         },
+        "54e25720": {
+            "label": "Compress Update Backups",
+            "description": "Each backup that Tabularr made before an update changed the database is compressed in the backup folder, unless Compress Backups is off on the Settings → Backups page. The update leaves the backup uncompressed, so Tabularr serves its pages again sooner.",
+            "icon": "fa-compress"
+        },
         "55d2172f": {
             "label": "Read Audio for Subtitle Checks",
             "description": "The audio of each video a subtitle check asked for is read once, the latest ask first, and kept as a speech profile, so the check can line the subtitle up with the speech. The run pauses while a library scan runs.",
@@ -1922,11 +1927,6 @@
             "description": "Every NFO file in scope is read again, in the library paths that read NFO files. No file discovery or MediaInfo runs.",
             "icon": "fa-file-arrow-down"
         },
-        "7c4ee5d0": {
-            "label": "Keep as One Title",
-            "description": "A title whose files moved to another folder takes over that folder and the files of the second title found there, and the second title is removed. A Scan & Update of the folder follows.",
-            "icon": "fa-link"
-        },
         "7d7227cb": {
             "label": "Find Mixed Release Groups",
             "description": "Lists seasons whose episode filenames name different release groups.",
@@ -1986,6 +1986,11 @@
             "label": "Read Missing MediaInfo",
             "description": "MediaInfo is read for live files that have none or changed since their last read. No file discovery runs.",
             "icon": "fa-circle-info"
+        },
+        "a37d48ec": {
+            "label": "Rebuild File Added Dates",
+            "description": "The files of each media server that was turned on or off, or deleted, take their File Added date again from the media servers in use. Tabularr starts it by itself after such a change, and it asks no media server anything.",
+            "icon": "fa-calendar"
         },
         "a41edb3f": {
             "label": "Install Update",
@@ -2683,6 +2688,9 @@
         "rename-in-sonarr": {
             "label": "Rename in Sonarr"
         },
+        "reorder-files": {
+            "label": "Reorder Files"
+        },
         "restore-report": {
             "label": "Restore Complete"
         },
@@ -3121,6 +3129,9 @@
         "remove-column": "fa-eye-slash",
         "remove-item": "fa-xmark",
         "renamed-file": "fa-i-cursor",
+        "reorder-auto-match": "fa-wand-magic-sparkles",
+        "reorder-moves": "fa-arrow-right",
+        "reorder-stays": "fa-equals",
         "reread-mediainfo": "fa-file-lines",
         "rescan": "fa-arrows-rotate",
         "reset": "fa-rotate-left",
@@ -3298,6 +3309,7 @@
         "Accept",
         "Add Again",
         "Add Another Connection",
+        "Add Another Folder",
         "Add Anyway",
         "Add App",
         "Add Connection",
@@ -3333,6 +3345,7 @@
         "Archive",
         "Ask Bazarr to Sync",
         "Ask the Website",
+        "Auto Match by Title",
         "Back",
         "Back to Monitor",
         "Back to New Subtitles",
@@ -3357,6 +3370,7 @@
         "Check Subtitle Content",
         "Check from {}",
         "Checked",
+        "Choose Again",
         "Choose Backup Folder",
         "Choose Episodes",
         "Choose Folder",
@@ -3495,17 +3509,16 @@
         "Import Template",
         "Import from File",
         "Install Everything Missing",
+        "Join into One File",
         "Jump Down",
         "Jump to Cue",
         "Jump to End",
-        "Keep Both",
         "Keep Data",
         "Keep Held Libraries",
         "Keep Libraries",
         "Keep Names",
         "Keep New Name",
         "Keep Running",
-        "Keep as One Title",
         "Keep the original and remove the output",
         "Later",
         "Later by one step",
@@ -3527,6 +3540,7 @@
         "Mark Unreviewed",
         "Mark as Checked",
         "Measure Now",
+        "Merge Again",
         "Merge Into",
         "Merge Presets",
         "Merge and Delete {}",
@@ -3619,6 +3633,7 @@
         "Remove Held Libraries",
         "Remove Key",
         "Remove Libraries",
+        "Remove This Folder",
         "Remove Tracks",
         "Remove Work Folder",
         "Remove filter",
@@ -3627,6 +3642,7 @@
         "Remove the Stored Token",
         "Rename Files to Episode Order",
         "Rename in Sonarr",
+        "Reorder Files",
         "Replace Address",
         "Rescan",
         "Rescore",
@@ -3701,6 +3717,7 @@
         "Share",
         "Show All",
         "Show Every Field",
+        "Show File Changes for This Title",
         "Show Files",
         "Show Hidden Tips Again",
         "Show Paths",
@@ -3725,6 +3742,7 @@
         "Sign In with Plex",
         "Skip All",
         "Sort Alphabetically",
+        "Split Apart",
         "Start First Scan",
         "Start First Scan Again",
         "Start New Database",
@@ -3861,6 +3879,7 @@
         "Recent paths": "fa-clock-rotate-left",
         "Refresh current view": "fa-rotate-right",
         "Reload": "fa-arrow-rotate-right",
+        "Remove This Folder": "fa-xmark",
         "Remove filter": "fa-xmark",
         "Remove mapping": "fa-xmark",
         "Retry deferred files": "fa-rotate-right",
@@ -3917,7 +3936,6 @@
         "Full Paths",
         "Get Latest Data",
         "Highlight Column",
-        "History",
         "Import Files",
         "Import Files Here",
         "Import Folders",
@@ -3948,6 +3966,7 @@
         "Select {}",
         "Set Episode Order in Media Servers",
         "Title Folder Exceptions",
+        "Title History",
         "Title Metadata Choices",
         "Title in {}",
         "Upload Files Here"
@@ -4054,8 +4073,6 @@
         "Read Labels Now",
         "Title: No Match",
         "Open Title: No Match",
-        "Title: Moved",
-        "Open Title: Moved",
         "Title: Missing",
         "Open Title: Missing",
         "Title: Missing TVDB",

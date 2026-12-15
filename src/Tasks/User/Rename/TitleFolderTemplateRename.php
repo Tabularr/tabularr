@@ -31,6 +31,7 @@ use App\MediaManager\MediaManagerPathContexts;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository;
 use App\MediaServer\MediaServerFolderIds;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\MetadataProvider\SearchMatchHolds;
 
 /**
  * Renames a title folder that no Sonarr or Radarr root folder holds with the Naming Formats on the
@@ -73,6 +74,7 @@ class TitleFolderTemplateRename
         private readonly LibraryChangeBroadcaster $broadcaster,
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
+        private readonly SearchMatchHolds $searchMatchHolds,
     ) {}
 
     /** The title folder of the file at `$path`, or '' when it sits in a library root or outside every library. */
@@ -109,6 +111,13 @@ class TitleFolderTemplateRename
         $context = $ids === [] ? null : $this->contextOf($ids[0], [NamingFormat::SeriesFolder, NamingFormat::MovieFolder, NamingFormat::SeasonFolder]);
         if ($context === null) {
             return TitleFolderTemplatePlan::keeps($titlePath, TitleFolderTemplateState::NotInLibrary);
+        }
+        $held = $this->searchMatchHolds->heldByFile($ids[0])->log($this->resultHandler, __METHOD__);
+        if ($held->isFailure()) {
+            return TitleFolderTemplatePlan::keeps($titlePath, TitleFolderTemplateState::LibraryUnread, $held->getMessage());
+        }
+        if ($held->getValue() !== []) {
+            return TitleFolderTemplatePlan::keeps($titlePath, TitleFolderTemplateState::MatchNotConfirmed, SearchMatchHolds::namesText($held->getValue()));
         }
         $titleFormat = $this->namingFormats->titleFolderFormatFor($context->scope);
         if ($titleFormat === null) {

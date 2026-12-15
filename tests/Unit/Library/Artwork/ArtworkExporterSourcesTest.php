@@ -35,6 +35,7 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
         foreach ([
             'ALTER TABLE metadataprovider_titles ADD COLUMN episodes_fetched_at TEXT',
             'ALTER TABLE metadataprovider_titles ADD COLUMN service TEXT',
+            "ALTER TABLE metadataprovider_titles ADD COLUMN match_kind TEXT NOT NULL DEFAULT 'source_id'",
             'CREATE TABLE metadataprovider_volumes (media_title_id INTEGER, connection_id INTEGER, season_number INTEGER, poster_path TEXT, joined INTEGER)',
         ] as $sql) {
             self::assertTrue($this->db->exec($sql), $sql);
@@ -77,6 +78,23 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
         self::assertStringContainsString('Wrote poster.png from TheTVDB', $report);
         self::assertStringContainsString('Wrote fanart.png from TMDB', $report);
         self::assertSame([], [...$this->logger->messagesAt(LogLevel::Warning), ...$this->logger->messagesAt(LogLevel::Error)]);
+    }
+
+    /**
+     * A provider that matched the title only by searching gives a written file nothing, because a
+     * guessed match's image would stay beside the video after the guess is corrected, so the
+     * provider the title was matched to by its ids writes the poster.
+     */
+    public function testAProviderMatchedOnlyBySearchWritesNoImage(): void
+    {
+        $this->seedTitle();
+        $this->seedProviders();
+        self::assertTrue($this->db->exec("UPDATE metadataprovider_titles SET match_kind = 'search' WHERE connection_id = 5"));
+
+        $report = $this->export([$this->video()]);
+
+        self::assertSame([self::TVDB_POSTER], $this->requests);
+        self::assertStringContainsString('Wrote poster.png from TheTVDB', $report);
     }
 
     public function testANamedProviderIsTheOnlyOneAsked(): void
@@ -210,8 +228,8 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
         $this->connections['tvdb'] = new Connection('tvdb', 'TheTVDB', TvdbModule::TYPE, true, '', 443, true, '', 'key', '');
         foreach ([
             "INSERT INTO connections (id, config_key, type) VALUES (5, 'tmdb', 'themoviedb'), (6, 'tvdb', 'thetvdb')",
-            "INSERT INTO metadataprovider_titles VALUES (1, 5, '/poster.jpg', '/backdrop.jpg', NULL, 5, '2026-11-13 12:00:00', '2026-11-13 12:00:00', 'themoviedb'),"
-                . " (1, 6, '/banners/posters/1.jpg', NULL, '/banners/graphical/1.jpg', 3, '2026-11-13 12:00:00', NULL, 'thetvdb')",
+            "INSERT INTO metadataprovider_titles VALUES (1, 5, '/poster.jpg', '/backdrop.jpg', NULL, 5, '2026-11-13 12:00:00', '2026-11-13 12:00:00', 'themoviedb', 'source_id'),"
+                . " (1, 6, '/banners/posters/1.jpg', NULL, '/banners/graphical/1.jpg', 3, '2026-11-13 12:00:00', NULL, 'thetvdb', 'source_id')",
         ] as $sql) {
             self::assertTrue($this->db->exec($sql), $sql);
         }

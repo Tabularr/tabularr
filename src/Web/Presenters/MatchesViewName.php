@@ -39,7 +39,6 @@ final class MatchesViewName
 
         return match ($view) {
             ReviewMatchesQuery::NOT_FOUND       => 'No Match',
-            ReviewMatchesQuery::MOVED           => 'Moved',
             ReviewMatchesQuery::YOURS           => 'Set by You',
             ReviewMatchesQuery::HIDDEN          => 'Hidden',
             ReviewMatchesQuery::ORDERS          => (EpisodeOrderGroup::tryFrom($group) ?? EpisodeOrderGroup::Switch)->label(),
@@ -108,7 +107,6 @@ final class MatchesViewName
         $entries = match ($area) {
             MatchesArea::Titles => [
                 'No Match'        => 'Tabularr could not match the title by itself on a provider it needs. Under With Candidates its search found more than one candidate and you choose the right one, and under No Candidates its search by the folder\'s name found nothing.',
-                'Moved'           => 'The title was found again at a new folder after a move.',
                 'Missing'         => 'The provider the name ends with has no match for the title yet, whatever the reason.',
                 'Matched'         => 'The provider the name ends with has a match for the title.',
                 'Set by You'      => 'You confirmed the title\'s match, or marked it as not on a provider.',

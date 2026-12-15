@@ -24,7 +24,7 @@ final class HeldLibrariesConfirmTest extends HeldLibrariesTestCase
         $this->db->exec('PRAGMA foreign_keys = ON');
         $this->db->exec("UPDATE library_paths SET first_scanned_at = '2026-01-01 00:00:00'");
         $this->insert('tags', ['id' => 1, 'tag_key' => 'mine', 'label' => 'Mine', 'label_normalized' => 'mine', 'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00']);
-        $this->insert('media_title_tags', ['media_title_id' => 1, 'tag_id' => 1, 'source_kind' => 'manual', 'source_key' => 'user', 'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00']);
+        $this->insert('media_title_tags', ['media_title_id' => 1, 'tag_id' => 1, 'source_kind' => 'person', 'source_key' => '', 'changed_at' => '2026-01-01 00:00:00']);
         $this->insert('media_file_events', ['media_file_id' => 1, 'kind' => 'modified']);
         $this->holdTheRemoval();
 
@@ -40,6 +40,7 @@ final class HeldLibrariesConfirmTest extends HeldLibrariesTestCase
             'cache_episode_order_groups' => 'a cache, which marks each series the write can move as owed a new grouping',
             'library_paths.updated_at' => 'a timestamp',
             'media_titles.added_at' => 'a title dated by its files is dated again by the files it keeps, and the files come back with their date',
+            'connection_owed_file_dates.after_file_id' => 'a media server the start turned off or on owes its files their date again, which a background run gives them',
         ]);
         self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM media_titles'), 'Titles stay.');
         self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM media_title_tags'), 'Tags stay.');

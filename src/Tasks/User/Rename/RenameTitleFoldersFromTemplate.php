@@ -24,6 +24,7 @@ use App\Tasks\Batch\Results\MetadataChangeFact;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\SkipsSearchMatchedTitles;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
@@ -88,6 +89,8 @@ use App\Tasks\Execution\TaskRunOptions;
 )]
 class RenameTitleFoldersFromTemplate extends AbstractBatchProcessor
 {
+    use SkipsSearchMatchedTitles;
+
     public const string OPTION_RENAME_SEASONS = 'rename_season_folders';
 
     public const string OPTION_RENAME_KEPT = 'rename_kept';
@@ -203,6 +206,7 @@ class RenameTitleFoldersFromTemplate extends AbstractBatchProcessor
             TitleFolderTemplateState::Shortened         => ProcessOutcome::unchanged(TaskSkip::of(self::SHORTENED)),
             TitleFolderTemplateState::NoTitleFolder     => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_TITLE_FOLDER)),
             TitleFolderTemplateState::NotInLibrary      => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NOT_IN_LIBRARY)),
+            TitleFolderTemplateState::MatchNotConfirmed => ProcessOutcome::skipped()->withReport($this->searchMatchSkipFor($plan->detail)),
             TitleFolderTemplateState::NoFormat          => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_FORMAT)),
             TitleFolderTemplateState::FormatGivesNoName => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_NAME)->withDetail(FileReportDetail::text($plan->detail))),
             TitleFolderTemplateState::DropsId           => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::DROPS_ID)->withDetail(FileReportDetail::text($plan->detail))),

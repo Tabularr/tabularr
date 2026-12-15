@@ -24,15 +24,9 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\Identity\MediaIdentityRepository;
-use App\Library\TitleTags\Remote\RemoteTagConnectionResolver;
 use App\Library\TitleTags\Remote\RemoteTagIdentity;
 use App\Library\TitleTags\Remote\RemoteTagSnapshot;
-use App\Library\TitleTags\Remote\TitleTagOutboundDiffer;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
-use App\Library\TitleTags\Remote\TitleTagPushDrainer;
-use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
 use App\Library\TitleTags\Remote\TitleTagRemoteRefresher;
-use App\Library\TitleTags\Remote\TitleTagSatelliteMirror;
 use App\Library\TitleTags\TitleTagInboundSync;
 use App\Library\TitleTags\TitleTagRepository;
 use App\Library\TitleTags\TitleTagRuleMatcher;
@@ -53,10 +47,10 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Connections\ConnectionReaches;
 use Tests\Support\RecordingRemoteTagGateway;
-use Tests\Support\RemoteTagPushFixture;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\TagSyncFixture;
 use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\TitleTagStackFactory;
 
 /**
  * The whole cycle in one order: rules, drain, read and sync each connection, pull, compare,
@@ -70,6 +64,9 @@ use Tests\Support\Tasks\TaskKeys;
  */
 final class SyncTitleTagsSystemTaskTest extends TestCase
 {
+    /** @var list<string> The types of the usable connections, which decide whether the run asks any app. */
+    private array $usableTypes = ['sonarr'];
+
     private const string NOW = '2026-01-01 00:00:00';
 
     private const int EXTRA_TITLES = 12;
@@ -123,9 +120,9 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertTrue($result->isFailure());
         self::assertSame('Stopped after 5 seconds, the time limit per run.', $result->getMessage());
         if ($boundary < 60) {
-            self::assertNotContains('syncInbound', $this->calls);
+            self::assertNotContains('readTags', $this->calls);
         } else {
-            self::assertContains('syncInbound', $this->calls);
+            self::assertContains('readTags', $this->calls);
         }
     }
 
@@ -158,20 +155,17 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
             true,
         ));
         $this->gateway->calls = &$this->calls;
+        // Sonarr answers each write with the series' tags after it, which confirms the send.
+        $this->gateway->holdsByItem = ['101' => [], '102' => ['208']];
 
         $transaction = new MediaWriteTransaction($mainDatabase, $logger, $factory);
-        $owedPushes = new TitleTagOwedPushRepository($mainDatabase, $logger, $factory);
-        $registry = RemoteTagPushFixture::registry($this->gateway);
-        $connections = new RemoteTagConnectionResolver(
-            $mainDatabase,
-            $logger,
-            $factory,
-            StubConnectionRegistry::of([
-                StubConnectionRegistry::connection('sonarr'),
-                new Connection(id: 'sonarr-4k', name: 'Sonarr 4K', type: 'sonarr', enabled: true, address: 'localhost', port: 1, ssl: false, baseUrl: '', apiKey: 'test', webUrl: ''),
-            ]),
-        );
-        $mirror = new TitleTagSatelliteMirror($mainDatabase, $logger, $factory);
+        $stack = new TitleTagStackFactory($mainDatabase, $logger, $factory, $transaction, $this->gateway, StubConnectionRegistry::of([
+            StubConnectionRegistry::connection('sonarr'),
+            new Connection(id: 'sonarr-4k', name: 'Sonarr 4K', type: 'sonarr', enabled: true, address: 'localhost', port: 1, ssl: false, baseUrl: '', apiKey: 'test', webUrl: ''),
+        ]));
+        $registry = $stack->registry;
+        $connections = $stack->resolver;
+        $mirror = $stack->mirror;
         $resultHandler = new ResultHandler($logger);
         $cache = self::createStub(VersionedCache::class);
         $cache->method('get')->willReturnCallback(
@@ -191,9 +185,9 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         );
 
         $inboundSync = self::createStub(TitleTagInboundSync::class);
-        $inboundSync->method('syncInbound')->willReturnCallback(
-            function (?array $titleIds = null, ?array $mappingIds = null, ?array $connectionIds = null): Result {
-                $this->calls[] = 'syncInbound';
+        $inboundSync->method('readTags')->willReturnCallback(
+            function (?array $titleIds = null, ?array $mappingIds = null, ?array $connectionIds = null, bool $fresh = false): Result {
+                $this->calls[] = 'readTags';
                 $this->pulledConnections[] = $connectionIds;
 
                 return $this->inboundFailure ?? Result::successWithArray(['mappings' => 0, 'added' => $this->pulledAssignments, 'removed' => 0], 'Pulled.');
@@ -207,23 +201,11 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
                 new TitleTagRepository($mainDatabase, $logger, $factory),
                 self::createStub(TitleTagRuleMatcher::class),
                 $transaction,
-                new TitleTagPushEnqueuer($mainDatabase, $logger, $factory, $owedPushes),
+                $stack->changes,
                 new ShippedExtensionGroups(),
             ),
             $inboundSync,
-            new TitleTagPushDrainer(
-                $mainDatabase,
-                $logger,
-                $factory,
-                $owedPushes,
-                $registry,
-                $connections,
-                $mirror,
-                $transaction,
-                $resultHandler,
-                new \Tests\Support\StubMediaServerPause(),
-                \Tests\Support\RemoteTagPushFixture::satellites($mainDatabase, $logger),
-            ),
+            $stack->sender,
             $this->sync->runner(new TitleTagRemoteRefresher(
                 $mainDatabase,
                 $logger,
@@ -242,13 +224,18 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
                 new MediaServerTagRepository($mainDatabase, $factory, $logger),
                 $transaction,
                 new \Tests\Support\StubMediaServerPause(),
+                $stack->reads,
             ), $reach),
-            new TitleTagOutboundDiffer($mainDatabase, $logger, $factory, $owedPushes, $transaction),
-            $owedPushes,
+            $stack->sends,
+            $stack->status,
             $mercurePublisher,
             $resultHandler,
             deadline: $this->deadline,
             reach: $reach,
+            providerAvailability: \Tests\Support\StubConnectionRegistry::ofCallback(fn(): array => array_map(
+                static fn(string $type): \App\Connections\Registry\Connection => \Tests\Support\StubConnectionRegistry::connection($type),
+                $this->usableTypes,
+            ))->providers(),
         );
     }
 
@@ -267,16 +254,17 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         $executed = $this->task->execute($this->context(), $this->reporter());
 
         self::assertTrue($executed->isSuccess(), $executed->getMessage());
-        // The last two applies are step 5's own: the refresh recorded the tag on title
-        // 11, nothing local asserts it there, and removes go before adds so a mapping
-        // that lost and gained titles never leaves the remote holding both states.
+        // The first drain sends title 11's old add, and Sonarr's answer is a read that finds the
+        // tag on where it is off here, so the same drain sends the removal. The refresh's snapshot
+        // still lists title 11, which a push-only link answers by sending the removal again, and the
+        // last drain sends it with title 10's add, removals first.
         self::assertSame(
-            ['apply', 'readSnapshot', 'syncInbound', 'apply', 'apply'],
+            ['apply', 'apply', 'readSnapshot', 'readTags', 'apply', 'apply'],
             $this->calls,
         );
         self::assertSame(
-            ['add', 'remove', 'add'],
-            array_column($this->gateway->applied, 'operation'),
+            [['add', [11]], ['remove', [11]], ['remove', [11]], ['add', [10]]],
+            array_map(static fn(array $applied): array => [$applied['operation'], $applied['title_ids']], $this->gateway->applied),
         );
         self::assertSame([], $this->owedPushRows());
         // An unscoped run pulls every connection's links.
@@ -288,7 +276,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         // The pull's own assignment is what stops the comparison reading "the remote has
         // it and nothing here asks for it". Recorded in the lab: the first run against a
         // tag added in Sonarr by hand deleted it from Sonarr instead of importing it.
-        $pullIndex = array_search('syncInbound', $this->callsAfterRun(), true);
+        $pullIndex = array_search('readTags', $this->callsAfterRun(), true);
         $applyIndexes = array_keys($this->callsAfterRun(), 'apply', true);
 
         self::assertIsInt($pullIndex);
@@ -333,7 +321,23 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         $executed = $this->task->execute($this->context(), $this->reporter());
 
         self::assertTrue($executed->isSuccess(), $executed->getMessage());
-        self::assertSame(1, substr_count($executed->getMessage(), 'still queued after a failure'), $executed->getMessage());
+        self::assertSame(1, substr_count($executed->getMessage(), 'waiting after a failure'), $executed->getMessage());
+    }
+
+    /**
+     * The summary counts the sends that wait after a failure once both drains are done, whichever
+     * drain they failed in, as the sends of each link report them.
+     */
+    public function testTheSummaryCountsASendThatFailedInTheFirstDrain(): void
+    {
+        $this->gateway->failApplyOnConnectionIds = [1];
+
+        $executed = $this->task->execute($this->context(), $this->reporter());
+
+        self::assertTrue($executed->isSuccess(), $executed->getMessage());
+        $failed = (int) $this->db->querySingle("SELECT COUNT(*) FROM tag_mapping_titles WHERE send_state IN ('waiting', 'sent') AND COALESCE(last_error, '') <> ''");
+        self::assertGreaterThan(0, $failed);
+        self::assertStringContainsString(sprintf('%d waiting after a failure', $failed), $executed->getMessage());
     }
 
     public function testARunThatChangedNothingLeavesTheOpenTablesAlone(): void
@@ -372,7 +376,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
 
         self::assertTrue($executed->isSuccess(), $executed->getMessage());
         self::assertStringStartsWith('Dry run.', $executed->getMessage());
-        self::assertStringContainsString('Preview covers the sync plans and the push side', $executed->getMessage());
+        self::assertStringContainsString('The preview covers the sync plans', $executed->getMessage());
     }
 
     public function testRefreshRemoteOffSkipsTheRemoteReadEntirely(): void
@@ -387,7 +391,8 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
     {
         // The batching itself is proved on the drainer, where the batch size is a
         // parameter. What the task owes is that a run ends with no owed push.
-        for ($titleId = 100; $titleId < 100 + self::EXTRA_TITLES; $titleId++) {
+        // From 200, so no title's item id is one the seed gave titles 10 and 11.
+        for ($titleId = 200; $titleId < 200 + self::EXTRA_TITLES; $titleId++) {
             $this->seedTitle($titleId);
             $this->queue($titleId, 'add');
         }
@@ -405,6 +410,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
             ['208' => ['102'], '209' => ['101']],
             true,
         );
+        $this->gateway->holdsByItem = ['101' => ['209'], '102' => ['208']];
 
         $executed = $this->task->execute($this->context(), $this->reporter());
 
@@ -418,7 +424,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertSame(
             [[10, 'kids']],
             $this->rows("SELECT mtt.media_title_id, t.label FROM media_title_tags mtt JOIN tags t ON t.id = mtt.tag_id
-                          WHERE mtt.source_kind = 'integration'"),
+                          WHERE mtt.source_kind = 'connection'"),
         );
         $settings = $this->sync->settings->settingsFor(1);
         self::assertTrue($settings->isSuccess(), $settings->getMessage());
@@ -438,6 +444,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
             ['208' => ['102'], '209' => ['101']],
             true,
         );
+        $this->gateway->holdsByItem = ['101' => ['209'], '102' => ['208']];
 
         $executed = $this->task->execute($this->context(dryRun: true), $this->reporter());
 
@@ -464,7 +471,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertSame('completed_with_errors', $summary->terminalStatus());
         self::assertStringContainsString('Sonarr stopped: The remote could not be read.', $summary->terminalMessage());
         // The pull still runs over the last copy, which a failed read left as it was.
-        self::assertContains('syncInbound', $this->calls);
+        self::assertContains('readTags', $this->calls);
     }
 
     /**
@@ -541,6 +548,25 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertSame([[2]], $this->rows('SELECT connection_id FROM tag_sync_connections WHERE last_run_at IS NOT NULL'));
     }
 
+    /**
+     * With only TMDB and TheTVDB, the run applies the Auto Tagging rules and asks no app: the
+     * steps that would are skipped with what they need, and the run's closing line speaks of the
+     * rules alone, because it is on the Task Dashboard every day of an install that has no app.
+     */
+    public function testWithNoMediaManagerOrServerTheRunAppliesTheRulesAlone(): void
+    {
+        $this->usableTypes = ['tmdb', 'tvdb'];
+
+        $executed = $this->task->execute($this->context(), $this->reporter());
+
+        self::assertTrue($executed->isSuccess(), $executed->getMessage());
+        self::assertSame([], $this->gateway->reads);
+        self::assertStringNotContainsString('tag mapping', $executed->getMessage());
+        $summary = $executed->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $summary);
+        self::assertSame('Completed: no Auto Tagging rule changed a title.', $summary->terminalMessage());
+    }
+
     /** A disabled connection still leaves the global queued push visible in the result. */
     public function testARunScopedToADisabledConnectionSaysWhyNothingSynced(): void
     {
@@ -552,7 +578,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertSame([], $this->gateway->reads);
         $summary = $executed->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $summary);
-        self::assertSame('Title tag sync completed. 1 title tag change was sent to connected applications.', $summary->terminalMessage());
+        self::assertSame('Completed: no tags were synced, because the chosen connection is turned off or deleted.', $summary->terminalMessage());
     }
 
     public function testARunThatSyncedAConnectionNamesItInTheClosingSentence(): void
@@ -609,7 +635,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         $snapshot = $provider();
         self::assertInstanceOf(StageSnapshot::class, $snapshot);
         self::assertSame(
-            [StageState::Skipped, StageState::Skipped, StageState::Done, StageState::Skipped, StageState::Done, StageState::Skipped],
+            [StageState::Skipped, StageState::Skipped, StageState::Done, StageState::Skipped, StageState::Skipped, StageState::Skipped],
             array_map(static fn(Stage $stage): StageState => $stage->state, $snapshot->stages),
         );
         $outcome = $executed->getValue();
@@ -660,7 +686,8 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame('completed_with_errors', $outcome->terminalStatus());
         self::assertTrue($outcome->notable());
-        self::assertStringContainsString('2 title tag pushes are still queued because a connected application refused them.', $outcome->terminalMessage());
+        // Title 11's old add is let go of once the comparison finds its tag off here, so only title 10's waits.
+        self::assertStringContainsString('1 title tag push is still queued because a connected application refused it.', $outcome->terminalMessage());
     }
 
     /**
@@ -697,7 +724,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertTrue($this->db->exec("INSERT INTO mediamanager_tags (connection_id, service, remote_tag_id, name) VALUES (1, 'sonarr', '300', 'other')"));
         $this->queue(11, 'add');
         self::assertTrue($this->db->exec(
-            "UPDATE tag_owed_pushes SET attempts = 1, available_at = datetime('now', '+5 minutes'),
+            "UPDATE tag_mapping_titles SET attempts = 1, available_at = datetime('now', '+5 minutes'),
                     last_error = 'Tag 208 no longer exists on Sonarr. Point the mapping at a tag that does.'",
         ));
 
@@ -717,21 +744,20 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
     /** A queued refusal remains visible when the final send succeeds. */
     public function testAQueuedPushRefusalRemainsAnErrorAfterTheFinalSendSucceeds(): void
     {
-        $this->queue(11, 'add');
-        $this->gateway->refuseTitleIds = [11];
+        $this->queue(10, 'add');
+        $this->gateway->refuseTitleIds = [10];
 
         $result = $this->task->execute($this->context(refreshRemote: false), $this->reporter());
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        self::assertSame([[11, 'add']], $this->owedPushRows());
-        self::assertSame([[1, 1]], $this->rows('SELECT attempts, available_at > CURRENT_TIMESTAMP FROM tag_owed_pushes'));
+        self::assertSame([[10, 'add']], $this->owedPushRows());
+        self::assertSame([[1, 1]], $this->rows('SELECT attempts, available_at > CURRENT_TIMESTAMP FROM tag_mapping_titles WHERE send_state IS NOT NULL'));
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame('completed_with_errors', $outcome->terminalStatus());
         self::assertTrue($outcome->notable());
         self::assertSame(
-            'Title tag sync completed. 1 title tag change was sent to connected applications. '
-            . '1 title tag push is still queued because a connected application refused it.',
+            'Title tag sync completed. 1 title tag push is still queued because a connected application refused it.',
             $outcome->terminalMessage(),
         );
     }
@@ -739,17 +765,18 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
     /** Exhausted refusals remain errors while untouched deferred pushes remain ordinary queue work. */
     public function testTheClosingCountIncludesOnlyQueuedRowsWithErrors(): void
     {
-        $this->queue(11, 'add');
-        self::assertTrue($this->db->exec("UPDATE tag_owed_pushes SET attempts = 5, last_error = 'previous refusal', available_at = '2999-01-01'"));
+        $this->queue(10, 'add');
+        self::assertTrue($this->db->exec("UPDATE tag_mapping_titles SET attempts = 5, last_error = 'previous refusal', available_at = '2999-01-01'"));
         $this->seedTitle(100);
+        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES (100, 1, 'person', '', '" . self::NOW . "')"));
         $this->queue(100, 'add');
         // A wait within the longest a push sets: one farther ahead was set while the clock ran ahead, and is due.
-        self::assertTrue($this->db->exec("UPDATE tag_owed_pushes SET available_at = datetime('now', '+10 minutes') WHERE media_title_id = 100"));
+        self::assertTrue($this->db->exec("UPDATE tag_mapping_titles SET available_at = datetime('now', '+10 minutes') WHERE media_title_id = 100"));
 
         $result = $this->task->execute($this->context(refreshRemote: false, connectionIds: ['1']), $this->reporter());
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        self::assertSame([[11, 'add'], [100, 'add']], $this->owedPushRows());
+        self::assertSame([[10, 'add'], [100, 'add']], $this->owedPushRows());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame('completed_with_errors', $outcome->terminalStatus());
@@ -762,14 +789,14 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         $reporter = self::createStub(TaskProgressReporter::class);
         $reporter->method('emit')->willReturnCallback(function (string $status, int $percent): void {
             if ($percent === 85) {
-                self::assertTrue($this->db->exec('DROP TABLE tag_owed_pushes'));
+                self::assertTrue($this->db->exec('DROP TABLE tag_mapping_titles'));
             }
         });
 
         $result = $this->task->execute($this->context(refreshRemote: false), $reporter);
 
         self::assertTrue($result->isDatabaseFailure());
-        self::assertStringContainsString('no such table: tag_owed_pushes', $result->getMessage());
+        self::assertStringContainsString('no such table: tag_mapping_titles', $result->getMessage());
     }
 
     /**
@@ -832,7 +859,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
     public function testPreviewDoesNotCountQueuedPushesAsRefusals(): void
     {
         $this->queue(11, 'add');
-        self::assertTrue($this->db->exec("UPDATE tag_owed_pushes SET attempts = 1, last_error = 'previous refusal', available_at = '2999-01-01'"));
+        self::assertTrue($this->db->exec("UPDATE tag_mapping_titles SET attempts = 1, last_error = 'previous refusal', available_at = '2999-01-01'"));
         $this->gateway->refuseTitleIds = [10, 11];
         $result = $this->task->execute($this->context(dryRun: true), $this->reporter());
         self::assertTrue($result->isSuccess(), $result->getMessage());
@@ -910,13 +937,13 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
     {
         $now = self::NOW;
         self::assertTrue($this->db->exec(sprintf(
-            "INSERT INTO tag_owed_pushes
-                (mapping_id, media_title_id, operation, attempts, last_error, available_at, created_at, updated_at)
-             VALUES (1, %d, '%s', 0, NULL, '%s', '%s', '%s')",
+            "INSERT INTO tag_mapping_titles
+                (mapping_id, media_title_id, confirmed, send_operation, send_state, attempts, last_error, available_at)
+             VALUES (1, %d, %d, '%s', 'waiting', 0, NULL, '%s')
+             ON CONFLICT (mapping_id, media_title_id) DO UPDATE SET send_operation = excluded.send_operation, send_state = 'waiting'",
             $mediaTitleId,
+            $operation === 'add' ? 0 : 1,
             $operation,
-            $now,
-            $now,
             $now,
         )));
     }
@@ -925,13 +952,13 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
     private function owedPushRows(): array
     {
         $result = $this->db->query(
-            'SELECT media_title_id, operation FROM tag_owed_pushes ORDER BY media_title_id',
+            'SELECT media_title_id, send_operation FROM tag_mapping_titles WHERE send_state IS NOT NULL ORDER BY media_title_id',
         );
         self::assertNotFalse($result);
 
         $out = [];
         while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
-            $out[] = [Cast::toInt($row['media_title_id'] ?? null), Cast::toString($row['operation'] ?? '')];
+            $out[] = [Cast::toInt($row['media_title_id'] ?? null), Cast::toString($row['send_operation'] ?? '')];
         }
 
         return $out;
@@ -972,6 +999,13 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
             $now,
             $now,
         )));
+        // Sonarr has read the title since the update, so a change of its tags is compared and sent.
+        self::assertTrue($this->db->exec(sprintf(
+            "INSERT INTO tag_connection_items (connection_id, media_title_id, remote_item_id, tags_read_at) VALUES (1, %d, '%d', '%s')",
+            $titleId,
+            $titleId,
+            $now,
+        )));
     }
 
     /**
@@ -1000,8 +1034,8 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
             "UPDATE mediamanager_titles SET remote_id = 102 WHERE media_title_id = 11",
         ));
         self::assertTrue($this->db->exec(
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, reason, created_at, updated_at)
-             VALUES (10, 1, 'manual', 'manual', '', '{$now}', '{$now}')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES (10, 1, 'person', '', '{$now}')",
         ));
         self::assertTrue($this->db->exec(
             "INSERT INTO tag_mappings (id, direction, connection_id, remote_key, remote_name, tag_id, enabled, created_at, updated_at)

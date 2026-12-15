@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionNeed;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Database\Changes\SharedCountSource;
@@ -49,6 +51,7 @@ class MatchesOverview implements SharedCountSource
         private readonly ResultHandler $resultHandler,
         private readonly ConnectionRegistry $connections,
         private readonly MediaServerShowOrdersRegistry $showOrders,
+        private readonly ProviderAvailability $providerAvailability,
     ) {}
 
     /**
@@ -84,7 +87,6 @@ class MatchesOverview implements SharedCountSource
             serversConnected: $this->serversConnected(),
             toDecide: $t['toDecide'],
             notFound: $t['notFound'],
-            moved: $t['moved'],
             hidden: $t['hidden'] + $hiddenFiles->getValue(),
             missing: $t['missing'],
             titles: $t['titles'],
@@ -98,6 +100,7 @@ class MatchesOverview implements SharedCountSource
             yours: $t['yours'],
             tmdbOn: $this->titles->tmdbIsUsable(),
             plexConnected: $this->plexConnected(),
+            serversNeeded: $this->providerAvailability->unmetSentence(ConnectionNeed::server()),
         ), 'Metadata Matches counted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -170,7 +173,6 @@ class MatchesOverview implements SharedCountSource
             matchingOn: $this->titles->matchingIsOn(),
             toDecide: $t['toDecide'],
             notFound: $t['notFound'],
-            moved: $t['moved'],
             missing: $t['missing'],
         );
         $model = MatchesOverviewModel::of($figures);
@@ -190,12 +192,12 @@ class MatchesOverview implements SharedCountSource
             serversConnected: $this->serversConnected(),
             toDecide: $figures->toDecide,
             notFound: $figures->notFound,
-            moved: $figures->moved,
             missing: $figures->missing,
             orderGroups: $groups,
             serverGroups: $s['groups'],
             wrongFiles: $s['files'],
             servers: $s['servers'],
+            serversNeeded: $figures->serversNeeded,
         ));
     }
 

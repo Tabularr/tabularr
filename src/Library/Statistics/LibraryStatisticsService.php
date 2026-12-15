@@ -234,6 +234,8 @@ class LibraryStatisticsService
         $mediaServerCoverage = [];
         /** @var array<string, array<string, mixed>> $mediaManagerCoverage */
         $mediaManagerCoverage = [];
+        /** @var array<string, array<string, array<string, mixed>>> $metadataProviderCoverage */
+        $metadataProviderCoverage = [];
         $titlesWithSubs = 0;
         $categoryStats = [];
         $trackStats = [];
@@ -285,6 +287,7 @@ class LibraryStatisticsService
             // view from growing an all-zero Sonarr row.
             $this->mergeCoverage($mediaServerCoverage, $s['media_server_coverage'] ?? null);
             $this->mergeCoverage($mediaManagerCoverage, $s['media_manager_coverage'] ?? null);
+            $this->mergeProviderCoverage($metadataProviderCoverage, $s['metadata_provider_coverage'] ?? null);
 
             $libTitleStats = is_array($s['title_stats'] ?? null) ? $s['title_stats'] : [];
             foreach (self::TITLE_LIST_KEYS as $listKey) {
@@ -462,6 +465,7 @@ class LibraryStatisticsService
             'missing_media_manager_title_count' => $missingMediaManagerTitleCount,
             'media_server_coverage'       => $mediaServerCoverage,
             'media_manager_coverage'      => $mediaManagerCoverage,
+            'metadata_provider_coverage'  => $metadataProviderCoverage,
             'recently_added_titles'       => $recentTitles,
             'backdrop_titles'             => $backdropTitles,
         ];
@@ -526,6 +530,29 @@ class LibraryStatisticsService
             $merged['total'] = Cast::toInt($existing['total'] ?? 0) + Cast::toInt($entry['total'] ?? 0);
             $merged['linked'] = Cast::toInt($existing['linked'] ?? 0) + Cast::toInt($entry['linked'] ?? 0);
             $target[$key] = $merged;
+        }
+    }
+
+    /**
+     * Accumulates one library's `{type: {kind: {total, linked}}}` metadata provider coverage into
+     * the running all-libraries map, summing each kind of each provider type, so TMDB over a
+     * Movies and a Series library holds both kinds and the panel picks those the settings name.
+     *
+     * @param array<string, array<string, array<string, mixed>>> $target modified in place
+     */
+    private function mergeProviderCoverage(array &$target, mixed $source): void
+    {
+        if (!is_array($source)) {
+            return;
+        }
+
+        foreach ($source as $type => $byKind) {
+            if (!is_string($type)) {
+                continue;
+            }
+            $merged = $target[$type] ?? [];
+            $this->mergeCoverage($merged, $byKind);
+            $target[$type] = $merged;
         }
     }
 

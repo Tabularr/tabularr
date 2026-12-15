@@ -225,6 +225,13 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=this', 'innerHTML'],
             ['hx-target=closest .history-events-foot', 'outerHTML'],
         ],
+        'partials/history-title.php' => [
+            // Split Apart and Merge Again draw the dialog again with what they did, and the file
+            // changes load below the lines.
+            ['hx-target=#history-modal-body', 'innerHTML'],
+            ['hx-target=#history-modal-body', 'innerHTML'],
+            ['hx-target=#history-title-files', 'innerHTML'],
+        ],
         'partials/library-stats-panel.php' => [
             ['hx-post=(php)', 'none'],
             ['id=library-stats-watcher', 'innerHTML'],
@@ -314,8 +321,6 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['id=review-matches-search', 'innerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
-            ['hx-target=closest [data-match-target]', 'outerHTML'],
-            ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=#review-matches', 'innerHTML'],
             ['hx-target=#review-matches', 'innerHTML'],
         ],
@@ -337,7 +342,10 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
-            // Rename in Sonarr beside the warning of files named otherwise than Sonarr opens its dialog.
+            // Rename in Sonarr beside the warning of files named otherwise than Sonarr opens its dialog,
+            // and so does Reorder Files beside it, and beside the notice of a series no media manager manages.
+            ['hx-target=#task-log-modal-anchor', 'innerHTML'],
+            ['hx-target=#task-log-modal-anchor', 'innerHTML'],
             ['hx-target=#task-log-modal-anchor', 'innerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
@@ -740,8 +748,6 @@ final class HxSwapModesArePinnedTest extends TestCase
         'partials/setup/libraries.php' => [
             // The step's list loads in place of its placeholder.
             ['id=setup-libraries-list', 'outerHTML'],
-            // The Add Library dialog's folder check fills its line under the Folder box.
-            ['id=setup-library-folder', 'innerHTML'],
         ],
         'partials/setup/library-suggestions.php' => [
             ['hx-post=/setup/libraries/folder', 'innerHTML'],

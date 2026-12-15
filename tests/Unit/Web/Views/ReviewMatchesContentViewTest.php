@@ -53,7 +53,6 @@ final class ReviewMatchesContentViewTest extends TestCase
             ReviewMatchesQuery::NOT_FOUND => ['No Match', 'Each title here has more than one candidate'],
             ReviewMatchesQuery::MISSING_PREFIX . 'themoviedb' => ['Missing TMDB', 'The mark above each title says why it has no TMDB match'],
             ReviewMatchesQuery::MISSING_PREFIX . 'thetvdb' => ['Missing TVDB', 'The mark above each title says why it has no TVDB match'],
-            ReviewMatchesQuery::MOVED => ['Moved', 'Keep as One Title moves the title to the new folder'],
             ReviewMatchesQuery::WRONG => ['No Match', 'Each series listed here has files that a media server shows as the wrong episode'],
             ReviewMatchesQuery::HIDDEN => ['Hidden Titles', 'A title you unhide goes back to'],
         ];
@@ -286,7 +285,7 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => 'thetvdb|aired:']);
 
-        self::assertMatchesRegularExpression('~<div class="pm-named-otherwise" data-named-otherwise>.*?Rename in Sonarr…</button>\s*<span class="pm-reach__status" data-reach-status></span>\s*</div>~s', $html);
+        self::assertMatchesRegularExpression('~<div class="pm-named-otherwise" data-named-otherwise>.*?Rename in Sonarr…</button>\s*<button[^>]*>Reorder Files…</button>\s*<span class="pm-reach__status" data-reach-status></span>\s*<span class="pm-reach__status" data-reorder-files-status></span>\s*</div>~s', $html);
         self::assertMatchesRegularExpression('~<li class="pm-reach__panel is-action" data-reach="manager">(?:(?!</li>).)*Open in Sonarr</a>\s*</div>\s*</div>\s*</li>~s', $html);
     }
 
@@ -1152,7 +1151,7 @@ final class ReviewMatchesContentViewTest extends TestCase
      */
     public function testEveryViewDrawsTheSearchFieldWithTheViewItAsksAbout(): void
     {
-        foreach ([ReviewMatchesQuery::NOT_FOUND, ReviewMatchesQuery::MOVED, 'missing-themoviedb', 'missing-thetvdb', ReviewMatchesQuery::ORDERS, ReviewMatchesQuery::WRONG, ReviewMatchesQuery::HIDDEN] as $view) {
+        foreach ([ReviewMatchesQuery::NOT_FOUND, 'missing-themoviedb', 'missing-thetvdb', ReviewMatchesQuery::ORDERS, ReviewMatchesQuery::WRONG, ReviewMatchesQuery::HIDDEN] as $view) {
             $html = $this->render(new ReviewMatchesQuery($view, 'all', 1, 50, self::PROVIDERS, search: 'Alien & "Co"'), [], 0);
 
             self::assertSame(1, preg_match('~<input type="search" id="review-matches-search"[^>]*>~', $html, $field), $view);
@@ -1356,6 +1355,26 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertSame(1, substr_count($facts[1] ?? '', '>No longer exists</span>'), 'Only the TVDB ID that TheTVDB no longer holds says so.');
     }
 
+    /**
+     * A title a media manager holds has a link to its page there on the facts line, after the
+     * files' facts and before the IDs, whose number differs from title to title, so the manager
+     * stands in one place on every row. A title no manager holds has none.
+     */
+    public function testATitleAManagerHoldsLinksToItBeforeItsIds(): void
+    {
+        $base = ['themoviedb', 'TMDB', 'Heat', 'Heat (1995)', MediaKind::Movie, 1995, '', new MatchEvidence(runtimeSeconds: 6000.0), ['tvdb_id' => '415849', 'imdb_id' => 'tt0113277'], [], 'review', true, [], ['tvdb_id' => 'TVDB'], 'tmdb_id'];
+        $held = new ReviewMatchRow(7, ...$base, managerLink: ['label' => 'Radarr', 'type' => 'radarr', 'url' => 'http://radarr.test/movie/heat-949']);
+        $html = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS), [$held, new ReviewMatchRow(8, ...$base)], 2);
+
+        self::assertSame(2, preg_match_all('~<p class="pm-row-facts">(.*?)</p>~s', $html, $facts));
+        self::assertMatchesRegularExpression(
+            '~<span>1h 40m</span>\s*<span><a class="pm-manager-link" href="http://radarr.test/movie/heat-949" target="_blank" rel="noreferrer noopener"\s+'
+            . 'style="--pm-manager: var\(--radarr, var\(--accent\)\)"\s+data-tooltip="Open Heat \(1995\) in Radarr">Radarr</a></span>\s*<span><span class="copy-slot~',
+            $facts[1][0] ?? '',
+        );
+        self::assertStringNotContainsString('pm-manager-link', $facts[1][1] ?? '', 'A title no manager holds has no link.');
+    }
+
     /** Each title's box opens with a bar that says it needs a match, and a matched title's bar says what it holds. */
     public function testEachTitleBoxOpensWithABarThatSaysWhatItWaitsFor(): void
     {
@@ -1549,7 +1568,6 @@ final class ReviewMatchesContentViewTest extends TestCase
             'matched' => [ReviewMatchesQuery::MATCHED_PREFIX . 'themoviedb', '', []],
             'hidden titles' => [ReviewMatchesQuery::HIDDEN, ReviewMatchesQuery::HIDDEN_TITLES, ['groups' => [ReviewMatchesQuery::HIDDEN_FILES => 3]]],
             'hidden files' => [ReviewMatchesQuery::HIDDEN, ReviewMatchesQuery::HIDDEN_FILES, []],
-            'moved' => [ReviewMatchesQuery::MOVED, '', []],
             'wrong' => [ReviewMatchesQuery::WRONG, '', []],
             'wrong needs' => [ReviewMatchesQuery::WRONG, 'needs', ['groups' => ['switch' => 0, 'needs' => 0]]],
             'yours' => [ReviewMatchesQuery::YOURS, '', []],

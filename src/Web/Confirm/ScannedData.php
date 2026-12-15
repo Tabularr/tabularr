@@ -79,9 +79,9 @@ enum ScannedData implements Consequence
                 'metadataprovider_releases', 'metadataprovider_trailers', 'metadataprovider_awards', 'metadataprovider_inspirations', 'metadataprovider_links',
                 'nfo_entries', 'nfo_files', 'nfo_titles', 'nfo_volumes',
             ],
-            self::Tags => ['media_title_tags'],
-            self::Choices => ['media_title_metadata_choices', 'metadataprovider_title_choices', 'media_title_move_pairs', 'tag_definition_titles', 'tag_mapping_exclusions', 'media_title_folder_choices', 'media_subtitle_checks', 'media_new_subtitles.media_subtitle_check_id'],
-            self::WaitingChanges => ['mediamanager_owed_paths', 'tag_owed_pushes'],
+            self::Tags => ['media_title_tags', 'title_tag_removals', 'runtime.title_tag_changes'],
+            self::Choices => ['media_title_metadata_choices', 'metadataprovider_title_choices', 'media_title_split_choices', 'media_title_events', 'tag_definition_titles', 'tag_mapping_exclusions', 'media_title_folder_choices', 'media_subtitle_checks', 'media_new_subtitles.media_subtitle_check_id'],
+            self::WaitingChanges => ['mediamanager_owed_paths', 'tag_mapping_titles', 'tag_connection_items'],
             self::FirstScan => ['library_paths.first_scanned_at', 'library_paths.first_scan_started_at'],
         };
     }

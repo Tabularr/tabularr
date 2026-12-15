@@ -107,7 +107,7 @@ $signInSets = $security['signInSets'] === [] ? '' : ' data-setup-sets="' . ViewE
     <?php if ($security['plainHttpWarning']): ?>
         <section class="setup-section" data-setup-when="network_access=anywhere" hidden>
             <?= Callout::open(CalloutTone::Warning, Icon::StatusWarning) ?>
-                <span>This page is served over plain HTTP, so a password typed from outside your network crosses the internet unencrypted, and anyone on the way can read it. Put Tabularr behind HTTPS, Cloudflare Tunnel, or a VPN such as Tailscale first. Saving Anywhere here asks you to confirm once.</span>
+                <span>Tabularr answers over plain HTTP, so a password typed on a device outside your network crosses the internet unencrypted, and anyone on the way can read it. Put Tabularr behind HTTPS, Cloudflare Tunnel, or a VPN such as Tailscale first. Saving Anywhere here asks you to confirm once.</span>
             <?= Callout::close() ?>
         </section>
     <?php endif; ?>

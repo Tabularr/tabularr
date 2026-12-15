@@ -55,7 +55,6 @@ final readonly class MatchesMenu
         $here = static fn(string $view, string $group = ''): bool => $query !== null && $query->view === $view && ($group === '' || $query->group === $group);
         $titles = [
             self::view(MatchesViewName::label(ReviewMatchesQuery::NOT_FOUND), $figures->noMatch(), MatchesTone::Wait, ReviewMatchesQuery::NOT_FOUND, $here(ReviewMatchesQuery::NOT_FOUND), start: true),
-            self::view(MatchesViewName::label(ReviewMatchesQuery::MOVED), $figures->moved, MatchesTone::Wait, ReviewMatchesQuery::MOVED, $here(ReviewMatchesQuery::MOVED)),
         ];
         foreach ($figures->missing as $missing) {
             $view = ReviewMatchesQuery::MISSING_PREFIX . $missing['service'];

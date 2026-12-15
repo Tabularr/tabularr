@@ -24,6 +24,7 @@ use App\Scheduling\ScheduleClock;
 use App\Scheduling\ScheduleIntervalFloor;
 use App\Scheduling\ScheduleRepository;
 use App\Scheduling\ScheduleSeeder;
+use App\Scheduling\UnschedulableTaskSchedules;
 
 /**
  * The schedules half of Setup's Automation step: Library Scan, Watch Library Folders, Sync
@@ -70,6 +71,7 @@ final readonly class SetupSchedules
         private EventRecorder            $eventRecorder,
         private ScheduleClock            $scheduleClock,
         private ResultHandler            $resultHandler,
+        private UnschedulableTaskSchedules $unschedulable,
     ) {}
 
     /**
@@ -80,6 +82,7 @@ final readonly class SetupSchedules
      *     libraryScan: array{value: string, time: string, options: array<string, string>, timed: bool},
      *     watch: array{on: bool, paths: int, watched: int, libraries: int, onShares: int, shareNote: string, supported: bool, reason: string},
      *     recentChanges: array{value: string, options: array<string, string>},
+     *     recentChangesNeeds: string,
      *     backups: array{value: string, options: array<string, string>},
      *     backupsKept: int,
      *     updates: bool,
@@ -98,6 +101,9 @@ final readonly class SetupSchedules
             'libraryScan'   => $this->libraryScanView($scan),
             'watch'         => $this->watchView(),
             'recentChanges' => $this->intervalView($recent, self::RECENT_CHANGES_CHOICES),
+            // What Get Recent Changes from Managers and Servers needs while nothing it asks is
+            // connected, as System Schedules says it on the schedule's row, or ''.
+            'recentChangesNeeds' => $recent === null ? '' : $this->unschedulable->connectionReason($recent),
             'backups'       => $this->intervalView($backup, self::BACKUP_CHOICES),
             'backupsKept'   => $this->config->settingInt('backups.retention_count'),
             'updates'       => $update !== null && $update->enabled,

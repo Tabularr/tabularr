@@ -113,24 +113,21 @@ final class TagConfirm
     }
 
     /**
-     * The Unlink confirm of one imported app tag on the page's app view: the tag stays, this
-     * link's assignments go, and the next sync leaves the app tag out until it is restored.
+     * The Unlink confirm of one imported app tag on the page's app view: the tag stays on its
+     * titles here, with its other links, and the next sync leaves the app tag out until it is
+     * restored.
      *
      * @return array<string, mixed>
      */
-    public static function unlink(TagSyncConnection $connection, TagViewRemoteRow $row, int $assignments): array
+    public static function unlink(TagSyncConnection $connection, TagViewRemoteRow $row): array
     {
         $app = ConnectionTypeCatalog::label($connection->type);
         $pushes = in_array($row->direction, ['outbound', 'bidirectional'], true);
 
         return [
             'title' => 'Unlink from ' . $connection->name,
-            'message' => ($row->tagLabel ?? '') . ' stays, with its other links.',
-            'detail' => match ($assignments) {
-                0 => 'No title has it from ' . $connection->name . ' yet, and the next sync leaves',
-                1 => 'The one assignment ' . $connection->name . ' gave it is removed, and the next sync leaves',
-                default => 'The ' . CountFormatter::format($assignments) . ' assignments ' . $connection->name . ' gave it are removed, and the next sync leaves',
-            } . ' “' . $row->remoteName . '” out until you restore it under ' . $connection->name . ' → Skipped.',
+            'message' => ($row->tagLabel ?? '') . ' stays on its titles here, with its other links.',
+            'detail' => 'The next sync leaves “' . $row->remoteName . '” out until you restore it under ' . $connection->name . ' → Skipped.',
             'variant' => 'warning',
             'okLabel' => 'Unlink',
             'helpDialog' => HelpDialog::UnlinkTag->value,
@@ -146,7 +143,7 @@ final class TagConfirm
      * @param non-empty-list<TagViewRemoteRow> $rows
      * @return array<string, mixed>
      */
-    public static function unlinkMany(TagSyncConnection $connection, array $rows, int $assignments): array
+    public static function unlinkMany(TagSyncConnection $connection, array $rows): array
     {
         $app = ConnectionTypeCatalog::label($connection->type);
         $labels = array_values(array_unique(array_map(static fn(TagViewRemoteRow $row): string => $row->tagLabel ?? '', $rows)));
@@ -155,12 +152,8 @@ final class TagConfirm
         return [
             'title' => 'Unlink ' . CountFormatter::format(count($rows)) . ' ' . ucfirst(ConnectionTypeCatalog::tagNoun($connection->type, count($rows))) . ' from ' . $connection->name,
             'message' => (count($labels) <= 3 ? ListWords::joined($labels) : 'The ' . CountFormatter::format(count($labels)) . ' tags here')
-                . (count($labels) === 1 ? ' stays, with its other links.' : ' stay, with their other links.'),
-            'detail' => match ($assignments) {
-                0 => 'No title has them from ' . $connection->name . ' yet, and the next sync leaves',
-                1 => 'The one assignment ' . $connection->name . ' gave them is removed, and the next sync leaves',
-                default => 'The ' . CountFormatter::format($assignments) . ' assignments ' . $connection->name . ' gave them are removed, and the next sync leaves',
-            } . ' these ' . $app . ' ' . ConnectionTypeCatalog::tagNoun($connection->type, count($rows)) . ' out until you restore them under ' . $connection->name . ' → Skipped.',
+                . (count($labels) === 1 ? ' stays on its titles here, with its other links.' : ' stay on their titles here, with their other links.'),
+            'detail' => 'The next sync leaves these ' . $app . ' ' . ConnectionTypeCatalog::tagNoun($connection->type, count($rows)) . ' out until you restore them under ' . $connection->name . ' → Skipped.',
             'list' => array_map(static fn(TagViewRemoteRow $row): string => $row->remoteName, $rows),
             'variant' => 'warning',
             'okLabel' => 'Unlink',
@@ -174,8 +167,7 @@ final class TagConfirm
     }
 
     /**
-     * The Unlink confirm of one link in the tag editor, which says what the editor's own row
-     * shows: the titles the app tagged lose the tag here.
+     * The Unlink confirm of one link in the tag editor: the tag stays on its titles here.
      *
      * @return array<string, mixed>
      */
@@ -192,10 +184,8 @@ final class TagConfirm
 
         return [
             'title' => 'Unlink from ' . $link->connectionName,
-            'message' => $editor->tag->label . ' stays, with its other links.',
-            'detail' => 'The ' . CountFormatter::withNoun($link->titleCount, 'title', 'titles') . ' ' . $link->connectionName
-                . ' tagged ' . ($link->titleCount === 1 ? 'loses' : 'lose') . ' it here, and the next sync skips “' . $remote . '” until you restore it from '
-                . $link->connectionName . ' → Skipped.',
+            'message' => $editor->tag->label . ' stays on its titles here, with its other links.',
+            'detail' => 'The next sync skips “' . $remote . '” until you restore it from ' . $link->connectionName . ' → Skipped.',
             'variant' => 'warning',
             'okLabel' => 'Unlink',
             'helpDialog' => HelpDialog::UnlinkTag->value,

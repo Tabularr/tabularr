@@ -17,6 +17,9 @@ use App\Web\Setup\FolderState;
     $check->refusal !== '' => ['is-refused', Icon::StatusError, $check->refusal],
     $check->state === FolderState::Missing => ['is-missing', Icon::StatusWarning, 'Not found on this computer'],
     $check->state === FolderState::Silent => ['is-missing', Icon::StatusWarning, 'Not answering yet'],
+    // A count that ran out of time before its first file, as on a network drive that is waking
+    // up, counted nothing, so it gets no green check.
+    !$check->complete && $check->files === 0 => ['is-missing', Icon::StatusWarning, 'Counting took too long'],
     default => [
         'is-ok',
         Icon::StatusSuccess,

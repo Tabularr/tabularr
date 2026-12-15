@@ -23,13 +23,12 @@ use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\OwedHandoverRepository;
 use App\Library\Identity\TitleFoldRepository;
 use App\Library\Identity\TitleHandoverRepository;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
-use App\Library\TitleTags\Remote\TitleTagPushEnqueuer;
 use App\Library\ValueObjects\TitleMetadata;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\TitleTagStackFactory;
 
 /**
  * A library added inside a removed library's folder at another title depth relinks every file of
@@ -198,6 +197,9 @@ final class EmptiedTitleHandoverTest extends TestCase
         self::assertSucceeded($this->handOverRelinks($moves, self::SINCE));
 
         self::assertSame($this->choiceRows($artist), $this->choiceRows($album));
+        // The copy is Tabularr's change, so the Title History names Tabularr and not a person.
+        self::assertSame(0, $this->db()->querySingle("SELECT COUNT(*) FROM media_title_events WHERE media_title_id = $album AND actor = 1"));
+        self::assertGreaterThan(0, $this->db()->querySingle("SELECT COUNT(*) FROM media_title_events WHERE media_title_id = $album AND action = 20 AND actor = 0"));
     }
 
     /**
@@ -349,8 +351,9 @@ final class EmptiedTitleHandoverTest extends TestCase
     }
 
     /**
-     * `media_title_tags`: a person's tag goes to every new title with the push it owes, and a tag
-     * a connection's sync put on the emptied title stays for that sync to read again.
+     * `media_title_tags`: a person's tag goes to every new title, turned on by Tabularr, and its
+     * send waits for the link's connection to read the new title. A tag a connection's sync put
+     * on the emptied title stays for that sync to read again.
      */
     public function testEachNewTitleTakesTheManualTagsWithTheirPushes(): void
     {
@@ -361,15 +364,15 @@ final class EmptiedTitleHandoverTest extends TestCase
         // The push goes to the Sonarr item each new title holds once it took the artist title's row.
         $this->db()->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, remote_id, created_at, updated_at)
             VALUES ($artist, 2, 'sonarr', '77', '" . self::BEFORE . "', '" . self::BEFORE . "')");
-        $this->db()->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at) VALUES
-            ($artist, 1, 'manual', '', '" . self::BEFORE . "', '" . self::BEFORE . "'),
-            ($artist, 2, 'connection', 'lidarr-1', '" . self::BEFORE . "', '" . self::BEFORE . "')");
+        $this->db()->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES
+            ($artist, 1, 'person', '', '" . self::BEFORE . "'),
+            ($artist, 2, 'connection', 'lidarr-1', '" . self::BEFORE . "')");
 
         self::assertSucceeded($this->handOverRelinks($moves, self::SINCE));
 
         foreach ($albums as $album) {
-            self::assertSame(['1:manual'], $this->column("SELECT tag_id || ':' || source_kind FROM media_title_tags WHERE media_title_id = $album"));
-            self::assertSame(['10:add'], $this->column("SELECT mapping_id || ':' || operation FROM tag_owed_pushes WHERE media_title_id = $album"));
+            self::assertSame(['1:tabularr'], $this->column("SELECT tag_id || ':' || source_kind FROM media_title_tags WHERE media_title_id = $album"));
+            self::assertSame([], $this->column("SELECT mapping_id FROM tag_mapping_titles WHERE media_title_id = $album"), 'The send waits for Sonarr to read the new title.');
         }
         self::assertSame(2, $this->scalar("SELECT COUNT(*) FROM media_title_tags WHERE media_title_id = $artist"));
     }
@@ -673,9 +676,10 @@ final class EmptiedTitleHandoverTest extends TestCase
             new TitleHandoverRepository($main, $logger, $factory),
             new TitleFoldRepository($main, $logger, $factory),
             new MediaWriteTransaction($main, $logger, $factory),
-            new TitleTagPushEnqueuer($main, $logger, $factory, new TitleTagOwedPushRepository($main, $logger, $factory)),
+            (new TitleTagStackFactory($main, $logger, $factory, new MediaWriteTransaction($main, $logger, $factory)))->changes,
             new OwedHandoverRepository($main, $logger, $factory),
             $logger,
+            new \App\Library\TitleHistory\TitleHistory($main, $logger, $factory),
         );
     }
 

@@ -192,7 +192,7 @@ foreach ($set->notes as $note) {
             </div>
         </section>
     <?php elseif ($set->asked === 0): ?>
-        <?= EmptyState::html('No apps to read folders from', 'Connect Plex, Jellyfin, Emby, Sonarr, Radarr, or Lidarr in the Connections step, or turn one on, and its folders show here. Or add a library by hand.', Icon::LibrariesPage) ?>
+        <?php // No app was asked, so the step leads with Add Library and says nothing here.?>
     <?php elseif ($set->answered === []): ?>
         <?= EmptyState::html('No app sent its folders', 'Check the apps named above, then open this step again. Or add a library by hand.', Icon::LibrariesPage) ?>
     <?php elseif ($set->configured !== [] && $set->reportedFolders): ?>

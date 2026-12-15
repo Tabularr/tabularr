@@ -296,6 +296,18 @@ class MediaIdentityRepository
         }
 
         $id = (int) $this->db->lastInsertRowID();
+        // Every title has a details row from the start, so a filter on a detail field reads that
+        // table alone and still finds a title whose release date only a provider gives. See
+        // ShownTitleIdentity::detailsDateSql().
+        $details = $this->sqliteStatementRunner->execute(
+            'INSERT OR IGNORE INTO media_title_details (media_title_id) VALUES (:id)',
+            [':id' => [$id, SQLITE3_INTEGER]],
+            'createTitleDetails',
+            LogCategory::forClass(self::class),
+        );
+        if ($details->isFailure()) {
+            return $details;
+        }
         $this->logger->debug('Created media_title id=' . $id, LogCategory::forClass(self::class));
 
         return Result::successWithInt($id);
@@ -304,7 +316,9 @@ class MediaIdentityRepository
     /**
      * The paths of the titles of `$kind` stored under another folder of the same name as
      * `$titlePath`'s, carrying the TheTVDB or TMDB id that name carries. At most two come back,
-     * because a caller acts only on a single one.
+     * because a caller acts only on a single one. A title merged into another is left out,
+     * because it keeps its gone folder for Split Apart, and counting it would keep the title it
+     * merged into from following its own folder.
      *
      * @return Result<array<int, string>> title id to its stored title path
      */
@@ -316,6 +330,7 @@ class MediaIdentityRepository
               WHERE (tvdb_id = :tvdb_id OR tmdb_id = :tmdb_id)
                 AND kind = :kind
                 AND title_path <> :title_path
+                AND merged_into_id IS NULL
                 AND substr(title_path, -length(:suffix)) = :suffix
               ORDER BY id
               LIMIT 2',
@@ -343,7 +358,8 @@ class MediaIdentityRepository
 
     /**
      * The paths of the titles of `$kind` stored at another folder than `$titlePath` that carry
-     * this TheTVDB or TMDB id and hold a media manager row. At most `$limit` come back.
+     * this TheTVDB or TMDB id and hold a media manager row. At most `$limit` come back. A title
+     * merged into another is left out, because only the title it merged into follows a folder.
      *
      * @return Result<array<int, string>> title id to its stored title path
      */
@@ -358,6 +374,7 @@ class MediaIdentityRepository
               WHERE (t.tvdb_id = :tvdb_id OR t.tmdb_id = :tmdb_id)
                 AND t.kind = :kind
                 AND t.title_path <> :title_path
+                AND t.merged_into_id IS NULL
                 AND EXISTS (SELECT 1 FROM mediamanager_titles mt WHERE mt.media_title_id = t.id)
               ORDER BY t.id
               LIMIT :limit',
@@ -375,8 +392,9 @@ class MediaIdentityRepository
 
     /**
      * The paths of the titles of `$kind` whose folder carries one of these names and that hold a
-     * media manager row. It reads every title of the kind once, about 70 ms on production's
-     * copy of 2026-11-19, so a caller asks once for all its names.
+     * media manager row, leaving out a title merged into another. It reads every title of the
+     * kind once, about 70 ms on production's copy of 2026-11-19, so a caller asks once for all
+     * its names.
      *
      * @param list<string> $folderNames
      * @return Result<array<int, string>> title id to its stored title path
@@ -395,6 +413,7 @@ class MediaIdentityRepository
               WHERE t.kind = :kind
                 AND replace(t.title_path, rtrim(t.title_path, replace(t.title_path, '/', '')), '')
                     IN (SELECT value FROM json_each(:names))
+                AND t.merged_into_id IS NULL
                 AND EXISTS (SELECT 1 FROM mediamanager_titles mt WHERE mt.media_title_id = t.id)
               ORDER BY t.id",
             [

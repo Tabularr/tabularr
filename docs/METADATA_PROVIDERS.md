@@ -215,7 +215,7 @@ its own answer. The media table's TVDB ID and TMDB ID columns, and the detail pa
 the ID a provider row stands on when a person confirmed it or its links confirm the manager's
 IDs, through `MetadataProviderWinningRow::shownIdSql()`. Filters and sorting read the stored ID,
 and the search box reads the stored ID or the winning provider row's, as
-[The year and IDs a person sees](#the-year-and-ids-a-person-sees) says. The provider block's ID Conflict line names the manager's ID when the row stands
+[The year, date, and IDs a person sees](#the-year-date-and-ids-a-person-sees) says. The provider block's ID Conflict line names the manager's ID when the row stands
 on another, as in "Sources disagree on the ID. Sonarr names 12549."
 
 ## A provider's lane in a scan
@@ -530,10 +530,10 @@ need, whose switch parts the titles a search found more than one candidate for, 
 (`group=candidates`, attempts in review), from those it found nothing for, No Candidates
 (`group=none`, attempts not found). The view counts both halves, and opens on the half that holds
 a title, With Candidates first. The top bar links to it while titles wait, and Settings → Metadata and the
-Match block link to it always. Its Title: Moved view lists the pairs of titles a copy then a
-delete left, which the top bar counts too, and MEDIA_IDENTITY.md
-[A title copied then deleted is offered as a pair](MEDIA_IDENTITY.md#a-title-copied-then-deleted-is-offered-as-a-pair)
-describes them. A title waits on a usable connection that holds no fetched row
+Match block link to it always. A title whose folder moved is not a matching question, so no view
+lists it: a scan merges it by itself, as MEDIA_IDENTITY.md
+[A title whose folder moved merges by itself](MEDIA_IDENTITY.md#a-title-whose-folder-moved-merges-by-itself)
+says. A title waits on a usable connection that holds no fetched row
 for it, so a connection turned off leaves the count, and a title an earlier search still
 anchors stays matched. Title: No Match and the top bar count ask only about the providers
 `RequiredProviders` names for the title's kind, from `metadata.required_movie_providers` and
@@ -833,15 +833,22 @@ The merge stores what it chooses in `media_titles` and `media_title_details`, so
 connection is on changes nothing in the Media Table until the title is merged again.
 `ConnectionRepository::syncFromConfig()` therefore names every connection that a save took into use
 or out of it, by turning it on or off, deleting it, or bringing it back, to the
-`ConnectionUseChange` port, and `ConnectionUseOwedMerges` owes a plain merge of every title
-that a metadata provider, a media manager, or a media server among them holds a row of, through a
-title, a season, or an episode, in the same transaction as the save. The merge asks no source
-anything, because it reads the rows that are already stored. Every save that can turn a connection
+`ConnectionUseChange` port, and `ConnectionUseOwedMerges` records each of them in
+`connection_owed_title_merges`, in the same transaction as the save. The record names the
+connection alone, because reading every title a media server holds took over 4 seconds on a large
+library, too long for the save to wait. `MediaTitleOwedMergeRepository::oweRecordedConnections()`,
+which every repayment of owed merges and every scan calls first, then owes a plain merge of every
+title that a metadata provider, a media manager, or a media server among them holds a row of,
+through a title, a season, or an episode, in short writes outside the save. The merge asks no
+source anything, because it reads the rows that are already stored. Every save that can turn a connection
 on or off, on the Connections page, in Setup, from an imported settings file, or from a restored
 backup, closes through `ConnectionServingSave::afterSave()`, which `ConnectionFirstFill` implements,
-and a restore that brings no settings calls `mergeTitlesWaiting()` alone. Both start Rebuild Title
-Metadata with its option `owed_only` when a title waits, so the run merges only the titles that wait
-and nothing else, once. Runtime step 73 owes the same merge once for every title that a provider
+and a restore that brings no settings calls `queueConnectionUseRuns()` alone. Both start Rebuild Title
+Metadata with its option `owed_only` when a title or a recorded connection waits, so the run merges
+only the titles that wait and nothing else, once, and `ConnectionUseOwedDuty` starts that run when
+a record outlives a run that stopped. They queue Rebuild File Added Dates first, for the files of a
+media server so changed, which [DATABASE.md](DATABASE.md) describes under
+`V330FileAddedDatesFromServersInUse`. Runtime step 73 owes the same merge once for every title that a provider
 connection which is off or deleted already held when it ran, and runtime step 75 does the same for
 the media managers and the media servers.
 
@@ -1763,8 +1770,7 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   [Stored groups](#stored-groups) says. The counts of Title Matching, which the overview and the top bar read,
   are stored by `ProviderMatchReview::titleFigures()` once for every worker in `SharedCounts`, which
   FILTERS.md describes, until a table they read changes, keyed by the settings and the connections
-  they follow. The count of Title: Moved beside them is stored the same way, and reads the
-  stored `open` state of each pair through an index, which the scan and each decision keep current.
+  they follow.
 - The row read is the one the map reads, of the lowest connection that is on and holds episodes of the
   series, as [Which connection's row counts](#which-connections-row-counts) says.
 - The side by side list reads an order's places and the map. Any file can be given any episode of the
@@ -1957,6 +1963,8 @@ decides what each file is called and changes nothing, and the task renames in it
 | A series is renamed whole or not at all, unless it is renamed in part | Two numberings in one series show two episodes for one number |
 | In part, a file left in place keeps every other from its number, until none changes | Two files of one number play as two versions of one episode |
 | Files that hold the same episodes today may share a number | They are versions of one episode |
+| Files a person chose for one episode in Reorder Files share its number as its parts, named ` - part1` and ` - part2`, the later parts from the first part's new name with its part ending, and every other pair of one number stops the series | Plex stacks names that differ only by the part index, and a pair nobody chose may be two versions or a wrong match |
+| A run Join into One File asked for queues Join Video Parts on part 1 of each group once it named the group as parts, through `JoinAfterRename` | The queue keeps apart only tasks on one path, and the rename holds the series' folder while the join holds one file in it, so a join queued beside the rename would start at once and find no parts |
 | A file of several episodes is renamed where they follow each other in the order | A name can say `E15-E16` and nothing else |
 | A special the order does not hold keeps its name and stops nothing | An order's specials are seldom complete |
 | An absolute order is season 1 | A media server plays it so |
@@ -2484,6 +2492,19 @@ A group shows only while a connection of its type exists, and a group with no fi
   studio, TMDB rating, and tvdb, tmdb, and imdb IDs compare with the canonical and satellite fields
   of the same meaning, so a filter can ask where the Plex year and the TMDB year differ.
 
+Explore Library's Sources section gives a provider type in use a row after the media servers, which
+counts the titles of the kinds the Movie Matching and Series Matching settings require that provider
+for and links to those it is not `linked` to. `LibraryStatisticsCalculator` counts, for each kind
+`MetadataProviderColumnGroups::titleKinds()` reads from the keys of the descriptor's `titlePages`,
+movies and series for TMDB and TheTVDB and never albums, how many titles the scope holds and how many
+`MetadataProviderWinningRow::linkedExists()` finds, the condition the `linked` filter compiles to, so
+a row's count and its link list the same titles. The payload keeps those counts by kind, and
+`MetadataProviderSourceRows` picks the kinds `RequiredProviders::kindsByType()` names each time the
+panel draws, the answer Metadata Matches reads too, so the two pages agree and a saved change to
+either setting shows without counting the library again. A provider Tabularr cannot ask, such as one
+with no API key, gets no row, because the media table says it is not connected and its link would
+list no title.
+
 The detail panel's Sources tab lists each provider holding a row after the media servers. It
 shows the match, what it was asked with, the fetched fields and lists, where the files stand in the episode order, and a
 link to the title's page on the provider's site, which the type's descriptor declares in
@@ -2804,27 +2825,80 @@ The media table's search finds a title by these names too, as docs/FILTERS.md "T
 
 ## What a search match may give
 
-A row whose `match_kind` is `search` gives the merge no title, original title, year, or external ID
-until a person confirms it. A wrong search match would otherwise reach a file name through Rename
-Files and Rename Title Folders to Match Media Manager. Its other fields merge as any source's do.
+A row whose `match_kind` is `search` gives the merge no title, original title, year, release date,
+or external ID until a person confirms it. A wrong search match would otherwise reach a file name
+through Rename Files and Rename Title Folders to Match Media Manager, and its date would reach
+Bulk Rename's `{title.release_date}` field and the `<premiered>` element of an NFO file. Its other
+fields merge as any source's do.
 
-### The year and IDs a person sees
+A database from before this rule holds the date a search match gave some titles. The update owes
+each title that holds a date and that a search match holds a date for a merge, in
+`media_title_owed_merges`, and the next scan of any kind, Clear Connection Data, or Prune History
+and Logs, which runs every day at 04:00, repays it with no request to a provider. The merge then
+takes the guessed date off the title, and a title whose date an app, a media server, an NFO file,
+or a confirmed match gives keeps that date. An NFO file Tabularr already wrote with such a date
+keeps it until Tabularr writes the file again, which it does only once the match is confirmed, as
+the next section says. The step also gives every title that has no `media_title_details` row an
+empty one, which a new title gets with its title row, so a Release Date filter reads that table
+alone and still finds a title whose date only a provider gives.
 
-A title whose only match is a search match has no year and no IDs of its own, but what a person
-sees still shows the provider's year. `ShownTitleIdentity::titleYearSql()` reads the title's own
-year, else the year of its winning TheTVDB row, else of its winning TMDB row, and the media
-table's Year column with its filters, sorts, and comparisons, the Posters view, the title page,
-the statistics, the New Subtitles page, the tag editor, the watch history, and both searches read
-it. A search by a TMDB, TheTVDB, or IMDb ID finds a title by its own ID or by
+### No file is written from a search match
+
+A search match fills what a person sees, the plot, the genres, the cast, the episode titles and air
+dates, and the rest, but no file Tabularr writes takes anything from it until a person confirms it,
+because a guess written into a file name, an NFO file, or an image beside the video reaches Plex,
+Jellyfin, Emby, and Kodi and stays there after the guess is corrected. `SearchMatchHold` is the rule:
+a title is held back when an enabled TMDB or TheTVDB connection holds a search match of it and
+nothing else identifies it, which means no other provider row (a confirmed match, an ID a source
+gave, an ID converted from another scheme, or the ID in the folder name), no media manager or media
+server row of an enabled connection, and no TMDB, TheTVDB, or IMDb ID of the title's own. A title
+nothing matched at all is written as before, from its folder and its files.
+
+Write NFO Files, Write Artwork Files, Rename from Template, Bulk Rename's Template mode, Rename Title
+Folders from Template, and Rename Files to Episode Order ask `SearchMatchHolds` before they write,
+and skip each file of a held title with the reason "The title's TMDB match must be confirmed first"
+and the instruction to confirm it in Metadata Matches, in the Edit menu of the title's right-click
+menu. The Bulk Rename dialog shows the same sentence on such a file in place of a new name. Write
+.plexmatch Files and Rename Temporary Episode Titles need a media server or a media manager, which
+identifies the title, so they never meet a held title. A file writer that takes a provider's image
+reads it through `TitleArtworkResolver::resolveFromProvidersForFiles()` or
+`resolveSeasonFromProvidersForFiles()`, which skip a provider whose match is a search match even
+for a title another provider identifies, while the pages show every provider's image.
+`SearchMatchFileWritersTest` fails for a class that hands a title's data to a file without
+classifying it, and for a call of the page's provider image methods outside the pages.
+
+### The year, date, and IDs a person sees
+
+A title whose only match is a search match has no year, no release date, and no IDs of its own,
+but what a person sees still shows the provider's. `ShownTitleIdentity::titleYearSql()` reads the
+title's own year, else the year of its winning TheTVDB row, else of its winning TMDB row, and the
+media table's Year column with its filters, sorts, and comparisons, the Posters view, the title
+page, the statistics, the New Subtitles page, the tag editor, the watch history, and both searches
+read it. A search by a TMDB, TheTVDB, or IMDb ID finds a title by its own ID or by
 its winning provider row's, through `ShownTitleIdentity::idMatchSql()` and
 `providerTitleIdsSql()`. A year from a confirmed match, an app, a media server, an NFO file, or
 the folder name is the title's own and wins over the provider's.
 
+`ShownTitleIdentity::titleDateSql()` reads the title's own release date, else the date of the
+provider whose year the title shows: for a title with no year of its own, the provider whose year
+it shows answers alone, and a title with a year of its own takes the date of the first provider
+whose year is that year. So the date and the year a person sees never come from two providers, and
+a title whose providers disagree, such as TheTVDB's 2017 and TMDB's 2018, shows TheTVDB's year
+beside TheTVDB's date. The media table's Release Date column with its filters, sorts, comparisons,
+and styles, the Posters, Tree, and Folder views, and the title page with the detail panel's title
+section read it.
+
 Nothing is stored, so a rename, a `.plexmatch` file, an NFO file, a tag sync, a send to an app,
 the History rows that tasks and the library list export read, a match, and the API still read
-only the title's own year and IDs. The provider's year is read at
-query time, and only for a title with no year of its own, because COALESCE stops at the first
-value, so a library whose apps date every title pays nothing for it.
+only the title's own year, date, and IDs. The provider's year and date are read at query time,
+and only for a title with none of its own, because COALESCE and IFNULL stop at the first value, so
+a library whose apps date every title pays almost nothing for them. A Release Date rule keeps
+SQLite filtering the titles' details before it joins the files, as a rule on a stored column does:
+a positive rule tests the stored date as a column, asks a provider only for a title with no date,
+and names the details row as required, and a filter's set reads `media_title_details` alone. On a
+large library, a year's range took about 25 ms a request this way, against about
+95 ms for the stored date alone and about 115 ms with the provider read beside it, and
+`HotQueryPlansOnLiveStatisticsTest` holds the plan.
 
 ## What a provider is asked in
 

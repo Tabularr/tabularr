@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace App\Web\Controllers;
 
 use App\Config\Config;
+use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionNeed;
+use App\Connections\Registry\ConnectionRole;
+use App\Connections\Registry\ConnectionTypes;
 use App\Connections\Registry\SignIn\ConnectionPasswordSignInRegistry;
 use App\Connections\Registry\SignIn\ConnectionSignInRegistry;
 use App\Core\Models\LogLevel;
@@ -93,6 +97,7 @@ class SetupController
         private readonly SetupWebhookJobs $webhookJobs,
         private readonly SetupWebhookJobRunner $webhookJobRunner,
         private readonly ConnectionStartingPermissions $startingPermissions,
+        private readonly ProviderAvailability $providerAvailability,
     ) {}
 
     /** GET /setup and GET /setup/{step}. An unknown step goes to Summary. */
@@ -126,6 +131,11 @@ class SetupController
             'themes'   => $this->themeChoices(),
             'returnTo' => $returnTo,
             'exitUrl'  => SetupReturn::exitUrl($returnTo),
+            // What Setup says where it would speak of the person's apps while no media manager or
+            // media server is connected, or '' when one is: the Connections, Libraries, and First
+            // Scan steps then name the metadata providers and lead with what works without an app.
+            'appsNeeded' => $this->providerAvailability->unmetSentence(ConnectionNeed::managerOrServer()),
+            'metadataProviders' => ListWords::joined(array_map(static fn(string $type): string => ConnectionTypes::find($type)->label ?? $type, ConnectionRole::MetadataProvider->types())),
             ...($step === SetupStep::Connections ? $this->connectionsStep($firstRun) : []),
             'security'   => $step === SetupStep::Security ? $this->securityStep->view() : null,
             'safety'     => $step === SetupStep::Safety ? $this->safetyStep->view($firstRun) : null,

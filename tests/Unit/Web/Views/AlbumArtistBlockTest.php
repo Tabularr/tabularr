@@ -110,15 +110,18 @@ final class AlbumArtistBlockTest extends TestCase
         }
     }
 
-    /** Metadata Matches' rows below its pairs are movies and series alone. */
+    /** Metadata Matches lists movies and series alone, so its poster frame draws the title icon. */
     public function testNoPosterFrameDrawsTheTitleIconForEveryKind(): void
     {
-        foreach (['media-detail/band' => 0, 'library-peek-card' => 0, 'library-stats-panel' => 0, 'review-matches-content' => 1] as $view => $titleIcons) {
+        foreach (['media-detail/band', 'library-peek-card', 'library-stats-panel'] as $view) {
             $source = (string) file_get_contents(dirname(__DIR__, 4) . '/src/Web/Views/partials/' . $view . '.php');
             self::assertStringContainsString('media-panel-poster', $source);
             self::assertStringContainsString('Icon::ofNoPoster(', $source);
-            self::assertSame($titleIcons, substr_count($source, 'Icon::Title->html()'), $view);
+            self::assertSame(0, substr_count($source, 'Icon::Title->html()'), $view);
         }
+        $matches = (string) file_get_contents(dirname(__DIR__, 4) . '/src/Web/Views/partials/review-matches-content.php');
+        self::assertStringContainsString('media-panel-poster', $matches);
+        self::assertSame(1, substr_count($matches, 'Icon::Title->html()'));
     }
 
     /** @param list<string> $genres */

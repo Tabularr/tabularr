@@ -135,7 +135,7 @@ final class HeldRuntimeDatabaseTest extends TestCase
         // A write to what the counts read, so the page counts them again rather than read them.
         $db = new SqliteConnection($this->root . '/db/tabularr.db');
         self::assertTrue($db->exec('UPDATE media_files SET file_size = file_size + 1 WHERE id = 1'));
-        self::assertTrue($db->exec('UPDATE media_title_move_pairs SET open = open WHERE 0'));
+        self::assertTrue($db->exec('UPDATE media_titles SET title = title WHERE 0'));
         $db->close();
 
         $holder = new SqliteConnection($this->root . '/db/' . RuntimeDatabase::DB_FILE_NAME, SQLITE3_OPEN_READWRITE);

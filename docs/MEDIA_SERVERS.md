@@ -1012,7 +1012,7 @@ and `MediaServerPause` says why it waits wherever something would read or write.
 | `MediaServerSyncPipeline` | Asks the server's ID first, through each adapter's `confirmServer()`, and walks, fetches, sweeps, and renames no library. The stats carry `pausedBecause()` and count as partial |
 | Owed reads | `libraryMarks()` answers null, so they wait |
 | Get Recent Changes from Managers and Servers | Reads no change, keeps the cursor, and names the connection in its closing line |
-| Tag pushes and tag reads | A push waits for its next try without spending an attempt, and the snapshot is not read |
+| Tag sends and tag reads | A send waits for its next try without spending an attempt, and the snapshot is not read |
 | Lock Metadata and Unlock | `LockServers::withdrawn()` ends the run before its next request |
 | Set Episode Order in Media Servers and Restore Watch History | Refused, or ended before the next write. A dry run reads |
 | A rename's watch history | Nothing is renamed, and an owed put back waits |

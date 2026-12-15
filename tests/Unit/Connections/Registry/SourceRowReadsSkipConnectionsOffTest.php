@@ -40,7 +40,7 @@ final class SourceRowReadsSkipConnectionsOffTest extends TestCase
     private const string PURGE = "It deletes or counts a connection's rows, which a connection that is off still holds until they are deleted.";
 
     /** A tag link, which belongs to one connection. */
-    private const string TAGS = 'It links a tag to the connection that holds it, and the tag sync passes over a connection that is off.';
+    private const string TAGS = 'It links a tag to the connection that holds it, or reads, compares, and sends for the one connection its caller names, and the tag sync passes over a connection that is off.';
 
     /** Writing back to a media server, which acts on one connection. */
     private const string WRITE_BACK = 'It finds the items of the media server connection that Tabularr writes to, and Tabularr writes only to a connection in use.';
@@ -61,12 +61,16 @@ final class SourceRowReadsSkipConnectionsOffTest extends TestCase
         'src/Connections/Registry/ConnectionRepository.php' => [3, "It asks whether a connection holds rows, to tell that it answers as another server, which a connection that is off can be too."],
         'src/Library/EpisodeGuard/ShownEpisodeRepository.php' => [6, 'Its reads tie each row to a row whose connection judged() keeps, built in another statement or on that row\'s own connection, as the name of the file a server plays for a row is, or serve the one connection their caller names.'],
         'src/Library/Identity/MediaIdentityRepository.php' => [2, self::IDENTITY],
-        'src/Library/Identity/MediaTitleMovePairRepository.php' => [1, self::IDENTITY],
+        'src/Library/Statistics/FileAddedDatesOwed.php' => [1, 'It picks the files of the connection that was turned off or on, which may be off, and dates them through CurrentSchema::fileServerAddedDatesSql(), which holds the rule.'],
         'src/Library/Identity/MusicTagIdentityRefiner.php' => [1, self::KEEPS_ROWS],
         'src/Library/Merge/MediaTitleOwedMergeRepository.php' => [1, 'It owes a merge of every title a toggled connection holds, which is how a connection that is turned off stops feeding them.'],
-        'src/Library/TitleTags/Remote/TitleTagMappingScopeSql.php' => [2, self::TAGS],
+        'src/Library/TitleTags/Remote/TitleTagMappingScopeSql.php' => [1, self::TAGS],
         'src/Library/TitleTags/Remote/TitleTagRemoteMatches.php' => [1, self::TAGS],
-        'src/Library/TitleTags/Remote/TitleTagSatelliteMirror.php' => [4, self::TAGS],
+        'src/Library/TitleTags/Remote/TitleTagSatelliteMirror.php' => [6, self::TAGS],
+        'src/Library/TitleTags/State/TitleTagLinkMatch.php' => [1, self::TAGS],
+        'src/Library/TitleTags/State/TitleTagReads.php' => [1, self::TAGS],
+        'src/Library/TitleTags/State/TitleTagSends.php' => [2, self::TAGS],
+        'src/Library/TitleTags/TitleAppTagEditService.php' => [1, 'It reads the albums of the artist a Lidarr connection answered for, after a write to that connection, which Edit Title Tags makes only to a connection in use.'],
         'src/MediaManager/MediaManagerUnlistedFileReason.php' => [1, 'It judges a file for the media manager connection its caller names, and the callers name a connection in use.'],
         'src/MediaManager/Repositories/MediaManagerConnectionPurge.php' => [1, self::PURGE],
         'src/MediaManager/Repositories/MediaManagerDataPurge.php' => [4, self::PURGE],

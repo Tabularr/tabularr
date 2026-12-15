@@ -15,6 +15,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 
@@ -245,7 +246,7 @@ class JobListedFileRepository
                     ':job_id'        => [$jobId, SQLITE3_INTEGER],
                     ':media_file_id' => [$mediaFileId, SQLITE3_INTEGER],
                     ':status'        => [JobFileState::from($row['state'])->statusWord(), SQLITE3_TEXT],
-                    ':now'           => [gmdate('Y-m-d H:i:s'), SQLITE3_TEXT],
+                    ':now'           => [DbClock::now(), SQLITE3_TEXT],
                 ],
                 'detailRowId insert',
                 LogCategory::forClass(self::class),
@@ -303,7 +304,7 @@ class JobListedFileRepository
                      SELECT job_file_id FROM \"runtime\".\"job_listed_files\"
                      WHERE job_id = :job_id AND state IN (0, 1) AND job_file_id IS NOT NULL
                  )",
-                [':job_id' => [$jobId, SQLITE3_INTEGER], ':now' => [gmdate('Y-m-d H:i:s'), SQLITE3_TEXT]],
+                [':job_id' => [$jobId, SQLITE3_INTEGER], ':now' => [DbClock::now(), SQLITE3_TEXT]],
                 'resolveUnreached details',
                 LogCategory::forClass(self::class),
             );
@@ -512,7 +513,7 @@ class JobListedFileRepository
         $detail = $this->runner->execute(
             "INSERT OR IGNORE INTO \"runtime\".\"job_files\" (job_id, media_file_id, file_path, status, created_at)
              VALUES (:job_id, 0, :file_path, 'queued', :now)",
-            [':job_id' => [$jobId, SQLITE3_INTEGER], ':file_path' => [$path, SQLITE3_TEXT], ':now' => [gmdate('Y-m-d H:i:s'), SQLITE3_TEXT]],
+            [':job_id' => [$jobId, SQLITE3_INTEGER], ':file_path' => [$path, SQLITE3_TEXT], ':now' => [DbClock::now(), SQLITE3_TEXT]],
             'insertPathRow detail',
             LogCategory::forClass(self::class),
         );
@@ -620,7 +621,7 @@ class JobListedFileRepository
      */
     private function writeDetail(int $jobId, int $detailId, JobFileResult $result, ?string $reportJson): Result
     {
-        $now = gmdate('Y-m-d H:i:s');
+        $now = DbClock::now();
         $bindings = [
             ':status'            => [$result->status, SQLITE3_TEXT],
             ':matched'           => [$result->matched === null ? null : (int) $result->matched, $result->matched === null ? SQLITE3_NULL : SQLITE3_INTEGER],

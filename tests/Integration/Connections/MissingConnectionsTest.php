@@ -16,6 +16,7 @@ use App\Core\Database\SqliteStatementRunner;
 use App\Core\Health\HealthIssue;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\Library\Merge\MediaTitleOwedMergeRepository;
 use App\Library\TitleTags\Sync\TagSyncScheduleStore;
 use App\Web\Services\MissingConnectionsHealthCheck;
 use PHPUnit\Framework\TestCase;
@@ -184,7 +185,8 @@ final class MissingConnectionsTest extends TestCase
 
     /**
      * A type changed by hand keeps the old service's data under its own row, and the new service starts
-     * with none. The old service is out of use while it is missing, so the titles it holds owe a merge.
+     * with none. The old service is out of use while it is missing, so the save records it, and the
+     * titles it holds owe a merge once the run reads the record.
      */
     public function testATypeChangedByHandKeepsTheDataAndChangingItBackBringsItBack(): void
     {
@@ -194,6 +196,10 @@ final class MissingConnectionsTest extends TestCase
 
         self::assertSame([], $this->owedClears($this->library, $this->logger));
         self::assertCount(3, $this->rows('SELECT id FROM mediaserver_titles'));
+        self::assertSame([1], $this->column('SELECT connection_id FROM connection_owed_title_merges'), 'The save records the missing Plex alone.');
+        $owed = $this->clearContainer($this->library, $this->logger)->get(MediaTitleOwedMergeRepository::class);
+        self::assertInstanceOf(MediaTitleOwedMergeRepository::class, $owed);
+        self::assertTrue($owed->oweRecordedConnections()->isSuccess());
         self::assertSame([10, 11], $this->column('SELECT media_title_id FROM media_title_owed_merges ORDER BY media_title_id'), 'The missing Plex is out of use, so the titles it holds are merged without its rows.');
         $missing = $this->listed();
         self::assertSame(['plex_a@plex'], array_column($missing, 'configKey'));

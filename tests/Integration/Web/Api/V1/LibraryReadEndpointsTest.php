@@ -56,8 +56,7 @@ final class LibraryReadEndpointsTest extends ControllerDatabaseTest
         $this->insert('tag_groups', ['id' => 1, 'name' => 'People', 'name_normalized' => 'people', 'created_at' => $now, 'updated_at' => $now]);
         $this->insert('tags', ['id' => 1, 'tag_key' => 'drama', 'label' => 'Drama', 'label_normalized' => 'drama', 'group_id' => 1, 'created_at' => $now, 'updated_at' => $now]);
         $this->insert('tags', ['id' => 2, 'tag_key' => 'old', 'label' => 'Old', 'label_normalized' => 'old', 'is_archived' => 1, 'created_at' => $now, 'updated_at' => $now]);
-        $this->insert('media_title_tags', ['media_title_id' => 1, 'tag_id' => 1, 'source_kind' => 'manual', 'source_key' => '', 'created_at' => $now, 'updated_at' => $now]);
-        $this->insert('media_title_tags', ['media_title_id' => 1, 'tag_id' => 1, 'source_kind' => 'integration', 'source_key' => 'rule:1', 'created_at' => $now, 'updated_at' => $now]);
+        $this->insert('media_title_tags', ['media_title_id' => 1, 'tag_id' => 1, 'source_kind' => 'person', 'source_key' => '', 'changed_at' => $now]);
         $this->insert('connections', ['id' => 1, 'config_key' => 'sonarr_main', 'name' => 'Sonarr Main', 'type' => 'sonarr', 'api_key' => 'secret-key', 'address' => '10.0.0.5']);
         $this->insert('connections', ['id' => 2, 'config_key' => 'plex_main', 'name' => 'Plex', 'type' => 'plex', 'enabled' => 0]);
         $this->db->exec("INSERT INTO runtime.events (id, created_at, last_at, level, kind, message, source_tag, pid, repeat_count, match_key)
@@ -108,7 +107,7 @@ final class LibraryReadEndpointsTest extends ControllerDatabaseTest
 
         self::assertSame([
             'series', 'small', ['Drama', 'Mystery'], 8.7, '2026-02-18',
-            [['key' => 'drama', 'name' => 'Drama', 'sources' => ['integration', 'manual']]],
+            [['key' => 'drama', 'name' => 'Drama', 'sources' => ['manual']]],
             'Season 1', 2,
         ], $this->values(
             $title,

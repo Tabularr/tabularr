@@ -39,6 +39,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\ProbeGuardFactory;
 use Tests\Support\MigrationStates;
+use Tests\Support\RuntimeAttachment;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -229,7 +230,12 @@ final class LibraryDataPurgerTest extends TestCase
         $now = "'2026-01-01 00:00:00'";
         yield 'a manual tag' => ['tags', [
             "INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at) VALUES (9, 'kept', 'Kept', 'kept', $now, $now)",
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at) VALUES (:title, 9, 'manual', '', $now, $now)",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES (:title, 9, 'person', '', $now)",
+        ]];
+        // A fold and a handover carry a person's tag to the title kept as Tabularr's own change.
+        yield 'a tag a fold carried for a person' => ['tags', [
+            "INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at) VALUES (9, 'kept', 'Kept', 'kept', $now, $now)",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at) VALUES (:title, 9, 'tabularr', '', $now)",
         ]];
         yield 'a hidden tag link' => ['hidden_links', [
             "INSERT INTO connections (id, config_key, name, type) VALUES (4, 'plex-4', 'Plex', 'plex')",
@@ -879,8 +885,8 @@ final class LibraryDataPurgerTest extends TestCase
         $db->exec("UPDATE media_files SET deleted_at = '{$this->now}', deleted_reason = 'missing' WHERE id = {$innerGoneFileId}");
         $db->exec("INSERT INTO tags (tag_key, label, label_normalized, created_at, updated_at) VALUES ('mine', 'Mine', 'mine', '{$this->now}', '{$this->now}')");
         $tagId = (int) $db->lastInsertRowID();
-        $db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-                   VALUES ({$innerTitleId}, {$tagId}, 'manual', 'user', '{$this->now}', '{$this->now}')");
+        $db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+                   VALUES ({$innerTitleId}, {$tagId}, 'person', '', '{$this->now}')");
 
         $result = $this->createPurger($db, [$outerFileId])->purgeByPath($outerPath);
 
@@ -1304,8 +1310,8 @@ final class LibraryDataPurgerTest extends TestCase
              VALUES (1, 'misfiled', 'Misfiled', 'misfiled', '{$this->now}', '{$this->now}')",
         );
         $db->exec(
-            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
-             VALUES ({$misfiledTitleId}, 1, 'manual', 'manual', '{$this->now}', '{$this->now}')",
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, changed_at)
+             VALUES ({$misfiledTitleId}, 1, 'person', '', '{$this->now}')",
         );
 
         [$orphanTitleId, , $orphanItemId, $orphanFileId] = $this->seedEpisodeWithFile(
@@ -2110,26 +2116,6 @@ final class LibraryDataPurgerTest extends TestCase
         self::assertTrue($purger->purgeByPath('/lib/scope')->isSuccess());
     }
 
-    /**
-     * Keep as One Title removes one title, whose few delete markers a merge of every index
-     * would cost about 1.3 s to reclaim on production's library, inside the click and holding
-     * the write lock. The weekly database optimize reclaims them instead.
-     */
-    public function testAFoldedTitleDoesNotRebuildTheSearchIndex(): void
-    {
-        $compactor = $this->createMock(SearchIndexCompactor::class);
-        $compactor->method('rowCounts')->willReturn(Result::successWithArray([]));
-        $compactor->expects(self::never())->method('compact');
-        $compactor->expects(self::never())->method('compactAfterRemoving');
-
-        $purger = $this->purgerWithPostTransactionDoubles(
-            $compactor,
-            Result::successWithArray(['titles_deleted' => 1]),
-        );
-
-        self::assertTrue($purger->purgeFoldedTitle(5, static fn(): Result => Result::successWithInt(1), static fn(): Result => Result::successWithInt(1))->isSuccess());
-    }
-
     public function testAPurgeWhoseTransactionFailedDoesNotCompact(): void
     {
         $compactor = $this->createMock(SearchIndexCompactor::class);
@@ -2239,5 +2225,7 @@ final class LibraryDataPurgerTest extends TestCase
 
         $migrator = new SchemaMigrator(new \App\Core\Utils\SystemMonotonicClock(), $libraryDb, self::createStub(LoggerInterface::class), $taskDb, $cacheDb, MigrationStates::temporary(), MigrationStates::temporaryLock());
         $migrator->migrate();
+        // A purge deletes the title's tag history from the runtime database, which the stub does not attach.
+        RuntimeAttachment::ensure($db);
     }
 }

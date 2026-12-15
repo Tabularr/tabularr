@@ -36,6 +36,7 @@ use App\MetadataProvider\EpisodeRename\EpisodeRenameRepository;
 use App\MetadataProvider\EpisodeRename\EpisodeRenameState;
 use App\MetadataProvider\EpisodeRename\SeriesRenamePlan;
 use App\MetadataProvider\EpisodeRename\SeriesRenameStop;
+use App\MetadataProvider\SearchMatchHolds;
 use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Contracts\ClosingNoteInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
@@ -52,12 +53,14 @@ use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\SkipsSearchMatchedTitles;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Models\LongNamesTaskOption;
+use App\Tasks\Execution\TaskPresetOptionsValidator;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\User\Manage\FollowingSidecars;
 use App\Tasks\User\Manage\MovedAlong;
@@ -96,6 +99,7 @@ use App\Tasks\User\Manage\MovedAlong;
         self::IN_PART                     => self::IN_PART_DEFAULT,
         self::SAVE_WATCH_HISTORY          => true,
         LongNamesTaskOption::KEY          => LongNamesTaskOption::APP_SETTING,
+        self::CHOSEN_PARTS                => '',
     ],
     optionsSchema: [
         [
@@ -131,6 +135,14 @@ use App\Tasks\User\Manage\MovedAlong;
             'help'        => ['topic' => 'subject:rename-keeps-watch-history', 'label' => 'Why keep watch history?'],
         ],
         LongNamesTaskOption::FIELD,
+        [
+            'key'         => self::CHOSEN_PARTS,
+            'type'        => 'text',
+            'label'       => 'Chosen Parts',
+            'description' => 'Files a person chose for one episode are named as its parts, part1 and part2, rather than stopping the series. Reorder Files fills it in, and empty means an ordinary run.',
+            'showInTaskPicker' => false,
+            TaskPresetOptionsValidator::OF_ONE_RUN => true,
+        ],
     ],
     offersUndo : true,
     mutatesFiles : true,
@@ -140,6 +152,8 @@ use App\Tasks\User\Manage\MovedAlong;
 )]
 class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSidecarsInterface, RunStartProcessorInterface, RunCompletionProcessorInterface, ClosingNoteInterface
 {
+    use SkipsSearchMatchedTitles;
+
     public const string ORDER = 'episode_order';
     public const string SEASON_FOLDERS = 'season_folders';
     public const string IN_PART = 'in_part';
@@ -150,6 +164,9 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
     /** Whether a series is renamed without the files that stop it, unless the run says otherwise. */
     public const bool IN_PART_DEFAULT = false;
     public const string SAVE_WATCH_HISTORY = 'save_watch_history';
+
+    /** The groups of files Reorder Files chose as the parts of one episode, see {@see ChosenEpisodes}. */
+    public const string CHOSEN_PARTS = 'chosen_parts';
 
     #[SkipReason(when: 'The file is no episode of a series in the library, as a movie, an extra, or a file no library scan has found.')]
     private const string NO_EPISODE = 'The file is not a numbered episode';
@@ -278,6 +295,8 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
         private readonly PlexmatchNumbers $plexmatchNumbers,
         private readonly MediaManagerPathContexts $managers,
         private readonly MediaManagerTitleListings $listings,
+        private readonly SearchMatchHolds $searchMatchHolds,
+        private readonly JoinAfterRename $joins,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -426,6 +445,12 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
         if ($plan === null) {
             return ItemResult::skipped(TaskSkip::of(self::NOT_READ));
         }
+        // The order and the episode titles come from the series' match, which a search match
+        // nobody confirmed must not write into file names. See SearchMatchHold.
+        $held = $this->searchMatchSkip($this->searchMatchHolds, $plan->titleId);
+        if ($held !== null) {
+            return ItemResult::skipped($held);
+        }
         if ($plan->stop !== null && $plan->stop->state === null) {
             return ItemResult::skipped(match (true) {
                 $plan->stop->unanswered => TaskSkip::of(self::UNANSWERED, manager: $plan->stop->who),
@@ -465,12 +490,41 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
     #[\Override]
     protected function afterBatch(BatchContext $batch): void
     {
-        if ($this->plan === null) {
+        $plan = $this->plan;
+        if ($plan === null) {
             return;
         }
-        $this->recordSeries($this->plan);
+        $this->recordSeries($plan);
         if (!$this->runOptions->isDryRun()) {
             $this->fileTransfer->removeCreatedFolders(array_map(strval(...), array_keys($this->left)));
+            $this->queueJoins($plan);
+        }
+    }
+
+    /**
+     * Queues Join Video Parts on part 1 of each group of parts a person chose to join in Reorder
+     * Files, once this run has named the group's files as parts, so the join finds them. A group the
+     * run left unnamed, as when the series stopped, queues no join, and the task log says so.
+     */
+    private function queueJoins(SeriesRenamePlan $plan): void
+    {
+        $chosen = ChosenEpisodes::fromText(Cast::toString($this->taskRunOptions->get(self::CHOSEN_PARTS, '')));
+        if (!$chosen->join || $chosen->parts === []) {
+            return;
+        }
+        $named = [];
+        foreach ($chosen->parts as $group) {
+            $first = array_find($plan->files, static fn(EpisodeRenameFile $file): bool => $file->mediaFileId === $group[0]);
+            $isPart = $first !== null && $first->part === 1 && ($first->state === EpisodeRenameState::Same || isset($this->done[$first->path]));
+            if ($isPart) {
+                $named[] = $group[0];
+            } else {
+                $this->logger->warning('Join Video Parts was not queued for a group of parts, because they were not named as parts.', LogCategory::forClass(self::class));
+            }
+        }
+        $queued = $this->joins->queue($named)->log($this->resultHandler, __METHOD__);
+        if ($named !== [] && $queued->isSuccess()) {
+            $this->logger->info('Join Video Parts is queued to join the parts.', LogCategory::forClass(self::class));
         }
     }
 
@@ -735,7 +789,7 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
 
             return Result::fileSystemFailure('Could not rename the file')->withCause($moved);
         }
-        $this->run?->moved($file->path, $file->newPath, $file->mediaFileId);
+        $this->run?->moved($file->path, $file->newPath, $file->mediaFileId, $file->part);
         $this->done[$file->path] = $file;
         if ($folder !== dirname($file->path)) {
             $this->left[dirname($file->path)] = true;
@@ -768,6 +822,7 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
             Cast::toBool($this->taskRunOptions->get(self::IN_PART, self::IN_PART_DEFAULT)),
             array_map(strval(...), array_keys($held)),
             LongNamesTaskOption::override($this->taskRunOptions),
+            ChosenEpisodes::fromText(Cast::toString($this->taskRunOptions->get(self::CHOSEN_PARTS, '')))->parts,
         )->log($this->resultHandler, __METHOD__);
 
         return $planned->isSuccess() ? $this->stillFree($planned->getValue()) : null;

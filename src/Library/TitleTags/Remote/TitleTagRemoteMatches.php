@@ -51,6 +51,41 @@ final class TitleTagRemoteMatches
         return Result::successWithArray(array_values(array_unique($values)));
     }
 
+    /**
+     * The label a media server link's key names, spelled as the server's catalog spells it: the
+     * label whose number a key of digits is, which is how a link made before the catalog listed its
+     * label can be keyed, else the catalog's label of that name in any letter case, else the key
+     * itself for a label the catalog does not hold yet. A write and a read-back name the label
+     * by it, because Plex takes the text it is sent as the label, and a link keyed by 77 would
+     * otherwise give every title a new label called 77.
+     *
+     * @return Result<string>
+     */
+    public function serverLabel(int $connectionId, string $remoteKey): Result
+    {
+        if (!isset($this->serverNames[$connectionId])) {
+            $loaded = $this->loadServerNames($connectionId);
+            if ($loaded->isFailure()) {
+                return $loaded;
+            }
+            $this->serverNames[$connectionId] = $loaded->getValue();
+        }
+        $names = $this->serverNames[$connectionId];
+        // A key of digits that numbers a label names that label, even where an earlier send made a
+        // label whose name is those digits.
+        if (ctype_digit($remoteKey) && isset($names['namesById'][$remoteKey])) {
+            return Result::successWithString($names['namesById'][$remoteKey]);
+        }
+        $folded = UnicodeLower::lower($remoteKey);
+        foreach ($names['namesById'] as $name) {
+            if (UnicodeLower::lower($name) === $folded) {
+                return Result::successWithString($name);
+            }
+        }
+
+        return Result::successWithString($names['namesById'][$remoteKey] ?? $remoteKey);
+    }
+
     /** @return Result<list<string>> */
     private function serverValues(int $connectionId, string $remoteKey): Result
     {

@@ -221,9 +221,12 @@ A failed config.json load returns an empty document, and the hydrator then keeps
 
 `refreshFromDocument()` leaves the boot-only values alone. Every other `global_config` value,
 the security policy included, reaches a long-lived worker on its next request after the app
-writes config.json. A hand edit moves no cache version, so it waits for a restart or for the
-app's next write. `security_authentication_method` still read its old value 300 s after a hand
-edit on a `.deb` install, and `script_tasks_enabled` 125 s after one, on 2026-11-06.
+writes config.json. A hand edit moves no cache version by itself, so it waits for the app's next
+write, a restart, or the next sync of config.json into the database, which `bin/run.php` runs before
+a task and a web worker runs when it starts. That sync bumps `CONFIG_GLOBAL`, `CONFIG_CONNECTIONS`,
+and `CONFIG_LIBRARIES`, as a save of the connections does. With none of these,
+`security_authentication_method` still read its old value 300 s after a hand edit on a `.deb`
+install, and `script_tasks_enabled` 125 s after one, on 2026-11-06.
 
 `CliTaskRunner` and `TaskWorkerService` hydrate again before each run, so a long-lived CLI
 process does not carry a stale overlay into work it starts. The background runner hydrates on

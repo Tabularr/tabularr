@@ -12,7 +12,7 @@ use App\Core\RowReference;
 use App\Core\Utils\ResultHandler;
 use App\Core\ValueCatalog;
 use App\Library\Files\MediaWriteTransaction;
-use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
+use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\TitleTagIntegrationService;
 use App\Web\ValueCatalogs\ConnectionCatalogProvider;
 use PHPUnit\Framework\TestCase;
@@ -38,7 +38,7 @@ final class ConnectionCatalogProviderTest extends TestCase
                 $logger,
                 $factory,
                 new MediaWriteTransaction($mainDatabase, $logger, $factory),
-                new TitleTagOwedPushRepository($mainDatabase, $logger, $factory),
+                new TitleTagSends($mainDatabase, $logger, $factory),
                 RemoteTagPushFixture::registry(),
             ),
             ReferenceDirectories::holding([RowReference::Connection->value => [

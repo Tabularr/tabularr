@@ -110,6 +110,11 @@ final class TagConnectionWordingViewTest extends TestCase
         self::assertStringContainsString($numbered, $dialog('radarr', 'Radarr'));
         self::assertStringContainsString($gone, $dialog('radarr', 'Radarr'));
         self::assertStringNotContainsString($numbered, $dialog('plex', 'Plex'));
+        // A link that goes leaves every title with the tag (decision 4), unless Delete the Tag deletes it.
+        foreach (['radarr' => 'Radarr', 'plex' => 'Plex'] as $type => $name) {
+            self::assertStringContainsString('The link is removed, and the titles keep the tag unless', $dialog($type, $name));
+            self::assertStringNotContainsString('titles lose the tag', $dialog($type, $name));
+        }
     }
 
     /** The sync settings a card opens show the state the card shows. */

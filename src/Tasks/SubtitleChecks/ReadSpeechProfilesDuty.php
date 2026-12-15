@@ -10,7 +10,7 @@ use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Speech\SpeechChecks;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileAsks;
-use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\AfterStartupLauncher;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\ActiveLibraryScans;
 use App\Tasks\Jobs\TaskJobRepository;
@@ -33,6 +33,11 @@ use Override;
  * {@see \App\Tasks\System\ScanFeedFollowUpDuty} does. The wait counts from then, so a run that
  * checked one subtitle and left another waiting for its track to be extracted is not followed at
  * once by a run that finds nothing to do, while an ask made during a run starts the next at once.
+ *
+ * A run it starts in the first minutes after Tabularr started waits until the startup wait ends,
+ * through {@see AfterStartupLauncher}, unless a check a person asked for, as from Sync to Audio,
+ * waits, because a person is never held by it: then the run starts at once, and a run that waits
+ * for the end of the startup wait is started now.
  */
 final class ReadSpeechProfilesDuty implements BackgroundDuty
 {
@@ -45,6 +50,12 @@ final class ReadSpeechProfilesDuty implements BackgroundDuty
     /** The longest such wait. */
     private const int LONGEST_WAIT_SECONDS = 3600;
 
+    /** What a run reads, on its card's Target line, which also says when a run held by the startup wait starts. */
+    public const string TARGET_SUMMARY = 'Every video whose audio a subtitle check waits for.';
+
+    /** The line on the Tasks page of a run held by the startup wait that a person's check starts now. */
+    public const string BROUGHT_FORWARD_LINE = 'Starts now, because a check you asked for waits for it.';
+
     private ?float $lastTick = null;
 
     /** The state of the asks when the last run started, and when that was. */
@@ -56,7 +67,7 @@ final class ReadSpeechProfilesDuty implements BackgroundDuty
         private readonly SpeechProfileAsks $asks,
         private readonly SpeechChecks $checks,
         private readonly ActiveLibraryScans $scans,
-        private readonly TaskHandler $taskHandler,
+        private readonly AfterStartupLauncher $launcher,
         private readonly TaskRegistry $taskRegistry,
         private readonly TaskJobRepository $jobs,
         private readonly MonotonicClock $clock,
@@ -107,7 +118,15 @@ final class ReadSpeechProfilesDuty implements BackgroundDuty
         }
 
         $active = $this->jobs->countActiveByTaskKey($taskKey)->log($this->handler, __METHOD__);
-        if ($active->isFailure() || $active->getValue() > 0) {
+        if ($active->isFailure()) {
+            return Result::noOp();
+        }
+        $forAPerson = $this->personWaitsThroughTheStartupWait();
+        if ($active->getValue() > 0) {
+            if ($forAPerson) {
+                $this->launcher->bringForward($taskKey, self::BROUGHT_FORWARD_LINE)->log($this->handler, __METHOD__);
+            }
+
             return Result::noOp();
         }
         $scanning = $this->scans->any()->log($this->handler, __METHOD__);
@@ -123,12 +142,28 @@ final class ReadSpeechProfilesDuty implements BackgroundDuty
         }
         $this->launchedFor = $state;
         $this->launchedAt = $now;
-        $launched = $this->taskHandler->launch([
+        $launched = $this->launcher->launch([
             'task_key'       => $taskKey,
             'trigger_source' => 'auto',
-        ])->log($this->handler, __METHOD__);
+            'target_summary' => self::TARGET_SUMMARY,
+        ], $forAPerson)->log($this->handler, __METHOD__);
 
         return $launched->isFailure() ? Result::noOp() : Result::success();
+    }
+
+    /**
+     * Whether a check a person asked for waits while the startup wait holds the runs Tabularr
+     * starts by itself, so the run starts now. Once the wait has ended, nothing is held and the
+     * question is not asked.
+     */
+    private function personWaitsThroughTheStartupWait(): bool
+    {
+        if (!$this->launcher->holds()) {
+            return false;
+        }
+        $waits = $this->checks->personWaits()->log($this->handler, __METHOD__);
+
+        return $waits->isSuccess() && $waits->getValue();
     }
 
     /**

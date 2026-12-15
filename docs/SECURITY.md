@@ -1313,7 +1313,7 @@ A `tasks:run` token starts what a person starts from Run Task, and the scan task
 `POST /api/v1/jobs`, and a trigger starts the same set. `TaskDefinition::startsFromAnotherApp()`
 is the one rule, and `GET /api/v1/tasks` lists only those tasks. The upkeep the app runs on its
 own never starts this way: Install Update, Install External Tools, Empty Trash, Clear Connection
-Data, Change Media Location, Keep as One Title, a watch history restore, and the rest. Nor do Move
+Data, Change Media Location, a watch history restore, and the rest. Nor do Move
 to Trash, Restore File Version, and Delete Title, so a token removes or restores a file only through
 `POST /api/v1/files/{id}/trash` and `/restore`, which ask for `library:write`. A retry through the
 API of a run of such a task is refused too, so a `tasks:run` token cannot repeat a trash that a

@@ -45,7 +45,7 @@ The seeded system schedules:
 | `title-tag-reconcile` | Sync Title Tags | Every day at 04:00 |
 | `update-check` | Check for Updates | Every day at 06:00 |
 | `metadata-provider-refresh` | [Get Recent Changes from Metadata Providers](../site/content/manual/system-tasks/get-recent-changes-from-metadata-providers.md) | Every day at 06:30, skipped while no metadata provider connection is enabled, with a connection that only lacks its API key named |
-| `recent-changes` | [Get Recent Changes from Managers and Servers](../site/content/manual/system-tasks/get-recent-changes-from-managers-and-servers.md) | Every 15 minutes at :05, skipped by `RecentChangesScheduleSkips` while a scan level covers a whole library or no connection has a change feed |
+| `recent-changes` | [Get Recent Changes from Managers and Servers](../site/content/manual/system-tasks/get-recent-changes-from-managers-and-servers.md) | Every 15 minutes at :05, passed over with no log line while no media manager or media server is connected, which its row says, and skipped by `RecentChangesScheduleSkips` while a scan level covers a whole library or no connection has a change feed |
 | `read-detailed-mediainfo` | [Read Detailed MediaInfo](../site/content/manual/system-tasks/read-detailed-mediainfo.md) | Every 15 minutes at :10, skipped by `DetailedMediaInfoScheduleSkips` while Detailed MediaInfo is Fast Scan Only, while no file holds a fast read, while a library scan runs or waits, and while every file that holds a fast read is on a share a run gave up and that has not answered since |
 | `database-optimize` | Optimize Databases | Every Monday at 00:30 |
 | `database-backup` | Back Up Database | Every 3 days at 01:00, counted from 2026-01-01 |
@@ -140,6 +140,7 @@ For each due schedule, `fireDue()` asks in order, and the first that answers dec
 
 | Check | Result |
 |---|---|
+| The schedule's task needs a connection that no usable connection serves, which `UnschedulableTaskSchedules::connectionReason()` reads from `ProviderAvailability` | The occurrence is skipped with no log line, `next_due_at` advances, the schedule stays on, and its row says what it needs, such as "Needs a media manager or media server", or names a connection that lacks its API key. The row's menu offers no Run Now, because a run would only be refused for the same need, and the list reads itself again on `connections-changed`, which every save of the connections announces, so the row shows its next run once a connection is added in any tab |
 | The first preset, or the schedule's own options over it, sets an option its task's `ScheduleOptionGuard` refuses | The occurrence is skipped, `next_due_at` advances, and the row names the option |
 | `ScanScheduleSkips` gives a reason | The occurrence is skipped, and `next_due_at` advances |
 | `TitleTagSyncScheduleSkips` gives a reason | The occurrence is skipped, and `next_due_at` advances |
@@ -220,7 +221,7 @@ passed, or once it lies farther ahead than the longest wait its writer sets, plu
 | `runtime.mediamanager_owed_reads.next_read_at` | The last of `MEDIAMANAGER_OWED_READ_DELAYS_HOURS`, a day |
 | `runtime.mediaserver_owed_reads.next_read_at` | The last of `MEDIASERVER_OWED_READ_DELAYS_SECONDS`, 15 minutes |
 | `runtime.metadataprovider_owed_fetches.next_try_at`, `metadataprovider_episode_orders.next_try_at` | `MetadataProviderOwedFetchRepository::longestWaitSeconds()`, 64 hours |
-| `tag_owed_pushes.available_at` | Every attempt's delay, `TITLE_TAG_PUSH_MAX_ATTEMPTS` times `TITLE_TAG_PUSH_RETRY_SECONDS` |
+| `tag_mapping_titles.available_at` | Every attempt's delay, `TITLE_TAG_PUSH_MAX_ATTEMPTS` times `TITLE_TAG_PUSH_RETRY_SECONDS` |
 | `runtime.notification_deliveries.next_attempt_at` and a claim's `claimed_at` | The last retry delay, six hours, which outlasts a capped `Retry-After` and the longest claim |
 
 ## Automatic intervals
@@ -271,6 +272,10 @@ the mode rather than the number, so a bundle from a large server derives again o
 scan levels conflict with each other, so a scheduled scan launched while one runs would queue
 behind it and read again what it read.
 
+- A scan schedule with no library at all, as on a new install, passes at debug and leaves no
+  row on the Events page, because nothing is wrong. A schedule whose libraries have lost every
+  path warns once each time it comes due, with the schedule's name, because a person has
+  something to fix. The refusal the scheduler logs after it is at debug, so the fault is one row.
 - A scheduled scan leaves out every library path whose first scan has not started, and starts
   no run when no path is left. That is `FirstScanHold`'s rule and not this class's, because the
   launch applies it to the folders the schedule resolved, as LIBRARY_SCAN_CONTRACT.md "Before a
@@ -314,7 +319,7 @@ It conflicts with every other task, built-in or script, through
 `TaskRegistry::conflictingTaskKeys()`, because no other process may write a database while the
 vacuum holds it. A task that started during a vacuum on 2026-11-27 never moved again, and the
 scans behind it waited. A conflicting job that is starting or running holds the other in the
-queue with "Waiting for a conflicting task to finish.", and the worker that finishes it drains
+queue, and its card names the job it waits for, and the worker that finishes it drains
 the waiting job. A conflicting job that is only queued does not block, so two queued jobs
 never wait on each other. An optimize can therefore start late, after a long scan, and every
 task launched while it vacuums starts after it.
@@ -430,6 +435,13 @@ describes.
 `BackgroundLauncher` spawns the process and writes its output to
 `<data root>/runtime/background/background-runner.log`.
 
+### The startup wait
+
+The duties that start a task for the whole library when a start or an update left them work hold
+it until five minutes after the runner's first start in the server's launch, which a recycle
+keeps, so a person meets a calm app. TASK_ENGINE ["The startup wait"](TASK_ENGINE.md#the-startup-wait)
+lists every duty and whether it waits. A missed schedule's longer hold is described above.
+
 ### Media server follow-up reads
 
 Finish Media Server Reads reads due pending titles through a plain scoped media-server
@@ -438,7 +450,11 @@ reads the due batch and settles it, and it runs no disk discovery, MediaInfo, or
 No job exists while a read waits. The due times live on the pending rows, and
 `FinishMediaServerReadsDuty` checks them every 15 seconds. It asks first whether a run of
 the task is unfinished, and when none is, it launches the task once
-`MediaServerOwedReads::nextFollowUp()` reports a due batch. When a run is unfinished, the duty
+`MediaServerOwedReads::nextFollowUp()` reports a due batch. A launch for files alone goes
+through `AfterStartupLauncher`, so in the first five minutes after the runner's first start it
+waits for the end of [the startup wait](#the-startup-wait), because a restart finds every read
+that fell due while Tabularr was down, and a launch that also reads a series of Set Episode Order
+starts at once. When a run is unfinished, the duty
 wakes it instead through `TaskQueueRepository::wakeWaitingRuns()`, which moves the run's
 `not_before` back to the first series read of `OrderFollowUps` that falls due sooner than
 the run would look, and rewrites the run's line with the new time. A run waiting in the queue

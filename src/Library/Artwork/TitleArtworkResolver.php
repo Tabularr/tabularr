@@ -107,22 +107,21 @@ final class TitleArtworkResolver
 
     /**
      * The first image of one kind the title's metadata providers hold. The artwork proxy asks
-     * for it only where every other source proves it holds none. Write Artwork Files asks for the
-     * `$original`, and names `$onlyType` to ask one provider type alone.
+     * for it only where every other source proves it holds none.
      */
-    public function resolveFromProviders(int $mediaTitleId, ArtworkKind $kind, ?ArtworkFetchDiagnostics $diagnostics = null, bool $original = false, ?string $onlyType = null): ?ResolvedArtwork
+    public function resolveFromProviders(int $mediaTitleId, ArtworkKind $kind, ?ArtworkFetchDiagnostics $diagnostics = null): ?ResolvedArtwork
     {
-        $rows = self::ofType($this->facts->forTitle($mediaTitleId)->providers, $onlyType, $kind);
+        $rows = $this->facts->forTitle($mediaTitleId)->providerRows($kind);
 
-        return $this->fetchFromProviders($rows, static fn(MetadataProviderArtwork $artwork, Connection $connection, string $path) => $artwork->fetchTitleArt($connection, $path, $kind, $original), $diagnostics);
+        return $this->fetchFromProviders($rows, static fn(MetadataProviderArtwork $artwork, Connection $connection, string $path) => $artwork->fetchTitleArt($connection, $path, $kind), $diagnostics);
     }
 
     /** The first poster of a title's season its metadata providers hold, asked as {@see resolveFromProviders()} asks. */
-    public function resolveSeasonFromProviders(int $mediaTitleId, int $seasonNumber, ?ArtworkFetchDiagnostics $diagnostics = null, bool $original = false, ?string $onlyType = null): ?ResolvedArtwork
+    public function resolveSeasonFromProviders(int $mediaTitleId, int $seasonNumber, ?ArtworkFetchDiagnostics $diagnostics = null): ?ResolvedArtwork
     {
         return $this->fetchFromProviders(
-            self::ofType($this->providerSources->season($mediaTitleId, $seasonNumber), $onlyType),
-            static fn(MetadataProviderArtwork $artwork, Connection $connection, string $path) => $artwork->fetchTitleArt($connection, $path, ArtworkKind::Poster, $original),
+            $this->providerSources->season($mediaTitleId, $seasonNumber),
+            static fn(MetadataProviderArtwork $artwork, Connection $connection, string $path) => $artwork->fetchTitleArt($connection, $path, ArtworkKind::Poster),
             $diagnostics,
         );
     }
@@ -154,6 +153,48 @@ final class TitleArtworkResolver
     public function folderCover(int $mediaTitleId): ?array
     {
         return $this->facts->forTitle($mediaTitleId)->folderCover;
+    }
+
+    /**
+     * {@see resolveFromProviders()} for a file Tabularr writes, such as one Write Artwork Files saves:
+     * only a provider whose match of the title is no search match is asked, because a guessed match's
+     * image written beside the video would stay there after the guess is corrected. The pages show
+     * every provider's image through {@see resolveFromProviders()}. See
+     * {@see \App\MetadataProvider\Support\SearchMatchHold}. Write Artwork Files asks for the
+     * `$original`, and names `$onlyType` to ask one provider type alone.
+     */
+    public function resolveFromProvidersForFiles(int $mediaTitleId, ArtworkKind $kind, ?ArtworkFetchDiagnostics $diagnostics = null, bool $original = false, ?string $onlyType = null): ?ResolvedArtwork
+    {
+        $rows = $this->feedingFiles($mediaTitleId, self::ofType($this->facts->forTitle($mediaTitleId)->providers, $onlyType, $kind));
+
+        return $this->fetchFromProviders($rows, static fn(MetadataProviderArtwork $artwork, Connection $connection, string $path) => $artwork->fetchTitleArt($connection, $path, $kind, $original), $diagnostics);
+    }
+
+    /** {@see resolveSeasonFromProviders()} for a file Tabularr writes, as {@see resolveFromProvidersForFiles()} says. */
+    public function resolveSeasonFromProvidersForFiles(int $mediaTitleId, int $seasonNumber, ?ArtworkFetchDiagnostics $diagnostics = null, bool $original = false, ?string $onlyType = null): ?ResolvedArtwork
+    {
+        return $this->fetchFromProviders(
+            $this->feedingFiles($mediaTitleId, self::ofType($this->providerSources->season($mediaTitleId, $seasonNumber), $onlyType)),
+            static fn(MetadataProviderArtwork $artwork, Connection $connection, string $path) => $artwork->fetchTitleArt($connection, $path, ArtworkKind::Poster, $original),
+            $diagnostics,
+        );
+    }
+
+    /**
+     * The rows of the providers whose match of the title may give a file its image.
+     *
+     * @template T of array{connection_id: int, path: string}
+     * @param list<T> $rows
+     * @return list<T>
+     */
+    private function feedingFiles(int $mediaTitleId, array $rows): array
+    {
+        if ($rows === []) {
+            return [];
+        }
+        $feeding = $this->artworkSourceRepository->providerConnectionsFeedingFiles($mediaTitleId);
+
+        return array_values(array_filter($rows, static fn(array $row): bool => in_array($row['connection_id'], $feeding, true)));
     }
 
     /**

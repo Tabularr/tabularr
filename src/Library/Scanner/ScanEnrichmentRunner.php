@@ -1016,7 +1016,7 @@ class ScanEnrichmentRunner
         }
 
         // The pulled app tags first, because a rule can match on a tag an app gave the title.
-        $this->titleTagInboundSync?->syncInbound($titleIds)->log($this->resultHandler, __METHOD__);
+        $this->titleTagInboundSync?->readTags($titleIds)->log($this->resultHandler, __METHOD__);
         if ($queued->getValue()['rules'] > 0) {
             $this->changedTitleTagQueue->applyToChangedTitles($titleIds)->log($this->resultHandler, __METHOD__);
         }
@@ -2050,9 +2050,14 @@ class ScanEnrichmentRunner
         $this->expectOwedMerges();
     }
 
-    /** Tells the bar how many titles the merge step repays besides its own, see {@see mergeAfterProviderRemoval()}. */
+    /**
+     * Tells the bar how many titles the merge step repays besides its own, see
+     * {@see mergeAfterProviderRemoval()}. A connection turned on or off is recorded alone, so its
+     * titles are owed first, and the count holds them.
+     */
     private function expectOwedMerges(): void
     {
+        $this->mediaTitleOwedMerges?->oweRecordedConnections()->log($this->resultHandler, __METHOD__);
         $owed = $this->mediaTitleOwedMerges?->owedTitles()->log($this->resultHandler, __METHOD__);
         if ($owed !== null && $owed->isSuccess()) {
             $this->progress->expectOwedMerges($owed->getValue());

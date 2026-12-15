@@ -11,14 +11,14 @@ use PHPUnit\Framework\TestCase;
 /**
  * Pins that a rename, a `.plexmatch` file, an NFO file, a tag sync, a send to an app or a media
  * server, a media copy, the History rows that tasks and the library list export read, and the API
- * read only the title's own year and IDs, never the year a person sees or the IDs a search finds a
- * title by, because those come from a provider match no person confirmed and must never reach a
- * file name, a file, or an app.
+ * read only the title's own year, release date, and IDs, never the year or the date a person sees
+ * or the IDs a search finds a title by, because those come from a provider match no person
+ * confirmed and must never reach a file name, a file, or an app.
  *
- * `ShownTitleIdentity` owns what a person sees, and the merge leaves a search match's year and
- * IDs out of the title, so the title's own columns hold only what a confirmed source gave.
- * `TitleYearMustUseShownAuthorityRule` checks the other direction, that a display reads the
- * authority.
+ * `ShownTitleIdentity` owns what a person sees, and the merge leaves a search match's year, date,
+ * and IDs out of the title, so the title's own columns hold only what a confirmed source gave.
+ * `TitleYearMustUseShownAuthorityRule` and `TitleReleaseDateMustUseShownAuthorityRule` check the
+ * other direction, that a display reads the authority.
  */
 final class TitleOwnYearReadersTest extends TestCase
 {
@@ -52,6 +52,9 @@ final class TitleOwnYearReadersTest extends TestCase
         'Nfo/Writing/NfoComposer.php' => "'release_year'",
         'Web/Repositories/MediaTitleCommandsRepository.php' => 'release_year',
         'Library/History/LibraryHistoryRepository.php' => 'mt.release_year AS title_year',
+        'Library/Rename/TemplateContextLoader.php#date' => 'mtd.release_date AS title_release_date',
+        'Nfo/Writing/NfoComposer.php#date' => "'release_date'",
+        'Web/Api/V1/Queries/TitleRecord.php' => 'd.release_date',
     ];
 
     /** @return iterable<string, array{string, string}> */
@@ -72,38 +75,38 @@ final class TitleOwnYearReadersTest extends TestCase
     }
 
     #[DataProvider('workFiles')]
-    public function testAWorkPathReadsOnlyTheTitlesOwnYearAndIds(string $path, string $work): void
+    public function testAWorkPathReadsOnlyTheTitlesOwnYearDateAndIds(string $path, string $work): void
     {
         $source = (string) file_get_contents(self::SRC . $path);
 
         self::assertStringNotContainsString(
             'ShownTitleIdentity',
             $source,
-            $path . ' does ' . $work . ', which reads only the title\'s own year and IDs, so a provider\'s unconfirmed year or ID never reaches it.',
+            $path . ' does ' . $work . ', which reads only the title\'s own year, date, and IDs, so a provider\'s unconfirmed year, date, or ID never reaches it.',
         );
     }
 
     /** @return iterable<string, array{string, string}> */
     public static function ownReads(): iterable
     {
-        foreach (self::OWN_READS as $path => $read) {
-            yield $path => [$path, $read];
+        foreach (self::OWN_READS as $key => $read) {
+            yield $key => [explode('#', $key)[0], $read];
         }
     }
 
     #[DataProvider('ownReads')]
-    public function testEachWorkPathStillReadsTheTitlesOwnYear(string $path, string $read): void
+    public function testEachWorkPathStillReadsTheTitlesOwnYearAndDate(string $path, string $read): void
     {
-        self::assertStringContainsString($read, (string) file_get_contents(self::SRC . $path), $path . ' moved its read of the title\'s year, so update this test.');
+        self::assertStringContainsString($read, (string) file_get_contents(self::SRC . $path), $path . ' moved its read of the title\'s year or date, so update this test.');
     }
 
-    /** A search match gives the title no year and no IDs, so the title's own columns hold only what a confirmed source gave. */
+    /** A search match gives the title no year, no date, and no IDs, so the title's own columns hold only what a confirmed source gave. */
     public function testASearchMatchFillsNoneOfTheTitlesOwnYearAndIds(): void
     {
         $columns = (new \ReflectionClassConstant(MetadataMergeService::class, 'METADATA_PROVIDER_IDENTITY_COLUMNS'))->getValue();
         self::assertIsArray($columns);
 
-        foreach (['year', 'tvdb_id', 'tmdb_id', 'imdb_id'] as $column) {
+        foreach (['year', 'release_date', 'tvdb_id', 'tmdb_id', 'imdb_id'] as $column) {
             self::assertContains($column, $columns);
         }
     }

@@ -54,7 +54,9 @@ class RebuildTitleMetadataTaskLauncher
     /**
      * Queues a run that merges only the titles waiting for a merge, when any is. A connection turned
      * on or off owes a merge of the titles it holds and nothing else, so the run leaves every other
-     * title alone and merges each waiting one once. A save that left none waiting queues nothing.
+     * title alone and merges each waiting one once. A save that left nothing waiting queues nothing.
+     * The files of a media server so changed take their File Added date from
+     * {@see \App\Tasks\System\RebuildFileAddedDatesLauncher}, which the caller queues first.
      *
      * @return Result<mixed> the launch's own result, or a no-op, which the caller logs
      */
@@ -90,7 +92,10 @@ class RebuildTitleMetadataTaskLauncher
     }
 
     /**
-     * Queues a run of the titles owed a merge, when any is.
+     * Queues a run of the titles owed a merge, when any is. A person's save, restore, or import
+     * left them waiting, so the launch goes through {@see TaskHandler::launchNow()}, which starts at
+     * once a merge that {@see \App\Tasks\System\ConnectionUseOwedDuty} queued for after the
+     * startup wait, rather than leave the titles waiting until that wait ends.
      *
      * @return Result<mixed>
      */
@@ -104,7 +109,7 @@ class RebuildTitleMetadataTaskLauncher
             return Result::noOp('No title is waiting for a merge.');
         }
 
-        return $this->taskHandler->launch([
+        return $this->taskHandler->launchNow([
             'task_key'       => $this->taskRegistry->keyFor(RebuildTitleMetadataSystemTask::class),
             'target_paths'   => [],
             'trigger_source' => 'auto',

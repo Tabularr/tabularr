@@ -9,6 +9,7 @@ use App\Auth\UserRepository;
 use App\Config\Config;
 use App\Config\Deployment\ListenScope;
 use App\Config\Registry\LibraryRegistry;
+use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Lifecycle\DesktopServer;
@@ -27,6 +28,7 @@ use App\Library\Watch\WatcherCapability;
 use App\Scheduling\Models\Schedule;
 use App\Scheduling\ScheduleRepository;
 use App\Scheduling\ScheduleSeeder;
+use App\Scheduling\UnschedulableTaskSchedules;
 use App\Tasks\Jobs\TaskDashboardKind;
 use App\Tasks\Triggers\Trigger;
 use App\Tasks\Triggers\TriggerRepository;
@@ -100,6 +102,8 @@ final class SetupChecklist
         private readonly ResultHandler            $resultHandler,
         private readonly FirstScanRuns            $firstScanRuns,
         private readonly WatcherCapability        $watcherCapability,
+        private readonly UnschedulableTaskSchedules $unschedulable,
+        private readonly ProviderAvailability     $providerAvailability,
     ) {}
 
     /** @return list<SetupLine> The lines in checklist order. */
@@ -303,16 +307,20 @@ final class SetupChecklist
         $scan = $this->schedule(self::LIBRARY_SCAN);
         $recent = $this->schedule(ScheduleSeeder::RECENT_CHANGES);
         $value = $scan !== null && $scan->enabled ? $scan->cadence()->describe() : 'Off';
-        $recentText = $recent !== null && $recent->enabled
-            ? 'Get Recent Changes from Managers and Servers ' . lcfirst($recent->cadence()->describeInterval())
-            : 'Get Recent Changes from Managers and Servers off';
+        // With nothing for it to ask, Get Recent Changes from Managers and Servers is left out of
+        // the line, as the Automation step shows what it needs in place of its interval.
+        $recentText = match (true) {
+            $recent !== null && $this->unschedulable->connectionReason($recent) !== '' => '',
+            $recent !== null && $recent->enabled => ', Get Recent Changes from Managers and Servers ' . lcfirst($recent->cadence()->describeInterval()),
+            default => ', Get Recent Changes from Managers and Servers off',
+        };
 
         return new SetupLine(
             'Library Scan',
             SetupStep::Automation,
             $value === 'Off' ? SetupMark::Todo : SetupMark::Done,
             $value,
-            $this->folderWatching() . ', ' . $recentText,
+            $this->folderWatching() . $recentText,
             SettingsDestination::SystemSchedules,
             brief: $value === 'Off' ? 'Library Scan off' : $value,
         );
@@ -398,9 +406,29 @@ final class SetupChecklist
      * neither is left to do, and the rail names each feature's state once the step is saved. A
      * feature with two switches, of which only one is on, names that one, as in "Shows Another Episode
      * only", and says what each of the two does now.
+     *
+     * A feature whose connection need is not met says what it needs, as the Features step does,
+     * from {@see ProviderAvailability::unmetSentence()}, whatever its switches hold, because they
+     * stay as saved and work once the connection is there.
      */
     private function feature(Feature $feature): SetupLine
     {
+        $need = $feature->connectionNeed();
+        $needs = $need === null ? '' : $this->providerAvailability->unmetSentence($need);
+        if ($need !== null && $needs !== '') {
+            return new SetupLine(
+                $feature->label(),
+                SetupStep::Features,
+                SetupMark::Done,
+                $needs,
+                '',
+                $feature->settingsPage(),
+                $feature->settingsSection(),
+                // "Needs a media server" reads on as "Media Server Matching needs a media server",
+                // and a sentence that names a connection without an API key follows a colon.
+                brief: $feature->label() . ($needs === $need->sentence() ? ' ' : ': ') . lcfirst($needs),
+            );
+        }
         $on = array_values(array_filter($feature->switches(), fn(FeatureSetting $switch): bool => $this->config->settingBool($switch->key)));
         $all = count($on) === count($feature->switches());
         $value = match (true) {

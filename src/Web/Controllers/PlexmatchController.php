@@ -27,10 +27,12 @@ use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\EpisodeOrderPanelAction;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\RenameInSonarrPreview;
+use App\Web\Presenters\ReorderFilesDialog;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\NfoScheduleOffer;
 use App\Web\Services\RenameInSonarr;
+use App\Web\Services\ReorderFiles;
 use App\Web\Services\TaskLiveNotices;
 use App\Web\Templating\ViewRenderer;
 
@@ -52,6 +54,7 @@ final class PlexmatchController
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
         private readonly RenameInSonarr $renameInSonarr,
+        private readonly ReorderFiles $reorderFiles,
     ) {}
 
     /** GET /partials/title/{id}/plexmatch, nothing where the app wrote no file. */
@@ -125,7 +128,7 @@ final class PlexmatchController
             return Response::html(InlineStatus::error(ReaderMessage::of($preview), small: true), 500);
         }
 
-        return Response::html($this->viewRenderer->render('partials/rename-in-sonarr-modal.php', ['titleId' => $titleId, 'preview' => $preview->getValue()]));
+        return Response::html($this->viewRenderer->render('partials/rename-in-sonarr-modal.php', ['titleId' => $titleId, 'preview' => $preview->getValue(), 'sonarrUrl' => $this->reorderFiles->managerUrl($titleId)]));
     }
 
     /**
@@ -160,6 +163,127 @@ final class PlexmatchController
             'preview' => $preview->isSuccess() ? $preview->getValue() : RenameInSonarrPreview::noAnswer(),
             'error'   => ReaderMessage::of($started),
         ]));
+    }
+
+    /**
+     * GET or POST /partials/title/{id}/reorder-files, Reorder Files, which an Episode Matching card
+     * opens. A POST draws it again with the choices its lists send as `choice[<file>]`, `auto` sets
+     * every list by the file names, which Auto Match by Title sends, and `again_all` with `again[]`
+     * puts those files back on the episodes they are on now, which Choose Again under the question
+     * of two files for one episode sends.
+     */
+    public function reorderFiles(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        if ($titleId === null) {
+            return Response::html(InlineStatus::error('Invalid title ID.', small: true), 400);
+        }
+        $chosen = self::choices($request);
+        if ($request->getStringInput('again_all') !== '') {
+            foreach (Cast::toUniquePositiveIntListFromScalarOrArray($request->getInputParam('again')) as $fileId) {
+                unset($chosen[$fileId]);
+            }
+            $read = $this->reorderFiles->dialog($titleId, $chosen, askSonarr: false)->log($this->resultHandler, __METHOD__);
+            if ($read->isSuccess()) {
+                $chosen = [];
+                foreach ($read->getValue()->files as $file) {
+                    $chosen[$file->id] = in_array($file->id, Cast::toUniquePositiveIntListFromScalarOrArray($request->getInputParam('again')), true) ? $file->now : $file->chosen;
+                }
+            }
+        }
+        // A redraw keeps what Sonarr answered about renaming when the dialog opened, so it asks Sonarr once.
+        $dialog = $this->reorderFiles->dialog($titleId, $chosen, askSonarr: $request->getMethod() === 'GET', auto: $request->getStringInput('auto') !== '')->log($this->resultHandler, __METHOD__);
+        if ($dialog->isFailure()) {
+            return Response::html(InlineStatus::error(ReaderMessage::of($dialog), small: true), 500);
+        }
+        $value = $dialog->getValue();
+        // Files that changed since the dialog showed them go back to where they are now, and the dialog says so.
+        $seen = self::seen($request);
+        $changed = $request->getMethod() !== 'GET' && $value->changedSince($seen);
+        if ($changed) {
+            $value = $value->withOnlyChoices($value->choicesStillMeant($chosen, $seen));
+        }
+        $renames = $request->getStringInput('renames');
+        if ($request->getMethod() !== 'GET' && $renames !== '') {
+            $value = new ReorderFilesDialog($value->mode, $value->files, $value->episodes, $renames === 'yes', $value->orderLabel, $value->empty);
+        }
+
+        return Response::html($this->viewRenderer->render('partials/reorder-files-modal.php', ['titleId' => $titleId, 'dialog' => $value, 'error' => $changed ? ReorderFilesDialog::CHANGED : '']));
+    }
+
+    /**
+     * POST /ui/title/{id}/reorder-files, the button of Reorder Files: starts the
+     * moves and renames of the files chosen for other episodes, with `two`, the answer to two files
+     * chosen for one episode, and draws the dialog again saying what is queued.
+     */
+    public function startReorderFiles(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        if ($titleId === null) {
+            return Response::html(InlineStatus::error('Invalid title ID.', small: true), 400);
+        }
+        $chosen = self::choices($request);
+        $renames = match ($request->getStringInput('renames')) {
+            'yes' => true,
+            'no' => false,
+            default => null,
+        };
+        $seen = self::seen($request);
+        $started = $this->reorderFiles->start($titleId, $chosen, $request->getStringInput('two'), $renames, $seen)->log($this->resultHandler, __METHOD__);
+        $dialog = $this->reorderFiles->dialog($titleId, $chosen, askSonarr: false)->log($this->resultHandler, __METHOD__);
+        if ($dialog->isFailure()) {
+            return Response::html(InlineStatus::error(ReaderMessage::of($dialog), small: true), 500);
+        }
+        $value = $dialog->getValue();
+        if ($value->changedSince($seen)) {
+            $value = $value->withOnlyChoices($value->choicesStillMeant($chosen, $seen));
+        }
+        if ($started->isFailure()) {
+            $this->logger->notice('Reorder Files queued nothing title=' . $titleId . ' error=' . $started->getMessage(), LogCategory::forClass(self::class));
+        }
+
+        return Response::html($this->viewRenderer->render('partials/reorder-files-modal.php', [
+            'titleId' => $titleId,
+            'dialog'  => $value,
+            'queued'  => $started->isSuccess() ? $started->getValue() : null,
+            'error'   => $started->isFailure() ? ReaderMessage::of($started) : '',
+        ]));
+    }
+
+    /**
+     * What the dialog showed of each file, `seen[<file>]`, {@see ReorderFilesDialog::seen()}.
+     *
+     * @return array<int, string>
+     */
+    private static function seen(Request $request): array
+    {
+        $seen = [];
+        $sent = $request->getInputParam('seen');
+        foreach (is_array($sent) ? $sent : [] as $fileId => $value) {
+            if ((int) $fileId > 0 && is_scalar($value)) {
+                $seen[(int) $fileId] = (string) $value;
+            }
+        }
+
+        return $seen;
+    }
+
+    /**
+     * The episode chosen for each file, from the dialog's lists, `choice[<file>]`.
+     *
+     * @return array<int, string>
+     */
+    private static function choices(Request $request): array
+    {
+        $chosen = [];
+        $sent = $request->getInputParam('choice');
+        foreach (is_array($sent) ? $sent : [] as $fileId => $key) {
+            if ((int) $fileId > 0 && is_scalar($key)) {
+                $chosen[(int) $fileId] = trim((string) $key);
+            }
+        }
+
+        return $chosen;
     }
 
     /** GET /partials/tasks/live-notices?task_key=, what a connected app does to the task's work now. */

@@ -18,9 +18,12 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SystemMonotonicClock;
+use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\FileUse\WriterHandoverRegistry;
+use App\Library\Merge\MediaTitleOwedMergeRepository;
 use App\Library\Services\WorkFolderService;
+use App\Library\Statistics\FileAddedDatesOwed;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Execution\History\JobListedFileRepository;
 use App\Tasks\Execution\LaunchOptionSanitizer;
@@ -36,7 +39,12 @@ use App\Tasks\Execution\TaskWorkerLauncher;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Jobs\TaskQueueRepository;
+use App\Tasks\System\CompressUpdateBackupsSystemTask;
+use App\Tasks\System\RebuildFileAddedDatesLauncher;
+use App\Tasks\System\RebuildFileAddedDatesSystemTask;
+use App\Tasks\System\RebuildTitleMetadataSystemTask;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
+use App\Web\Services\RebuildTitleMetadataTaskLauncher;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
@@ -65,6 +73,9 @@ final class TaskHandlerJoinTest extends TestCase
     private SqliteConnection $db;
     private TaskHandler $handler;
 
+    /** How many times the queue was drained. */
+    private int $drains = 0;
+
     protected function setUp(): void
     {
         $this->db = new SqliteConnection(':memory:');
@@ -80,7 +91,11 @@ final class TaskHandlerJoinTest extends TestCase
         $queue = new TaskQueueRepository($main, $factory, $logger, $registry, $results, sameFile: new \App\Core\Files\SameFileOnDisk(null));
         $lifecycle = new TaskJobLifecycleRepository(new SystemMonotonicClock(), $main, $factory, $logger, $queue, new JobListedFileRepository($main, $factory, $logger), self::createStub(TaskEndNotifier::class), StoppedRunLogs::inDirectory(), self::createStub(StoppedRunEvent::class), self::createStub(\App\Tasks\Execution\Support\ClosingRunUpdate::class), self::createStub(\App\Tasks\Jobs\UnfinishedFirstScans::class));
         $gate = self::createStub(QueuedJobGate::class);
-        $gate->method('claimNextEligible')->willReturn(null);
+        $gate->method('claimNextEligible')->willReturnCallback(function (): null {
+            $this->drains++;
+
+            return null;
+        });
         $config = self::createStub(Config::class);
         $config->method('settingInt')->willReturn(4);
         $publisher = self::createStub(MercurePublisher::class);
@@ -187,6 +202,97 @@ final class TaskHandlerJoinTest extends TestCase
         self::assertNotSame($first, $late);
         self::assertSame($late, $this->launchAfterTheWait());
         self::assertSame(2, $this->db->querySingle('SELECT COUNT(*) FROM jobs'));
+    }
+
+    /**
+     * A person who starts a task is never held by a start Tabularr delayed by itself, as the run
+     * an update queues for after the startup wait, so their launch queues a job of its own.
+     */
+    public function testAPersonsLaunchNeverJoinsAJobThatWaits(): void
+    {
+        $input = ['task_key' => TaskKeys::of(CompressUpdateBackupsSystemTask::class), 'trigger_source' => 'auto'];
+        $waiting = self::jobIdOf($this->handler->launchDelayed($input, SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS));
+
+        $person = self::jobIdOf($this->handler->launch(['trigger_source' => 'manual'] + $input));
+
+        self::assertNotSame($waiting, $person, 'The person\'s run joined the run that waits.');
+        self::assertSame('', Cast::toString($this->db->querySingle('SELECT not_before FROM jobs WHERE id = ' . $person)));
+    }
+
+    /**
+     * A person who turns a media server on or off in the first minutes after startup waits for none
+     * of the startup wait: the save's dating starts the run Tabularr queued for after the wait, as
+     * one run, rather than join it and wait with it.
+     */
+    public function testASavesDatingStartsTheRunThatWaitsForTheStartupWait(): void
+    {
+        $waiting = $this->launchForAfterStartup(RebuildFileAddedDatesSystemTask::class, []);
+        $this->drains = 0;
+        $fileDates = self::createConfiguredStub(FileAddedDatesOwed::class, ['anyOwed' => Result::successWithBool(true)]);
+
+        $saved = self::jobIdOf((new RebuildFileAddedDatesLauncher($fileDates, $this->handler, new TaskRegistry()))->launchWhenOwed());
+
+        $this->assertStartsNow($waiting, $saved);
+    }
+
+    /** The merge the same save queues starts the waiting merge too, so it follows the dating at once. */
+    public function testASavesMergeStartsTheMergeThatWaitsForTheStartupWait(): void
+    {
+        $waiting = $this->launchForAfterStartup(RebuildTitleMetadataSystemTask::class, [RebuildTitleMetadataSystemTask::OWED_ONLY => true]);
+        $this->drains = 0;
+        $owed = self::createConfiguredStub(MediaTitleOwedMergeRepository::class, ['anyOwed' => Result::successWithBool(true)]);
+        $launcher = new RebuildTitleMetadataTaskLauncher($this->handler, new TaskRegistry(), $owed, self::createStub(ShownEpisodeRepository::class));
+
+        $this->assertStartsNow($waiting, self::jobIdOf($launcher->launchForTitlesWaiting()));
+    }
+
+    /**
+     * A run queued as {@see \App\Tasks\System\ConnectionUseOwedDuty} queues one right after startup.
+     *
+     * @param class-string $task
+     * @param array<string, mixed> $options
+     */
+    private function launchForAfterStartup(string $task, array $options): int
+    {
+        $waiting = self::jobIdOf($this->handler->launchDelayed([
+            'task_key'       => TaskKeys::of($task),
+            'target_paths'   => [],
+            'trigger_source' => 'auto',
+            ...($options === [] ? [] : ['options' => $options]),
+            'target_summary' => 'What a stopped run or an update left waiting.',
+        ], SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS));
+        $startsAt = DbClock::parse(Cast::toString($this->db->querySingle('SELECT not_before FROM jobs WHERE id = ' . $waiting)));
+        self::assertNotNull($startsAt);
+        self::assertGreaterThan(time() + 60, $startsAt, 'The run waits for the startup wait.');
+
+        return $waiting;
+    }
+
+    private function assertStartsNow(int $waiting, int $saved): void
+    {
+        self::assertSame($waiting, $saved, 'The save\'s launch queued a second run.');
+        self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM jobs'));
+        $startsAt = DbClock::parse(Cast::toString($this->db->querySingle('SELECT not_before FROM jobs WHERE id = ' . $waiting)));
+        self::assertNotNull($startsAt);
+        self::assertLessThanOrEqual(time(), $startsAt, 'The run still waits for the startup wait.');
+        self::assertSame(TaskHandler::BROUGHT_FORWARD_LINE, $this->db->querySingle('SELECT latest_log_line FROM jobs WHERE id = ' . $waiting));
+        self::assertGreaterThan(0, $this->drains, 'Nothing started the run that was brought forward.');
+    }
+
+    /**
+     * A save that changes which source wins, as the metadata precedence or the original-title setting
+     * does, queues a merge of every title. That merge never joins the merge of owed titles that waits
+     * for the startup wait, because their options differ, so the person's merge starts at once.
+     */
+    public function testAWholeMergeASaveQueuesIsNotHeldByTheMergeThatWaitsForTheStartupWait(): void
+    {
+        $waiting = $this->launchForAfterStartup(RebuildTitleMetadataSystemTask::class, [RebuildTitleMetadataSystemTask::OWED_ONLY => true]);
+        $launcher = new RebuildTitleMetadataTaskLauncher($this->handler, new TaskRegistry(), self::createStub(MediaTitleOwedMergeRepository::class), self::createStub(ShownEpisodeRepository::class));
+
+        $saved = self::jobIdOf($launcher->launch());
+
+        self::assertNotSame($waiting, $saved, 'The save\'s merge joined the merge that waits.');
+        self::assertSame('', Cast::toString($this->db->querySingle('SELECT not_before FROM jobs WHERE id = ' . $saved)), 'The save\'s merge waits.');
     }
 
     /** A caller that wrote the file again vouches for what it wrote, so the job it joins does too. */

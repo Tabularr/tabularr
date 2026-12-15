@@ -68,7 +68,7 @@ It changes no file, so there is nothing to undo.
 
 <!-- task:needs 8f33f57a -->
 
-It needs a Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection that is turned on, on {page:Settings.Connections}, and a library path that connection serves. Jellyfin is read as its first user with full access. Emby is read with no user, because Emby shows a user only one of the copies of an episode or a movie that it treats as the same, so when two such copies changed since the last run, the run would read only one of them, and the other would wait for the next full read of its library.
+It needs a Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection that is turned on, on {page:Settings.Connections}, and a library path that connection serves. Without one, its schedule runs nothing and its row on {page:Settings.SystemSchedules} says “Needs a media manager or media server”, and it starts by itself once you add one. Jellyfin is read as its first user with full access. Emby is read with no user, because Emby shows a user only one of the copies of an episode or a movie that it treats as the same, so when two such copies changed since the last run, the run would read only one of them, and the other would wait for the next full read of its library.
 
 ## Options
 

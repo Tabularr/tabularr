@@ -41,6 +41,7 @@ use App\Library\Rename\TemplateContextLoader;
 use App\Library\Rename\TemplateContextSource;
 use App\MediaServer\Notify\AskConnectionsOptionsResolver;
 use App\MediaTable\Presets\UiPresetRepository;
+use App\MetadataProvider\SearchMatchHolds;
 use App\Tasks\Execution\Models\LongNamesTaskOption;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -93,6 +94,7 @@ final class FileDialogController
         private readonly SidecarFiles $sidecarFiles,
         private readonly TaskRegistry $taskRegistry,
         private readonly RenamedNameFitter $renamedNameFitter,
+        private readonly SearchMatchHolds $searchMatchHolds,
     ) {}
 
     // Bulk Rename
@@ -909,8 +911,12 @@ final class FileDialogController
      * every field of 1,000 files takes seconds to read. The script asks
      * {@see bulkRenameFieldValues()} for a field once the template names it.
      *
+     * A file whose title's only match is a search match nobody confirmed carries `held`, the
+     * sentence the preview shows in place of a new name, because the template mode names no file
+     * from that guess and the run skips it. See {@see \App\MetadataProvider\Support\SearchMatchHold}.
+     *
      * @param list<array{id: int, filename: string, dir: string, modified: int}> $files
-     * @return array<string, array{scope: string|null, values: array<string, bool|float|int|string|null>}>
+     * @return array<string, array{scope: string|null, values: array<string, bool|float|int|string|null>, held?: string}>
      */
     private function templateContextsFor(array $files): array
     {
@@ -934,8 +940,14 @@ final class FileDialogController
             }
             $out[(string) $id] = $context->toArray();
         }
+        $held = $this->searchMatchHolds->heldFiles($ids)->log($this->resultHandler, __METHOD__);
+        foreach ($held->isSuccess() ? $held->getValue() : [] as $id => $names) {
+            if (isset($out[(string) $id])) {
+                $out[(string) $id]['held'] = SearchMatchHolds::reasonText($names);
+            }
+        }
 
-        /** @var array<string, array{scope: string|null, values: array<string, bool|float|int|string|null>}> $out */
+        /** @var array<string, array{scope: string|null, values: array<string, bool|float|int|string|null>, held?: string}> $out */
         return $out;
     }
 
@@ -1033,12 +1045,14 @@ final class FileDialogController
         }
         /** @var array<int, TemplateContext> $contexts */
         $contexts = $loaded->getValue();
+        $heldFiles = $this->searchMatchHolds->heldFiles($ids)->log($this->resultHandler, __METHOD__);
+        $held = $heldFiles->isSuccess() ? $heldFiles->getValue() : array_fill_keys($ids, ['']);
         $renamed = [];
         foreach ($entries as $index => $entry) {
             // The loader returns only the ids it found. An id it did not find would
             // render every token empty, so the row is skipped rather than renamed.
             $context = $contexts[$entry['media_file_id']] ?? null;
-            if ($context === null) {
+            if ($context === null || isset($held[$entry['media_file_id']])) {
                 continue;
             }
             $render = FilenameTemplateEngine::render($template, $context);

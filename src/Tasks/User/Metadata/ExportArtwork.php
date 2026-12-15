@@ -21,6 +21,7 @@ use App\Library\Artwork\ArtworkExportResult;
 use App\Library\Models\ArtworkKind;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MetadataProvider\SearchMatchHolds;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ReportUnit;
@@ -35,6 +36,7 @@ use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\SkipsSearchMatchedTitles;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\ScheduleOptionGuard;
@@ -66,6 +68,8 @@ use App\Tasks\Execution\TaskRunOptions;
 )]
 final class ExportArtwork extends AbstractBatchProcessor implements TaskOptionSchemaProvider, ScheduleOptionGuard
 {
+    use SkipsSearchMatchedTitles;
+
     #[\Override]
     public static function scheduleOptionRefusal(array $options): ?string
     {
@@ -133,6 +137,9 @@ final class ExportArtwork extends AbstractBatchProcessor implements TaskOptionSc
     ];
 
     private ?ArtworkExportResult $titleResult = null;
+
+    /** Why the batch's title writes no image, when its only match is a search match. */
+    private ?TaskSkip $held = null;
     private ?TaskRunFile $firstFile = null;
 
     public function __construct(
@@ -142,6 +149,7 @@ final class ExportArtwork extends AbstractBatchProcessor implements TaskOptionSc
         private readonly TitlePathResolver $titlePaths,
         private readonly ArtworkExporter $exporter,
         private readonly TaskRunOptions $taskOptions,
+        private readonly SearchMatchHolds $searchMatchHolds,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -204,6 +212,7 @@ final class ExportArtwork extends AbstractBatchProcessor implements TaskOptionSc
     protected function beforeBatch(BatchContext $batch): void
     {
         $this->titleResult = null;
+        $this->held = null;
         $this->firstFile = $batch->getTaskRunFiles()[0] ?? null;
         if ($this->firstFile === null) {
             return;
@@ -215,6 +224,10 @@ final class ExportArtwork extends AbstractBatchProcessor implements TaskOptionSc
         $files = [];
         foreach ($batch->getTaskRunFiles() as $index => $file) {
             $files[$file->getMediaFileId() ?? -($index + 1)] = $file->getEffectivePath();
+        }
+        $this->held = $this->searchMatchSkip($this->searchMatchHolds, $this->exporter->titleIdOf($titlePath));
+        if ($this->held !== null) {
+            return;
         }
         $dryRun = $this->runOptions->isDryRun();
         $this->titleResult = $this->exporter->export($titlePath, $files, $this->exportOptions(), $dryRun);
@@ -230,6 +243,9 @@ final class ExportArtwork extends AbstractBatchProcessor implements TaskOptionSc
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
+        if ($this->held !== null) {
+            return ItemResult::skipped($this->held);
+        }
         $result = $this->titleResult;
         if ($result === null || $this->firstFile === null) {
             return ItemResult::skipped(TaskSkip::of(self::NOT_IN_TITLE));

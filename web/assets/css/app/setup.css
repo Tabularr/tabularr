@@ -669,13 +669,39 @@
     white-space: normal;
 }
 
-/* In the Add Library dialog the check stands alone under the folder box, so its mark and its file
-   count share one line at every width. */
-.modal-form-control > .setup-path__check {
+/* The folders of a library in the Add Library dialog, one under the other and as wide as the
+   fields above them, then the link that adds another. */
+.setup-folders {
     display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    gap: var(--space-4);
+}
+
+/* One folder: its box with the picker, its Remove while the library has two or more folders, and
+   its check on the line under them, where the mark and the file count share one line at every
+   width. */
+.setup-folder {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-3);
+    align-items: center;
+}
+
+.setup-folder > .setup-path__check {
+    display: flex;
+    grid-column: 1 / -1;
     align-items: baseline;
     gap: var(--space-3);
     margin-top: var(--space-2);
+}
+
+.setup-folder > .setup-path__check:empty {
+    display: none;
+}
+
+.setup-folders__add {
+    margin-top: var(--space-4);
 }
 
 /* The path mapping inside a library row, flat on the row: the app's name for the folder, an
@@ -1014,6 +1040,12 @@
     align-items: center;
     justify-content: flex-end;
     min-width: 250px;
+}
+
+/* What a row's work needs while no connection serves it, said in place of its control. */
+.setup-row__needs {
+    color: var(--text-muted);
+    font-size: var(--text-sm);
 }
 
 /* A row whose closed list, such as What Detailed Adds, opens under its description. The list
