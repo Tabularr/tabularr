@@ -55,7 +55,7 @@ class SeriesTypeRepository
     {
         $binding = MediaManagerLibraryBindingSql::forTitlePath('mt.title_path');
         $managers = SqlFragment::inList('c.type', MediaManagerTitleKinds::typesFor(MediaKind::Series), new SqlPlaceholderAllocator());
-        /* sql-identifier: MediaManagerWinningRow gives static SQL over literal aliases */
+        /* sql-identifier: MediaManagerWinningRow and ConnectionInUseSql give static SQL over literal aliases */
         $row = $this->runner->fetchOne(
             'WITH title AS (SELECT mt.id, ' . $binding->sql . ' AS bound_id FROM media_titles mt WHERE mt.title_path = :title_path AND mt.kind = :kind)
              SELECT title.id, held.connection_id AS held_connection_id, held.series_type,
@@ -64,7 +64,7 @@ class SeriesTypeRepository
                FROM title
                LEFT JOIN mediamanager_titles held ON held.id = CASE WHEN title.bound_id IS NULL
                     THEN ' . MediaManagerWinningRow::titleWinningIdSubquery('title.id') . '
-                    ELSE (SELECT b.id FROM mediamanager_titles b WHERE b.media_title_id = title.id AND b.connection_id = title.bound_id) END',
+                    ELSE (SELECT b.id FROM mediamanager_titles b WHERE b.media_title_id = title.id AND b.connection_id = title.bound_id AND ' . ConnectionInUseSql::predicate('b.connection_id') . ') END',
             [
                 ':title_path' => [PathNormalizer::normalize($titlePath), SQLITE3_TEXT],
                 ':kind'       => [MediaKind::Series->value, SQLITE3_TEXT],

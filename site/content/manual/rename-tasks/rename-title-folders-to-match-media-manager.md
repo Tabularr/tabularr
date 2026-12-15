@@ -73,7 +73,7 @@ The title is cut only in a folder name that holds an ID tag each media server sh
 
 ### The name an option gave stays
 
-With both options on, the special characters are replaced first, so the length counts the characters the folder ends up with. A name that one of them gave is kept as a name you kept on purpose: later runs and schedules of this task leave it alone, and [Find Renamed Title Folders](/manual/find-tasks/find-renamed-title-folders) lists it only with *Include Kept Folder Names* on. To give the folder its full name back, run this task on it with the two options off and *Rename Kept Folder Names* on. A run with an option on again works the name out anew from what Sonarr or Radarr gives today. Two titles of one run that would get the same folder name both keep their names, and the result of each names the other.
+With both options on, the special characters are replaced first, so the length counts the characters the folder ends up with. A name that one of them gave is kept as a name you kept on purpose: later runs and schedules of this task leave it alone, and [Find Renamed Title Folders](/manual/find-tasks/find-renamed-title-folders) lists it only with *Include Kept Folder Names* on. Sonarr and Radarr leave it alone too, but when you move the title to another root folder there, they give the folder its full name again. To give the folder its full name back, run this task on it with the two options off and *Rename Kept Folder Names* on. A run with an option on again works the name out anew from what Sonarr or Radarr gives today. Two titles of one run that would get the same folder name both keep their names, and the result of each names the other.
 
 ### Rename Kept Folder Names
 

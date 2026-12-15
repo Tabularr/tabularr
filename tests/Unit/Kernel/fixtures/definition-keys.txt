@@ -127,6 +127,7 @@ App\Core\Files\HeldFileProbe
 App\Core\Files\HeldOutputTemps
 App\Core\Files\InheritedPermissions
 App\Core\Files\LongNamePolicy
+App\Core\Files\NamingFormatOfFile
 App\Core\Files\NetworkShareLookup
 App\Core\Files\OrphanedOutputTempSweeper
 App\Core\Files\OutputTempPathProvider
@@ -134,8 +135,8 @@ App\Core\Files\PathAnswerPoller
 App\Core\Files\PathAnswerProbe
 App\Core\Files\RemoteRenameWait
 App\Core\Files\SilentShares
-App\Core\Files\UnfinishedUploads
 App\Core\Files\TempFileRegistry
+App\Core\Files\UnfinishedUploads
 App\Core\Files\UnreachableRootGuard
 App\Core\Files\WritePolicy
 App\Core\Health\SystemHealthService
@@ -286,6 +287,7 @@ App\MediaManager\MediaManagerPathContexts
 App\MediaManager\MediaManagerReleaseEditors
 App\MediaManager\MediaManagerRescanRequest
 App\MediaManager\MediaManagerScanSyncs
+App\MediaManager\MediaManagerSeriesTypeSources
 App\MediaManager\MediaManagerTitleAdders
 App\MediaManager\MediaManagerTitleEditors
 App\MediaManager\MediaManagerTitleListings

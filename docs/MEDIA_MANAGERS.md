@@ -536,7 +536,10 @@ folder to a name the app chose, through `MediaManagerFolderRenamer::moveTitleFol
 `moveFiles` path update. Rename Title Folders to Match Media Manager goes through the same method when
 Replace Special Characters or Shorten Long Titles changed the name the media manager gives, and marks
 the folder name as kept in `media_title_folder_choices` as Shorten the Title Folder does, through the
-`KeptTitleFolderMove` both share. Rename Title
+`KeptTitleFolderMove` both share. Neither Sonarr 4 nor Radarr 6 gives such a folder its format's name
+back by itself: a refresh, a rescan, and a rename of the files leave the path, and Radarr's
+`autoRenameFolders` is a stored setting that nothing in its core reads. A person who moves the title
+to another root folder in their editor gives it the format's name again. Rename Title
 Folders to Match Media Manager first waits for the `MoveSeries` or `MoveMovie` command that its path update queued,
 through `ServarrCommandProcessor::awaitMove()`, because a server asked before the move ends reads a
 folder that is going. It waits only when a media server takes this app's changes, and asks none

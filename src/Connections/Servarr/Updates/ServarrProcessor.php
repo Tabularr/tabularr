@@ -626,7 +626,7 @@ class ServarrProcessor
         $type = SonarrSeriesFields::seriesType($found->getValue());
 
         return $type === null
-            ? Result::dependencyFailure($context->label() . ' answered no series type.', LogLevel::Warning)
+            ? Result::dependencyFailure(LogText::name($context->label()) . ' answered no series type.', LogLevel::Warning)
             : Result::successWithObject($type, 'Read the type of the series.', LogLevel::Debug);
     }
 
