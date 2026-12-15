@@ -20,7 +20,7 @@ use App\MetadataProvider\EpisodeMap\RenumberedFileAnswers;
  * card is right as soon as the run ends. A run whose files all stayed on their episodes asks one
  * read and nothing more.
  */
-final readonly class RenumberedFilesFollowUp
+readonly class RenumberedFilesFollowUp
 {
     public function __construct(
         private RenumberedFileAnswers $answers,

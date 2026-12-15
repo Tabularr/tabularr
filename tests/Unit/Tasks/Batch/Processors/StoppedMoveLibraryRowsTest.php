@@ -28,6 +28,7 @@ use App\MediaInfo\History\MediaInfoHistory;
 use App\MediaInfo\History\MediaInfoSnapshotRepository;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaServer\Repositories\MediaServerFileRepository;
+use App\Tasks\Batch\Processors\RenumberedFilesFollowUp;
 use App\Tasks\Batch\Processors\StoppedMoveLibraryRows;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\LibraryMutationDatabaseTest;
@@ -181,7 +182,7 @@ final class StoppedMoveLibraryRowsTest extends LibraryMutationDatabaseTest
         $releases = self::createStub(MediaFileReleaseRepository::class);
         $releases->method('carryOverAndMerge')->willReturn(Result::successWithInt(0, '', LogLevel::Debug));
 
-        return new StoppedMoveLibraryRows($files, $lineage, $mediaInfo, $satellites, $releases, $cleaner, new LiveFileSnapshotRepository($this->main, $this->logger, $this->factory), $results, $this->logger);
+        return new StoppedMoveLibraryRows($files, $lineage, $mediaInfo, $satellites, $releases, $cleaner, new LiveFileSnapshotRepository($this->main, $this->logger, $this->factory), $results, $this->logger, self::createStub(RenumberedFilesFollowUp::class));
     }
 
     /** Writes the file, when `$contents` is not null, and its live row, and gives the row's id. */

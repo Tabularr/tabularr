@@ -26,7 +26,12 @@ use App\Library\Scanner\LibraryScanner;
 use App\Library\Services\ProcessedFileLineageService;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanStart;
-use App\Tasks\Batch\Processors\RenumberedFilesFollowUp;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Processors\OutputFileReconciler;
+use App\Tasks\Batch\Results\OutputFile;
+use App\Tasks\Batch\Results\OutputKind;
+use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use DI\Container;
 use DI\ContainerBuilder;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -251,9 +256,19 @@ final class RenamedEpisodeScanTest extends TestCase
         $this->scan();
         $this->answer('S01E02', 'guest');
 
-        $subtitle = $this->recordRename('Goedam.S01E02.Bluray-1080p.en.srt', 'Goedam - S01E03 - Special Guest.en.srt');
-        $video = $this->recordRename('Goedam.S01E02.Bluray-1080p.mkv', 'Goedam - S01E03 - Special Guest.mkv');
-        $this->followUp()->after($subtitle + $video);
+        $fileId = $this->fileId('Goedam.S01E02.Bluray-1080p.mkv');
+        $file = new TaskRunFile($this->season . '/Goedam.S01E02.Bluray-1080p.mkv');
+        $file->setItemDataValue('__originalPath', $file->getRealPath());
+        $file->setDbIdentityResolver(static fn(): array => ['media_file_id' => $fileId]);
+        // Sonarr renames the subtitle beside the video, so its row follows before the video's does.
+        $this->recordRename('Goedam.S01E02.Bluray-1080p.en.srt', 'Goedam - S01E03 - Special Guest.en.srt');
+        $video = $this->move('Goedam.S01E02.Bluray-1080p.mkv', 'Goedam - S01E03 - Special Guest.mkv');
+        $batch = new BatchContext([$file]);
+        $batch->setOutcome($file, (new ProcessOutcomeBuilder())->markChanged()->withOutput(new OutputFile($video, OutputKind::Move))->build());
+        $reconciler = $this->container()->get(OutputFileReconciler::class);
+        self::assertInstanceOf(OutputFileReconciler::class, $reconciler);
+        $history = [];
+        $reconciler->reconcile([$file], $batch, $history);
 
         $expected = ['Goedam - S01E03 - Special Guest.en.srt' => ['S01E03'], 'Goedam - S01E03 - Special Guest.mkv' => ['S01E03']];
         self::assertSame($expected, $this->places());
@@ -299,24 +314,13 @@ final class RenamedEpisodeScanTest extends TestCase
         return $this->season . '/' . $to;
     }
 
-    /** @return array<int, int> The file's new row by its old one. */
-    private function recordRename(string $from, string $to): array
+    private function recordRename(string $from, string $to): void
     {
         $id = $this->fileId($from);
         $lineage = $this->container()->get(ProcessedFileLineageService::class);
         self::assertInstanceOf(ProcessedFileLineageService::class, $lineage);
         $recorded = $lineage->recordFileMoved($id, $this->move($from, $to), false);
         self::assertTrue($recorded->isSuccess(), $recorded->getMessage());
-
-        return [$id => RowCast::int($recorded->getValue()['new_media_file_id'] ?? null)];
-    }
-
-    private function followUp(): RenumberedFilesFollowUp
-    {
-        $followUp = $this->container()->get(RenumberedFilesFollowUp::class);
-        self::assertInstanceOf(RenumberedFilesFollowUp::class, $followUp);
-
-        return $followUp;
     }
 
     private function renumbered(): RenumberedItems
