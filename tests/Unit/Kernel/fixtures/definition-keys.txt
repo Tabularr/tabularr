@@ -169,6 +169,7 @@ App\Library\Access\LibraryRootWriteVerifier
 App\Library\Access\LibraryWriteAccess
 App\Library\Access\RefusedLibraryRecheckDuty
 App\Library\Access\TaskTargetRefusalList
+App\Library\Artwork\PosterSavesOwed
 App\Library\Cleanup\RegenerableFileDataCleaner
 App\Library\Cleanup\TaskFileHistoryPurge
 App\Library\Cleanup\TrashLocations

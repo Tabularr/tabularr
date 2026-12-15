@@ -312,7 +312,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Media Table — A page full of new posters no longer leaves empty frames.** Tabularr fetches one new
+- **UI — A page full of new posters no longer leaves empty frames.** Tabularr fetches one new
   poster at a time, and a page gave up on a poster after asking three times, so Recently Added
   could show a few posters and empty frames for the rest until you refreshed it. Every page now
   keeps asking while Tabularr is busy, and shows the empty frame only when no source has the poster.
