@@ -136,9 +136,15 @@ final readonly class LanguageMatcher
                 $iso2 === null                                  => [self::KIND_BASE, [$text]],
                 default                                         => [self::KIND_ISO2, [$iso2, ...array_map(strtoupper(...), $this->languageUtils->writtenFormsOf($iso2))]],
             };
-            foreach ($values as $value) {
-                if (!in_array([$kind, $value], $entries, true)) {
-                    $entries[] = [$kind, $value];
+            $tests = array_map(static fn(string $value): array => [$kind, $value], $values);
+            if ($kind === self::KIND_ISO2) {
+                foreach ($this->languageUtils->tagsStoredUnreadFor($values[0]) as $tag) {
+                    $tests[] = [self::KIND_EXACT, $tag];
+                }
+            }
+            foreach ($tests as $test) {
+                if (!in_array($test, $entries, true)) {
+                    $entries[] = $test;
                 }
             }
         }

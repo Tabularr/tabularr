@@ -20,7 +20,7 @@ use PHPUnit\Framework\TestCase;
  *
  * The table holds the disagreements a person can see, which stand until someone decides how to
  * settle them: a subtitle file named with `pob` reads as `pt` and one named with `enm` as no
- * language. A cell that changes on purpose changes in the fixture in the same commit.
+ * language. One named with `ice` reads as none on purpose, because `Black.Ice.srt` is a title. A cell that changes on purpose changes in the fixture in the same commit.
  */
 final class LanguageCodeTableTest extends TestCase
 {
@@ -29,7 +29,7 @@ final class LanguageCodeTableTest extends TestCase
         $text = file_get_contents(dirname(__DIR__, 3) . '/Fixtures/language-code-table.json');
         self::assertNotFalse($text);
         $expected = Json::decodeObjectOrEmpty($text);
-        self::assertCount(15, $expected);
+        self::assertCount(16, $expected);
 
         $utils = new LanguageUtils();
         $matcher = new LanguageMatcher($utils);

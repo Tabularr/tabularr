@@ -126,6 +126,8 @@ final class LanguageMatcherTest extends TestCase
         yield 'pt-BR finds pob'               => [['pt-BR'], ['pt-BR', 'pt_br', 'pob', 'POB'], ['pt', 'por', 'pt-PT', 'es']];
         yield 'pt finds every Portuguese tag' => [['pt'], ['pt', 'por', 'pt-BR', 'pob', 'pt-PT'], ['es']];
         yield 'zh-TW finds zhtw'              => [['zh-TW'], ['zh-TW', 'zh_tw', 'zhtw'], ['zh', 'chi', 'zh-CN', 'yue', 'cmn']];
+        yield 'is finds both Icelandic codes' => [['is'], ['is', 'isl', 'ice', 'ICE', 'is-IS', 'Icelandic'], ['no', 'da', 'und']];
+        yield 'ice is the same language'      => [['ice'], ['is', 'isl', 'ice'], ['no']];
         yield 'zh finds every Chinese tag'    => [['zh'], ['zh', 'chi', 'zho', 'zh-TW', 'zhtw', 'yue', 'cmn'], ['ja']];
     }
 
@@ -142,6 +144,27 @@ final class LanguageMatcherTest extends TestCase
 
         self::assertSame($found, array_values(array_filter($tags, static fn(string $tag): bool => $matcher->matches($tag, $selection))));
         self::assertSame($found, self::tagsTheSqlFinds($tags, $selection));
+    }
+
+    /**
+     * A track read before Tabularr knew the code `ice` has no normalized language on record, and
+     * the SQL form finds it by the tag itself, so a filter needs no new read of the files.
+     */
+    public function testATrackTaggedIceIsFoundBeforeItsFileIsReadAgain(): void
+    {
+        $db = new \SQLite3(':memory:');
+        $db->exec("CREATE TABLE tracks (id INTEGER PRIMARY KEY, language TEXT, language_normalized TEXT);
+            INSERT INTO tracks (language, language_normalized) VALUES ('ice', NULL), ('is', 'IS'), ('en', 'EN')");
+        $condition = (new LanguageMatcher(new LanguageUtils()))->sqlCondition('t.language', 't.language_normalized', ['is'], new SqlPlaceholderAllocator());
+        $select = $db->prepare('SELECT group_concat(language) AS found FROM tracks t WHERE ' . $condition->sql);
+        self::assertNotFalse($select);
+        foreach ($condition->bindings as $name => [$value, $type]) {
+            $select->bindValue($name, $value, $type);
+        }
+        $rows = $select->execute();
+        self::assertNotFalse($rows);
+
+        self::assertSame(['found' => 'ice,is'], $rows->fetchArray(SQLITE3_ASSOC));
     }
 
     /** The two forms agree for each language of the code table, as a track's tag and as a selection. */
