@@ -66,6 +66,8 @@ A column preset only changes how the table looks. The filter, the library, and t
 
 ## Change columns from the table
 
+The presets that come with Tabularr have a short header over a short value, so a column of single digits stays narrow: *S & E* is the season and the episode, and *A:Tracks* is the number of audio tracks. Point at a header to see the column's full name.
+
 Right-click a column header to change the columns right there in the table.
 
 | Item | Does |

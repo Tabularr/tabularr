@@ -26,7 +26,6 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\MigrationDatabaseSnapshot;
 use Tests\Support\MigrationFailureConnection;
 use Tests\Support\MigrationStates;
-use Tests\Support\ReadsFolders;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -37,19 +36,18 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * The template's form at v316 is the file as v316 shipped it, which
  * `tests/Fixtures/TemplateCopies/templates-at-v316.json` keeps. It goes into the database through the
  * repository's own import, the path a new install and Templates take, and must come out as the import
- * stores the template this version ships. A copy of the version 0.1.0-beta shipped takes steps 314,
+ * stores the template v331 shipped, the last version before step 332 changed it. A copy of the version 0.1.0-beta shipped takes steps 314,
  * 315, and 318 and comes out the same. A copy one byte different, a renamed copy, and a starter preset
  * that follows its template keep what they hold, a fresh install has nothing to rewrite, and a second
  * run changes nothing more.
  */
-#[ReadsFolders('web/assets/templates/column')]
 final class V318MediaTracksCopiesShowFormatsTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
-    private const string TEMPLATE = __DIR__ . '/../../../../../../web/assets/templates/column/media-tracks.json';
     private const string AT_V313 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v313.json';
     private const string AT_V316 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v316.json';
+    private const string AT_V331 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v331.json';
 
     private SqliteConnection $db;
     private UiPresetRepository $repo;
@@ -87,8 +85,8 @@ final class V318MediaTracksCopiesShowFormatsTest extends TestCase
     }
 
     /**
-     * A copy saved at v316 holds afterwards what the import stores of the template this version
-     * ships, under the same name and with the same description.
+     * A copy saved at v316 holds afterwards what the import stores of the template v331
+     * shipped, under the same name and with the same description.
      */
     public function testAnUnchangedCopyTakesTheTemplatesFormatColumns(): void
     {
@@ -120,7 +118,7 @@ final class V318MediaTracksCopiesShowFormatsTest extends TestCase
         yield 'subtitles' => ['subtitle-tracks'];
     }
 
-    /** An unchanged copy of a narrower form ends as its template this version ships, description included. */
+    /** An unchanged copy of a narrower form ends as its template v331 shipped, description included. */
     #[\PHPUnit\Framework\Attributes\DataProvider('narrowerForms')]
     public function testAnUnchangedCopyOfANarrowerFormTakesItsTemplate(string $file): void
     {
@@ -141,7 +139,7 @@ final class V318MediaTracksCopiesShowFormatsTest extends TestCase
         self::assertSame($now['description'], $description);
     }
 
-    /** A copy of the version 0.1.0-beta shipped takes steps 314, 315, and 318 and ends as today's template. */
+    /** A copy of the version 0.1.0-beta shipped takes steps 314, 315, and 318 and ends as the template v331 shipped. */
     public function testACopyOfTheBetaTakesEveryStepAndEndsAsToday(): void
     {
         $then = self::atV313();
@@ -287,10 +285,12 @@ final class V318MediaTracksCopiesShowFormatsTest extends TestCase
         return $all['column/' . $file];
     }
 
-    /** @return array{name: string, description: string, config: array<array-key, mixed>} A template, Media Tracks unless named, as this version ships it. */
+    /** @return array{name: string, description: string, config: array<array-key, mixed>} A template, Media Tracks unless named, as step 332 found it. */
     private static function present(string $file = 'media-tracks'): array
     {
-        /** @var array{name: string, description: string, config: array<array-key, mixed>} */
-        return json_decode((string) file_get_contents(dirname(self::TEMPLATE) . '/' . $file . '.json'), true, 512, JSON_THROW_ON_ERROR);
+        /** @var array<string, array{name: string, description: string, config: array<array-key, mixed>}> $all */
+        $all = json_decode((string) file_get_contents(self::AT_V331), true, 512, JSON_THROW_ON_ERROR);
+
+        return $all['column/' . $file];
     }
 }

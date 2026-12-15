@@ -50,8 +50,8 @@
     },
     {
       "key": "calc_audio.language_count",
-      "label": "Audio Languages",
-      "width": "140px",
+      "label": "A:Languages",
+      "width": "120px",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -59,8 +59,8 @@
     },
     {
       "key": "calc_text.language_count",
-      "label": "Subtitle Languages",
-      "width": "150px",
+      "label": "S:Languages",
+      "width": "120px",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -68,8 +68,8 @@
     },
     {
       "key": "calc_audio.undefined_language_count",
-      "label": "Undefined Audio",
-      "width": "140px",
+      "label": "Undefined",
+      "width": "110px",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -77,8 +77,8 @@
     },
     {
       "key": "mediamanager_file.languages",
-      "label": "Media Manager Languages",
-      "width": "200px",
+      "label": "MM Languages",
+      "width": "150px",
       "format": "auto",
       "pinned": false,
       "wrap": false,

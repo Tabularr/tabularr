@@ -23,7 +23,7 @@
     },
     {
       "key": "entry.volume_plus_entry",
-      "label": "Season and Episode",
+      "label": "S & E",
       "width": "auto",
       "format": "x_plain",
       "pinned": false,

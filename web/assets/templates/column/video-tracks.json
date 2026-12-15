@@ -34,7 +34,7 @@
     {
       "key": "video.format",
       "shows_for": "video",
-      "label": "Video Format",
+      "label": "V:Format",
       "width": "auto",
       "format": "auto",
       "pinned": false,

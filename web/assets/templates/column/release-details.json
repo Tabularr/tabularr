@@ -98,8 +98,8 @@
     },
     {
       "key": "mediamanager_file.quality_name",
-      "label": "Media Manager Quality",
-      "width": "180px",
+      "label": "MM Quality",
+      "width": "120px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -107,8 +107,8 @@
     },
     {
       "key": "mediamanager_file.quality_source",
-      "label": "Media Manager Source",
-      "width": "170px",
+      "label": "MM Source",
+      "width": "110px",
       "format": "auto",
       "pinned": false,
       "wrap": false,

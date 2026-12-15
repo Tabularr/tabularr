@@ -56,8 +56,8 @@
     {
       "key": "video.format",
       "shows_for": "video",
-      "label": "Video Codec",
-      "width": "110px",
+      "label": "V:Codec",
+      "width": "100px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -86,8 +86,8 @@
     {
       "key": "video.bit_rate",
       "shows_for": "video",
-      "label": "Video Bitrate",
-      "width": "120px",
+      "label": "V:Bitrate",
+      "width": "100px",
       "format": "mbps",
       "pinned": false,
       "wrap": false,
@@ -95,7 +95,7 @@
     },
     {
       "key": "audio.format",
-      "label": "Audio Codec",
+      "label": "A:Codec",
       "width": "110px",
       "format": "auto",
       "pinned": false,
@@ -122,8 +122,8 @@
     },
     {
       "key": "general.overall_bit_rate",
-      "label": "Overall Bitrate",
-      "width": "130px",
+      "label": "Bitrate",
+      "width": "100px",
       "format": "mbps",
       "pinned": false,
       "wrap": false,

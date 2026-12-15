@@ -8,6 +8,7 @@ use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\Tasks\Execution\TaskRegistry;
 use App\Web\Config\TaskResultColumns;
 use App\Web\Presenters\HeaderLabelResolver;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\ReadsFolders;
 
@@ -23,7 +24,8 @@ use Tests\Support\ReadsFolders;
 #[ReadsFolders('web/assets/templates/column')]
 final class HeaderLabelResolverTest extends TestCase
 {
-    private const string MEDIA_TRACKS_TEMPLATE = __DIR__ . '/../../../../web/assets/templates/column/media-tracks.json';
+    private const string TEMPLATES = __DIR__ . '/../../../../web/assets/templates/column/';
+    private const string MEDIA_TRACKS_TEMPLATE = self::TEMPLATES . 'media-tracks.json';
 
     public function testAnUncontestedLabelStaysBare(): void
     {
@@ -329,6 +331,78 @@ final class HeaderLabelResolverTest extends TestCase
         $resolved = $this->resolve(['audio.language_normalized'], ['audio.language_normalized' => 'Language']);
 
         self::assertSame('Language', $resolved['audio.language_normalized']['label']);
+    }
+
+    /**
+     * The media server presets head the audience's rating Audience, so two of those columns in one
+     * table say which server each is from.
+     */
+    public function testTheAudienceColumnsOfTheMediaServersTakeTheirServersTag(): void
+    {
+        $labels = ['plex_title.rating_audience' => 'Audience', 'jellyfin_title.rating_audience' => 'Audience', 'emby_title.rating_audience' => 'Audience'];
+        $resolved = $this->resolve(array_keys($labels), $labels);
+
+        self::assertSame(['Plex:Audience', 'JF:Audience', 'Emby:Audience'], array_column($resolved, 'label'));
+        self::assertSame('Audience', $this->resolve(['plex_title.rating_audience'], $labels)['plex_title.rating_audience']['label']);
+    }
+
+    /**
+     * A label that starts with a tag stays as it is beside a column of the same label, even where a
+     * preset's label counts as the column's own name, so no header reads A:A:Tracks or Calc:A:Languages.
+     */
+    public function testALabelThatCarriesATagNeverTakesASecondOne(): void
+    {
+        $metadata = [];
+        $configs = [];
+        foreach (['calc_audio.language_count', 'calc_volume.distinct_audio_language_count'] as $key) {
+            $metadata[$key] = ['preset_labels' => ['A:Languages']] + $this->catalogRow($key);
+            $configs[$key] = ['key' => $key, 'label' => 'A:Languages'];
+        }
+
+        $resolved = (new HeaderLabelResolver())->resolve(array_keys($configs), $configs, $metadata);
+
+        self::assertSame(['A:Languages', 'A:Languages'], array_column($resolved, 'label'));
+        self::assertCount(2, array_unique(array_column($resolved, 'tooltip')), 'The tooltips still tell the two columns apart.');
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function columnTemplates(): iterable
+    {
+        foreach (glob(self::TEMPLATES . '*.json') ?: [] as $path) {
+            yield basename($path) => [$path];
+        }
+    }
+
+    /**
+     * Every shipped template drawn with its headers together: no header carries two tags, a label
+     * that the template tags itself keeps that tag, and the tooltip states the column's catalog name,
+     * which a short header leaves out.
+     */
+    #[DataProvider('columnTemplates')]
+    public function testEveryShippedHeaderCarriesOneTagAtMostAndItsFullNameInTheTooltip(string $path): void
+    {
+        $template = json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($template);
+        $labels = [];
+        foreach ((array) ($template['config'] ?? []) as $column) {
+            self::assertIsArray($column);
+            $key = $column['key'] ?? null;
+            $label = $column['label'] ?? null;
+            self::assertIsString($key);
+            self::assertIsString($label);
+            $labels[$key] = $label;
+        }
+        self::assertNotSame([], $labels);
+
+        foreach ($this->resolve(array_keys($labels), $labels) as $key => $header) {
+            self::assertLessThanOrEqual(1, substr_count($header['label'], ':'), $header['label']);
+            if (str_contains($labels[$key], ':')) {
+                self::assertSame($labels[$key], $header['label']);
+            }
+            $name = $this->catalogRow($key)['label'] ?? null;
+            self::assertIsString($name);
+            self::assertStringEndsWith(': ' . $name, $header['tooltip'], $header['label']);
+        }
     }
 
     /**

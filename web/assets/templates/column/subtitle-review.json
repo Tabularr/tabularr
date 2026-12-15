@@ -53,7 +53,7 @@
     },
     {
       "key": "text.format",
-      "label": "Subtitle Format",
+      "label": "S:Format",
       "width": "130px",
       "format": "auto",
       "pinned": false,
@@ -89,8 +89,8 @@
     },
     {
       "key": "calc_text.language_count",
-      "label": "Subtitle Languages",
-      "width": "150px",
+      "label": "S:Languages",
+      "width": "120px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -116,8 +116,8 @@
     },
     {
       "key": "calc_text.undefined_language_count",
-      "label": "Untagged Subtitles",
-      "width": "150px",
+      "label": "Untagged",
+      "width": "100px",
       "format": "auto",
       "pinned": false,
       "wrap": false,

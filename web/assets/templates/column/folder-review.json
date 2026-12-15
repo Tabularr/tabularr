@@ -62,8 +62,8 @@
     },
     {
       "key": "calc_file.directory_file_count",
-      "label": "Files in Folder",
-      "width": "130px",
+      "label": "Folder Files",
+      "width": "120px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -71,8 +71,8 @@
     },
     {
       "key": "calc_file.directory_extension_count",
-      "label": "Extensions in Folder",
-      "width": "160px",
+      "label": "Folder Exts",
+      "width": "110px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -80,8 +80,8 @@
     },
     {
       "key": "calc_title.distinct_extension_count",
-      "label": "Extensions in Title",
-      "width": "150px",
+      "label": "Title Exts",
+      "width": "100px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -89,8 +89,8 @@
     },
     {
       "key": "calc_title.distinct_directory_count",
-      "label": "Folders in Title",
-      "width": "140px",
+      "label": "Title Folders",
+      "width": "120px",
       "format": "auto",
       "pinned": false,
       "wrap": false,

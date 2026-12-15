@@ -37,8 +37,8 @@
     },
     {
       "key": "mediamanager_title.release_date",
-      "label": "Media Manager Release",
-      "width": "180px",
+      "label": "MM Release",
+      "width": "120px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -100,8 +100,8 @@
     },
     {
       "key": "entry.release_date",
-      "label": "Episode Air Date",
-      "width": "130px",
+      "label": "Air Date",
+      "width": "100px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -109,8 +109,8 @@
     },
     {
       "key": "mediamanager_entry.release_date",
-      "label": "Media Manager Air Date",
-      "width": "180px",
+      "label": "MM Air Date",
+      "width": "120px",
       "format": "auto",
       "pinned": false,
       "wrap": false,

@@ -1743,6 +1743,10 @@ manual, the guides, and the websites, and it comes before every other rule in th
   a longer text to a place that holds it, such as a help icon, and never cuts its words.
 - Names stay short because they are names. Options, buttons, field labels, and titles keep
   their limits, unless the name itself is misread.
+- Never cutting words is for sentences and descriptions, and a column header over a short value,
+  such as a count or a yes or no, is short, as `A:Tracks` and `S & E` are, because its tooltip holds
+  the column's full name. `ShippedTemplatesSayWhatTheyShowTest` holds the shipped column templates
+  to it.
 
 Say only what the person needs where the text stands. This chooses which facts a text holds,
 and it never cuts words from the sentences that hold them.

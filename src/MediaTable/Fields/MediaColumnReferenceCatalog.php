@@ -871,14 +871,18 @@ class MediaColumnReferenceCatalog
      * The shorter labels a shipped column preset gives a column, by column key. The Media Tracks
      * preset names both normalized language columns "Language", so a header saved under one of
      * these is the column's own name and takes a track tag beside a column of the same name, as
-     * "A:Language" beside "S:Language". Unlike a former label it keeps its text, because the
-     * preset chose it.
+     * "A:Language" beside "S:Language". The presets of the media servers name the audience's rating
+     * "Audience" in the same way, which reads "Plex:Audience" beside "JF:Audience". Unlike a former
+     * label it keeps its text, because the preset chose it.
      *
      * @var array<string, list<string>>
      */
     private const array SHIPPED_PRESET_LABELS = [
         'audio.language_normalized' => ['Language'],
         'text.language_normalized'  => ['Language'],
+        'plex_title.rating_audience' => ['Audience'],
+        'jellyfin_title.rating_audience' => ['Audience'],
+        'emby_title.rating_audience' => ['Audience'],
     ];
 
     /**

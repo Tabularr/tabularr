@@ -80,8 +80,8 @@
     },
     {
       "key": "title.rating_rt_critic",
-      "label": "Rotten Tomatoes Critics Rating",
-      "width": "240px",
+      "label": "RT Critics",
+      "width": "100px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -89,8 +89,8 @@
     },
     {
       "key": "title.rating_rt_audience",
-      "label": "Rotten Tomatoes Audience Rating",
-      "width": "260px",
+      "label": "RT Audience",
+      "width": "120px",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -98,8 +98,8 @@
     },
     {
       "key": "title.rating_metacritic",
-      "label": "Metacritic Rating",
-      "width": "150px",
+      "label": "Metacritic",
+      "width": "110px",
       "format": "auto",
       "pinned": false,
       "wrap": false,

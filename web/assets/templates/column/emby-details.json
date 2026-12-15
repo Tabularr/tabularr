@@ -84,8 +84,8 @@
     },
     {
       "key": "emby_title.rating_audience",
-      "label": "Audience Rating",
-      "width": "150px",
+      "label": "Audience",
+      "width": "100px",
       "format": "decimal_1",
       "pinned": false,
       "wrap": false,
