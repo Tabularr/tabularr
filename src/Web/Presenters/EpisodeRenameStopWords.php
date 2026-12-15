@@ -21,6 +21,21 @@ final class EpisodeRenameStopWords
 {
     private function __construct() {}
 
+    /**
+     * Why no file of a series is renamed while these providers hold it by a search match nobody
+     * confirmed, and where to confirm it. Reorder Files says the same, because its rename is the
+     * same run.
+     *
+     * @param non-empty-list<string> $providers The providers' names, such as `TMDB`.
+     */
+    public static function held(array $providers): string
+    {
+        $one = count($providers) === 1;
+
+        return 'The series\' ' . SearchMatchHolds::namesText($providers) . ($one ? ' match must' : ' matches must') . ' be confirmed before its files are renamed. '
+            . 'Confirm ' . ($one ? 'it' : 'them') . ' in the Metadata Matches dialog, which the Edit menu of the series\' right-click menu in the Media Table opens.';
+    }
+
     /** The sentence for the plan's stop, or '' where the run would rename. */
     public static function of(SeriesRenamePlan $plan): string
     {
@@ -29,10 +44,7 @@ final class EpisodeRenameStopWords
             return '';
         }
         if ($stop->heldBy !== []) {
-            $one = count($stop->heldBy) === 1;
-
-            return 'The series\' ' . SearchMatchHolds::namesText($stop->heldBy) . ($one ? ' match must' : ' matches must') . ' be confirmed before its files are renamed. '
-                . 'Confirm ' . ($one ? 'it' : 'them') . ' in the Metadata Matches dialog, which the Edit menu of the series\' right-click menu in the Media Table opens.';
+            return self::held($stop->heldBy);
         }
         if ($stop->who !== '') {
             return $stop->unanswered
