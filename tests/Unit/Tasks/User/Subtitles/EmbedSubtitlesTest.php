@@ -1156,6 +1156,8 @@ final class EmbedSubtitlesTest extends TestCase
         self::assertCount(1, $outcome->outputs);
         self::assertSame(OutputKind::TrashConsumed, $outcome->outputs[0]->kind);
         self::assertSame('Embedded 1 subtitle', $outcome->report?->summary);
+        // The run records where the file went, so nothing reads it as a run that ended early.
+        self::assertSame($this->tmp . DIRECTORY_SEPARATOR . 'trash' . DIRECTORY_SEPARATOR . 'Movie.en.srt', $outcome->outputs[0]->trashPath);
     }
 
     /**

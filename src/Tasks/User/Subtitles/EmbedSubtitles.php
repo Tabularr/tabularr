@@ -523,8 +523,9 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
             foreach ($sidecars as $sidecar) {
                 foreach (array_filter([$sidecar['path'], $sidecar['companion']]) as $consumed) {
                     $path = $this->consumedPathAfterInstall($consumed, $realPath, $installedPath);
-                    if ($this->trashSidecar($path)) {
-                        $outcomeBuilder->withOutput(new OutputFile($consumed, OutputKind::TrashConsumed));
+                    $trashPath = $this->trashSidecar($path);
+                    if ($trashPath !== null) {
+                        $outcomeBuilder->withOutput(new OutputFile($consumed, OutputKind::TrashConsumed, trashPath: $trashPath));
                     }
                 }
             }
@@ -932,11 +933,11 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         return PathNormalizer::join(dirname($sidecar), SidecarFiles::targetName($name, basename($originalVideo), basename($installedVideo)));
     }
 
-    /** Move a consumed sidecar to trash and report whether the move succeeded. */
-    private function trashSidecar(string $path): bool
+    /** Moves a consumed sidecar to the trash and returns where it went, or null when it stayed. */
+    private function trashSidecar(string $path): ?string
     {
         if (!is_file(WindowsLongPath::forPhp($path))) {
-            return false;
+            return null;
         }
         $trashFileResult = $this->trashPathProvider->getTrashFile($path, TrashFolder::of(self::class))->log($this->resultHandler, __METHOD__);
         if ($trashFileResult->isFailure()) {
@@ -944,14 +945,14 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
             // stays in place next to the video, and the line carries the reason.
             $this->logger->warning('The trash is unavailable, so the consumed sidecar stays in place: ' . LogText::path($path)
                 . '. ' . $trashFileResult->getMessage(), LogCategory::forClass(self::class));
-            return false;
+            return null;
         }
         $trashFile = $trashFileResult->getValue();
         $trashDir = dirname($trashFile);
         $folder = $this->fileTransfer->createDirectory($trashDir)->log($this->resultHandler, __METHOD__);
         if ($folder->isFailure()) {
             $this->logger->warning('Could not create trash dir for consumed sidecar: ' . LogText::path($trashDir), LogCategory::forClass(self::class));
-            return false;
+            return null;
         }
         $trashed = $this->fileTransfer->move($path, $trashFile, TransferOptions::labeled('trash-consumed-sidecar'))
             ->log($this->resultHandler, __METHOD__);
@@ -960,9 +961,9 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
                 'Could not trash consumed sidecar: ' . LogText::path($path) . ' - ' . $trashed->getMessage(),
                 LogCategory::forClass(self::class),
             );
-            return false;
+            return null;
         }
-        return true;
+        return $trashFile;
     }
 
     /**

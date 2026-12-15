@@ -213,6 +213,26 @@ final class RenameSubtitlesTest extends TestCase
         self::assertSame('other', file_get_contents($trashPath));
     }
 
+    /** A replaced file the library does not list has no row to keep its trash path, so the item records the copy. */
+    public function testAReplacedFileTheLibraryDoesNotListIsRecordedOnTheItem(): void
+    {
+        $taken = $this->dir . '/Show - S01E04.en.sdh.srt';
+        file_put_contents($taken, 'other');
+        $trashPath = $this->createTemporaryDirectory('rename-subtitles-trash') . '/Show - S01E04.en.sdh.srt';
+        $media = self::createStub(MediaFileRepository::class);
+        $media->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
+        $trash = self::createStub(TrashFileMover::class);
+        $trash->method('resolveTarget')->willReturn(Result::successWithString($trashPath));
+        $trash->method('moveToTrash')->willReturnCallback(static fn(string $from, string $to): Result => rename($from, $to) ? Result::success() : Result::fileSystemFailure('moved nothing'));
+        $item = new TaskRunFile($this->source);
+
+        self::outcome($this->task(['new_name' => 'Show - S01E04.en.sdh.srt', 'on_conflict' => 'replace'], $trash, $media)->processItem($item));
+
+        self::assertSame([[
+            'role' => 'replaced', 'filename' => $trashPath, 'track' => null, 'original_path' => $taken, 'track_info' => null,
+        ]], $item->getItemDataValue('__trash_files'));
+    }
+
     public function testAFileThatChangedAfterItsPreviewIsLeftAlone(): void
     {
         $outcome = self::outcome($this->task(['new_name' => 'Show - S01E04.en.sdh.srt', 'fingerprint' => ['size' => 1, 'mtime' => 1]])->processItem(new TaskRunFile($this->source)));

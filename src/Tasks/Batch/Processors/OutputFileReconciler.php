@@ -18,6 +18,7 @@ use App\Library\Cleanup\RegenerableFileDataCleaner;
 use App\Library\Files\DeleteReason;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
+use App\Library\Files\TrashCopyRole;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Release\MediaFileReleaseRepository;
 use App\Library\Services\LiveFileRegistrar;
@@ -295,7 +296,7 @@ class OutputFileReconciler
             // TrashConsumed outputs: soft-delete each auxiliary file's row by path. Allowed
             // alongside a replacement, and an untracked path is not an error.
             foreach ($consumedOutputs as $consumed) {
-                $removed = $this->applyConsumedTrash($consumed);
+                $removed = $this->applyConsumedTrash($taskRunFile, $consumed);
                 if ($removed->isFailure()) {
                     $this->markDatabaseSilent($taskRunFile, $batchContext, $consumed->path, $originalPath);
                     continue;
@@ -618,8 +619,9 @@ class OutputFileReconciler
     /**
      * Soft-delete the media_files row for a consumed auxiliary file, declared through
      * {@see OutputKind::TrashConsumed} or {@see OutputKind::TrashJoined} and looked up by its
-     * original path, and purge its regenerable data. Best-effort: an untracked path is a no-op rather than an error,
-     * because the file was consumed whether or not it was tracked.
+     * original path, and purge its regenerable data. Best-effort: an untracked path is no error,
+     * because the file was consumed whether or not it was tracked. It has no row to keep its trash
+     * path, so the item records the copy, and Trash lists it under this run.
      *
      * Returns the soft-deleted media_file_id, so the caller can emit an aux-consumed row
      * mutation, or null when the path was untracked. A read of the row the database did not
@@ -628,7 +630,7 @@ class OutputFileReconciler
      *
      * @return Result<int|null>
      */
-    private function applyConsumedTrash(OutputFile $consumed): Result
+    private function applyConsumedTrash(TaskRunFile $taskRunFile, OutputFile $consumed): Result
     {
         $path = $consumed->path;
         $reason = $consumed->kind === OutputKind::TrashJoined ? DeleteReason::JOINED : DeleteReason::CONSUMED;
@@ -639,6 +641,9 @@ class OutputFileReconciler
         $identity = $read->getValue();
         if ($identity === null) {
             $this->logger->verbose('Consumed file not tracked (no row to soft-delete): ' . LogText::name(basename($path)), LogCategory::forClass(self::class));
+            if ($consumed->trashPath !== null && $consumed->trashPath !== '') {
+                $taskRunFile->addTrashFile(TrashCopyRole::TRASHED, $consumed->trashPath, originalPath: $path);
+            }
             return self::removedId(null);
         }
 

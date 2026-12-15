@@ -302,6 +302,34 @@ final class OutputFileReconcilerTest extends TestCase
         );
     }
 
+    /**
+     * A consumed file the library does not list has no row to keep its trash path, so the item
+     * records the copy, and the run says where every file it moved went. A listed one is recorded
+     * on its own row alone, so one copy never has two records.
+     */
+    public function testAConsumedFileTheLibraryDoesNotListIsRecordedOnTheItem(): void
+    {
+        $listed = '/library/Show/Episode.en.srt';
+        $unlisted = '/library/Show/Episode.fr.srt';
+        $item = $this->item('/library/Show/Episode.mkv');
+        $ctx = new BatchContext([$item]);
+        $ctx->setOutcome($item, (new ProcessOutcomeBuilder())->markEvaluated()
+            ->withOutput(new OutputFile($listed, OutputKind::TrashConsumed, trashPath: '/trash/Episode.en.srt.trashed'))
+            ->withOutput(new OutputFile($unlisted, OutputKind::TrashConsumed, trashPath: '/trash/Episode.fr.srt.trashed'))
+            ->build());
+        $this->mediaFileRepository->method('findMediaFileIdentityByPath')
+            ->willReturnCallback(FileRowLookup::answering(static fn(string $path): ?array => $path === $listed ? ['id' => 30, 'media_item_id' => 5] : null));
+        $this->mediaFileLifecycleRepository->expects($this->once())->method('softDeleteFile')
+            ->with(30, $this->anything(), 'consumed', '/trash/Episode.en.srt.trashed')->willReturn(Result::successWithInt(1));
+
+        $runHistoryIds = [];
+        $this->reconciler()->reconcile([$item], $ctx, $runHistoryIds);
+
+        self::assertSame([[
+            'role' => 'trashed', 'filename' => '/trash/Episode.fr.srt.trashed', 'track' => null, 'original_path' => $unlisted, 'track_info' => null,
+        ]], $item->getItemDataValue('__trash_files'));
+    }
+
     public function testTrashConsumedUntrackedPathIsNoOp(): void
     {
         $item = $this->item('/library/Show/Episode.mkv');

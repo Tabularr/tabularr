@@ -9,7 +9,7 @@ final class ArtworkExportProgress
 {
     /** @var list<string> */
     public array $written = [];
-    /** @var list<string> */
+    /** @var array<string, string> The trash path of each replaced image, by the path it left. */
     public array $trashed = [];
     /** @var list<array{text: string, action: string}> */
     public array $details = [];
