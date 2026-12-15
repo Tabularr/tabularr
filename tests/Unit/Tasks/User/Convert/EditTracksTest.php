@@ -16,15 +16,20 @@ use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoText;
 use App\MediaInfo\Models\MediaInfoVideo;
 use App\MediaInfo\Services\MediaInfoService;
+use App\MediaProcessing\Conversion\MkvConversion;
+use App\MediaProcessing\Conversion\MkvConverted;
+use App\MediaProcessing\Conversion\MkvTrackChanges;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\FfmpegProcessor;
 use App\MediaProcessing\Pipeline\Processors\MkvMergeProcessor;
 use App\MediaProcessing\Pipeline\Processors\MkvPropEditProcessor;
+use App\MediaProcessing\Pipeline\Services\MkvSourceTracks;
 use App\Tasks\Batch\Locking\FileMutationClaim;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Jobs\TaskQueueRepository;
+use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\Plans\TrackEditEntry;
 use App\Tasks\Plans\TrackEditPresetSkip;
@@ -34,7 +39,9 @@ use App\Tasks\Plans\TrackTitleEdit;
 use App\Tasks\TrackEdit\Compiler\TrackCompilationNoteCode;
 use App\Tasks\TrackEdit\StreamKind;
 use App\Tasks\TrackEdit\TrackEditApplier;
+use App\Tasks\TrackEdit\TrackEditConversion;
 use App\Tasks\TrackEdit\TrackEditSecondRun;
+use App\Tasks\TrackEdit\TrackEditConverter;
 use App\Tasks\TrackEdit\TrackEditStartPlanner;
 use App\Tasks\TrackEdit\TrackFlagEdit;
 use App\Tasks\TrackEdit\TrackLanguageNormalizer;
@@ -47,6 +54,7 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Tasks\PlanSource;
+use Tests\Support\Tasks\TrackEditConversions;
 use Tests\Support\Tasks\TrackEditLeftStatesFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\TrackRecipes;
@@ -56,6 +64,7 @@ final class EditTracksTest extends TestCase
     use CreatesTemporaryDirectories;
 
     private bool $dryRun = false;
+    private TaskRunOptions $taskRunOptions;
     /** @var RunOptions&Stub */
     private RunOptions $runOptions;
 
@@ -67,6 +76,7 @@ final class EditTracksTest extends TestCase
     protected function setUp(): void
     {
         $this->registry = new TaskPlanRegistry();
+        $this->taskRunOptions = new TaskRunOptions();
         $this->leftStates = new TrackEditLeftStatesFactory();
         $this->mediainfoService = self::createStub(MediaInfoService::class);
         $this->config = self::createStub(Config::class);
@@ -75,7 +85,7 @@ final class EditTracksTest extends TestCase
         $this->runOptions->method('isDryRun')->willReturnCallback(fn(): bool => $this->dryRun);
     }
 
-    private function task(?TrackEditApplier $applier = null): EditTracks
+    private function task(?TrackEditApplier $applier = null, ?TrackEditConverter $converter = null): EditTracks
     {
         return new EditTracks(
             $this->config,
@@ -86,6 +96,9 @@ final class EditTracksTest extends TestCase
             $this->mediainfoService,
             $this->leftStates->guard(new TrackRecipes()),
             self::createStub(TrackEditStartPlanner::class),
+            $converter ?? self::createStub(TrackEditConverter::class),
+            TrackEditConversions::create(),
+            $this->taskRunOptions,
         );
     }
 
@@ -301,7 +314,7 @@ final class EditTracksTest extends TestCase
      */
     #[\PHPUnit\Framework\Attributes\TestWith(['file_skipped', StreamKind::Audio, 'No audio track other than a commentary track matches Tracks to Keep, and the preset skips such a file, because its If None Match setting is Skip the File'])]
     #[\PHPUnit\Framework\Attributes\TestWith(['file_skipped', StreamKind::Text, 'No subtitle track other than a commentary track matches Tracks to Keep, and the preset skips such a file, because its If None Match setting is Skip the File'])]
-    #[\PHPUnit\Framework\Attributes\TestWith(['mp4_without_default', StreamKind::Text, 'Track edits skip this file because MP4 requires a Default subtitle track. Convert to MKV first'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['mp4_without_default', StreamKind::Text, 'An MP4 cannot hold this edit, because it needs a Default subtitle track. Turn on Convert Unsupported Videos to MKV to edit it'])]
     public function testAFileAPresetSkipsIsSkippedWithTheReason(string $code, StreamKind $kind, string $reason): void
     {
         $this->mediainfoService->method('getMediaInfo')->willReturn(Result::successWithObject($this->conformingRecord()));
@@ -667,7 +680,7 @@ final class EditTracksTest extends TestCase
     {
         foreach ([
             'unchanged' => 'The tracks already match the edit', 'changed' => 'Edited the tracks', 'dry' => 'Would edit the tracks',
-            'skip' => 'Track edits skip the "avi" container. Convert to MKV first' , 'no-plan' => 'The track edit plan has no entry for this file',
+            'skip' => 'Edit Tracks cannot write the tracks of a video in the AVI format. Turn on Convert Unsupported Videos to MKV to edit it' , 'no-plan' => 'The track edit plan has no entry for this file',
             'probe' => 'No MediaInfo. Run a scan first', 'apply' => 'Could not apply the track edits',
         ] as $mode => $summary) {
             yield $mode => [$mode, $summary];
@@ -680,5 +693,116 @@ final class EditTracksTest extends TestCase
         $recorder->method('read')->willReturn(Result::successWithArray([]));
 
         return $recorder;
+    }
+
+    /** An AVI whose audio has no language, and the plan that gives it one. */
+    private function aviEdit(?string $language = 'en', string $path = 'D:/m/x.avi'): TaskRunFile
+    {
+        $record = new MediaInfoRecord(
+            videoTracks: [new MediaInfoVideo(streamOrder: 0, trackId: 0)],
+            audioTracks: [new MediaInfoAudio(streamOrder: 1, trackId: 1)],
+        );
+        $this->mediainfoService->method('getMediaInfo')->willReturn(Result::successWithObject($record));
+        $leave = array_fill_keys(['default', 'forced', 'enabled', 'hearing_impaired', 'visual_impaired', 'commentary', 'original'], TrackFlagEdit::Leave);
+        $this->registry->initialize(new \stdClass(), [$path => new TrackEditEntry(1, $path, 'avi', [
+            new TrackSpec(0, null, StreamKind::Video, null, new TrackTitleEdit('leave'), $leave),
+            new TrackSpec(1, null, StreamKind::Audio, $language, new TrackTitleEdit('leave'), $leave),
+        ], PlanSource::of($record))]);
+
+        return $this->item($path);
+    }
+
+    /** @param Result<MkvConverted> $converted */
+    private function converter(Result $converted, int $times): TrackEditConverter
+    {
+        $conversion = $this->createMock(MkvConversion::class);
+        $conversion->method('readOriginal')->willReturn(Result::successWithObject(new MediaInfoRecord()));
+        $conversion->expects(self::exactly($times))->method('convert')->willReturnCallback(
+            static function (TaskRunFile $file, MediaInfoRecord $original, float $ratio, float $seconds, bool $ignoreErrors, MkvTrackChanges $changes) use ($converted): Result {
+                self::assertSame(['--video-tracks', '7', '--audio-tracks', '9', '--no-subtitles', '--language', '9:en'], $changes->options, 'the edit is in the conversion, under the ids of mkvmerge');
+                self::assertSame(['0:7', '0:9'], $changes->order);
+
+                return $converted;
+            },
+        );
+        $ids = self::createStub(MkvSourceTracks::class);
+        $ids->method('trackIds')->willReturn(Result::successWithArray([0 => 7, 1 => 9]));
+
+        return new TrackEditConverter($this->applier(), $conversion, $ids, self::createStub(ResultHandler::class));
+    }
+
+    /** With the option on, the edit and the conversion are one run and one new file. */
+    public function testAnUnsupportedVideoIsConvertedWithItsEdit(): void
+    {
+        $this->taskRunOptions->initialize([TrackEditConversion::OPTION => true]);
+        $file = $this->aviEdit();
+
+        $result = $this->task(null, $this->converter(Result::successWithObject(new MkvConverted('out.mkv', 1, 1, '')), 1))->processItem($file);
+
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertTrue($outcome->changed);
+        self::assertNull($outcome->reviewReason);
+        self::assertSame('Converted AVI to MKV and edited the tracks', $outcome->report?->summary);
+    }
+
+    /** A conversion that had to leave a track out is held for a look, with what it left out. */
+    public function testAConversionThatLeftATrackOutNeedsALook(): void
+    {
+        $this->taskRunOptions->initialize([TrackEditConversion::OPTION => true]);
+        $file = $this->aviEdit();
+
+        $outcome = $this->task(null, $this->converter(Result::successWithObject(new MkvConverted('out.mkv', 1, 1, 'mkvmerge left out 1 subtitle track.')), 1))->processItem($file)->getValue();
+
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertSame('mkvmerge left out 1 subtitle track.', $outcome->reviewReason);
+    }
+
+    /** Off, the video is skipped and the reason names the option, and nothing is converted. */
+    public function testAnUnsupportedVideoIsSkippedWithTheOptionOff(): void
+    {
+        $file = $this->aviEdit();
+
+        $outcome = $this->task(null, $this->converter(Result::commandFailure('never'), 0))->processItem($file)->getValue();
+
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('Edit Tracks cannot write the tracks of a video in the AVI format. Turn on ' . TrackEditConversion::LABEL . ' to edit it', $outcome->report?->summary);
+    }
+
+    /** A video with no edit, an audio file, and a dry run are never converted. */
+    #[\PHPUnit\Framework\Attributes\TestWith([null, 'D:/m/x.avi', false, 'The tracks already match the edit'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['en', 'D:/m/x.mp3', false, 'Track edits skip the "mp3" container. Convert to MKV first'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['en', 'D:/m/x.avi', true, 'Would convert AVI to MKV and edit the tracks'])]
+    public function testNothingElseIsConverted(?string $language, string $path, bool $dryRun, string $says): void
+    {
+        $this->taskRunOptions->initialize([TrackEditConversion::OPTION => true]);
+        $this->dryRun = $dryRun;
+        $file = $this->aviEdit($language, $path);
+
+        $outcome = $this->task(null, $this->converter(Result::commandFailure('never'), 0))->processItem($file)->getValue();
+
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertFalse($outcome->changed);
+        self::assertSame($dryRun, $outcome->wouldChange);
+        self::assertStringStartsWith($says, (string) $outcome->report?->summary);
+    }
+
+    /** With the option on, the run also takes the videos it converts, and a list a person set stays. */
+    public function testTheOptionWidensTheTasksOwnExtensions(): void
+    {
+        $taken = null;
+        $this->runOptions->method('getIncludeExtensions')->willReturn(['mkv', 'mp4', 'm4v']);
+        $this->runOptions->method('replaceIncludeExtensions')->willReturnCallback(static function (array $extensions) use (&$taken): void {
+            $taken = $extensions;
+        });
+
+        self::assertTrue($this->task()->prepareDiscovery()->isSuccess());
+        self::assertNull($taken, 'the option is off');
+
+        $this->taskRunOptions->initialize([TrackEditConversion::OPTION => true]);
+        self::assertTrue($this->task()->prepareDiscovery()->isSuccess());
+        self::assertContains('mov', (array) $taken);
+        self::assertNotContains('mp3', (array) $taken);
     }
 }

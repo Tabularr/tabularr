@@ -21,6 +21,7 @@ use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaInfo\Models\MediaInfoVideo;
 use App\MediaInfo\Services\MediaInfoService;
 use App\Tasks\Execution\Models\TaskPreset;
 use App\Tasks\Plans\TrackEditPlan;
@@ -32,6 +33,7 @@ use App\Tasks\TrackEdit\Compiler\TrackSortRuleSorter;
 use App\Tasks\TrackEdit\Compiler\TrackTitleTransformer;
 use App\Tasks\TrackEdit\Recipe\V2\TrackCustomRuleParser;
 use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeV2Parser;
+use App\Tasks\TrackEdit\TrackEditConversion;
 use App\Tasks\TrackEdit\TrackEditLaunchCompilation;
 use App\Tasks\TrackEdit\TrackEditLaunchPlanner;
 use App\Tasks\TrackEdit\TrackEditLeftStateRepository;
@@ -49,6 +51,7 @@ use Tests\Support\Files\UnreadableMediaFiles;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Tasks\StoredDetailedReads;
 use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Tasks\TrackEditConversions;
 use Tests\Support\Tasks\TrackEditLeftStatesFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -718,6 +721,91 @@ final class TrackEditLaunchPlannerTest extends TestCase
         return $dir;
     }
 
+    /**
+     * The plan of one file a launch makes with the given options, and what the launch says of it.
+     *
+     * @param array<string, mixed> $options
+     * @param array<string, mixed> $recipe
+     * @return array{array<string, mixed>, string}
+     */
+    private function planned(string $extension, MediaInfoRecord $record, array $recipe, array $options): array
+    {
+        $logger = new SpyLogger();
+        $path = $this->temporaryMediaPath($extension);
+        $mediaFiles = self::createStub(MediaFileRepository::class);
+        $mediaFiles->method('findFileById')->willReturnCallback(FileLookup::answering(static fn(int $id): MediaFile => new MediaFile($id, 10, 1, $path, basename($path), $extension, 1, null, 1, null, null, '2026-01-01 00:00:00', 'en')));
+        $mediainfo = self::createStub(MediaInfoRepository::class);
+        $mediainfo->method('findRecordByMediaFileId')->willReturn(Result::successWithObject($record));
+        $preset = new TaskPreset(7, 'Edit', TaskKeys::of(EditTracks::class), null, ['track_recipe' => ['version' => 2] + $recipe], '', '', null, null);
+
+        $result = $this->planner($mediaFiles, $mediainfo, $logger, new ResultHandler($logger))->compile([$preset], [1], repeats: true, runOptions: $options);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertTrue(TrackEditPlan::fromArray($result->getValue()->plan)->isSuccess(), 'the run accepts the plan');
+
+        return [$result->getValue()->plan['entries'][0], $result->getValue()->summary()];
+    }
+
+    /** An AVI as MediaInfo reads one, which states no Default or Forced flag. */
+    private static function aviRecord(string $language = ''): MediaInfoRecord
+    {
+        return new MediaInfoRecord(
+            videoTracks: [new MediaInfoVideo(streamOrder: 0, trackId: 0, format: 'MPEG-4 Visual')],
+            audioTracks: [new MediaInfoAudio(streamOrder: 1, trackId: 1, format: 'MPEG Audio', language: $language)],
+        );
+    }
+
+    /** Only a video the presets change is planned as a conversion, and only while the option is on. */
+    public function testAnUnsupportedVideoIsConvertedOnlyWhenItsPresetChangesIt(): void
+    {
+        $on = [TrackEditConversion::OPTION => true];
+        $names = ['audio' => ['missing_language' => ['mode' => 'language', 'language' => 'en']]];
+
+        [$entry, $summary] = $this->planned('avi', self::aviRecord(), $names, $on);
+        self::assertTrue($entry['converts'] ?? false);
+        self::assertSame('1 video is converted to MKV with its edits.', $summary);
+
+        [$entry, $summary] = $this->planned('avi', self::aviRecord('en'), $names, $on);
+        self::assertArrayNotHasKey('converts', $entry, 'the language is there already');
+        self::assertSame('', $summary);
+
+        [$entry] = $this->planned('avi', self::aviRecord(), $names, []);
+        self::assertArrayNotHasKey('converts', $entry, 'the option is off');
+    }
+
+    /** A Default flag an AVI cannot hold is what its MKV gets anyway, so it converts no video by itself. */
+    public function testAFlagTheMkvGetsAnywayConvertsNoVideo(): void
+    {
+        $on = [TrackEditConversion::OPTION => true];
+
+        [$entry] = $this->planned('avi', self::aviRecord('en'), ['audio' => ['default' => ['mode' => 'position', 'position' => 1]]], $on);
+        self::assertArrayNotHasKey('converts', $entry);
+
+        [$entry] = $this->planned('avi', self::aviRecord('en'), ['audio' => ['default' => ['mode' => 'none']]], $on);
+        self::assertTrue($entry['converts'] ?? false, 'taking the flag away is an edit');
+    }
+
+    /** An MP4 that cannot hold the edit is planned as the MKV it becomes, and is skipped with the option off. */
+    public function testAnMp4IsConvertedOnlyForAnEditItCannotHold(): void
+    {
+        $record = new MediaInfoRecord(
+            videoTracks: [new MediaInfoVideo(streamOrder: 0, trackId: 1, default: true)],
+            audioTracks: [new MediaInfoAudio(streamOrder: 1, trackId: 2, format: 'AAC', language: 'en', default: true)],
+        );
+        $on = [TrackEditConversion::OPTION => true];
+        $noDefault = ['audio' => ['default' => ['mode' => 'none']]];
+
+        [$entry] = $this->planned('mp4', $record, $noDefault, $on);
+        self::assertTrue($entry['converts'] ?? false);
+        self::assertArrayNotHasKey('preset_skip', $entry);
+
+        [$entry] = $this->planned('mp4', $record, $noDefault, []);
+        self::assertSame(['code' => 'mp4_without_default', 'kind' => 'audio'], $entry['preset_skip'] ?? null);
+
+        [$entry] = $this->planned('mp4', $record, ['audio' => ['names' => ['mode' => 'clear']]], $on);
+        self::assertArrayNotHasKey('converts', $entry, 'an MP4 holds every other edit itself');
+    }
+
     private function planner(
         MediaFileRepository $mediaFiles,
         MediaInfoRepository $mediainfo,
@@ -761,6 +849,7 @@ final class TrackEditLaunchPlannerTest extends TestCase
             new TrackEditRepeatGuard($compiler, new LanguageUtils(), $leftStates ?? new TrackEditLeftStatesFactory()->repository, $snapshotService, $resultHandler),
             $logger,
             $resultHandler,
+            TrackEditConversions::create(),
         );
     }
 

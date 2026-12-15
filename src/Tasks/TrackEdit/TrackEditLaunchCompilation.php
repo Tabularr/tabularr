@@ -10,8 +10,8 @@ use App\Core\Utils\CountFormatter;
  * What {@see TrackEditLaunchPlanner} compiled for one launch: the plan the worker executes,
  * the files a preset skips, which the plan keeps with the reason so the run lists them, the files
  * Tracks to Keep left as they are
- * because their titles have no original language on record, each with its reason, and how many
- * tracks of how many files the plan leaves out.
+ * because their titles have no original language on record, each with its reason, how many
+ * tracks of how many files the plan leaves out, and how many videos the run converts to MKV.
  */
 final readonly class TrackEditLaunchCompilation
 {
@@ -26,9 +26,10 @@ final readonly class TrackEditLaunchCompilation
         public array $left = [],
         public int $removedTracks = 0,
         public int $filesLosingTracks = 0,
+        public int $convertedFiles = 0,
     ) {}
 
-    /** The sentences of the launch result that count the removed tracks, the skipped files, and the files left as they are, or ''. */
+    /** The sentences of the launch result that count the removed tracks, the converted videos, the skipped files, and the files left as they are, or ''. */
     public function summary(): string
     {
         $sentences = [];
@@ -38,6 +39,11 @@ final readonly class TrackEditLaunchCompilation
                 CountFormatter::withNoun($this->removedTracks, 'track', 'tracks'),
                 CountFormatter::withNoun($this->filesLosingTracks, 'file', 'files'),
             );
+        }
+        if ($this->convertedFiles > 0) {
+            $sentences[] = $this->convertedFiles === 1
+                ? '1 video is converted to MKV with its edits.'
+                : sprintf('%s videos are converted to MKV with their edits.', CountFormatter::format($this->convertedFiles));
         }
         $skipped = count($this->skipped);
         if ($skipped > 0) {

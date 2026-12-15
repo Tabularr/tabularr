@@ -237,7 +237,7 @@ final class TrackEditorControllerTest extends TestCase
             ]], 'source' => [['source_stream_order' => 1, 'uid' => null, 'stream_kind' => 'audio', 'language' => '', 'title' => '']]]],
         ]]));
         self::assertSame(400, $response->getStatusCode());
-        self::assertStringContainsString('Track edits skip this file because MP4 requires a Default audio track. Convert to MKV first.', $response->getBody());
+        self::assertStringContainsString('An MP4 cannot hold this edit, because it needs a Default audio track. Turn on Convert Unsupported Videos to MKV to edit it.', $response->getBody());
     }
 
     public function testDialogPartialRendersErrorWhenFolderOutsideTitleTree(): void

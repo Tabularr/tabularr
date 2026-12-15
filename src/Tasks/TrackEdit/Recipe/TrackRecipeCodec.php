@@ -13,6 +13,7 @@ use App\MediaTable\Presets\PresetLimits;
 use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeRefusal;
 use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeV2;
 use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeV2Parser;
+use App\Tasks\TrackEdit\TrackEditConversion;
 
 /**
  * Boundary helpers for the stored Edit Tracks preset options.
@@ -23,7 +24,7 @@ use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeV2Parser;
 final class TrackRecipeCodec
 {
     /** @var list<string> */
-    private const array COMMON_KEYS = ['skip_processed', 'file_time_limit_seconds', 'track_recipe'];
+    private const array COMMON_KEYS = ['skip_processed', 'file_time_limit_seconds', TrackEditConversion::OPTION, 'track_recipe'];
 
     /**
      * The recipe of a new preset, with every setting on Leave as Is.
@@ -64,6 +65,10 @@ final class TrackRecipeCodec
         $normalized = [];
         if (array_key_exists('skip_processed', $options)) {
             $normalized['skip_processed'] = Cast::toBool($options['skip_processed']);
+        }
+        // Only a preset that converts says so, because the option is off for every other.
+        if (TrackEditConversion::isOn($options)) {
+            $normalized[TrackEditConversion::OPTION] = true;
         }
         if (array_key_exists('file_time_limit_seconds', $options)) {
             $timeout = Cast::toInt($options['file_time_limit_seconds']);

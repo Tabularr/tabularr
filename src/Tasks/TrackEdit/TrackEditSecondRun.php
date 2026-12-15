@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\TrackEdit;
 
 use App\Core\Utils\Json;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\Tasks\TrackEdit\Compiler\TrackCompilationPreview;
 use App\Tasks\TrackEdit\Compiler\TrackCompiledStream;
 
@@ -31,6 +32,9 @@ use App\Tasks\TrackEdit\Compiler\TrackCompiledStream;
  */
 final class TrackEditSecondRun
 {
+    /** The format MediaInfo gives an SRT track of an MKV. */
+    private const string SRT_IN_MKV = 'UTF-8';
+
     /**
      * The file as a run of the preview's plan writes it: the kept tracks in their new order, with
      * the language, the title, and the flags the plan gives them. A skipped preview leaves the file
@@ -44,18 +48,19 @@ final class TrackEditSecondRun
     /**
      * The key of the file a run of the preview's plan leaves, as the next run reads it from
      * MediaInfo: each flag that MediaInfo cannot report keeps the value the source file was read
-     * with, whatever the plan writes to it.
+     * with, whatever the plan writes to it. A conversion to MKV turns an MP4's text subtitles into
+     * SRT, which MediaInfo names UTF-8, so the key holds that format.
      */
-    public static function stateKeyAsRead(TrackFileSnapshot $file, TrackCompilationPreview $preview): string
+    public static function stateKeyAsRead(TrackFileSnapshot $file, TrackCompilationPreview $preview, bool $converts = false): string
     {
-        return self::stateKey(self::predicted($file, $preview, true));
+        return self::stateKey(self::predicted($file, $preview, true, $converts));
     }
 
     /**
      * The file a run of the plan writes, with each flag MediaInfo cannot report as the source file
      * was read when `$asRead` holds, and with the plan's value of every flag when it does not.
      */
-    private static function predicted(TrackFileSnapshot $file, TrackCompilationPreview $preview, bool $asRead): TrackFileSnapshot
+    private static function predicted(TrackFileSnapshot $file, TrackCompilationPreview $preview, bool $asRead, bool $converts = false): TrackFileSnapshot
     {
         if ($preview->skipped) {
             return $file;
@@ -80,7 +85,7 @@ final class TrackEditSecondRun
                 language: $track->language,
                 rawLanguage: $languageChanged ? $track->language : $source->rawLanguage,
                 title: self::writtenTitle($track),
-                format: $source->format,
+                format: $converts && SubtitleFormat::fromMediaInfo($source->format, $source->codecId) === SubtitleFormat::TimedText ? self::SRT_IN_MKV : $source->format,
                 channels: $source->channels,
                 channelLayout: $source->channelLayout,
                 serviceKind: $source->serviceKind,

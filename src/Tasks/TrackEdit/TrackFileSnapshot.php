@@ -34,6 +34,35 @@ final readonly class TrackFileSnapshot
     }
 
     /**
+     * The file as a conversion to MKV with no edit would write it, for a video Edit Tracks converts.
+     * An AVI and most other such containers hold no Default or Forced flag, and mkvmerge then
+     * writes every track as a default one that is not forced, so an edit that only says so again
+     * is no edit, and a video is not converted for it.
+     */
+    public function asMkv(): self
+    {
+        $written = ['default' => TrackFlagState::KnownTrue, 'forced' => TrackFlagState::KnownFalse];
+        $tracks = array_map(static function (TrackSnapshot $track) use ($written): TrackSnapshot {
+            $flags = $track->flags;
+            foreach ($written as $flag => $state) {
+                if ($track->flag($flag) === TrackFlagState::Unknown) {
+                    $flags[$flag] = $state;
+                }
+            }
+
+            return $track->withFlags($flags);
+        }, $this->tracks);
+
+        return new self($this->mediaFileId, $this->path, $this->container, $this->originalLanguage, $tracks, $this->warnings);
+    }
+
+    /** The file with another container, such as an MP4 planned as the MKV it becomes. */
+    public function inContainer(string $container): self
+    {
+        return new self($this->mediaFileId, $this->path, $container, $this->originalLanguage, $this->tracks, $this->warnings);
+    }
+
+    /**
      * Every track as a plan lists the ones it was made from.
      *
      * @return list<TrackSourceRef>

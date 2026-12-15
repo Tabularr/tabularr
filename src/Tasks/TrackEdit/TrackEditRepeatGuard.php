@@ -55,7 +55,7 @@ final readonly class TrackEditRepeatGuard
      * @param string $presetKey The key of the chain of presets, which their recipes make.
      * @param list<TrackRecipeV2> $recipes
      */
-    public function look(string $presetKey, array $recipes, TrackFileSnapshot $file, TrackCompilationPreview $preview, int $now): TrackEditRepeatLook
+    public function look(string $presetKey, array $recipes, TrackFileSnapshot $file, TrackCompilationPreview $preview, int $now, bool $converts = false): TrackEditRepeatLook
     {
         if (!TrackEditSecondRun::changesFile($preview)) {
             return TrackEditRepeatLook::Settles;
@@ -68,7 +68,7 @@ final readonly class TrackEditRepeatGuard
         if ($this->wasLeft($presetKey, $file, $now)) {
             return TrackEditRepeatLook::Left;
         }
-        $this->leftStates->remember($presetKey, TrackEditSecondRun::stateKeyAsRead($file, $preview), $now)->log($this->resultHandler, __METHOD__);
+        $this->leftStates->remember($presetKey, TrackEditSecondRun::stateKeyAsRead($file, $preview, $converts), $now)->log($this->resultHandler, __METHOD__);
 
         return TrackEditRepeatLook::ChangesOnce;
     }

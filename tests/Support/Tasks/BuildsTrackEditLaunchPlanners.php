@@ -54,6 +54,7 @@ trait BuildsTrackEditLaunchPlanners
             new TrackEditRepeatGuard($compiler, $recipes->languages(), new TrackEditLeftStatesFactory()->repository, $snapshots, new ResultHandler($logger)),
             $logger,
             new ResultHandler($logger),
+            TrackEditConversions::create(),
         );
     }
 }

@@ -6,6 +6,7 @@ namespace App\Tasks\Execution;
 
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\Models\TaskPreset;
+use App\Tasks\TrackEdit\TrackEditConversion;
 use App\Tasks\User\Convert\EditTracks;
 
 /** The immutable preset and posted options, with their task's refusal. */
@@ -40,6 +41,12 @@ final readonly class TaskLaunchOptions
                 }
                 if ($trackRecipes !== []) {
                     $options['track_recipes'] = $trackRecipes;
+                }
+                // The presets apply together, so one that converts the videos its edits need an MKV
+                // for decides for the run, unless the run says otherwise itself.
+                if (!array_key_exists(TrackEditConversion::OPTION, $options)
+                    && array_any($presets, static fn(TaskPreset $preset): bool => TrackEditConversion::isOn($preset->options))) {
+                    $options[TrackEditConversion::OPTION] = true;
                 }
             }
         }

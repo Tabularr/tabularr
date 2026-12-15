@@ -49,6 +49,16 @@ final readonly class TrackSnapshot
         return trim($this->rawLanguage) === '' ? $this->language : $this->rawLanguage;
     }
 
+    /**
+     * The same track with other flags.
+     *
+     * @param array<string, TrackFlagState> $flags
+     */
+    public function withFlags(array $flags): self
+    {
+        return clone($this, ['flags' => $flags]);
+    }
+
     public function flag(string $name): TrackFlagState
     {
         return $this->flags[$name] ?? TrackFlagState::Unknown;
