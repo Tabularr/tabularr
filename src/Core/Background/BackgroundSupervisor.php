@@ -555,7 +555,7 @@ class BackgroundSupervisor
 
             // The first failure of a row of them is the one Events row, and the next ones go to the log.
             return Result::commandFailure($spawned->getMessage(), $failedStarts === 0 ? $spawned->getLogLevel() : LogLevel::Verbose)
-                ->withCategory(LogCategory::forClass(self::class))
+                ->withCategory($spawned->getCategory() ?? LogCategory::forClass(self::class))
                 ->log($this->resultHandler, __METHOD__);
         }
         $runnerPid = $spawned->getValue();
@@ -563,7 +563,7 @@ class BackgroundSupervisor
         $this->launchRecord->write($launch->withOutcome($runnerPid, $startMark ?? '', ''));
 
         return Result::success($spawned->getMessage(), $spawned->getLogLevel())
-            ->withCategory(LogCategory::forClass(self::class))
+            ->withCategory($spawned->getCategory() ?? LogCategory::forClass(self::class))
             ->log($this->resultHandler, __METHOD__);
     }
 
