@@ -6,7 +6,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Config\Config;
 use App\Core\Database\MainDatabase;
-use App\Core\Database\Migration\Steps\V335SeriesTypes;
+use App\Core\Database\Migration\Steps\V336SeriesTypes;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
@@ -17,13 +17,13 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * Mirrors: src/Core/Database/Migration/Steps/V335SeriesTypes.php
+ * Mirrors: src/Core/Database/Migration/Steps/V336SeriesTypes.php
  *
- * V335 gives the media manager titles of a database of V334 the column of the type Sonarr gives a
+ * V336 gives the media manager titles of a database of V335 the column of the type Sonarr gives a
  * series, as a fresh database has it, empty for each series until Sonarr is read, keeps every row,
  * and adds nothing on a second run.
  */
-final class V335SeriesTypesTest extends TestCase
+final class V336SeriesTypesTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
@@ -47,7 +47,7 @@ final class V335SeriesTypesTest extends TestCase
         $this->db->close();
     }
 
-    public function testTheStepGivesADatabaseOfV334TheColumnAFreshOneHasAndKeepsEveryRow(): void
+    public function testTheStepGivesADatabaseOfV335TheColumnAFreshOneHasAndKeepsEveryRow(): void
     {
         $fresh = $this->column();
         self::assertSame('TEXT', $fresh, 'A fresh database has the column.');
@@ -56,8 +56,8 @@ final class V335SeriesTypesTest extends TestCase
         $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'Show', '/tv/Show', 'series', '2026-12-01 00:00:00', '2026-12-01 00:00:00')");
         $this->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, remote_id, title, created_at, updated_at)
                      VALUES (1, 4, 'sonarr', '900', 'Show', '2026-12-01 00:00:00', '2026-12-01 00:00:00')");
-        $step = new V335SeriesTypes();
-        self::assertSame(335, $step->targetVersion());
+        $step = new V336SeriesTypes();
+        self::assertSame(336, $step->targetVersion());
 
         self::assertTrue($this->apply($step));
         self::assertSame($fresh, $this->column());
@@ -79,7 +79,7 @@ final class V335SeriesTypesTest extends TestCase
         return is_array($row) ? RowCast::string($row['type'] ?? null) : null;
     }
 
-    private function apply(V335SeriesTypes $step): bool
+    private function apply(V336SeriesTypes $step): bool
     {
         $logger = self::createStub(LoggerInterface::class);
 
