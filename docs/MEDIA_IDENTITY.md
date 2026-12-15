@@ -510,8 +510,8 @@ the gone one, and its own rows. In one transaction, `TitleMerge`:
    row of, and deletes the others, so no two titles answer for one Sonarr series or one Plex item.
    The kept title's added date follows the rows it took, through the triggers that date titles.
 5. Writes the merge's row of the [Title History](#title-history) with what Split Apart needs: the
-   rows moved and the items they left, the copies made, and the kept title's choices before and
-   after the copy.
+   rows moved and the items they left, the items, episodes, and seasons made on the kept title, the
+   copies made, and the kept title's choices before and after the copy.
 
 A merged title holds no file row, so every list and count that reads files leaves it out, and
 Remove Empty Titles and the titles emptied by moves leave it out by its mark, because Split Apart
@@ -546,11 +546,23 @@ the file rows go back to the items they left, each copy the merge made is remove
 the merge gave the kept title that still holds what it gave is written back to what it was. A
 change made after the merge stays with the kept title, because the person made it on the title
 whose folder holds the files, and every live file stays there too. The media manager and media
-server rows stay with the kept title, because the next sync reads them there. A person's split
-writes the pair to `media_title_split_choices`, so Tabularr never merges the two again, and Merge
-Again undoes it while the other title holds no live file. Tabularr splits a merge by itself when a
-live file appears in the merged title's own folder, because the evidence that merged it is gone,
-and keeps nothing apart then.
+server rows stay with the kept title, because the next sync reads them there. When a title moved
+twice, so that its kept title was merged on into a third one, the file rows come back from the third
+title, and splitting the second merge leaves them where they are.
+
+A person's split also removes the items, episodes, and seasons that the merge made on the kept title
+for what only the merged title held, while nothing came to them since. An item that holds a file row,
+a removed one included, or a subtitle check stays, and so does an episode or a season that an item, a
+media manager, a media server, an NFO file, a credit, or a match names, because a scan or a person
+put that there. All of them stay while the kept title is merged into a third one, because that
+merge's row names the items its own Split Apart gives the files back to.
+
+A person's split writes the pair to `media_title_split_choices`, so Tabularr never merges the two
+again, and Merge Again undoes it while the other title holds no live file. Merge Again refuses a pair
+whose newest merge or split is not a person's Split Apart, and a Merge Again that cannot merge leaves
+the two kept apart. Tabularr splits a merge by itself when a live file appears in the merged title's
+own folder, because the evidence that merged it is gone, and keeps nothing apart then. That split runs
+inside a scan, which deletes no identity, so it leaves the empty items.
 
 V331 drops `media_title_move_pairs`, which held the pairs Metadata Matches offered before. The pairs
 a person kept apart with Keep Both are copied to `media_title_split_choices`. A pair still waiting is
@@ -684,7 +696,7 @@ restarts after a purge, and a file that comes back clears its absence. `FileRemo
 the reason in words for a list or report, and Export Library List writes these reads
 to files a person keeps outside the app.
 
-Identity rows are removed only by user-confirmed purges in `LibraryDataPurger`. The
+Identity rows are removed by user-confirmed purges in `LibraryDataPurger`. The
 "Purge Scanned Data" action, `purgeByPath`, and `purgeByLibrary`, is gated behind a confirm
 modal warning that history links will be deleted, and runs as the Purge Scanned Data system
 task once the person confirms it. "Remove Empty Titles", "Remove Albums
@@ -693,11 +705,16 @@ person checked, and they remove the narrower sets
 described under
 [The one destructive path](#the-one-destructive-path-ref-counted-purge-scanned-data).
 
-`IdentityDeleteMustUsePurgerRule` fences both ways in. The
+A person's Split Apart is the one other way. It removes only the empty items, episodes, and seasons
+that the merge it undoes made, as [A title whose folder moved merges by
+itself](#a-title-whose-folder-moved-merges-by-itself) says, so nothing a scan or a person made goes.
+
+`IdentityDeleteMustUsePurgerRule` fences every way in. The
 `MediaIdentityPurgeRepository::deleteOrphaned*()` methods may be called only from
-`LibraryDataPurger`, and no class outside the two identity repositories may write a raw
+`LibraryDataPurger`, and no class outside the identity repositories may write a raw
 `DELETE FROM` against an identity table. `MediaIdentityRepository` writes one, when
-`replaceItemEntryLinks()` rewrites an item's `media_entry_items` rows.
+`replaceItemEntryLinks()` rewrites an item's `media_entry_items` rows, and
+`TitleMergeRepository::deleteMadeIdentity()` writes Split Apart's.
 
 `MediaFileRepositoryCleanupTest` pins that `deleteOrphanedMediaTitlesInScope()` stays
 deleted. That method ran the orphan sweep from the per-scan cleanup path, so every scan purged

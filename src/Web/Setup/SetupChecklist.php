@@ -409,24 +409,27 @@ final class SetupChecklist
      *
      * A feature whose connection need is not met says what it needs, as the Features step does,
      * from {@see ProviderAvailability::unmetSentence()}, whatever its switches hold, because they
-     * stay as saved and work once the connection is there.
+     * stay as saved and work once the connection is there. While that sentence names a connection
+     * that has no API key, the line opens the Connections page, where the key is entered.
      */
     private function feature(Feature $feature): SetupLine
     {
         $need = $feature->connectionNeed();
         $needs = $need === null ? '' : $this->providerAvailability->unmetSentence($need);
         if ($need !== null && $needs !== '') {
+            $namesConnection = $needs !== $need->sentence();
+
             return new SetupLine(
                 $feature->label(),
                 SetupStep::Features,
                 SetupMark::Done,
                 $needs,
                 '',
-                $feature->settingsPage(),
-                $feature->settingsSection(),
+                $namesConnection ? SettingsDestination::Connections : $feature->settingsPage(),
+                $namesConnection ? '' : $feature->settingsSection(),
                 // "Needs a media server" reads on as "Media Server Matching needs a media server",
                 // and a sentence that names a connection without an API key follows a colon.
-                brief: $feature->label() . ($needs === $need->sentence() ? ' ' : ': ') . lcfirst($needs),
+                brief: $feature->label() . ($namesConnection ? ': ' : ' ') . lcfirst($needs),
             );
         }
         $on = array_values(array_filter($feature->switches(), fn(FeatureSetting $switch): bool => $this->config->settingBool($switch->key)));

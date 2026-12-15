@@ -103,10 +103,7 @@ final class TitleHistoryController
         if ($titleId === null || $otherId < 1) {
             return Response::html($this->error('A title and the title split from it are required.'), 400);
         }
-        $forgot = $this->merges->forgetKeptApart($titleId, $otherId)->log($this->resultHandler, __METHOD__);
-        $merged = $forgot->isFailure()
-            ? $forgot
-            : $this->merge->merge($otherId, $titleId, TitleChangeCause::person(), 'person', DbClock::now())->log($this->resultHandler, __METHOD__);
+        $merged = $this->merge->mergeAgain($otherId, $titleId, DbClock::now())->log($this->resultHandler, __METHOD__);
         if ($merged->isFailure()) {
             return $this->body($titleId, ReaderMessage::of($merged), true);
         }

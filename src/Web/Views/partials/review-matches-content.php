@@ -409,7 +409,7 @@ $halfTips = [];
             <article class="card card--sm pm-row<?= $rematch ? ' pm-row--matched' : '' ?><?= $detailsDefault ? ' is-details' : '' ?>" data-match-target data-match-title="<?= (int) $row->titleId ?>" data-morph-key="title-<?= (int) $row->titleId ?>">
                 <p class="pm-row-bar"><?= $barIcon ?><?= ViewEscape::escape($row->needsMatch() ? 'Needs a match' : $row->stateLabel()) ?></p>
                 <header class="pm-row-head"<?= RowMenu::row('review-title', TitleYear::name($row->title, $row->year)) ?><?= RowMenu::paths([['path' => $row->titlePath, 'folder' => true]]) ?>>
-                    <span class="media-panel-poster pm-poster">
+                    <span class="media-panel-poster<?= $row->poster === '' ? ' media-panel-poster--empty' : '' ?> pm-poster">
                         <?php if ($row->poster !== ''): ?>
                             <img src="<?= ViewEscape::escape($row->poster) ?>" alt="" loading="lazy" width="60" height="90" data-action-error="detail-panel.poster-fallback">
                         <?php else: ?>

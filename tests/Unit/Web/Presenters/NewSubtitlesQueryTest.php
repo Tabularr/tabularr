@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Presenters;
 
 use App\Config\SettingsRegistry;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleOrder;
 use App\Web\Http\Request;
 use App\Web\Presenters\NewSubtitlesQuery;
 use App\Web\Presenters\NewSubtitlesView;
@@ -40,6 +41,20 @@ final class NewSubtitlesQueryTest extends TestCase
 
         self::assertEquals($query, NewSubtitlesQuery::fromRequest(new Request('GET', '/new-subtitles', $input)));
         self::assertSame(['en', 'none'], $query->languages);
+    }
+
+    /** The order is in the address only while it is not Title, and every copy of the query keeps it. */
+    public function testTheAddressNamesTheOrderUnlessItIsTitle(): void
+    {
+        $newest = NewSubtitlesQuery::fromRequest(new Request('GET', '/new-subtitles', ['sort' => 'newest']));
+
+        self::assertSame(NewSubtitleOrder::Newest, $newest->order);
+        self::assertSame('/new-subtitles?sort=newest&page=2', $newest->withPage(2)->url());
+        self::assertSame('/new-subtitles?status=ignored&sort=newest', $newest->withStatus(NewSubtitlesView::Ignored)->url());
+        self::assertFalse($newest->isFiltered(), 'An order hides no row.');
+        foreach (['title', '', 'size'] as $value) {
+            self::assertSame('/new-subtitles', NewSubtitlesQuery::fromRequest(new Request('GET', '/new-subtitles', ['sort' => $value]))->url());
+        }
     }
 
     /**

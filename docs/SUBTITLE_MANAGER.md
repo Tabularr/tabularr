@@ -126,6 +126,9 @@ probing a file.
   is refused before the dialog opens when it holds more than 1,000 video files, and only video
   files count toward that, through `EditFileLimit::videoFiles()`, so the subtitle files in a
   show's folders do not refuse a show whose videos fit.
+- The tree lists its videos by path. A Review of New Subtitles lists them in the order of the files
+  it names, which is the order of the page, because `SubtitleManagerScope::keepingOrder()` sends
+  `keep_order` with every request of the tree, so a tree drawn again keeps it too.
 - `ExternalSubtitleReader::describe()` reads one external file's fingerprint and cue count,
   for the rows a person opens, one file at a time.
 - `SubtitleSourceDetailsReader` reads the cue count and language each external text row shows.
@@ -871,7 +874,7 @@ so on All it leaves the checked and ignored rows alone, and on Checked or Ignore
 
 | Method | For |
 |---|---|
-| `listings($filter, $limit, $offset)` and `count($filter)` | One page of rows, grouped by title and season, and the pager's total |
+| `listings($filter, $limit, $offset, $order)` and `count($filter)` | One page of rows, grouped by title and season, with the titles in the `NewSubtitleOrder` the `sort` key names, and the pager's total. Newest orders the titles by the newest row of each that the filter matches |
 | `statusCounts($filter)` | The counts in the status menu, whatever status the filter names |
 | `languageCounts($filter)` | The languages of the list, most rows first, whatever languages the filter names |
 | `alertCounts($filter)` | How many rows show each `NewSubtitleAlertKind`, and `all` for every row, whatever kind the filter names, which the Alerts menu lists |

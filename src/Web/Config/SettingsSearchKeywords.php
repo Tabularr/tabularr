@@ -47,6 +47,7 @@ final class SettingsSearchKeywords
             'ui.player_bitmap_subtitle_mode' => ['pgs subtitles', 'vobsub', 'image subtitles', 'subtitels', 'subs'],
             'ui.player_default_volume' => ['sound level', 'audio volume', 'loudness'],
             'performance' => ['speed', 'slow'],
+            'ui.library_stats_ttl_minutes' => ['recalculate'],
             'ui.online_presets' => ['download presets', 'shared presets'],
         ],
         'libraries' => [
