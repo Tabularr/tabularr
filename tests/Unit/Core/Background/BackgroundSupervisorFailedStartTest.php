@@ -18,6 +18,7 @@ use App\Core\Utils\ResultHandler;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * Covers a background runner that {@see BackgroundSupervisor} launched and that has not taken the
@@ -29,6 +30,8 @@ use Tests\Support\Logging\SpyLogger;
  */
 final class BackgroundSupervisorFailedStartTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     /** The pid of the web server, which is this process, as it is for a check made by a web worker. */
     private int $serverPid;
 
@@ -63,18 +66,10 @@ final class BackgroundSupervisorFailedStartTest extends TestCase
         parent::setUp();
         $this->serverPid = (int) getmypid();
         $this->running = [$this->serverPid];
-        $this->runtimeDir = sys_get_temp_dir() . '/failed_start_' . bin2hex(random_bytes(6));
-        mkdir($this->runtimeDir, 0777, true);
+        $this->runtimeDir = $this->createTemporaryDirectory('failed-start');
         $this->clock = new SettableMonotonicClock();
         $this->logger = new SpyLogger();
         $this->lease = new ProcessLeaseStatus('', 0, '', null);
-    }
-
-    protected function tearDown(): void
-    {
-        array_map(unlink(...), glob($this->runtimeDir . '/*') ?: []);
-        rmdir($this->runtimeDir);
-        parent::tearDown();
     }
 
     /**

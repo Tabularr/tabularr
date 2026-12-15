@@ -19,6 +19,7 @@ use App\Core\Process\ServerProcess;
 use App\Core\Utils\ResultHandler;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * Fences {@see BackgroundSupervisor}. "is the background runner alive? if not, start
@@ -36,6 +37,8 @@ use Tests\Support\Logging\SpyLogger;
  */
 final class BackgroundSupervisorTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     /**
      *  The inversion the merge introduced, and the one a future change is most likely
      * to undo by reinstating a "nothing to watch" short-circuit here.
@@ -299,14 +302,11 @@ final class BackgroundSupervisorTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->runtimeDir = sys_get_temp_dir() . '/supervisor_test_' . bin2hex(random_bytes(6));
-        mkdir($this->runtimeDir, 0777, true);
+        $this->runtimeDir = $this->createTemporaryDirectory('supervisor');
     }
 
     protected function tearDown(): void
     {
-        array_map(unlink(...), glob($this->runtimeDir . '/*') ?: []);
-        rmdir($this->runtimeDir);
         // putenv() with no '=' removes the variable from this process for good; leaving it
         // set would switch the gate on for every test that runs after this class in the
         // same process, and those all assert that a launch DID happen.
