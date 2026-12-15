@@ -38,6 +38,8 @@ final readonly class OptionSpec
      * @param Closure|null $apply Applies a parsed value to a CliOptions instance (`fn(CliOptions, mixed): void`). Null for parse-only options.
      * @param string $helpArg The argument placeholder shown in help (e.g. `<bool>`, `<path>`).
      * @param string $helpText The one-line help description.
+     * @param bool $ofProcess Whether the option describes the process, such as what its console shows, and so holds for
+     *        every run the process takes. Every other option belongs to the run the command line started and to no other.
      * @phpstan-param (Closure(CliOptions, mixed): void)|null $apply
      */
     public function __construct(
@@ -47,6 +49,7 @@ final readonly class OptionSpec
         public ?Closure $apply,
         public string   $helpArg,
         public string   $helpText,
+        public bool     $ofProcess = false,
     ) {}
 
     /** True for the repeatable list options (accumulate into an array, allow repetition). */
