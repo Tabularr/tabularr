@@ -32,7 +32,8 @@ use App\Web\Presenters\RenameInSonarrRow;
  *
  * Sonarr's placement of each file is the check, so every file whose name is out of date is listed
  * with the name Sonarr gives its episode, whatever a person answered about it. Opening the dialog
- * asks Sonarr once, and a page asks it nothing.
+ * asks Sonarr for the names, and where it would rename none of the files also whether it renames files
+ * at all, and a page asks it nothing.
  */
 final readonly class RenameInSonarr
 {
@@ -88,7 +89,10 @@ final readonly class RenameInSonarr
             $rows[] = new RenameInSonarrRow($file->fileId, $file->fileName, $newName, $rename !== null ? $rename->skipReason ?? '' : '');
         }
 
-        return Result::successWithObject(new RenameInSonarrPreview($rows), 'Rename in Sonarr previewed.', LogLevel::Debug);
+        // Sonarr's preview is the same empty one where each name is right and where it renames no file at all, so only then is it asked which.
+        $keepsNames = array_all($rows, static fn(RenameInSonarrRow $row): bool => $row->newName === '') && $renamer->renamesFiles($resolved->getValue()) === false;
+
+        return Result::successWithObject(new RenameInSonarrPreview($rows, keepsNames: $keepsNames), 'Rename in Sonarr previewed.', LogLevel::Debug);
     }
 
     /**
