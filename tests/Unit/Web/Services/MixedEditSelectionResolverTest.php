@@ -234,7 +234,7 @@ final class MixedEditSelectionResolverTest extends TestCase
     /**
      * Edit Tracks counts the files whose tracks it shows. A folder adds its videos alone, so the
      * subtitles, artwork, and NFO file beside the episodes are neither listed nor counted, and an
-     * AVI is listed with its Convert to MKV note but does not count.
+     * AVI counts as the MKV does, because its tracks are edited too.
      */
     public function testEditTracksCountsOnlyTheFilesWhoseTracksItShows(): void
     {
@@ -253,7 +253,7 @@ final class MixedEditSelectionResolverTest extends TestCase
         $result = (new MixedEditSelectionResolver($files, $titles))->resolve(
             new Request('GET', '/edit', ['folder_paths' => ['/media/Show']]),
             'Edit Tracks',
-            EditFileLimit::trackFiles(2),
+            EditFileLimit::trackFiles(3),
         );
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
@@ -284,7 +284,7 @@ final class MixedEditSelectionResolverTest extends TestCase
 
         self::assertTrue($result->isInvalidArgumentFailure());
         self::assertSame(
-            'Edit Tracks opens at most 2 MKV, MP4, and M4V files at once, and this selection holds more than 2. Select fewer files or folders, such as one season folder of a show.',
+            'Edit Tracks opens at most 2 video files at once, and this selection holds more than 2. Select fewer files or folders, such as one season folder of a show.',
             $result->getMessage(),
         );
     }
@@ -297,7 +297,7 @@ final class MixedEditSelectionResolverTest extends TestCase
     public function testSelectedFilesAloneAreHeldToTheLimit(): void
     {
         $files = $this->createMock(MediaFileScopeRepository::class);
-        $files->expects(self::once())->method('firstIdsWithExtension')->with([1, 2, 3], ['mkv', 'mp4', 'm4v'], 3)->willReturn([1, 2, 3]);
+        $files->expects(self::once())->method('firstIdsWithExtension')->with([1, 2, 3], self::containsEqual('avi'), 3)->willReturn([1, 2, 3]);
         $files->expects(self::never())->method('streamLiveFilesByIds');
         $files->expects(self::never())->method('streamLiveFilesByFolderPaths');
 
@@ -308,14 +308,14 @@ final class MixedEditSelectionResolverTest extends TestCase
         );
 
         self::assertTrue($result->isInvalidArgumentFailure());
-        self::assertStringStartsWith('Edit Tracks opens at most 2 MKV, MP4, and M4V files at once', $result->getMessage());
+        self::assertStringStartsWith('Edit Tracks opens at most 2 video files at once', $result->getMessage());
     }
 
     /** A selected file without tracks is listed, because the person chose it, but does not count. */
     public function testSelectedFilesWithoutTracksAreListedButDoNotCount(): void
     {
         $files = $this->createMock(MediaFileScopeRepository::class);
-        $files->expects(self::once())->method('firstIdsWithExtension')->with([1, 2, 3, 4], ['mkv', 'mp4', 'm4v'], 3)->willReturn([1, 3]);
+        $files->expects(self::once())->method('firstIdsWithExtension')->with([1, 2, 3, 4], self::containsEqual('avi'), 3)->willReturn([1, 3]);
         $files->expects(self::once())->method('streamLiveFilesByIds')
             ->willReturnCallback(self::visiting([1 => '/m/S/a.mkv', 2 => '/m/S/a.srt', 3 => '/m/S/b.mkv', 4 => '/m/S/cover.jpg']));
         $files->method('streamLiveFilesByFolderPaths')->willReturn(true);

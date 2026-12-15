@@ -46,7 +46,7 @@ export const FIELD_CHANGED = "edit-tracks:field-changed";
 /**
  * One file of the dialog.
  * @typedef {{id: string, path: string, filename: string, container: string, iconHtml: string,
- *     supported: boolean, reason: string, analysis: Array<Record<string, unknown>>, analysisHtml: string,
+ *     supported: boolean, converts: boolean, reason: string, analysis: Array<Record<string, unknown>>, analysisHtml: string,
  *     tracks: TrackRecord[], sourceOrder: string[], counts: Record<string, number>, hidden: boolean,
  *     presetSkipped: boolean, changed: boolean, issueErrors: number, issueWarnings: number}} FileRecord
  */
@@ -161,6 +161,7 @@ function fileRecord(view) {
         container: text(view.container),
         iconHtml: text(view.iconHtml),
         supported: Boolean(view.supported),
+        converts: Boolean(view.converts),
         reason: text(view.reason),
         analysis: Array.isArray(view.analysis) ? view.analysis : [],
         analysisHtml: text(view.analysisHtml),

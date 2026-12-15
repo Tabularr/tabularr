@@ -8,15 +8,21 @@ use App\Core\Utils\Cast;
 use App\Library\Exclusions\ExtensionListParser;
 use App\Library\Extensions\ExtensionGroups;
 use App\Library\Rename\SidecarFiles;
+use App\Library\Scanner\FilmFileRoleParser;
 use App\MediaProcessing\Formats\VideoContainers;
+use App\Tasks\TrackEdit\Compiler\TrackCompilationNote;
+use App\Tasks\TrackEdit\Compiler\TrackCompilationNoteCode;
+use App\Tasks\TrackEdit\Compiler\TrackCompilationPreview;
+use App\Tasks\TrackEdit\Compiler\TrackRecipeV2Compiler;
+use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeV2;
 
 /**
  * Which videos a run of Edit Tracks converts to MKV, so it can edit tracks their container cannot
  * hold. The option is off by default, and the check in the Edit Tracks dialog sends the same one.
  *
  * Only a video is converted. An audio file, a subtitle file, and a disc image are no video to
- * {@see SidecarFiles::isVideo()}, and the batch leaves a disc folder whole for every task that
- * rewrites files.
+ * {@see SidecarFiles::isVideo()}, and a video inside a disc folder such as `BDMV` is part of a disc
+ * that plays only while its files stay as they are.
  */
 final readonly class TrackEditConversion
 {
@@ -38,11 +44,45 @@ final readonly class TrackEditConversion
         return Cast::toBool($options[self::OPTION] ?? self::DEFAULT);
     }
 
-    /** Whether the file is a video in a container whose tracks Edit Tracks cannot write. */
+    /** Whether the file is a video in a container whose tracks Edit Tracks cannot write, which a run may convert. */
     public static function isUnsupportedVideo(string $path): bool
     {
-        return SidecarFiles::isVideo(basename($path))
+        return self::isConvertible($path)
             && !VideoContainers::has(VideoContainers::EDIT_TRACKS, pathinfo($path, PATHINFO_EXTENSION));
+    }
+
+    /** Whether the file is a video a run may convert, and not a file of a disc folder. */
+    public static function isConvertible(string $path): bool
+    {
+        $folders = array_map(strtolower(...), explode('/', str_replace('\\', '/', dirname($path))));
+
+        return SidecarFiles::isVideo(basename($path)) && array_intersect($folders, FilmFileRoleParser::DISC_FOLDERS) === [];
+    }
+
+    /**
+     * Compiles the presets for a file as a run edits it: a video in a container Edit Tracks cannot
+     * write as the MKV it becomes, and an MP4 as an MKV only for an edit that does not fit an MP4.
+     * The file it was compiled for comes back with the preview, and whether its edit needs the
+     * conversion. With `$converts` off an MP4 that cannot hold the edit comes back skipped.
+     *
+     * @param list<TrackRecipeV2> $recipes
+     * @param array<string, string> $languageNames
+     * @return array{TrackFileSnapshot, TrackCompilationPreview, bool}
+     */
+    public static function compile(TrackRecipeV2Compiler $compiler, TrackFileSnapshot $snapshot, array $recipes, array $languageNames, bool $converts): array
+    {
+        $unsupported = $converts && self::isUnsupportedVideo($snapshot->path);
+        $file = $unsupported ? $snapshot->asMkv() : $snapshot;
+        $preview = $compiler->compile($file, $recipes, $languageNames);
+        if ($converts && !$unsupported && array_any($preview->notes, static fn(TrackCompilationNote $note): bool => $note->code === TrackCompilationNoteCode::Mp4WithoutDefault)) {
+            $asMkv = $file->inContainer('mkv')->asMkv();
+            $inMkv = $compiler->compile($asMkv, $recipes, $languageNames);
+            if (TrackEditSecondRun::changesFile($inMkv)) {
+                return [$asMkv, $inMkv, true];
+            }
+        }
+
+        return [$file, $preview, $unsupported && TrackEditSecondRun::changesFile($preview)];
     }
 
     /**
@@ -80,7 +120,7 @@ final readonly class TrackEditConversion
      */
     public function takes(array $options, string $path): bool
     {
-        if (!self::isOn($options) || !SidecarFiles::isVideo(basename($path))) {
+        if (!self::isOn($options) || !self::isConvertible($path)) {
             return false;
         }
         $listed = $options['include_extensions'] ?? VideoContainers::EDIT_TRACKS;

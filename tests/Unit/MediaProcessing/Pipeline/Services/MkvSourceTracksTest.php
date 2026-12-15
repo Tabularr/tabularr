@@ -376,15 +376,15 @@ final class MkvSourceTracksTest extends TestCase
             ['key' => 3, 'kind' => 'audio', 'number' => 4],
             ['key' => 4, 'kind' => 'subtitle', 'number' => 5],
         ];
-        $ids = fn(array $tracks): Result => $this->tracks(self::container('QuickTime/MP4', $tracks), [], null)->trackIds('/media/a.mov', $wanted);
+        $ids = fn(mixed ...$tracks): Result => $this->tracks(['container' => ['type' => 'QuickTime/MP4', 'supported' => true], 'tracks' => $tracks], [], null)->trackIds('/media/a.mov', $wanted);
 
-        $numbered = $ids([self::mkv(0, 'video', ['number' => 1]), self::mkv(1, 'audio', ['number' => 4]), self::mkv(2, 'audio', ['number' => 3])]);
+        $numbered = $ids(self::mkv(0, 'video', ['number' => 1]), self::mkv(1, 'audio', ['number' => 4]), self::mkv(2, 'audio', ['number' => 3]));
         self::assertSame([0 => 0, 3 => 1, 2 => 2], $numbered->getValue(), 'the subtitle track is not read');
 
-        $counted = $ids([self::mkv(0, 'video'), self::mkv(1, 'audio'), self::mkv(2, 'audio'), self::mkv(3, 'subtitles')]);
+        $counted = $ids(self::mkv(0, 'video'), self::mkv(1, 'audio'), self::mkv(2, 'audio'), self::mkv(3, 'subtitles'));
         self::assertSame([0 => 0, 2 => 1, 3 => 2, 4 => 3], $counted->getValue());
 
-        $unsure = $ids([self::mkv(0, 'video'), self::mkv(1, 'audio')]);
+        $unsure = $ids(self::mkv(0, 'video'), self::mkv(1, 'audio'));
         self::assertTrue($unsure->isFailure(), 'one of the two audio tracks is missing, and nothing says which');
     }
 }

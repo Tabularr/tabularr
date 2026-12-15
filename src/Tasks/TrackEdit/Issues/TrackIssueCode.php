@@ -44,8 +44,7 @@ enum TrackIssueCode: string
     public function blocking(): TrackIssueBlocking
     {
         return match ($this) {
-            self::NoTracks, self::LastVideoRemoved, self::LastAudioRemoved,
-            self::Mp4DefaultsCleared, self::InvalidPlan, self::StaleIdentity => TrackIssueBlocking::Hard,
+            self::NoTracks, self::LastVideoRemoved, self::LastAudioRemoved, self::InvalidPlan, self::StaleIdentity => TrackIssueBlocking::Hard,
             default => TrackIssueBlocking::None,
         };
     }

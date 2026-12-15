@@ -46,7 +46,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\FileLookup;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Tasks\TaskKeys;
-use Tests\Support\Tasks\TrackEditConversions;
+use Tests\Support\Tasks\TrackEditConversionFactory;
 use Tests\Support\Tasks\TrackEditLeftStatesFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\TrackRecipes;
@@ -139,7 +139,7 @@ final class TrackEditFastReadPlanTest extends TestCase
         $recorder = self::createStub(TrackPropertyRecorder::class);
         $recorder->method('read')->willReturn(Result::successWithArray([]));
         $applier = new TrackEditApplier(self::createStub(MkvPropEditProcessor::class), $merge, self::createStub(FfmpegProcessor::class), self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class), $recorder, $normalizer, new TrackSourceMatcher($normalizer));
-        $task = new EditTracks($config, self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class), $registry, $applier, $mediainfo, new TrackEditLeftStatesFactory()->guard(new TrackRecipes()), self::createStub(TrackEditStartPlanner::class), self::createStub(TrackEditConverter::class), TrackEditConversions::create(), new TaskRunOptions());
+        $task = new EditTracks($config, self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class), $registry, $applier, $mediainfo, new TrackEditLeftStatesFactory()->guard(new TrackRecipes()), self::createStub(TrackEditStartPlanner::class), self::createStub(TrackEditConverter::class), TrackEditConversionFactory::create(), new TaskRunOptions());
 
         $result = $task->processItem(new TaskRunFile($path));
         self::assertTrue($result->isSuccess(), $result->getMessage());
@@ -178,7 +178,7 @@ final class TrackEditFastReadPlanTest extends TestCase
             new TrackEditRepeatGuard($recipes->compiler(), $recipes->languages(), new TrackEditLeftStatesFactory()->repository, $snapshots, $resultHandler),
             $logger,
             $resultHandler,
-            TrackEditConversions::create(),
+            TrackEditConversionFactory::create(),
         );
     }
 

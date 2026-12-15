@@ -153,6 +153,34 @@ describe("mounted task options", () => {
         expect(first.collect().quality).toBe(20);
     });
 
+    it("follows a chosen track preset that converts, and keeps a person's own choice", async () => {
+        document.body.insertAdjacentHTML("beforeend", '<script type="application/json" id="task-keys">{"editTracks": "c89a360c"}</script>');
+        const bar = document.createElement("div");
+        document.body.appendChild(bar);
+        window.htmx = {ajax: vi.fn((_method, _url, {target}) => {
+            target.innerHTML = `<div data-task-key="c89a360c" data-presets='[{"id":3,"preset_name":"Plain","options":{}},{"id":4,"preset_name":"Converts","options":{"convert_to_mkv":true}}]'>
+                <div id="preset-ids" data-token-field='{"orderable":true,"values":[],"options":[{"value":"3","label":"Plain"},{"value":"4","label":"Converts"}]}'></div></div>`;
+            target.dispatchEvent(new CustomEvent("htmx:afterSettle"));
+        })};
+        const editor = mount({key: "c89a360c", label: "Edit Tracks", default_options: {convert_to_mkv: false},
+            options_schema: [{key: "convert_to_mkv", type: "checkbox", label: "Convert Unsupported Videos to MKV", folded: true}]}, {presetHost: bar});
+        await editor.loadPresets();
+        const choose = (...ids) => {
+            const host = bar.querySelector("[data-token-field]");
+            getTokenField(host.id).setValues(ids);
+            host.dispatchEvent(new Event("change", {bubbles: true}));
+        };
+
+        choose("4");
+        expect(editor.collect()).toMatchObject({convert_to_mkv: true, preset_ids: ["4"]});
+        choose("3");
+        expect(editor.collect().convert_to_mkv).toBe(false);
+
+        field(editor, "convert_to_mkv").checked = true;
+        choose("3");
+        expect(editor.collect().convert_to_mkv).toBe(true);
+    });
+
     it("stops answering its fields after a replacement editor mounts on them", () => {
         const host = document.createElement("div");
         document.body.appendChild(host);

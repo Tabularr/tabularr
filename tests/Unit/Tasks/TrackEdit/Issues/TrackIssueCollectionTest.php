@@ -76,9 +76,10 @@ final class TrackIssueCollectionTest extends TestCase
         self::assertSame('selection', (new TrackIssue(TrackIssueCode::ChecksUnavailable, null, [], ''))->scope()->value);
         self::assertSame('file', (new TrackIssue(TrackIssueCode::NoTracks, 1, [], ''))->scope()->value);
         self::assertSame('tracks', (new TrackIssue(TrackIssueCode::TitleFlagConflict, 1, [$ref], ''))->scope()->value);
-        foreach ([TrackIssueCode::NoTracks, TrackIssueCode::LastVideoRemoved, TrackIssueCode::LastAudioRemoved, TrackIssueCode::Mp4DefaultsCleared, TrackIssueCode::InvalidPlan, TrackIssueCode::StaleIdentity] as $code) {
+        foreach ([TrackIssueCode::NoTracks, TrackIssueCode::LastVideoRemoved, TrackIssueCode::LastAudioRemoved, TrackIssueCode::InvalidPlan, TrackIssueCode::StaleIdentity] as $code) {
             self::assertSame(TrackIssueBlocking::Hard, $code->blocking());
         }
+        self::assertSame(TrackIssueBlocking::None, TrackIssueCode::Mp4DefaultsCleared->blocking(), 'an MKV can hold the edit, so Apply asks rather than refuses');
     }
 
     public function testIdentityDeduplicatesOriginsWithoutDeduplicatingFiles(): void

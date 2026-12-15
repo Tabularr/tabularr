@@ -51,7 +51,7 @@ use Tests\Support\Files\FileLookup;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Tasks\StoredDetailedReads;
 use Tests\Support\Tasks\TaskKeys;
-use Tests\Support\Tasks\TrackEditConversions;
+use Tests\Support\Tasks\TrackEditConversionFactory;
 use Tests\Support\Tasks\TrackEditLeftStatesFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -208,7 +208,7 @@ final class TrackRecipeV2CompilerAgreementTest extends TestCase
             new TrackEditRepeatGuard($this->compiler(), new LanguageUtils(), new TrackEditLeftStatesFactory()->repository, new TrackSnapshotService(new TrackLanguageNormalizer(new LanguageUtils())), $resultHandler),
             $logger,
             $resultHandler,
-            TrackEditConversions::create(),
+            TrackEditConversionFactory::create(),
         );
     }
 

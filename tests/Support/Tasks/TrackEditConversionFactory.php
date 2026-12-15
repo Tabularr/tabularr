@@ -9,7 +9,7 @@ use App\Library\Extensions\ExtensionGroups;
 use App\Tasks\TrackEdit\TrackEditConversion;
 
 /** A {@see TrackEditConversion} over the extension groups a new installation has. */
-final class TrackEditConversions
+final class TrackEditConversionFactory
 {
     public static function create(): TrackEditConversion
     {

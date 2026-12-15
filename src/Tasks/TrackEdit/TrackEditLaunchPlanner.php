@@ -234,20 +234,13 @@ final class TrackEditLaunchPlanner
                 $this->skip($snapshot->getMessage());
                 continue;
             }
-            $takesConversion = $this->conversion->takes($runOptions, $source['path']);
-            $converts = $takesConversion && TrackEditConversion::isUnsupportedVideo($source['path']);
-            $file = $converts ? $snapshot->getValue()->asMkv() : $snapshot->getValue();
-            $preview = $this->recipeCompiler->compile($file, $recipes->getValue(), $this->languageUtils->trackTitleNameMap());
-            // An MP4 that cannot hold the edit is planned again as the MKV it becomes, and one the
-            // presets would leave as it is stays an MP4.
-            if ($takesConversion && !$converts && self::presetSkip($preview)?->code === TrackCompilationNoteCode::Mp4WithoutDefault) {
-                $asMkv = $file->inContainer('mkv')->asMkv();
-                $inMkv = $this->recipeCompiler->compile($asMkv, $recipes->getValue(), $this->languageUtils->trackTitleNameMap());
-                if (TrackEditSecondRun::changesFile($inMkv)) {
-                    [$file, $preview, $converts] = [$asMkv, $inMkv, true];
-                }
-            }
-            $converts = $converts && TrackEditSecondRun::changesFile($preview);
+            [$file, $preview, $converts] = TrackEditConversion::compile(
+                $this->recipeCompiler,
+                $snapshot->getValue(),
+                $recipes->getValue(),
+                $this->languageUtils->trackTitleNameMap(),
+                $this->conversion->takes($runOptions, $source['path']),
+            );
             if ($preview->skipped) {
                 $this->logger->info(sprintf('Skipped file %s: %s', LogText::path($source['path']), $preview->skipReason), LogCategory::forClass(self::class));
                 $skipped[] = ['media_file_id' => $source['media_file_id'], 'path' => $source['path'], 'reason' => $preview->skipReason];

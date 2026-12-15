@@ -54,7 +54,7 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Tasks\PlanSource;
-use Tests\Support\Tasks\TrackEditConversions;
+use Tests\Support\Tasks\TrackEditConversionFactory;
 use Tests\Support\Tasks\TrackEditLeftStatesFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\TrackRecipes;
@@ -97,7 +97,7 @@ final class EditTracksTest extends TestCase
             $this->leftStates->guard(new TrackRecipes()),
             self::createStub(TrackEditStartPlanner::class),
             $converter ?? self::createStub(TrackEditConverter::class),
-            TrackEditConversions::create(),
+            TrackEditConversionFactory::create(),
             $this->taskRunOptions,
         );
     }
@@ -739,6 +739,7 @@ final class EditTracksTest extends TestCase
 
         $result = $this->task(null, $this->converter(Result::successWithObject(new MkvConverted('out.mkv', 1, 1, '')), 1))->processItem($file);
 
+        self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->changed);
@@ -785,7 +786,7 @@ final class EditTracksTest extends TestCase
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertFalse($outcome->changed);
         self::assertSame($dryRun, $outcome->wouldChange);
-        self::assertStringStartsWith($says, (string) $outcome->report?->summary);
+        self::assertSame($says, $outcome->report?->summary);
     }
 
     /** With the option on, the run also takes the videos it converts, and a list a person set stays. */

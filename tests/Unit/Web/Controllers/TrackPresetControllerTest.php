@@ -1294,6 +1294,32 @@ final class TrackPresetControllerTest extends TestCase
         self::assertSame(5, $data['preset_id']);
     }
 
+    /**
+     * A schedule and a trigger take their options from their presets, so a preset saves the
+     * conversion to MKV.
+     *
+     * @param array<string, string> $posted
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([['convert_to_mkv' => '1'], true])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['convert_to_mkv' => '0'], false])]
+    #[\PHPUnit\Framework\Attributes\TestWith([[], true], 'a form without the field keeps what is saved')]
+    public function testAPresetSavesTheConversionToMkv(array $posted, bool $converts): void
+    {
+        $this->repo->method('getById')->willReturn(Result::successWithObject($this->preset(options: ['convert_to_mkv' => true, 'track_recipe' => ['version' => 2]])));
+        $saved = [];
+        $this->repo->expects(self::once())->method('updatePreset')
+            ->willReturnCallback(static function (int $id, array $payload) use (&$saved): Result {
+                $saved = $payload['options'] ?? null;
+
+                return Result::success();
+            });
+
+        self::assertSame(200, $this->controller()->update($this->post(['preset_name' => 'Kept'] + $posted, routeId: 5))->getStatusCode());
+
+        self::assertIsArray($saved);
+        self::assertSame($converts, $saved['convert_to_mkv'] ?? false);
+    }
+
     public function testUpdateKeepsTheOptionsTheBuilderDoesNotShow(): void
     {
         $this->repo->method('getById')->willReturn(Result::successWithObject($this->preset(options: [

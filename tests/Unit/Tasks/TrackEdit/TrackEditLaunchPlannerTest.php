@@ -51,7 +51,7 @@ use Tests\Support\Files\UnreadableMediaFiles;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Tasks\StoredDetailedReads;
 use Tests\Support\Tasks\TaskKeys;
-use Tests\Support\Tasks\TrackEditConversions;
+use Tests\Support\Tasks\TrackEditConversionFactory;
 use Tests\Support\Tasks\TrackEditLeftStatesFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -849,7 +849,7 @@ final class TrackEditLaunchPlannerTest extends TestCase
             new TrackEditRepeatGuard($compiler, new LanguageUtils(), $leftStates ?? new TrackEditLeftStatesFactory()->repository, $snapshotService, $resultHandler),
             $logger,
             $resultHandler,
-            TrackEditConversions::create(),
+            TrackEditConversionFactory::create(),
         );
     }
 

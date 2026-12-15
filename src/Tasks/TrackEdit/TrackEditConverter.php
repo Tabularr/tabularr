@@ -6,7 +6,6 @@ namespace App\Tasks\TrackEdit;
 
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
-use App\Library\Rename\SidecarFiles;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaProcessing\Conversion\MkvConversion;
 use App\MediaProcessing\Conversion\MkvConverted;
@@ -36,9 +35,7 @@ class TrackEditConverter
      */
     public function isNeeded(TaskRunFile $item, TrackEditEntry $entry, MediaInfoRecord $record): bool
     {
-        $path = $item->getRealPath();
-
-        return SidecarFiles::isVideo(basename($path)) && $this->applier->needsMkv($item->getExtension(), $entry, $record);
+        return TrackEditConversion::isConvertible($item->getRealPath()) && $this->applier->needsMkv($item->getExtension(), $entry, $record);
     }
 
     /**

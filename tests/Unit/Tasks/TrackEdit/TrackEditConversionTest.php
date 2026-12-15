@@ -12,7 +12,7 @@ use App\Tasks\User\Convert\EditTracks;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;
-use Tests\Support\Tasks\TrackEditConversions;
+use Tests\Support\Tasks\TrackEditConversionFactory;
 
 /** Which files a run of Edit Tracks may convert to MKV, and which extensions it takes to reach them. */
 final class TrackEditConversionTest extends TestCase
@@ -29,7 +29,7 @@ final class TrackEditConversionTest extends TestCase
     #[TestWith(['/m/Film.iso', false])]
     public function testOnlyAVideoIsTakenAndOnlyWithTheOptionOn(string $path, bool $taken): void
     {
-        $conversion = TrackEditConversions::create();
+        $conversion = TrackEditConversionFactory::create();
 
         self::assertSame($taken, $conversion->takes([TrackEditConversion::OPTION => true], $path));
         self::assertFalse($conversion->takes([], $path), 'the option is off by default');
@@ -49,7 +49,7 @@ final class TrackEditConversionTest extends TestCase
     #[TestWith([['mkv'], false])]
     public function testTheTasksOwnExtensionsGrowAndAnotherListStays(array $listed, bool $grows): void
     {
-        $conversion = TrackEditConversions::create();
+        $conversion = TrackEditConversionFactory::create();
         $taken = $conversion->extensions($listed);
 
         self::assertSame($grows, in_array('avi', $taken, true));
@@ -63,7 +63,7 @@ final class TrackEditConversionTest extends TestCase
     /** A person who listed AVI by hand has it converted, and one who cleared the list takes every video. */
     public function testAListWithTheVideoInItTakesIt(): void
     {
-        $conversion = TrackEditConversions::create();
+        $conversion = TrackEditConversionFactory::create();
 
         self::assertTrue($conversion->takes([TrackEditConversion::OPTION => true, 'include_extensions' => ['avi']], '/m/Film.avi'));
         self::assertFalse($conversion->takes([TrackEditConversion::OPTION => true, 'include_extensions' => ['avi']], '/m/Film.mov'));
@@ -75,11 +75,10 @@ final class TrackEditConversionTest extends TestCase
     {
         $definition = (new TaskRegistry())->get(TaskKeys::of(EditTracks::class));
         self::assertNotNull($definition);
-        $preset = static fn(int $id, array $options): TaskPreset => new TaskPreset($id, 'P' . $id, TaskKeys::of(EditTracks::class), null, ['track_recipe' => ['version' => 2]] + $options, '', '', null, null);
-        $on = [TrackEditConversion::OPTION => true];
+        $preset = static fn(int $id, bool $converts): TaskPreset => new TaskPreset($id, 'P' . $id, TaskKeys::of(EditTracks::class), null, ['track_recipe' => ['version' => 2], TrackEditConversion::OPTION => $converts], '', '', null, null);
 
-        self::assertFalse(TrackEditConversion::isOn(TaskLaunchOptions::resolve($definition, [$preset(1, [])])->options));
-        self::assertTrue(TrackEditConversion::isOn(TaskLaunchOptions::resolve($definition, [$preset(1, []), $preset(2, $on)])->options));
-        self::assertFalse(TrackEditConversion::isOn(TaskLaunchOptions::resolve($definition, [$preset(1, $on)], [TrackEditConversion::OPTION => false])->options));
+        self::assertFalse(TrackEditConversion::isOn(TaskLaunchOptions::resolve($definition, [$preset(1, false)])->options));
+        self::assertTrue(TrackEditConversion::isOn(TaskLaunchOptions::resolve($definition, [$preset(1, false), $preset(2, true)])->options));
+        self::assertFalse(TrackEditConversion::isOn(TaskLaunchOptions::resolve($definition, [$preset(1, true)], [TrackEditConversion::OPTION => false])->options));
     }
 }

@@ -56,6 +56,12 @@ final readonly class TrackFileSnapshot
         return new self($this->mediaFileId, $this->path, $this->container, $this->originalLanguage, $tracks, $this->warnings);
     }
 
+    /** The file as Edit Tracks edits it, which for a video it converts is as the MKV it becomes. */
+    public function asEdited(): self
+    {
+        return TrackEditConversion::isUnsupportedVideo($this->path) ? $this->asMkv() : $this;
+    }
+
     /** The file with another container, such as an MP4 planned as the MKV it becomes. */
     public function inContainer(string $container): self
     {
