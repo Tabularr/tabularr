@@ -3940,6 +3940,14 @@ final class SettingsRegistry
     /** Episode ids a provider is asked to convert for one title in one pass, so one long series cannot hold it. */
     public const int EPISODE_ID_CONVERSIONS_PER_TITLE = 200;
 
+    /**
+     * Episode ids one daily refresh asks a provider to convert for the series whose links were never
+     * asked, half an hour at TMDB's 20 requests a second, so an install that had its series before
+     * the links were asked gets them over its first days of refreshes. A copy of a library of 10,848
+     * TMDB series needed 312,460 such requests (2026-12-12), about nine refreshes.
+     */
+    public const int EPISODE_ID_CONVERSIONS_PER_REFRESH = 36000;
+
     /** File or title ids per title-tag lookup, to stay within SQLite's parameter limit. */
     public const int TITLE_TAG_SELECTION_CHUNK_SIZE = 500;
 
@@ -4703,6 +4711,13 @@ final class SettingsRegistry
      * {@see \App\MediaServer\EpisodeOrders\OrderFollowUps::readSoon()}.
      */
     public const int MEDIASERVER_ORDER_FOLLOW_UP_HOLD_SECONDS = 30;
+
+    /**
+     * How many days a sync of Plex goes by what it found of a new GUID Plex gave a series before it
+     * reads Plex's list again, because Plex can change the list while the GUID stays. One read takes
+     * about 0.2 seconds, see {@see \App\MediaServer\EpisodeOrders\SameShowCheck}.
+     */
+    public const int SAME_SHOW_ANSWER_DAYS = 7;
 
     /**
      * How many scans of its library a media server may finish without listing a waiting file

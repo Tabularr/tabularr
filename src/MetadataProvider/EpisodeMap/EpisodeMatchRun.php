@@ -311,12 +311,13 @@ final class EpisodeMatchRun
     }
 
     /**
-     * The files Sonarr manages, on TheTVDB's aired order, by the episode of their number, which is
-     * the episode Sonarr lists the file on, before anything else, a person's answer included. Sonarr
-     * numbers its episodes by that order alone, and its import is where a person checks which
-     * episode a file holds, so a file name that names another episode is out of date and changes
-     * nothing. On any other order a file Sonarr manages finds its episode by Sonarr's name and date,
-     * as a sure match of TheTVDB's episode would.
+     * The files Sonarr manages, on TheTVDB's aired order, by the episode Sonarr has the file on,
+     * before anything else, a person's answer included: the episode whose Sonarr row names the
+     * file's record, or the episode of the file's number where no row names it. Sonarr numbers its
+     * episodes by that order alone, and its import is where a person checks which episode a file
+     * holds, so a file name that names another episode is out of date and changes nothing. On any
+     * other order a file Sonarr manages finds its episode by Sonarr's name and date, as a sure match
+     * of TheTVDB's episode would.
      */
     private function bySonarr(): void
     {
@@ -328,7 +329,7 @@ final class EpisodeMatchRun
             $aired[$target->seasonNumber . ':' . $target->episodeNumber] ??= $t;
         }
         foreach ($this->files as $e => $file) {
-            $t = $file->managed && $file->seasonNumber !== null ? $aired[$file->seasonNumber . ':' . $file->number] ?? null : null;
+            $t = $file->managed && $file->sonarrSeason() !== null ? $aired[$file->sonarrSeason() . ':' . $file->sonarrNumber()] ?? null : null;
             if ($t !== null) {
                 $this->choose($e, [$t], EpisodeProof::Sonarr->value, true, true);
                 $this->placed[$e] = true;
@@ -2080,9 +2081,16 @@ final class EpisodeMatchRun
         return $this->atNumberOf($this->files[$e]);
     }
 
-    /** The target the file's own number names in this order, or null where the order lists none there. */
+    /**
+     * The target the file's own number names in this order, or null where the order lists none there. A
+     * file Sonarr has on another episode than its name numbers has no number of its own, because the
+     * number in its name is not its episode's in any order.
+     */
     private function atNumberOf(FileEpisode $file): ?int
     {
+        if ($file->sonarrNumber !== null) {
+            return null;
+        }
         $number = $this->absolute ? $file->absoluteNumber : ($file->seasonNumber === null ? null : $file->seasonNumber . ':' . $file->number);
 
         return $number === null ? null : $this->byNumber[$number] ?? null;

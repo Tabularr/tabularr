@@ -47,8 +47,10 @@ final readonly class ServerEpisode
     /**
      * Whether the server tells which episode it shows: by a GUID of its own or of a provider, or, on
      * a server that numbers each episode by its file ({@see $byFile}), by a provider's ID such as
-     * IMDb's, which Jellyfin may hold alone, or by a title that says something at a number, such as
-     * the file name Emby shows for a series it matched to nothing. Plex shows an episode it matched
+     * IMDb's, which Jellyfin may hold alone, by an air date, which the server has only from the
+     * provider it matched the episode at, as of an episode titled "Episode 1" there, or by a title that
+     * says something at a number, such as the file name Emby shows for a series it matched to nothing.
+     * The wrong episode guard calls no episode with a date unmatched either. Plex shows an episode it matched
      * to nothing as no episode, whatever its title, and a server's "Episode 4" tells nothing.
      */
     public function identified(): bool
@@ -56,6 +58,7 @@ final readonly class ServerEpisode
         return $this->matched()
             || ($this->byFile && (
                 array_any($this->ids, static fn(array $ids): bool => $ids !== [])
+                || ($this->date ?? '') !== ''
                 || (($this->season !== 0 || $this->number !== 0) && !EpisodeName::read($this->title)->generic)
             ));
     }
