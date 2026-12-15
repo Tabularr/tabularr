@@ -75,7 +75,11 @@ All notable changes to this project are documented here. The format follows
   set to one episode are never renamed without asking, whether Sonarr manages the series or not:
   you keep them as the episode's parts, named ` - part1` and ` - part2` so Plex shows them as one
   episode, join them into one file, or choose again. When the tools a join needs are missing, the
-  dialog says that the parts stay two files and which tools to set. The Rename in Sonarr dialog gains Open in Sonarr, and a file named
+  dialog says that the parts stay two files and which tools to set. Every file of an episode is
+  listed, and a later part moves with the first. When a scan, Sonarr, or another tab changed the
+  files after the dialog opened, its button moves nothing and the dialog shows the files as they
+  are now. For a series no media manager manages, the episodes you set are kept only with the
+  rename queued. The Rename in Sonarr dialog gains Open in Sonarr, and a file named
   as one part of an episode, such as ` - part1`, keeps its part ending through Rename Files in Media
   Manager, Rename Temporary Episode Titles, and Rename in Sonarr, and no longer counts as named for
   another episode because of it.

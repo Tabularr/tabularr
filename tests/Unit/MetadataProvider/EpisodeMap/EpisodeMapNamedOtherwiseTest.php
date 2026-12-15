@@ -104,7 +104,7 @@ final class EpisodeMapNamedOtherwiseTest extends EpisodeOrderDatabaseTest
     {
         $this->named(102, 'Some Show - S01E02 - Two - part1.mkv');
         // The stored columns alone, because a generated one takes no value.
-        $columns = implode(', ', array_column($this->rows("SELECT name FROM pragma_table_xinfo('media_files') WHERE hidden = 0"), 'name'));
+        $columns = implode(', ', array_map(\App\Core\Utils\Cast::toString(...), array_column($this->rows("SELECT name FROM pragma_table_xinfo('media_files') WHERE hidden = 0"), 'name')));
         foreach ([103 => ['Some Show - S01E02 - Two - part2.mkv', 'mkv'], 104 => ['Some Show - S01E02 - Two - part1.en.srt', 'srt']] as $id => [$name, $extension]) {
             $this->exec("CREATE TEMP TABLE copied AS SELECT {$columns} FROM media_files WHERE id = 102");
             $this->exec("UPDATE copied SET id = {$id}, filename = '{$name}', file_path = '/tv/Some Show/{$name}', file_extension = '{$extension}'");

@@ -259,6 +259,7 @@ final class ReorderFilesTest extends TestCase
         $this->renameRefused = 'This server runs no jobs.';
         $refused = $this->tabularrService()->start(30, [701 => 'e5', 702 => 'e3'], '');
 
+        self::assertTrue($refused->isFailure());
         self::assertSame('This server runs no jobs.', $refused->getMessage());
         self::assertSame([51 => ['e5'], 52 => ['e3']], $this->answered, 'the answers go with the queue');
         self::assertTrue($this->takenBack, 'a queue that fails takes the answers back');
@@ -293,7 +294,9 @@ final class ReorderFilesTest extends TestCase
         self::assertTrue($started->isSuccess(), $started->getMessage());
         $options = $this->launched[0]['options'] ?? [];
         self::assertIsArray($options);
-        $chosen = ChosenEpisodes::fromText((string) ($options[RenameFilesInMediaManager::OPTION_CHOSEN_EPISODES] ?? ''));
+        $text = $options[RenameFilesInMediaManager::OPTION_CHOSEN_EPISODES] ?? '';
+        self::assertIsString($text);
+        $chosen = ChosenEpisodes::fromText($text);
         self::assertSame([3 => [1231], 4 => [1230]], $chosen->moves, 'Sonarr moves the files it manages, and only those');
         self::assertSame([[3, 5]], $chosen->parts, 'part 2 is named as the part of the episode part 1 moves to');
         $numbers = $chosen->numbers;
@@ -320,6 +323,7 @@ final class ReorderFilesTest extends TestCase
 
         $started = $this->service()->start(18, $sent, '', true, $seen);
 
+        self::assertTrue($started->isInvalidArgumentFailure());
         self::assertSame(ReorderFilesDialog::CHANGED, $started->getMessage());
         self::assertSame([], $this->launched, 'no file is sent back to the episode it was on');
         $fresh = $this->service()->dialog(18, $sent, askSonarr: false)->getValue();
@@ -374,7 +378,8 @@ final class ReorderFilesTest extends TestCase
             /** @var array<int, list<string>> $answers */
             $this->answered = $answers;
             $done = $then();
-            if ($done instanceof Result && $done->isFailure()) {
+            self::assertInstanceOf(Result::class, $done);
+            if ($done->isFailure()) {
                 $this->takenBack = true;
             }
 
