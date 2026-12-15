@@ -526,12 +526,33 @@ document.addEventListener("ctx:selectionTrashed", followTrash);
  * The rows whose subtitle was not read yet, which one request reads after the page is drawn.
  * ------------------------------------------------------------------------------------------ */
 
-/** The rows already asked for, so a row the read could not fill is not asked for again. */
-const askedFacts = new Set();
+/**
+ * The rows drawn on the page whose request was answered, so a row the read could not fill is not
+ * asked for again and again. It holds the drawn rows themselves and not their ids, so a row that a
+ * later drawing of the list still draws unread is asked for again.
+ *
+ * @type {WeakSet<Element>}
+ */
+let answeredRows = new WeakSet();
+
+/** The ids of rows that something changed while a facts request was on its way, whose answer may be older than the change. */
+const changedMeanwhile = new Set();
 
 /**
- * The most rows one request asks for. Each row's subtitle may be read and compared with another
- * subtitle of its video, which takes about a fifth of a second for a subtitle of an episode, so
+ * Lets an unread row be asked for again, also when the request on its way asked for it already.
+ *
+ * @param {Element} row
+ */
+function askAgain(row) {
+    answeredRows.delete(row);
+    if (factsOnTheirWay) {
+        changedMeanwhile.add(String(/** @type {HTMLElement} */ (row).dataset.id));
+    }
+}
+
+/**
+ * The most rows one request asks for. Each row's subtitle may be read and compared with a track
+ * inside its video, which takes about a fifth of a second for a subtitle of an episode, so
  * a request of this size answers in about a second and gives its web worker back to the other
  * pages between two requests. The next rows are asked for when the request has ended.
  */
@@ -540,10 +561,21 @@ export const FACTS_BATCH = 5;
 /** Whether a request for the facts of rows is on its way, so no second one starts beside it. */
 let factsOnTheirWay = false;
 
+/** How long the rows wait to be asked for again after a request that got no answer, at first and at most, in milliseconds. */
+const FACTS_RETRY_MS = 5000;
+const FACTS_RETRY_MOST_MS = 300000;
+
+/** The wait after the next request that gets no answer, which doubles with each one in a row, and its timer. */
+const factsRetry = {wait: FACTS_RETRY_MS, timer: /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined)};
+
 /** Forgets what the facts requests remember, for the tests. */
 export function resetFactsForTests() {
-    askedFacts.clear();
+    answeredRows = new WeakSet();
+    changedMeanwhile.clear();
     factsOnTheirWay = false;
+    clearTimeout(factsRetry.timer);
+    factsRetry.wait = FACTS_RETRY_MS;
+    pageRequestsOnTheirWay = 0;
     stopWaitingForVideoLabels();
 }
 
@@ -556,23 +588,40 @@ export function resetFactsForTests() {
  * same element is on its way, and a request without a sender is sent by the body, as a dialog's
  * is, so Review would wait for the facts to arrive before it opened Edit Subtitles.
  *
+ * It sends nothing while another request of the page is on its way, such as a drawing of the list,
+ * because HTMX keeps only the last request that waits, drops the others without a word, and settles
+ * the promise of each at once as if it had ended. The end of that other request asks again. A row
+ * counts as asked for only once its request was answered, and after a request that got no answer,
+ * such as one sent while the connection was lost, the rows are asked for again after a wait.
+ *
  * The request draws each row again in its place, which would uncheck a row a person checked while
  * it was on its way, so the check marks of the rows it asked for are put back once it ends.
  */
 export function readUnreadRows() {
     const htmx = /** @type {any} */ (window).htmx;
-    if (!htmx || factsOnTheirWay) {
+    if (!htmx || factsOnTheirWay || pageRequestsOnTheirWay > 0) {
         return;
     }
     const ids = Array.from(page()?.querySelectorAll("[data-new-subtitle-row][data-unread]") ?? [])
+        .filter((row) => !answeredRows.has(row))
         .map((row) => String(/** @type {HTMLElement} */ (row).dataset.id))
-        .filter((id) => !askedFacts.has(id))
         .slice(0, FACTS_BATCH);
     if (ids.length === 0) {
         return;
     }
-    ids.forEach((id) => askedFacts.add(id));
+    clearTimeout(factsRetry.timer);
     factsOnTheirWay = true;
+    changedMeanwhile.clear();
+    const values = {"ids[]": ids};
+    let answered = false;
+    /** @param {Event} event HTMX passes the values object on unchanged, so it tells this request from any other. */
+    const hearAnswer = (event) => {
+        const detail = /** @type {any} */ (/** @type {CustomEvent} */ (event).detail);
+        if (detail?.etc?.values === values && Number(detail.xhr?.status) > 0) {
+            answered = true;
+        }
+    };
+    document.addEventListener("htmx:afterRequest", hearAnswer);
     const checkedNow = () => new Set(rowBoxes(page()).filter((box) => box.checked).map((box) => box.value));
     let checked = checkedNow();
     // The check marks are read again right before each drawing, so a check made while the request was
@@ -583,6 +632,7 @@ export function readUnreadRows() {
     document.addEventListener("htmx:beforeSwap", keepChecks);
     const done = () => {
         document.removeEventListener("htmx:beforeSwap", keepChecks);
+        document.removeEventListener("htmx:afterRequest", hearAnswer);
         rowBoxes(page()).forEach((box) => {
             if (ids.includes(box.value) && checked.has(box.value)) {
                 box.checked = true;
@@ -590,9 +640,21 @@ export function readUnreadRows() {
         });
         syncSelection();
         factsOnTheirWay = false;
+        if (!answered) {
+            factsRetry.timer = setTimeout(readUnreadRows, factsRetry.wait);
+            factsRetry.wait = Math.min(FACTS_RETRY_MOST_MS, factsRetry.wait * 2);
+            return;
+        }
+        factsRetry.wait = FACTS_RETRY_MS;
+        page()?.querySelectorAll("[data-new-subtitle-row]").forEach((row) => {
+            const id = String(/** @type {HTMLElement} */ (row).dataset.id);
+            if (ids.includes(id) && !changedMeanwhile.has(id)) {
+                answeredRows.add(row);
+            }
+        });
         readUnreadRows();
     };
-    Promise.resolve(htmx.ajax("POST", "/ui/new-subtitles/facts", {source: "#new-subtitles", target: "#new-subtitles", swap: "none", values: {"ids[]": ids}})).then(done, done);
+    Promise.resolve(htmx.ajax("POST", "/ui/new-subtitles/facts", {source: "#new-subtitles", target: "#new-subtitles", swap: "none", values})).then(done, done);
 }
 
 /**
@@ -611,7 +673,7 @@ export function followDownloadReads(event) {
     page()?.querySelectorAll("[data-new-subtitle-row][data-unread], [data-new-subtitle-row][data-speech-wait]").forEach((row) => {
         const id = String(/** @type {HTMLElement} */ (row).dataset.id);
         if (read.has(id)) {
-            askedFacts.delete(id);
+            askAgain(row);
             row.setAttribute("data-unread", "");
             shown = true;
         }
@@ -656,7 +718,7 @@ export function waitForTrackReads() {
             removeMercureTopics(key);
             extractionWaits.delete(video);
             page()?.querySelectorAll(`[data-new-subtitle-row][data-facts-video="${video}"]`)
-                .forEach((waiting) => askedFacts.delete(String(/** @type {HTMLElement} */ (waiting).dataset.id)));
+                .forEach(askAgain);
             readUnreadRows();
         });
         extractionWaits.set(video, off);
@@ -700,7 +762,7 @@ export function waitForVideoLabels() {
             const row = /** @type {HTMLElement} */ (element);
             if (read.has(String(row.dataset.labelVideo || ""))) {
                 row.setAttribute("data-unread", "");
-                askedFacts.delete(String(row.dataset.id));
+                askAgain(row);
                 named = true;
             }
         });
@@ -1087,6 +1149,9 @@ document.addEventListener("htmx:afterRequest", (event) => {
     }
     if (isPageRequest(event)) {
         pageRequestsOnTheirWay = Math.max(0, pageRequestsOnTheirWay - 1);
+        // HTMX sends the next request of the page that waits right after this event, so the unread
+        // rows are asked for only after that, and only when none was waiting.
+        queueMicrotask(readUnreadRows);
     }
 });
 

@@ -35,8 +35,8 @@ use Closure;
  * Check New Subtitles Against the Audio decides when New Subtitles asks by itself, which
  * {@see askForNewSubtitle()} follows: For Every New Subtitle asks for every subtitle New Subtitles
  * lists, whatever brought it and whatever its timing check found, because a timing check only
- * compares the subtitle with another subtitle, which can be off too. A check whose video's speech
- * profile is kept runs from that profile and reads nothing again.
+ * compares the subtitle with a track inside the video, and most videos hold none it can use. A
+ * check whose video's speech profile is kept runs from that profile and reads nothing again.
  */
 class SpeechChecks
 {
@@ -166,7 +166,7 @@ class SpeechChecks
 
     /**
      * Asks for a check of this subtitle unless one is kept or waits, as the Bazarr trigger and a
-     * timing check that wants its reference checked do. It asks nothing while New Subtitles is
+     * timing check that wants a track inside the video checked do. It asks nothing while New Subtitles is
      * off, because no person asked.
      *
      * @return Result<bool> Whether it asked.
@@ -194,10 +194,21 @@ class SpeechChecks
      */
     public function known(array $subjects): array
     {
-        $found = $this->store->find(array_values(array_unique(array_map(static fn(SpeechCheckSubject $subject): string => $subject->key(), $subjects))))
-            ->log($this->resultHandler, __METHOD__);
+        $found = $this->find($subjects)->log($this->resultHandler, __METHOD__);
 
         return $found->isSuccess() ? $found->getValue() : [];
+    }
+
+    /**
+     * The kept checks {@see known()} answers, as a Result, for a caller that keeps what it makes of
+     * them and must tell no check from a read that failed.
+     *
+     * @param list<SpeechCheckSubject> $subjects
+     * @return Result<array<string, SpeechCheckRow>>
+     */
+    public function find(array $subjects): Result
+    {
+        return $this->store->find(array_values(array_unique(array_map(static fn(SpeechCheckSubject $subject): string => $subject->key(), $subjects))));
     }
 
     /**

@@ -77,7 +77,7 @@ final class SubtitleComparisonTest extends TestCase
         yield 'not compared yet' => [
             SubtitleComparison::pending(),
             'Timing check waiting',
-            'Tabularr has not compared the timing of this subtitle with another subtitle of the video yet.',
+            'Tabularr has not compared the timing of this subtitle with the subtitle track inside the video yet.',
             false, true, false,
         ];
         yield 'waiting for the extraction' => [

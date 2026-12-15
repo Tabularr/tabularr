@@ -1080,8 +1080,12 @@ describe("new-subtitles", () => {
         beforeEach(() => {
             resetFactsForTests();
             answers = [];
-            ajax = vi.fn(() => new Promise((resolve) => {
-                answers.push(() => resolve(undefined));
+            // HTMX says a request was answered with the values object it was given, and then settles.
+            ajax = vi.fn((method, path, {values}) => new Promise((resolve) => {
+                answers.push(() => {
+                    document.dispatchEvent(new CustomEvent("htmx:afterRequest", {detail: {etc: {values}, xhr: {status: 200}}}));
+                    resolve(undefined);
+                });
             }));
             /** @type {any} */ (window).htmx = {ajax};
         });

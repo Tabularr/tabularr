@@ -11,7 +11,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * A subtitle nobody marked as forced is judged forced by how few spoken lines it has: against
- * another subtitle of the video in its language when there is one, and by its lines a minute of
+ * a track inside the video in its language when there is one, and by its lines a minute of
  * the video when there is none. The cases at each threshold come from the subtitle sync corpus,
  * where a full track had at most 2.4 times fewer lines than another full track in its language
  * and never fewer than 3.6 a minute, and a marked forced track had a median of 0.3 a minute.

@@ -225,7 +225,7 @@ final class NewSubtitleAlertsTest extends TestCase
     }
 
     /**
-     * A row whose subtitle ends late but whose lines match another subtitle of the video says so
+     * A row whose subtitle ends late but whose lines match a track inside the video says so
      * in the late ending's tooltip, because the green check that holds that sentence otherwise is
      * not drawn beside an alert.
      */
@@ -555,7 +555,7 @@ final class NewSubtitleAlertsTest extends TestCase
 
         self::assertSame([[
             'Speed 23.976 to 25',
-            'Three checks find that this subtitle was timed for 23.976 frames per second while the video runs at 25: where its last cue ends, a comparison with the English subtitle already in the library, and a check against the speech in the English audio.',
+            'Three checks find that this subtitle was timed for 23.976 frames per second while the video runs at 25: where its last cue ends, a comparison with the English subtitle inside the video, and a check against the speech in the English audio.',
             BadgeTone::Warning,
             SubtitleSpeed::FilmToPal,
         ]], self::shown($alerts));
@@ -577,7 +577,7 @@ final class NewSubtitleAlertsTest extends TestCase
         $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, self::sped(true), self::speechAt(SubtitleSpeed::CinemaToPal));
 
         self::assertSame(['Speed 23.976 to 25', 'Speed 24 to 25'], array_map(static fn(NewSubtitleAlert $alert): string => $alert->label, $alerts->alerts));
-        self::assertSame('Two checks find that this subtitle was timed for 23.976 frames per second while the video runs at 25: where its last cue ends and a comparison with the English subtitle already in the library.', $alerts->alerts[0]->sentence);
+        self::assertSame('Two checks find that this subtitle was timed for 23.976 frames per second while the video runs at 25: where its last cue ends and a comparison with the English subtitle inside the video.', $alerts->alerts[0]->sentence);
         self::assertSame('The subtitle was timed for a copy of this video at 24 frames a second.', $alerts->alerts[1]->sentence);
         self::assertTrue($alerts->alerts[1]->speech);
         self::assertSame(SubtitleAction::SpeechSync, $alerts->alerts[1]->step);
@@ -604,7 +604,7 @@ final class NewSubtitleAlertsTest extends TestCase
     private static function sped(bool $compared): SubtitleRowFacts
     {
         $comparison = $compared
-            ? SubtitleComparison::of(new SubtitleTimingMatch(true, SubtitleTimingMethod::Text, 0, SubtitleSpeed::FilmToPal, 412, 450, 430, 0.85), 'the English subtitle already in the library', 'file:41', 5)
+            ? SubtitleComparison::of(new SubtitleTimingMatch(true, SubtitleTimingMethod::Text, 0, SubtitleSpeed::FilmToPal, 412, 450, 430, 0.85), 'the English subtitle inside the video', 'track:text:order:2', 5)
             : null;
 
         return SubtitleRowFacts::describe(new SubtitleContentFacts(400, 60_000, (int) (self::EPISODE_MS * 25 / 23.976), 0, '', ''), self::EPISODE_MS, 25.0, comparison: $comparison, language: SubtitleTextLanguages::english());

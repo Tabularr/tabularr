@@ -44,9 +44,7 @@ class EmbeddedSubtitleAnalysisService
     {
         foreach ($manifest->tracks as $track) {
             $key = 'text:' . ($track->uniqueId !== null && $track->uniqueId !== '' ? 'uid:' . $track->uniqueId : 'order:' . $track->streamOrder);
-            // An image track analyzed before its images were kept is read again for them.
-            $kept = $existing[$key] ?? null;
-            if ($track->kind === EmbeddedTextTrackKind::Unsupported || ($kept !== null && ($track->kind !== EmbeddedTextTrackKind::Timing || $kept->images !== null))) {
+            if ($track->kind === EmbeddedTextTrackKind::Unsupported || isset($existing[$key])) {
                 continue;
             }
             $path = $this->cache->trackPath($manifest, $track);

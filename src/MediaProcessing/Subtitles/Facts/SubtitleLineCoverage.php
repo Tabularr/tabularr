@@ -27,10 +27,10 @@ final class SubtitleLineCoverage
     /** A title word that names a subtitle of some lines. */
     private const string SOME_LINES_TITLE = '/\b(?:signs?|songs?|forced)\b/i';
 
-    /** How many times a subtitle's spoken lines another subtitle in its language must have for the subtitle to be called forced. */
+    /** How many times a subtitle's spoken lines a track in its language must have for the subtitle to be called forced. */
     public const int SIBLING_RATIO = 3;
 
-    /** The spoken lines a minute of the video under which a subtitle with no other subtitle in its language to compare with is called forced. */
+    /** The spoken lines a minute of the video under which a subtitle with no track in its language to compare with is called forced. */
     public const float LINES_PER_MINUTE = 2.0;
 
     /**
@@ -44,10 +44,10 @@ final class SubtitleLineCoverage
 
     /**
      * Whether a subtitle that should run the whole video has so few spoken lines that it may be
-     * a forced subtitle: when another subtitle in its language has at least
+     * a forced subtitle: when a track inside the video in its language has at least
      * {@see SIBLING_RATIO} times its lines, and when there is none, when it has fewer than
      * {@see LINES_PER_MINUTE} lines a minute of the video. A subtitle with no video length and no
-     * other subtitle to compare with is not judged.
+     * track to compare with is not judged.
      *
      * @param int|null $videoMs the video's length, or null when no scan has read it
      */

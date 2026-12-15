@@ -109,7 +109,7 @@ final class NewSubtitleAlertLabelRuleTest extends TestCase
             }
         }
 
-        // The comparison with another subtitle: each status, every speed, and offsets from a third of a second to hours.
+        // The comparison with a track inside the video: each status, every speed, and offsets from a third of a second to hours.
         $reference = 'the English subtitle inside the video';
         $labels[SubtitleComparison::pending()->label()] = [];
         $labels[SubtitleComparison::waiting($reference)->label()] = [];

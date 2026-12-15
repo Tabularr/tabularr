@@ -6,7 +6,6 @@ namespace App\MediaProcessing\Subtitles\Analysis\Embedded;
 
 use App\Core\Utils\Json;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagChecker;
-use App\MediaProcessing\Subtitles\Cues\Cue;
 use App\MediaProcessing\Subtitles\Cues\CueList;
 use App\MediaProcessing\Subtitles\Embedding\BlankSubtitleFormat;
 use App\MediaProcessing\Subtitles\Timing\DialogueCues;
@@ -62,8 +61,7 @@ final class EmbeddedSubtitleAnalysisFactory
         }
         $signature = $text && $events !== [] ? hash('sha256', (Json::encodeValue($events) ?? serialize($events)) . ($styled ? str_replace("\r\n", "\n", $contents) : '')) : '';
         $language = $text && !$placeholder ? $this->languages->check(implode("\n", $lines), LanguageTagChecker::UNDETERMINED_TAG)->detection : null;
-        $images = $text ? null : array_map(static fn(Cue $cue): array => [$cue->startMs, $cue->endMs], $cues->cues);
 
-        return new EmbeddedSubtitleAnalysis($trackKey, $format, $signature, $ends, $dialogue, $available, $text, $placeholder, $language, $images);
+        return new EmbeddedSubtitleAnalysis($trackKey, $format, $signature, $ends, $dialogue, $available, $text, $placeholder, $language);
     }
 }

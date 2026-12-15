@@ -79,10 +79,12 @@ use App\Web\Repositories\NewSubtitleDetailsRepository;
  * that version of the file, as {@see self::contentKey()} says, and reads its text again rather
  * than show what its old text held. That costs one look at each file a page draws.
  *
- * Each row also says how its subtitle's timing compares with another subtitle of the video, from
- * the answer {@see SubtitleComparisonService} kept. A row whose subtitle is not compared yet says
- * so until {@see self::readMissing()} compares it, and one whose comparison waits for a track to
- * be extracted names the extraction's topic, as a track's cues do.
+ * Each row also says how its subtitle's timing compares with a track inside the video, from the
+ * answer {@see SubtitleComparisonService} kept. A row whose subtitle has such a track and is not
+ * compared yet says that its timing check waits until {@see self::readMissing()} compares it, and
+ * one with no track to compare it with says only that it is not read yet, until its lines are
+ * counted. A row that waits for a track to be extracted names the extraction's topic, as a track's
+ * cues do.
  *
  * Each row also shows what a check of its subtitle against the speech of the video found, which
  * {@see SpeechChecks} keeps. {@see self::readMissing()} asks for that check of every row when the
@@ -135,7 +137,8 @@ readonly class NewSubtitleRows implements NewSubtitleReads
         $context = $this->context($listings);
         $known = $this->facts->known(array_values(array_unique(array_filter(array_column($context['rows'], 'contentKey'), static fn(string $key): bool => $key !== ''))));
         $requests = $this->comparisonRequests($listings, $context);
-        $comparisons = $compared + $this->comparisons->known(array_values($requests), time());
+        $comparisons = $compared + $this->comparisons->known(array_values($requests));
+        $comparisons += $this->comparisons->unanswered(array_values(array_filter($requests, static fn(SubtitleComparisonRequest $request): bool => !isset($comparisons[$request->key()]))));
         $subjects = self::speechSubjects($requests);
         $speechChecks = $this->speech->known(array_values($subjects));
         $speechSetting = $this->speech->setting();
@@ -152,7 +155,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
         $rows = [];
         foreach ($listings as $listing) {
             $request = $requests[$listing->id] ?? null;
-            $comparison = $request === null ? null : ($comparisons[$request->key()] ?? SubtitleComparison::pending());
+            $comparison = $request === null ? null : ($comparisons[$request->key()] ?? SubtitleComparison::uncounted());
             $hash = $context['rows'][$listing->id]['hash'] ?? '';
             $download = $downloads['known'][$hash] ?? null;
             $offers = $asks && SubtitleManagerOffer::offers($listing, $download);
@@ -234,7 +237,10 @@ readonly class NewSubtitleRows implements NewSubtitleReads
      * The kinds of alert of each row it read are kept, which the Alerts filter finds the row by
      * and which tell Read New Subtitles that the row is read. A row that waits for an extraction is
      * not kept, so Read New Subtitles reads it once the extraction ends, also when no page is open
-     * then.
+     * then. A row whose comparison has no answer is not kept either, because its subtitle could not
+     * be read, such as on a drive that did not answer, or because the request compared its most
+     * already. What was kept for it before is taken away too, so Read New Subtitles tries it again,
+     * after waits that grow when nothing else changed.
      *
      * @param list<NewSubtitleListing> $listings
      * @param array<int, string> $ignoredAt
@@ -290,17 +296,16 @@ readonly class NewSubtitleRows implements NewSubtitleReads
 
         $requests = $this->comparisonRequests($listings, $context);
         $now = time();
-        $kept = $this->comparisons->known(array_values($requests), $now);
+        $kept = $this->comparisons->known(array_values($requests));
         $compared = [];
         foreach ($requests as $request) {
             if (isset($kept[$request->key()]) || count($compared) >= SubtitleComparisonService::COMPARE_LIMIT) {
                 continue;
             }
-            $comparison = $this->comparisons->compare($request, $now);
-            if ($comparison !== null) {
-                $compared[$request->key()] = $comparison;
-            }
+            $compared[$request->key()] = $this->comparisons->compare($request, $now);
         }
+        $unanswered = array_filter($requests, static fn(SubtitleComparisonRequest $request): bool => !isset($kept[$request->key()])
+            && ($compared[$request->key()] ?? null)?->status->isSettled() !== true);
         // A check against the speech of every subtitle that has cues is only asked for here,
         // whatever its timing check found. Read Audio for Subtitle Checks reads the video's speech
         // later, one file at a time and never while a library scan runs, and a check whose video's
@@ -309,7 +314,8 @@ readonly class NewSubtitleRows implements NewSubtitleReads
             $this->speech->askForNewSubtitle(SpeechCheckSubject::ofComparison($request, $listingId))->log($this->resultHandler, __METHOD__);
         }
         $rows = $this->rows($listings, $ignoredAt, $trackReads, $compared);
-        $this->keepAlertKinds($rows, $context);
+        $this->keepAlertKinds(array_values(array_filter($rows, static fn(NewSubtitlePageRow $row): bool => !isset($unanswered[$row->listing->id]))), $context);
+        $this->alertKinds->forget(array_keys($unanswered))->log($this->resultHandler, __METHOD__);
 
         return $rows;
     }
@@ -565,7 +571,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
                 $waitsForVideo = $listing->mediaFileId;
             }
         }
-        if ($waitsFor === '' && $comparison !== null && $comparison->status === SubtitleComparisonStatus::Waiting && $comparedVideo !== null) {
+        if ($waitsFor === '' && $comparison !== null && $comparison->status->waitsForExtraction() && $comparedVideo !== null) {
             $waitsFor = $this->mercure->subscribeUrl([MercureTopics::embeddedText($comparedVideo)]);
             $waitsForVideo = $comparedVideo;
         }

@@ -16,9 +16,9 @@ use App\Realtime\Mercure\MercureTopics;
 
 /**
  * What follows the end of checks against the speech: the timing comparisons of each checked
- * video's subtitles are made again, because a subtitle is a reference only once a check found it
- * in sync, so one the check found in sync may now be the reference of the others and one it found
- * off no longer is. Every row of New Subtitles of those videos is read again, so its kinds of
+ * video's subtitles are made again, because a track inside the video is a reference only once a
+ * check found it in sync, so one the check found in sync may now be the reference of the others and
+ * one it found off no longer is. Every row of New Subtitles of those videos is read again, so its kinds of
  * alert hold what the checks found and the open pages draw them, and each video's topic tells a
  * Sync to Audio step that waits that the check ended. Reading a track's row again also reads the
  * text the check extracted from its video, so the cleaner and the checks of its text run on it
