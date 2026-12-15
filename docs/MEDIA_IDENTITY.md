@@ -122,7 +122,9 @@ has an item for the part, every row of the wrong item moves onto it together, an
 item stays. An item that a version shares with a part is left as it is, because renumbering it
 would carry the version along. Re-read Names renumbers a movie library's parts through
 `FilmPartRenumberer`, and an upgrade from a schema before V154 leaves that owed too. An
-episode's part is read only when one of its folder's videos arrives.
+episode's part is read only when one of its folder's videos arrives, and a rename that names files
+a person chose for one episode as its parts makes each file's item that part at once, through
+`RenumberedItems::asPart()`.
 
 Join Video Parts joins a stack into one file, and no identity row is created, renumbered, or
 deleted. The joined file is the replacement of part 1, so it keeps part 1's item, and its name

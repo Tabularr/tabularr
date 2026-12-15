@@ -19,6 +19,7 @@ use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
 use App\MetadataProvider\EpisodeMap\FileNamedOtherwise;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\User\Rename\MediaManagerPartEndings;
 use App\Tasks\User\Rename\RenameFilesInMediaManager;
 use App\Web\Presenters\RenameInSonarrPreview;
 use App\Web\Presenters\RenameInSonarrRow;
@@ -78,9 +79,11 @@ final readonly class RenameInSonarr
         if ($plan->isFailure()) {
             return Result::successWithObject(RenameInSonarrPreview::noAnswer(), 'Sonarr gave no rename preview.', LogLevel::Notice);
         }
+        // The names Rename Files in Media Manager writes, which keep a part ending Sonarr leaves out.
+        $planned = MediaManagerPartEndings::kept($plan->getValue(), array_map(static fn(FileNamedOtherwise $file): string => $file->path, $files->getValue()));
         $rows = [];
         foreach ($files->getValue() as $file) {
-            $rename = $plan->getValue()[$file->path] ?? null;
+            $rename = $planned[$file->path] ?? null;
             $newName = $rename === null ? '' : ($rename->skipReason === null ? basename(str_replace('\\', '/', $rename->newPath)) : '');
             $rows[] = new RenameInSonarrRow($file->fileId, $file->fileName, $newName, $rename !== null ? $rename->skipReason ?? '' : '');
         }

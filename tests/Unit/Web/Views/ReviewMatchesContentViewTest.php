@@ -285,7 +285,7 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => 'thetvdb|aired:']);
 
-        self::assertMatchesRegularExpression('~<div class="pm-named-otherwise" data-named-otherwise>.*?Rename in Sonarr…</button>\s*<span class="pm-reach__status" data-reach-status></span>\s*</div>~s', $html);
+        self::assertMatchesRegularExpression('~<div class="pm-named-otherwise" data-named-otherwise>.*?Rename in Sonarr…</button>\s*<button[^>]*>Reorder Files…</button>\s*<span class="pm-reach__status" data-reach-status></span>\s*<span class="pm-reach__status" data-reorder-files-status></span>\s*</div>~s', $html);
         self::assertMatchesRegularExpression('~<li class="pm-reach__panel is-action" data-reach="manager">(?:(?!</li>).)*Open in Sonarr</a>\s*</div>\s*</div>\s*</li>~s', $html);
     }
 

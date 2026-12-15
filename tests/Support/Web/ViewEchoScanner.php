@@ -198,6 +198,8 @@ final class ViewEchoScanner
         'purposeHtml'             => \App\Web\Presenters\MatchesArea::class,
         'areaPurposeHtml'         => \App\Web\Presenters\ReviewMatchesQuery::class,
         'matchesNoteHtml'         => \App\Web\Presenters\MatchesNote::class,
+        // Reorder Files' line under its list is fixed words around a count and Auto Match by Title, which OptionName::html() marks.
+        'nothingMovesHtml'        => \App\Web\Presenters\ReorderFilesDialog::class,
         // A sentence that names episode orders escapes each part, and wraps each name in a fixed span.
         'namedHtml'               => \App\Web\Presenters\OrderNamedText::class,
         'renumberedNoteHtml'      => \App\Web\Presenters\RenumberedNote::class,

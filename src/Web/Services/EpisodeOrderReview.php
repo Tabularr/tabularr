@@ -453,6 +453,11 @@ class EpisodeOrderReview
                     $toChoose->isSuccess() ? $toChoose->getValue()[$titleId] ?? [] : [],
                     $posters[$titleId] ?? '',
                 );
+                $built = $rows[array_key_last($rows)];
+                $named = $this->namedInTabularr($built);
+                if ($named > 0) {
+                    $rows[array_key_last($rows)] = $built->withNamedInTabularr($named);
+                }
             }
         }
 
@@ -915,6 +920,126 @@ class EpisodeOrderReview
             'held'     => $held,
             'answered' => array_any($rows, static fn(EpisodeCompareRow $compared): bool => $compared->state === EpisodeMatchState::Person),
         ], 'Episodes compared.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * What Reorder Files lists for a series no media manager manages: the order Tabularr
+     * numbers the series by, each file of it with the episode Tabularr matched it to there, '' where
+     * Tabularr is not sure, and every episode of the order to choose from, by the provider's id, with
+     * its title. A series Tabularr numbers by no order holds no file.
+     *
+     * @return Result<array{service: string, value: string, label: string, files: list<array{entryId: int, fileName: string, now: string}>, episodes: list<array{key: string, label: string, title: string}>}>
+     */
+    public function reorderChoices(int $titleId): Result
+    {
+        $row = $this->rowFor($titleId);
+        if ($row->isFailure()) {
+            return $row;
+        }
+
+        return $this->choicesIn($titleId, $row->getValue()?->numberingLine());
+    }
+
+    /**
+     * {@see reorderChoices()} in the order of this line, the one Tabularr numbers the series by, or
+     * none for no line.
+     *
+     * @return Result<array{service: string, value: string, label: string, files: list<array{entryId: int, fileName: string, now: string}>, episodes: list<array{key: string, label: string, title: string}>}>
+     */
+    private function choicesIn(int $titleId, ?EpisodeOrderLine $line): Result
+    {
+        if ($line === null) {
+            return Result::successWithArray(['service' => '', 'value' => '', 'label' => '', 'files' => [], 'episodes' => []], 'Tabularr numbers the series by no order.', LogLevel::Debug);
+        }
+        $members = $this->members($titleId, $line->service, $line->value);
+        $files = $this->map->files($titleId);
+        $matches = $this->map->matches($titleId, $line->service);
+        if ($members->isFailure() || $files->isFailure() || $matches->isFailure()) {
+            return Result::databaseFailure('The episodes could not be read.')->withCategory(LogCategory::forClass(self::class));
+        }
+        $episodes = [];
+        foreach ($members->getValue()->members as $member) {
+            if ($member['id'] !== '') {
+                $episodes[$member['id']] ??= ['key' => $member['id'], 'label' => self::label($members->getValue(), $member), 'title' => $member['name']];
+            }
+        }
+        $listed = [];
+        foreach ($files->getValue() as $file) {
+            if ($file->managed || $file->fileName === '' || $file->seasonNumber === null) {
+                continue;
+            }
+            $match = $matches->getValue()[$file->entryId] ?? null;
+            $sure = $match !== null && $match->state !== EpisodeMatchState::Review && $match->state !== EpisodeMatchState::None;
+            $listed[] = ['entryId' => $file->entryId, 'fileName' => $file->fileName, 'now' => $sure ? $match->providerIds[0] ?? '' : ''];
+        }
+
+        return Result::successWithArray([
+            'service' => $line->service, 'value' => $line->value, 'label' => trim($line->provider . ' ' . $line->label), 'files' => $listed, 'episodes' => array_values($episodes),
+        ], 'The episodes to choose from read.', LogLevel::Debug);
+    }
+
+    /**
+     * How many files of a series no media manager manages are named for other episodes than the ones
+     * Tabularr has them on, in the order Tabularr numbers the series by, which the card's notice says,
+     * by the comparison the Sonarr warning makes, {@see FileNamedOtherwise::namesOther()}. A file whose
+     * episode Tabularr is not sure of is none of them. It only adds the notice to a card, so a failed
+     * read is logged and counts none.
+     */
+    private function namedInTabularr(EpisodeOrderReviewRow $row): int
+    {
+        $line = $row->numberingLine();
+        if ($row->managedBy !== '' || $line === null || $row->onDisk === []) {
+            return 0;
+        }
+        $choices = $this->choicesIn($row->titleId, $line)->log($this->resultHandler, __METHOD__);
+        if ($choices->isFailure()) {
+            return 0;
+        }
+        $titles = array_column($choices->getValue()['episodes'], 'title', 'key');
+
+        return count(array_filter($choices->getValue()['files'], static fn(array $file): bool => $file['now'] !== '' && FileNamedOtherwise::namesOther($file['fileName'], [(string) ($titles[$file['now']] ?? '')])));
+    }
+
+    /**
+     * Keeps several answers for a series together with the step that needs them, such as queueing
+     * the rename Reorder Files starts, so all of them stand or none does. When an answer or the step
+     * fails, the series' matches on the provider are put back as they were before the first answer,
+     * an entry that had no match loses the one it was given, and the series is merged again, so the
+     * person who saw the failure keeps nothing of it.
+     *
+     * @template T
+     * @param array<int, list<string>> $answers What each entry is answered to be, by entry, as {@see answer()} takes it.
+     * @param callable(): Result<T> $then
+     * @return Result<T>
+     */
+    public function answerTogether(int $titleId, string $service, array $answers, callable $then): Result
+    {
+        $before = $this->map->rowsOf($titleId, $service);
+        if ($before->isFailure()) {
+            return Result::databaseFailure($before->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+        $failed = null;
+        foreach ($answers as $entryId => $choice) {
+            $answered = $this->answer($titleId, $entryId, $service, $choice);
+            if ($answered->isFailure()) {
+                $failed = $answered;
+                break;
+            }
+        }
+        $done = $failed ?? $then();
+        if ($done->isSuccess()) {
+            return $done;
+        }
+        $held = array_fill_keys(array_map(static fn(array $row): int => RowCast::int($row['media_entry_id'] ?? null), $before->getValue()), true);
+        $this->map->putBack($titleId, $service, $before->getValue())->log($this->resultHandler, __METHOD__);
+        foreach (array_keys($answers) as $entryId) {
+            if (!isset($held[$entryId])) {
+                $this->map->putBack($titleId, $service, [], $entryId)->log($this->resultHandler, __METHOD__);
+            }
+        }
+        $this->merge->mergeTitles([$titleId])->log($this->resultHandler, __METHOD__);
+
+        return $done;
     }
 
     /**

@@ -45,6 +45,11 @@ final class EpisodeTitleAgreementTest extends TestCase
             'a part of a count'                   => ['Into The Hornets Nest Part 1 of 2', ["Into The Hornet's Nest (Part 1 of 2)"]],
             'a file of two episodes joined by and' => ['Be Stella My Heart and House of Lies', ['Be Stella My Heart', 'House of Lies']],
             'a file of two episodes joined by &'  => ['Be Stella My Heart & House of Lies', ['Be Stella My Heart', 'House of Lies']],
+            'a part ending after a dash'          => ['Pilot - part1', ['Pilot']],
+            'a part ending of pt'                 => ['Pilot pt2', ['Pilot']],
+            'a part ending of cd after a dot'     => ['Pilot.cd1', ['Pilot']],
+            'a part ending with a space'          => ['The Garage Deposit Part 2', ['The Garage Deposit']],
+            'a part ending of a letter'           => ['Pilot - pta', ['Pilot']],
         ];
     }
 
@@ -72,6 +77,9 @@ final class EpisodeTitleAgreementTest extends TestCase
             'Untitled with more words of Sonarr\'s' => ['Pilot', ['Untitled Draft Ten']],
             'a file of two episodes named for the second' => ['The Second One', ['The First One', 'The Second One']],
             'three dots that cut nothing Sonarr starts with' => ['The Second...', ['The First One']],
+            'a part ending on another episode\'s title' => ['Bo Fight - part1', ['The Quicksand Girlfriend']],
+            'another part of an episode in two parts' => ['The Big One Part 2', ['The Big One (1)']],
+            'a part ending on the start of a title' => ['The Big - part1', ['The Big One']],
         ];
     }
 
@@ -141,7 +149,24 @@ final class EpisodeTitleAgreementTest extends TestCase
             'a group with a dash'      => ['Yu-Gi-Oh! Duel Monsters (2000) - S01E01 - 001 - [SDTV][x265] - The Heart of the Cards -F-R.mkv', 'The Heart of the Cards'],
             'a group of two words'     => ['Castle (2009) - S01E02 - [WEBDL-1080p][EAC3 5.1][x265] - Nanny McDead -cYpHer HONE.mkv', 'Nanny McDead'],
             'a dash with spaces stays' => ['Star Trek - S01E01 - [HDTV-720p] - Star Trek - The Cage.mkv', 'Star Trek - The Cage'],
+            // Tabularr writes a part's ending after Sonarr's name, release group and all, so the group comes off before it.
+            'a part ending after a group' => ['666 Park Avenue (2012) - S01E06 - [CMv1][WEBDL-1080p][AC3 5.1][x265] - Diabolic -ECI - part2.mkv', 'Diabolic - part2'],
+            'a part of a title stays'  => ['666 Park Avenue (2012) - S01E13 - [WEBDL-1080p][x265] - Lazarus Part 1 -ECI.mkv', 'Lazarus Part 1'],
         ];
+    }
+
+    /**
+     * Each part of an episode kept as parts in Reorder Files is named as Sonarr names the episode with
+     * the part's ending after it, so neither counts as named for another episode, while a part named
+     * for another episode still does.
+     */
+    public function testAPartNamedAfterSonarrsNameIsNamedForItsEpisode(): void
+    {
+        $part = static fn(int $index, string $title): string => '666 Park Avenue (2012) - S01E06 - [CMv1][WEBDL-1080p][AC3 5.1][x265] - ' . $title . ' -ECI - part' . $index . '.mkv';
+
+        self::assertFalse(\App\MetadataProvider\EpisodeMap\FileNamedOtherwise::namesOther($part(1, 'Diabolic'), ['Diabolic']));
+        self::assertFalse(\App\MetadataProvider\EpisodeMap\FileNamedOtherwise::namesOther($part(2, 'Diabolic'), ['Diabolic']));
+        self::assertTrue(\App\MetadataProvider\EpisodeMap\FileNamedOtherwise::namesOther($part(2, 'Downward Spiral'), ['Diabolic']));
     }
 
     /**

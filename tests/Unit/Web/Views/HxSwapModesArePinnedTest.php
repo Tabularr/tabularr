@@ -342,7 +342,10 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
-            // Rename in Sonarr beside the warning of files named otherwise than Sonarr opens its dialog.
+            // Rename in Sonarr beside the warning of files named otherwise than Sonarr opens its dialog,
+            // and so does Reorder Files beside it, and beside the notice of a series no media manager manages.
+            ['hx-target=#task-log-modal-anchor', 'innerHTML'],
+            ['hx-target=#task-log-modal-anchor', 'innerHTML'],
             ['hx-target=#task-log-modal-anchor', 'innerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],

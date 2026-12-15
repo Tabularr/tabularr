@@ -5467,6 +5467,14 @@
                             "label": "Fit Windows Paths"
                         }
                     ]
+                },
+                {
+                    "key": "chosen_parts",
+                    "label": "Chosen Parts",
+                    "type": "text",
+                    "description": "Files a person chose for one episode are named as its parts, part1 and part2, rather than stopping the series. Reorder Files fills it in, and empty means an ordinary run.",
+                    "default": "",
+                    "in_picker": false
                 }
             ],
             "run_options": [
@@ -16554,6 +16562,14 @@
                             "label": "Fit Windows Paths"
                         }
                     ]
+                },
+                {
+                    "key": "chosen_episodes",
+                    "label": "Chosen Episodes",
+                    "type": "text",
+                    "description": "Sonarr moves each file to the episode chosen for it before the files are renamed, and files chosen as the parts of one episode get part endings. Reorder Files fills it in, and empty means an ordinary run.",
+                    "default": "",
+                    "in_picker": false
                 }
             ],
             "run_options": [
@@ -16596,6 +16612,14 @@
                 "run-time-limit"
             ],
             "own_skips": [
+                {
+                    "reason": "Sonarr did not move the files to the episodes chosen for them",
+                    "when": "Reorder Files only: Sonarr did not move the files to the episodes chosen for them, so no file of the series is renamed. Its answer follows the reason."
+                },
+                {
+                    "reason": "Sonarr moved the file to the episode chosen for it and kept its name",
+                    "when": "Reorder Files only: Sonarr moved the file to the episode chosen for it and gives it no new name, because the name already is the one Sonarr gives that episode or Rename Episodes is unchecked in Sonarr's Media Management settings."
+                },
                 {
                     "reason": "Shorten Long Paths for Windows gave the file its name, which is kept",
                     "when": "The file has the shorter name *Shorten Long Paths for Windows* gave it, and *Rename Shortened Files* is off, so Sonarr or Radarr is not asked to rename it."
