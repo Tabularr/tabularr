@@ -432,18 +432,24 @@ final class TitleMergeTest extends TestCase
         $never = $this->merge()->mergeAgain($old, $new, self::NOW);
         self::assertTrue($never->isFailure(), 'Two titles never merged are not merged again.');
         self::assertSame('These two titles were not split apart, so there is nothing to merge again.', $never->getMessage());
-        self::assertNull($this->scalar("SELECT merged_into_id FROM media_titles WHERE id = $old"));
+        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM media_titles WHERE merged_into_id IS NOT NULL'));
 
         self::assertSucceeded($this->merge()->merge($old, $new, TitleChangeCause::tabularr(), 'files', self::NOW));
         self::assertSucceeded($this->merge()->split($old, TitleChangeCause::tabularr(), false, self::NOW));
         self::assertTrue($this->merge()->mergeAgain($old, $new, self::NOW)->isFailure(), 'A split Tabularr made is not one a person undoes.');
+    }
 
+    /** Merge Again undoes a person's split once, and lets Tabularr merge the two by itself again. */
+    public function testMergeAgainUndoesAPersonsSplit(): void
+    {
+        [$old] = $this->series($this->old, [1], live: false);
+        [$new] = $this->series($this->new, [1], live: true, foundAt: self::HOUR_AGO);
         self::assertSucceeded($this->merge()->merge($old, $new, TitleChangeCause::tabularr(), 'files', self::NOW));
         self::assertSucceeded($this->merge()->split($old, TitleChangeCause::person(), true, self::NOW));
         self::assertSucceeded($this->merge()->mergeAgain($old, $new, self::NOW));
         self::assertSame($new, $this->scalar("SELECT merged_into_id FROM media_titles WHERE id = $old"));
         self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM media_title_split_choices'));
-        self::assertTrue($this->merge()->mergeAgain($old, $new, self::NOW)->isFailure(), 'A pair merged again is no longer split.');
+        self::assertStringContainsString('were not split apart', $this->merge()->mergeAgain($old, $new, self::NOW)->getMessage(), 'A pair merged again is no longer split.');
     }
 
     /** A Merge Again that cannot merge keeps the two apart, so no later scan merges what a person split. */

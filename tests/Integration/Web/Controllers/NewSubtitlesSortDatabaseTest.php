@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\Web\Controllers;
 
 use App\Config\SettingsRegistry;
+use App\Core\Utils\RowCast;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
 use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonService;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
@@ -54,7 +55,7 @@ final class NewSubtitlesSortDatabaseTest extends ControllerDatabaseTest
         self::assertCount(SettingsRegistry::NEW_SUBTITLES_PAGE_SIZE, $first);
         self::assertCount(20, $second);
         self::assertSame([], array_intersect($first, $second));
-        $times = array_map(fn(int $id): string => (string) $this->db->querySingle("SELECT listed_at FROM media_new_subtitles WHERE id = $id"), [...array_slice($first, 5), ...$second]);
+        $times = array_map(fn(int $id): string => RowCast::string($this->db->querySingle("SELECT listed_at FROM media_new_subtitles WHERE id = $id")), [...array_slice($first, 5), ...$second]);
         $sorted = $times;
         rsort($sorted);
         self::assertSame($sorted, $times, 'The second page goes on where the first one ends.');
@@ -83,7 +84,7 @@ final class NewSubtitlesSortDatabaseTest extends ControllerDatabaseTest
 
         self::assertSame('/new-subtitles?sort=newest', $response->getHeaders()['HX-Push-Url'] ?? null);
         self::assertSame(1, preg_match('~id="ns-status"[^>]*></div>\s*</(?:div|label|span)>\s*<div class="ns-filter" role="group" aria-label="Sort">\s*<span class="ns-filter-label">Sort</span>\s*<div id="ns-sort" data-combo="([^"]*)"~', $html, $menu), $html);
-        $combo = json_decode(html_entity_decode($menu[1], ENT_QUOTES), true, flags: JSON_THROW_ON_ERROR);
+        $combo = json_decode(html_entity_decode($menu[1] ?? '', ENT_QUOTES), true, flags: JSON_THROW_ON_ERROR);
         self::assertIsArray($combo);
         self::assertSame(['sort', 'newest', ['Title', 'Newest First']], [$combo['name'] ?? null, $combo['value'] ?? null, array_column((array) ($combo['options'] ?? []), 'label')]);
     }
@@ -110,7 +111,7 @@ final class NewSubtitlesSortDatabaseTest extends ControllerDatabaseTest
 
             self::assertStringContainsString('data-walk="' . implode(' ', $rows) . '"', $dialog, $sort);
             self::assertSame(1, preg_match('~data-scope="([^"]*)"~', $dialog, $scope));
-            parse_str(html_entity_decode($scope[1], ENT_QUOTES), $query);
+            parse_str(html_entity_decode($scope[1] ?? '', ENT_QUOTES), $query);
             /** @var array<string, mixed> $query */
             $tree = $this->service(SubtitleManagerController::class)->tree(new Request('GET', '/partials/subtitles/tree', $query))->getBody();
             foreach ([$dialog, $tree] as $html) {

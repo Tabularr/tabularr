@@ -129,13 +129,14 @@ class SpeechProfileFileRead
      */
     private static function notAsScanned(SpeechProfileAsk $ask, string $path): ?SpeechProfileRefusal
     {
-        $phpPath = WindowsLongPath::forPhp($path);
-        clearstatcache(true, $phpPath);
-        if (!is_file($phpPath)) {
+        clearstatcache(true, WindowsLongPath::forPhp($path));
+        if (!is_file(WindowsLongPath::forPhp($path))) {
             return SpeechProfileRefusal::FileMissing;
         }
 
-        return filesize($phpPath) === $ask->fileSize && filemtime($phpPath) === $ask->fileMtime ? null : SpeechProfileRefusal::FileChanged;
+        return filesize(WindowsLongPath::forPhp($path)) === $ask->fileSize && filemtime(WindowsLongPath::forPhp($path)) === $ask->fileMtime
+            ? null
+            : SpeechProfileRefusal::FileChanged;
     }
 
     /**
