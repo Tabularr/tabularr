@@ -1323,7 +1323,9 @@ pass ever asked and of which Sonarr manages a file (`EpisodeMapRepository::title
 the lowest series ID first, up to `EPISODE_ID_CONVERSIONS_PER_REFRESH`, 36,000 requests, half an hour
 at TMDB's 20 a second. A library whose series were filled before the links were asked would
 otherwise get them with each series' refetch, months later, and a copy of a library of 10,848 TMDB
-series needed 312,460 of them, about nine refreshes. A new series gets its links at its first fill.
+series needed 312,460 of them, about nine refreshes. The scan merges each series a link was kept for,
+because the map matches the files by the link only once it is built again. A new series gets its links
+at its first fill.
 
 The map also counts the files outside the specials, in `episodes_at_number`, `episodes_at_another`,
 `episodes_to_review`, and `episodes_without_match`, and `episodes_fit` is 1 when all are at their own
@@ -1381,14 +1383,21 @@ disagrees.
   file whose record Sonarr dropped while it stays on disk is then one Sonarr does not manage, so its
   own name is its evidence and Choose Episodes offers it. The file and the identity chain stay.
   The Sonarr sync keeps on each episode's row the record of the file Sonarr has on it, its
-  `episodeFileId`, in `mediamanager_entries.remote_file_id`, and `EpisodeMapRepository::sonarrEntries()`
-  gives a file the episode whose row names its record, where that is another episode than the one its
-  file name numbers, as where Sonarr kept a release's own name (its Rename Episodes setting is off) and
-  a person or a scene mapping imported the file onto another episode. The file then takes that
-  episode's numbers, `FileEpisode::sonarrSeason()` and `sonarrNumber()`, and its name and date. A
-  file of several episodes has its entries paired in order with the episodes that name its record. A
-  row read before Tabularr kept the record names none until the next Get Latest from Media Managers, and a file
-  no row names is placed by the season and number of its name, which Sonarr's import gave it.
+  `episodeFileId`, in `mediamanager_entries.remote_file_id`, and `SonarrFilePlacement` gives a file the
+  episode whose row names its record, where that is another episode than the one its file name
+  numbers, as where Sonarr kept a release's own name (its Rename Episodes setting is off) and a
+  person, Reorder Files, or a scene mapping put the file on another episode. The file then takes that
+  episode's numbers, `FileEpisode::sonarrSeason()` and `sonarrNumber()`, and its name and date, and
+  the number in its name counts on no provider's order. A file of several episodes has its entries
+  paired with the episodes that name its record in the order of their numbers, and an entry that
+  holds a file Sonarr has on the entry's own episode stays there, whatever episode another of its
+  files is on. `SonarrFilePlacement` is the one place that reads this, so the matcher, the warning of
+  files named for other episodes, Reorder Files, the wrong episode guard, a server's cell, and the
+  cell's dialog agree. Without it there, a server that shows the episode the file name numbers would
+  count as right. The sync takes the record off the row of an episode Sonarr lists no longer, as after
+  TheTVDB gave the episode another number. A row read before Tabularr kept the record names none until
+  the next Get Latest from Media Managers, and a file no row names is placed by the season and number
+  of its name, which Sonarr's import gave it.
 - On TheTVDB's aired order, `EpisodeMapTitle::$sonarrOrder`, `EpisodeMatchRun::bySonarr()` gives each
   such file the episode Sonarr has it on before anything else, a person's answer included,
   and the match is `sure` with the `Sonarr` proof and whatever else agrees, Sonarr's name and date
