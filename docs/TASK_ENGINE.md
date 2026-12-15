@@ -260,8 +260,9 @@ holds the files that are free while it waits for one another run has in work, be
 whole library takes a title's files one after the other and would otherwise claim the next one
 first. The folder's own path is claimed before any file, so of two runs that rename one folder the
 second waits with nothing held. After `tasks.file_lock_timeout_seconds` the title is deferred with
-the name of the file, and the folder stays where it is. A run that comes to a file whose folder
-has moved meanwhile reports "Moved or deleted before the change started".
+the name of the file, and the folder stays where it is. A run on a library that comes to
+a file whose folder has moved meanwhile leaves it and reports "File not found", or "Moved or deleted
+before the change started" when it was waiting for that file, and its next run takes the file.
 
 | Task | When it claims the folder |
 |---|---|
