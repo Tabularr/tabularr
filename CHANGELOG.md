@@ -330,15 +330,15 @@ All notable changes to this project are documented here. The format follows
   formats start empty, so the version tag and the shortening of long names work as before. Prune
   History and Logs, which refreshes the Automatic formats, says how many media managers it read them
   from.
-- **Library — Rename from Template names files with the Naming Formats when no template is
-  chosen.** With neither a Template Preset nor a Filename Template, a movie takes the Standard Movie
-  Format and an episode the format Sonarr would name it with: the Standard, Daily, or Anime Episode
-  Format by the series' type in Sonarr, and the Standard one for a series no Sonarr manages. A special
-  of a daily series and an anime episode with no absolute number take the Standard Episode Format, as in
-  Sonarr. An empty format stands for the built-in one, and a file that is neither keeps its name. Rename Title Folders, in the Advanced section and off at
-  first, renames each title folder too after its files, as Rename Title Folders from Template does,
-  and Undo Rename then gives the files their names back in the renamed folder, which keeps its new
-  name, as Undo's confirmation says.
+- **Library — Rename from Template names files with the Naming Formats when no template is chosen.**
+  With neither a Template Preset nor a Filename Template, a movie takes the Standard Movie Format
+  and an episode the format Sonarr would name it with: the Standard, Daily, or Anime Episode Format
+  by the series' type in Sonarr, and the Standard one for a series no Sonarr manages. A special of a
+  daily series and an anime episode with no absolute number take the Standard Episode Format, as in
+  Sonarr. An empty format stands for the built-in one, and a file that is neither keeps its name.
+  Rename Title Folders, in the Advanced section and off at first, renames each title folder too
+  after its files, as Rename Title Folders from Template does, and Undo Rename then gives the files
+  their names back in the renamed folder, which keeps its new name, as Undo's confirmation says.
 - **Library — The version tag and Long Name Handling follow the format of each series' type.** An
   episode of a daily or anime series gets its version tag where the Daily or Anime Episode Format holds
   Custom Formats, and a long name of it is shortened by that format, where both followed the Standard
