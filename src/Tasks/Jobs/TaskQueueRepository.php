@@ -119,7 +119,8 @@ class TaskQueueRepository
      * claim holds every file or none, and each is listed in the run while it is held, because a
      * claim is a mark on the run's own list row. {@see releaseFileClaim()} takes each out of the
      * list again unless the run listed it itself. See docs/TASK_ENGINE.md "Files that move
-     * along".
+     * along". A claim of `$alongPaths` alone holds those files and no file of its own, as the
+     * rename of a folder does.
      *
      * @param list<string> $alongPaths
      * @return Result<bool> true = claimed; false = contended (retry);
@@ -129,7 +130,7 @@ class TaskQueueRepository
     {
         $path = $filePath !== null && !PathNormalizer::isBlank($filePath) ? $filePath : '';
         $along = self::alongPaths($path, $alongPaths);
-        if ($jobId < 1 || ($mediaFileId < 1 && $path === '')) {
+        if ($jobId < 1 || ($mediaFileId < 1 && $path === '' && $along === [])) {
             // No job context and no stable file identity, so there is nothing to
             // serialize on.
             return Result::successWithBool(true, 'File claim skipped (no job/identity).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));

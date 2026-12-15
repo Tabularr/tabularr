@@ -14,6 +14,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\User\Manage\MovedAlong;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
@@ -176,6 +177,29 @@ class RenameTitleFoldersFromTemplate extends AbstractBatchProcessor
             $this->setOutcomes($batch, $kept, $titlePath);
             return;
         }
+        // The folder takes every file in it along, the files outside the run's selection included,
+        // so the run holds each of them while it moves, and waits for one another run is changing.
+        $claimed = $this->claimFolder($titlePath, static fn(): array => MovedAlong::filesBelow($titlePath));
+        if ($claimed->isFailure()) {
+            $this->setOutcomes($batch, ProcessOutcome::failed()->withReport(FileReport::failure($claimed)), $titlePath);
+            return;
+        }
+        $claim = $claimed->getValue();
+        if (!$claim->isHeld()) {
+            $this->logger->info('Deferred the title folder ' . LogText::path($titlePath) . ': ' . TitleFolderFileUse::heldSentence($titlePath, $claim), LogCategory::forClass(self::class));
+            $this->setOutcomes($batch, TitleFolderFileUse::heldByAnotherRun($titlePath, $claim), $titlePath);
+            return;
+        }
+        try {
+            $this->renameFolder($batch, $titlePath, $plan);
+        } finally {
+            $this->releaseFolder($claim);
+        }
+    }
+
+    /** Renames the folder the run holds, unless another program is using a file in it. */
+    private function renameFolder(BatchContext $batch, string $titlePath, TitleFolderTemplatePlan $plan): void
+    {
         if ($this->runOptions->isCheckFileUse() && $this->folders->holdIfInUse($plan) && $plan->inUsePath !== null && $plan->inUseVerdict !== null) {
             $this->setOutcomes($batch, TitleFolderFileUse::deferral($plan->inUsePath, $plan->inUseVerdict), $titlePath);
             return;

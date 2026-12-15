@@ -109,7 +109,7 @@ final class TaskQueueRepositoryTest extends TestCase
         $config = self::createStub(\App\Config\Config::class);
         $config->method('maxParallelTasks')->willReturn(4);
         $logger = self::createStub(LoggerInterface::class);
-        $gate = new \App\Tasks\Execution\QueuedJobGate($this->repo, $registry, $config, new ResultHandler($logger), $logger);
+        $gate = new \App\Tasks\Execution\QueuedJobGate($this->repo, $registry, $config, new ResultHandler($logger), $logger, self::createStub(\App\Library\Libraries\LibraryRepository::class));
 
         $claimed = $gate->claimNextEligible(array_keys($registry->all()), 4321);
 
@@ -1124,6 +1124,23 @@ final class TaskQueueRepositoryTest extends TestCase
 
         self::assertSucceeded($this->repo->releaseFileClaim(1, 200, '/media/v.mkv', ['/media/v.en.srt']));
         self::assertTrue(self::assertSucceeded($this->repo->tryClaimFileForProcessing(3, 901, '/media/v.en.srt')));
+    }
+
+    /** A folder's claim names files alone, and another run can claim none of them until it ends. */
+    public function testAClaimOfFilesAloneHoldsThem(): void
+    {
+        $this->db->exec("INSERT INTO media_files (id, file_path, filename) VALUES (901, '/media/Show/a.mkv', 'a.mkv'), (902, '/media/Show/b.mkv', 'b.mkv')");
+        $this->insertLiveJob(1);
+        $this->insertLiveJob(2);
+        $this->listFiles([1, 901, '', 'queued'], [2, 902, '', 'processing'], [2, 901, '', 'queued']);
+
+        self::assertFalse(self::assertSucceeded($this->repo->tryClaimFileForProcessing(1, 0, null, ['/media/Show/a.mkv', '/media/Show/b.mkv'])), 'One file is in work.');
+        self::assertTrue(self::assertSucceeded($this->repo->tryClaimFileForProcessing(1, 0, null, ['/media/Show', '/media/Show/a.mkv'])));
+        self::assertFalse(self::assertSucceeded($this->repo->tryClaimFileForProcessing(2, 901, '/media/Show/a.mkv')));
+
+        self::assertSucceeded($this->repo->releaseFileClaim(1, 0, null, ['/media/Show', '/media/Show/a.mkv']));
+        self::assertTrue(self::assertSucceeded($this->repo->tryClaimFileForProcessing(2, 901, '/media/Show/a.mkv')));
+        self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM "runtime"."job_listed_files" WHERE job_id = 1'));
     }
 
     /** A move waits while another run changes a file it would take along, and holds nothing meanwhile. */

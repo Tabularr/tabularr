@@ -30,6 +30,7 @@ use App\MediaProcessing\Pipeline\Processors\ProvidesCommonServices;
 use App\Tasks\Batch\Contracts\ProcessorInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Locking\FileMutationClaim;
+use App\Tasks\Batch\Locking\FolderClaim;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\SearchMode;
@@ -587,6 +588,34 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         }
 
         return Result::success('File claimed for mutation.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Claims a folder the task is about to move and every file below it, so no other run changes a
+     * file while the folder moves. The caller moves the folder only when {@see FolderClaim::isHeld()}
+     * says so, and releases the claim with {@see releaseFolder()} in a `finally`, once the move
+     * is done and not only asked for.
+     *
+     * A run waits for the files another run has in work, up to `tasks.file_lock_timeout_seconds`,
+     * and `$waits` false asks once. A dry run and a run with no job have nothing to claim.
+     *
+     * @param \Closure(): list<string> $filesBelow Lists the files below the folder now.
+     * @return Result<FolderClaim>
+     */
+    protected function claimFolder(string $folder, \Closure $filesBelow, bool $waits = true): Result
+    {
+        $claim = $this->runOptions->isDryRun() ? null : $this->currentBatch?->getFileMutationClaim();
+        if ($claim === null) {
+            return Result::successWithObject(FolderClaim::held([]), 'Nothing to claim the folder for.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return $claim->acquireFolder($folder, $filesBelow, $waits ? $this->config->settingInt('tasks.file_lock_timeout_seconds') : 0)
+            ->log($this->resultHandler, __METHOD__);
+    }
+
+    protected function releaseFolder(FolderClaim $claim): void
+    {
+        $this->currentBatch?->getFileMutationClaim()?->releaseFolder($claim->held);
     }
 
     /**

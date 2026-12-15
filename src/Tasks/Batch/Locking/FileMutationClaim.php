@@ -82,6 +82,74 @@ final class FileMutationClaim
     }
 
     /**
+     * Claims a folder a task is about to move and every file below it, until {@see releaseFolder()}
+     * once the folder has moved.
+     *
+     * It waits up to `$timeoutSeconds` for a file another run has in work and holds the others
+     * meanwhile. A run on a whole library takes the files of a title one after the other, and it
+     * would claim the next one the moment it let go of the last, so a claim of all or none could
+     * wait for the whole title.
+     *
+     * No two runs each hold half of a folder, because the folder's own path is claimed first, and
+     * a run that waits for that holds nothing. Every other claim of several files takes all of them
+     * or none. The files are listed again once all are held, because the run this one waited for
+     * can have put a new version of its file beside it.
+     *
+     * @param \Closure(): list<string> $filesBelow Lists the files below the folder now.
+     * @return Result<FolderClaim> A claim that ended at the timeout holds nothing and names the
+     *         file, and a failure is the database's.
+     */
+    public function acquireFolder(string $folder, \Closure $filesBelow, int $timeoutSeconds): Result
+    {
+        $seconds = min(max(0, $timeoutSeconds), $this->taskDeadline->secondsLeft() ?? INF);
+        $deadline = hrtime(true) / 1_000_000_000 + $seconds;
+        $held = [];
+        $wanted = [$folder];
+        while ($wanted !== []) {
+            foreach (count($wanted) > 1 ? [$wanted, ...array_chunk($wanted, 1)] : [$wanted] as $paths) {
+                $claimed = $this->taskQueueRepository->tryClaimFileForProcessing($this->jobId, 0, null, $paths);
+                if ($claimed->isFailure()) {
+                    $this->releaseFolder($held);
+
+                    return Result::databaseFailure('Could not claim the files of the folder')->withCause($claimed)->withCategory(LogCategory::forClass(self::class));
+                }
+                if ($claimed->getValue() === true) {
+                    $held = [...$held, ...$paths];
+                    $wanted = array_values(array_diff($wanted, $paths));
+                    if ($wanted === []) {
+                        break;
+                    }
+                }
+            }
+            if ($wanted === []) {
+                $wanted = array_values(array_diff($filesBelow(), $held));
+                continue;
+            }
+            if (hrtime(true) / 1_000_000_000 >= $deadline) {
+                $this->releaseFolder($held);
+
+                return Result::successWithObject(FolderClaim::keptBy($wanted[0], $timeoutSeconds), 'Another run has ' . LogText::path($wanted[0]) . ' in work.', LogLevel::Debug)
+                    ->withCategory(LogCategory::forClass(self::class));
+            }
+            usleep((int) min($this->pollIntervalMicros, max(0.0, ($deadline - hrtime(true) / 1_000_000_000) * 1_000_000)));
+        }
+
+        return Result::successWithObject(FolderClaim::held($held), 'Folder claimed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Releases what {@see acquireFolder()} holds.
+     *
+     * @param list<string> $held
+     */
+    public function releaseFolder(array $held): void
+    {
+        if ($held !== []) {
+            $this->release(0, null, $held);
+        }
+    }
+
+    /**
      * Release a previously acquired claim, reverting this run's `'processing'` marker so
      * the file is free for other workers. Best-effort: a failed release is logged and
      * never interrupts the batch, and the reconcile sweep is the backstop.

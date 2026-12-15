@@ -364,9 +364,16 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — A task on a file and a task on its folder no longer change files at the same time.** A
   task started on one episode could run beside a task that was renaming the episode's whole series,
   so the file could move while the first task was about to work on it. The two now take turns, and
-  the waiting run says on the Tasks page which run it waits for. A task on a folder also keeps its
-  turn when runs on files in that folder keep arriving after it. A dry run and every task that only
-  reads still run beside the others, and so does a library scan.
+  the waiting run says on the Tasks page which run it waits for. A task on a whole library takes
+  turns with the tasks on what is in that library only when it renames, moves, or deletes files, so a
+  long conversion of a library holds back no import. A dry run and every task that only reads still
+  run beside the others, and so does a library scan.
+- **Tasks — Renaming a title folder waits for a file in it that another task is changing.** While a
+  task worked through a whole library, a rename of a title folder could move the file it was
+  converting. Rename Title Folders to Match Media Manager, Rename Title Folders from Template, and
+  Rename from Template now wait for that one file, and keep the other files of the title free of
+  other tasks until the folder has moved. When the file is not done after the time set as File Lock
+  Wait, the folder keeps its name, and the result names the file.
 - **Tasks — A background runner that stops while it starts is started again soon.** The runner starts
   schedules, checks connections, and watches folders. When it stopped while it was starting, Tabularr
   started no other for 30 minutes. It now starts another after a minute, and after a longer wait each

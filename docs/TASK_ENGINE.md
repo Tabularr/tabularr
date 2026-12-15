@@ -253,6 +253,25 @@ never hold half.
 | [Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md) | The later parts and every part's subtitles, which go to the trash |
 | [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) | The archived files of a join, which leave with the original |
 
+A task that renames a title folder takes every file in it along. `claimFolder()` claims the folder
+and each file below it before the folder moves, and `releaseFolder()` lets them go once it has
+moved, which for Rename Title Folders to Match Media Manager is when Sonarr or Radarr says so. It
+holds the files that are free while it waits for one another run has in work, because a run on a
+whole library takes a title's files one after the other and would otherwise claim the next one
+first. The folder's own path is claimed before any file, so of two runs that rename one folder the
+second waits with nothing held. After `tasks.file_lock_timeout_seconds` the title is deferred with
+the name of the file, and the folder stays where it is. A run that comes to a file whose folder
+has moved meanwhile reports "Moved or deleted before the change started".
+
+| Task | When it claims the folder |
+|---|---|
+| [Rename Title Folders to Match Media Manager](../site/content/manual/rename-tasks/rename-title-folders-to-match-media-manager.md) | Before it asks Sonarr or Radarr. A title whose folder keeps its name waits for no file |
+| [Rename Title Folders from Template](../site/content/manual/rename-tasks/rename-title-folders-from-template.md) | Once the folder's new name is known |
+| [Rename from Template](../site/content/manual/rename-tasks/rename-from-template.md) with *Rename Title Folders* on | After the title's files have their new names, which they keep when the folder stays |
+
+Shorten Long Paths for Windows claims a title folder's files along with the file it works on, all of
+them or none, and that file fails when the claim does.
+
 [Rename Files in Media Manager](../site/content/manual/rename-tasks/rename-files-in-media-manager.md)
 holds only the video, so it moves the video's subtitles and other sidecars without holding them.
 Tabularr learns of them only after Sonarr or Radarr has renamed the video, when
@@ -357,12 +376,33 @@ every task that only reads or makes new files takes no lock and waits for none.
 | The two runs that change files | Take turns |
 |---|---|
 | On one file, or on one folder | Yes |
-| One on a folder, the other on a file or a folder under it | Yes, unless one of them is a dry run, which changes nothing |
+| One on a folder smaller than a library, the other on a file or a folder under it | Yes |
+| One on a whole library, the other on a file or a folder in it | Only when the task of the run on the library renames, moves, or deletes the files it is given |
 | On two files of one folder, or on two folders neither of which holds the other | No |
+| One of them a dry run, which changes nothing | Only on the same path |
 
 A lock on a folder holds what is under it because the run may rename, move, or delete what the
 other run was given, so a join of two parts beside a rename of their series' folder found neither
-part. A path is under a folder by whole names, so `/tv/Show 2` is not under `/tv/Show`, and case,
+part. A run on a whole library is one whose folder is a library's folder or holds one. Such a run
+can work for days, and every import into the library would wait for it, so it holds what is in the
+library only when its task's `movesFiles()` is true, and otherwise holds the library's folder
+alone. A conversion or a track edit puts a new version of a file in its place and does not count.
+A run over every library names no folder, so it locks the folder of each library when its task
+moves files, and nothing otherwise. `RunReach` holds these rules, and `WholeLibraryFolders` knows
+the folders that are or hold a library's.
+
+| Tasks whose `movesFiles()` is true | Why |
+|---|---|
+| Every task that declares `renamesOnly` | It renames files or folders |
+| Delete Title, Move to Trash | They declare `removesFiles` |
+| Move Files, Import Files | They take the file to another folder |
+| Join Video Parts, Split Multi-Episode Files | The parts, or the file that was split, go to the trash |
+| Accept Staged Output | It installs the output of a join or a split too |
+
+A run on a library then works beside a run on one file or folder in it, and the claim each takes on
+a file while it changes it keeps the two apart, see [Files that move along](#files-that-move-along).
+
+A path is under a folder by whole names, so `/tv/Show 2` is not under `/tv/Show`, and case,
 Windows paths, network shares, and two spellings of one place follow the rules for one path.
 
 `PathHolds` answers which run holds another, from the target paths of the runs at work, for
@@ -1938,6 +1978,9 @@ to a script too, except that a script cannot declare `stagesOutput`.
    from them in their place, which the Block Move to Trash safety policy refuses. A task that
    trashes another file to take its name calls `replacementRefusal()` first.
    `TaskRemovesFilesInventoryTest` holds both.
+   Declare `movesFiles` when the task moves or deletes the files it is given and declares neither
+   `renamesOnly` nor `removesFiles`, so a run of it on a whole library takes turns with the runs in
+   that library. Add the task to one of the two lists of `TaskMovesFilesInventoryTest`.
    Declare what the task's label needs: `renamesOnly` for a rename, `keepsNoCopy` for an
    in-place edit, `fileHistoryRestores` beside it when the task records its track properties
    for File History, `changesConnectedApps` for a task that writes no file and changes a

@@ -48,6 +48,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\MediaManager\MediaManagerPorts;
 use Tests\Support\RunOptionsFactory;
+use Tests\Support\Tasks\HoldsFolderClaims;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\TitleTagPolicyFixture;
@@ -62,6 +63,7 @@ use Tests\Support\TitleTagPolicyFixture;
 final class SyncTitleFolderNameTest extends TestCase
 {
     use CreatesTemporaryDirectories;
+    use HoldsFolderClaims;
 
     /** @var TitlePathResolver&MockObject */
     private TitlePathResolver $titlePathResolver;
@@ -480,6 +482,83 @@ final class SyncTitleFolderNameTest extends TestCase
         $retry = new BatchContext([$file]);
         $this->processor()->processBatch($retry);
         self::assertFalse($retry->getOutcome($file)?->isDeferred());
+    }
+
+    /**
+     * The run holds every file in the folder from before it asks until the media manager has moved
+     * the folder, though it tells no media server, so no other run takes a file that is moving.
+     */
+    public function testTheRunHoldsEveryFileUntilTheMediaManagerHasMovedTheFolder(): void
+    {
+        $title = $this->titleOfTwoEpisodes();
+        $all = [$title, $title . '/Season 01/Show - S01E01.mkv', $title . '/Season 01/Show - S01E02.mkv'];
+        $held = [];
+        $this->servarrProcessor->expects(self::once())->method('renameTitleDirectory')->willReturnCallback(function () use (&$held): Result {
+            $held['asked'] = $this->claimed;
+
+            return Result::successWithObject(new MediaManagerFolderRename('Show (2020) {tvdb-1}', MediaManagerFolderRenameState::Requested, newTitlePath: '/new', itemId: 42));
+        });
+        $this->servarrProcessor->expects(self::once())->method('awaitTitleFolderMove')->with('/new', 42)->willReturnCallback(function () use (&$held): Result {
+            $held['moved'] = $this->claimed;
+
+            return Result::success();
+        });
+        $file = new TaskRunFile($all[1]);
+        $batch = $this->claimsFiles(new BatchContext([$file]));
+
+        $this->processor()->processBatch($batch);
+
+        self::assertTrue($batch->getOutcome($file)?->changed);
+        self::assertEqualsCanonicalizing($all, $held['asked'] ?? []);
+        self::assertEqualsCanonicalizing($all, $held['moved'] ?? []);
+        self::assertSame([], $this->claimed, 'Nothing is held once the folder has moved.');
+    }
+
+    /** A file another run keeps in work leaves the title where it is, with the reason, and the media manager is never asked. */
+    public function testAFileAnotherRunKeepsInWorkDefersTheTitle(): void
+    {
+        $title = $this->titleOfTwoEpisodes();
+        $this->inWork = ['Show - S01E02.mkv'];
+        $this->servarrProcessor->expects(self::never())->method('renameTitleDirectory');
+        $this->servarrProcessor->method('suggestTitleDirectory')->willReturn(Result::successWithObject(new MediaManagerFolderSuggestion('Show (2020)', 'Show (2020) {tvdb-1}', true)));
+        $file = new TaskRunFile($title . '/Season 01/Show - S01E01.mkv');
+        $batch = $this->claimsFiles(new BatchContext([$file]));
+
+        $this->processor()->processBatch($batch);
+
+        $outcome = $batch->getOutcome($file);
+        self::assertTrue($outcome?->isDeferred());
+        self::assertStringContainsString('another task still worked on the file Show - S01E02.mkv', $outcome->deferredReason);
+        self::assertSame([], $this->claimed);
+    }
+
+    /** A title whose folder already has its name waits for nobody. */
+    public function testATitleWhoseFolderKeepsItsNameWaitsForNoOtherRun(): void
+    {
+        $title = $this->titleOfTwoEpisodes();
+        $this->inWork = ['Show - S01E02.mkv'];
+        $this->servarrProcessor->expects(self::never())->method('renameTitleDirectory');
+        $this->servarrProcessor->expects(self::once())->method('suggestTitleDirectory')->willReturn(Result::successWithObject(new MediaManagerFolderSuggestion('Show (2020)', 'Show (2020)', true)));
+        $file = new TaskRunFile($title . '/Season 01/Show - S01E01.mkv');
+        $batch = $this->claimsFiles(new BatchContext([$file]));
+
+        $this->processor()->processBatch($batch);
+
+        $outcome = $batch->getOutcome($file);
+        self::assertNotNull($outcome);
+        self::assertFalse($outcome->isDeferred());
+        self::assertFalse($outcome->changed);
+    }
+
+    private function titleOfTwoEpisodes(): string
+    {
+        $title = str_replace('\\', '/', $this->createTemporaryDirectory('sync-title-claim')) . '/Show (2020)';
+        mkdir($title . '/Season 01', 0777, true);
+        file_put_contents($title . '/Season 01/Show - S01E01.mkv', 'a');
+        file_put_contents($title . '/Season 01/Show - S01E02.mkv', 'b');
+        $this->titlePathResolver->method('getTitlePath')->willReturn($title);
+
+        return $title;
     }
 
     public function testAFolderNameKeptOnPurposeIsNotRenamed(): void

@@ -28,6 +28,9 @@ use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository;
 use App\MediaManager\TitleFolders\WrongTitleHeldNotice;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\Tasks\Batch\Locking\FolderClaim;
+use App\Tasks\User\Manage\MovedAlong;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ReportUnit;
@@ -193,8 +196,46 @@ class SyncTitleFolderName extends AbstractBatchProcessor
             return;
         }
 
-        // The media manager moves every file of the folder, so each is checked for use before it
-        // is asked, the files outside the run's selection included, and one in use defers the title.
+        // The media manager moves every file of the folder, the files outside the run's selection
+        // included, so the run holds each of them until the move is done, and waits for one another
+        // run is changing. A title whose folder keeps its name waits for nothing.
+        $filesBelow = static fn(): array => MovedAlong::filesBelow($titlePath);
+        $claimed = $this->claimFolder($titlePath, $filesBelow, false);
+        if ($claimed->isSuccess() && !$claimed->getValue()->isHeld()) {
+            $suggested = $renamer->suggestTitleFolder($titlePath)->log($this->resultHandler, __METHOD__);
+            $suggestion = $suggested->isSuccess() ? $suggested->getValue() : null;
+            if ($suggestion !== null && !$suggestion->holdsAnotherTitle() && $suggestion->suggestedFolder === $suggestion->currentFolder) {
+                $this->setOutcomes($batch, ProcessOutcome::unchanged(TaskSkip::of(self::ALREADY_MATCHES, manager: $source)), $titlePath);
+                return;
+            }
+            $claimed = $this->claimFolder($titlePath, $filesBelow);
+        }
+        if ($claimed->isFailure()) {
+            $this->setOutcomes($batch, ProcessOutcome::failed()->withReport(FileReport::failure($claimed)), $titlePath);
+            return;
+        }
+        $claim = $claimed->getValue();
+        if (!$claim->isHeld()) {
+            $this->logger->info('Deferred the title folder ' . LogText::path($titlePath) . ': ' . TitleFolderFileUse::heldSentence($titlePath, $claim), LogCategory::forClass(self::class));
+            $this->setOutcomes($batch, TitleFolderFileUse::heldByAnotherRun($titlePath, $claim), $titlePath);
+            return;
+        }
+        try {
+            $this->askForRename($batch, $renamer, $titlePath, $itemsForTitle, $source, $claim);
+        } finally {
+            $this->releaseFolder($claim);
+        }
+    }
+
+    /**
+     * Asks the media manager to rename the folder the run holds, and waits until it has moved it.
+     *
+     * @param list<TaskRunFile> $itemsForTitle
+     */
+    private function askForRename(BatchContext $batch, MediaManagerFolderRenamer $renamer, string $titlePath, array $itemsForTitle, string $source, FolderClaim $claim): void
+    {
+        // Each file is checked for use by another program before the media manager is asked, and
+        // one in use defers the title.
         if ($this->runOptions->isCheckFileUse()) {
             $inUse = $this->fileUse->firstInUse($titlePath);
             if ($inUse !== null) {
@@ -251,7 +292,7 @@ class SyncTitleFolderName extends AbstractBatchProcessor
             return;
         }
         $report = FileReport::summary('Asked ' . $source . ' to rename the title folder to ' . $rename->targetFolder);
-        $unfinished = $this->askMediaServers($renamer, $rename, $titlePath);
+        $unfinished = $this->askMediaServers($renamer, $rename, $titlePath, $claim);
         $this->setOutcomes($batch, (new ProcessOutcomeBuilder())
             ->recordMetadataChange(MetadataChangeFact::mediaManagerTitlePathUpdated($rename->targetFolder))
             ->report($unfinished === '' ? $report : $report->withDetail(FileReportDetail::text('The media servers were not asked to scan the new folder. ' . $unfinished)))
@@ -263,14 +304,21 @@ class SyncTitleFolderName extends AbstractBatchProcessor
      * host sees it there, and returns why they were not asked. A request sent while the old folder
      * is going makes Plex remove the title and add it again, without its added date and collections.
      *
+     * A run that holds the files waits for the move whether or not it asks a media server, because
+     * another run that took a file while the folder moves would lose it.
+     *
      * The media manager is not asked, because the rename was its own.
      */
-    private function askMediaServers(MediaManagerFolderRenamer $renamer, MediaManagerFolderRename $rename, string $titlePath): string
+    private function askMediaServers(MediaManagerFolderRenamer $renamer, MediaManagerFolderRename $rename, string $titlePath, FolderClaim $claim): string
     {
-        if (!$this->runOptions->isAskConnectionsToRescan() || !$this->libraryChangeBroadcaster->mediaServerTakesChanges($titlePath)) {
+        $asks = $this->runOptions->isAskConnectionsToRescan() && $this->libraryChangeBroadcaster->mediaServerTakesChanges($titlePath);
+        if (!$asks && $claim->held === []) {
             return '';
         }
         $moved = $renamer->awaitTitleFolderMove($rename)->log($this->resultHandler, __METHOD__);
+        if (!$asks) {
+            return '';
+        }
         if (!$moved->isSuccess()) {
             return $moved->getMessage();
         }

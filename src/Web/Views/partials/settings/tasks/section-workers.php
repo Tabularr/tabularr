@@ -52,7 +52,7 @@ $autoField = [
         <div class="settings-row"<?= $adv('tasks.file_lock_timeout_seconds') ?>>
             <div class="settings-row-key">
                 <strong>File Lock Wait</strong>
-                <span class="settings-row-desc">A task that changes files waits this long for another task to finish with a file, then records the file as failed.</span>
+                <span class="settings-row-desc">A task that changes files waits this long for another task to finish with a file, then records the file as failed. The rename of a title folder then leaves the folder for a retry.</span>
             </div>
             <div class="settings-row-value">
                 <div class="control-affix control-affix--with-unit">

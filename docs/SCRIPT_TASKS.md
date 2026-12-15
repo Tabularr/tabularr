@@ -244,8 +244,8 @@ with PHP's message. TASK_ENGINE.md "Queue drain and recovery" has the detail.
 A launch of a script that is not On is refused with no job: "Find Sample Files is a script task
 that is switched off. Switch it on in Settings → Script Tasks." Every other declaration means
 what it means for a built-in task: `writesFiles` under Library Access, `requiredTools`, `toolsFor`,
-`requiredConnections`, `connectionKinds`, `mutatesFiles` and its claims, `removesFiles` under a
-safety policy, the result profile, and the parallel limits. The engine skips a protected file
+`requiredConnections`, `connectionKinds`, `mutatesFiles` and its claims, `movesFiles` for a run on
+a whole library, `removesFiles` under a safety policy, the result profile, and the parallel limits. The engine skips a protected file
 before a script sees it, whether the script claims its files or not. The declarations
 behind a task's labels in Run Task, `renamesOnly`, `keepsNoCopy`, `changesConnectedApps`,
 `lossy`, and `experimental`, work out its labels as TASK_ENGINE.md "Task labels" describes, and

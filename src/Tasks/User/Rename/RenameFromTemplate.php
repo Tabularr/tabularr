@@ -27,6 +27,7 @@ use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Contracts\OrdersFoundFilesInterface;
 use App\Tasks\Batch\Contracts\UsesDetailedMediaInfoInterface;
 use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\User\Manage\MovedAlong;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
@@ -416,7 +417,21 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
         foreach ($batch->getTaskRunFiles() as $file) {
             $batch->reconcileItem($file);
         }
-        $moved = $this->titleFolders->move($plan, $this->runOptions->isAskConnectionsToRescan());
+        // The run holds every file in the folder while it moves, so a file another run is changing
+        // is waited for, and one that stays in work keeps the folder where it is.
+        $claimed = $this->claimFolder($plan->titlePath, static fn(): array => MovedAlong::filesBelow($plan->titlePath));
+        if ($claimed->isFailure()) {
+            return 'The title folder was not renamed. ' . $claimed->getMessage();
+        }
+        $claim = $claimed->getValue();
+        if (!$claim->isHeld()) {
+            return 'The title folder keeps its name. ' . TitleFolderFileUse::heldSentence($plan->titlePath, $claim);
+        }
+        try {
+            $moved = $this->titleFolders->move($plan, $this->runOptions->isAskConnectionsToRescan());
+        } finally {
+            $this->releaseFolder($claim);
+        }
         if ($plan->moved && $plan->renamesTitleFolder()) {
             RenameMoveList::recordFolder($this->getResultRecorder(), $plan->titlePath, $plan->newTitlePath());
         }
