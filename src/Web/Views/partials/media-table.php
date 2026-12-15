@@ -315,7 +315,10 @@ if ($view !== 'tree' && $totalMatches !== null) {
                     ? MediaColumnReferenceCatalog::providerAutoWidths((string) $columnKey, $shownLabel)
                         ?? MediaColumnReferenceCatalog::taskResultAutoWidths((string) $columnKey, Cast::toString($columnMeta['type'] ?? ''), Cast::toString($columnMeta['scope'] ?? ''), $shownLabel)
                     : null;
-                $defaultWidth = $providerWidths['default_width'] ?? trim(Cast::toString($metadataByKey[$columnKey]['default_width'] ?? ''));
+                $defaultWidth = $providerWidths['default_width']
+                    ?? (($columnConfigByKey[$columnKey]['format'] ?? '') === 'relative'
+                        ? MediaColumnReferenceCatalog::openingWidthInFormat((string) $columnKey, 'relative')
+                        : trim(Cast::toString($metadataByKey[$columnKey]['default_width'] ?? '')));
                 $effectiveWidth = match ($widthMode) {
                     '', 'auto', 'max-content' => $defaultWidth,
                     default => $width,

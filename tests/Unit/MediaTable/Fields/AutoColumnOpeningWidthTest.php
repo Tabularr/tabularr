@@ -54,7 +54,7 @@ final class AutoColumnOpeningWidthTest extends TestCase
             $checked++;
             $label = Cast::toString($now[$key]['label'] ?? '');
             $provider = MediaColumnReferenceCatalog::providerAutoWidths($key, $label);
-            $opens = (int) ($provider['default_width'] ?? Cast::toString(MediaColumnReferenceCatalog::columns()[$key]['default_width'] ?? ''));
+            $opens = (int) ($provider['default_width'] ?? MediaColumnReferenceCatalog::openingWidthInFormat($key, Cast::toString($now[$key]['format'] ?? '')));
             $header = $provider['header_width'] ?? (int) ceil(HeaderLabelWidth::label($label)) + self::HEADER_PADDING;
 
             self::assertGreaterThan(0, $opens, $key);
@@ -84,6 +84,19 @@ final class AutoColumnOpeningWidthTest extends TestCase
         $column = MediaColumnReferenceCatalog::columns()[$key] ?? [];
 
         self::assertSame([$opens, $maximum], [$column['default_width'] ?? null, $column['auto_max_width'] ?? null]);
+    }
+
+    /**
+     * Modified opens at 160 pixels, which hold a date with its time, and at 140 in a preset that writes it
+     * as the time since it, such as Folder Review. Added opens at its own 120 in both.
+     */
+    public function testADateWrittenAsTheTimeSinceItOpensNarrower(): void
+    {
+        $opens = MediaColumnReferenceCatalog::openingWidthInFormat(...);
+
+        self::assertSame(['160px', '160px', '140px'], [$opens('file.file_mtime', 'auto'), $opens('file.file_mtime', 'datetime'), $opens('file.file_mtime', 'relative')]);
+        self::assertSame(['120px', '120px'], [$opens('file.created_at', 'auto'), $opens('file.created_at', 'relative')]);
+        self::assertSame(['70px', '70px'], [$opens('title.release_year', 'auto'), $opens('title.release_year', 'relative')]);
     }
 
     /** The Status and the Languages of other sources hold longer values, so only the Media Manager's open narrower. */

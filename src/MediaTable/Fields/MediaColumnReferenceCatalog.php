@@ -2228,9 +2228,9 @@ class MediaColumnReferenceCatalog
                 'avg_file_size', 'chroma_subsampling', 'color_space', 'colour_range', 'container_overhead_bytes', 'file_size',
                 'sampling_rate', 'scan_type', 'streaming_service', 'sub_type', 'total_file_size' => 110,
                 'format_additional_features', 'parse_state' => 120,
-                // A date with its time, and a name or a code of a few words.
+                // A name or a code of a few words.
                 'barcode', 'catalog_number', 'content_rating', 'countries', 'edition_title', 'encoded_application_name',
-                'file_mtime', 'frame_rate_mode', 'isrc', 'label', 'library_title' => 140,
+                'frame_rate_mode', 'isrc', 'label', 'library_title' => 140,
                 'encoded_date', 'studio' => 150,
                 'tagged_date' => 160,
                 'encoded_library_version' => 180,
@@ -2241,6 +2241,25 @@ class MediaColumnReferenceCatalog
         };
 
         return $pixels === null ? self::widthLevelToPixels($widthLevel) : max($pixels, $headerWidth) . 'px';
+    }
+
+    /** The width in pixels that holds a date written as the time since it, such as "10 months ago". */
+    private const int RELATIVE_DATE_PIXELS = 140;
+
+    /**
+     * The width an Auto column opens at in the format its preset gives it. A date written as the time
+     * since it is shorter than one with its time of day, such as "2026-12-14 04:00:00", so it opens
+     * narrower, and every other format keeps the column's own width.
+     */
+    public static function openingWidthInFormat(string $columnKey, string $format): string
+    {
+        $column = self::columns()[$columnKey] ?? null;
+        $width = Cast::toString($column['default_width'] ?? '');
+        $display = is_array($column['display'] ?? null) ? $column['display'] : [];
+
+        return $format === 'relative' && ($display['type'] ?? '') === 'unix_timestamp'
+            ? min((int) $width, self::RELATIVE_DATE_PIXELS) . 'px'
+            : $width;
     }
 
     /**

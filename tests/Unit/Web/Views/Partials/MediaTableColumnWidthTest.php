@@ -87,6 +87,21 @@ final class MediaTableColumnWidthTest extends TestCase
         self::assertStringNotContainsString('data-auto-bar-width', $this->renderTable(), 'A File Size column set to 90 pixels keeps its width and its shorter bar.');
     }
 
+    /** A preset that writes Modified as the time since it opens the column narrower than one that shows the time. */
+    public function testARelativeDateOpensNarrowerThanOneWithItsTime(): void
+    {
+        $catalog = MediaColumnReferenceCatalog::columns();
+        foreach (['datetime' => '160px', 'relative' => '140px'] as $format => $width) {
+            $html = $this->renderTable(
+                ['file.file_mtime'],
+                [['key' => 'file.file_mtime', 'width' => 'auto', 'format' => $format, 'label' => 'Modified']],
+                [$catalog['file.file_mtime']],
+            );
+
+            self::assertStringContainsString('<col data-default-width="' . $width . '" data-column-key="file.file_mtime" style="width:' . $width . ';" data-width-mode="auto" data-auto-max-width="380px">', $html);
+        }
+    }
+
     /** A label the user typed reaches the header verbatim, tooltip still truthful. */
     public function testACustomLabelSurvivesTheRenderUnchanged(): void
     {

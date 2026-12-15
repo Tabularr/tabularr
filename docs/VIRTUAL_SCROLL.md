@@ -241,7 +241,8 @@ The grid draws each column where its header cell stands, and the header's `col` 
 (`ui.table_auto_expand_columns`, on by default) is on, and while it is off every column keeps the
 width its column preset sets, and an Auto column the width it opens at. That is the width of its
 level in `MediaColumnReferenceCatalog`, or the narrower one `openingWidth()` gives a field of short
-values, such as 70 pixels for a count or a year, 100 for a date, and 110 for a size. It changes
+values, such as 70 pixels for a count or a year, 100 for a date, and 110 for a size. A date that its
+preset writes as the time since it, such as "10 months ago", opens at 140 at most. It changes
 nothing about how wide Auto may grow the column, which its level alone sets. A column that holds no
 value in any row the fit measured keeps the width it opens at too. A fit measures cells through `MediaGrid.fitWidth()`: `fitColumnsAtOpen()`
 measures the rows the grid is built with, `growColumns()` each block of 200 rows a Flat or Folder
