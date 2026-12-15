@@ -66,6 +66,7 @@ readonly class ReorderFiles
         private TaskHandler $taskHandler,
         private TaskRegistry $taskRegistry,
         private ResultHandler $resultHandler,
+        private StagedOutputNote $staged,
     ) {}
 
     /**
@@ -309,7 +310,9 @@ readonly class ReorderFiles
 
     /**
      * Queues Join Video Parts on part 1 of each group, which waits for the rename, because two tasks
-     * that change one file never run at once. Where it cannot be queued, as when the media tools it
+     * that change one file never run at once. While Auto-accept Output is off, the joined file waits
+     * in Staged Files for the person to accept, and the sentence says so, because the dialog sends no
+     * option of its own and the setting decides the run. Where it cannot be queued, as when the media tools it
      * needs are missing, the rename still names the files as parts, and the sentence says so, why,
      * and what to do.
      *
@@ -329,7 +332,8 @@ readonly class ReorderFiles
                 $sentence . ' Join Video Parts was not queued, so the parts stay two files, and Plex shows them as one episode. ' . ReaderMessage::of($launched) . ' Then run Join Video Parts on the first part.',
                 warns: true,
             ), 'Queued without the join.', LogLevel::Debug)
-            : Result::successWithObject(new ReorderFilesQueued($sentence . ' Join Video Parts is queued after it and joins the parts into one file.'), 'Queued.', LogLevel::Debug);
+            : Result::successWithObject(new ReorderFilesQueued($sentence . ' Join Video Parts is queued after it and joins the parts into one file'
+                . ($this->staged->isOn() ? ', which then waits in Staged Files for you to accept, because Auto-accept Output is off.' : '.')), 'Queued.', LogLevel::Debug);
     }
 
     /**

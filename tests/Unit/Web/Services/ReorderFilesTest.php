@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Services;
 
+use App\Config\Config;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
@@ -21,6 +22,7 @@ use App\Tasks\User\Rename\RenameToEpisodeOrder;
 use App\Web\Presenters\ReorderFilesDialog;
 use App\Web\Services\EpisodeOrderReview;
 use App\Web\Services\ReorderFiles;
+use App\Web\Services\StagedOutputNote;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
 
@@ -61,6 +63,9 @@ final class ReorderFilesTest extends TestCase
 
     /** Whether Sonarr swapped the E03 and E04 files after the dialog opened, as a refresh from Sonarr records it. */
     private bool $refreshed = false;
+
+    /** Whether Auto-accept Output is on, so a joined file replaces its parts without waiting in Staged Files. */
+    private bool $autoAccept = true;
 
     /**
      * The dialog never chooses for the person when it opens: every file of both kinds of series starts
@@ -354,6 +359,29 @@ final class ReorderFilesTest extends TestCase
         self::assertSame('Two files are set to S01E08 Pilot.', $dialog->sharingLine('8', 2));
     }
 
+    /**
+     * A join tells where the joined file is: Join Video Parts joins the parts after the rename, and
+     * while Auto-accept Output is off, the joined file waits in Staged Files until the person
+     * accepts it, so the dialog never says the parts are joined when they wait for that.
+     */
+    public function testAJoinWhoseFileWaitsInStagedFilesSaysSo(): void
+    {
+        $this->autoAccept = false;
+
+        $started = $this->tabularrService()->start(30, [702 => 'e3'], ReorderFilesDialog::JOIN);
+
+        self::assertTrue($started->isSuccess(), $started->getMessage());
+        self::assertStringEndsWith(' Join Video Parts is queued after it and joins the parts into one file, which then waits in Staged Files for you to accept, because Auto-accept Output is off.', $started->getValue()->sentence);
+    }
+
+    private function stagedNote(): StagedOutputNote
+    {
+        $config = self::createStub(Config::class);
+        $config->method('settingBool')->willReturnCallback(fn(string $key): bool => $key === 'tasks.default_auto_accept' && $this->autoAccept);
+
+        return new StagedOutputNote($config, new TaskRegistry());
+    }
+
     /** @return list<string> The classes of the tasks launched, in order. */
     private function launchedTasks(): array
     {
@@ -422,6 +450,7 @@ final class ReorderFilesTest extends TestCase
             $handler,
             new TaskRegistry(),
             new ResultHandler(new SpyLogger()),
+            $this->stagedNote(),
         );
     }
 
@@ -462,6 +491,7 @@ final class ReorderFilesTest extends TestCase
             $handler,
             new TaskRegistry(),
             new ResultHandler(new SpyLogger()),
+            $this->stagedNote(),
         );
     }
 }
