@@ -17,6 +17,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\ImageCache\ArtworkCacheStore;
+use App\Library\Artwork\ArtworkFrom;
 use App\Library\Artwork\PosterSave;
 use App\Library\Artwork\PosterSaveOutcome;
 use App\Library\Artwork\PosterSavesOwed;
@@ -134,7 +135,7 @@ final class SavePostersSystemTask implements ExecutableTask
             if ($stopped !== '') {
                 break;
             }
-            $save = $this->saver->save($titleId, fn(int $connection): bool => $this->isDown($connection, $notRead));
+            $save = $this->saver->save($titleId, fn(int $connection, ArtworkFrom $source): bool => $this->isDown($connection, $source, $notRead));
             $this->noteAnswers($save, $notRead);
             if ($save->outcome === PosterSaveOutcome::NotKept) {
                 $stopped = $this->cache->hasNearlyFullDisk() ? 'disk' : 'kept';
@@ -233,14 +234,16 @@ final class SavePostersSystemTask implements ExecutableTask
      * Whether the run asks the connection nothing more, because it left
      * {@see SettingsRegistry::SAVE_POSTERS_UNANSWERED_MAX} requests in a row unanswered, or because
      * the connection monitor holds it unavailable, which is asked once between two looks for a scan.
+     * The monitor says nothing about a metadata provider's images, because it asks the provider's
+     * service with a key and the images come from another host that needs none.
      */
-    private function isDown(int $rowId, ConnectionsNotRead $notRead): bool
+    private function isDown(int $rowId, ArtworkFrom $source, ConnectionsNotRead $notRead): bool
     {
         $connection = $this->connection($rowId);
         if ($connection === null) {
             return false;
         }
-        if (!isset($this->down[$connection->id]) && !isset($this->askedMonitor[$connection->id])) {
+        if ($source === ArtworkFrom::Sources && !isset($this->down[$connection->id]) && !isset($this->askedMonitor[$connection->id])) {
             $this->askedMonitor[$connection->id] = true;
             if ($this->reach->heldUnavailable($connection, $notRead)) {
                 $this->down[$connection->id] = true;

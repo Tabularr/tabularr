@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Connections\Registry\Connection;
 use App\Connections\Tmdb\TmdbModule;
 use App\ImageCache\ArtworkCacheStore;
+use App\Library\Artwork\ArtworkFrom;
 use App\Library\Artwork\CachedTitleArtwork;
 use App\Library\Artwork\PosterSave;
 use App\Library\Artwork\PosterSaveOutcome;
@@ -127,14 +128,15 @@ final class TitlePosterSaverTest extends ArtworkTest
         $this->link('sonarr');
         $asked = [];
 
-        $save = $this->saver->save(1, static function (int $connection) use (&$asked): bool {
-            $asked[] = $connection;
+        $save = $this->saver->save(1, static function (int $connection, ArtworkFrom $source) use (&$asked): bool {
+            $asked[] = [$connection, $source];
 
             return true;
         });
 
         self::assertSame(PosterSaveOutcome::Unanswered, $save->outcome);
-        self::assertSame([$save->connection], $asked);
+        self::assertSame([[1, ArtworkFrom::Sources]], $asked);
+        self::assertSame(1, $save->connection);
         self::assertSame([], $this->requests);
     }
 

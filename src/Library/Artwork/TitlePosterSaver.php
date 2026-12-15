@@ -41,15 +41,15 @@ class TitlePosterSaver
     /**
      * Saves the poster of one title.
      *
-     * @param \Closure(int): bool $isDown whether the connection, by its row id, is one the caller
-     *        found not answering, which is not asked
+     * @param \Closure(int, ArtworkFrom): bool $isDown whether the connection, by its row id, is one
+     *        the caller found not answering for images of this source, which is not asked
      */
     public function save(int $mediaTitleId, \Closure $isDown): PosterSave
     {
         $facts = $this->facts->forTitle($mediaTitleId);
         $source = $this->artwork->pageSource($mediaTitleId, $facts, ArtworkKind::Poster);
         $connection = $facts->connectionAskedFirst(ArtworkKind::Poster, $source);
-        if ($connection !== null && $isDown($connection)) {
+        if ($connection !== null && $isDown($connection, $source)) {
             return new PosterSave(PosterSaveOutcome::Unanswered, connection: $connection);
         }
         $diagnostics = new ArtworkFetchDiagnostics(quiet: true);

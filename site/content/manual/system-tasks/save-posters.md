@@ -71,7 +71,7 @@ Nothing overrides it.
 
 ### A connection that does not answer
 
-When a connection does not answer five times in a row, or the connection monitor already knows that it is unavailable, the task asks it for nothing more and its closing line names it. The posters it gives load when a page first shows them.
+When a connection does not answer five times in a row, the task asks it for nothing more, and its closing line names it. Sonarr, Radarr, Lidarr, and the media servers are not asked at all while Tabularr already knows that they are unavailable. The posters it gives load when a page first shows them.
 
 ### How long it takes
 

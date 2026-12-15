@@ -171,17 +171,22 @@ final class SavePostersSystemTaskTest extends ArtworkTest
         self::assertSame([], $this->files());
     }
 
-    /** A connection the connection monitor holds unavailable is sent no request. */
-    public function testAConnectionTheMonitorHoldsUnavailableIsNotAsked(): void
+    /**
+     * A media manager the connection monitor holds unavailable is sent no request. A metadata provider
+     * it holds so, as one that refuses the key, still gives its posters, which need no key.
+     */
+    public function testAMediaManagerTheMonitorHoldsUnavailableIsNotAsked(): void
     {
         $this->titles(1, 2);
+        $this->link('sonarr');
         $this->owe([1, 2]);
-        $this->outages = ['tmdb' => new ConnectionOutage('2026-12-14 10:00:00', '')];
+        $this->outages = ['tmdb' => new ConnectionOutage('2026-12-14 10:00:00', ''), 'connection_1' => new ConnectionOutage('2026-12-14 10:00:00', '')];
 
         $outcome = $this->runTask();
 
-        self::assertSame([], $this->requests);
-        self::assertStringStartsWith('TMDB was left out, so the posters it gives load when a page first shows them, because it has been unavailable since ', $outcome->message);
+        self::assertSame(['https://image.tmdb.org/t/p/w500/poster-2.jpg'], $this->requests);
+        self::assertStringStartsWith('connection_1 was left out, so the posters it gives load when a page first shows them, because it has been unavailable since ', $outcome->message);
+        self::assertStringEndsWith(' Saved 1 of 2 posters.', $outcome->message);
         self::assertSame('completed_with_errors', $outcome->terminalStatus());
     }
 
