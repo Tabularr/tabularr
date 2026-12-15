@@ -295,14 +295,45 @@ A task's move into another title's folder links the new row to that title.
 for the new row's item. When the library holds a title at the destination's title path and it
 is not the source item's title, the item resolves there by the scan's rules, so the file
 belongs to its new title without waiting for a scan. The old row keeps its item as history. A
-move or rename inside one title keeps the item, so its history stays one timeline. Rename to
-Episode Order and its undo also point the item at the episodes of the new name, through
-`RenumberedItems`, and the episode the item leaves stays.
+move or rename inside one title keeps the item, so its history stays one timeline, unless the new
+name numbers another episode, as [A file renamed to another
+episode](#a-file-renamed-to-another-episode) says.
 
 A move into a folder no title owns keeps the item, and no title is created. A title folder
 rename moves its files one by one and points the title at the new folder once the run ends, so
 a title created for its first file would split the title in two. A scan relinks a file a move
 left on the wrong title through `ScannedFilePipeline::applyRelink()`.
+
+### A file renamed to another episode
+
+A file whose new name numbers another episode moves to that episode, whoever renamed it: Rename in
+Sonarr, another task of Tabularr, Sonarr itself, or a person on disk. One rule decides it,
+`MediaItemIdentityResolver::takesOtherEpisodes()`, and a task that records a move
+(`LiveFileRegistrar::itemForRelocation()`), a scan that finds the new name, and `RenumberedItems`,
+which the order renames and their undo use, all ask it. A new name with the same numbers, with no
+number, or with the numbers the file already stands on keeps the item. A name with an absolute number
+alone moves the file only to an episode Sonarr gave that number, because such a name says nothing
+else. A series that lacks the episode of the new name gets it, as it does for a new file.
+
+- The file leaves another file of its old episode where it is, so renaming one of two versions moves
+  that one alone. Rename Files to Episode Order is the exception, because it renames every version of
+  an episode together, so the versions keep one item.
+- A file of two episodes moves to both episodes of its new name.
+- Two files that swap their numbers each move to the other's episode in the one scan that finds them.
+  Where they swapped their whole names, each path holds the other's bytes, so the scan tells the two
+  apart by their content hashes.
+- File History goes with the file, because it follows the file's rows and paths. A subtitle renamed
+  with the video goes along, and one that kept its name stays on the episode that name gives.
+- The episode a person chose for the file in Choose Episodes goes with it
+  (`RenumberedFileAnswers`). It stays where another video remains on the episode the file left,
+  because the choice is of the episode, and it replaces nothing where the new episode already holds
+  another video. Title History records the move of the choice as Tabularr's.
+
+A task moves its files' choices once its batch ends, in `RenumberedFilesFollowUp`, which a rename that
+stopped midway runs too, and a scan once every file of the walk is in its place, in
+`ScannedFilePipeline::carryRenumberedAnswers()`. A plain scan, Scan & Update, and the scans the folder
+watcher starts do the same. No scan looks again at a file whose name did not change, so a file that an
+earlier version left on its old episode moves at its next rename.
 
 ### A file replaced under its own name keeps its item
 
@@ -598,7 +629,7 @@ Tabularr and a choice row says a person, and a tag row says what its source says
 `TitleHistory::record()` runs a write and names the cause on the rows it added, as the merge and
 the emptied-title hand-over do, and `TitleHistory::recordOn()` does the same on a repository's
 own runner inside its transaction, which names Tabularr on the choices that Shorten Long Paths
-for Windows keeps, on the episode matches Rename Episodes carries to a file's new episodes, on
+for Windows keeps, on the episode matches a rename carries to a file's new episodes, on
 the answers a provider fetch takes back when a series' record changes, and on the match of an
 episode a purge removes. A provider choice row that holds no choice, as hiding a title and
 showing it again leaves one, writes no row when it is added or deleted. SQLite refuses to drop or

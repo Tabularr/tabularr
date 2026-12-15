@@ -535,7 +535,9 @@ describes.
 changed that title's file set:
 
 - a new file was inserted,
-- a file was renamed or moved, which enters the destination title, as described below,
+- a file was renamed or moved, which enters the destination title, as described below, and a file
+  whose new name numbers another episode moves to that episode, as [MEDIA_IDENTITY.md "A file renamed
+  to another episode"](MEDIA_IDENTITY.md#a-file-renamed-to-another-episode) says,
 - a file was relinked to a corrected `title_path`,
 - a soft-deleted file was restored, and its regenerable data was purged on delete, so it
   needs re-decorating,
@@ -4573,6 +4575,7 @@ since the next scan finds nothing changed either. The producer half is therefore
 | `ScannedFilePipelineTest::testANewFileEntersItsTitleInTheChangedTitleLedger` | a new file enters its title |
 | `ScannedFilePipelineTest::testAMoveEntersTheDestinationTitleAndNotTheSource` | a move enters the destination, and the exclusion beside it |
 | `ScannedFilePipelineTest::testARelinkEntersTheCorrectedTitleInTheChangedTitleLedger` | a relink enters the corrected title |
+| `RenamedEpisodeScanTest` | a file renamed to another episode moves there with its choice, its subtitles, and its history |
 | `ScannedFilePipelineTest::testATitleThatOnlyLostFilesIsNotEnteredInTheLedger` | the second deliberate exclusion |
 | `ScannedFilePipelineTest::testAScanThatOnlyHitTheFastPathLeavesTheLedgerEmpty` | the steady state: a repeat scan fills nothing and updates no media entry |
 | `ScannedFilePipelineTest::testAnUnchangedFilesEmptyEdgeHashIsFilledAndNothingElseHappens` | filling an empty edge hash writes nothing else and leaves the ledger empty |

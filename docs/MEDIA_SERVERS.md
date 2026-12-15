@@ -1229,7 +1229,7 @@ for Jellyfin and Emby, whose differences [Jellyfin and Emby display orders](#jel
 | `OrderOutcome` | Says what a Set did of one series: the watch marks, then what `OrderShown` found. Its `kind` is a warning only for a fault of the run, while its `rowKind()`, the tone Set in Media Servers draws the row in, is a warning also when the server's list puts files at another episode, because a person has to look at those files. |
 | `KeptOrderRepository` | Keeps what the dialog read of each series, and each metadata service listing, in `runtime.db`. |
 | `KeptShowOrders` | Answers the port from a series' kept read, and asks the server only for what the read lacks. |
-| `JellyfinFamilyShowOrders` | Reads a Jellyfin or Emby series' `DisplayOrder` and episodes, sets `DisplayOrder` through `JellyfinFamilyItemEditor`, and reads the series back. |
+| `JellyfinFamilyShowOrders` | Reads a Jellyfin or Emby series' `DisplayOrder` and episodes, sets `DisplayOrder` through `JellyfinFamilyItemEditor`, and reads the series back. It reads Emby's episodes as no user, because Emby folds the versions of an episode into one item for a user, and the others would then read as files Emby does not hold. |
 
 The tasks, the dialogs, Undo, the marks of the Episode Matching card, and the task log are the same for
 every server: `SetEpisodeOrderSystemTask` runs `EpisodeOrderRunner` on the connection the dialog names, and
@@ -1385,8 +1385,9 @@ while another step shows, so Back keeps its scroll and every check and choice.
   another show with the Fix Match step, the same show that the next sync of Plex takes, or that
   Tabularr could not check, with why. It writes nothing of the series, and where it finds the same
   show it forgets a kept answer that says otherwise, so the next sync takes the GUID. A card asks Plex
-  nothing, so its panel names another show only where a sync found one, and says otherwise that the ID
-  is new and that the next sync checks it (`SameShowCheck::cardSentence()`). A new GUID under
+  nothing, and a run asks only for the series' items, so both name another show only where a sync found
+  one (`EpisodeOrderPlanner::shows()`), and say otherwise that the ID is new and that the next sync
+  checks it. A new GUID under
   the same title, year, and IDs is written, as when Plex gives a show a new GUID of its own, so a sync does not see a move between two shows of one title and one year,
   and `EpisodeOrderPlanner::plan()` sees it instead: the list of an order a Plex server reads for
   the show is the new show's, and `EpisodeOrderPlanner::listsAnotherShow()` refuses the series where

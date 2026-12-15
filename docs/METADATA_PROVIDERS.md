@@ -1659,13 +1659,16 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   panel warns when the order would show fewer files right than Plex shows now, or may where only
   the files Tabularr cannot check could make it fewer (`EpisodeOrderReaches::fewer()`), as Files
   on Disk does before Rename Files to Episode Order. A server that shows
-  the series in the card's order with files wrong says In use and that the server shows the series
+  the series in the card's order with files wrong says Set and that the server shows the series
   in this order, and the panel of a TVDB order Plex uses adds what Plex gets
   from TVDB, as its Done panel does. Such a panel offers no Set of another order, even one the
   server lists that has every file at its number. The `.plexmatch` panel asks
   `PlexmatchRule::refusal()`, the rule `PlexmatchDecider` writes by, over the facts
   `EpisodeOrderReaches::plexmatchFacts()` reads from the stored lists of each Plex server, so the
-  button stands only where the task would write a file. The files panel is Not possible while a
+  button stands only where the task would write a file. While a Plex server is still applying the
+  order Set Episode Order set, the panel of that order says Not yet with the reason
+  (`EpisodeOrderReaches::applyingPlex()`), because the count Tabularr holds is the one from before the
+  change. The files panel is Not possible while a
   media manager manages the series, because the manager would rename the files back, and until the
   order is set in Tabularr, because a rename gives the files the numbers of the order Tabularr uses.
   A manager manages a series while its `mediamanager_titles` row holds the manager's ID of it. A row
@@ -1693,7 +1696,14 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   Shows Another Episode and Not Matched in Settings say, and the files a person hid, because those
   settings and Hide choose what the lists and the notifications show and never what a server
   shows. It leaves the specials out of the files, as the season table does, so a panel's count is
-  the table's. A file the guard marks nothing on counts under `unknown`, and the cell says how
+  the table's. It counts files, as the dialog of the cell lists them, each once by the worst of what
+  the server shows for it: wrong before missing, and missing before not known. A second file of an
+  episode counts beside the first, and a file of two episodes, or one that two libraries of the
+  server hold, counts once. An episode a server shows with no ID, no air date, and no title of its own,
+  where it gives no episode of the series an ID, as Jellyfin does that could not look the series up,
+  is not known in the cell and in the dialog alike (`ServerEpisode::tellsNothing()`). It is missing
+  where the server gives the series' other episodes their IDs, or says itself that it matched the
+  episode to nothing, as Plex does. `ServerCellAndDialogCountAlikeTest` feeds both the same answers. A file the guard marks nothing on counts under `unknown`, and the cell says how
   many are not known rather than All correct, where the server holds no TMDB, TVDB, or IMDb ID for
   any episode of the series, as Emby does for a series it shows by its file names alone, or where
   the server shows no ID that a proving match of the file names, `ShownEpisodeRepository::shownKnown()`.
