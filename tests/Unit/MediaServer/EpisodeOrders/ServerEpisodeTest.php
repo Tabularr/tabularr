@@ -70,6 +70,18 @@ final class ServerEpisodeTest extends TestCase
         );
     }
 
+    /**
+     * Jellyfin shows the three files of To Catch a Copper (2024) as "Episode 1" to "Episode 3" with no ID
+     * and their air dates, which it has only from the provider it matched them at, so it shows each as an
+     * episode, as a sync's count says too. Without a date such a title tells nothing.
+     */
+    public function testAnEpisodeWithAnAirDateIsOneTheServerKnows(): void
+    {
+        self::assertTrue((new ServerEpisode('jf-1', 1, 1, 'local://jf-1', 'Episode 1', '2024-01-29', byFile: true))->identified());
+        self::assertFalse((new ServerEpisode('jf-1', 1, 1, 'local://jf-1', 'Episode 1', byFile: true))->identified());
+        self::assertFalse((new ServerEpisode('p-1', 1, 1, 'local://p-1', 'Episode 1', '2024-01-29'))->identified(), 'Plex shows an episode it matched to nothing as no episode.');
+    }
+
     /** A file the server truly shows as another episode is never taken for the one the order lists. */
     public function testAFileTheServerShowsAsAnotherEpisodeIsNotTheListedOne(): void
     {

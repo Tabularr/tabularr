@@ -133,7 +133,8 @@ use App\MetadataProvider\Models\TvdbId;
  *     runtime?: int,
  *     airDate?: string,
  *     monitored?: bool,
- *     overview?: string
+ *     overview?: string,
+ *     episodeFileId?: int
  * }
  *
  * @phpstan-type MappedTitleData = array{
@@ -2044,6 +2045,9 @@ class ServarrSyncService implements MediaManagerScanSync
      * nothing to subtract from. {@see MediaManagerSatelliteRepository::upsertEpisode()} says why this
      * is scoped to Sonarr.
      *
+     * An episode Sonarr lists no longer keeps its row and loses the record of its file, because
+     * TheTVDB can give an episode another number, and Sonarr then has the file on the new one.
+     *
      * The videos a scan found named in absolute numbers before these episodes carried them join them
      * once they are written, see {@see AbsoluteEpisodeLinks}.
      */
@@ -2082,7 +2086,22 @@ class ServarrSyncService implements MediaManagerScanSync
                     'monitored'          => isset($ep['monitored']) ? (bool) $ep['monitored'] : null,
                     'absolute_number'    => $absoluteNumber,
                     'summary'            => ($ep['overview'] ?? '') !== '' ? (string) $ep['overview'] : null,
+                    // The record of the file Sonarr has on the episode, 0 where it has none, which
+                    // places a file Sonarr manages on the episode Sonarr links it to.
+                    'remote_file_id'     => Cast::toInt($ep['episodeFileId'] ?? null),
                 ], $now, true));
+            }
+            $dropped = $this->mediaManagerSatelliteRepository->dropFileRecordsExcept($mediaTitleId, $connectionId, array_values(array_filter(array_map(
+                static fn(array $ep): string => isset($ep['seasonNumber'], $ep['episodeNumber']) ? Cast::toInt($ep['seasonNumber']) . ':' . Cast::toInt($ep['episodeNumber']) : '',
+                $episodes,
+            ))), $now);
+            if ($dropped->isFailure()) {
+                $this->resultHandler->log($dropped, __METHOD__);
+
+                return false;
+            }
+            foreach ($dropped->getValue() as $entryId) {
+                $stats->changedRows()->entry($entryId);
             }
             $linked = $this->absoluteLinks->linkTitle($mediaTitleId, $now);
             if ($linked->isFailure()) {

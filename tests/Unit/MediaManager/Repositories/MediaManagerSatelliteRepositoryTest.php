@@ -783,15 +783,16 @@ final class MediaManagerSatelliteRepositoryTest extends TestCase
         $this->createRepository($db)->upsertEpisode(1, 2, [
             'remote_id' => 55, 'season' => 1, 'episode' => 3,
             'name' => 'Pilot', 'duration' => 2520.0, 'air_date' => '2024-01-01',
-            'monitored' => true, 'absolute_number' => 12, 'summary' => 'An episode.',
+            'monitored' => true, 'absolute_number' => 12, 'summary' => 'An episode.', 'remote_file_id' => 2026,
         ], '2026-07-10 00:00:00');
 
-        $res = $db->query('SELECT monitored, absolute_number, (SELECT value FROM shared_strings WHERE id = summary_id) AS summary FROM mediamanager_entries');
+        $res = $db->query('SELECT monitored, absolute_number, remote_file_id, (SELECT value FROM shared_strings WHERE id = summary_id) AS summary FROM mediamanager_entries');
         self::assertNotFalse($res);
         $row = $res->fetchArray(SQLITE3_ASSOC);
         self::assertIsArray($row);
         self::assertSame(1, $row['monitored']);
         self::assertSame(12, $row['absolute_number']);
+        self::assertSame(2026, $row['remote_file_id'], 'The record of the file Sonarr has on the episode, which places a file Sonarr manages (567 1).');
         self::assertSame('An episode.', $row['summary']);
         self::assertNull(
             $db->querySingle('SELECT absolute_number FROM media_entries WHERE id = 88'),
@@ -1027,7 +1028,7 @@ final class MediaManagerSatelliteRepositoryTest extends TestCase
     {
         $db->exec('CREATE TABLE media_volumes (id INTEGER PRIMARY KEY AUTOINCREMENT, media_title_id INTEGER, number INTEGER, name TEXT, created_at TEXT, updated_at TEXT, UNIQUE(media_title_id, number))');
         $db->exec('CREATE TABLE media_entries (id INTEGER PRIMARY KEY AUTOINCREMENT, media_volume_id INTEGER, media_title_id INTEGER, number INTEGER, absolute_number INTEGER, name TEXT, duration REAL, release_date TEXT, created_at TEXT, updated_at TEXT, UNIQUE(media_volume_id, number))');
-        $db->exec('CREATE TABLE mediamanager_entries (id INTEGER PRIMARY KEY AUTOINCREMENT, media_entry_id INTEGER, connection_id INTEGER, service TEXT NOT NULL, remote_id TEXT, title TEXT, release_date TEXT, duration REAL, monitored INTEGER, absolute_number INTEGER, summary_id INTEGER, explicit INTEGER, musicbrainz_track_id TEXT, musicbrainz_recording_id TEXT, remote_updated_at TEXT, created_at TEXT, updated_at TEXT, volume_number INTEGER, entry_number INTEGER, UNIQUE(media_entry_id, connection_id))');
+        $db->exec('CREATE TABLE mediamanager_entries (id INTEGER PRIMARY KEY AUTOINCREMENT, media_entry_id INTEGER, connection_id INTEGER, service TEXT NOT NULL, remote_id TEXT, title TEXT, release_date TEXT, duration REAL, monitored INTEGER, absolute_number INTEGER, summary_id INTEGER, explicit INTEGER, musicbrainz_track_id TEXT, musicbrainz_recording_id TEXT, remote_updated_at TEXT, created_at TEXT, updated_at TEXT, volume_number INTEGER, entry_number INTEGER, remote_file_id INTEGER, UNIQUE(media_entry_id, connection_id))');
         $db->exec('CREATE TABLE mediamanager_volumes (id INTEGER PRIMARY KEY AUTOINCREMENT, media_volume_id INTEGER, connection_id INTEGER, service TEXT NOT NULL, monitored INTEGER, created_at TEXT, updated_at TEXT, volume_number INTEGER, episode_file_count INTEGER, total_episode_count INTEGER, size_on_disk INTEGER, UNIQUE(media_volume_id, connection_id))');
         foreach (SharedStrings::DDL as $sql) {
             $db->exec($sql);

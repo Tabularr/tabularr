@@ -205,6 +205,77 @@ final class ServerCellAllCorrectTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * A server that shows a file Sonarr manages under no TMDB or TVDB ID at all, with the title Sonarr
+     * gives the episode, shows it right, as the dialog of the files a server shows wrong judges it
+     * through {@see \App\Library\EpisodeGuard\HeldEpisode::whyNotKnown()}, so the cell drawn from a
+     * sync says what that dialog lists. Lab Jellyfin's cell read "1 not known" for such a file while
+     * its dialog listed the file as the right episode.
+     */
+    public function testAFileSonarrManagesShownUnderNoProviderIdWithSonarrsTitleIsRight(): void
+    {
+        $this->showEveryFileRight();
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (103, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (103, 103, 1, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+            VALUES (103, 103, '/tv/Some Show/S01E03 - A Quiet Harbor.mkv', 'S01E03 - A Quiet Harbor.mkv', 'mkv', 1, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (103, 1, 'sonarr', '3', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("UPDATE mediaserver_entries SET tmdb_id = NULL, tvdb_id = NULL, title = 'A Quiet Harbor' WHERE media_entry_id = 103");
+
+        self::assertSame([EpisodeOrderReviewRow::ALL_CORRECT], $this->cell(), 'Sonarr lists the file, and the server shows Sonarr\'s title under no ID.');
+
+        $this->exec("UPDATE mediaserver_entries SET title = 'Landfall' WHERE media_entry_id = 103");
+        self::assertSame(['1 not known'], $this->cell(), 'The server shows another title under no ID.');
+    }
+
+    /**
+     * Sonarr has the file named S01E03 on S01E04, Landfall, as where it kept a release's own file name.
+     * A server reads the file name, so it shows the file as S01E03, A Quiet Harbor, which is Sonarr's
+     * title at the number of the name and not the title of the episode the file holds. The cell never
+     * counts that as right: it is wrong where the server names the other episode by its ID, and not
+     * known where the server gives no ID.
+     */
+    public function testAServerThatShowsTheEpisodeOfTheFileNameIsNotRightWhereSonarrHasTheFileOnAnother(): void
+    {
+        $this->showEveryFileRight();
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (103, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (103, 103, 1, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+            VALUES (103, 103, '/tv/Some Show/S01E03.mkv', 'S01E03.mkv', 'mkv', 1, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (103, 1, 'sonarr', '3', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = 3 WHERE media_entry_id = 104');
+        $this->exec("UPDATE metadataprovider_entry_matches SET provider_id = '4', proofs_json = '[\"Converted ID\",\"Sonarr\"]' WHERE media_entry_id = 103");
+
+        self::assertSame(['1 wrong'], $this->cell(), 'Plex names TMDB episode 3 for a file Sonarr has on episode 4.');
+
+        $this->exec('UPDATE mediaserver_entries SET tmdb_id = NULL WHERE media_entry_id = 103');
+        self::assertSame(['1 not known'], $this->cell(), 'The server gives only the title of the episode the file name numbers.');
+
+        $this->exec("UPDATE mediaserver_entries SET title = 'Landfall' WHERE media_entry_id = 103");
+        self::assertSame([EpisodeOrderReviewRow::ALL_CORRECT], $this->cell(), 'The server shows the title of the episode Sonarr has the file on.');
+    }
+
+    /**
+     * Jellyfin and Emby show a file of two episodes as one item, which a sync keeps on the first of them.
+     * The server holds the file, so its second episode is not missing, and the one item cannot show both
+     * episodes right, so the file is not known once, as the dialog of the cell lists it.
+     */
+    public function testAFileOfTwoEpisodesTheServerShowsAsOneIsNotKnownOnceAndNotMissing(): void
+    {
+        $this->showEveryFileRight();
+        $this->exec('DELETE FROM mediaserver_entries WHERE media_entry_id = 104');
+        self::assertSame(['1 missing'], $this->cell(), 'The control: the server holds no episode of S01E04.');
+
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (103, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (103, 103, 1, 1, '" . self::NOW . "'), (104, 103, 1, 2, '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+            VALUES (103, 103, '/tv/Some Show/S01E03E04.mkv', 'S01E03E04.mkv', 'mkv', 1, 1, '" . self::NOW . "')");
+        self::assertSame(['1 missing'], $this->cell(), 'The server lists no such file.');
+
+        $this->exec("INSERT INTO mediaserver_files (media_file_id, connection_id, service, remote_library_id, remote_id, remote_file_id, created_at, updated_at) VALUES (103, 2, 'plex', '7', '103', '9103', '" . self::NOW . "', '" . self::NOW . "')");
+        self::assertSame(['1 not known'], $this->cell());
+    }
+
+    /**
      * A server shows an episode's whole title, so a title that is only the start of Sonarr's, as
      * "A Quiet" of "A Quiet Harbor" or "Day 1" of "Day 10", names another episode and proves nothing,
      * and a placeholder such as "Episode 3" says only a number, which proves nothing either. Neither

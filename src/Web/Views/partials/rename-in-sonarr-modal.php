@@ -61,7 +61,7 @@ $listed = $queued === '' && $preview->emptyText() === '';
                         <div class="eo-rename__file" role="listitem"><div class="name-change"><div><?= ViewEscape::name($row->nameNow) ?></div><?php if ($row->newName === ''): ?><div class="name-change__kept"><?= ViewEscape::escape($row->newNameText()) ?></div><?php else: ?><div><?= ViewEscape::name($row->newName) ?></div><?php endif; ?></div></div>
                     <?php endforeach; ?>
                 </div>
-                <p class="eo-rename__does"><?= ViewEscape::escape(RenameInSonarrPreview::RENAMES) ?></p>
+                <p class="eo-rename__does"><?= ViewEscape::escape($preview->underList()) ?></p>
             <?php endif; ?>
             <?php if ($error !== ''): ?>
                 <?= InlineStatus::error($error) ?>

@@ -70,6 +70,38 @@ final class SonarrAbsoluteEpisodesTest extends LibraryMutationDatabaseTest
         );
     }
 
+    /**
+     * The sync keeps on each episode's row the record of the file Sonarr has on it, and an episode Sonarr
+     * lists no longer keeps none, as where TheTVDB gave the episode another number, because a file would
+     * otherwise stay on an episode Sonarr moved it from.
+     */
+    public function testAnEpisodeSonarrNoLongerListsKeepsNoRecordOfAFile(): void
+    {
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr-1', 'Sonarr', 'sonarr')");
+        $this->exec("INSERT INTO media_titles (id, title_path, kind, created_at, updated_at) VALUES (1, '/tv/Ippo', 'series', 'n', 'n')");
+        $records = fn(): array => array_column($this->rows('SELECT me.number, mme.remote_file_id AS record FROM mediamanager_entries mme JOIN media_entries me ON me.id = mme.media_entry_id ORDER BY me.number'), 'record', 'number');
+
+        $this->syncListing([['id' => 1, 'seasonNumber' => 1, 'episodeNumber' => 1, 'title' => 'One', 'episodeFileId' => 11], ['id' => 2, 'seasonNumber' => 1, 'episodeNumber' => 2, 'title' => 'Two', 'episodeFileId' => 12]]);
+        self::assertSame([1 => 11, 2 => 12], $records());
+
+        $stats = $this->syncListing([['id' => 1, 'seasonNumber' => 1, 'episodeNumber' => 1, 'title' => 'One', 'episodeFileId' => 0], ['id' => 2, 'seasonNumber' => 1, 'episodeNumber' => 3, 'title' => 'Two', 'episodeFileId' => 12]]);
+        self::assertSame([1 => null, 2 => null, 3 => 12], $records(), 'Sonarr let go of the file of S01E01, and its S01E02 is S01E03 now.');
+        self::assertCount(3, $stats->changedRows()->entryIds(), 'The series is matched again by each row that changed.');
+    }
+
+    /** @param list<array<string, mixed>> $listing */
+    private function syncListing(array $listing): MediaManagerSyncStats
+    {
+        $episodes = self::createStub(SonarrEpisodeClient::class);
+        $episodes->method('getEpisodes')->willReturn($listing);
+        $meta = ServarrTypeMeta::forType('sonarr');
+        self::assertNotNull($meta);
+        $stats = new MediaManagerSyncStats();
+        (new \ReflectionMethod(ServarrSyncService::class, 'syncEpisodes'))->invoke($this->service($episodes), new ServarrContext($meta, '/tv/Ippo', 'http://sonarr.fixture', 'fixture-token', 1, 'sonarr'), 1, 7, $stats);
+
+        return $stats;
+    }
+
     private function service(SonarrEpisodeClient $episodes): ServarrSyncService
     {
         $identity = new MediaIdentityRepository($this->main, $this->logger, $this->factory);

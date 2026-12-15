@@ -26,6 +26,8 @@ use App\Library\Extensions\FileTypeService;
 use App\Library\TitleHistory\TitleChangeCause;
 use App\Library\TitleHistory\TitleHistory;
 use App\MediaManager\MediaManagerWinningRow;
+use App\MediaManager\SonarrEpisode;
+use App\MediaManager\SonarrFilePlacement;
 use App\MediaServer\Support\MediaServerWinningRow;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\Models\MetadataProviderEpisode;
@@ -143,7 +145,9 @@ class EpisodeMapRepository
     /**
      * The media entries of a series as the sources beside the metadata providers describe them. An
      * entry Sonarr has an episode at, whose file Sonarr lists, is one Sonarr manages, see
-     * {@see FileEpisode::$managed}.
+     * {@see FileEpisode::$managed}. Where Sonarr links the file's record to another episode than the
+     * entry's own, as a file imported under a release name onto another episode, the entry takes the
+     * numbers, the name, and the date of the episode Sonarr has the file on, see {@see SonarrFilePlacement}.
      *
      * @return Result<list<FileEpisode>>
      */
@@ -193,21 +197,36 @@ class EpisodeMapRepository
             }
         }
 
-        return Result::successWithArray(array_map(static function (array $row) use ($held): FileEpisode {
+        $sonarr = SonarrFilePlacement::ofTitles($this->runner, [$titleId]);
+        if ($sonarr->isFailure()) {
+            return $sonarr;
+        }
+        $placement = $sonarr->getValue();
+
+        return Result::successWithArray(array_map(static function (array $row) use ($held, $placement): FileEpisode {
             $entryId = RowCast::int($row['id'] ?? null);
             $file = $held[$entryId]['file'] ?? null;
+            $managed = ($held[$entryId]['listed'] ?? false) && ($row['manager_id'] ?? null) !== null;
+            $placed = $managed ? $placement->elsewhere($entryId) : null;
+            if ($file === null && $placement->heldByAnother($entryId)) {
+                // The file of this episode sits on another entry, which takes Sonarr's title and date of it, so this one does not stand in its way.
+                $row['title'] = null;
+                $row['release_date'] = null;
+            }
 
             return new FileEpisode(
                 $entryId,
                 RowCast::nullableInt($row['season_number'] ?? null),
                 RowCast::int($row['number'] ?? null),
                 RowCast::nullableInt($row['absolute_number'] ?? null),
-                RowCast::string($row['title'] ?? null),
-                RowCast::nullableString($row['release_date'] ?? null),
+                $placed->title ?? RowCast::string($row['title'] ?? null),
+                $placed === null ? RowCast::nullableString($row['release_date'] ?? null) : $placed->releaseDate,
                 $file['seconds'] ?? null,
                 array_keys($held[$entryId]['items'] ?? []),
                 $file['name'] ?? '',
-                managed: ($held[$entryId]['listed'] ?? false) && ($row['manager_id'] ?? null) !== null,
+                managed: $managed,
+                sonarrSeason: $placed?->season,
+                sonarrNumber: $placed?->number,
             );
         }, $entries->getValue()), 'Entries read.', LogLevel::Debug);
     }
@@ -254,18 +273,21 @@ class EpisodeMapRepository
     /**
      * The files of these series that the card's warning counts and Rename in Sonarr covers, by
      * title: each live file Sonarr manages whose file name gives another episode title than Sonarr's
-     * title of the episode Sonarr has the file on, as {@see FileNamedOtherwise::ofRows()} compares
-     * them. It reads the names alone, whatever the file's matches say, because Sonarr's placement is
-     * the check and a name that disagrees with it is out of date. A file Sonarr does not manage keeps
-     * its own name as its evidence, so it is none of them.
+     * title of the episode Sonarr has the file on, or numbers another episode than that one, as
+     * {@see FileNamedOtherwise::ofRows()} compares them. The numbers in the name are compared and not
+     * the episode the file's media item is on, because a rename keeps the item on the episode of the
+     * old name. It reads the names alone, whatever the file's matches say, because Sonarr's placement
+     * is the check and a name that disagrees with it is out of date. A file Sonarr does not manage
+     * keeps its own name as its evidence, so it is none of them.
      *
      * @param list<int> $titleIds
      * @return Result<array<int, list<FileNamedOtherwise>>>
      */
     public function namedOtherwiseFiles(array $titleIds): Result
     {
-        $rows = [];
-        foreach (array_chunk($titleIds, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
+        $otherwise = [];
+        // The files of a few series at a time, because a page of long series has tens of thousands of them.
+        foreach (array_chunk($titleIds, SettingsRegistry::EPISODE_MAP_TITLE_CHUNK) as $chunk) {
             $titles = SqlBoundList::in('me.media_title_id', $chunk, new SqlPlaceholderAllocator());
             /* sql-identifier: the bound list is a placeholder list of this method, and the winning row subquery and the connection predicate literals built from constants */
             $read = $this->runner->fetchAll(
@@ -284,18 +306,27 @@ class EpisodeMapRepository
             if ($read->isFailure()) {
                 return $read;
             }
-            array_push($rows, ...$read->getValue());
+            $placement = SonarrFilePlacement::ofTitles($this->runner, $chunk);
+            if ($placement->isFailure()) {
+                return $placement;
+            }
+            $placed = [];
+            foreach ($read->getValue() as $row) {
+                $fileId = RowCast::int($row['media_file_id'] ?? null);
+                $placed[$fileId] ??= $placement->getValue()->ofFile($fileId);
+            }
+            $otherwise += FileNamedOtherwise::ofRows($read->getValue(), $placed);
         }
 
-        return Result::successWithArray(FileNamedOtherwise::ofRows($rows), 'Files to rename in Sonarr read.', LogLevel::Debug);
+        return Result::successWithArray($otherwise, 'Files to rename in Sonarr read.', LogLevel::Debug);
     }
 
     /**
      * The series' episodes as Sonarr lists them and its live video files, with the episodes Sonarr
-     * has each file on, which Reorder Files lists. Each episode is Sonarr's own, with its id in
-     * Sonarr, also one with no file. A file Sonarr does not manage, such as a second part of an
-     * episode that Sonarr never imported, is listed too, with `listed` false and the episodes of the
-     * entry Tabularr has it on. It reads the database alone and asks Sonarr nothing.
+     * has each file on by {@see SonarrFilePlacement}, which Reorder Files lists. Each episode is
+     * Sonarr's own, with its id in Sonarr, also one with no file. A file Sonarr does not manage, such
+     * as a second part of an episode that Sonarr never imported, is listed too, with `listed` false
+     * and the episodes of the entry Tabularr has it on. It reads the database alone and asks Sonarr nothing.
      *
      * @return Result<array{episodes: list<array{id: int, season: int, number: int, title: string}>, files: list<array{fileId: int, path: string, fileName: string, episodeIds: list<int>, listed: bool}>}>
      */
@@ -331,6 +362,10 @@ class EpisodeMapRepository
         if ($files->isFailure()) {
             return $files;
         }
+        $placement = SonarrFilePlacement::ofTitles($this->runner, [$titleId]);
+        if ($placement->isFailure()) {
+            return $placement;
+        }
         $listed = [];
         foreach ($episodes->getValue() as $row) {
             $id = RowCast::int($row['remote_id'] ?? null);
@@ -346,9 +381,12 @@ class EpisodeMapRepository
             }
             $fileId = RowCast::int($row['id'] ?? null);
             $byFile[$fileId] ??= ['fileId' => $fileId, 'path' => RowCast::string($row['file_path'] ?? null), 'fileName' => RowCast::string($row['filename'] ?? null), 'episodeIds' => [], 'listed' => RowCast::int($row['listed'] ?? null) === 1];
-            $episodeId = RowCast::int($row['remote_id'] ?? null);
-            if ($episodeId > 0 && !in_array($episodeId, $byFile[$fileId]['episodeIds'], true)) {
-                $byFile[$fileId]['episodeIds'][] = $episodeId;
+            // A file whose record no episode's row names, as one Sonarr does not manage, is on its entry's episode.
+            $placed = array_map(static fn(SonarrEpisode $episode): int => $episode->remoteId, $placement->getValue()->ofFile($fileId));
+            foreach ($placed !== [] ? $placed : [RowCast::int($row['remote_id'] ?? null)] as $episodeId) {
+                if ($episodeId > 0 && !in_array($episodeId, $byFile[$fileId]['episodeIds'], true)) {
+                    $byFile[$fileId]['episodeIds'][] = $episodeId;
+                }
             }
         }
 
@@ -536,7 +574,7 @@ class EpisodeMapRepository
      * @param non-empty-list<int> $titleIds
      * @param list<string> $from The provider types whose episode ids can be converted.
      * @param string $askedBefore An answer older than this is asked again.
-     * @return Result<list<array{matchId: int, seriesId: string, episodeId: string}>>
+     * @return Result<list<array{titleId: int, matchId: int, seriesId: string, episodeId: string}>>
      */
     public function conversionsDue(array $titleIds, string $service, int $connectionId, array $from, string $askedBefore): Result
     {
@@ -587,6 +625,7 @@ class EpisodeMapRepository
             $perTitle[$titleId] = ($perTitle[$titleId] ?? 0) + 1;
             if (($managed || $free[$titleId] === true) && $perTitle[$titleId] <= SettingsRegistry::EPISODE_ID_CONVERSIONS_PER_TITLE) {
                 $due[] = [
+                    'titleId'   => $titleId,
                     'matchId'   => RowCast::int($row['id'] ?? null),
                     'seriesId'  => RowCast::string($row['series_id'] ?? null),
                     'episodeId' => RowCast::string($row['episode_id'] ?? null),
@@ -595,6 +634,37 @@ class EpisodeMapRepository
         }
 
         return Result::successWithArray($due, 'Conversions due read.', LogLevel::Debug);
+    }
+
+    /**
+     * The series of a provider connection of which no episode id was ever converted, though a file
+     * Sonarr manages holds one of their episodes, in the order of their ids, which
+     * {@see EpisodeIdConversions::askMissing()} asks the conversions of. A series whose conversions the
+     * provider answered, with an id or with none, has a time on one of its matches and is left out.
+     *
+     * @return Result<list<int>>
+     */
+    public function titlesNeverConverted(string $service, int $connectionId): Result
+    {
+        /* sql-identifier: listsFile() and the winning row subquery are literals built from constants */
+        $rows = $this->runner->fetchColumnList(
+            'SELECT /* bulk-read-allow: one ID per series of one provider connection, about 10,000 on a large library */ me.media_title_id
+               FROM metadataprovider_titles p
+              CROSS JOIN media_entries me ON me.media_title_id = p.media_title_id
+               JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.service = :service
+              WHERE p.connection_id = :connection_id
+                AND ' . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . ' IS NOT NULL
+                AND EXISTS (SELECT 1 FROM media_entry_items lei JOIN media_files lmf ON lmf.media_item_id = lei.media_item_id AND lmf.deleted_at IS NULL
+                             WHERE lei.media_entry_id = me.id AND ' . MediaManagerWinningRow::listsFile('lmf.id') . ')
+              GROUP BY me.media_title_id
+             HAVING MAX(m.converted_at) IS NULL
+              ORDER BY me.media_title_id',
+            [':service' => [$service, SQLITE3_TEXT], ':connection_id' => [$connectionId, SQLITE3_INTEGER]],
+            'series whose episode IDs were never converted',
+            LogCategory::forClass(self::class),
+        );
+
+        return $rows->isFailure() ? $rows : Result::successWithArray(array_map(RowCast::int(...), $rows->getValue()), 'Series never converted read.', LogLevel::Debug);
     }
 
     /**

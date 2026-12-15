@@ -152,6 +152,20 @@ final class ServerShowsWrongRowTest extends TestCase
     }
 
     /**
+     * A release name with no episode title, such as Goedam.S01E02.Bluray-1080p.mkv that Sonarr has on
+     * S01E03, has only its number to be out of date by, and the dialog offers Rename in Sonarr for it as
+     * the card's warning does.
+     */
+    public function testAFileWhoseNameNumbersAnotherEpisodeOffersRenameInSonarr(): void
+    {
+        $episode = new ServerEpisode('e1', 1, 2, 'plex://episode/2', 'Destination', ids: ['tvdb' => ['2']], paths: ['/tv/Goedam/Goedam.S01E02.Bluray-1080p.mkv']);
+        $held = static fn(bool $numberedOther): HeldEpisode => new HeldEpisode('Special Guest', ['Special Guest'], [], ['tvdb' => ['3']], 1, provedIds: ['tvdb' => ['3']], sonarrName: 'Special Guest', entryId: 1020, managed: true, numberedOther: $numberedOther);
+
+        self::assertStringContainsString(ServerShowsWrongRow::OUT_OF_DATE, self::dialog(self::preview($episode, $held(true))));
+        self::assertStringNotContainsString(ServerShowsWrongRow::OUT_OF_DATE, self::dialog(self::preview($episode, $held(false))));
+    }
+
+    /**
      * Found on guest 1212 with Frasier: a number that ends the file name's title names the part the
      * other title gives in parentheses, as "Maris Returns 1" names "Maris Returns (1)", by the rule
      * the matcher reads a file's own title by, so both read Same and the file is not one Sonarr names
@@ -334,6 +348,26 @@ final class ServerShowsWrongRowTest extends TestCase
         return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/server-shows-wrong-modal.php', [
             'preview' => $preview, 'serverName' => $type, 'typeLabel' => $type, 'art' => null, 'rightText' => '', 'shownOrder' => $shownOrder,
         ]);
+    }
+
+    /**
+     * Emby and Jellyfin show a file of two episodes as one item, so nothing checks the second, and the
+     * dialog says so with Sonarr's titles of both, not that the file is not in Sonarr.
+     */
+    public function testAFileOfTwoEpisodesTheServerShowsAsOneSaysSo(): void
+    {
+        $held = static fn(string $title): HeldEpisode => new HeldEpisode($title, [$title], [], [], 1, sonarrName: $title, managed: true);
+        $now = new ServerEpisode('e1', 1, 1, 'tvdb://1', 'One', ids: ['tvdb' => ['1']], paths: ['/tv/Some Show - S01E01E02 - One + Two.mkv'], byFile: true);
+        $show = new ServerShow('70', 'tvdb://70', 'Some Show', 2024, '7', 'TV', '', [], '', null, 1);
+        $plan = new EpisodeOrderPlan(1, [$show], '', ['70' => [new PlannedEpisode($now, null, null, [], byFile: true, fileHolds: [$held('One'), $held('Two')])]]);
+        $preview = new OrderPreview(1, 'Some Show', [$show], '', '', $plan);
+
+        $row = ServerShowsWrongRow::listOf($preview)[0];
+        self::assertSame(['One', ['One', 'Two'], HeldEpisode::SEVERAL], [$row->sonarr, $row->sonarrTitles, $row->why]);
+        self::assertTrue($row->sonarrSame());
+        $html = self::dialog($preview);
+        self::assertStringContainsString('Some of these files hold several episodes, and Plex shows only one episode for each, so Tabularr cannot check them.', html_entity_decode($html, ENT_QUOTES));
+        self::assertStringNotContainsString('Not in Sonarr', $html);
     }
 
     private static function preview(ServerEpisode $now, ?HeldEpisode $held = null): OrderPreview

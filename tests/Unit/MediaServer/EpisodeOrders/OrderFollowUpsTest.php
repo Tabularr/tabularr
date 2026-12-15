@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaServer\EpisodeOrders;
 
+use App\Config\SettingsRegistry;
 use App\Core\Models\LogLevel;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\RowCast;
 use App\MediaServer\EpisodeOrders\OrderFollowUps;
 use App\MediaServer\EpisodeOrders\OrderRequest;
+use App\MediaServer\EpisodeOrders\OrderSoonReads;
 use App\MediaServer\EpisodeOrders\OrderWish;
 use App\MediaServer\EpisodeOrders\ServerEpisode;
 use App\MediaServer\Sync\MediaServerSync;
@@ -135,7 +139,8 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
 
         $done = $this->service()->readSoon($this->connection(), [1], static function (): void {}, static fn(): bool => false, $clock['now'], $clock['wait']);
 
-        self::assertSame([], $done);
+        self::assertSame([], $done->shown);
+        self::assertSame([1 => $warning[0]], $done->stopped, 'The run\'s closing line names the files the follow-up keeps, not a wait.');
         self::assertSame([], $this->applying(), 'The card counts the files again.');
         self::assertSame(1, $this->owed(), 'The reads 5 and 15 minutes after the change are still owed.');
         $change = $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue();
@@ -214,7 +219,7 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
 
         $done = $this->service()->readSoon($this->connection(), [1], static function (): void {}, static fn(): bool => false, $clock['now'], $wait);
 
-        self::assertSame([], $done);
+        self::assertEquals(new OrderSoonReads(), $done, 'The server is still applying the order, as the run\'s line says.');
         self::assertSame([1], array_keys($this->applying()));
     }
 
@@ -281,10 +286,13 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
 
         $done = $this->service()->readSoon($this->connection(), [1], static function (): void {}, static fn(): bool => false, $clock['now'], $clock['wait']);
 
-        self::assertSame([1], $done);
+        self::assertSame([1], $done->shown);
         self::assertSame(0, $this->owed(), 'Nothing waits any more.');
         self::assertEqualsWithDelta(5.0, $clock['waited'](), 1.0, 'The run read the series 5 seconds after its change.');
-        self::assertSame([['topic' => MercureTopics::tasks(), 'event' => (new ProviderMatchesChangedEvent([1], redraw: true))->toArray()]], $this->publisher->events);
+        self::assertSame([
+            ['topic' => MercureTopics::tasks(), 'event' => (new ProviderMatchesChangedEvent([1], redraw: true, applying: true))->toArray()],
+            ['topic' => MercureTopics::tasks(), 'event' => (new ProviderMatchesChangedEvent([1], redraw: true))->toArray()],
+        ], $this->publisher->events, 'Every page, the one that started the run too, draws the card into Updating, and draws it again at the read that finds the server done.');
         $change = $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue();
         self::assertSame('', $change?->outcome, 'The kept outcome names no wait.');
         self::assertContains('Plex shows Some Show in the new order 5 seconds after the change.', $spy->messagesAt(LogLevel::Info), 'The run\'s log says which read found the server done.');
@@ -301,23 +309,51 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
 
         $done = $this->service()->readSoon($this->connection(), [1], static function (): void {}, static fn(): bool => false, $clock['now'], $clock['wait']);
 
-        self::assertSame([], $done);
+        self::assertSame([], $done->shown);
         self::assertEqualsWithDelta(60.0, $clock['waited'](), 1.0, 'The last read is a minute after the change.');
         self::assertSame([1, 1], [$this->owed(), (int) $this->db->querySingle('SELECT reads FROM runtime.mediaserver_order_follow_ups')], 'The read a minute after the change is the first owed read.');
         self::assertSame(0, $this->service()->run(), 'Finish Media Server Reads reads it next 5 minutes after the change, not now.');
     }
 
-    /** A run asked to stop leaves the series to Finish Media Server Reads, which reads it once the hold ends. */
-    public function testARunThatStopsLeavesTheSeriesToFinishMediaServerReads(): void
+    /**
+     * A run asked to stop, because another Set Episode Order waits, it was canceled, or its time ran
+     * out, leaves the series to Finish Media Server Reads, and moves the first owed read back from the
+     * hold to a minute after the change, so the read comes when the run's line says it does.
+     */
+    public function testARunThatStopsLeavesTheSeriesToFinishMediaServerReadsAMinuteAfterTheChange(): void
     {
         $this->setLagging(due: false);
         $clock = $this->soonClock();
+        $setAt = DbClock::parse(RowCast::string($this->db->querySingle('SELECT set_at FROM runtime.mediaserver_order_follow_ups'))) ?? 0;
 
         $done = $this->service()->readSoon($this->connection(), [1], static function (): void {}, static fn(): bool => true, $clock['now'], $clock['wait']);
 
-        self::assertSame([], $done);
+        self::assertEquals(new OrderSoonReads(), $done);
         self::assertSame(1, $this->owed());
         self::assertSame(0, (int) $this->db->querySingle('SELECT reads FROM runtime.mediaserver_order_follow_ups'), 'No read was made.');
+        self::assertSame(
+            DbClock::fromTimestamp($setAt + 60),
+            RowCast::string($this->db->querySingle('SELECT next_read_at FROM runtime.mediaserver_order_follow_ups')),
+            'Finish Media Server Reads reads the series a minute after its change, not 90 seconds after it.',
+        );
+    }
+
+    /**
+     * While Set Episode Order reads a series soon after its change, the card names the run's next
+     * read, not the first owed read the run holds past the minute, and once the run stopped, the
+     * first owed read a minute after the change.
+     */
+    public function testTheCardNamesTheRunsNextReadWhileTheRunReads(): void
+    {
+        $setAt = 1_000_000;
+        $held = $setAt + 60 + SettingsRegistry::MEDIASERVER_ORDER_FOLLOW_UP_HOLD_SECONDS;
+
+        self::assertSame($setAt + 5, OrderFollowUps::readAgainAt($setAt, $held, 0, $setAt + 1));
+        self::assertSame($setAt + 15, OrderFollowUps::readAgainAt($setAt, $held, 0, $setAt + 6));
+        self::assertSame($setAt + 60, OrderFollowUps::readAgainAt($setAt, $held, 0, $setAt + 31));
+        self::assertSame($setAt + 60, OrderFollowUps::readAgainAt($setAt, $held, 0, $setAt + 75), 'A run past its last read names that read.');
+        self::assertSame($setAt + 60, OrderFollowUps::readAgainAt($setAt, $setAt + 60, 0, $setAt + 10), 'A run that stopped leaves the first owed read.');
+        self::assertSame($setAt + 300, OrderFollowUps::readAgainAt($setAt, $setAt + 300, 1, $setAt + 70), 'After the first owed read, the next one.');
     }
 
     /**

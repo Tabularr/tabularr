@@ -28,14 +28,25 @@ final readonly class RenameInSonarrPreview
     /** The sentence under the list, which says what Rename does. */
     public const string RENAMES = 'Rename has Sonarr give each file the file name of the episode Sonarr has it on, by Sonarr\'s own naming settings.';
 
+    /** The sentence under the list while Sonarr renames no file at all, so none of them gets a new name. */
+    public const string KEEPS_NAMES = 'Sonarr keeps these file names, because Rename Episodes is unchecked in its Media Management settings.';
+
     /**
      * @param list<RenameInSonarrRow> $rows
      * @param string $empty Why the list is empty, '' while it lists files.
+     * @param bool $keepsNames Whether Sonarr renames no file, because its Rename Episodes setting is unchecked.
      */
     public function __construct(
         public array $rows,
         private string $empty = self::NONE,
+        private bool $keepsNames = false,
     ) {}
+
+    /** The sentence under the list: what Rename does, or why Sonarr renames none of the files. */
+    public function underList(): string
+    {
+        return $this->keepsNames ? self::KEEPS_NAMES : self::RENAMES;
+    }
 
     public static function none(): self
     {

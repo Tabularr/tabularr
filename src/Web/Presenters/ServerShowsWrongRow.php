@@ -49,8 +49,8 @@ final readonly class ServerShowsWrongRow
     /** What the server's column says of a file on disk the server holds no episode of. */
     public const string NO_EPISODE = 'No episode';
 
-    /** The sentence under the list where some files' names give other episode titles than Sonarr's, beside Rename in Sonarr. */
-    public const string OUT_OF_DATE = 'Some of these files have out-of-date file names, which give other episode titles than the ones Sonarr has for them. Rename in Sonarr gives each file the file name Sonarr gives its episode.';
+    /** The sentence under the list where some files' names give other episode titles or numbers than Sonarr's, beside Rename in Sonarr. */
+    public const string OUT_OF_DATE = 'Some of these files have out-of-date file names, which give other episode titles or numbers than the ones Sonarr has for them. Rename in Sonarr gives each file the file name Sonarr gives its episode.';
 
     /**
      * @param string $code The episode code of the file, such as S01E07.
@@ -62,7 +62,8 @@ final readonly class ServerShowsWrongRow
      * @param string $shownAs Wrong episode, Missing, Not known, Not on disk, or Right episode.
      * @param string $library The server's library that lists the file, '' for a file the server holds no episode of.
      * @param string $why Why Tabularr cannot tell a Not known file, {@see HeldEpisode::TO_CHECK},
-     *                    {@see HeldEpisode::BY_NUMBER}, or {@see HeldEpisode::UNCOMPARED}, or ''
+     *                    {@see HeldEpisode::BY_NUMBER}, {@see HeldEpisode::UNCOMPARED}, or
+     *                    {@see HeldEpisode::SEVERAL}, or ''
      *                    where the server tells too little.
      * @param bool $problem Whether the cell counts the file, so Files with a Problem lists it.
      * @param int $entryId The media entry of the file's episode, which Choose Episodes opens on, or 0.
@@ -73,6 +74,7 @@ final readonly class ServerShowsWrongRow
      *                                   `$sonarr` alone.
      * @param bool $onServer Whether the server holds an episode of the file, which is false for a file
      *                       on disk the server holds no episode of.
+     * @param bool $numberedOther Whether the file's name numbers another episode than the one Sonarr has it on.
      */
     public function __construct(
         public string $code,
@@ -88,6 +90,7 @@ final readonly class ServerShowsWrongRow
         public bool $special = false,
         public array $sonarrTitles = [],
         public bool $onServer = true,
+        public bool $numberedOther = false,
     ) {}
 
     /**
@@ -122,21 +125,24 @@ final readonly class ServerShowsWrongRow
                     continue;
                 }
                 $seen[$key] = true;
+                // A file of several episodes the server shows as fewer holds none the server's one can be compared with, and Sonarr's titles of it are still known.
+                $held = $episode->held ?? $episode->fileHolds[0] ?? null;
                 [$shownAs, $why] = self::shownAs($episode);
                 $path = $episode->now->paths[0] ?? '';
                 $rows[] = new self(
                     $episode->now->fileCode(),
                     $path === '' ? '' : EpisodeMatchRun::titleText(basename(str_replace('\\', '/', $path))),
-                    $episode->held?->sonarrName,
+                    $held?->sonarrName,
                     $episode->now->shownName(),
                     $shownAs,
                     $show->libraryName,
                     $why,
                     $episode->now->season !== 0 && $shownAs !== self::RIGHT,
-                    $episode->held->entryId ?? 0,
+                    $held->entryId ?? 0,
                     $episode->now->identified(),
                     $episode->now->season === 0,
-                    $path === '' ? [] : $sonarrTitles[$path] ?? [],
+                    $path === '' ? [] : $sonarrTitles[$path] ?? self::titlesIn($episode->fileHolds),
+                    numberedOther: $held->numberedOther ?? false,
                 );
             }
         }
@@ -170,8 +176,9 @@ final readonly class ServerShowsWrongRow
                 '',
                 entryId: $first->entryId ?? 0,
                 identified: false,
-                sonarrTitles: array_values(array_filter(array_map(static fn(HeldEpisode $episode): ?string => $episode->sonarrName, $held), is_string(...))),
+                sonarrTitles: self::titlesIn($held),
                 onServer: false,
+                numberedOther: $first->numberedOther ?? false,
             );
         }
 
@@ -212,19 +219,29 @@ final readonly class ServerShowsWrongRow
     }
 
     /**
-     * Whether the file's own name gives other episode titles than Sonarr's, so its name is out of date
-     * and Rename in Sonarr puts it right, by the rule Rename in Sonarr and the card's warning count
-     * such a file by, {@see EpisodeTitleAgreement::differs()}.
+     * Whether the file's own name gives other episode titles than Sonarr's or numbers another episode
+     * than the one Sonarr has it on, so its name is out of date and Rename in Sonarr puts it right, by
+     * the rule Rename in Sonarr and the card's warning count such a file by,
+     * {@see \App\MetadataProvider\EpisodeMap\FileNamedOtherwise}.
      */
     public function sonarrDiffers(): bool
     {
-        return $this->sonarr !== null && EpisodeTitleAgreement::differs($this->fileTitle, $this->titlesOfSonarr());
+        return $this->sonarr !== null && ($this->numberedOther || EpisodeTitleAgreement::differs($this->fileTitle, $this->titlesOfSonarr()));
     }
 
     /** @return list<string> Sonarr's titles of the file's episodes, or its one title where no other is known. */
     private function titlesOfSonarr(): array
     {
         return $this->sonarrTitles !== [] ? $this->sonarrTitles : [(string) $this->sonarr];
+    }
+
+    /**
+     * @param list<HeldEpisode> $held
+     * @return list<string> Sonarr's title of each of these episodes of one file, a file Sonarr has no record of giving none.
+     */
+    private static function titlesIn(array $held): array
+    {
+        return array_values(array_filter(array_map(static fn(HeldEpisode $episode): ?string => $episode->sonarrName, $held), is_string(...)));
     }
 
     /**
@@ -348,7 +365,11 @@ final readonly class ServerShowsWrongRow
      */
     private static function shownAs(PlannedEpisode $episode): array
     {
-        $why = $episode->held === null ? HeldEpisode::TO_CHECK : $episode->held->whyNotKnown($episode->now->ids, $episode->now->title);
+        $why = match (true) {
+            $episode->held !== null     => $episode->held->whyNotKnown($episode->now->ids, $episode->now->title),
+            $episode->fileHolds !== [] => HeldEpisode::SEVERAL,
+            default                    => HeldEpisode::TO_CHECK,
+        };
 
         return match (true) {
             !$episode->onDisk => [self::NOT_ON_DISK, ''],

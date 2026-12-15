@@ -13,9 +13,11 @@ namespace App\MetadataProvider\EpisodeMap;
  * links to a TheTVDB episode, kept only while that TheTVDB episode is the one the entry's TheTVDB
  * match is sure of. For a file Sonarr manages it is TMDB's link to the episode Sonarr has it on.
  *
- * `$managed` says that Sonarr lists the entry's file on this episode, which is the episode Sonarr's
- * import put it on, so the episode is sure whatever the file's own name says. See
- * docs/METADATA_PROVIDERS.md "A file Sonarr manages".
+ * `$managed` says that Sonarr lists the entry's file, so it is on the episode Sonarr's import put it
+ * on, which is sure whatever the file's own name says. `$sonarrSeason` and `$sonarrNumber` are that
+ * episode's numbers where Sonarr links the file to another episode than the one its file name
+ * numbers, as where Sonarr kept a release's own file name, and the name and the date are then that
+ * episode's. See docs/METADATA_PROVIDERS.md "A file Sonarr manages".
  */
 final readonly class FileEpisode
 {
@@ -36,7 +38,21 @@ final readonly class FileEpisode
         public array $serverIds = [],
         public string $convertedId = '',
         public bool $managed = false,
+        public ?int $sonarrSeason = null,
+        public ?int $sonarrNumber = null,
     ) {}
+
+    /** The season of the episode Sonarr has the file on, which is its own where Sonarr links it to no other. */
+    public function sonarrSeason(): ?int
+    {
+        return $this->sonarrNumber === null ? $this->seasonNumber : $this->sonarrSeason;
+    }
+
+    /** The number of the episode Sonarr has the file on, which is its own where Sonarr links it to no other. */
+    public function sonarrNumber(): int
+    {
+        return $this->sonarrNumber ?? $this->number;
+    }
 
     /** The same episode without the media manager's name and date, so the file's name is read for both. */
     public function withoutManager(): self
@@ -54,6 +70,8 @@ final readonly class FileEpisode
             $this->serverIds,
             $this->convertedId,
             $this->managed,
+            $this->sonarrSeason,
+            $this->sonarrNumber,
         );
     }
 
@@ -77,6 +95,8 @@ final readonly class FileEpisode
             $serverIds,
             $convertedId,
             $this->managed,
+            $this->sonarrSeason,
+            $this->sonarrNumber,
         );
     }
 }
