@@ -28,11 +28,12 @@ enum ShownAs: string
      * the server holds under no GUID of a provider is judged the same way where the server still tells
      * which episode it shows, by an ID such as IMDb's or by a title, and its title is right where it
      * holds a known name, as a file name Emby shows does, so the dialog judges it as a follow-up read does.
+     * An episode the server says nothing of, {@see ServerEpisode::tellsNothing()}, is not known.
      */
     public static function of(?HeldEpisode $held, ?ServerEpisode $shown): self
     {
         if ($shown === null || !$shown->identified()) {
-            return self::Unmatched;
+            return $shown?->tellsNothing() === true ? self::Unknown : self::Unmatched;
         }
         // A file named for another episode than the one Sonarr has it under is not known until a person decides.
         if ($held === null || $held->disputed !== []) {

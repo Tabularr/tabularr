@@ -490,6 +490,7 @@ final class EpisodeOrderPlanner
      */
     private static function planned(array $episodes, array $list, array $held, PathMapper $mapper, bool $marksMove = true, bool $byFile = false): array
     {
+        $episodes = ServerEpisode::ofOneLibrary($episodes);
         usort($episodes, static fn(ServerEpisode $a, ServerEpisode $b): int => [$a->season, $a->number, $a->remoteId] <=> [$b->season, $b->number, $b->remoteId]);
         $then = [];
         $atPath = [];
@@ -508,21 +509,26 @@ final class EpisodeOrderPlanner
             $holds = null;
             $fileHolds = [];
             $locals = [];
+            $files = [];
             foreach ($episode->paths as $path) {
                 $local = $mapper->toLocal($path);
                 if ($local === null) {
+                    $files[] = ['path' => $path, 'held' => null, 'onDisk' => true, 'fileHolds' => []];
                     continue;
                 }
-                $path = PathNormalizer::normalize($local);
-                $locals[] = $path;
-                $known = $held[$path] ?? [];
-                $there = $atPath[$path] ?? [];
+                $local = PathNormalizer::normalize($local);
+                $locals[] = $local;
+                $known = $held[$local] ?? [];
+                $there = $atPath[$local] ?? [];
                 $part = array_search($episode->remoteId, $there, true);
-                $holds ??= $part !== false && count($known) === count($there) ? $known[$part] : null;
-                $fileHolds = $fileHolds === [] && count($known) > count($there) ? $known : $fileHolds;
+                $fileIs = $part !== false && count($known) === count($there) ? $known[$part] : null;
+                $holdsMore = count($known) > count($there) ? $known : [];
+                $files[] = ['path' => $path, 'held' => $fileIs, 'onDisk' => self::onDisk([$local], $held), 'fileHolds' => $fileIs === null ? $holdsMore : []];
+                $holds ??= $fileIs;
+                $fileHolds = $fileHolds === [] ? $holdsMore : $fileHolds;
             }
 
-            return new PlannedEpisode($episode, $holds, $list[$episode->code()] ?? null, $origins[$episode->remoteId] ?? [$episode->remoteId], $byFile, self::onDisk($locals, $held), $holds === null ? $fileHolds : []);
+            return new PlannedEpisode($episode, $holds, $list[$episode->code()] ?? null, $origins[$episode->remoteId] ?? [$episode->remoteId], $byFile, self::onDisk($locals, $held), $holds === null ? $fileHolds : [], count($files) > 1 ? $files : []);
         }, $episodes);
     }
 

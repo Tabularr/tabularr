@@ -428,8 +428,6 @@ class EpisodeOrderReview
             foreach ($chunk as $row) {
                 $titleId = RowCast::int($row['id'] ?? null);
                 $of = $seasons->getValue()[$titleId] ?? ['files' => [], 'listed' => []];
-                // A server's count leaves the specials out, so the files it holds no episode of are counted beside the others on disk.
-                $diskFiles = array_sum(array_filter($of['files'], static fn(int $season): bool => $season !== 0, ARRAY_FILTER_USE_KEY));
                 $manager = $managers->isSuccess() ? $managers->getValue()[$titleId][0] ?? '' : '';
                 $rows[] = $this->row(
                     $row,
@@ -437,7 +435,7 @@ class EpisodeOrderReview
                     $of['files'],
                     $of['listed'],
                     $failures[$titleId] ?? [],
-                    array_map(fn(array $server): EpisodeServerShows => EpisodeServerShows::of($server, $this->readsHints($server['service']), ConnectionTypes::find($server['service'])->label ?? '', $diskFiles, $applying[$titleId][$server['connectionId']] ?? ''), $servers->isSuccess() ? $servers->getValue()[$titleId] ?? [] : []),
+                    array_map(fn(array $server): EpisodeServerShows => EpisodeServerShows::of($server, $this->readsHints($server['service']), ConnectionTypes::find($server['service'])->label ?? '', $applying[$titleId][$server['connectionId']] ?? ''), $servers->isSuccess() ? $servers->getValue()[$titleId] ?? [] : []),
                     $manager === '' ? '' : ConnectionTypes::find($manager)->label ?? $manager,
                     $nextEpisodes->isSuccess() ? $nextEpisodes->getValue()[$titleId] ?? null : null,
                     array_map(static fn(array $file): string => $file['path'], $unnumbered[$titleId] ?? []),

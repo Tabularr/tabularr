@@ -115,25 +115,24 @@ final readonly class EpisodeServerShows
     }
 
     /**
-     * What a sync stored of the server's episodes of the series, where the season table counts
-     * `$onDisk` files on disk outside the specials, so each file the server holds no episode of is missing.
-     * A file the server shows with no episode ID, where it holds none for any file of the series, is
-     * one Tabularr cannot tell the episode of. An episode the server holds only as a part of a file it
-     * shows as another one, `shared`, is not missing.
+     * What a sync stored of the server's episodes of the series, as {@see ShownEpisodeRepository::seriesOnServers()}
+     * counts its files. A file the server shows with no episode ID, where it holds none for any file of the
+     * series, is one Tabularr cannot tell the episode of.
      *
-     * @param array{connectionId: int, name: string, service: string, files: int, another: int, unmatched: int, specials?: int, unknown?: int, shared?: int} $row
+     * @param array{connectionId: int, name: string, service: string, files: int, another: int, unmatched: int, specials?: int, unknown?: int, notHeld?: int} $row
      * @param bool $readsHints Whether the server reads the .plexmatch files Tabularr writes.
      * @param string $typeLabel The name of the server's type, such as Jellyfin.
      * @param string $applyingAt See the constructor.
      */
-    public static function of(array $row, bool $readsHints, string $typeLabel, int $onDisk = 0, string $applyingAt = ''): self
+    public static function of(array $row, bool $readsHints, string $typeLabel, string $applyingAt = ''): self
     {
-        return new self($row['connectionId'], $row['name'], $row['service'], $row['files'], $row['another'], $row['unmatched'], $readsHints, $typeLabel, $row['specials'] ?? 0, $row['unknown'] ?? 0, max(0, $onDisk - $row['files'] - ($row['shared'] ?? 0)), $applyingAt);
+        return new self($row['connectionId'], $row['name'], $row['service'], $row['files'], $row['another'], $row['unmatched'], $readsHints, $typeLabel, $row['specials'] ?? 0, $row['unknown'] ?? 0, $row['notHeld'] ?? 0, $applyingAt);
     }
 
     /**
      * What the server shows of the series by the read Set Episode Order in Media Servers kept, each
-     * file once by its path: how many files it shows as another episode or as none, with a file it
+     * file once by its path and by the worst of what the server shows for it, {@see EpisodeOrderPlan::eachFile()}:
+     * how many files it shows as another episode or as none, with a file it
      * shows in season 0 counted apart as a special, as a sync's count leaves the specials out, and
      * each file on disk the read lists no episode of counted as missing. An episode the read lists
      * at a path that is no longer on disk counts as no file, because the file it held is on disk
@@ -143,33 +142,22 @@ final readonly class EpisodeServerShows
      */
     public static function ofKeptRead(EpisodeOrderPlan $shownNow, string $name, string $typeLabel, int $connectionId = 0, string $service = '', bool $readsHints = false): self
     {
-        $special = static fn(PlannedEpisode $episode): bool => $episode->now->season === 0;
-        $counted = static fn(ShownAs $shown, bool $ofSpecials): int => $shownNow->files(static fn(PlannedEpisode $episode): bool => $episode->onDisk && $episode->shownNow === $shown && $special($episode) === $ofSpecials);
+        $files = array_filter($shownNow->eachFile(), static fn(PlannedEpisode $file): bool => $file->onDisk);
+        $counted = static fn(?ShownAs $shown, bool $ofSpecials): int => count(array_filter($files, static fn(PlannedEpisode $file): bool => ($shown === null || $file->shownNow === $shown) && ($file->now->season === 0) === $ofSpecials));
 
         return new self(
             $connectionId,
             $name,
             $service,
-            $shownNow->files(static fn(PlannedEpisode $episode): bool => $episode->onDisk && !$special($episode)),
+            $counted(null, false),
             $counted(ShownAs::Another, false),
             $counted(ShownAs::Unmatched, false),
             $readsHints,
             $typeLabel,
             $counted(ShownAs::Another, true),
-            $shownNow->files(static fn(PlannedEpisode $episode): bool => $episode->onDisk && !$special($episode) && self::notKnown($episode)),
+            $counted(ShownAs::Unknown, false),
             $shownNow->notHeld,
         );
-    }
-
-    /**
-     * Whether a file the server does not show wrong is not known, as {@see ShownEpisodeRepository::seriesOnServers()}
-     * counts it: the server tells too little, or it does not show the file by the ID a proved match
-     * of that provider names, which {@see PlannedEpisode::$uncheckedNow} says, so a file shown at the
-     * number its file name gives is not counted right on that alone.
-     */
-    private static function notKnown(PlannedEpisode $episode): bool
-    {
-        return $episode->shownNow === ShownAs::Unknown;
     }
 
     /** Whether every file the server shows wrong is a special, and it shows every other file right. */

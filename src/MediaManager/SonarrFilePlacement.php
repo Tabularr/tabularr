@@ -72,6 +72,28 @@ final readonly class SonarrFilePlacement
         return $episode?->entryId === $entryId ? null : $episode;
     }
 
+    /**
+     * The entry of the episode Sonarr has each copy on that stands on another entry beside the file
+     * Sonarr has on that one, by the copy's file and its entry as `file:entry`. The matches of an entry
+     * are of the file Sonarr has there, so such a copy is judged by the entry given here.
+     *
+     * @return array<string, int>
+     */
+    public function copiesOnAnotherEpisode(): array
+    {
+        $copies = [];
+        foreach ($this->pairs as $fileId => $paired) {
+            foreach (array_keys($paired) as $entryId) {
+                $placed = $this->fileElsewhere($fileId, $entryId);
+                if ($placed !== null && $this->elsewhere($entryId)?->entryId !== $placed->entryId) {
+                    $copies[$fileId . ':' . $entryId] = $placed->entryId;
+                }
+            }
+        }
+
+        return $copies;
+    }
+
     /** Whether Sonarr has the file of another entry on this entry's episode. */
     public function heldByAnother(int $entryId): bool
     {
