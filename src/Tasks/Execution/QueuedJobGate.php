@@ -10,10 +10,13 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Process\ProcessIdentity;
 use App\Core\Utils\ResultHandler;
+use App\Library\Libraries\LibraryRepository;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Jobs\PathHolds;
+use App\Tasks\Jobs\RunReach;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskQueueRepository;
+use App\Tasks\Jobs\WholeLibraryFolders;
 
 /**
  * Central authority for which queued job may run next, and for claiming it.
@@ -35,11 +38,12 @@ use App\Tasks\Jobs\TaskQueueRepository;
  *   - path exclusivity among mutating tasks only. Two tasks that edit or rename the same file may
  *     not run at once, because they would clobber each other's output, and a task on a folder
  *     takes turns with every task on what is under it, because it may move the file the other
- *     was given. A file-safe task never contends, and neither does a dry run, except with another
- *     run on its own path. {@see \App\Tasks\Jobs\PathHolds} holds the rule.
+ *     was given. A task on a whole library does so only when it renames, moves, or deletes its
+ *     files. A file-safe task never contends, and neither does a dry run, except with another
+ *     run on its own path. {@see PathHolds} and {@see RunReach} hold the rule.
  *
  * A run that waits for a path alone keeps its turn: no later run starts on a path that overlaps
- * its own. A run on a whole library would otherwise wait for as long as small runs keep arriving
+ * its own. A rename of a whole library would otherwise wait for as long as small runs keep arriving
  * on its files. Each run waits only for runs at work and for runs queued before it, so no two
  * runs ever wait for each other.
  *
@@ -57,6 +61,7 @@ class QueuedJobGate
         private readonly Config            $config,
         private readonly ResultHandler     $resultHandler,
         private readonly LoggerInterface   $logger,
+        private readonly LibraryRepository $libraryRepository,
     ) {}
 
     /** @return string[] Every registered task key, system and user, which is the natural draining set. */
@@ -104,6 +109,7 @@ class QueuedJobGate
         // that wait for a path and keep their turn.
         $held = null;
         $waiting = new PathHolds();
+        $libraries = null;
         $remainingTaskKeys = array_values($taskKeys);
         $afterId = 0;
 
@@ -143,14 +149,16 @@ class QueuedJobGate
                     continue;
                 }
 
-                $changesFiles = !$definition->runsDry($job->options);
+                $reach = null;
                 if ($definition->mutatesFiles()) {
-                    $held ??= $this->heldPaths();
+                    $libraries ??= $this->wholeLibraryFolders();
+                    $reach = RunReach::of($definition, $job->options, $libraries);
+                    $held ??= $this->heldPaths($libraries);
                     if ($held === null) {
                         return null;
                     }
-                    if ($held->holderOf($job->targetPaths, $changesFiles) !== null || $waiting->holderOf($job->targetPaths, $changesFiles) !== null) {
-                        $waiting->hold($job->id, $job->targetPaths, $changesFiles);
+                    if ($held->holderOf($job->targetPaths, $reach) !== null || $waiting->holderOf($job->targetPaths, $reach) !== null) {
+                        $waiting->hold($job->id, $job->targetPaths, $reach);
                         continue;
                     }
                 }
@@ -167,16 +175,16 @@ class QueuedJobGate
                 // subprocess.
                 $launcher ??= ProcessIdentity::current();
                 $claimChecks = self::claimChecks($job->taskKey, $definition, $conflictingTaskKeys);
-                $claimResult = $definition->mutatesFiles()
-                    ? $this->taskQueueRepository->claimQueuedJobWithPathLocks($job->id, $workerPid, $job->targetPaths, $claimChecks, $launcher, $changesFiles)
+                $claimResult = $reach !== null
+                    ? $this->taskQueueRepository->claimQueuedJobWithPathLocks($job->id, $workerPid, $job->targetPaths, $claimChecks, $launcher, $reach)
                         ->log($this->resultHandler, __METHOD__)
                     : $this->taskQueueRepository->claimQueuedJob($job->id, $workerPid, $claimChecks, $launcher)
                         ->log($this->resultHandler, __METHOD__);
                 if ($claimResult->isFailure() || !$claimResult->getValue()) {
                     // The race went to another worker, or a live mutating job holds the file by
                     // database arbitration, so the next queued job is tried.
-                    if ($definition->mutatesFiles()) {
-                        $waiting->hold($job->id, $job->targetPaths, $changesFiles);
+                    if ($reach !== null) {
+                        $waiting->hold($job->id, $job->targetPaths, $reach);
                     }
                     continue;
                 }
@@ -284,6 +292,14 @@ class QueuedJobGate
         return $totalResult->isSuccess() && $totalResult->getValue() < $maxWorkers;
     }
 
+    /** The folders of the libraries, or none when they cannot be read, so that every run on a folder holds what is under it. */
+    private function wholeLibraryFolders(): WholeLibraryFolders
+    {
+        $folders = $this->libraryRepository->listPathStrings()->log($this->resultHandler, __METHOD__);
+
+        return WholeLibraryFolders::of($folders->isSuccess() ? $folders->getValue() : []);
+    }
+
     /**
      * The paths the running mutating jobs hold, or null when they cannot be read, so a transient
      * error never causes a premature or duplicate launch.
@@ -292,9 +308,9 @@ class QueuedJobGate
      * against the same file as a mutating job, so widening this to serialize every task would
      * throw that away. See TaskDefinition::mutatesFiles().
      */
-    private function heldPaths(): ?PathHolds
+    private function heldPaths(WholeLibraryFolders $libraries): ?PathHolds
     {
-        $held = $this->taskQueueRepository->runningPathHolds($this->taskRegistry->mutatingTaskKeys())
+        $held = $this->taskQueueRepository->runningPathHolds($this->taskRegistry->mutatingTaskKeys(), $libraries)
             ->log($this->resultHandler, __METHOD__);
 
         return $held->isSuccess() ? $held->getValue() : null;

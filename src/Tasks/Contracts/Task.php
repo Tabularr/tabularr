@@ -298,6 +298,14 @@ class Task
         // file with a new version of it leaves this false, although the old version goes to the
         // trash. The Block Move to Trash safety policy refuses a task that declares it.
         public readonly bool               $removesFiles = false,
+        // movesFiles: whether the task renames, moves, or deletes the files it is given, as Move
+        // Files, Import Files, and a split or a join do. `renamesOnly` and `removesFiles` say so
+        // already, so a task with either leaves this false. A task that puts a new version of a
+        // file in its place, such as a conversion or a track edit, does not move it. A run of a
+        // task that moves files on a whole library takes turns with every run in that library,
+        // and any other run on a library works beside them. TaskMovesFilesInventoryTest names
+        // each task's answer. See docs/TASK_ENGINE.md "Which runs take turns on a path".
+        public readonly bool               $movesFiles = false,
         // targetNotices: whether App\Web\Services\TaskTargetNotices has something to say of the
         // chosen files before the run, such as a title a media manager would name back. The Run
         // Task panel asks for it above the options.

@@ -9,7 +9,9 @@ use App\Core\Utils\ListWords;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\PathHolds;
+use App\Tasks\Jobs\RunReach;
 use App\Tasks\Jobs\TaskJob;
+use App\Tasks\Jobs\WholeLibraryFolders;
 
 /**
  * The line a queued run shows on the Tasks page while another run holds it back, such as "Waiting
@@ -22,8 +24,9 @@ use App\Tasks\Jobs\TaskJob;
  * here are the queue's own, as {@see \App\Tasks\Execution\QueuedJobGate} applies them: a run waits
  * while a run of a task it conflicts with is starting, running, or stopping, while an earlier run
  * of its own task is active when the task runs one at a time, and, when its task changes files, while
- * a run at work or an earlier waiting run holds one of its paths, as {@see PathHolds} says. A run that waits for a later start, or for
- * nothing these rules name, keeps the line it stored.
+ * a run at work or an earlier waiting run holds one of its paths, as {@see PathHolds} and
+ * {@see RunReach} say. A run that waits for a later start, or for nothing these rules name, keeps
+ * the line it stored.
  */
 final readonly class QueuedRunWaits
 {
@@ -37,7 +40,7 @@ final readonly class QueuedRunWaits
     }
 
     /** @param list<TaskJob> $activeJobs Every run that has not ended. */
-    public static function of(array $activeJobs, TaskRegistry $registry): self
+    public static function of(array $activeJobs, TaskRegistry $registry, WholeLibraryFolders $libraries): self
     {
         $now = time();
         $byId = $activeJobs;
@@ -49,7 +52,7 @@ final readonly class QueuedRunWaits
             $jobs[$job->id] = $job;
             $definition = $registry->get($job->taskKey);
             if ($definition !== null && $definition->mutatesFiles() && self::hasStarted($job)) {
-                $held->hold($job->id, $job->targetPaths, !$definition->runsDry($job->options));
+                $held->hold($job->id, $job->targetPaths, RunReach::of($definition, $job->options, $libraries));
             }
         }
         $waiting = new PathHolds();
@@ -80,11 +83,11 @@ final readonly class QueuedRunWaits
                 }
             }
             if ($holders === [] && $definition->mutatesFiles()) {
-                $changesFiles = !$definition->runsDry($queued->options);
-                $holderId = $held->holderOf($queued->targetPaths, $changesFiles) ?? $waiting->holderOf($queued->targetPaths, $changesFiles);
+                $reach = RunReach::of($definition, $queued->options, $libraries);
+                $holderId = $held->holderOf($queued->targetPaths, $reach) ?? $waiting->holderOf($queued->targetPaths, $reach);
                 if ($holderId !== null) {
                     $holders = [$jobs[$holderId]];
-                    $waiting->hold($queued->id, $queued->targetPaths, $changesFiles);
+                    $waiting->hold($queued->id, $queued->targetPaths, $reach);
                 }
             }
             if ($holders === []) {

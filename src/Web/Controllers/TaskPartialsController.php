@@ -43,6 +43,7 @@ use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\Jobs\TaskRunScope;
+use App\Tasks\Jobs\WholeLibraryFolders;
 use App\Tasks\Logging\TaskLogRepository;
 use App\Tasks\Logging\TaskLogStitcher;
 use App\Tasks\Results\TaskResultRepository;
@@ -307,7 +308,7 @@ class TaskPartialsController
             'activeNowOn'     => $activeNowOn,
             'scanIntake'      => $scanIntake,
             'scanSources'     => $scanSources,
-            'queuedWaits'     => QueuedRunWaits::of(array_values($activeJobs), $this->taskRegistry),
+            'queuedWaits'     => $this->waitsOf(array_values($activeJobs)),
             'systemTasks'     => $systemTasks,
             'jobActions'      => $jobActions,
             'runLinks'        => $runLinks,
@@ -410,7 +411,7 @@ class TaskPartialsController
                 $activeByStatus[] = $listed;
             }
             $scanIntake = $this->runningScanIntake->read(array_merge(...$activeByStatus));
-            $queuedWaits = QueuedRunWaits::of(array_merge(...$activeByStatus), $this->taskRegistry);
+            $queuedWaits = $this->waitsOf(array_merge(...$activeByStatus));
             $titles = $this->activeTitles($activeByStatus);
             foreach ($activeByStatus as $activeJobs) {
                 foreach ($activeJobs as $job) {
@@ -461,6 +462,18 @@ class TaskPartialsController
     }
 
     /**
+     * The lines of the queued runs that another run holds back.
+     *
+     * @param list<TaskJob> $activeJobs
+     */
+    private function waitsOf(array $activeJobs): QueuedRunWaits
+    {
+        $folders = $this->libraryRepository->listPathStrings()->log($this->resultHandler, __METHOD__);
+
+        return QueuedRunWaits::of($activeJobs, $this->taskRegistry, WholeLibraryFolders::of($folders->isSuccess() ? $folders->getValue() : []));
+    }
+
+    /**
      * The task label of each unfinished run, by job id, so the card of a queued scan that a running
      * scan takes in can name that scan.
      *
@@ -494,7 +507,7 @@ class TaskPartialsController
                 $activeByStatus[] = $listed;
             }
             $scanIntake = $this->runningScanIntake->read(array_merge(...$activeByStatus));
-            $queuedWaits = QueuedRunWaits::of(array_merge(...$activeByStatus), $this->taskRegistry);
+            $queuedWaits = $this->waitsOf(array_merge(...$activeByStatus));
             $titles = $this->activeTitles($activeByStatus);
             foreach ($activeByStatus as $activeJobs) {
                 foreach ($activeJobs as $job) {
@@ -986,7 +999,7 @@ class TaskPartialsController
             $scanIntake = $active->isSuccess() ? $this->runningScanIntake->read(array_values($active->getValue())) : new RunningScanIntake();
             $intakeLine = $scanIntake->lineForQueuedJob($id);
             $intakeJobId = $scanIntake->runningJobOf($id);
-            $waitLine = $active->isSuccess() ? QueuedRunWaits::of(array_values($active->getValue()), $this->taskRegistry)->lineFor($job, '') : '';
+            $waitLine = $active->isSuccess() ? $this->waitsOf(array_values($active->getValue()))->lineFor($job, '') : '';
         }
 
         $data = [

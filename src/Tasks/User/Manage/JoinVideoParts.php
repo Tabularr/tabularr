@@ -102,6 +102,7 @@ use App\Tasks\Staging\StagedOutputInstaller;
         'message' => 'A join always waits in Staged Files for review, even when Auto-accept Output is on, when mkvmerge warned about it, when it left out an audio or subtitle track, or when its parts differ in an audio or subtitle language.',
         'type' => 'info',
     ],
+    movesFiles: true,
 )]
 class JoinVideoParts extends AbstractBatchProcessor
 {

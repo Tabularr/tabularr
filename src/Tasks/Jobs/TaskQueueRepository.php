@@ -881,7 +881,7 @@ class TaskQueueRepository
      * @param string[] $taskKeys The tasks that change files.
      * @return Result<PathHolds>
      */
-    public function runningPathHolds(array $taskKeys): Result
+    public function runningPathHolds(array $taskKeys, WholeLibraryFolders $libraries): Result
     {
         $keys = Json::encodeValue(array_values($taskKeys));
         if ($keys === null) {
@@ -901,9 +901,8 @@ class TaskQueueRepository
         $holds = new PathHolds();
         foreach ($rows->getValue() as $row) {
             $options = Json::decodeObjectOrEmpty(RowCast::string($row['options_json'] ?? ''));
-            $isDry = $this->taskRegistry->get(RowCast::string($row['task_key'] ?? ''))?->runsDry($options) ?? false;
             $paths = array_filter(Json::decodeArrayOrEmpty(RowCast::string($row['target_paths_json'] ?? '')), is_string(...));
-            $holds->hold(RowCast::int($row['id'] ?? 0), $paths, !$isDry);
+            $holds->hold(RowCast::int($row['id'] ?? 0), $paths, RunReach::of($this->taskRegistry->get(RowCast::string($row['task_key'] ?? '')), $options, $libraries));
         }
 
         /** @var Result<PathHolds> $result */
@@ -2212,7 +2211,7 @@ class TaskQueueRepository
      *
      * A lock on a folder holds every file and folder under it, as {@see PathHolds} says, so the
      * claim also waits for a live job on a folder above one of its paths or on what is under one.
-     * A dry run changes nothing and takes part in neither.
+     * {@see RunReach} says which jobs take part in neither.
      *
      * It returns true only when the job was claimed and every path locked. It returns
      * false, with no state change, when a live job holds any path or when the job-row claim
@@ -2224,13 +2223,15 @@ class TaskQueueRepository
      * @param list<string> $conflictingTaskKeys Tasks whose active jobs block the atomic claim.
      * @param ?ProcessIdentity $launcher The process that claims the run to start its worker, as
      *        {@see claimQueuedJob()} records it.
-     * @param bool $changesFiles False for a dry run.
+     * @param ?RunReach $reach How far the job's hold on its paths reaches, the widest when it is
+     *        not given. The jobs that hold the paths now are judged by the libraries it names.
      * @return Result<bool>
      */
-    public function claimQueuedJobWithPathLocks(int $jobId, int $workerPid, array $lockPaths, array $conflictingTaskKeys = [], ?ProcessIdentity $launcher = null, bool $changesFiles = true): Result
+    public function claimQueuedJobWithPathLocks(int $jobId, int $workerPid, array $lockPaths, array $conflictingTaskKeys = [], ?ProcessIdentity $launcher = null, ?RunReach $reach = null): Result
     {
+        $reach ??= RunReach::ofEverything();
         $paths = array_values(array_unique(array_filter(
-            array_map(static fn(mixed $p): string => PathNormalizer::normalize(Cast::toString($p)), $lockPaths),
+            array_map(static fn(mixed $p): string => PathNormalizer::normalize(Cast::toString($p)), $reach->pathsHeld($lockPaths)),
             static fn(string $p): bool => $p !== '',
         )));
 
@@ -2245,33 +2246,34 @@ class TaskQueueRepository
 
         // A lock row holds the path its job was given, and two spellings of one file are one lock.
         return $this->withSpellings(
-            fn(SpellingAnswers $sameFile): Result => $this->pathLockHolders($paths, $changesFiles, $sameFile),
-            fn(SpellingAnswers $sameFile): Result => $this->claimWithPathLocks($jobId, $worker, $launcher ?? ProcessIdentity::none(), $paths, $changesFiles, $conflictingTaskKeys, $sameFile),
+            fn(SpellingAnswers $sameFile): Result => $this->pathLockHolders($paths, $reach, $sameFile),
+            fn(SpellingAnswers $sameFile): Result => $this->claimWithPathLocks($jobId, $worker, $launcher ?? ProcessIdentity::none(), $paths, $reach, $conflictingTaskKeys, $sameFile),
             Result::successWithBool(false, 'Path-lock claim contended (locks kept changing).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class)),
         );
     }
 
     /**
-     * The locks a run on `$paths` meets: each lock on one of the paths under any spelling, and,
-     * for a run that changes files, each lock on a folder above one of them or on what is under one.
+     * The locks a run on `$paths` meets: each lock on one of the paths under any spelling, for a
+     * run that changes files each lock on a folder above one of them, and for a path whose hold
+     * reaches what is under it each lock there. A lock on a folder above keeps the run waiting only
+     * when the job that holds it reaches that far too, which {@see claimWithPathLocks()} asks.
      *
      * Where names are compared exactly, each question is one statement that seeks the locks' own
      * index, however many paths there are. Where a name has spellings, every lock is read and
      * compared here, because an index finds one spelling.
      *
      * @param list<string> $paths
-     * @return Result<list<array{path: string, job_id: int, same: bool}>> `same` is false for a lock
-     *         on a folder above a path or on what is under it.
+     * @return Result<list<array{path: string, job_id: int, at: PathLockPlace}>>
      */
-    private function pathLockHolders(array $paths, bool $changesFiles, SpellingAnswers $sameFile): Result
+    private function pathLockHolders(array $paths, RunReach $reach, SpellingAnswers $sameFile): Result
     {
         if ($this->sameFile->hasSpellings()) {
-            return $this->pathLockHoldersBySpelling($paths, $changesFiles, $sameFile);
+            return $this->pathLockHoldersBySpelling($paths, $reach, $sameFile);
         }
 
         $pathsJson = Json::encodeValue($paths);
         $folders = [];
-        foreach ($changesFiles ? $paths : [] as $path) {
+        foreach ($reach->changesFiles ? $paths : [] as $path) {
             $folder = PathHolds::folderOf($path);
             while ($folder !== '' && !isset($folders['/' . $folder])) {
                 $folders['/' . $folder] = $folder;
@@ -2279,17 +2281,18 @@ class TaskQueueRepository
             }
         }
         $foldersJson = Json::encodeValue(array_values($folders));
-        if ($pathsJson === null || $foldersJson === null) {
+        $reachingJson = Json::encodeValue(array_values(array_filter($paths, $reach->holdsWhatIsUnder(...))));
+        if ($pathsJson === null || $foldersJson === null || $reachingJson === null) {
             return Result::invalidJsonFailure('The paths of a claim could not be written as JSON: ' . json_last_error_msg())->withCategory(LogCategory::forClass(self::class));
         }
 
         $holders = [];
         foreach ([
-            [true, 'SELECT l.path AS path, l.job_id AS job_id FROM json_each(:paths) w CROSS JOIN job_path_locks l ON l.path = w.value', $pathsJson],
-            [false, 'SELECT l.path AS path, l.job_id AS job_id FROM json_each(:paths) w CROSS JOIN job_path_locks l ON l.path = w.value', $foldersJson],
-            [false, "SELECT MIN(l.path) AS path, l.job_id AS job_id FROM json_each(:paths) w CROSS JOIN job_path_locks l ON l.path > w.value || '/' AND l.path < w.value || '0' GROUP BY l.job_id", $pathsJson],
-        ] as [$same, $sql, $json]) {
-            if (!$same && !$changesFiles) {
+            [PathLockPlace::OnThePath, 'SELECT l.path AS path, l.job_id AS job_id FROM json_each(:paths) w CROSS JOIN job_path_locks l ON l.path = w.value', $pathsJson],
+            [PathLockPlace::Above, 'SELECT l.path AS path, l.job_id AS job_id FROM json_each(:paths) w CROSS JOIN job_path_locks l ON l.path = w.value', $foldersJson],
+            [PathLockPlace::Under, "SELECT MIN(l.path) AS path, l.job_id AS job_id FROM json_each(:paths) w CROSS JOIN job_path_locks l ON l.path > w.value || '/' AND l.path < w.value || '0' GROUP BY l.job_id", $reachingJson],
+        ] as [$place, $sql, $json]) {
+            if ($json === '[]') {
                 continue;
             }
             $rows = $this->sqliteStatementRunner->fetchAll($sql, [':paths' => [$json, SQLITE3_TEXT]], 'claimQueuedJobWithPathLocks(holders)', LogCategory::forClass(self::class));
@@ -2297,7 +2300,7 @@ class TaskQueueRepository
                 return $rows;
             }
             foreach ($rows->getValue() as $row) {
-                $holders[] = ['path' => RowCast::string($row['path'] ?? ''), 'job_id' => RowCast::int($row['job_id'] ?? 0), 'same' => $same];
+                $holders[] = ['path' => RowCast::string($row['path'] ?? ''), 'job_id' => RowCast::int($row['job_id'] ?? 0), 'at' => $place];
             }
         }
 
@@ -2309,20 +2312,22 @@ class TaskQueueRepository
      * start of a longer one, that share a key are asked about on the disk.
      *
      * @param list<string> $paths
-     * @return Result<list<array{path: string, job_id: int, same: bool}>>
+     * @return Result<list<array{path: string, job_id: int, at: PathLockPlace}>>
      */
-    private function pathLockHoldersBySpelling(array $paths, bool $changesFiles, SpellingAnswers $sameFile): Result
+    private function pathLockHoldersBySpelling(array $paths, RunReach $reach, SpellingAnswers $sameFile): Result
     {
         $rows = $this->sqliteStatementRunner->fetchAll('SELECT path, job_id FROM job_path_locks', [], 'claimQueuedJobWithPathLocks(holders)', LogCategory::forClass(self::class));
         if ($rows->isFailure()) {
             return $rows;
         }
         $wanted = $rows->getValue() === [] ? [] : $this->spellingsByKey($paths);
+        $reaching = $wanted === [] ? [] : array_values(array_filter($paths, $reach->holdsWhatIsUnder(...)));
+        $reaching = count($reaching) === count($paths) ? $wanted : $this->spellingsByKey($reaching);
         // The folders above the wanted paths, each spelling once, so a lock on a folder is compared
         // with the few ways its own name is written rather than with every path under it.
         $above = [];
         $entered = [];
-        foreach ($changesFiles && $wanted !== [] ? $paths : [] as $path) {
+        foreach ($reach->changesFiles && $wanted !== [] ? $paths : [] as $path) {
             $folder = PathHolds::folderOf($path);
             while ($folder !== '' && !isset($entered['/' . $folder])) {
                 $entered['/' . $folder] = true;
@@ -2340,10 +2345,11 @@ class TaskQueueRepository
 
             return false;
         };
-        // Whether a folder is one of the wanted paths or is under one, worked out once per folder.
-        $isWithinWanted = [];
-        $within = function (string $folder) use (&$isWithinWanted, &$within, $isOneOf, $wanted): bool {
-            return $folder !== '' && ($isWithinWanted['/' . $folder] ??= $isOneOf($folder, $wanted['/' . $this->sameFile->key($folder)] ?? [])
+        // Whether a folder is one of the paths whose hold reaches further, or is under one, worked
+        // out once per folder.
+        $isWithin = [];
+        $within = function (string $folder) use (&$isWithin, &$within, $isOneOf, $reaching): bool {
+            return $folder !== '' && ($isWithin['/' . $folder] ??= $isOneOf($folder, $reaching['/' . $this->sameFile->key($folder)] ?? [])
                 || $within(PathHolds::folderOf($folder)));
         };
         $holders = [];
@@ -2352,14 +2358,15 @@ class TaskQueueRepository
             $jobId = RowCast::int($row['job_id'] ?? 0);
             $key = '/' . $this->sameFile->key($held);
             if ($isOneOf($held, $wanted[$key] ?? [])) {
-                $holders[] = ['path' => $held, 'job_id' => $jobId, 'same' => true];
+                $holders[] = ['path' => $held, 'job_id' => $jobId, 'at' => PathLockPlace::OnThePath];
                 continue;
             }
-            if (!$changesFiles) {
-                continue;
+            // A lock can be above one path of the run and under another.
+            if ($isOneOf($held, $above[$key] ?? [])) {
+                $holders[] = ['path' => $held, 'job_id' => $jobId, 'at' => PathLockPlace::Above];
             }
-            if ($isOneOf($held, $above[$key] ?? []) || $within(PathHolds::folderOf($held))) {
-                $holders[] = ['path' => $held, 'job_id' => $jobId, 'same' => false];
+            if ($reaching !== [] && $within(PathHolds::folderOf($held))) {
+                $holders[] = ['path' => $held, 'job_id' => $jobId, 'at' => PathLockPlace::Under];
             }
         }
 
@@ -2367,15 +2374,15 @@ class TaskQueueRepository
     }
 
     /**
-     * The jobs among `$jobIds` that hold their locks now, with whether each changes files. A holder
+     * The jobs among `$jobIds` that hold their locks now, with how far each hold reaches. A holder
      * is active while starting, running or canceling. A pid of 0 there means the worker is spawning
      * and not yet recorded, and it counts as live so a racing claimant cannot steal the path
      * mid-spawn. A gone worker, and any holder that is terminal or missing, is stale.
      *
      * @param list<int> $jobIds
-     * @return Result<array<int, bool>>
+     * @return Result<array<int, RunReach>>
      */
-    private function liveLockHolders(array $jobIds): Result
+    private function liveLockHolders(array $jobIds, RunReach $reach): Result
     {
         $ids = Json::encodeValue(array_values(array_unique($jobIds)));
         if ($jobIds === [] || $ids === null) {
@@ -2395,7 +2402,7 @@ class TaskQueueRepository
             $holder = new ProcessIdentity(RowCast::int($row['worker_pid'] ?? 0), RowCast::string($row['worker_start_mark'] ?? ''));
             if ((JobLifecycle::tryFrom(strtolower(trim(RowCast::string($row['status'] ?? ''))))?->isActive() ?? false) && !self::holderIsGone($holder)) {
                 $options = Json::decodeObjectOrEmpty(RowCast::string($row['options_json'] ?? ''));
-                $live[RowCast::int($row['id'] ?? 0)] = !($this->taskRegistry->get(RowCast::string($row['task_key'] ?? ''))?->runsDry($options) ?? false);
+                $live[RowCast::int($row['id'] ?? 0)] = $reach->ofRun($this->taskRegistry->get(RowCast::string($row['task_key'] ?? '')), $options);
             }
         }
 
@@ -2410,7 +2417,7 @@ class TaskQueueRepository
      * @param list<string> $conflictingTaskKeys
      * @return Result<bool>
      */
-    private function claimWithPathLocks(int $jobId, ProcessIdentity $worker, ProcessIdentity $launcher, array $paths, bool $changesFiles, array $conflictingTaskKeys, SpellingAnswers $sameFile): Result
+    private function claimWithPathLocks(int $jobId, ProcessIdentity $worker, ProcessIdentity $launcher, array $paths, RunReach $reach, array $conflictingTaskKeys, SpellingAnswers $sameFile): Result
     {
         // The runner takes the `BEGIN IMMEDIATE` writer lock up front (serializing
         // claimers) and owns COMMIT/ROLLBACK. A rollback branch carries its intended
@@ -2419,17 +2426,17 @@ class TaskQueueRepository
         $rollbackOutcome = null;
 
         $committed = $this->transactionRunner->runImmediate(
-            function () use ($jobId, $worker, $launcher, $paths, $changesFiles, $conflictingTaskKeys, $sameFile, &$rollbackOutcome): bool {
+            function () use ($jobId, $worker, $launcher, $paths, $reach, $conflictingTaskKeys, $sameFile, &$rollbackOutcome): bool {
                 // 1) For each held path, decide conflict-vs-reclaim by the CURRENT liveness of
                 //    the holding job (read from jobs), not a stale pid stored on the lock.
                 $reclaimPaths = [];
-                $holderResult = $this->pathLockHolders($paths, $changesFiles, $sameFile);
+                $holderResult = $this->pathLockHolders($paths, $reach, $sameFile);
                 if ($holderResult->isFailure()) {
                     $rollbackOutcome = Result::databaseFailure($holderResult->getMessage());
                     return false;
                 }
                 $holders = $holderResult->getValue();
-                $liveResult = $this->liveLockHolders(array_column($holders, 'job_id'));
+                $liveResult = $this->liveLockHolders(array_column($holders, 'job_id'), $reach);
                 if ($liveResult->isFailure()) {
                     $rollbackOutcome = Result::databaseFailure($liveResult->getMessage());
                     return false;
@@ -2438,12 +2445,17 @@ class TaskQueueRepository
                 foreach ($holders as $holder) {
                     // This job's own leftover lock, from a re-run or a requeue, is always
                     // reclaimable, and so is the lock of a job that no longer holds it.
-                    $isHeld = $holder['job_id'] !== $jobId && isset($live[$holder['job_id']]);
-                    if ($isHeld && ($holder['same'] || $live[$holder['job_id']])) {
+                    $holderReach = $holder['job_id'] === $jobId ? null : $live[$holder['job_id']] ?? null;
+                    $isHeld = $holderReach !== null && match ($holder['at']) {
+                        PathLockPlace::OnThePath => true,
+                        PathLockPlace::Above     => $holderReach->holdsWhatIsUnder($holder['path']),
+                        PathLockPlace::Under     => $holderReach->changesFiles,
+                    };
+                    if ($isHeld) {
                         $rollbackOutcome = Result::successWithBool(false, 'Path held by a live job.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
                         return false;
                     }
-                    if ($holder['same']) {
+                    if ($holder['at'] === PathLockPlace::OnThePath) {
                         $reclaimPaths['/' . $holder['path']] = $holder['path'];
                     }
                 }

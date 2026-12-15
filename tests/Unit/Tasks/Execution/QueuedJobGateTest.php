@@ -8,10 +8,12 @@ use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\Library\Libraries\LibraryRepository;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\QueuedJobGate;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\PathHolds;
+use App\Tasks\Jobs\RunReach;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\System\DatabaseOptimizeSystemTask;
@@ -121,12 +123,16 @@ final class QueuedJobGateTest extends TestCase
 
     private function gate(): QueuedJobGate
     {
+        $libraries = self::createStub(LibraryRepository::class);
+        $libraries->method('listPathStrings')->willReturn(Result::successWithArray(['/media']));
+
         return new QueuedJobGate(
             $this->repo,
             $this->registry,
             $this->config,
             new ResultHandler(self::createStub(LoggerInterface::class)),
             self::createStub(LoggerInterface::class),
+            $libraries,
         );
     }
 
@@ -172,7 +178,7 @@ final class QueuedJobGateTest extends TestCase
     private function heldBy(int $jobId, string $path): PathHolds
     {
         $holds = new PathHolds();
-        $holds->hold($jobId, [$path], true);
+        $holds->hold($jobId, [$path], RunReach::ofEverything());
 
         return $holds;
     }

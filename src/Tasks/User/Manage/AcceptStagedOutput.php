@@ -75,6 +75,7 @@ use App\Tasks\SubtitleChecks\TaskSubtitleCheckFollower;
     // still has them off.
     sharedOptions        : false,
     acceptedSharedOptions: ['check_file_use', 'ask_connections_to_rescan'],
+    movesFiles: true,
 )]
 class AcceptStagedOutput extends AbstractBatchProcessor implements RelocatesSourcesInterface
 {

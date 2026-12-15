@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Utils\DbClock;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJob;
+use App\Tasks\Jobs\WholeLibraryFolders;
 use App\Tasks\System\RebuildFileAddedDatesSystemTask;
 use App\Tasks\System\RebuildTitleMetadataSystemTask;
 use App\Tasks\User\Convert\ConvertToMkv;
@@ -95,10 +96,21 @@ final class QueuedRunWaitsTest extends TestCase
         self::assertSame('Waiting for Convert to MKV #24 to finish.', self::lineFor($active, $blockedByWaiting), 'The season keeps its turn.');
     }
 
+    /** A run in a library names the rename of the whole library it waits for, and waits for no conversion of it. */
+    public function testARunInALibraryNamesOnlyARunThatMovesItsFiles(): void
+    {
+        $file = self::job(31, TaskKeys::of(CleanSubtitleFiles::class), 'queued', null, ['/tv/Show/a.mkv']);
+        $converts = self::job(30, TaskKeys::of(ConvertToMkv::class), 'running', null, ['/tv']);
+        $renames = self::job(30, TaskKeys::of(RenameFromMediaInfo::class), 'running', null, ['/tv']);
+
+        self::assertSame(self::STORED, self::lineFor([$converts, $file], $file));
+        self::assertSame('Waiting for Rename from MediaInfo #30 to finish.', self::lineFor([$renames, $file], $file));
+    }
+
     /** @param list<TaskJob> $active */
     private static function lineFor(array $active, TaskJob $job): string
     {
-        return QueuedRunWaits::of($active, new TaskRegistry())->lineFor($job, self::STORED);
+        return QueuedRunWaits::of($active, new TaskRegistry(), WholeLibraryFolders::of(['/tv']))->lineFor($job, self::STORED);
     }
 
     private static function dating(): string
