@@ -38,6 +38,7 @@ final class AudioLanguageTagTest extends TestCase
         self::assertNull($tag->current('Show - S01E01 - [VIU][WEBDL-1080p][AAC 2.0] - Pilot'));
         self::assertNull($tag->current('Movie (2001) [DVD][MAX][AVC]'));
         self::assertSame('[EN]', $tag->current('Movie (2001) [EN][DVD]'));
+        self::assertNull($tag->current('Movie (2001) [ICE][DVD]'), 'A word of the file name is no language.');
     }
 
     /** @return iterable<string, array{string, string, string}> */

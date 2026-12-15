@@ -49,7 +49,7 @@ import {
     streamIdentity,
     withUntouchedFiles,
 } from "app/track-editor-state";
-import {FIELD_CHANGED, FLAG_FIELDS, fileById, fileOfElement, flagChecked, flagUnknown, modelFiles, orderTracks, supportedFiles, trackOfElement} from "app/track-editor-model";
+import {CONVERT_LABEL, FIELD_CHANGED, FLAG_FIELDS, fileById, fileOfElement, flagChecked, flagUnknown, formatCounts, modelFiles, orderTracks, supportedFiles, trackOfElement} from "app/track-editor-model";
 import {drawnFileElement, mountList, reorderDrawnRows, repaintDrawn} from "app/track-editor-view";
 import {installTrackOrdering} from "app/track-editor-ordering";
 import {syncModifiedTracks, writesNewVideo} from "app/track-editor-modified";
@@ -146,13 +146,18 @@ function wholePlan() {
 }
 
 /**
- * The plan the launch posts, which holds the shown files alone.
+ * The plan the launch posts, which holds the shown files alone. A video that only an edit converts
+ * is left out while it has none, because the run has nothing to do to it.
  */
 function launchPlan() {
     const shown = shownFileIds();
     const plan = wholePlan();
-    const entries = plan.entries.filter((entry) => shown.has(String(entry.media_file_id)));
-    return {plan: {...plan, entries}, allSkipped: shown.size > 0 && entries.length === 0};
+    const planned = plan.entries.filter((entry) => shown.has(String(entry.media_file_id)));
+    const entries = planned.filter((entry) => {
+        const file = fileById(String(entry.media_file_id));
+        return !(file && file.converts && !holdsChange(file));
+    });
+    return {plan: {...plan, entries}, allSkipped: shown.size > 0 && planned.length === 0};
 }
 
 /**
@@ -216,22 +221,63 @@ function clientIssuesForFile(file) {
         }
         nonVideo ||= row.type !== "video";
     }
-    if (["mp4", "m4v"].includes(file.container)) {
-        const kinds = new Map();
-        kept.forEach((row) => {
-            const value = !row.flags.default || flagUnknown(row, "default") ? null : flagChecked(row, "default");
-            const group = kinds.get(row.type) || [];
-            group.push(value);
-            kinds.set(row.type, group);
-        });
-        for (const [kind, flags] of kinds) {
-            if (!flags.includes(true) && !flags.includes(null)) {
-                issues.push(localSafetyIssue(id, "mp4_defaults_cleared", `Track edits skip this file because MP4 requires a Default ${kind === "text" ? "subtitle" : kind} track. Convert to MKV first.`));
-                break;
-            }
-        }
+    const missing = missingMp4Default(file);
+    if (missing !== "" && !convertsUnsupported()) {
+        issues.push({...localSafetyIssue(id, "mp4_defaults_cleared", `An MP4 cannot hold this edit, because it needs a Default ${missing} track. Turn on ${CONVERT_LABEL} to edit it.`),
+            severity: "warning", blocking: "none"});
     }
     return issues;
+}
+
+/**
+ * The kind of track an MP4 would be left with no Default track of, which it cannot hold, or an
+ * empty string for every other file.
+ * @param {import("app/track-editor-model").FileRecord} file
+ * @returns {string}
+ */
+function missingMp4Default(file) {
+    if (!["mp4", "m4v"].includes(file.container)) {
+        return "";
+    }
+    const kinds = new Map();
+    file.tracks.filter((row) => row.keep).forEach((row) => {
+        const value = !row.flags.default || flagUnknown(row, "default") ? null : flagChecked(row, "default");
+        kinds.set(row.type, [...(kinds.get(row.type) || []), value]);
+    });
+    for (const [kind, flags] of kinds) {
+        if (!flags.includes(true) && !flags.includes(null)) {
+            return kind === "text" ? "subtitle" : kind;
+        }
+    }
+    return "";
+}
+
+/** Whether the check that lets Apply convert the videos it cannot edit in place is on. */
+function convertsUnsupported() {
+    const box = document.getElementById("et-convert-check");
+    return box instanceof HTMLInputElement && box.checked;
+}
+
+/**
+ * The shown files whose edit is made in an MKV: each video Edit Tracks cannot write, and an MP4
+ * with an edit that does not fit one.
+ */
+function filesNeedingMkv() {
+    const shown = shownFileIds();
+    return supportedFiles().filter((file) => shown.has(file.id) && (file.converts || (missingMp4Default(file) !== "" && holdsChange(file))));
+}
+
+/** Shows the check while a shown file needs it, with the formats and the number of videos it is for. */
+function paintConvertCheck() {
+    const row = document.getElementById("et-convert");
+    const count = document.getElementById("et-convert-count");
+    const files = filesNeedingMkv();
+    if (row instanceof HTMLElement) {
+        row.hidden = files.length === 0;
+    }
+    if (count) {
+        count.textContent = files.length === 0 ? "" : `For ${formatCounts(files.map((file) => file.container))}`;
+    }
 }
 
 /** Replaces preset outcomes independently of current output findings. */
@@ -342,6 +388,7 @@ function paintApplyState() {
         return;
     }
     const leftOut = paintLeftOut();
+    paintConvertCheck();
     const stagedNote = document.getElementById("et-staged-note");
     if (stagedNote) {
         stagedNote.hidden = !writesNewVideo();
@@ -931,6 +978,66 @@ function mayDropHiddenEdits() {
     });
 }
 
+/**
+ * The entries of a plan whose edit is made in an MKV.
+ * @template {{media_file_id: number|string}} Entry
+ * @param {{entries: Entry[]}} plan @returns {Entry[]}
+ */
+function entriesNeedingMkv(plan) {
+    const needing = new Set(filesNeedingMkv().map((file) => file.id));
+    return plan.entries.filter((entry) => needing.has(String(entry.media_file_id)));
+}
+
+/**
+ * Asks before Apply converts a video while the check is off. Converting turns the check on, and
+ * leaving these videos out gives the plan of the other files. Going back gives no plan, and every
+ * edit stays.
+ *
+ * @template {{entries: Array<{media_file_id: number|string}>}} Plan
+ * @param {Plan} plan
+ * @returns {Promise<Plan|null>}
+ */
+async function planAfterConversionQuestion(plan) {
+    const converting = entriesNeedingMkv(plan);
+    const others = plan.entries.filter((entry) => !converting.includes(entry));
+    const changedOthers = others.some((entry) => {
+        const file = fileById(String(entry.media_file_id));
+        return file && holdsChange(file);
+    });
+    const {askToConvert} = await import("app/convert-to-mkv");
+    const answer = await askToConvert({
+        containers: converting.map((entry) => fileById(String(entry.media_file_id))?.container || ""),
+        cannot: ["cannot hold these edits", "cannot hold these edits"],
+        staged: document.getElementById("et-staged-note") !== null,
+        others: changedOthers ? "Edit Only the Other Files" : "",
+    });
+    if (answer === "others") {
+        return {...plan, entries: others};
+    }
+    const box = document.getElementById("et-convert-check");
+    if (answer === "convert" && box instanceof HTMLInputElement) {
+        box.checked = true;
+        syncApplyState();
+        return plan;
+    }
+    return null;
+}
+
+/**
+ * The plan after every question Apply asks, or null when an answer stops it.
+ *
+ * @template {{entries: Array<{media_file_id: number|string}>}} Plan
+ * @param {HTMLElement} root @param {Plan} wanted
+ * @returns {Promise<Plan|null>}
+ */
+async function answeredPlan(root, wanted) {
+    if (!await mayDropHiddenEdits()) {
+        return null;
+    }
+    const plan = convertsUnsupported() || entriesNeedingMkv(wanted).length === 0 ? wanted : await planAfterConversionQuestion(wanted);
+    return plan !== null && await mayRemoveTracks(root, plan) ? plan : null;
+}
+
 /** Whether a question of Apply is up, so a second press asks nothing. */
 let askingBeforeApply = false;
 
@@ -942,7 +1049,7 @@ async function submitEditTracks(button) {
     if (!root) {
         return;
     }
-    const {plan, allSkipped} = launchPlan();
+    const {plan: wanted, allSkipped} = launchPlan();
     if (leftOutFiles().length > 0 && shownFileIds().size === 0) {
         setStatus(ALL_HIDDEN_MESSAGE, true);
         return;
@@ -955,7 +1062,7 @@ async function submitEditTracks(button) {
         setStatus(ALL_SKIPPED_MESSAGE, true);
         return;
     }
-    if (plan.entries.length === 0 || plan.entries.some((entry) => entry.tracks.length === 0)) {
+    if (wanted.entries.length === 0 || wanted.entries.some((entry) => entry.tracks.length === 0)) {
         setStatus(NO_TRACKS_MESSAGE, true);
         return;
     }
@@ -965,10 +1072,10 @@ async function submitEditTracks(button) {
         return;
     }
     askingBeforeApply = true;
-    const proceed = await mayDropHiddenEdits().then((apply) => apply && mayRemoveTracks(root, plan)).finally(() => {
+    const plan = await answeredPlan(root, wanted).finally(() => {
         askingBeforeApply = false;
     });
-    if (!proceed) {
+    if (plan === null) {
         return;
     }
     const endBusy = button instanceof HTMLButtonElement ? beginDelayedButtonBusy(button) : () => {};
@@ -979,6 +1086,7 @@ async function submitEditTracks(button) {
     const resp = await requestJson("/partials/ctx-dialog/edit-tracks", {json: {
             plan: plan,
             presets: appliedPresets(),
+            convert_to_mkv: convertsUnsupported(),
             // An absent element reads as true, because the server's default skips a file
             // being written and a markup change does not disarm it without a word.
             check_file_use: checkFileUseChecked(),

@@ -13,12 +13,14 @@ namespace App\Web\Services\SubtitleManager;
  * name when it does not follow the video, or an embedded track's title. `languageCode` is
  * empty for a subtitle with no language, which the view shows as `??`. `refusals` maps each
  * {@see SubtitleAction} value to why it cannot process this subtitle, or to an empty string.
+ * `conversions` maps each action that converts the video to MKV to the video's format.
  */
 final readonly class SubtitleTreeTrack
 {
     /**
      * @param list<array{kind: string, label: string, title: string}> $statuses
      * @param array<string, string> $refusals
+     * @param array<string, string> $conversions
      */
     public function __construct(
         public string $key,
@@ -41,6 +43,7 @@ final readonly class SubtitleTreeTrack
         public array $refusals,
         public bool $hearingImpairedFlag = false,
         public ?int $subtitleFileId = null,
+        public array $conversions = [],
     ) {}
 
     /** Where the SDH mark comes from, for the Flags column's tooltip. */

@@ -528,6 +528,46 @@ final class FileInstallerTest extends TestCase
         self::assertNull($item->getReplacement());
     }
 
+    /**
+     * The record written before the original moves to the trash is taken back when the install moved
+     * nothing there, so no later task looks for a file that never left. It stays while the original
+     * is in the trash, because the record is then the one thing that says so.
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([false, 1])]
+    #[\PHPUnit\Framework\Attributes\TestWith([true, 0])]
+    public function testAFailedInstallTakesBackTheRecordOfAMoveThatNeverHappened(bool $movedToTrash, int $forgotten): void
+    {
+        $temp = $this->tempDir . '/Episode.mkv_tmp';
+        file_put_contents($temp, 'x');
+        $trashFile = $this->tempDir . '/Episode.mkv.trashed';
+        if ($movedToTrash) {
+            file_put_contents($trashFile, 'original');
+        }
+        $this->runOptions->method('isDryRun')->willReturn(false);
+        $this->trashPathProvider->method('getTrashFile')->willReturn(Result::successWithString($trashFile));
+        $this->trashPathProvider->expects(self::exactly($forgotten))->method('forgetMove')->with($trashFile);
+        $this->versionTagEditor->method('getNewVersionPath')->willReturn($this->tempDir . '/Episode.mkv');
+        $this->fileTransfer->method('installNewVersion')->willReturn(Result::fileSystemFailure('boom'));
+
+        self::assertTrue($this->installer->installNewVersion($this->item($this->tempDir . '/Episode.mkv'), $temp)->isFailure());
+    }
+
+    /** An output held for Staged Files leaves the original where it is, so no move into the trash is on record. */
+    public function testAHeldOutputTakesBackTheRecordOfTheMoveItPutOff(): void
+    {
+        $temp = $this->tempDir . '/Episode.mkv_tmp';
+        file_put_contents($temp, 'x');
+        $trashFile = $this->tempDir . '/Episode.mkv.trashed';
+        $this->runOptions->method('isDryRun')->willReturn(false);
+        $this->trashPathProvider->method('getTrashFile')->willReturn(Result::successWithString($trashFile));
+        $this->trashPathProvider->expects(self::once())->method('forgetMove')->with($trashFile);
+        $this->versionTagEditor->method('getNewVersionPath')->willReturn($this->tempDir . '/Episode.mkv');
+        $item = $this->item($this->tempDir . '/Episode.mkv');
+        $item->setHoldsOutput(true);
+
+        self::assertTrue($this->installer->installNewVersion($item, $temp)->isSuccess());
+    }
+
     public function testRenameInPlaceRecordsTransitionWithoutTrash(): void
     {
         $original = $this->tempDir . '/Episode.mkv';

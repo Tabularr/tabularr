@@ -25,6 +25,10 @@ namespace App\Tasks\Plans;
  * hide a value a recipe reads, so the worker never applies the plan, because it can name the wrong
  * track: the run either leaves the file to wait for its Detailed MediaInfo, or finds it read since
  * and asks for a new plan.
+ *
+ * {@see $converts} is true when the launch planned the edit for the MKV the run converts the video
+ * to, so the run can say beforehand how many videos it converts. It gives no permission: the run
+ * converts a video only while its own option is on.
  */
 final readonly class TrackEditEntry implements PlanEntryInterface
 {
@@ -43,6 +47,7 @@ final readonly class TrackEditEntry implements PlanEntryInterface
         public ?TrackEditPresetSkip $presetSkip = null,
         public ?TrackEditRepeatCheck $repeatCheck = null,
         public bool $fastRead = false,
+        public bool $converts = false,
     ) {}
 
     #[\Override]

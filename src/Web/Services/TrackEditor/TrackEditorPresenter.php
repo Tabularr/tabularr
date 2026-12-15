@@ -13,7 +13,6 @@ use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Rename\ArrMediaInfoFormatter;
-use App\Library\Rename\SidecarFiles;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\Display\MediaInfoDisplayLabels;
 use App\MediaInfo\Models\MediaInfoAudio;
@@ -32,6 +31,7 @@ use App\Tasks\TrackEdit\Issues\TrackOutputProjectionFactory;
 use App\Tasks\TrackEdit\StreamKind;
 use App\Tasks\TrackEdit\TitleFormat\TrackTitleDisplay;
 use App\Tasks\TrackEdit\TitleFormat\TrackTitleTokens;
+use App\Tasks\TrackEdit\TrackEditConversion;
 use App\Tasks\TrackEdit\TrackFileSnapshot;
 use App\Tasks\TrackEdit\TrackSnapshot;
 use App\Tasks\TrackEdit\TrackSnapshotService;
@@ -66,7 +66,7 @@ final class TrackEditorPresenter
      * selection, because a file the database did not answer about is not one the library lost.
      *
      * @param list<int> $fileIds
-     * @return Result<list<array{mediaFileId:int,path:string,filename:string,container:string,iconHtml:string,supported:bool,reason:string,issues:list<array<string,mixed>>,analysis?:list<array<string,mixed>>,tracks:list<array<string,mixed>>}>>
+     * @return Result<list<array{mediaFileId:int,path:string,filename:string,container:string,iconHtml:string,supported:bool,converts:bool,reason:string,issues:list<array<string,mixed>>,analysis?:list<array<string,mixed>>,tracks:list<array<string,mixed>>}>>
      */
     public function fileViews(array $fileIds): Result
     {
@@ -93,13 +93,14 @@ final class TrackEditorPresenter
                     $this->fileIconService->resolveIconSpec($container, $iconMap),
                 ),
             ];
-            if (!in_array($container, self::SUPPORTED_CONTAINERS, true)) {
-                $views[] = $base + ['supported' => false, 'reason' => self::unsupportedReason($file->filePath), 'issues' => [], 'tracks' => []];
+            $converts = TrackEditConversion::isUnsupportedVideo($file->filePath);
+            if (!$converts && !in_array($container, self::SUPPORTED_CONTAINERS, true)) {
+                $views[] = $base + ['supported' => false, 'converts' => false, 'reason' => self::unsupportedReason($file->filePath, $container), 'issues' => [], 'tracks' => []];
                 continue;
             }
             $record = $this->loadRecord($fileId);
             if (!$record instanceof MediaInfoRecord) {
-                $views[] = $base + ['supported' => false, 'reason' => 'The tracks of this file have not been read. Scan it, then open Edit Tracks again.', 'issues' => [], 'tracks' => []];
+                $views[] = $base + ['supported' => false, 'converts' => false, 'reason' => 'The tracks of this file have not been read. Scan it, then open Edit Tracks again.', 'issues' => [], 'tracks' => []];
                 continue;
             }
 
@@ -112,13 +113,16 @@ final class TrackEditorPresenter
             if ($snapshot->isFailure()) {
                 $issues[] = new TrackIssue(TrackIssueCode::ProjectionUnavailable, $fileId, [], 'The tracks could not be checked. They are listed as MediaInfo read them.');
             } else {
-                $tracks = $this->projectSnapshot($snapshot->getValue(), $record);
-                $report = $this->issueService->evaluate(TrackOutputProjectionFactory::source($snapshot->getValue()));
+                $edited = $snapshot->getValue()->asEdited();
+                $tracks = $this->projectSnapshot($edited, $record);
+                $report = $this->issueService->evaluate(TrackOutputProjectionFactory::source($edited));
                 $issues = $report->issues;
                 $analysis = $report->analysis[$fileId] ?? [];
             }
             $views[] = $base + [
                 'supported'        => true,
+                // Whether an edit of the file is made in an MKV, because its own container holds none.
+                'converts'         => $converts,
                 'reason'           => '',
                 'issues'           => TrackIssuePresenter::payload($issues),
                 'analysis'         => $analysis,
@@ -128,11 +132,11 @@ final class TrackEditorPresenter
         return Result::successWithArray($views);
     }
 
-    /** Why a file is not listed with its tracks. Convert to MKV takes a video alone. */
-    private static function unsupportedReason(string $path): string
+    /** Why a file is listed with no tracks to edit. */
+    private static function unsupportedReason(string $path, string $container): string
     {
-        return SidecarFiles::isVideo(basename($path))
-            ? 'Edit Tracks changes MKV, MP4, and M4V files. Run Convert to MKV on this file first.'
+        return TrackEditConversion::isUnreadableVideo($path)
+            ? str_replace('{container}', strtoupper($container), TrackEditConversion::CANNOT_CONVERT) . '.'
             : 'Edit Tracks changes MKV, MP4, and M4V files only.';
     }
 

@@ -23,6 +23,7 @@ use App\Library\Libraries\LibraryRepository;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Services\LiveFileRegistrar;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Subtitles\Cleaning\CueTextCorrector;
 use App\MediaProcessing\Subtitles\Conversion\AssToSrtPolicy;
 use App\MediaProcessing\Subtitles\Conversion\SubtitleConverterFactory;
@@ -98,6 +99,22 @@ final class UploadSubtitlesTest extends TestCase
         self::assertSame($run['contents'], file_get_contents($files[0]));
         self::assertSame('old subtitle', file_get_contents($run['trash']));
         self::assertFalse($run['staging']->find($run['received']->sessionKey, $run['received']->id)->isSuccess());
+    }
+
+    /** A replaced file the library does not list has no row to keep its trash path, so the item records the copy. */
+    public function testAReplacedFileTheLibraryDoesNotListIsRecordedOnTheItem(): void
+    {
+        $lifecycle = $this->createMock(MediaFileLifecycleRepository::class);
+        $lifecycle->expects(self::never())->method('softDeleteFile');
+        $run = $this->replacingRun(FileRowLookup::found(null), $lifecycle, self::createStub(LiveFileRegistrar::class));
+        $files = $run['task']->provideFiles(self::createStub(BatchProgressListener::class), $run['claim']);
+        $item = new TaskRunFile($files[0]);
+
+        self::assertTrue($run['task']->processItem($item)->isSuccess());
+
+        self::assertSame([[
+            'role' => 'replaced', 'filename' => $run['trash'], 'track' => null, 'original_path' => $run['target'], 'track_info' => null,
+        ]], $item->getItemDataValue('__trash_files'));
     }
 
     /**

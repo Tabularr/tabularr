@@ -69,7 +69,7 @@ final readonly class SubtitleLanguageFromName
 
             // The first segment that is not a sub-label is the one that decides. Anything
             // further left is a release tag or part of the title.
-            return $this->knownLanguage($segment);
+            return LanguageUtils::isFileNameWord($segment) ? null : $this->knownLanguage($segment);
         }
 
         return null;

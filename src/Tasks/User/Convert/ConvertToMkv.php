@@ -15,12 +15,9 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
-use App\MediaInfo\Models\MediaInfoRecord;
-use App\MediaInfo\Services\MediaInfoService;
-use App\MediaProcessing\Conversion\DurationToleranceValidator;
-use App\MediaProcessing\Conversion\TracksLeftOut;
+use App\MediaProcessing\Conversion\MkvConversion;
+use App\MediaProcessing\Conversion\MkvConversionFailure;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
-use App\MediaProcessing\Pipeline\Processors\MkvMergeProcessor;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -107,10 +104,8 @@ class ConvertToMkv extends AbstractBatchProcessor implements ScheduleOptionGuard
         Config                     $config,
         LoggerInterface            $logger,
         ResultHandler              $resultHandler,
-        private readonly MkvMergeProcessor          $mkvMergeProcessor,
-        private readonly MediaInfoService           $mediainfoService,
+        private readonly MkvConversion              $mkvConversion,
         private readonly LiveFileQuery              $liveFileQuery,
-        private readonly DurationToleranceValidator $durationToleranceValidator,
         private readonly TaskRunOptions             $taskRunOptions,
     ) {
         parent::__construct($config, $logger, $resultHandler);
@@ -194,9 +189,9 @@ class ConvertToMkv extends AbstractBatchProcessor implements ScheduleOptionGuard
             return ItemResult::skippedReason(TaskSkip::of(self::ALREADY_TARGET))->withCategory(LogCategory::forClass(self::class));
         }
 
-        $originalResult = $this->readOriginal($taskRunFile)->log($this->resultHandler, __METHOD__);
+        $originalResult = $this->mkvConversion->readOriginal($taskRunFile)->log($this->resultHandler, __METHOD__);
         if ($originalResult->isFailure()) {
-            return $originalResult;
+            return self::worded($originalResult);
         }
         $original = $originalResult->getValue();
 
@@ -215,42 +210,21 @@ class ConvertToMkv extends AbstractBatchProcessor implements ScheduleOptionGuard
             return $claim;
         }
 
-        $this->mkvMergeProcessor->setIsDryRun($this->runOptions->isDryRun());
-        $this->mkvMergeProcessor->setIsIgnoreErrors($this->runOptions->isIgnoreErrors());
-        $this->mkvMergeProcessor->setFinalize(false);
-
-        $remuxResult = $this->mkvMergeProcessor->remux($taskRunFile)->log($this->resultHandler, __METHOD__);
-        if ($remuxResult->isFailure()) {
-            return Result::commandFailure('Could not remux the file')->withCause($remuxResult);
+        $converted = $this->mkvConversion->convert(
+            $taskRunFile,
+            $original,
+            Cast::toFloat($this->taskRunOptions->get('duration_tolerance_ratio', self::DEFAULT_DURATION_TOLERANCE_RATIO), self::DEFAULT_DURATION_TOLERANCE_RATIO),
+            Cast::toFloat($this->taskRunOptions->get('duration_tolerance_min_seconds', self::DEFAULT_DURATION_TOLERANCE_MIN_SECONDS), self::DEFAULT_DURATION_TOLERANCE_MIN_SECONDS),
+            $this->runOptions->isIgnoreErrors(),
+        );
+        if ($converted->isFailure()) {
+            return self::worded($converted);
         }
-
-        $tempFile = $this->mkvMergeProcessor->getTempFile();
-        $outputResult = $this->readOutput($tempFile)->log($this->resultHandler, __METHOD__);
-        if ($outputResult->isFailure()) {
-            return $outputResult;
-        }
-        $output = $outputResult->getValue();
-
-        $isWithinToleranceResult = $this->isDurationWithinTolerance($original->general->duration ?? 0.0, $output->general->duration ?? 0.0)
-            ->log($this->resultHandler, __METHOD__);
-        if ($isWithinToleranceResult->isFailure()) {
-            return $isWithinToleranceResult;
-        }
-
-        // Measured before the install replaces the source.
-        $report = ConversionReport::of($originalPath, $tempFile, ConversionReport::sizeOf($originalPath), ConversionReport::sizeOf($tempFile));
-
-        // mkvmerge leaves out a track it cannot read without saying so, and the source goes to
-        // the trash, so such a file is never installed without a look.
-        $leftOut = TracksLeftOut::between($original, $output);
+        $made = $converted->getValue();
+        $leftOut = $made->leftOut;
+        $report = ConversionReport::of($originalPath, $made->output, $made->sourceBytes, $made->outputBytes);
         if ($leftOut !== '') {
             $report = $report->withDetail(FileReportDetail::text($leftOut));
-            $taskRunFile->setHoldsOutput(true);
-        }
-
-        $finalizeResult = $this->mkvMergeProcessor->finalize($taskRunFile)->log($this->resultHandler, __METHOD__);
-        if ($finalizeResult->isFailure()) {
-            return Result::fileSystemFailure('Could not install the converted file')->withCause($finalizeResult);
         }
 
         // The install choke point recorded the replacement on the item, and the reconciler
@@ -267,7 +241,7 @@ class ConvertToMkv extends AbstractBatchProcessor implements ScheduleOptionGuard
     #[\Override]
     public function processItemCleanup(TaskRunFile $taskRunFile): void
     {
-        $this->mkvMergeProcessor->cleanup();
+        $this->mkvConversion->cleanup();
     }
 
     /**
@@ -372,64 +346,32 @@ class ConvertToMkv extends AbstractBatchProcessor implements ScheduleOptionGuard
     }
 
     /**
-     * The original's MediaInfo, which must state a duration.
+     * The conversion's failure in the words the task monitor groups files by, with the cause it had.
      *
-     * @return Result<MediaInfoRecord>
+     * @param Result<mixed> $failure
+     * @return Result<ProcessOutcome>
      */
-    private function readOriginal(TaskRunFile $taskRunFile): Result
+    private static function worded(Result $failure): Result
     {
-        $read = $this->mediainfoService->getMediaInfoWithInMemoryFallback($taskRunFile)->log($this->resultHandler, __METHOD__);
-        if ($read->isFailure()) {
-            return Result::dependencyFailure('Could not read the original duration')->withCause($read);
-        }
+        $cause = $failure->getCause();
 
-        return self::statesDuration($read->getValue()) ? $read : Result::invalidMetadataFailure('Could not read the original duration');
+        return $cause === null ? self::wordedStep($failure) : self::wordedStep($failure)->withCause($cause);
     }
 
     /**
-     * The output's MediaInfo, which must state a duration.
-     *
-     * @return Result<MediaInfoRecord>
+     * @param Result<mixed> $failure
+     * @return Result<ProcessOutcome>
      */
-    private function readOutput(string $tempFile): Result
+    private static function wordedStep(Result $failure): Result
     {
-        $read = $this->mediainfoService->getMediaInfoForPathInMemory($tempFile)->log($this->resultHandler, __METHOD__);
-        if ($read->isFailure()) {
-            return Result::dependencyFailure('Could not read the output duration')->withCause($read);
-        }
-
-        return self::statesDuration($read->getValue()) ? $read : Result::invalidMetadataFailure('Could not read the output duration');
-    }
-
-    private static function statesDuration(MediaInfoRecord $record): bool
-    {
-        return ($record->general->duration ?? 0.0) > 0;
-    }
-
-    /** @return Result<mixed> */
-
-    private function isDurationWithinTolerance(float $originalDuration, float $outputDuration): Result
-    {
-        // The tolerance is passed explicitly, so the policy lives with the task rather than
-        // in the parameter defaults of the validator every task shares.
-        $validation = $this->durationToleranceValidator->validate(
-            $originalDuration,
-            $outputDuration,
-            Cast::toFloat(
-                $this->taskRunOptions->get('duration_tolerance_ratio', self::DEFAULT_DURATION_TOLERANCE_RATIO),
-                self::DEFAULT_DURATION_TOLERANCE_RATIO,
-            ),
-            Cast::toFloat(
-                $this->taskRunOptions->get('duration_tolerance_min_seconds', self::DEFAULT_DURATION_TOLERANCE_MIN_SECONDS),
-                self::DEFAULT_DURATION_TOLERANCE_MIN_SECONDS,
-            ),
-        );
-        if ($validation->isFailure()) {
-            return Result::unexpectedValueFailure(
-                "The converted file's duration differs from the original\n"
-                . sprintf('Original: %.3f s, output: %.3f s', $originalDuration, $outputDuration),
-            )->withCause($validation);
-        }
-        return $validation;
+        return match ($failure->getFailureReason()) {
+            MkvConversionFailure::OriginalUnread => Result::dependencyFailure('Could not read the original duration'),
+            MkvConversionFailure::OriginalWithoutDuration => Result::invalidMetadataFailure('Could not read the original duration'),
+            MkvConversionFailure::OutputUnread => Result::dependencyFailure('Could not read the output duration'),
+            MkvConversionFailure::OutputWithoutDuration => Result::invalidMetadataFailure('Could not read the output duration'),
+            MkvConversionFailure::DurationDiffers => Result::unexpectedValueFailure("The converted file's duration differs from the original\n" . $failure->getMessage()),
+            MkvConversionFailure::Install => Result::fileSystemFailure('Could not install the converted file'),
+            default => Result::commandFailure('Could not remux the file'),
+        };
     }
 }

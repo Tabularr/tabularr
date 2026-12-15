@@ -72,6 +72,8 @@ The option is on by default. When it is on, the video keeps every subtitle track
 
 When the option is off, an MP4 stays an MP4 and an AVI or other container is skipped. When it is on, each video of the run becomes an MKV, which takes every subtitle format.
 
+From *Edit Subtitles*, *Embed into the Video* asks before it converts, and then converts [only the videos that need it](../media-table/edit-subtitles.md#a-video-that-becomes-an-mkv).
+
 ## What it skips
 
 <!-- task:skips 22da6dcb -->
@@ -107,6 +109,10 @@ An MP4 holds a track's language as three letters, so `Show - S01E01.pt-BR.srt` b
 ### An MP4 takes text subtitles only
 
 An MP4 that keeps its container cannot hold PGS or VobSub, so those files stay beside it. Turn *Convert Video to MKV* on to embed them.
+
+### A conversion that would lose a track changes nothing
+
+mkvmerge cannot read a few kinds of track, such as the QuickTime text subtitles of some MOV files. With *Convert Video to MKV* on, a video whose MKV would hold fewer tracks than it had fails with "The MKV would hold fewer tracks than the video, so nothing was changed", and the video and its subtitle files stay as they were. This holds for every run of the task, whether you start it or a schedule does. Run {task:4c0462e8} on the video instead. Its MKV without that track waits in *Staged Files*, and once you accept it, the subtitles can be embedded into it.
 
 ### The whole video is written again
 

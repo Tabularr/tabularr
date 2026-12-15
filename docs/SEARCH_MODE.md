@@ -210,8 +210,8 @@ can pass it. The per-file check stays and decides each file.
   as the tasks do. The evaluator asks `matches()` of the track's tag, and the compiler builds
   `sqlCondition()` over the trimmed `language` column and `language_normalized`, wrapped in
   `COALESCE(…, 0)` so a negation holds over a NULL twin. So `en`, `eng`, and `English` select
-  every English tag, `en-US` and `Eng.` included, a regional code selects only itself, and a
-  blank value or `und` selects an untagged track. `~` and `!~` test the stored tag as text,
+  every English tag, `en-US` and `Eng.` included, `no` selects `nb` and `nn` too, a regional code
+  selects only itself and its other spellings, such as `pob` for `pt-BR`, and a blank value or `und` selects an untagged track. `~` and `!~` test the stored tag as text,
   with `und` read as blank. `FilterSqlCompilerTest` fills the `language` column with tags in
   every spelling and `language_normalized` as the parsers do, and runs every operator over
   them on both sides. The SQL side agrees with the per-file side only while

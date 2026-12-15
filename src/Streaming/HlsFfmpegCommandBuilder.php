@@ -144,7 +144,7 @@ final class HlsFfmpegCommandBuilder
             $parts[] = '-map';
             $parts[] = '[vsub]';
             $parts[] = '-map';
-            $parts[] = '0:a:' . $audioTrackIndex;
+            $parts[] = self::audioMap($audioTrackIndex);
             $parts[] = '-c:v';
             $parts[] = 'libx264';
             $parts[] = '-preset';
@@ -166,7 +166,7 @@ final class HlsFfmpegCommandBuilder
             $parts[] = '-map';
             $parts[] = '0:v:0?';
             $parts[] = '-map';
-            $parts[] = '0:a:' . $audioTrackIndex;
+            $parts[] = self::audioMap($audioTrackIndex);
             if ($videoMode->reencodes()) {
                 // The browser reported that it cannot decode the source codec. See
                 // HlsVideoMode. The encoder settings match the burn-in branch above for
@@ -252,6 +252,16 @@ final class HlsFfmpegCommandBuilder
         $parts[] = $playlistPath;
 
         return $this->toolPaths->commandLine(ExternalTool::Ffmpeg)->withAll($parts);
+    }
+
+    /**
+     * The audio track a session plays. The first one is optional, because a video without sound has
+     * none and plays without it. A later one is asked for by a person who saw it, so a file that no
+     * longer holds it fails rather than plays without sound.
+     */
+    private static function audioMap(int $audioTrackIndex): string
+    {
+        return '0:a:' . $audioTrackIndex . ($audioTrackIndex === 0 ? '?' : '');
     }
 
     /**

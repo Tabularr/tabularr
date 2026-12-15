@@ -343,7 +343,8 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
 
     /**
      * A code in any case reaches SQL as the uppercase ISO 639-1 code the normalized column
-     * holds, so a user typing "ES" or "Spa" finds the Spanish tracks.
+     * holds, so a user typing "ES" or "Spa" finds the Spanish tracks. A region asks for its other
+     * spelling too, as `pt-BR` does for `pob`.
      */
     public function testTheCleaningLanguagesOptionIsNormalizedBeforeItReachesTheQuery(): void
     {
@@ -357,6 +358,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
             [
                 ':v1' => ['ES', SQLITE3_TEXT],
                 ':v2' => ['pt-br', SQLITE3_TEXT],
+                ':v3' => ['pob', SQLITE3_TEXT],
             ],
             $query->bindings,
         );

@@ -193,6 +193,12 @@
     display: block;
 }
 
+/* Below the settings of one track type, what holds for the whole preset stands apart from them. The
+   fold inside it draws the line between the two. */
+.tpb-whole-preset {
+    margin-top: var(--space-8);
+}
+
 .tpb-section-head {
     display: flex;
     flex-wrap: wrap;
@@ -216,6 +222,11 @@
    width beside the menu and the result panel. */
 .tpb-settings {
     --modal-form-key-width: 12rem;
+}
+
+/* A switch takes a click on itself alone, not on the rest of its full-width row. */
+.tpb-setting .modal-form-control > .switch {
+    align-self: flex-start;
 }
 
 /* A setting on Leave as is is one line: its label and its segmented control. */

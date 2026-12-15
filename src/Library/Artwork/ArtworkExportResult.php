@@ -9,7 +9,7 @@ final readonly class ArtworkExportResult
 {
     /**
      * @param list<string> $written
-     * @param list<string> $trashed
+     * @param array<string, string> $trashed the trash path of each replaced image, by the path it left
      * @param list<array{text: string, action: string}> $details
      */
     public function __construct(

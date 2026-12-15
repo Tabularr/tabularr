@@ -391,6 +391,28 @@ final class UploadFilesTest extends TestCase
         self::assertSame(0, $this->processState->getTotalFailed());
     }
 
+    /** A replaced file the library does not list has no row to keep its trash path, so the item records the copy. */
+    public function testAReplacedFileTheLibraryDoesNotListIsRecordedOnTheItem(): void
+    {
+        file_put_contents($this->folder . '/a.srt', 'old');
+        $trashFile = $this->libRoot . '/trash/a.srt';
+        $plan = $this->seed(['a.srt' => 'uploaded'], onConflict: UploadConflictPolicy::Replace, trashReplaced: true);
+        $this->arrive($plan, 0, 'uploaded');
+        $this->trash = $this->movingTrash($trashFile);
+        $mediaFiles = self::createStub(MediaFileRepository::class);
+        $mediaFiles->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
+        $this->mediaFiles = $mediaFiles;
+        $task = $this->task();
+        $files = $task->provideFiles($this->listener, $this->claim());
+        $item = new TaskRunFile($files[0]);
+
+        self::assertTrue($task->processItem($item)->isSuccess());
+
+        self::assertSame([[
+            'role' => 'replaced', 'filename' => $trashFile, 'track' => null, 'original_path' => $this->folder . '/a.srt', 'track_info' => null,
+        ]], $item->getItemDataValue('__trash_files'));
+    }
+
     /**
      * When the database does not answer about the row of a file an upload replaced, the upload
      * counts as failed and registers nothing, because the old row would hand the new bytes its

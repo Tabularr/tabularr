@@ -424,7 +424,7 @@ class TaskHandler
                 // DetailedMediaInfoCheck::readsTheFileItself() says, so the launch reads it first
                 // and plans the file from it.
                 $readsDetailedFirst = !TaskExecutionContext::isPersonOrScheduleSource($origin) && !Cast::toBool($jobOptions['dry_run'] ?? false);
-                $compiled = $this->trackEditLaunchPlanner->compile($presets, $launchFileIds, $targetPaths, TaskExecutionContext::runsAgainOverTheSameFiles($origin), $walksFolders, $readsDetailedFirst);
+                $compiled = $this->trackEditLaunchPlanner->compile($presets, $launchFileIds, $targetPaths, TaskExecutionContext::runsAgainOverTheSameFiles($origin), $walksFolders, $readsDetailedFirst, $jobOptions);
                 if ($compiled->isFailure()) {
                     return $this->refusedLaunch($compiled);
                 }

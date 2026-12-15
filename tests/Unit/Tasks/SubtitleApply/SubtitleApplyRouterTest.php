@@ -68,6 +68,8 @@ final class SubtitleApplyRouterTest extends TestCase
     private string $season = '';
     private int $pilot = 0;
     private int $tideTable = 0;
+    /** @var \Closure(string, int): int Adds a video of this extension and episode, and returns its ID. */
+    private \Closure $addVideo;
     /** @var list<array<string, mixed>> */
     private array $launches = [];
     /** @var list<Result<mixed>> */
@@ -88,6 +90,12 @@ final class SubtitleApplyRouterTest extends TestCase
             $id = $this->seedVideo($db, $ids, $path, [$number], $title, size: 5000 + $number, mtime: 1_790_000_000 + $number);
             $number === 1 ? $this->pilot = $id : $this->tideTable = $id;
         }
+        $this->addVideo = function (string $extension, int $number) use ($db, $ids): int {
+            $path = sprintf('%s/Harbor Lights - S01E%02d - Ebb.%s', $this->season, $number, $extension);
+            touch($path);
+
+            return $this->seedVideo($db, $ids, $path, [$number], 'Ebb', size: 5000 + $number, mtime: 1_790_000_000 + $number);
+        };
         file_put_contents($this->season . '/Harbor Lights - S01E01 - Pilot Light.en.srt', "1\n00:00:01,000 --> 00:00:02,000\nHello.\n\n");
         file_put_contents($this->season . '/Harbor Lights - S01E01 - Pilot Light.fr.srt', "1\n00:00:01,000 --> 00:00:02,000\nBonjour.\n\n");
         file_put_contents($this->season . '/Harbor Lights - S01E04 - The Tide Table.en.ass', "[Script Info]\n");
@@ -581,6 +589,49 @@ Hello.
         self::assertSame(['en', 'fr'], array_map(static fn($file): string => $file->language, $entry->files), 'A plan names its files, so the languages option does not narrow them.');
     }
 
+    /**
+     * The yes to Edit Subtitles' question converts the videos that need it. An MP4 that takes its
+     * text file as it is stays an MP4, and one that gets an image file becomes an MKV.
+     */
+    public function testAnAgreedConversionConvertsOnlyTheVideosThatNeedIt(): void
+    {
+        $avi = ($this->addVideo)('avi', 6);
+        $mp4 = ($this->addVideo)('mp4', 7);
+        $image = ($this->addVideo)('mp4', 8);
+        foreach (['06 - Ebb.en.srt', '07 - Ebb.en.srt', '08 - Ebb.en.sup'] as $name) {
+            file_put_contents($this->season . '/Harbor Lights - S01E' . $name, "1\n00:00:01,000 --> 00:00:02,000\nHello.\n\n");
+        }
+        $sources = [
+            ['key' => $this->key($avi, '.en.srt')],
+            ['key' => $this->key($mp4, '.en.srt')],
+            ['key' => $this->key($image, '.en.sup')],
+        ];
+
+        $routing = $this->apply(SubtitleApplyAction::Embed, $sources, ['convert_to_mkv' => true, SubtitleApplyRouter::CONVERT_ONLY_NEEDED => true]);
+
+        self::assertSame([], $routing->refused);
+        $options = $this->launched(0, 'options');
+        self::assertTrue($options['convert_to_mkv'] ?? null);
+        self::assertArrayNotHasKey(SubtitleApplyRouter::CONVERT_ONLY_NEEDED, $options, 'The task declares no such option.');
+        self::assertSame(['mkv', 'mp4', 'avi'], $options['include_extensions'] ?? null, 'The run takes the AVI its plan names.');
+        self::assertSame([$avi => false, $mp4 => true, $image => false], $this->keptContainers(0));
+
+        $this->apply(SubtitleApplyAction::Embed, $sources, ['convert_to_mkv' => true]);
+        self::assertSame([$avi => false, $mp4 => false, $image => false], $this->keptContainers(1), 'The option set by hand converts every video.');
+    }
+
+    /** @return array<int, bool> whether the launched plan keeps each video's container, by video ID */
+    private function keptContainers(int $launch): array
+    {
+        $plan = SubtitleEmbedPlan::fromArray($this->launched($launch, 'plan'));
+        self::assertTrue($plan->isSuccess(), $plan->getMessage());
+        $kept = [];
+        foreach ($plan->getValue()->entries() as $entry) {
+            $kept[$entry->videoId] = $entry->keepsContainer;
+        }
+
+        return $kept;
+    }
 
     /** @return iterable<string, array{string, string}> */
     public static function externalFormats(): iterable

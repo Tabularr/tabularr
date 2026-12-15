@@ -320,8 +320,9 @@
     margin-top: var(--space-6);
 }
 
-.title-tag-editor-add + .title-tag-editor-sources,
-.title-tag-editor-add + [data-title-tag-empty] {
+/* The status line of a moved tag stands between the two, and takes no room while it is empty. */
+.title-tag-editor-add ~ .title-tag-editor-sources,
+.title-tag-editor-add ~ [data-title-tag-empty] {
     margin-top: var(--space-6);
 }
 
@@ -348,9 +349,11 @@
     min-width: 0;
 }
 
+/* Every heading starts with one column that holds the widest icon, the person and pen of This
+   library, so the words after an icon and after an app's smaller mark line up. */
 .title-tag-editor-source-icon {
     flex: 0 0 auto;
-    width: 16px;
+    width: 20px;
     color: var(--text-muted);
     text-align: center;
 }
@@ -359,6 +362,7 @@
     flex: 0 0 auto;
     width: 16px;
     height: 16px;
+    margin-inline: 2px;
 }
 
 .title-tag-editor-source-title {

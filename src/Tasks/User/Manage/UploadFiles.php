@@ -29,6 +29,7 @@ use App\Library\Cleanup\TrashFolder;
 use App\Library\Files\DeleteReason;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
+use App\Library\Files\TrashCopyRole;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Services\LiveFileRegistrar;
 use App\Library\TitleTags\TitleTagPolicyService;
@@ -150,6 +151,9 @@ class UploadFiles extends AbstractBatchProcessor implements ProvidesOwnFilesInte
      */
     private array $replacedPaths = [];
 
+    /** @var array<string, string> The trash path of each replaced file the library did not list, by the key of its path. */
+    private array $unlistedReplaced = [];
+
     /** @param (callable(int): void)|null $sleeper Waits between checks, in microseconds. */
     public function __construct(
         Config                                    $config,
@@ -190,6 +194,7 @@ class UploadFiles extends AbstractBatchProcessor implements ProvidesOwnFilesInte
     {
         $this->installedPaths = [];
         $this->replacedPaths = [];
+        $this->unlistedReplaced = [];
 
         $plan = $this->taskPlanRegistry->getPlan();
         if (!$plan instanceof UploadPlan) {
@@ -289,6 +294,11 @@ class UploadFiles extends AbstractBatchProcessor implements ProvidesOwnFilesInte
         }
         if (!$entry instanceof UploadEntry) {
             return Result::logicFailure("The upload has no entry for this file\n" . LogText::path($realPath))->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $unlisted = $this->unlistedReplaced[PathNormalizer::onDiskKey($entry->path)] ?? null;
+        if ($unlisted !== null) {
+            $taskRunFile->addTrashFile(TrashCopyRole::REPLACED, $unlisted, originalPath: $entry->path);
         }
 
         $report = FileReport::summary('Uploaded ' . basename($realPath));
@@ -612,6 +622,8 @@ class UploadFiles extends AbstractBatchProcessor implements ProvidesOwnFilesInte
                 // The replaced version keeps its MediaInfo for a compare, because the next scan
                 // of its folder deletes the MediaInfo of every retired version there.
                 $this->mediaInfoHistory->keepReplaced($id)->log($this->resultHandler, __METHOD__);
+            } elseif ($trashFile !== null) {
+                $this->unlistedReplaced[PathNormalizer::onDiskKey($path)] = $trashFile;
             }
         }
         return Result::success();

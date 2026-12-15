@@ -1265,7 +1265,7 @@ class FileTransfer
                     $this->discardStaging($tempFile);
                 }
                 return Result::fileSystemFailure(sprintf(
-                    '%s: destination already exists: %s The original is untouched.',
+                    '%s: destination already exists: %s. The original is untouched.',
                     LogText::name($install->label),
                     LogText::path($newVersionPath),
                 ))->withCategory(LogCategory::forClass(self::class));
@@ -1348,7 +1348,7 @@ class FileTransfer
         $phpNew = WindowsLongPath::forPhp($newVersionPath);
         clearstatcache(true, $phpNew);
         if (file_exists($phpNew) || is_link($phpNew)) {
-            return Result::fileSystemFailure(sprintf('%s: destination already exists: %s The original is untouched.', LogText::name($install->label), LogText::path($newVersionPath)))
+            return Result::fileSystemFailure(sprintf('%s: destination already exists: %s. The original is untouched.', LogText::name($install->label), LogText::path($newVersionPath)))
                 ->withCategory(LogCategory::forClass(self::class));
         }
 

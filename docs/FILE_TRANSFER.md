@@ -486,7 +486,7 @@ second record is two installs clobbering each other and fails.
 |---|---|
 | `Move` | The file took a new path within the library. The old row is soft-deleted and a new row appended. A new name in the same folder records a rename, and a new folder a move. |
 | `Trash` | The file went to the trash. |
-| `TrashConsumed` | An auxiliary file the item's change absorbed, such as a sidecar embedded into its video |
+| `TrashConsumed` | An auxiliary file the item's change absorbed, such as a sidecar embedded into its video. Its trash path is recorded, so it can be restored. |
 | `TrashJoined` | A file whose content went into the item's new version, such as a later part or a part's subtitle in Join Video Parts. Its trash path is recorded, so it can be restored. |
 | `MoveAuxiliary` | An auxiliary file the item's rename took along |
 | `Add` | A new file of the same media item, such as an extracted subtitle |

@@ -1462,7 +1462,7 @@ final class TrackRecipeV2CompilerTest extends TestCase
         ], container: 'mp4');
         $preview = $this->compile(['version' => 2, 'audio' => ['default' => ['mode' => 'none']]], $snapshot);
         self::assertTrue($preview->skipped);
-        self::assertSame('Track edits skip this file because MP4 requires a Default audio track. Convert to MKV first.', $preview->skipReason);
+        self::assertSame('An MP4 cannot hold this edit, because it needs a Default audio track. Turn on Convert Unsupported Videos to MKV to edit it.', $preview->skipReason);
         self::assertNull($preview->keptTracks()[1]->flags['default']->value());
     }
 

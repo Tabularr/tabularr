@@ -18,9 +18,6 @@ use App\Core\Utils\LanguageUtils;
  */
 final class TrackLanguageNormalizer
 {
-    /** The language each written form of it belongs to. Files are mostly tagged with the form, and titles with the language. */
-    private const array WRITTEN_FORMS = ['nb' => 'no', 'nn' => 'no'];
-
     public function __construct(private readonly LanguageUtils $languageUtils) {}
 
     /**
@@ -77,20 +74,10 @@ final class TrackLanguageNormalizer
         return $code === $named || $this->wholeLanguageOf($code) === $named;
     }
 
-    /**
-     * The written forms a language holds, such as `nb` and `nn` for `no`.
-     *
-     * @return list<string>
-     */
-    public function writtenFormsOf(string $code): array
-    {
-        return array_map(strval(...), array_keys(self::WRITTEN_FORMS, $code, true));
-    }
-
-    /** The language a code is a written form of, or the code itself. */
+    /** The language a code is a written form of, as {@see LanguageUtils::wholeLanguageOf()} names it, or the code itself. */
     public function wholeLanguageOf(string $code): string
     {
-        return self::WRITTEN_FORMS[$code] ?? $code;
+        return $this->languageUtils->wholeLanguageOf($code);
     }
 
     /** Whether a track's language is the title's original one, whichever of them is the written form. */

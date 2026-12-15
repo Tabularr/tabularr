@@ -23,6 +23,7 @@ use App\Library\Cleanup\TrashFolder;
 use App\Library\Files\DeleteReason;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
+use App\Library\Files\TrashCopyRole;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
 use App\MediaProcessing\Subtitles\Naming\SubtitleFileNamer;
@@ -211,7 +212,7 @@ class RenameSubtitles extends AbstractBatchProcessor implements RunCompletionPro
 
         try {
             if ($replacing) {
-                $replaced = $this->moveReplacedToTrash($newPath);
+                $replaced = $this->moveReplacedToTrash($taskRunFile, $newPath);
                 // The trash move words its own cause, so the failure goes up as it is.
                 if ($replaced->isFailure()) {
                     return $replaced;
@@ -304,11 +305,11 @@ class RenameSubtitles extends AbstractBatchProcessor implements RunCompletionPro
 
     /**
      * Moves the file holding the new name to the trash, and marks its row trashed when the
-     * library records it.
+     * library records it. The item records the copy of a file the library does not list.
      *
      * @return Result<ProcessOutcome|null>
      */
-    private function moveReplacedToTrash(string $path): Result
+    private function moveReplacedToTrash(TaskRunFile $taskRunFile, string $path): Result
     {
         // The row is read before the file moves, because a file in the trash whose row stays
         // live would be listed at the name the rename takes.
@@ -334,6 +335,8 @@ class RenameSubtitles extends AbstractBatchProcessor implements RunCompletionPro
             if ($deleted->isFailure()) {
                 return Result::databaseFailure('Could not record the replaced subtitle in the trash')->withCause($deleted);
             }
+        } else {
+            $taskRunFile->addTrashFile(TrashCopyRole::REPLACED, $trashPath, originalPath: $path);
         }
         $this->logger->info('Moved ' . LogText::path($path) . ' to the trash to take its name.', LogCategory::forClass(self::CATEGORY));
 

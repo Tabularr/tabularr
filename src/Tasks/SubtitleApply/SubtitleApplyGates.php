@@ -18,6 +18,7 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
 use App\Tasks\Execution\Models\SubtitleCleaningTaskOption;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Plans\VideoSubtitlePlan;
+use App\Tasks\TrackEdit\TrackEditConversion;
 use App\Tasks\User\Subtitles\CleanEmbeddedSubtitles;
 use App\Tasks\User\Subtitles\ConvertAssToSrt;
 use App\Tasks\User\Subtitles\ConvertVttToSrt;
@@ -188,6 +189,10 @@ final readonly class SubtitleApplyGates
         if ($source->isExternal()) {
             return null;
         }
+        // The person's yes to Edit Subtitles' question, which the run carries as Edit Tracks' option.
+        if (TrackEditConversion::isOn($options) && TrackEditConversion::isUnsupportedVideo($source->path)) {
+            return null;
+        }
         $containers = $this->includedExtensions($definition, $options);
         $container = strtolower(pathinfo($source->path, PATHINFO_EXTENSION));
 
@@ -240,15 +245,16 @@ final readonly class SubtitleApplyGates
         if (!in_array($extension, EmbedSubtitles::embeddableExtensions(), true)) {
             return $definition->getLabel() . ' works on ' . self::extensionList(EmbedSubtitles::embeddableExtensions()) . ' files.';
         }
-        $containers = $this->includedExtensions($definition, $options);
-        $container = strtolower(pathinfo($videoPath, PATHINFO_EXTENSION));
-        if ($containers !== [] && !in_array($container, $containers, true)) {
-            return $definition->getLabel() . ' works on ' . self::extensionList($containers) . ' videos.';
-        }
         $convertToMkv = Cast::toBool(
             $options['convert_to_mkv'] ?? $definition->getDefaultOptions()['convert_to_mkv'] ?? EmbedSubtitles::DEFAULT_CONVERT_TO_MKV,
             EmbedSubtitles::DEFAULT_CONVERT_TO_MKV,
         );
+        $containers = $this->includedExtensions($definition, $options);
+        $container = strtolower(pathinfo($videoPath, PATHINFO_EXTENSION));
+        // The run takes every video a conversion makes an MKV of, so the extensions narrow the rest.
+        if ($containers !== [] && !in_array($container, $containers, true) && !TrackEditConversion::isConvertible($videoPath)) {
+            return $definition->getLabel() . ' works on ' . self::extensionList($containers) . ' videos.';
+        }
 
         return match (true) {
             $container === 'mp4' && !$convertToMkv && !SubtitleFormat::fromExtension($extension)->canEmbedInMp4() => self::EMBED_MP4_IMAGE,

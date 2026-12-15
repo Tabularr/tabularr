@@ -13,8 +13,12 @@ use App\Core\ScriptTaskApi;
  *
  * A base code covers its regions, so `en` matches `en`, `eng`, `English`, `en-US` and
  * `en-GB`, while `en-US` matches only `en-US`. A base code {@see LanguageUtils} does not
- * know, such as `yue`, compares case-insensitively and still covers `yue-HK`. A blank tag
+ * know, such as `tlh`, compares case-insensitively and still covers `tlh-Latn`. A blank tag
  * reads as `und`, so `und` selects untagged tracks.
+ *
+ * A language also covers its written forms, so `no` matches `nb` and `nn` as well, while `nb`
+ * matches Bokmål alone, and a regional tag covers the other tags {@see LanguageUtils::wholeTag()}
+ * reads as it, so `pt-BR` matches `pob`.
  *
  * {@see matches()} answers for one track and {@see sqlCondition()} builds the same test for
  * a search query, and the two agree row for row. A query-mode task's prefilter that
@@ -26,7 +30,7 @@ final readonly class LanguageMatcher
     /** The tag a blank language reads as. */
     public const string UNDETERMINED = 'und';
 
-    /** A selected code holding a region or script subtag, which matches only itself. */
+    /** A selected code holding a region or script subtag, which matches that tag and no wider one. */
     private const string KIND_EXACT = 'exact';
 
     /** A selected base code the map knows, which matches every tag of that language. */
@@ -110,8 +114,10 @@ final readonly class LanguageMatcher
     }
 
     /**
-     * Each selected code with the kind of test it takes, in selection order. Blanks are
-     * dropped, and a code naming a language already listed, as `eng` after `en`, is too.
+     * Each selected code with the kind of test it takes, in selection order, followed by one test
+     * for each other way its language is written. Blanks are dropped, and a code naming a
+     * language already listed, as `eng` after `en`, is too. {@see matches()} and
+     * {@see sqlCondition()} both read this list, so a written form counts in both or in neither.
      *
      * @param list<string> $selection
      * @return list<array{0: string, 1: string}>
@@ -125,13 +131,21 @@ final readonly class LanguageMatcher
                 continue;
             }
             $iso2 = $this->languageUtils->normalizeToIso2($text);
-            $entry = match (true) {
-                preg_match(self::REGIONAL_PATTERN, $text) === 1 => [self::KIND_EXACT, $text],
-                $iso2 === null                                  => [self::KIND_BASE, $text],
-                default                                         => [self::KIND_ISO2, $iso2],
+            [$kind, $values] = match (true) {
+                preg_match(self::REGIONAL_PATTERN, $text) === 1 => [self::KIND_EXACT, [$text, ...$this->languageUtils->otherTagsFor($text)]],
+                $iso2 === null                                  => [self::KIND_BASE, [$text]],
+                default                                         => [self::KIND_ISO2, [$iso2, ...array_map(strtoupper(...), $this->languageUtils->writtenFormsOf($iso2))]],
             };
-            if (!in_array($entry, $entries, true)) {
-                $entries[] = $entry;
+            $tests = array_map(static fn(string $value): array => [$kind, $value], $values);
+            if ($kind === self::KIND_ISO2) {
+                foreach ($this->languageUtils->tagsStoredUnreadFor($values[0]) as $tag) {
+                    $tests[] = [self::KIND_EXACT, $tag];
+                }
+            }
+            foreach ($tests as $test) {
+                if (!in_array($test, $entries, true)) {
+                    $entries[] = $test;
+                }
             }
         }
 

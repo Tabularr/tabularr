@@ -16,6 +16,7 @@ use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaProcessing\Formats\VideoContainers;
 use App\Tasks\TrackEdit\Compiler\TrackRecipeV2Compiler;
 use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeV2Parser;
+use App\Tasks\TrackEdit\TrackEditConversion;
 use App\Tasks\TrackEdit\TrackFileSnapshot;
 use App\Tasks\TrackEdit\TrackSnapshotService;
 
@@ -83,7 +84,7 @@ final class TrackPresetResultService
             return Result::fileNotFoundFailure('This file is no longer in the library.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
         $container = strtolower(pathinfo($file->filePath, PATHINFO_EXTENSION));
-        if (!in_array($container, self::CONTAINERS, true)) {
+        if (!in_array($container, self::CONTAINERS, true) && !TrackEditConversion::isUnsupportedVideo($file->filePath)) {
             return Result::invalidFileExtensionFailure('Edit Tracks changes MKV, MP4, and M4V files only.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
         $record = $this->mediainfoRepository->findRecordByMediaFileId($mediaFileId)->log($this->resultHandler, __METHOD__);
@@ -92,8 +93,10 @@ final class TrackPresetResultService
             return Result::invalidMetadataFailure('This file has no track information yet. Scan it first.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return $this->trackSnapshotService
+        $snapshot = $this->trackSnapshotService
             ->fromMediaInfo($mediainfo, $mediaFileId, $file->filePath, $container, $file->originalLanguage)
             ->log($this->resultHandler, __METHOD__);
+
+        return $snapshot->isFailure() ? $snapshot : Result::successWithObject($snapshot->getValue()->asEdited());
     }
 }
