@@ -319,7 +319,7 @@ final class SavePostersDutyTest extends TestCase
         $always = SettingsRegistry::SAVE_POSTERS_ALWAYS_TITLES;
         $this->newestFirst = range(1, $always + 5);
         $this->room = false;
-        $this->unsaved = [1, $always + 5];
+        $this->unsaved = [1];
         $this->owe([$always + 5, 3, 1]);
 
         self::assertTrue($this->duty()->tick()->isSuccess());

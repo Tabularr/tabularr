@@ -161,6 +161,7 @@ App\Core\Process\ProcessBootLatch
 App\Core\Process\ToolIdentityCheck
 App\Core\Utils\MonotonicClock
 App\Core\Utils\ResultHandler
+App\ImageCache\ArtworkCacheStore
 App\ImageCache\PosterFetchLane
 App\Library\Access\LibraryPathGuard
 App\Library\Access\LibraryPathPresence
