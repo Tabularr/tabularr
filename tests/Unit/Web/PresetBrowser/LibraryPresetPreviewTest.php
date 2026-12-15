@@ -15,6 +15,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SystemMonotonicClock;
+use App\MediaTable\Fields\HeaderLabelWidth;
 use App\MediaTable\Presets\UiPreset;
 use App\MediaTable\Presets\UiPresetRepository;
 use App\Web\Models\MediaQueryState;
@@ -145,6 +146,17 @@ final class LibraryPresetPreviewTest extends TestCase
         self::assertStringContainsString('<col style="--col:320px">', $drawn['table_html']);
         self::assertSame(min($total, LibraryPresetPreview::ROWS), substr_count($drawn['table_html'], '<tr class="media-row"'), 'The drawing showed a few files, not about a screen of the table.');
         self::assertSame(100, LibraryPresetPreview::ROWS);
+    }
+
+    /** An Auto column is as wide as it opens in the Media Table, and never narrower than its header. */
+    public function testAnAutoColumnIsDrawnAsWideAsItOpensAndShowsItsWholeHeader(): void
+    {
+        $columns = [['key' => 'title.release_year', 'label' => 'Year', 'width' => 'auto'], ['key' => 'plex_file.file_accessible', 'label' => 'Plex Accessible', 'width' => 'auto']];
+
+        $html = $this->preview->draw('column', $columns)->getValue()['table_html'];
+
+        self::assertStringContainsString('<col style="--col:70px"><col style="--col:' . HeaderLabelWidth::header('Plex Accessible') . 'px">', (string) preg_replace('/\s*\n\s*/', '', $html));
+        self::assertGreaterThan(120, HeaderLabelWidth::header('Plex Accessible'));
     }
 
     /** A column or filter preset is drawn with the style presets the person's Media page has on, as their table draws it. */

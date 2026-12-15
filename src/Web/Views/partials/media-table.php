@@ -338,9 +338,8 @@ if ($view !== 'tree' && $totalMatches !== null) {
                 // An Auto File Size column gives a size bar under its numbers its whole width
                 // level, which the grid's fit reads, so the column and the bar are never only as
                 // wide as the widest number. A width a person set keeps its own shorter bar.
-                $colDataBarWidth = in_array($widthMode, ['', 'auto'], true) && $defaultWidth !== '' && MediaColumnReferenceCatalog::autoWidthHoldsBar((string) $columnKey)
-                    ? ' data-auto-bar-width="' . ViewEscape::escape($defaultWidth) . '"'
-                    : '';
+                $barWidth = in_array($widthMode, ['', 'auto'], true) ? MediaColumnReferenceCatalog::autoBarWidth((string) $columnKey) : null;
+                $colDataBarWidth = $barWidth !== null ? ' data-auto-bar-width="' . ViewEscape::escape($barWidth) . '"' : '';
                 ?>
                 <col data-default-width="<?= ViewEscape::escape($defaultWidth); ?>" data-column-key="<?= ViewEscape::escape((string) $columnKey); ?>"<?= $colStyle; ?><?= $colDataWidthMode; ?><?= $colDataAutoMaximum; ?><?= $colDataHeaderWidth; ?><?= $colDataBarWidth; ?>>
             <?php endforeach; ?>

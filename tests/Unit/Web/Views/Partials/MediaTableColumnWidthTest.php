@@ -73,17 +73,17 @@ final class MediaTableColumnWidthTest extends TestCase
     }
 
     /**
-     * An Auto File Size column is at width level 4, 120 pixels, and its col says that a size bar
-     * under its numbers takes that whole width, so a fit to the numbers never narrows the column
-     * and the bar. Overall Bit Rate keeps its level and fits its numbers, and a File Size column
+     * An Auto File Size column opens at 110 pixels, which hold its widest size, and its col says that
+     * a size bar under its numbers takes the 120 pixels of its width level, so a fit to the numbers
+     * never narrows the column and the bar. Overall Bit Rate fits its numbers, and a File Size column
      * a person set to a fixed width carries no such width.
      */
     public function testAnAutoFileSizeColumnGivesItsSizeBarItsWidthLevel(): void
     {
         $html = $this->renderCatalogTable(['file.file_size', 'general.overall_bit_rate', 'file.filename']);
 
-        self::assertStringContainsString('<col data-default-width="120px" data-column-key="file.file_size" style="width:120px;" data-width-mode="auto" data-auto-max-width="300px" data-auto-bar-width="120px">', $html);
-        self::assertStringContainsString('<col data-default-width="160px" data-column-key="general.overall_bit_rate" style="width:160px;" data-width-mode="auto" data-auto-max-width="380px">', $html);
+        self::assertStringContainsString('<col data-default-width="110px" data-column-key="file.file_size" style="width:110px;" data-width-mode="auto" data-auto-max-width="300px" data-auto-bar-width="120px">', $html);
+        self::assertStringContainsString('<col data-default-width="100px" data-column-key="general.overall_bit_rate" style="width:100px;" data-width-mode="auto" data-auto-max-width="380px">', $html);
         self::assertStringNotContainsString('data-auto-bar-width', $this->renderTable(), 'A File Size column set to 90 pixels keeps its width and its shorter bar.');
     }
 

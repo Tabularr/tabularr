@@ -29,7 +29,7 @@
     {
       "key": "title.release_date",
       "label": "Release Date",
-      "width": "120px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -38,7 +38,7 @@
     {
       "key": "mediamanager_title.release_date",
       "label": "MM Release",
-      "width": "120px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -47,7 +47,7 @@
     {
       "key": "mediamanager_title.home_release_date",
       "label": "Home Release",
-      "width": "130px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -56,7 +56,7 @@
     {
       "key": "themoviedb_title.release_date",
       "label": "TMDB Release",
-      "width": "120px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -65,7 +65,7 @@
     {
       "key": "thetvdb_title.release_date",
       "label": "TVDB Release",
-      "width": "120px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -74,7 +74,7 @@
     {
       "key": "plex_title.originally_available_at",
       "label": "Plex Release",
-      "width": "120px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -83,7 +83,7 @@
     {
       "key": "jellyfin_title.originally_available_at",
       "label": "Jellyfin Release",
-      "width": "130px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -92,7 +92,7 @@
     {
       "key": "emby_title.originally_available_at",
       "label": "Emby Release",
-      "width": "120px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -101,7 +101,7 @@
     {
       "key": "entry.release_date",
       "label": "Air Date",
-      "width": "100px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -110,7 +110,7 @@
     {
       "key": "mediamanager_entry.release_date",
       "label": "MM Air Date",
-      "width": "120px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -119,7 +119,7 @@
     {
       "key": "themoviedb_entry.air_date",
       "label": "TMDB Air Date",
-      "width": "120px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -128,7 +128,7 @@
     {
       "key": "thetvdb_entry.air_date",
       "label": "TVDB Air Date",
-      "width": "130px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -137,7 +137,7 @@
     {
       "key": "plex_entry.originally_available_at",
       "label": "Plex Air Date",
-      "width": "120px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -146,7 +146,7 @@
     {
       "key": "jellyfin_entry.originally_available_at",
       "label": "Jellyfin Air Date",
-      "width": "130px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -155,7 +155,7 @@
     {
       "key": "emby_entry.originally_available_at",
       "label": "Emby Air Date",
-      "width": "120px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,

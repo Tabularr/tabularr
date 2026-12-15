@@ -872,8 +872,10 @@ class MediaColumnReferenceCatalog
      * preset names both normalized language columns "Language", so a header saved under one of
      * these is the column's own name and takes a track tag beside a column of the same name, as
      * "A:Language" beside "S:Language". The presets of the media servers name the audience's rating
-     * "Audience" in the same way, which reads "Plex:Audience" beside "JF:Audience". Unlike a former
-     * label it keeps its text, because the preset chose it.
+     * "Audience" in the same way, which reads "Plex:Audience" beside "JF:Audience". Series Completion
+     * counts the seasons of a series, so its "Seasons" stays in a library of music too, where the
+     * column's own name is "Seasons / Discs". Unlike a former label it keeps its text, because the
+     * preset chose it.
      *
      * @var array<string, list<string>>
      */
@@ -883,6 +885,7 @@ class MediaColumnReferenceCatalog
         'plex_title.rating_audience' => ['Audience'],
         'jellyfin_title.rating_audience' => ['Audience'],
         'emby_title.rating_audience' => ['Audience'],
+        'calc_title.volume_count' => ['Seasons'],
     ];
 
     /**
@@ -937,15 +940,17 @@ class MediaColumnReferenceCatalog
                     ? self::DISPLAY_TYPE_EXCEPTIONS[$key] ?? Cast::toString($declaration['type'] ?? '')
                     : self::displayType($field);
                 $widthLevel = self::defaultDisplayWidth($field);
+                $headerWidth = 0;
                 // A metadata provider column is at least as wide as its header, so a long label
                 // such as Fetched With Your API Key shows whole. A width a person set stays,
                 // because only an Auto column takes this one. The tag a header gains while
                 // another column of its name shows, as "TMDB:", is reckoned only while it shows,
                 // by providerAutoWidths().
                 if (MetadataProviderColumnGroups::parse($group) !== null) {
-                    $widthLevel = self::widthLevelFitting($widthLevel, HeaderLabelWidth::header($label));
+                    $headerWidth = HeaderLabelWidth::header($label);
+                    $widthLevel = self::widthLevelFitting($widthLevel, $headerWidth);
                 }
-                $defaultWidth = self::widthLevelToPixels($widthLevel);
+                $defaultWidth = self::openingWidth($key, $widthLevel, $headerWidth);
 
                 $columns[$key] = [
                     'key'            => $key,
@@ -1000,12 +1005,15 @@ class MediaColumnReferenceCatalog
                     ],
                     'default_format' => $displayTypeValue === 'seconds' ? 'hms' : self::defaultFormat($column, $displayTypeValue),
                     'format_options' => self::formatOptionsByDisplayType($displayTypeValue),
-                    'default_width'  => self::widthLevelToPixels($widthLevel),
+                    'default_width'  => self::openingWidth($key, $widthLevel),
                     'auto_max_width' => self::widthLevelToAutoMaximumPixels($widthLevel),
                     'width_level'    => $widthLevel,
                     'width_options'  => self::widthOptions(),
                     'calculated'     => true,
                 ];
+                if (isset(self::SHIPPED_PRESET_LABELS[$key])) {
+                    $columns[$key]['preset_labels'] = self::SHIPPED_PRESET_LABELS[$key];
+                }
             }
         }
 
@@ -2185,17 +2193,63 @@ class MediaColumnReferenceCatalog
     }
 
     /**
-     * Converts a width level (1-10) to a pixel width for use in CSS.
-     *
-     * @param string $widthLevel The width level (1-10)
-     * @return string The pixel width (e.g., '150px') or 'auto'
+     * The width an Auto column opens at, which it keeps while Auto-expand Columns is off and while
+     * none of its cells holds a value. It is the width of the column's level, or a narrower width
+     * of its own for a field whose values are shorter than that, such as a count, a year, or a date,
+     * which the level would spread over 160 pixels. The level still sets how wide Auto may grow the
+     * column, so a file with several tracks keeps that room. The table draws no Auto column narrower
+     * than its whole header, so a width here is for the values alone. A metadata provider column
+     * passes the width of its header, which it never opens narrower than.
      */
+    private static function openingWidth(string $key, string $widthLevel, int $headerWidth = 0): string
+    {
+        $pixels = match ($key) {
+            // The same fields of other sources hold longer values, so only these open narrow.
+            'mediamanager_title.status' => 110,
+            'mediamanager_file.languages' => 150,
+            default => match (substr($key, (int) strpos($key, '.') + 1)) {
+                // A count, a year, a yes or no, and the kind of a title.
+                'absolute_number', 'cover', 'directory_extension_count', 'directory_file_count', 'distinct_audio_language_count',
+                'distinct_directory_count', 'distinct_extension_count', 'distinct_resolution_count', 'duplicate_group_size',
+                'entry_count', 'entry_with_file_count', 'file_accessible', 'file_count', 'file_exists', 'format_count',
+                'genre_count', 'has_credits_marker', 'has_intro_marker', 'has_preview_thumbnails', 'hdr_track_count', 'height',
+                'is_streamable', 'item_file_count', 'kind', 'language_count', 'language_count_all', 'max_channels',
+                'missing_entry_count', 'monitored', 'original_year', 'proper', 'release_year', 'repack', 'sdh_count',
+                'track_count', 'track_count_total', 'undefined_language_count', 'version', 'volume_count', 'year' => 70,
+                // A percentage, a score, a duration, and an ID.
+                'avg_duration', 'completion_percent', 'custom_format_score', 'file_size_deviation_pct', 'quality_cutoff_not_met',
+                'tmdb_id', 'total_duration', 'tvdb_id' => 80,
+                'channels', 'original_language' => 90,
+                // A date, a bitrate, a rating drawn as stars, and a resolution.
+                'air_date', 'avg_bit_rate', 'bit_rate', 'home_release_date', 'imdb_id', 'originally_available_at', 'overall_bit_rate',
+                'rating_audience', 'rating_imdb', 'rating_metacritic', 'rating_rt_audience', 'rating_rt_critic', 'rating_tmdb',
+                'release_date', 'resolution', 'source' => 100,
+                // A size, up to "1,023.99 MB", and a short word.
+                'avg_file_size', 'chroma_subsampling', 'color_space', 'colour_range', 'container_overhead_bytes', 'file_size',
+                'sampling_rate', 'scan_type', 'streaming_service', 'sub_type', 'total_file_size' => 110,
+                'format_additional_features', 'parse_state' => 120,
+                // A date with its time, and a name or a code of a few words.
+                'barcode', 'catalog_number', 'content_rating', 'countries', 'edition_title', 'encoded_application_name',
+                'file_mtime', 'frame_rate_mode', 'isrc', 'label', 'library_title' => 140,
+                'encoded_date', 'studio' => 150,
+                'tagged_date' => 160,
+                'encoded_library_version' => 180,
+                'spoken_languages' => 200,
+                'musicbrainz_recording_id', 'musicbrainz_release_id' => 280,
+                default => null,
+            },
+        };
+
+        return $pixels === null ? self::widthLevelToPixels($widthLevel) : max($pixels, $headerWidth) . 'px';
+    }
+
     /**
      * The widths of an Auto metadata provider column whose header shows `$shownLabel`, or null for
-     * any other column. The default width and the Auto maximum are the catalog's, or the next
-     * width level that holds the header where the label shows a tag, as "TMDB:Certification"
-     * beside TheTVDB's column of that name. The header width is the narrowest the column draws
-     * at in a narrow window, so its whole header still shows.
+     * any other column. The default width is the one the column opens at, or its header's where that
+     * is wider, and the Auto maximum is the catalog's, or that of the next width level that holds
+     * the header where the label shows a tag, as "TMDB:Certification" beside TheTVDB's column of
+     * that name. The header width is the narrowest the column draws at in a narrow window, so its
+     * whole header still shows.
      *
      * @return array{default_width: string, auto_max_width: string, header_width: int}|null
      */
@@ -2209,7 +2263,7 @@ class MediaColumnReferenceCatalog
         $widthLevel = self::widthLevelFitting(Cast::toString($column['width_level'] ?? ''), $header);
 
         return [
-            'default_width'  => self::widthLevelToPixels($widthLevel),
+            'default_width'  => self::openingWidth($columnKey, $widthLevel, $header),
             'auto_max_width' => self::widthLevelToAutoMaximumPixels($widthLevel),
             'header_width'   => $header,
         ];
@@ -2254,16 +2308,24 @@ class MediaColumnReferenceCatalog
     private const array AUTO_BAR_WIDTH_FIELDS = ['file_size'];
 
     /**
-     * Whether an Auto column of the given key gives a size bar under its numbers the column's
-     * whole width level, as a File Size column does.
+     * The width an Auto column of the given key gives a size bar under its numbers, which is the
+     * width of its level, or null for a column that fits its numbers alone.
      */
-    public static function autoWidthHoldsBar(string $columnKey): bool
+    public static function autoBarWidth(string $columnKey): ?string
     {
-        $dot = strrpos($columnKey, '.');
+        $column = self::columns()[$columnKey] ?? null;
 
-        return in_array($dot === false ? $columnKey : substr($columnKey, $dot + 1), self::AUTO_BAR_WIDTH_FIELDS, true);
+        return $column !== null && in_array($column['field'], self::AUTO_BAR_WIDTH_FIELDS, true)
+            ? self::widthLevelToPixels(Cast::toString($column['width_level']))
+            : null;
     }
 
+    /**
+     * Converts a width level (1-10) to a pixel width for use in CSS.
+     *
+     * @param string $widthLevel The width level (1-10)
+     * @return string The pixel width (e.g., '150px') or 'auto'
+     */
     private static function widthLevelToPixels(string $widthLevel): string
     {
         return match ($widthLevel) {

@@ -18,7 +18,7 @@
     {
       "key": "file.file_extension",
       "label": "Extension",
-      "width": "100px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -54,7 +54,7 @@
     {
       "key": "calc_file.parse_state",
       "label": "Parse State",
-      "width": "120px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -63,7 +63,7 @@
     {
       "key": "calc_file.directory_file_count",
       "label": "Folder Files",
-      "width": "120px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -72,7 +72,7 @@
     {
       "key": "calc_file.directory_extension_count",
       "label": "Folder Exts",
-      "width": "110px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -81,7 +81,7 @@
     {
       "key": "calc_title.distinct_extension_count",
       "label": "Title Exts",
-      "width": "100px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -90,7 +90,7 @@
     {
       "key": "calc_title.distinct_directory_count",
       "label": "Title Folders",
-      "width": "120px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -99,7 +99,7 @@
     {
       "key": "file.file_size",
       "label": "Size",
-      "width": "110px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -108,7 +108,7 @@
     {
       "key": "file.file_mtime",
       "label": "Modified",
-      "width": "140px",
+      "width": "auto",
       "format": "relative",
       "pinned": false,
       "wrap": false,

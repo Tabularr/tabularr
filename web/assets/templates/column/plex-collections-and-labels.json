@@ -24,7 +24,7 @@
     {
       "key": "plex_title.library_title",
       "label": "Library",
-      "width": "140px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,

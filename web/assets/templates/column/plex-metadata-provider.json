@@ -54,7 +54,7 @@
     {
       "key": "title.release_date",
       "label": "Release Date",
-      "width": "110px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -63,7 +63,7 @@
     {
       "key": "title.certification",
       "label": "Certification",
-      "width": "110px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -81,7 +81,7 @@
     {
       "key": "title.countries",
       "label": "Countries",
-      "width": "140px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -99,7 +99,7 @@
     {
       "key": "title.duration",
       "label": "Duration",
-      "width": "90px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,

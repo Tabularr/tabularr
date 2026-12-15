@@ -49,6 +49,7 @@ final class V313TemplateCopiesTakeTheirFixesTest extends TestCase
     private const string AT_V314 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v314.json';
     private const string AT_V320 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v320.json';
     private const string AT_V331 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v331.json';
+    private const string AT_V332 = __DIR__ . '/../../../../../Fixtures/TemplateCopies/templates-at-v332.json';
 
     /**
      * Movie Browser as V275 leaves the template of 2026-07-11: its Year and Codec columns named keys
@@ -278,7 +279,8 @@ final class V313TemplateCopiesTakeTheirFixesTest extends TestCase
      * `tests/Fixtures/TemplateCopies/templates-at-v313.json` keeps, where a later version changed it,
      * or else its form at v314 that `templates-at-v314.json` keeps, where step 315 changed it, or else
      * its form at v320 that `templates-at-v320.json` keeps, where step 321 changed it, or else its
-     * form at v331 that `templates-at-v331.json` keeps, where step 332 changed it.
+     * form at v331 that `templates-at-v331.json` keeps, where step 332 changed it, or else
+     * its form at v332 that `templates-at-v332.json` keeps, where step 333 changed it.
      *
      * @return array{name: string, description: string, config: array<array-key, mixed>}
      */
@@ -303,6 +305,11 @@ final class V313TemplateCopiesTakeTheirFixesTest extends TestCase
         $atV331 = json_decode((string) file_get_contents(self::AT_V331), true, 512, JSON_THROW_ON_ERROR);
         if (isset($atV331[$id])) {
             return $atV331[$id];
+        }
+        /** @var array<string, array{name: string, description: string, config: array<array-key, mixed>}> $atV332 */
+        $atV332 = json_decode((string) file_get_contents(self::AT_V332), true, 512, JSON_THROW_ON_ERROR);
+        if (isset($atV332[$id])) {
+            return $atV332[$id];
         }
 
         /** @var array{name: string, description: string, config: array<array-key, mixed>} */

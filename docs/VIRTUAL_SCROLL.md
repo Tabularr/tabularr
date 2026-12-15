@@ -239,7 +239,11 @@ row arrives present and unchanged, so no block waits on a share. Check Files on 
 The grid draws each column where its header cell stands, and the header's `col` widths are what
 `app/table-layout` sets. The fits below run only while Auto-expand Columns
 (`ui.table_auto_expand_columns`, on by default) is on, and while it is off every column keeps the
-width its column preset sets. A fit measures cells through `MediaGrid.fitWidth()`: `fitColumnsAtOpen()`
+width its column preset sets, and an Auto column the width it opens at. That is the width of its
+level in `MediaColumnReferenceCatalog`, or the narrower one `openingWidth()` gives a field of short
+values, such as 70 pixels for a count or a year, 100 for a date, and 110 for a size. It changes
+nothing about how wide Auto may grow the column, which its level alone sets. A column that holds no
+value in any row the fit measured keeps the width it opens at too. A fit measures cells through `MediaGrid.fitWidth()`: `fitColumnsAtOpen()`
 measures the rows the grid is built with, `growColumns()` each block of 200 rows a Flat or Folder
 view grid loads after that, folder rows included, and each row a live update puts in place through
 `MediaGrid.replaceRow()`, which hands it to `onReplace()` before the grid holds it, and
@@ -258,8 +262,8 @@ shape op carries as `fit`, and `LINED_ROOM`, 6 pixels, after it, because `drawSh
 bar as wide as the cell's room less those 6 pixels when the room is narrower than the bar. A
 fitted Overall Bit Rate column is then as wide as its widest number, and every bar in it is as
 wide as that number. An Auto File Size column is the exception, because its col carries
-`data-auto-bar-width`, its width level's 120 pixels, which `MediaColumnReferenceCatalog::autoWidthHoldsBar()`
-names and `fitWidth()` gives every cell that shows a value, with a bar or without one, so the column
+`data-auto-bar-width`, its width level's 120 pixels, which `MediaColumnReferenceCatalog::autoBarWidth()`
+gives it and `fitWidth()` gives every cell that shows a value, with a bar or without one, so the column
 is at least that wide and each bar is as long as the column less the 6 pixels, a bar in a row loaded
 after the fit included. In Folder view `fitWidth()` also measures a folder row's own value, such as a
 folder's size, in a column the folder's name does not run over, and the table widens a fitted column

@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Config;
 
+use App\Core\Utils\Cast;
+use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Every shipped column template that gives its File Size column a fixed width gives it one that
- * holds the widest size the column shows, such as "1,023.99 MB", which is about 84 pixels in the
- * table's font, with the cell's 20 pixels of padding, so no size is cut. At 100 pixels
+ * The File Size column of every shipped column template is Auto and holds the widest size it shows,
+ * such as "1,023.99 MB", which is about 84 pixels in the table's font, with the cell's 20 pixels of
+ * padding, so no size is cut. While Auto-expand Columns is on the column fits its sizes, and while it
+ * is off the column stays at the width it opens at, so that width holds the size too. At 100 pixels
  * "1,016.31 MB" lost its last 2 pixels. The visual suite's own copy of Movie Browser, which
- * media-table-widths.spec.js opens, keeps the template's width, so its pictures show what a
+ * media-table-widths.spec.js opens, keeps the template's widths, so its pictures show what a
  * person sees.
  */
 final class ColumnTemplateSizeWidthTest extends TestCase
@@ -21,21 +24,15 @@ final class ColumnTemplateSizeWidthTest extends TestCase
 
     private const string VISUAL_SEED = __DIR__ . '/../../../Visual/VisualFixtureSeed.php';
 
-    /** The narrowest fixed width that holds "1,023.99 MB" and the cell's padding with room to spare. */
+    /** The narrowest width that holds "1,023.99 MB" and the cell's padding with room to spare. */
     private const int WIDEST_SIZE_PIXELS = 110;
 
-    /**
-     * The shipped templates whose File Size column has a fixed width, which a template that leaves
-     * the column to fit its values does not.
-     *
-     * @return array<string, array{string}>
-     */
-    public static function fixedSizeTemplates(): array
+    /** @return array<string, array{string}> The shipped templates that show File Size. */
+    public static function templatesWithASize(): array
     {
         $cases = [];
         foreach (glob(self::DIR . '*.json') ?: [] as $file) {
-            $width = self::sizeWidth(self::columns((string) file_get_contents($file)));
-            if ($width !== null && $width !== 'auto') {
+            if (isset(self::widths((string) file_get_contents($file))['file.file_size'])) {
                 $cases[basename($file)] = [$file];
             }
         }
@@ -43,69 +40,52 @@ final class ColumnTemplateSizeWidthTest extends TestCase
         return $cases;
     }
 
-    public function testTheTemplatesWithAFixedSizeWidthAreTheEightAndMovieBrowser(): void
+    #[DataProvider('templatesWithASize')]
+    public function testTheSizeColumnIsAuto(string $file): void
     {
-        self::assertSame(
-            ['episode-anomalies.json', 'folder-review.json', 'movie-browser.json', 'music-browser.json', 'playback-summary.json',
-                'quality-review.json', 'season-consistency.json', 'storage-review.json', 'tv-episode-browser.json'],
-            array_keys(self::fixedSizeTemplates()),
-        );
+        self::assertSame('auto', self::widths((string) file_get_contents($file))['file.file_size'] ?? null, basename($file));
     }
 
-    #[DataProvider('fixedSizeTemplates')]
-    public function testTheSizeColumnHoldsTheWidestSize(string $file): void
+    public function testAnAutoSizeColumnOpensWideEnoughForTheWidestSize(): void
     {
-        self::assertWideEnough(self::sizeWidth(self::columns((string) file_get_contents($file))), basename($file));
+        self::assertGreaterThanOrEqual(10, count(self::templatesWithASize()));
+        $size = MediaColumnReferenceCatalog::columns()['file.file_size'] ?? [];
+
+        self::assertGreaterThanOrEqual(self::WIDEST_SIZE_PIXELS, (int) Cast::toString($size['default_width'] ?? ''));
+        self::assertGreaterThanOrEqual(self::WIDEST_SIZE_PIXELS, (int) MediaColumnReferenceCatalog::autoBarWidth('file.file_size'), 'A size bar is as long as the column, so it never makes the column narrower.');
     }
 
-    public function testTheVisualSuitesMovieBrowserHoldsTheWidestSize(): void
+    public function testTheVisualSuitesMovieBrowserHasTheTemplatesWidths(): void
     {
         $seed = (string) file_get_contents(self::VISUAL_SEED);
         $found = preg_match("/\\(9008, 'column', 'Movie Browser', 0, 0,\\s*'([^']+)'/", $seed, $match);
         self::assertSame(1, $found, 'The visual seed holds its copy of Movie Browser.');
         self::assertArrayHasKey(1, $match);
+        $template = self::widths((string) file_get_contents(self::DIR . 'movie-browser.json'));
+        $copy = self::widths($match[1]);
 
-        self::assertWideEnough(self::sizeWidth(self::columns($match[1])), 'The visual seed\'s Movie Browser');
-    }
-
-    private static function assertWideEnough(?string $width, string $where): void
-    {
-        self::assertIsString($width, $where . ' shows File Size.');
-        self::assertMatchesRegularExpression('/^\d+px$/', $width, $where . ' keeps a fixed width for File Size.');
-        self::assertGreaterThanOrEqual(self::WIDEST_SIZE_PIXELS, (int) $width, $where . '\'s File Size column is wide enough for "1,023.99 MB".');
+        self::assertSame('auto', $copy['file.file_size'] ?? null);
+        $shared = array_intersect_key($template, $copy);
+        self::assertGreaterThanOrEqual(6, count($shared));
+        self::assertSame($shared, array_intersect_key($copy, $template));
     }
 
     /**
-     * The columns of a template file, whose columns are under `config`, or of a preset's saved
-     * text, which is the list itself.
+     * Each column's width by its key, from a template file, whose columns are under `config`, or from a
+     * preset's saved text, which is the list itself.
      *
-     * @return list<mixed>
+     * @return array<string, string>
      */
-    private static function columns(string $json): array
+    private static function widths(string $json): array
     {
         $decoded = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
         self::assertIsArray($decoded);
-        $columns = $decoded['config'] ?? $decoded;
-        self::assertIsArray($columns);
-
-        return array_values($columns);
-    }
-
-    /**
-     * The width of the one File Size column, or null when there is none.
-     *
-     * @param list<mixed> $columns
-     */
-    private static function sizeWidth(array $columns): ?string
-    {
         $widths = [];
-        foreach ($columns as $column) {
-            if (is_array($column) && ($column['key'] ?? '') === 'file.file_size') {
-                $widths[] = $column['width'] ?? '';
-            }
+        foreach (Cast::toList($decoded['config'] ?? $decoded) as $column) {
+            $column = Cast::toStringKeyedArray($column);
+            $widths[Cast::toString($column['key'] ?? '')] = Cast::toString($column['width'] ?? '');
         }
-        self::assertLessThanOrEqual(1, count($widths), 'A template shows File Size once.');
 
-        return $widths === [] ? null : (is_string($widths[0]) ? $widths[0] : '');
+        return $widths;
     }
 }
