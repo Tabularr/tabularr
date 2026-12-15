@@ -355,6 +355,9 @@ final class TaskRegistryTest extends TestCase
             // Read Audio for Subtitle Checks, which the background runner starts while a subtitle sync asks
             // for a video's speech. Out of pickerSystemKeys(): a person never needs to start it.
             TaskKeys::of(\App\Tasks\System\ReadSpeechProfilesSystemTask::class),
+            // Save Posters, which the background runner starts after a scan that fetched a title whose
+            // poster is not saved. Out of pickerSystemKeys(): a person never needs to start it.
+            TaskKeys::of(\App\Tasks\System\SavePostersSystemTask::class),
             TaskKeys::of(\App\Tasks\System\AskSubtitleManagerSystemTask::class),
             TaskKeys::of(FileRestoreSystemTask::class),
             TaskKeys::of(\App\Tasks\System\BackupCopyRestoreSystemTask::class),
@@ -574,13 +577,14 @@ final class TaskRegistryTest extends TestCase
 
     /** Read Detailed MediaInfo is the one task that takes no place under Max Parallel Workers. */
     /**
-     * Only the three background reads and Rebuild Episode Matches, which Tabularr starts by itself
-     * after an update, run beside every task, so none takes a worker a person's task waits for.
+     * Only the three background reads, Rebuild Episode Matches, which Tabularr starts by itself
+     * after an update, and Save Posters, which it starts after a scan, run beside every task, so none
+     * takes a worker a person's task waits for.
      */
     public function testOnlyTheBackgroundReadsRunBesideEveryTask(): void
     {
         self::assertSame(
-            ['344efb6d', TaskKeys::of(\App\Tasks\System\ReadNewSubtitlesSystemTask::class), TaskKeys::of(\App\Tasks\System\ReadSpeechProfilesSystemTask::class), TaskKeys::of(\App\Tasks\System\RebuildEpisodeMatchesSystemTask::class)],
+            ['344efb6d', TaskKeys::of(\App\Tasks\System\ReadNewSubtitlesSystemTask::class), TaskKeys::of(\App\Tasks\System\ReadSpeechProfilesSystemTask::class), TaskKeys::of(\App\Tasks\System\RebuildEpisodeMatchesSystemTask::class), TaskKeys::of(\App\Tasks\System\SavePostersSystemTask::class)],
             $this->registry->keysBesideEveryTask(),
         );
     }
@@ -811,7 +815,7 @@ final class TaskRegistryTest extends TestCase
 
             $defaults = $definition->getDefaultOptions();
             self::assertArrayHasKey('run_time_limit_seconds', $defaults, $key . ' offers a run time limit with no default.');
-            $unlimited = in_array($key, [TaskKeys::of(\App\Tasks\System\ConnectionDataClearSystemTask::class), TaskKeys::of(\App\Tasks\System\DeleteProviderDetailsSystemTask::class), TaskKeys::scan('scan'), TaskKeys::scan('scan-and-update'), TaskKeys::scan('deep-scan-and-update'), TaskKeys::scan('force-populate-servarr'), TaskKeys::scan('force-read-nfo'), TaskKeys::scan('force-absolute-numbers'), TaskKeys::scan('force-populate-plex'), TaskKeys::scan('force-populate-jellyfin'), TaskKeys::scan('force-populate-emby'), TaskKeys::scan('force-populate-thetvdb'), TaskKeys::scan('force-populate-themoviedb'), TaskKeys::scan('refresh-metadata-providers'), TaskKeys::of(MediaInfoSyncSystemTask::class), TaskKeys::of(RereadMediaInfoSystemTask::class), TaskKeys::of(\App\Tasks\System\ReadDetailedMediaInfoSystemTask::class), TaskKeys::of(\App\Tasks\System\ChangeMediaLocationSystemTask::class), TaskKeys::of(FileRestoreSystemTask::class), TaskKeys::of(\App\Tasks\System\MarkNewSubtitlesCheckedSystemTask::class), TaskKeys::of(\App\Tasks\System\ReadNewSubtitlesSystemTask::class), TaskKeys::of(\App\Tasks\System\ReadSpeechProfilesSystemTask::class), TaskKeys::of(\App\Tasks\System\AskSubtitleManagerSystemTask::class), TaskKeys::of(\App\Tasks\System\BackupCopyRestoreSystemTask::class), TaskKeys::of(\App\Tasks\System\TrashEmptySystemTask::class), TaskKeys::of(\App\Tasks\System\FindTrashFoldersSystemTask::class), TaskKeys::of(\App\Tasks\System\CompressUpdateBackupsSystemTask::class), TaskKeys::of(\App\Tasks\System\MatcherCalibrationSystemTask::class), TaskKeys::of(\App\Tasks\System\PurgeScannedDataSystemTask::class)], true);
+            $unlimited = in_array($key, [TaskKeys::of(\App\Tasks\System\ConnectionDataClearSystemTask::class), TaskKeys::of(\App\Tasks\System\DeleteProviderDetailsSystemTask::class), TaskKeys::scan('scan'), TaskKeys::scan('scan-and-update'), TaskKeys::scan('deep-scan-and-update'), TaskKeys::scan('force-populate-servarr'), TaskKeys::scan('force-read-nfo'), TaskKeys::scan('force-absolute-numbers'), TaskKeys::scan('force-populate-plex'), TaskKeys::scan('force-populate-jellyfin'), TaskKeys::scan('force-populate-emby'), TaskKeys::scan('force-populate-thetvdb'), TaskKeys::scan('force-populate-themoviedb'), TaskKeys::scan('refresh-metadata-providers'), TaskKeys::of(MediaInfoSyncSystemTask::class), TaskKeys::of(RereadMediaInfoSystemTask::class), TaskKeys::of(\App\Tasks\System\ReadDetailedMediaInfoSystemTask::class), TaskKeys::of(\App\Tasks\System\ChangeMediaLocationSystemTask::class), TaskKeys::of(FileRestoreSystemTask::class), TaskKeys::of(\App\Tasks\System\MarkNewSubtitlesCheckedSystemTask::class), TaskKeys::of(\App\Tasks\System\ReadNewSubtitlesSystemTask::class), TaskKeys::of(\App\Tasks\System\ReadSpeechProfilesSystemTask::class), TaskKeys::of(\App\Tasks\System\SavePostersSystemTask::class), TaskKeys::of(\App\Tasks\System\AskSubtitleManagerSystemTask::class), TaskKeys::of(\App\Tasks\System\BackupCopyRestoreSystemTask::class), TaskKeys::of(\App\Tasks\System\TrashEmptySystemTask::class), TaskKeys::of(\App\Tasks\System\FindTrashFoldersSystemTask::class), TaskKeys::of(\App\Tasks\System\CompressUpdateBackupsSystemTask::class), TaskKeys::of(\App\Tasks\System\MatcherCalibrationSystemTask::class), TaskKeys::of(\App\Tasks\System\PurgeScannedDataSystemTask::class)], true);
             self::assertSame($unlimited, Cast::toInt($defaults['run_time_limit_seconds']) === 0, $key);
             self::assertGreaterThanOrEqual(0, Cast::toInt($defaults['run_time_limit_seconds']));
         }

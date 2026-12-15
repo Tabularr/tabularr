@@ -2621,6 +2621,9 @@ a title's name and its poster come from the same provider where both answer.
 - The artwork route answers a plain address that no media manager or media server gives an image
   for with the provider's image, from the provider's own cache key. So a title Sonarr holds without
   a poster, and a title whose Plex does not answer, show the provider's image on every page.
+- Save Posters saves a title's poster after the scan or the Get Latest run that fetched it, before a
+  page asks. It saves a provider's only when every media manager and media server that may hold one
+  answered that it has none. [CACHING.md](CACHING.md#the-artwork-cache) holds the rule.
 - A season folder shows its season's poster, and an episode file shows its season's poster with
   the episode's still at the head of the header. A media server that holds the season or the
   episode gives its own image. Otherwise the provider's shows, and the title's poster stands
@@ -2655,8 +2658,10 @@ a title's name and its poster come from the same provider where both answer.
   page gives the address with `source=folder`. The cover is an image named `cover` or `folder`, a
   JPEG or a PNG, in the album folder itself, and otherwise the cover embedded in the album's first
   music file, by path, whose MediaInfo records one. `ArtworkSourceRepository::folderCoversOf()`
-  finds it in the library's rows, so a page opens no folder and no file. `TitleArtworkUrls` asks it
-  only for the albums that can show one, through `TitleArtworkFactsReader::withFolderCovers()`: an
+  finds it in the library's rows, so a page opens no folder and no file.
+  `CachedTitleArtwork::posterFacts()`, which the addresses of a page's posters and Save Posters both
+  read, asks it only for the albums that can show one, through
+  `TitleArtworkFactsReader::withFolderCovers()`: an
   album no media manager or media server may hold a poster for, and one whose miss of every source
   the cache records. So a page of albums Lidarr holds looks up none. The artwork route reads it
   once, the image file as it is and an embedded cover through ffmpeg, which copies the picture out

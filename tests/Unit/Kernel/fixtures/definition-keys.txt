@@ -161,6 +161,7 @@ App\Core\Process\ProcessBootLatch
 App\Core\Process\ToolIdentityCheck
 App\Core\Utils\MonotonicClock
 App\Core\Utils\ResultHandler
+App\ImageCache\ArtworkCacheStore
 App\ImageCache\PosterFetchLane
 App\Library\Access\LibraryPathGuard
 App\Library\Access\LibraryPathPresence
@@ -169,6 +170,7 @@ App\Library\Access\LibraryRootWriteVerifier
 App\Library\Access\LibraryWriteAccess
 App\Library\Access\RefusedLibraryRecheckDuty
 App\Library\Access\TaskTargetRefusalList
+App\Library\Artwork\PosterSavesOwed
 App\Library\Cleanup\RegenerableFileDataCleaner
 App\Library\Cleanup\TaskFileHistoryPurge
 App\Library\Cleanup\TrashLocations

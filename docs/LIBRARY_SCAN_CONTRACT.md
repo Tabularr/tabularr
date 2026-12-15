@@ -3198,6 +3198,17 @@ scan, is one slice. The mediainfo populate feed is bounded separately, by
 
 ---
 
+## A scan owes the posters of the titles it merged
+
+A new title gets its poster with everything else a scan fills in, and the scan waits for none. Once
+the final merge has committed, `ScanEnrichmentRunner` names the titles it merged to
+`PosterSavesOwed`, which writes one small file that also says whether a person started the scan, and a merge that failed names none. The titles of a
+Get Latest run are named in the same way, because it ends in the same merge. The background runner
+then starts Save Posters for the titles whose poster is not saved, after the scan has ended and
+never beside one, so the requests for posters take nothing from the scan's own. A scan whose titles all have
+their posters saved starts no run. [CACHING.md](CACHING.md#the-artwork-cache) says which poster is saved and
+when the saving stops.
+
 ## Metadata providers
 
 A metadata provider anchors each title on the IDs its sources hold and hands its titles to the

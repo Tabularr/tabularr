@@ -248,7 +248,10 @@ final class TitleArtworkResolver
             if ($image !== null) {
                 return new ResolvedArtwork($image, $this->sourceName($connection));
             }
-            $diagnostics?->recordFrom($this->sourceName($connection), 'Artwork request failed');
+            if ($diagnostics !== null) {
+                $diagnostics->recordFrom($this->sourceName($connection), 'Artwork request failed');
+                $diagnostics->unansweredConnections[$connection->id] = true;
+            }
         }
 
         return null;
@@ -486,7 +489,10 @@ final class TitleArtworkResolver
         foreach (array_unique($attempt->errors ?? []) as $error) {
             $source = $this->sourceName($connection);
             $this->logger->log($diagnostics?->quiet === true ? LogLevel::Debug : LogLevel::Warning, $source . ': ' . $error, LogCategory::forClass(self::class));
-            $diagnostics?->recordFrom($source, $error);
+            if ($diagnostics !== null) {
+                $diagnostics->recordFrom($source, $error);
+                $diagnostics->unansweredConnections[$connection->id] = true;
+            }
         }
     }
 

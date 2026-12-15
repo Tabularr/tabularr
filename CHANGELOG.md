@@ -48,6 +48,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Save Posters saves the posters of new titles before you open a page.** After a library
+  scan or a Get Latest run, Tabularr starts the new system task Save Posters, which saves the
+  poster of each title the run fetched, the newest title first, so Recently Added finds its posters
+  saved. Its row on the Tasks page says how many it saved of how many, and you can stop it there.
+  The scan does not wait for it. After a scan you started it begins within seconds, and after one
+  that Tabularr started by itself in its first five minutes, it waits until those are over. It saves
+  posters while there is free room in the 2 GB Tabularr keeps for artwork. When that room is full, the
+  1,000 newest titles still get their posters saved, and older pictures are dropped for them: first
+  the saved posters nobody has opened, then the pictures looked at longest ago. Any other poster
+  loads when a page first shows it.
 - **UI — New Subtitles can list the newest first.** A Sort menu beside the status menu orders the
   titles by Title, as before, or by Newest First, which lists the title with the newest subtitle
   first. The subtitles of one title stay together in either order. The browser remembers the choice,
@@ -333,6 +343,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — A page full of new posters no longer leaves empty frames.** Tabularr fetches one new
+  poster at a time, and a page gave up on a poster after asking three times, so Recently Added
+  could show a few posters and empty frames for the rest until you refreshed it. Every page now
+  keeps asking while Tabularr is busy or starting again, and shows the empty frame only when no
+  source has the poster, or when the source that may have it does not answer Tabularr. The same goes
+  for the Posters view, the detail panel, Metadata Matches, and the photos of people.
 - **Tasks — Read Audio for Subtitle Checks says why it did not read a video.** Its closing line gave
   a dubbed video as the example whatever the reason was. It now counts the videos by their reasons,
   such as "Tabularr could not read the audio of 3 videos: 1 whose audio is only dubbed and 2 whose

@@ -1,7 +1,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {AHEAD_AT_ONCE, FETCHED_AT_ONCE, HELD_AT_ONCE, PosterMemory, PosterQueue, REMEMBERED_BYTES, forgetShownPosters} from "../../web/assets/js/app/poster-queue.js";
 
-/** @type {Array<{url: string, signal: AbortSignal, priority: string | undefined, answer: (status: number) => void}>} */
+/** @type {Array<{url: string, signal: AbortSignal, priority: string | undefined, answer: (status: number) => void, lose: () => void}>} */
 let asked = [];
 
 const flush = async () => {
@@ -56,7 +56,7 @@ beforeEach(() => {
     vi.stubGlobal("fetch", (/** @type {string} */ url, /** @type {RequestInit} */ init) => new Promise((resolve, reject) => {
         const signal = /** @type {AbortSignal} */ (init.signal);
         signal.addEventListener("abort", () => reject(new DOMException("gone", "AbortError")));
-        asked.push({url, signal, priority: init.priority, answer: (status) => resolve({status, ok: status === 200, blob: () => Promise.resolve(new Blob(["x"]))})});
+        asked.push({url, signal, priority: init.priority, answer: (status) => resolve({status, ok: status === 200, blob: () => Promise.resolve(new Blob(["x"]))}), lose: () => reject(new TypeError("Failed to fetch"))});
     }));
     let made = 0;
     URL.createObjectURL = vi.fn(() => "blob:" + ++made);
@@ -142,6 +142,33 @@ describe("PosterQueue", () => {
         vi.advanceTimersByTime(60000);
         expect(asked).toHaveLength(2);
         expect(busy.shown).not.toHaveBeenCalled();
+    });
+
+    it("asks again when the server gave no answer, and for no other poster until the wait is over", async () => {
+        const queue = newQueue();
+        const first = add(queue, 1, false);
+        const second = add(queue, 2, false);
+        queue.want(first.image);
+        queue.want(second.image);
+        queue.run();
+        vi.advanceTimersByTime(100);
+
+        asked[0].lose();
+        await flush();
+        vi.advanceTimersByTime(1000);
+        expect(asked).toHaveLength(1);
+        vi.advanceTimersByTime(14000);
+        expect(asked).toHaveLength(2);
+        // A proxy in front of the server says the same in its own way.
+        asked[1].answer(504);
+        await flush();
+        vi.advanceTimersByTime(15000);
+        asked[2].answer(200);
+        await flush();
+        expect(first.shown).toHaveBeenCalledTimes(1);
+        asked[3].answer(200);
+        await flush();
+        expect(second.shown).toHaveBeenCalledTimes(1);
     });
 
     it("waits longer after each refusal in a row, up to twelve seconds", async () => {

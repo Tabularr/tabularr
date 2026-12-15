@@ -161,6 +161,7 @@ final class TaskScheduleInventoryTest extends TestCase
         'Restore Watch History After Renames'          => Schedulable::StartedByTabularr,
         'Retime Embedded Subtitles'                    => Schedulable::NeedsAJudgment,
         'Retime Subtitle Files'                        => Schedulable::NeedsAJudgment,
+        'Save Posters'                                 => Schedulable::StartedByTabularr,
         'Save Watch History'                           => Schedulable::Yes,
         'Scan & Update'                                => Schedulable::Yes,
         'Set Audio Languages in Media Manager'         => Schedulable::Yes,

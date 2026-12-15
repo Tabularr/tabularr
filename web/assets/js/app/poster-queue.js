@@ -4,7 +4,9 @@
  * A poster the server holds is one quick answer, and a few of those go at once. One it has to
  * fetch from its source holds a PHP worker for as long as the source takes, so a page asks for one
  * of those at a time, and the server answers 503 while another page's is under way. Two workers
- * then always leave one for the pages.
+ * then always leave one for the pages. A request that got no answer, as while Tabularr starts again,
+ * says nothing about the poster, so the page waits before it asks for any and then asks again, as
+ * app/picture-retry does for every other picture.
  *
  * A card that left the screen before its turn is never asked for, so a fling over a thousand cards
  * asks for the ones it stops at.
@@ -23,6 +25,8 @@
  * server asks at the next look, so the memory shows it only to the rows it was asked for, and rows
  * the server sent again ask for it again.
  */
+
+import {busyWaitMs, isWithoutAnswer} from "app/picture-retry";
 
 /**
  * How many bytes of posters the page remembers. The posters the artwork cache holds are 500 pixels
@@ -235,14 +239,6 @@ export const FETCHED_AT_ONCE = 1;
  */
 export const AHEAD_AT_ONCE = 2;
 
-/**
- * How long a poster the server was too busy for waits before it is asked for again, doubled at each
- * refusal in a row up to the most, and spread a quarter either way. Many tabs that wait for the one
- * poster the server fetches at a time then ask less and less often, and not all at once.
- */
-const BUSY_RETRY_MS = 1500;
-const BUSY_RETRY_MAX_MS = 12000;
-
 /** How long cards must rest on screen before their posters are asked for. */
 const REST_MS = 80;
 
@@ -283,6 +279,9 @@ export class PosterQueue {
         this.showing = new Set();
         /** @type {Map<string, Ahead>} the next screen's posters, in the order they come on screen */
         this.ahead = new Map();
+        /** How many requests in a row got no answer, and until when no poster is asked for because of it. */
+        this.silences = 0;
+        this.silentUntil = 0;
         if (memory === pageMemory && !clearsOnUnload) {
             clearsOnUnload = true;
             addEventListener("pagehide", (event) => {
@@ -396,6 +395,11 @@ export class PosterQueue {
             return;
         }
         const now = performance.now();
+        if (this.silentUntil > now) {
+            window.clearTimeout(this.timer);
+            this.timer = window.setTimeout(() => this.run(), Math.max(1, this.silentUntil - now));
+            return;
+        }
         let held = 0;
         let fetched = 0;
         let soonest = Infinity;
@@ -457,6 +461,7 @@ export class PosterQueue {
         const request = new AbortController();
         entry.request = request;
         let again = false;
+        let answered = true;
         try {
             const response = await fetch(entry.url, {
                 signal: request.signal,
@@ -465,6 +470,8 @@ export class PosterQueue {
             });
             if (response.status === 503) {
                 again = true;
+            } else if (isWithoutAnswer(response.status)) {
+                answered = false;
             } else if (response.ok) {
                 const blob = await response.blob();
                 const address = URL.createObjectURL(blob);
@@ -485,18 +492,24 @@ export class PosterQueue {
                 }
             }
         } catch {
-            // A canceled or failed request leaves the card its initials.
+            // A canceled request leaves the card its initials.
+            answered = request.signal.aborted;
         }
         entry.request = null;
+        if (!answered) {
+            this.silences++;
+            this.silentUntil = performance.now() + busyWaitMs(this.silences);
+        } else if (!request.signal.aborted) {
+            this.silences = 0;
+        }
         if (this.wanted.get(entry.image) === entry) {
             if (again) {
                 // The server holds what it fetches, so the next try may be a quick one.
                 entry.busy++;
-                const wait = Math.min(BUSY_RETRY_MAX_MS, BUSY_RETRY_MS * 2 ** (entry.busy - 1));
-                entry.notBefore = performance.now() + wait * (0.75 + Math.random() / 2);
+                entry.notBefore = performance.now() + busyWaitMs(entry.busy);
                 this.wanted.delete(entry.image);
                 this.wanted.set(entry.image, entry);
-            } else {
+            } else if (answered) {
                 this.wanted.delete(entry.image);
             }
         }

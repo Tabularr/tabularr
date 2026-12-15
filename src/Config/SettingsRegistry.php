@@ -5610,6 +5610,39 @@ final class SettingsRegistry
     public const int MEDIA_ARTWORK_MIN_FREE_BYTES = 5_368_709_120;
     public const float MEDIA_ARTWORK_MIN_FREE_PART = 0.1;
 
+    /**
+     * How many posters Save Posters saves before it reads the artwork cache's size again, because
+     * the pages save images beside it. Reading the size of 27,000 images takes about a second.
+     */
+    public const int SAVE_POSTERS_ROOM_LOOK = 100;
+
+    /**
+     * How many of the newest titles of the library always get their posters saved, also when the
+     * artwork cache is full, when older images are dropped for them. They are the titles a person is
+     * most likely to open next, and their posters take about 75 MB of the cache's 2 GiB.
+     */
+    public const int SAVE_POSTERS_ALWAYS_TITLES = 1000;
+
+    /**
+     * How many bytes must be left below the size a trim leaves for the room to count as free. It is
+     * more than three times the 75 KB a poster takes, so the last poster saved there does not pass
+     * that size, and the few bytes left over when older images made room for a new title's poster are
+     * no room for another title's.
+     */
+    public const int SAVE_POSTERS_FREE_ROOM_BYTES = 262_144;
+
+    /** How many titles Save Posters and its duty look up at once to find those whose poster is not saved. */
+    public const int SAVE_POSTERS_LOOK_TITLES = 500;
+
+    /** How many posters Save Posters saves between two looks for a library scan, about 5 seconds' worth. */
+    public const int SAVE_POSTERS_SCAN_LOOK = 25;
+
+    /** How many requests in a row a connection leaves unanswered before Save Posters asks it no more. */
+    public const int SAVE_POSTERS_UNANSWERED_MAX = 5;
+
+    /** Save Posters has no limit, because a first run over a large library takes hours and a page never waits for it. */
+    public const int SYSTEM_SAVE_POSTERS_RUN_TIME_LIMIT_SECONDS = 0;
+
     /** One artwork cache write in this many checks the cache's size. */
     public const int MEDIA_ARTWORK_WRITES_PER_LIMIT_CHECK = 200;
 

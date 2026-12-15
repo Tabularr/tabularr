@@ -25,6 +25,7 @@ use App\Library\Scanner\ScanTitlePathCache;
 use App\Library\Scanner\UnreadableScanPathRepository;
 use App\Library\ValueObjects\LibraryScanOptions;
 use App\Library\ValueObjects\ScanGates;
+use App\Library\ValueObjects\ScanStart;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLibraryRegistry;
@@ -38,6 +39,9 @@ final class LibraryScannerBoundaryTest extends TestCase
 {
     use BuildsScanProgressReporterFactories;
     use CreatesTemporaryDirectories;
+
+    /** Who enrichment was told started the scan. */
+    private mixed $handedStart = null;
 
     #[DataProvider('forceGates')]
     public function testEachForceGateRejectsAnUnscopedRun(ScanGates $gates): void
@@ -117,6 +121,21 @@ final class LibraryScannerBoundaryTest extends TestCase
         }
     }
 
+    /** Enrichment learns who started the scan, because the posters it owes are saved sooner for a person. */
+    public function testEnrichmentIsToldWhoStartedTheScan(): void
+    {
+        $gates = new ScanGates(reconcileFiles: true);
+        $libraries = FixedLibraryRegistry::of([
+            new \App\Config\Model\Library('lib', 'Library', '', [new \App\Config\Model\LibraryPath($this->createTemporaryDirectory('scanner-start'), 'movie', 1, null, false)]),
+        ]);
+        $scan = fn(ScanStart $start): bool => $this->scanner($gates, [], true, RunOptionsFactory::fromCli(['run-all' => true]), $libraries, true)->scan($gates, $start)->isSuccess();
+
+        self::assertTrue($scan(ScanStart::Person));
+        self::assertSame(ScanStart::Person, $this->handedStart);
+        self::assertTrue($scan(ScanStart::Automatic));
+        self::assertSame(ScanStart::Automatic, $this->handedStart);
+    }
+
     /** The gates one scan of every library hands enrichment, with the setting on or off. */
     private function handedGates(ScanGates $gates, LibraryRegistry $libraries, bool $readsMediaInfo): ScanGates
     {
@@ -161,8 +180,9 @@ final class LibraryScannerBoundaryTest extends TestCase
         $enrichment = $this->createMock(ScanEnrichmentRunner::class);
         $enrichment->expects($accepted ? self::once() : self::never())->method('run')
             ->with(self::anything(), self::anything(), self::anything(), self::anything(), self::anything(), self::anything(), self::anything(), $coversEveryLibrary)
-            ->willReturnCallback(static function (ScanGates $gates) use ($handed): void {
+            ->willReturnCallback(function (ScanGates $gates, mixed ...$more) use ($handed): void {
                 $handed?->append($gates);
+                $this->handedStart = array_last($more);
             });
         $scopeRepository = self::createStub(MediaFileScopeRepository::class);
         $scopeRepository->method('hasLiveFilesUnderPath')->willReturn(Result::successWithBool(false));
