@@ -112,8 +112,9 @@ final class SeriesTypesDatabaseTest extends LibraryMutationDatabaseTest
         $this->series(1, '/tv/Show', [10 => null]);
         $types = $this->types(Result::successWithObject(SonarrSeriesType::Anime));
 
-        self::assertSame(SonarrSeriesType::Anime, self::assertSucceeded($types->of('/tv/Show')));
-        self::assertSame(SonarrSeriesType::Anime, self::assertSucceeded($types->of('/tv/Show')));
+        $read = [self::assertSucceeded($types->of('/tv/Show')), self::assertSucceeded($types->of('/tv/Show'))];
+
+        self::assertSame([SonarrSeriesType::Anime, SonarrSeriesType::Anime], $read);
         self::assertSame(['/tv/Show'], $this->asked);
         self::assertSame('anime', $this->db->querySingle('SELECT series_type FROM mediamanager_titles WHERE media_title_id = 1'));
     }

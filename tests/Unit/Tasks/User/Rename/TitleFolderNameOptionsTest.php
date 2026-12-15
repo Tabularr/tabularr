@@ -82,21 +82,26 @@ final class TitleFolderNameOptionsTest extends TestCase
         self::assertSame($reason, $names->reasonFor($given));
     }
 
+    /** @param array<string, mixed> $options */
+    private static function again(array $options, string $reason): bool
+    {
+        return self::options($options)->workOutAgain(new MediaTitleFolderChoice(1, 'A', '', 'now', $reason));
+    }
+
     /** A run works out a kept name again only with every option on that gave it, and never one a person or another task kept. */
     public function testAKeptNameIsWorkedOutAgainOnlyWithTheOptionsThatGaveIt(): void
     {
-        $again = static fn(array $options, string $reason): bool => self::options($options)->workOutAgain(new MediaTitleFolderChoice(1, 'A', '', 'now', $reason));
         $both = [...self::REPLACE, ...self::SHORTEN];
 
-        self::assertTrue($again(self::REPLACE, MediaTitleFolderChoice::REASON_CHARACTERS));
-        self::assertFalse($again(self::SHORTEN, MediaTitleFolderChoice::REASON_CHARACTERS));
-        self::assertTrue($again(self::SHORTEN, MediaTitleFolderChoice::REASON_TITLE_LENGTH));
-        self::assertFalse($again(self::REPLACE, MediaTitleFolderChoice::REASON_TITLE_LENGTH));
-        self::assertTrue($again($both, MediaTitleFolderChoice::REASON_CHARACTERS_AND_LENGTH));
-        self::assertFalse($again(self::REPLACE, MediaTitleFolderChoice::REASON_CHARACTERS_AND_LENGTH));
-        self::assertFalse($again([], MediaTitleFolderChoice::REASON_CHARACTERS));
-        self::assertFalse($again($both, MediaTitleFolderChoice::REASON_SHORTENED));
-        self::assertFalse($again($both, ''), 'a name a person kept');
+        self::assertTrue(self::again(self::REPLACE, MediaTitleFolderChoice::REASON_CHARACTERS));
+        self::assertFalse(self::again(self::SHORTEN, MediaTitleFolderChoice::REASON_CHARACTERS));
+        self::assertTrue(self::again(self::SHORTEN, MediaTitleFolderChoice::REASON_TITLE_LENGTH));
+        self::assertFalse(self::again(self::REPLACE, MediaTitleFolderChoice::REASON_TITLE_LENGTH));
+        self::assertTrue(self::again($both, MediaTitleFolderChoice::REASON_CHARACTERS_AND_LENGTH));
+        self::assertFalse(self::again(self::REPLACE, MediaTitleFolderChoice::REASON_CHARACTERS_AND_LENGTH));
+        self::assertFalse(self::again([], MediaTitleFolderChoice::REASON_CHARACTERS));
+        self::assertFalse(self::again($both, MediaTitleFolderChoice::REASON_SHORTENED));
+        self::assertFalse(self::again($both, ''), 'a name a person kept');
     }
 
     /** Both tasks offer the options, off, with the special character options under their switch, labeled and started as the file name task has them. */
@@ -113,13 +118,14 @@ final class TitleFolderNameOptionsTest extends TestCase
             self::assertFalse($defaults['replace_special_characters'] ?? null, $class);
             self::assertFalse($defaults['shorten_long_titles'] ?? null, $class);
             self::assertSame(50, $defaults['most_title_characters'] ?? null, $class);
-            $fields = array_column($definition->getOptionsSchema(), null, 'key');
-            self::assertSame('Replace Special Characters', $fields['replace_special_characters']['label'] ?? null);
-            self::assertSame('Shorten Long Titles', $fields['shorten_long_titles']['label'] ?? null);
-            self::assertSame(['Most Characters in the Title', 'shorten_long_titles'], [$fields['most_title_characters']['label'] ?? null, $fields['most_title_characters']['depends_on'] ?? null]);
+            $labels = array_column($definition->getOptionsSchema(), 'label', 'key');
+            $switches = array_column($definition->getOptionsSchema(), 'depends_on', 'key');
+            self::assertSame('Replace Special Characters', $labels['replace_special_characters'] ?? null);
+            self::assertSame('Shorten Long Titles', $labels['shorten_long_titles'] ?? null);
+            self::assertSame(['Most Characters in the Title', 'shorten_long_titles'], [$labels['most_title_characters'] ?? null, $switches['most_title_characters'] ?? null]);
             foreach (['replacement_character', 'transliterate_accents', 'extra_characters'] as $key) {
-                self::assertSame('replace_special_characters', $fields[$key]['depends_on'] ?? null, $key);
-                self::assertSame($fileLabels[$key] ?? 'missing', $fields[$key]['label'] ?? null, $key);
+                self::assertSame('replace_special_characters', $switches[$key] ?? null, $key);
+                self::assertSame($fileLabels[$key] ?? 'missing', $labels[$key] ?? null, $key);
                 self::assertSame($files->getDefaultOptions()[$key] ?? 'missing', $defaults[$key] ?? null, $key);
             }
         }

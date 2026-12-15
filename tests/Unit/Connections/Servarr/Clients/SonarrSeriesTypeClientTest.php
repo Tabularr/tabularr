@@ -27,6 +27,7 @@ final class SonarrSeriesTypeClientTest extends TestCase
         $http = self::createStub(HttpClient::class);
         $http->method('getToStream')->willReturnCallback(function (string $url, $sink) use ($status, $body): array {
             $this->asked[] = $url;
+            self::assertIsResource($sink);
             fwrite($sink, $body);
 
             return ['ok' => $status === 200, 'status' => $status, 'body' => '', 'error' => $status === 200 ? null : 'HTTP ' . $status, 'errno' => 0, 'content_type' => 'application/json'];

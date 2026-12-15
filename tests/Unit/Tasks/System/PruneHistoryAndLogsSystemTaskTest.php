@@ -65,7 +65,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertSame(['sonarr', 'radarr'], $types);
         self::assertSame([
             ['running', 5, 'Starting Prune History and Logs.'],
-['running', 5, 'Task history (runtime database): history done'],
+            ['running', 5, 'Task history (runtime database): history done'],
             ['running', 10, 'Event history (runtime database): ok.'],
             ['running', 15, 'Requests Plex made of the metadata provider (runtime database): ok.'],
             ['running', 20, 'Subtitle timing comparisons (runtime database): ok.'],
@@ -633,7 +633,11 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         return $captured[count($captured) - 1][0];
     }
 
-    /** What the fill of the series types does, which finds nothing to fill unless a test says otherwise. */
+    /**
+     * What the fill of the series types does, which finds nothing to fill unless a test says otherwise.
+     *
+     * @var (\Closure(ConnectionsNotRead): Result<int>)|null
+     */
     private ?\Closure $typesFill = null;
 
     private function seriesTypes(): SeriesTypes
@@ -659,6 +663,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         $result = $this->task(Result::successWithInt(3, 'history done'), Result::successWithInt(0), Result::successWithInt(0))
             ->execute($this->context(), $this->reporterCapturing($captured));
 
+        self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame('completed_with_errors', $outcome->terminalStatus());

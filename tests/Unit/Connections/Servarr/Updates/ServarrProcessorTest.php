@@ -518,7 +518,7 @@ final class ServarrProcessorTest extends TestCase
         });
     }
 
-    /** @return iterable<string, array{Result<covariant mixed>, string}> */
+    /** @return iterable<string, array{Result<mixed>, string}> */
     public static function seriesTypeAnswers(): iterable
     {
         yield 'a daily series' => [Result::successWithArray(['id' => 55, 'seriesType' => 'daily']), 'daily'];

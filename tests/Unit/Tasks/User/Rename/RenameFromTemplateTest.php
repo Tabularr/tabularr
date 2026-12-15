@@ -106,7 +106,7 @@ final class RenameFromTemplateTest extends TestCase
         self::assertSame('Standard Movie Format', $renamedMovie->report?->details[0]->items[0]['text']);
     }
 
-    /** @return iterable<string, array{SonarrSeriesType, array<string, mixed>, string, string}> */
+    /** @return iterable<string, array{SonarrSeriesType, array<string, bool|int>, string, string}> */
     public static function typedEpisodes(): iterable
     {
         $numbered = [FilenameTemplateEngine::ABSOLUTE_NUMBERS_KEY => true, 'absolute' => 14];
@@ -120,7 +120,7 @@ final class RenameFromTemplateTest extends TestCase
     /**
      * With the Naming Formats, an episode takes the format of the type Sonarr gives its series.
      *
-     * @param array<string, mixed> $values
+     * @param array<string, bool|int> $values
      */
     #[DataProvider('typedEpisodes')]
     public function testAnEpisodeTakesTheFormatOfItsSeriesType(SonarrSeriesType $type, array $values, string $name, string $format): void
