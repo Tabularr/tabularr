@@ -23,6 +23,7 @@ use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\TitleYear;
 use App\MediaManager\MediaManagerWinningRow;
+use App\MediaManager\SonarrFilePlacement;
 use App\MetadataProvider\EpisodeMap\EpisodeProof;
 use App\MetadataProvider\EpisodeMap\EpisodeTitleAgreement;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
@@ -115,7 +116,9 @@ class ShownEpisodeRepository
      * then only another episode its server's ID names against a sure match ({@see SURE_SPECIAL}),
      * never unmatched, because which special the server shows is not known without an ID. Sonarr's
      * name and date are among an episode's known ones except where the match says Sonarr differs,
-     * because then they are of another episode.
+     * because then they are of another episode. They are those of the episode Sonarr has the file on,
+     * {@see SonarrFilePlacement}, so a server that shows the episode the file name numbers, where
+     * Sonarr has the file on another, is not taken for right.
      *
      * @param non-empty-list<int> $titleIds
      * @param bool $specials Whether specials are judged, which {@see EpisodeGuard::SPECIALS_SETTING} says.
@@ -141,7 +144,7 @@ class ShownEpisodeRepository
             'WITH identified(media_title_id, connection_id) AS MATERIALIZED (
                 SELECT DISTINCT ox.media_title_id, ix.connection_id FROM media_entries ox CROSS JOIN mediaserver_entries ix ON ix.media_entry_id = ox.id
                  WHERE ' . $of->sql . ' AND ' . self::NAMES_AN_EPISODE . ')
-             SELECT s.id, me.id AS entry_id, s.title, s.originally_available_at, s.shown_episode, mme.title AS manager_name, mme.release_date AS manager_date,
+             SELECT s.id, me.id AS entry_id, me.media_title_id, s.title, s.originally_available_at, s.shown_episode, mme.title AS manager_name, mme.release_date AS manager_date,
                     ((s.tmdb_id IS NOT NULL OR s.tvdb_id IS NOT NULL) AND ' . $byId . ' AND EXISTS (SELECT 1 FROM metadataprovider_entry_matches m WHERE ' . $sure . ' AND ((' . $tmdb->sql . ' AND ' . $differs('tmdb_id') . ')
                         OR (' . $tvdb->sql . ' AND ' . $differs('tvdb_id') . ")))) AS id_contradicts,
                     ((s.guid LIKE 'local://%' OR (COALESCE(s.guid, '') NOT LIKE 'plex://%' AND s.tmdb_id IS NULL AND s.tvdb_id IS NULL AND s.imdb_id IS NULL AND s.originally_available_at IS NULL
@@ -168,12 +171,23 @@ class ShownEpisodeRepository
             return $known;
         }
 
-        return Result::successWithArray(array_map(static function (array $row) use ($known): ShownEpisode {
+        $placement = $this->placementOf($rows->getValue());
+        if ($placement->isFailure()) {
+            return $placement;
+        }
+        $placement = $placement->getValue();
+
+        return Result::successWithArray(array_map(static function (array $row) use ($known, $placement): ShownEpisode {
             $isKnown = RowCast::int($row['known'] ?? null) === 1;
             $episodes = $known->getValue()[RowCast::int($row['entry_id'] ?? null)] ?? ['names' => [], 'dates' => []];
             // Sonarr's name and date are of the episode at the file's number where the file's own
             // name names another, so they say nothing of what the file holds.
-            $manager = RowCast::int($row['sonarr_differs'] ?? null) === 1 ? [] : ['name' => RowCast::string($row['manager_name'] ?? null), 'date' => RowCast::string($row['manager_date'] ?? null)];
+            $placed = $placement?->elsewhere(RowCast::int($row['entry_id'] ?? null));
+            $manager = match (true) {
+                RowCast::int($row['sonarr_differs'] ?? null) === 1 => [],
+                $placed !== null                                   => ['name' => $placed->title, 'date' => $placed->releaseDate ?? ''],
+                default                                            => ['name' => RowCast::string($row['manager_name'] ?? null), 'date' => RowCast::string($row['manager_date'] ?? null)],
+            };
 
             return new ShownEpisode(
                 RowCast::int($row['id'] ?? null),
@@ -770,7 +784,8 @@ class ShownEpisodeRepository
     /**
      * How many of the files outside the specials that {@see seriesOnServers()} would count as not
      * known each server shows right by the rule for a file Sonarr manages: Sonarr lists the file, and
-     * the server's episode title agrees with Sonarr's on every row of the file the server holds,
+     * the server's episode title agrees with Sonarr's title of the episode Sonarr has the file on,
+     * {@see SonarrFilePlacement}, on every row of the file the server holds,
      * whatever IDs the server shows or leaves out. Sonarr's placement is what Tabularr knows of such a
      * file, so no match of it has to prove the episode, and the dialog of the files a server shows
      * wrong judges it by the same rule, {@see HeldEpisode::whyNotKnown()}, so the cell drawn from a
@@ -804,11 +819,16 @@ class ShownEpisodeRepository
         if ($rows->isFailure()) {
             return $rows;
         }
+        $placement = $this->placementOf($rows->getValue());
+        if ($placement->isFailure()) {
+            return $placement;
+        }
         $agrees = [];
         foreach ($rows->getValue() as $row) {
             $key = RowCast::int($row['media_title_id'] ?? null) . ':' . RowCast::int($row['connection_id'] ?? null);
             $entryId = RowCast::int($row['entry_id'] ?? null);
-            $sonarr = RowCast::nullableString($row['sonarr_title'] ?? null);
+            $elsewhere = $placement->getValue()?->elsewhere($entryId);
+            $sonarr = $elsewhere === null ? RowCast::nullableString($row['sonarr_title'] ?? null) : $elsewhere->title;
             $right = RowCast::int($row['placed'] ?? null) === 1 && $sonarr !== null && EpisodeTitleAgreement::shownAgrees(RowCast::string($row['title'] ?? null), [$sonarr]);
             $agrees[$key][$entryId] = ($agrees[$key][$entryId] ?? true) && $right;
         }
@@ -819,6 +839,20 @@ class ShownEpisodeRepository
         }
 
         return Result::successWithArray($counts, 'Files shown under unlinked IDs read.', LogLevel::Debug);
+    }
+
+    /**
+     * The episodes Sonarr has the files of the series of these rows on, null for no row, so a read
+     * that found nothing to judge asks nothing more.
+     *
+     * @param list<array<string, mixed>> $rows Each with its `media_title_id`.
+     * @return Result<SonarrFilePlacement|null>
+     */
+    private function placementOf(array $rows): Result
+    {
+        $titleIds = array_values(array_unique(array_map(static fn(array $row): int => RowCast::int($row['media_title_id'] ?? null), $rows)));
+
+        return $titleIds === [] ? Result::success('No row to place.', LogLevel::Debug) : SonarrFilePlacement::ofTitles($this->runner, $titleIds);
     }
 
     /**

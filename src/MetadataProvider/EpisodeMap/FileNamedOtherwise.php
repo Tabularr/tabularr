@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\MetadataProvider\EpisodeMap;
 
 use App\Core\Utils\RowCast;
+use App\MediaManager\SonarrEpisode;
+use App\MediaManager\SonarrFilePlacement;
 
 /**
  * A file Sonarr manages whose file name gives another episode title than Sonarr's title of the
@@ -25,7 +27,9 @@ final readonly class FileNamedOtherwise
     /**
      * Whether a file name gives another episode title than the titles of the episodes the file is on.
      * The card's warning, Rename in Sonarr, Reorder Files, and the card's notice for a series no media
-     * manager manages all count a file by this one comparison.
+     * manager manages all compare titles by this one comparison. The warning and Rename in Sonarr
+     * count a file whose name numbers another episode too, see {@see ofRows()}, because Sonarr's own
+     * name for it has the right number.
      *
      * @param list<string> $titles The title of each episode the file is on, in their order.
      */
@@ -37,22 +41,19 @@ final readonly class FileNamedOtherwise
     /**
      * The files among `$rows` whose names disagree with Sonarr's titles, by title. Each row is one
      * episode of one live file Sonarr manages, in the order the file holds its episodes:
-     * `media_title_id`, `media_file_id`, `file_path`, `filename`, `sonarr_title`, Sonarr's title of
-     * that episode, and `record`, the connection and the id of the file's Sonarr record. A file of
-     * several episodes is compared with Sonarr's titles of all of them. Where Sonarr's rows name the
-     * file's record, the episodes they are on are the ones Sonarr has the file on, so the name's title
-     * is compared with their titles rather than the titles of the episodes the file's media item sits
-     * on, which a rename keeps, and a name whose season and episode numbers, such as S01E02, give none
-     * of those episodes is named for another episode whatever its title. A name with no such numbers
-     * is judged by its title alone.
+     * `media_title_id`, `media_file_id`, `file_path`, `filename`, and `sonarr_title`, Sonarr's title of
+     * that episode. A file of several episodes is compared with Sonarr's titles of all of them. Where
+     * Sonarr's rows name the file's record, the name's title is compared with the titles of the
+     * episodes they are on, {@see SonarrFilePlacement::ofFile()}, rather than of the episodes the
+     * file's media item is on, which a rename keeps, and a name whose season and episode numbers, such
+     * as S01E02, give none of those episodes is named for another episode whatever its title. A name
+     * with no such numbers is judged by its title alone.
      *
      * @param list<array<string, mixed>> $rows
-     * @param array<string, array<string, string>> $records Sonarr's title of each episode whose row
-     *                                                       names a record, by `<season>:<episode>`,
-     *                                                       by `<connection id>:<record id>`.
+     * @param array<int, list<SonarrEpisode>> $placed The episodes whose Sonarr rows name a file's record, by file.
      * @return array<int, list<self>>
      */
-    public static function ofRows(array $rows, array $records = []): array
+    public static function ofRows(array $rows, array $placed = []): array
     {
         $byFile = [];
         foreach ($rows as $row) {
@@ -62,10 +63,10 @@ final readonly class FileNamedOtherwise
         foreach ($byFile as $fileId => $episodes) {
             $first = $episodes[0];
             $fileName = RowCast::string($first['filename'] ?? null);
-            $placed = $records[RowCast::string($first['record'] ?? null)] ?? [];
-            $titles = $placed !== [] ? array_values($placed) : array_map(static fn(array $episode): string => RowCast::string($episode['sonarr_title'] ?? null), $episodes);
+            $on = $placed[$fileId] ?? [];
+            $titles = $on !== [] ? array_map(static fn(SonarrEpisode $episode): string => $episode->title, $on) : array_map(static fn(array $episode): string => RowCast::string($episode['sonarr_title'] ?? null), $episodes);
             $named = self::numbersIn($fileName);
-            $elsewhere = $placed !== [] && $named !== [] && array_intersect(array_map(strval(...), array_keys($placed)), $named) === [];
+            $elsewhere = $on !== [] && $named !== [] && array_intersect(array_map(static fn(SonarrEpisode $episode): string => $episode->season . ':' . $episode->number, $on), $named) === [];
             if (!$elsewhere && !self::namesOther($fileName, $titles)) {
                 continue;
             }

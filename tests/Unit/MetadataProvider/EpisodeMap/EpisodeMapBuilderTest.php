@@ -426,6 +426,56 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * A file of two episodes that Sonarr imported onto the two after them pairs its episodes with
+     * Sonarr's in the order of their numbers, so S01E02 of a file named S01E02E03 is Sonarr's S01E03 and
+     * S01E03 is Sonarr's S02E01, though the file holds an episode Sonarr has it on too. The order the
+     * rows came in says nothing, because the row of an earlier episode can be the newer one.
+     */
+    public function testAFileOfTwoEpisodesPairsThemWithSonarrsInTheOrderOfTheirNumbers(): void
+    {
+        $this->exec('DELETE FROM media_files WHERE id = 103');
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (103, 102, 1, 2, '" . self::NOW . "')");
+        $this->listInSonarr([102]);
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = 102 WHERE media_entry_id IN (103, 201)');
+        $this->provider(4, 'thetvdb', $this->numbered());
+        $this->exec('UPDATE metadataprovider_titles SET tvdb_id = 10');
+        $this->merge();
+
+        $rows = $this->stored('thetvdb');
+        self::assertSame(['3', '4'], [$rows[102]['provider_id'], $rows[103]['provider_id']], 'Sonarr has the file on S01E03 and S02E01.');
+
+        // Sonarr's S01E01 and S01E04, whose row is older than the one of S01E01.
+        $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (50, 12, 1, 9, '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO mediamanager_entries (media_entry_id, connection_id, service, title, remote_file_id, created_at, updated_at) VALUES (50, 1, 'sonarr', 'Landfall', 102, '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, fetched_at, created_at, updated_at)
+            VALUES (1, 4, 'thetvdb', 2, 9, '9', 'Landfall', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = NULL WHERE media_entry_id IN (103, 201)');
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = 102 WHERE media_entry_id = 101');
+        $this->merge();
+        $rows = $this->stored('thetvdb');
+        self::assertSame(['1', '9'], [$rows[102]['provider_id'], $rows[103]['provider_id']], 'The earlier of Sonarr\'s episodes goes to the earlier of the file\'s, whichever row is older.');
+    }
+
+    /**
+     * The number in the name of a file Sonarr has on another episode says nothing of its episode on any
+     * order, so TMDB's S01E02 is no match of a file Sonarr has on S01E03 where no title and no date tells
+     * which of TMDB's episodes it is.
+     */
+    public function testTheNumberInTheNameOfAFileSonarrHasElsewhereGivesNoEpisodeOfAnotherProvider(): void
+    {
+        $this->listInSonarr([101, 102, 103, 201, 202, 203]);
+        $this->exec('DELETE FROM media_files WHERE id = 103');
+        $this->exec('UPDATE mediamanager_entries SET title = NULL, release_date = NULL');
+        $this->provider(3, 'themoviedb', $this->numbered());
+        $this->merge();
+        self::assertSame('2', $this->stored('themoviedb')[102]['provider_id'], 'The control: Sonarr links the file nowhere else, so its number speaks for it.');
+
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = 102 WHERE media_entry_id = 103');
+        $this->merge();
+        self::assertNotSame('2', $this->stored('themoviedb')[102]['provider_id'], 'Sonarr has the file on S01E03.');
+    }
+
+    /**
      * A person's answer for a file Sonarr lists counts for nothing and stays in the database, set
      * aside, while the match is the episode Sonarr has the file on, and it is the file's answer again
      * once Sonarr no longer lists the file.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\EpisodeOrders;
 
+use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -18,8 +19,8 @@ use App\Core\Utils\RowCast;
 /**
  * Keeps in `runtime.mediaserver_same_show_checks` what a sync found when it checked whether the new
  * GUID a media server gave an item names the same show, see {@see SameShowCheck}: that it names
- * another show, {@see ANOTHER}, or that the check failed, {@see FAILED}, with the GUID and the item's
- * provider IDs it checked. Everything here can be lost, because a sync then checks once more.
+ * another show, {@see ANOTHER}, or that the check failed, {@see FAILED}, with the GUID and the other IDs
+ * the answer rests on. Everything here can be lost, because a sync then checks once more.
  */
 class SameShowAnswerRepository
 {
@@ -38,20 +39,23 @@ class SameShowAnswerRepository
 
     /**
      * What the last check of an item found where it checked this GUID with these IDs, {@see ANOTHER}
-     * or {@see FAILED}, and '' where no check of them is kept.
+     * or {@see FAILED}, and '' where no check of them is kept or the one kept is older than
+     * {@see SettingsRegistry::SAME_SHOW_ANSWER_DAYS}.
      *
+     * @param string $ids All the answer rests on beside the GUID, see {@see SameShowCheck}.
      * @return Result<string>
      */
     public function answer(int $connectionId, string $remoteId, string $guid, string $ids): Result
     {
         $row = $this->runner->fetchOne(
             'SELECT answer FROM "runtime"."mediaserver_same_show_checks"
-              WHERE connection_id = :connection_id AND remote_id = :remote_id AND guid = :guid AND ids = :ids',
+              WHERE connection_id = :connection_id AND remote_id = :remote_id AND guid = :guid AND ids = :ids AND checked_at >= :since',
             [
                 ':connection_id' => [$connectionId, SQLITE3_INTEGER],
                 ':remote_id'     => [$remoteId, SQLITE3_TEXT],
                 ':guid'          => [$guid, SQLITE3_TEXT],
                 ':ids'           => [$ids, SQLITE3_TEXT],
+                ':since'         => [DbClock::fromTimestamp(time() - SettingsRegistry::SAME_SHOW_ANSWER_DAYS * 86400), SQLITE3_TEXT],
             ],
             'the kept same show check of an item',
             LogCategory::forClass(self::class),

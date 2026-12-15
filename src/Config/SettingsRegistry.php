@@ -4704,6 +4704,13 @@ final class SettingsRegistry
     public const int MEDIASERVER_ORDER_FOLLOW_UP_HOLD_SECONDS = 30;
 
     /**
+     * How many days a sync of Plex goes by what it found of a new GUID Plex gave a series before it
+     * reads Plex's list again, because Plex can change the list while the GUID stays. One read takes
+     * about 0.2 seconds, see {@see \App\MediaServer\EpisodeOrders\SameShowCheck}.
+     */
+    public const int SAME_SHOW_ANSWER_DAYS = 7;
+
+    /**
      * How many scans of its library a media server may finish without listing a waiting file
      * before the app takes that as the server's answer that it holds no such file. A file
      * waits on scans when the server neither watches its folders nor is asked to scan, or when

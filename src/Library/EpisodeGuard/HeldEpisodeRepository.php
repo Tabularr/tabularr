@@ -18,6 +18,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\MediaManager\MediaManagerWinningRow;
+use App\MediaManager\SonarrFilePlacement;
 use App\MetadataProvider\EpisodeMap\EpisodeName;
 use App\MetadataProvider\EpisodeMap\EpisodeProof;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
@@ -81,7 +82,8 @@ class HeldEpisodeRepository
 
     /**
      * The episodes of each live file of a series, in the file's order. A file Sonarr manages holds
-     * the episode Sonarr has it on and is named by Sonarr's episode title. For a file Sonarr does not
+     * the episode Sonarr has it on, which {@see SonarrFilePlacement} reads, and is named by Sonarr's
+     * title of it. For a file Sonarr does not
      * manage, whose own name names its episode where Sonarr's names another, Sonarr's name and date
      * are of that other episode, so they are left out, as the guard leaves them out, and where no
      * person chose its episode yet it is not known and named by the episode its file name gives.
@@ -125,9 +127,18 @@ class HeldEpisodeRepository
         if ($proved->isFailure()) {
             return $proved;
         }
+        $placement = SonarrFilePlacement::ofTitles($this->runner, [$titleId]);
+        if ($placement->isFailure()) {
+            return $placement;
+        }
         $held = [];
         foreach ($files->getValue() as $row) {
             $entryId = RowCast::int($row['media_entry_id'] ?? null);
+            $placed = $placement->getValue()->elsewhere($entryId);
+            if ($placed !== null) {
+                $row['manager_name'] = $placed->title;
+                $row['release_date'] = $placed->releaseDate;
+            }
             $of = $known->getValue()[$entryId] ?? ['names' => [], 'dates' => [], 'ids' => [], 'sonarrDiffers' => false];
             $manager = $of['sonarrDiffers'] ? ['name' => '', 'date' => ''] : ['name' => RowCast::string($row['manager_name'] ?? null), 'date' => RowCast::string($row['release_date'] ?? null)];
             $names = self::filled([$manager['name'], ...$of['names']]);

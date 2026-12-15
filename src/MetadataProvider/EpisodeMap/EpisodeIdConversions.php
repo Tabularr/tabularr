@@ -86,14 +86,19 @@ class EpisodeIdConversions
             $requests = array_map(static fn(array $row): array => ['seriesId' => $row['seriesId'], 'episodeId' => $row['episodeId']], $due->getValue());
             $context->stats->requests += count($requests);
             $answers = [];
+            $linked = [];
             foreach ($port->episodeIds($context->connection, $requests, $context->pass) as $index => $answer) {
                 if ($answer->isSuccess()) {
+                    $linked[] = $due->getValue()[$index]['titleId'];
                     $answers[] = ['matchId' => $due->getValue()[$index]['matchId'], 'from' => $requests[$index]['episodeId'], 'id' => $answer->getValue()];
                 } elseif ($answer->getFailureReason() === MetadataProviderFailure::NotFound) {
                     $answers[] = ['matchId' => $due->getValue()[$index]['matchId'], 'from' => $requests[$index]['episodeId'], 'id' => ''];
                 }
             }
-            $this->repository->saveConversions($answers)->log($this->resultHandler, __METHOD__);
+            if ($this->repository->saveConversions($answers)->log($this->resultHandler, __METHOD__)->isSuccess()) {
+                // The links match a series' files only once its map is built with them, which the scan's merge of these series does.
+                $context->stats->noteWritten(array_values(array_unique($linked)));
+            }
         }
     }
 }

@@ -947,6 +947,52 @@ class MediaManagerSatelliteRepository
     }
 
     /**
+     * Takes the record of a file off each episode row of a title that the connection lists no longer,
+     * after a read of its whole episode list, so no row still claims a file the connection has on
+     * another episode by now, see {@see \App\MediaManager\SonarrFilePlacement}.
+     *
+     * @param list<string> $listed The `<season>:<episode>` of every episode the connection lists.
+     * @return Result<list<int>> The entries whose rows lost a record.
+     */
+    public function dropFileRecordsExcept(int $mediaTitleId, int $connectionId, array $listed, string $now): Result
+    {
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            'SELECT mme.id, mme.media_entry_id, mme.volume_number, mme.entry_number
+               FROM media_entries me
+              CROSS JOIN mediamanager_entries mme ON mme.media_entry_id = me.id AND mme.connection_id = :connection_id
+              WHERE me.media_title_id = :title_id AND mme.remote_file_id IS NOT NULL',
+            [':title_id' => [$mediaTitleId, SQLITE3_INTEGER], ':connection_id' => [$connectionId, SQLITE3_INTEGER]],
+            'the episodes whose rows name a file record',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $held = array_fill_keys($listed, true);
+        $gone = [];
+        foreach ($rows->getValue() as $row) {
+            if (!isset($held[RowCast::int($row['volume_number'] ?? null) . ':' . RowCast::int($row['entry_number'] ?? null)])) {
+                $gone[RowCast::int($row['id'] ?? null)] = RowCast::int($row['media_entry_id'] ?? null);
+            }
+        }
+        foreach (array_chunk(array_keys($gone), SettingsRegistry::CONNECTION_CLEAR_ROW_CHUNK) as $ids) {
+            $in = SqlFragment::placeholders($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            /* sql-identifier: the ids are a run of bound placeholders */
+            $dropped = $this->sqliteStatementRunner->execute(
+                'UPDATE mediamanager_entries SET remote_file_id = NULL, updated_at = :now WHERE id IN (' . $in->sql . ')',
+                $in->bindings + [':now' => [$now, SQLITE3_TEXT]],
+                'drop the file records of episodes no longer listed',
+                LogCategory::forClass(self::class),
+            );
+            if ($dropped->isFailure()) {
+                return $dropped;
+            }
+        }
+
+        return Result::successWithArray(array_values($gone), 'File records of episodes no longer listed dropped.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Deletes the file rows of one connection for the live files of a title that the connection
      * no longer lists, after a read of the title that listed `$listedFileIds` whole. A file whose
      * record Sonarr dropped while the file stays on disk is then one Sonarr does not manage, so its

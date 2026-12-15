@@ -421,7 +421,7 @@ class SetEpisodeOrderPreview
         $server = $this->servers->through($plain, $timed);
         $shows = $this->planner->shows($server, $target)->log($this->resultHandler, __METHOD__);
         if ($shows->isFailure()) {
-            $why = $shows->isInvalidArgumentFailure() && !$keptOnly ? $this->heldBack($plain, $target) : null;
+            $why = $shows->isInvalidArgumentFailure() && !$keptOnly ? $this->heldBack($round, $plain, $target) : null;
             $preview = new OrderPreview($target->titleId, $target->name, [], null, $why ?? $this->notReadOf($round, $plain, $shows), null, server: $plain->typeLabel(), refused: $shows->isInvalidArgumentFailure());
 
             return $orders->lacked() ? null : Result::successWithObject($preview, '', LogLevel::Debug);
@@ -473,13 +473,13 @@ class SetEpisodeOrderPreview
      * Why a series refused because its item moved to another GUID of the same agent is refused, by
      * the test a sync takes a new GUID by, which reads the list of the item's order from the server,
      * see {@see SameShowCheck::dialogSentence()}. Only a read a person asked for makes it, and it
-     * writes nothing. Null for a refusal of another kind, or where the server's items cannot be read.
+     * writes nothing of the series. Null for a refusal of another kind, or where the server's items cannot be read.
      */
-    private function heldBack(OrderServer $plain, OrderTarget $target): ?string
+    private function heldBack(SetEpisodeOrderRound $round, OrderServer $plain, OrderTarget $target): ?string
     {
         $shows = $plain->orders->shows($plain->connection, $plain->baseUrl, $target->remoteIds)->log($this->resultHandler, __METHOD__);
 
-        return $shows->isFailure() ? null : $this->sameShow->dialogSentence($plain, $target, $shows->getValue());
+        return $shows->isFailure() ? null : $this->sameShow->dialogSentence($round->rowId, $plain, $target, $shows->getValue());
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\EpisodeOrders;
 
+use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
@@ -37,15 +38,19 @@ use App\MediaServer\Repositories\MediaServerTitleRepository;
  * Only a sync asks, and only for an item whose GUID the sync held back and whose episode IDs can
  * tell a show, because the list is a read of Plex's metadata service for one series, which a page
  * load or a preview never makes. A sync keeps the answer that the GUID names another show, and that
- * the check failed, with the GUID and the item's provider IDs it checked, so a later sync reads the
- * list again only where Plex gives the item another GUID or other IDs. A series that really moved
- * to another show stays held until Plex reads that show or a person uses Fix Match, and each sync
- * would otherwise read its list again. A failed check is a warning once for the same GUID and IDs,
- * and the next sync asks again.
+ * the check failed, with all the answer rests on: the GUID, the item's provider IDs, and the episode
+ * IDs Tabularr keeps of the series. A later sync then reads the list again only where one of them
+ * changed, or once the answer is {@see SettingsRegistry::SAME_SHOW_ANSWER_DAYS} old, because Plex can
+ * change the list itself, so no series is kept out for good by an old answer. A series that really
+ * moved to another show stays held until Plex reads that show or a person uses Fix Match, and each
+ * sync would otherwise read its list again. A failed check is a warning once while the same answer is
+ * kept, and the next sync asks again.
  *
  * The Set Episode Order dialog a person opens asks too, through {@see dialogSentence()}, for a
  * series whose item Plex shows under another GUID than the one Tabularr holds, and says what the
- * same test finds, but it writes nothing, because only a sync takes a GUID.
+ * same test finds, but it writes nothing of the series, because only a sync takes a GUID. Where it
+ * finds the same show it forgets a kept answer that says otherwise, so the next sync takes the GUID
+ * as the dialog says.
  *
  * @phpstan-import-type MediaServerTitleData from MediaServerTitleRepository
  */
@@ -80,14 +85,19 @@ class SameShowCheck
         }
         $server = $connection->name !== '' ? $connection->name : $connection->id;
         $series = '"' . LogText::name((string) ($data['title'] ?? '')) . '"';
-        $ids = self::idsOf($data);
+        $seriesIds = $this->held->seriesIds($titleId)->log($this->resultHandler, __METHOD__);
+        // Episode IDs that can tell no show ask Plex nothing, and neither does a read of them that failed.
+        if ($seriesIds->isFailure() || !EpisodeOrderPlanner::tellsAShow($seriesIds->getValue())) {
+            return false;
+        }
+        $ids = self::restsOn($data, $seriesIds->getValue());
         $before = $this->answers->answer($connectionId, $data['remote_id'], $guid, $ids)->log($this->resultHandler, __METHOD__);
         $answered = $before->isSuccess() ? $before->getValue() : '';
         if ($answered === SameShowAnswerRepository::ANOTHER) {
-            // An earlier sync read the list of this GUID with these IDs and found another show, and Plex changed nothing since.
+            // An earlier sync read the list of this GUID and found another show, and nothing that answer rests on changed since.
             return false;
         }
-        $same = $this->listsSeriesEpisodes($orders, $connection, $baseUrl, $titleId, $data['remote_id'], $guid);
+        $same = $this->listsSeriesEpisodes($orders, $connection, $baseUrl, $seriesIds->getValue(), $data['remote_id'], $guid);
         if ($same->isFailure()) {
             // The sync goes on and the next one asks again, so this is no failure of the sync. It is
             // a warning the first time, because the Set Episode Order dialog refuses the series meanwhile.
@@ -131,12 +141,13 @@ class SameShowCheck
      * matches the series to another show, with the server's control that matches it again, that the
      * GUID names the same show and the next sync of the server takes it, or that Tabularr could not
      * check, with why. It reads the list of the order the item follows from the server, as the
-     * dialog a person opened may, and writes nothing. Null where no item of the series moved to
-     * another GUID of the same agent, so the dialog says what it said before.
+     * dialog a person opened may, and writes nothing of the series. Null where no item of the series
+     * moved to another GUID of the same agent, so the dialog says what it said before.
      *
+     * @param int $connectionId The server's row in `connections`, which a kept answer is found by.
      * @param list<ServerShow> $shows The series' items as the server shows them now.
      */
-    public function dialogSentence(OrderServer $server, OrderTarget $target, array $shows): ?string
+    public function dialogSentence(int $connectionId, OrderServer $server, OrderTarget $target, array $shows): ?string
     {
         $show = array_find($shows, static fn(ServerShow $show): bool => $target->heldBack($show));
         if ($show === null) {
@@ -144,6 +155,9 @@ class SameShowCheck
         }
         $label = $server->name();
         $same = $this->sameAs($server->orders, $server->connection, $server->baseUrl, $target->titleId, $show);
+        if ($same->isSuccess() && $same->getValue() === true) {
+            $this->answers->forget($connectionId, $show->remoteId)->log($this->resultHandler, __METHOD__);
+        }
 
         return match (true) {
             $same->isFailure()          => $label . ' shows this series under a new ID, and Tabularr could not check whether it is still the same show: ' . SentenceEnd::of(ReaderMessage::of($same)),
@@ -154,14 +168,23 @@ class SameShowCheck
     }
 
     /**
-     * The item's provider IDs as a sync read them, which the kept answer is compared by, so Plex
-     * giving the item other IDs, as it does once it reads the new show's metadata, asks again.
+     * What a kept answer rests on beside the GUID, which it is found by: the item's provider IDs as a
+     * sync read them, which Plex changes once it reads the new show's metadata, and a digest of the
+     * episode IDs Tabularr keeps of the series, which change when a person matches the series to another
+     * show at a provider.
      *
      * @param MediaServerTitleData $data
+     * @param array<string, list<string>> $seriesIds
      */
-    private static function idsOf(array $data): string
+    private static function restsOn(array $data, array $seriesIds): string
     {
-        return 'tmdb:' . ($data['tmdb_id'] ?? '') . ' tvdb:' . ($data['tvdb_id'] ?? '') . ' imdb:' . ($data['imdb_id'] ?? '');
+        ksort($seriesIds);
+        foreach ($seriesIds as $scheme => $ids) {
+            sort($ids, SORT_STRING);
+            $seriesIds[$scheme] = $ids;
+        }
+
+        return 'tmdb:' . ($data['tmdb_id'] ?? '') . ' tvdb:' . ($data['tvdb_id'] ?? '') . ' imdb:' . ($data['imdb_id'] ?? '') . ' episodes:' . hash('xxh128', serialize($seriesIds));
     }
 
     /**
@@ -170,18 +193,11 @@ class SameShowCheck
      * Tabularr asked no list because nothing could tell, as a show that changed again since the sync's
      * read or that Plex matched to nothing, or where the list holds none of the IDs that could tell.
      *
+     * @param array<string, list<string>> $seriesIds
      * @return Result<bool|null>
      */
-    private function listsSeriesEpisodes(MediaServerShowOrders $orders, Connection $connection, string $baseUrl, int $titleId, string $remoteId, string $guid): Result
+    private function listsSeriesEpisodes(MediaServerShowOrders $orders, Connection $connection, string $baseUrl, array $seriesIds, string $remoteId, string $guid): Result
     {
-        // The series' own IDs are read first, so a series they cannot tell asks Plex nothing.
-        $seriesIds = $this->held->seriesIds($titleId);
-        if ($seriesIds->isFailure()) {
-            return $seriesIds;
-        }
-        if (!EpisodeOrderPlanner::tellsAShow($seriesIds->getValue())) {
-            return Result::success('', LogLevel::Debug);
-        }
         $shows = $orders->shows($connection, $baseUrl, [$remoteId]);
         if ($shows->isFailure()) {
             return $shows;
@@ -192,7 +208,7 @@ class SameShowCheck
             return Result::success('', LogLevel::Debug);
         }
 
-        return self::listed($orders, $connection, $baseUrl, $seriesIds->getValue(), $show);
+        return self::listed($orders, $connection, $baseUrl, $seriesIds, $show);
     }
 
     /**

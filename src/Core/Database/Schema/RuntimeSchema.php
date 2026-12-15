@@ -1525,10 +1525,11 @@ final class RuntimeSchema
     /**
      * `runtime.mediaserver_same_show_checks` holds, for each Plex item whose new GUID a sync held back,
      * what the sync's check of Plex's list of its order found: that the GUID names another show, or
-     * that the check failed. The row keeps the GUID and the item's TMDB, TheTVDB, and IMDb IDs it
-     * checked, so a later sync reads the list again only where Plex gives the item another GUID or
-     * other IDs, see {@see \App\MediaServer\EpisodeOrders\SameShowCheck}. Losing a row costs one read
-     * of the list at the next sync.
+     * that the check failed. The row keeps the GUID and, in `ids`, the item's TMDB, TheTVDB, and IMDb
+     * IDs and a digest of the series' episode IDs that the answer rests on, so a later sync reads the
+     * list again only where one of them changed or the row is old, see
+     * {@see \App\MediaServer\EpisodeOrders\SameShowCheck}. Losing a row costs one read of the list at
+     * the next sync.
      *
      * @return list<string>
      */

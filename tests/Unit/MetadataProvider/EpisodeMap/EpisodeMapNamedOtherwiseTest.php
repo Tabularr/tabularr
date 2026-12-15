@@ -150,6 +150,21 @@ final class EpisodeMapNamedOtherwiseTest extends EpisodeOrderDatabaseTest
         self::assertSame($byId[102]['episodeIds'] ?? null, $byId[103]['episodeIds'] ?? null, 'part 2 is on the episode Tabularr has it on');
     }
 
+    /**
+     * Reorder Files starts each file on the episode Sonarr has it on, which Sonarr's own row names, also
+     * where Sonarr kept a file name that numbers another episode, as it does after a reorder while its
+     * Rename Episodes is unchecked.
+     */
+    public function testReorderFilesStartsAFileOnTheEpisodeWhoseSonarrRowNamesItsRecord(): void
+    {
+        $this->named(102, 'Some Show - S01E02.mkv');
+        $this->exec("UPDATE mediamanager_files SET remote_file_id = '5102' WHERE media_file_id = 102");
+        self::assertSame([102], array_column(self::assertSucceeded($this->repository()->sonarrPlacement(1))['files'], 'episodeIds', 'fileId')[102] ?? null, 'No Sonarr row names the record yet.');
+
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = 5102 WHERE media_entry_id IN (2010, 2020)');
+        self::assertSame([201, 202], array_column(self::assertSucceeded($this->repository()->sonarrPlacement(1))['files'], 'episodeIds', 'fileId')[102] ?? null);
+    }
+
     /** Names the file as given and has Sonarr manage it, as a sync from Sonarr records it. */
     private function named(int $fileId, string $name): void
     {

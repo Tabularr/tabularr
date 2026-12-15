@@ -35,6 +35,9 @@ final class EpisodeIdConversionsTest extends LibraryMutationDatabaseTest
 
     private string $answer = '41';
 
+    /** @var list<int> The series the last pass gave the scan to merge. */
+    private array $written = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -185,6 +188,7 @@ final class EpisodeIdConversionsTest extends LibraryMutationDatabaseTest
         $this->ask(missing: true);
         self::assertSame([['seriesId' => '1399', 'episodeId' => '9']], $this->asked, 'The refresh asks its link.');
         self::assertSame([], $repository->titlesNeverConverted('themoviedb', 3)->getValue(), 'A series whose link was answered is not asked again.');
+        self::assertSame([1], $this->written, 'The scan merges the series once its link is kept, which matches its files by the link.');
 
         $this->ask(missing: true);
         self::assertCount(1, $this->asked, 'The next refresh asks nothing more.');
@@ -225,6 +229,7 @@ final class EpisodeIdConversionsTest extends LibraryMutationDatabaseTest
             new ResultHandler($this->logger),
         );
         $missing ? $conversions->askMissing($context) : $conversions->ask($context, [1]);
+        $this->written = $context->stats->writtenTitleIds();
     }
 
     private function builder(): EpisodeMapBuilder

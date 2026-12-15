@@ -328,6 +328,23 @@ final class HeldEpisodeRepositoryTest extends EpisodeOrderDatabaseTest
             SELECT id, 2, 'sonarr', '1020', '" . self::NOW . "', '" . self::NOW . "' FROM media_files WHERE file_path = '/tv/Some Show/S01E02.mkv'");
     }
 
+    /**
+     * Sonarr has the file named S01E02 on S02E01, as where it kept a release's own file name, so the
+     * dialog of what a server shows wrong names the file by Sonarr's title of S02E01 and compares what
+     * the server shows with it, as the server's cell does.
+     */
+    public function testAFileSonarrHasOnAnotherEpisodeThanItsNameNumbersHoldsThatEpisode(): void
+    {
+        $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (102, 2, 'sonarr', '5102', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("UPDATE mediamanager_entries SET remote_file_id = 5102, release_date = '2011-05-18' WHERE media_entry_id = 2010");
+
+        $held = self::assertSucceeded($this->repository()->atPaths(['/tv/Some Show/S01E02.mkv']))['/tv/Some Show/S01E02.mkv'][0];
+
+        self::assertSame(['Three', 'Three', ['2011-05-18']], [$held->name, $held->sonarrName, $held->dates]);
+        self::assertSame(HeldEpisode::UNCOMPARED, $held->whyNotKnown([], 'The Quicksand Girlfriend'), 'A server that shows the title at the number of the file name proves nothing.');
+        self::assertNull($held->whyNotKnown([], 'Three'));
+    }
+
     private function knows(string $providerId, string $proofs, string $state = 'sure'): void
     {
         $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, proofs_json, joined, created_at, updated_at)
