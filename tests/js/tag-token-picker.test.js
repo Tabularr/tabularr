@@ -181,7 +181,7 @@ describe("tag token picker", () => {
 
         const [anime, kids] = Array.from(node.querySelectorAll("[role='option'] .menu-item-label > .title-tag-chip"));
         expect(anime.style.getPropertyValue("--title-tag-color")).toBe("var(--style-violet)");
-        expect(anime.style.getPropertyValue("--title-tag-fill")).toBe("var(--style-violet-fill)");
+        expect(anime.style.getPropertyValue("--title-tag-fill")).toBe("var(--title-tag-violet-fill)");
         expect(anime.querySelector("i")?.className).toBe("fa-solid fa-dragon");
         expect(kids.getAttribute("style")).toBeNull();
         expect(kids.querySelector("i, .title-tag-chip-dot")).toBeNull();

@@ -147,8 +147,8 @@ export function textCssValue(value) {
 /**
  * Resolves a stored color to the fill of a Colorful chip, for `--title-tag-fill`.
  *
- * It mirrors `TitleTag::cssFill()` in PHP. Only a palette token has a fill of its own, and any
- * other color is "" because tag-chip.css derives its fill.
+ * It mirrors `TitleTag::cssFill()` in PHP. Only a palette token has a fill of its own, such as
+ * `--title-tag-red-fill`, and any other color is "" because tag-chip.css derives its fill.
  *
  * @param {string} value stored color such as "style-red"
  * @returns {string} "" when the color is not a palette token
@@ -156,13 +156,14 @@ export function textCssValue(value) {
 export function colorFillCssValue(value) {
     const raw = String(value || "").trim();
 
-    return SWATCH_SET.has(raw) ? `var(--${raw}-fill)` : "";
+    return SWATCH_SET.has(raw) ? `var(--title-tag-${raw.slice("style-".length)}-fill)` : "";
 }
 
 /**
  * Resolves a fill color to a pill's background, as `StyleDecoration::fillCssValue()` does in
- * PHP. A soft fill is the Colorful chip's, and a solid one is the theme's own for a palette
- * color.
+ * PHP. A palette color has a soft and a solid fill of its own in each theme. Any other color's
+ * soft fill is derived at the theme's lightness and at most its chroma. A Colorful title tag
+ * has paler fills of its own, which `colorFillCssValue()` names.
  *
  * @param {string} value stored color
  * @param {boolean} [soft]
@@ -174,8 +175,9 @@ export function fillCssValue(value, soft = false) {
         return "";
     }
     if (soft) {
-        return colorFillCssValue(color)
-            || `oklch(from ${colorCssValue(color)} var(--title-tag-fill-l) min(c, var(--title-tag-fill-c)) h)`;
+        return SWATCH_SET.has(color)
+            ? `var(--${color}-fill)`
+            : `oklch(from ${colorCssValue(color)} var(--style-soft-fill-l) min(c, var(--style-soft-fill-c)) h)`;
     }
 
     return SWATCH_SET.has(color) ? `var(--${color}-solid)` : colorCssValue(color);

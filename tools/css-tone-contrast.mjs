@@ -11,10 +11,12 @@
 // button, chosen chip, and placeholder are read from its own stylesheet. Muted text has no floor. A style pill is
 // measured too: the Automatic text of every solid and soft fill, every color of the palette as the
 // text of a row at rest, under the pointer, selected, and both, and with each tint a column lays over
-// the row, and white and black as a mark on one.
+// the row, and white and black as a mark on one. A Colorful title tag is measured in every palette
+// color and over the HEX colors: its label at 4.5 to 1 and its icon at 3 to 1 on its fill, on a page
+// and on the details panel's header band. Its fill has no floor against the page behind it.
 // It reads the tokens and the badge fills from the stylesheets and does the color math itself, so
 // a retuned theme is measured as it is written. Every role token, every tone's fill and readable
-// text, every soft fill and text color of the style palette, and the colors in
+// text, every soft fill, title tag fill, and text color of the style palette, and the colors in
 // GAMUT_TOKENS must also lie inside sRGB, because a color outside it is drawn differently on
 // each monitor. Run by `npm run lint:css` and by the merge gate's CssContractsTest; exit 1 =
 // violation. docs/STYLE_GUIDELINES.md, the badge catalog entry, states the rule.
@@ -141,7 +143,30 @@ export function loadThemes(root) {
         });
     });
 
-    return {themes, fills};
+    return {themes, fills, tags: loadTagChip(read("app/tag-chip.css"))};
+}
+
+/**
+ * The colors of a Colorful title tag as tag-chip.css writes them, each over the tag's own color
+ * in `--title-tag-color` or its fill in `--title-tag-fill`: the fill of a color outside the
+ * palette, the icon, and the fill of a tag on the details panel's header band.
+ */
+function loadTagChip(root) {
+    const declared = (selector, property) => {
+        const value = declarations(root, (found) => found === selector)[property];
+        if (value === undefined) {
+            throw new Error(`${selector} sets no ${property} in tag-chip.css`);
+        }
+
+        return value;
+    };
+
+    return {
+        yellowShare: declared(".title-tag-chip", "--title-tag-yellow-share"),
+        fill: declared(".title-tag-chip", "--title-tag-fill"),
+        icon: declared("[data-tag-style=\"colorful\"] .title-tag-chip", "--title-tag-ink"),
+        band: declared(".title-tag-lane > .title-tag-chip", "--title-tag-drawn-fill"),
+    };
 }
 
 /** Replaces each `var()` with its value in the theme, recursively. */
@@ -185,11 +210,11 @@ function argumentsOf(body, separator) {
 
 function arithmetic(expression, channels) {
     const text = expression.replace(/^calc\((.*)\)$/u, "$1").replace(/\b([lch])\b/gu, (name) => String(channels[name]));
-    if (!/^[\d.+\-*/()\s]+$/u.test(text)) {
+    if (!/^(?:min\(|max\(|[\d.+\-*/(),\s])+$/u.test(text)) {
         throw new Error(`Cannot evaluate ${expression}`);
     }
 
-    return Function(`"use strict"; return (${text});`)();
+    return Function(`"use strict"; return (${text.replace(/\b(min|max)\(/gu, "Math.$1(")});`)();
 }
 
 /** A color as `{l, c, h, alpha}` in oklch, from the subset of CSS color syntax the themes use. */
@@ -319,6 +344,55 @@ export function ratio(first, second) {
     return (bright + 0.05) / (dim + 0.05);
 }
 
+// The channel values of the HEX colors a Colorful title tag is measured in, which are the 216
+// colors of the web palette, so every hue is measured from a gray to its most vivid shade.
+const TAG_HEX_STEPS = [0, 51, 102, 153, 204, 255];
+
+/** Every color a title tag is measured in, by name, with its color and the fill the chip has. */
+function tagColors(theme, tags) {
+    const palette = styleColors(theme).map((name) => [name, `var(--style-${name})`, `var(--title-tag-${name}-fill)`]);
+    const custom = TAG_HEX_STEPS.flatMap((r) => TAG_HEX_STEPS.flatMap((g) => TAG_HEX_STEPS.map((b) => {
+        const {l, c, h} = oklch([r, g, b].map((channel) => channel / 255));
+        const hex = [r, g, b].map((channel) => channel.toString(16).padStart(2, "0")).join("");
+
+        return [`#${hex}`, `oklch(${l.toFixed(5)} ${c.toFixed(5)} ${h.toFixed(3)})`, tags.fill];
+    })));
+
+    return [...palette, ...custom];
+}
+
+/**
+ * A Colorful title tag's fill and icon in one color, as colors in oklch: the fill a tag has
+ * everywhere, the one it has on the details panel's header band, and the icon both share.
+ */
+export function tagPaint(theme, tags, tagColor, tagFill) {
+    const own = {...theme, "--title-tag-yellow-share": tags.yellowShare, "--title-tag-color": tagColor, "--title-tag-fill": tagFill};
+    const paint = (value) => color(substitute(value, own));
+
+    return {fill: paint("var(--title-tag-fill)"), band: paint(tags.band), icon: paint(tags.icon)};
+}
+
+/**
+ * The text and the icon of a Colorful title tag on its fill, in every palette color and over the
+ * HEX colors, on a page and on the details panel's header band. A tag's outline has no floor
+ * against what lies behind it, because the fill is a hint and the label is what a person reads.
+ */
+export function measureTags({themes, tags}) {
+    const results = [];
+    for (const [themeName, theme] of Object.entries(themes)) {
+        const text = srgb(color(substitute("var(--text-emphasis)", theme)));
+        for (const [name, tagColor, tagFill] of tagColors(theme, tags)) {
+            const {fill, band, icon} = tagPaint(theme, tags, tagColor, tagFill);
+            for (const [where, ground] of [["", srgb(fill)], [" on the header band", srgb(band)]]) {
+                results.push({label: `${name} title tag text${where} in ${themeName}`, value: ratio(text, ground), floor: MINIMUM});
+                results.push({label: `${name} title tag icon${where} in ${themeName}`, value: ratio(srgb(icon), ground), floor: ICON_MINIMUM});
+            }
+        }
+    }
+
+    return results;
+}
+
 /** What a style text token's name ends with in each state, as app/grid-cells draws it. */
 export const TEXT_STATES = ["", "-hover", "-selected", "-selected-hover", "-highlight", "-highlight-hover", "-highlight-selected", "-highlight-selected-hover"];
 const ROW_STATES = ["row", "hovered row", "selected row", "hovered selected row"];
@@ -398,8 +472,8 @@ function measureStyles(themeName, theme, resolve, push) {
             painted(srgb(resolve(`var(--style-${name}-solid)`))), bright ? BRIGHT_SOLID_MINIMUM : MINIMUM, painted);
         push(`soft pill text on --style-${name}-fill`, soft, srgb(resolve(`var(--style-${name}-fill)`)), MINIMUM);
     }
-    const l = parseFloat(theme["--title-tag-fill-l"]);
-    const cap = parseFloat(theme["--title-tag-fill-c"]);
+    const l = parseFloat(theme["--style-soft-fill-l"]);
+    const cap = parseFloat(theme["--style-soft-fill-c"]);
     for (let h = 0; h < 360; h += SOFT_HUE_STEP) {
         for (const c of [0, cap]) {
             push(`soft pill text on a fill of hue ${h} and chroma ${c}`, soft, srgb({l, c, h}), MINIMUM);
@@ -538,21 +612,28 @@ export function measureSite(root) {
     });
 }
 
-/** Every gamut-checked color in every theme, labeled `<token> in <theme>`. */
-export function gamut({themes}) {
+/**
+ * Every gamut-checked color in every theme, labeled `<token> in <theme>`. With the tag chip's
+ * colors it holds each palette fill on the details panel's header band too.
+ */
+export function gamut({themes, tags}) {
     const results = [];
     for (const [themeName, theme] of Object.entries(themes)) {
         const roles = Object.keys(theme).filter((name) => parseRoleName(name) !== null);
         // A text color that is the palette's own is drawn wherever that color is, so only a tuned one is checked.
         const tuned = (name) => TEXT_STATES.map((state) => `--style-${name}-text${state}`).filter((token) => !theme[token].startsWith("var("));
         const shade = (name) => (theme[`--style-${name}-icon-selected`]?.startsWith("var(") === false ? [`--style-${name}-icon-selected`] : []);
-        const styleTokens = styleColors(theme).flatMap((name) => [`--style-${name}-fill`, ...tuned(name), ...shade(name)]);
+        const styleTokens = styleColors(theme).flatMap((name) => [`--style-${name}-fill`, `--title-tag-${name}-fill`, ...tuned(name), ...shade(name)]);
         const tokens = new Set([...TONES.flatMap((tone) => [`--${tone}`, `--${tone}-text`]), ...GAMUT_TOKENS, ...styleTokens, ...roles]);
         for (const token of [...tokens].sort()) {
             const value = color(substitute(`var(${token})`, theme));
             if (value !== null) {
                 results.push({label: `${token} in ${themeName}`, inside: inGamut(value)});
             }
+        }
+        for (const name of tags === undefined ? [] : styleColors(theme)) {
+            const {band} = tagPaint(theme, tags, `var(--style-${name})`, `var(--title-tag-${name}-fill)`);
+            results.push({label: `--title-tag-${name}-fill on the header band in ${themeName}`, inside: inGamut(band)});
         }
     }
 
@@ -564,7 +645,7 @@ function runCli() {
     const loaded = loadThemes(root);
     const missing = TONES.filter((tone) => loaded.fills[tone] === undefined);
     const failures = missing.map((tone) => `.badge--${tone} has no background in badge.css`);
-    for (const {label, value, floor} of [...measure(loaded), ...measureSite(root)]) {
+    for (const {label, value, floor} of [...measure(loaded), ...measureTags(loaded), ...measureSite(root)]) {
         if (value < floor) {
             failures.push(`${label}: ${value.toFixed(2)} to 1, below ${floor}`);
         }

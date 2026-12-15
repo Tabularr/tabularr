@@ -5,10 +5,10 @@
     {"color": "style-yellow", "soft": true, "fill": "var(--style-yellow-fill)", "ink": "var(--text-emphasis)"},
     {"color": "style-white", "soft": true, "fill": "var(--style-white-fill)", "ink": "var(--text-emphasis)"},
     {"color": "#7c3aed", "soft": false, "fill": "#7c3aed", "ink": "#ffffff"},
-    {"color": "#7c3aed", "soft": true, "fill": "oklch(from #7c3aed var(--title-tag-fill-l) min(c, var(--title-tag-fill-c)) h)", "ink": "var(--text-emphasis)"},
+    {"color": "#7c3aed", "soft": true, "fill": "oklch(from #7c3aed var(--style-soft-fill-l) min(c, var(--style-soft-fill-c)) h)", "ink": "var(--text-emphasis)"},
     {"color": "#fff", "soft": false, "fill": "#fff", "ink": "#000000"},
     {"color": "Aquamarine", "soft": false, "fill": "aquamarine", "ink": "#000000"},
-    {"color": "Aquamarine", "soft": true, "fill": "oklch(from aquamarine var(--title-tag-fill-l) min(c, var(--title-tag-fill-c)) h)", "ink": "var(--text-emphasis)"},
+    {"color": "Aquamarine", "soft": true, "fill": "oklch(from aquamarine var(--style-soft-fill-l) min(c, var(--style-soft-fill-c)) h)", "ink": "var(--text-emphasis)"},
     {"color": "accent2-icon", "soft": false, "fill": "var(--accent2-icon)", "ink": "oklch(from var(--accent2-icon) calc((0.56 - l) * 1000) 0 0)"},
     {"color": "text", "soft": false, "fill": "var(--text)", "ink": "oklch(from var(--text) calc((0.56 - l) * 1000) 0 0)"},
     {"color": "#101010ff", "soft": false, "fill": "#101010ff", "ink": "#ffffff"},
@@ -17,6 +17,6 @@
     {"color": "#0008", "soft": false, "fill": "#0008", "ink": "#ffffff"},
     {"color": "#0007", "soft": false, "fill": "#0007", "ink": "var(--text-emphasis)"},
     {"color": "#10101010", "soft": false, "fill": "#10101010", "ink": "var(--text-emphasis)"},
-    {"color": "accent2-icon", "soft": true, "fill": "oklch(from var(--accent2-icon) var(--title-tag-fill-l) min(c, var(--title-tag-fill-c)) h)", "ink": "var(--text-emphasis)"}
+    {"color": "accent2-icon", "soft": true, "fill": "oklch(from var(--accent2-icon) var(--style-soft-fill-l) min(c, var(--style-soft-fill-c)) h)", "ink": "var(--text-emphasis)"}
   ]
 }

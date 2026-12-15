@@ -41,9 +41,9 @@ final class TitleTagColorPaletteTest extends TestCase
     ];
 
     /**
-     * A Colorful chip of a palette color takes its fill from `--<token>-fill`, which
-     * `TitleTag::cssFill()` names. A theme without it paints the chip neutral. A Solid pill takes
-     * `--<token>-solid` under `--<token>-content`.
+     * A Colorful chip of a palette color takes its fill from `--title-tag-<color>-fill`, which
+     * `TitleTag::cssFill()` names. A theme without it paints the chip neutral. A Soft pill takes
+     * `--<token>-fill`, and a Solid one `--<token>-solid` under `--<token>-content`.
      */
     #[DataProvider('themeStylesheets')]
     public function testEveryPaletteTokenHasAFillInTheTheme(string $theme, string $path): void
@@ -57,6 +57,10 @@ final class TitleTagColorPaletteTest extends TestCase
                     $missing[] = $token . '-' . $part;
                 }
             }
+            $fill = substr((string) TitleTag::cssFill($token), strlen('var('), -1);
+            if (preg_match('/' . preg_quote($fill, '/') . '\s*:/', $css) !== 1) {
+                $missing[] = $fill;
+            }
         }
 
         self::assertSame([], $missing, sprintf('The %s theme does not define: %s.', $theme, implode(', ', $missing)));
@@ -65,8 +69,8 @@ final class TitleTagColorPaletteTest extends TestCase
     /** Only a palette token has a fill of its own. tag-chip.css derives every other one. */
     public function testOnlyAPaletteTokenHasAFill(): void
     {
-        self::assertSame('var(--style-red-fill)', TitleTag::cssFill('style-red'));
-        self::assertSame('var(--style-black-fill)', TitleTag::cssFill(' style-black '));
+        self::assertSame('var(--title-tag-red-fill)', TitleTag::cssFill('style-red'));
+        self::assertSame('var(--title-tag-black-fill)', TitleTag::cssFill(' style-black '));
         self::assertNull(TitleTag::cssFill('#ff8800'));
         self::assertNull(TitleTag::cssFill('aquamarine'));
         self::assertNull(TitleTag::cssFill('style-mauve'));
