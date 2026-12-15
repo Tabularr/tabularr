@@ -23,9 +23,9 @@ use App\Library\TitleHistory\TitleHistory;
 /**
  * The `media_title_folder_choices` rows: the title folder names kept on purpose.
  *
- * A mark is user data, so only the user's own Keep and Stop Keeping change it, and Shorten Long
- * Paths for Windows when it gives a folder a shorter name, and a confirmed purge of its title
- * deletes it.
+ * A mark is user data, so only the user's own Keep and Stop Keeping change it, and a task that
+ * gives a folder a name of Tabularr's own, as Shorten Long Paths for Windows does, and a confirmed
+ * purge of its title deletes it.
  */
 class MediaTitleFolderChoiceRepository
 {
@@ -67,15 +67,15 @@ class MediaTitleFolderChoiceRepository
     }
 
     /**
-     * Marks the name Shorten Long Paths for Windows gives the folder of the title at `$titlePath`
-     * as kept on purpose, with {@see MediaTitleFolderChoice::REASON_SHORTENED}, before the media
-     * manager moves the folder, so Rename Title Folders to Match Media Manager never gives the long
-     * name back. A mark of a folder that did not move matches no folder and changes nothing. The
-     * answer is how many titles were marked, which is 0 for a folder the library holds no title at.
+     * Marks the name a task gives the folder of the title at `$titlePath` as kept on purpose, with
+     * the {@see MediaTitleFolderChoice} reason that says what gave it, before the folder moves, so
+     * no later run gives the media manager's name or the format's back. A mark of a folder that did
+     * not move matches no folder and changes nothing. The answer is how many titles were marked,
+     * which is 0 for a folder the library holds no title at.
      *
      * @return Result<int>
      */
-    public function keepShortened(string $titlePath, string $folderName, string $managerId, string $now): Result
+    public function keepGivenName(string $titlePath, string $folderName, string $managerId, string $reason, string $now): Result
     {
         return $this->asTabularr(fn(): Result => $this->runner->execute(
             'INSERT INTO media_title_folder_choices (media_title_id, folder_name, manager_id, kept_at, reason)
@@ -90,21 +90,21 @@ class MediaTitleFolderChoiceRepository
                 ':folder_name' => [$folderName, SQLITE3_TEXT],
                 ':manager_id'  => [$managerId, SQLITE3_TEXT],
                 ':now'         => [$now, SQLITE3_TEXT],
-                ':reason'      => [MediaTitleFolderChoice::REASON_SHORTENED, SQLITE3_TEXT],
+                ':reason'      => [$reason, SQLITE3_TEXT],
             ],
-            'keepShortened',
+            'keepGivenName',
             LogCategory::forClass(self::class),
-        ), 'keepShortened');
+        ), 'keepGivenName');
     }
 
     /**
-     * Takes back the mark {@see keepShortened()} gave the title at `$titlePath` for `$folderName`,
-     * when its media manager moved nothing, so the title is left with no mark. A mark any other run
-     * or person gave it since stays.
+     * Takes back the mark {@see keepGivenName()} gave the title at `$titlePath` for `$folderName`,
+     * when its folder did not move, so the title is left with no mark. A mark any other run or
+     * person gave it since stays.
      *
      * @return Result<int>
      */
-    public function forgetShortened(string $titlePath, string $folderName): Result
+    public function forgetGivenName(string $titlePath, string $folderName, string $reason): Result
     {
         return $this->asTabularr(fn(): Result => $this->runner->execute(
             'DELETE FROM media_title_folder_choices
@@ -114,16 +114,15 @@ class MediaTitleFolderChoiceRepository
             [
                 ':title_path'  => [PathNormalizer::normalize($titlePath), SQLITE3_TEXT],
                 ':folder_name' => [$folderName, SQLITE3_TEXT],
-                ':reason'      => [MediaTitleFolderChoice::REASON_SHORTENED, SQLITE3_TEXT],
+                ':reason'      => [$reason, SQLITE3_TEXT],
             ],
-            'forgetShortened',
+            'forgetGivenName',
             LogCategory::forClass(self::class),
-        ), 'forgetShortened');
+        ), 'forgetGivenName');
     }
 
     /**
-     * Runs a write Shorten Long Paths for Windows makes, and names it Tabularr's in the Title
-     * History, whose trigger otherwise says a person kept the folder name.
+     * Runs a write a task makes, and names it Tabularr's in the Title History, whose trigger otherwise says a person kept the folder name.
      *
      * @param callable(): Result<int> $write
      * @return Result<int>

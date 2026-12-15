@@ -124,6 +124,15 @@ class TitleFolderReport extends AbstractBatchProcessor
     /** The Kept column's value for a folder whose name Shorten Long Paths for Windows gave it, which is kept on purpose for that reason. */
     public const string SHORTENED_VALUE = 'Kept, Shortened for Windows';
 
+    /** The Kept column's value for a folder whose name Replace Special Characters gave it, kept on purpose for that reason. */
+    public const string CHARACTERS_VALUE = 'Kept, Special Characters Replaced';
+
+    /** The Kept column's value for a folder whose name Shorten Long Titles gave it, kept on purpose for that reason. */
+    public const string TITLE_LENGTH_VALUE = 'Kept, Long Title Shortened';
+
+    /** The Kept column's value for a folder whose name both options gave it, kept on purpose for that reason. */
+    public const string CHARACTERS_AND_LENGTH_VALUE = 'Kept, Special Characters Replaced and Long Title Shortened';
+
     #[SkipReason(when: 'The file sits directly in a library root, or outside every library, so it has no title folder to compare.', blocked: true)]
     private const string NO_TITLE_FOLDER = 'The file is not inside a title folder';
 
@@ -144,6 +153,9 @@ class TitleFolderReport extends AbstractBatchProcessor
 
     #[SkipReason(when: 'The folder still has the shorter name *Shorten Long Paths for Windows* gave it so that its files fit a Windows path, its ID is unchanged, and *Include Kept Folder Names* is off.')]
     private const string SHORTENED = 'Shorten Long Paths for Windows shortened the folder name, which is kept on purpose';
+
+    #[SkipReason(when: 'The folder still has the folder name that *Replace Special Characters* or *Shorten Long Titles* of a task that renames title folders gave it, its ID is unchanged, and *Include Kept Folder Names* is off.')]
+    private const string GIVEN_BY_OPTION = '{option} gave the folder name, which is kept on purpose';
 
     private const array PROVIDERS = ['tvdb' => 'TVDB', 'tmdb' => 'TMDB', 'imdb' => 'IMDb'];
 
@@ -253,7 +265,13 @@ class TitleFolderReport extends AbstractBatchProcessor
     {
         $keep = $this->keepFor($titlePath);
         if ($keep !== null && $keep->hides($comparison) && !$this->includesKept()) {
-            return ProcessOutcome::unchanged($keep->isShortened() ? TaskSkip::of(self::SHORTENED) : TaskSkip::of(self::KEPT));
+            $option = $keep->givenByOptions();
+
+            return ProcessOutcome::unchanged(match (true) {
+                $option !== null     => TaskSkip::of(self::GIVEN_BY_OPTION, option: $option),
+                $keep->isShortened() => TaskSkip::of(self::SHORTENED),
+                default              => TaskSkip::of(self::KEPT),
+            });
         }
         $this->logger->info('Title folder: ' . LogText::path($titlePath));
         $this->logger->info('Differences: ' . $comparison->labels() . '. Suggested folder: ' . (LogText::path($comparison->suggestedFolder ?? 'none')) . '.');
@@ -265,7 +283,7 @@ class TitleFolderReport extends AbstractBatchProcessor
             self::RESULT_SUGGESTED   => $comparison->suggestedFolder ?? '',
             self::RESULT_FOLDER_ID   => $comparison->folderId,
             self::RESULT_MANAGER_ID  => $comparison->managerId,
-            self::RESULT_KEPT        => $keep !== null && $keep->folderName === $comparison->currentFolder ? ($keep->isShortened() ? self::SHORTENED_VALUE : self::KEPT_VALUE) : '',
+            self::RESULT_KEPT        => $keep !== null && $keep->folderName === $comparison->currentFolder ? self::keptValue($keep) : '',
         ];
         foreach ($files as $file) {
             $this->recordFileResult($file, null, $values);
@@ -310,6 +328,18 @@ class TitleFolderReport extends AbstractBatchProcessor
         $found = $this->keeps->findForTitlePath($titlePath)->log($this->resultHandler, __METHOD__);
 
         return $found->isSuccess() ? $found->getValue() : null;
+    }
+
+    /** The Kept column's value, which says what gave the folder the name that is kept. */
+    private static function keptValue(MediaTitleFolderChoice $keep): string
+    {
+        return match ($keep->reason) {
+            MediaTitleFolderChoice::REASON_SHORTENED             => self::SHORTENED_VALUE,
+            MediaTitleFolderChoice::REASON_CHARACTERS            => self::CHARACTERS_VALUE,
+            MediaTitleFolderChoice::REASON_TITLE_LENGTH          => self::TITLE_LENGTH_VALUE,
+            MediaTitleFolderChoice::REASON_CHARACTERS_AND_LENGTH => self::CHARACTERS_AND_LENGTH_VALUE,
+            default                                              => self::KEPT_VALUE,
+        };
     }
 
     private function includesKept(): bool

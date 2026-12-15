@@ -6,40 +6,25 @@ namespace App\Tasks\User\Rename;
 
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Files\FileTransfer;
-use App\Core\Files\RemoteRenameWait;
 use App\Core\Files\TitleCutRules;
 use App\Core\Files\TitleFolderCut;
 use App\Core\Files\WholeWordFit;
-use App\Core\Logging\LogCategory;
-use App\Core\Logging\LoggerInterface;
-use App\Core\Logging\LogText;
 use App\Core\Models\Result;
-use App\Core\Models\ResultStatus;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
-use App\Library\Files\MediaWriteTransaction;
-use App\Library\Libraries\Location\MediaLocationMove;
-use App\Library\Libraries\Location\MediaLocationMoveRepository;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\Rename\SidecarFiles;
 use App\Library\Rename\SidecarFolderListing;
 use App\Library\Scanner\FolderIdParser;
-use App\MediaManager\MediaManagerFolderRenamer;
-use App\MediaManager\MediaManagerFolderRenamers;
 use App\MediaManager\MediaManagerPathContexts;
-use App\MediaManager\MediaManagerPathRouter;
-use App\MediaManager\Models\MediaManagerFolderRename;
-use App\MediaManager\Models\MediaManagerFolderRenameState;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
-use App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository;
 use App\MediaServer\MediaServerFolderIds;
-use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\User\Manage\MovedAlong;
 
 /**
@@ -52,13 +37,9 @@ use App\Tasks\User\Manage\MovedAlong;
  * brackets or braces stay and no season folder, library root, or other folder changes. A title no
  * Sonarr or Radarr holds keeps its folder, and so does a folder whose name carries no ID tag that
  * every media server showing its library reads, because a media server matches a folder with no ID
- * by its name, and a shorter name can match another work. The media manager moves the folder with `moveFiles`, as
- * Rename Title Folders to Match Media Manager has it move one, so it holds the new path. The new
- * name is kept on purpose before the request is sent, so a run stopped at any point leaves the
- * folder either moved with its name kept or not moved at all, and Rename Title Folders to Match
- * Media Manager never gives the long name back. The run then waits until this host sees the folder
- * at its new path, moves the stored paths of the title and its files to it, so each keeps its ID
- * and its history, and tells the media servers, which keep each file's watch state and added date.
+ * by its name, and a shorter name can match another work. {@see KeptTitleFolderMove} has the media
+ * manager move the folder and keeps the shorter name on purpose, so Rename Title Folders to Match
+ * Media Manager never gives the long name back.
  */
 class TitleFolderShortening
 {
@@ -70,19 +51,12 @@ class TitleFolderShortening
 
     public function __construct(
         private readonly TitlePathResolver $titlePaths,
-        private readonly MediaManagerPathRouter $router,
-        private readonly MediaManagerFolderRenamers $folderRenamers,
         private readonly MediaManagerPathContexts $pathContexts,
-        private readonly RemoteRenameWait $remoteRenameWait,
-        private readonly LibraryChangeBroadcaster $broadcaster,
-        private readonly MediaTitleFolderChoiceRepository $folderChoices,
+        private readonly KeptTitleFolderMove $folderMove,
         private readonly ShortenedFileNameRepository $shortenedNames,
-        private readonly MediaLocationMoveRepository $storedPaths,
-        private readonly MediaWriteTransaction $writeTransaction,
         private readonly RenamedNameFitter $fitter,
         private readonly SidecarFiles $sidecarFiles,
         private readonly ResultHandler $resultHandler,
-        private readonly LoggerInterface $logger,
         private readonly MediaServerFolderIds $folderIds,
     ) {}
 
@@ -158,10 +132,9 @@ class TitleFolderShortening
 
     /**
      * Asks the media manager to move the planned folder, or in a dry run asks it only whether it
-     * holds the title. In a real run the new name is kept on purpose first, and once the media
-     * manager has moved the folder and this host sees it, the stored paths of the title and its
-     * files follow it, and then the media servers are told when `$askMediaServers` says so. The
-     * plan says afterwards whether the folder moved, and why not.
+     * holds the title, through {@see KeptTitleFolderMove}. The media servers are told of a moved
+     * folder when `$askMediaServers` says so. The plan says afterwards whether the folder moved,
+     * and why not.
      */
     public function move(TitleFolderPlan $plan, bool $dryRun, bool $askMediaServers): TitleFolderPlan
     {
@@ -169,132 +142,17 @@ class TitleFolderShortening
             return $plan;
         }
         $plan->asked = true;
-        $renamer = $this->renamerFor($plan->titlePath);
-        if ($renamer === null) {
-            return $plan->keptBecause('no Sonarr or Radarr holds its title');
+        $result = $this->folderMove->move($plan->titlePath, $plan->newName, MediaTitleFolderChoice::REASON_SHORTENED, $plan->manager, $dryRun, $askMediaServers);
+        if ($result->keepsName()) {
+            return $plan->keptBecause($result->keptReason);
         }
-        $before = null;
-        if (!$dryRun) {
-            // The name is kept before the request, so a run stopped after it leaves the folder
-            // moved with its name kept. The mark the title had is read first, so a request the
-            // media manager answers without moving anything gives it back.
-            $found = $this->folderChoices->findForTitlePath($plan->titlePath)->log($this->resultHandler, __METHOD__);
-            $kept = $found->isFailure() ? $found : $this->folderChoices->keepShortened($plan->titlePath, $plan->newName, '', DbClock::now())->log($this->resultHandler, __METHOD__);
-            if ($kept->isFailure()) {
-                return $plan->keptBecause('Tabularr could not record its new name as one kept on purpose, so it did not ask ' . $plan->manager . ' to move it');
-            }
-            $before = $found->getValue();
-        }
-
-        $requested = $renamer->moveTitleFolder($plan->titlePath, $plan->newName)->log($this->resultHandler, __METHOD__);
-        if ($requested->isFailure()) {
-            $this->giveBackChoice($plan, $dryRun, $before);
-
-            return $plan->keptBecause($plan->manager . ' did not move it: ' . $requested->getMessage());
-        }
-        // getStatus() rather than isNoOp(): the isFailure() guard above narrows the Result past a
-        // no-op for PHPStan, which then deems the check impossible.
-        if ($requested->getStatus() === ResultStatus::NoOp) {
-            $this->giveBackChoice($plan, $dryRun, $before);
-
-            return $plan->keptBecause($plan->manager . ' holds its title at another folder');
-        }
-        $rename = $requested->getValue();
-        if ($rename->newTitlePath !== '') {
-            $plan->newTitlePath = PathNormalizer::normalize($rename->newTitlePath);
-        }
-        if ($dryRun) {
-            return $plan;
-        }
-        if ($rename->managerId !== '') {
-            $this->folderChoices->keepShortened($plan->titlePath, $plan->newName, $rename->managerId, DbClock::now())->log($this->resultHandler, __METHOD__);
-        }
-
-        return $this->awaitMove($plan, $renamer, $rename, $askMediaServers);
-    }
-
-    /**
-     * Gives the title back the mark it had before a real run kept the shortened name, or no mark
-     * when it had none, once the media manager answered without moving the folder. A request it
-     * accepted keeps the shortened name even when the move does not finish in time, because the
-     * media manager can still move the folder after the run gives up waiting.
-     */
-    private function giveBackChoice(TitleFolderPlan $plan, bool $dryRun, ?MediaTitleFolderChoice $before): void
-    {
-        if ($dryRun || $plan->newName === null) {
-            return;
-        }
-        $restored = $before === null
-            ? $this->folderChoices->forgetShortened($plan->titlePath, $plan->newName)
-            : $this->folderChoices->keep($before->mediaTitleId, $before->folderName, $before->managerId, $before->keptAt, $before->reason);
-        $restored->log($this->resultHandler, __METHOD__);
-    }
-
-    /** The folder's plan once the media manager answered a request that moves it. */
-    private function awaitMove(TitleFolderPlan $plan, MediaManagerFolderRenamer $renamer, MediaManagerFolderRename $rename, bool $askMediaServers): TitleFolderPlan
-    {
-        $sameFolder = FileTransfer::isCaseOnlyRename($plan->titlePath, $plan->newTitlePath);
-        if ($rename->state === MediaManagerFolderRenameState::Requested) {
-            $done = $renamer->awaitTitleFolderMove($rename)->log($this->resultHandler, __METHOD__);
-            // A media manager that took the request and could not be asked whether the move
-            // finished may have moved the folder all the same, so the disk decides, because a
-            // folder already at its new path is a title whose rows have to follow it. A change of
-            // letter case alone shows no difference on a file system that ignores case, so it
-            // is kept.
-            if (!$done->isSuccess() && ($sameFolder || !$this->remoteRenameWait->seenNow($plan->titlePath, $plan->newTitlePath))) {
-                return $plan->keptBecause($plan->manager . ' was asked to move it, and did not finish: ' . $done->getMessage());
-            }
-        }
-        $seen = $sameFolder ? is_dir(WindowsLongPath::forPhp($plan->newTitlePath)) : $this->remoteRenameWait->untilSeen($plan->titlePath, $plan->newTitlePath);
-        if (!$seen) {
-            return $plan->keptBecause($plan->manager . ' finished, and the folder is not at its new path');
-        }
-        $plan->state = TitleFolderPlan::MOVED;
-        $this->moved[$plan->titlePath] = $plan->newTitlePath;
-        $this->moveStoredPaths($plan->titlePath, $plan->newTitlePath);
-        if ($askMediaServers && $this->broadcaster->mediaServerTakesChanges($plan->titlePath)) {
-            $this->broadcaster->afterMediaManagerMovedFolder($plan->titlePath, $plan->newTitlePath);
+        $plan->newTitlePath = $result->newTitlePath;
+        if ($result->moved) {
+            $plan->state = TitleFolderPlan::MOVED;
+            $this->moved[$plan->titlePath] = $plan->newTitlePath;
         }
 
         return $plan;
-    }
-
-    /**
-     * Moves every stored path at or under the old title folder to the new one in one transaction,
-     * as a media location move does, so the title, its files, their kept names and their history
-     * keep their IDs. It runs before the media servers are told, because a media server's answer
-     * about a folder the library does not hold yet would add a second title there. A title that
-     * already stands at the new folder, which a scan the folder watcher started can add, keeps the
-     * rows where they are, because two titles cannot share one folder, and a warning says so.
-     */
-    private function moveStoredPaths(string $oldTitlePath, string $newTitlePath): void
-    {
-        $category = LogCategory::forClass(self::class);
-        $move = MediaLocationMove::fromInput($oldTitlePath, $newTitlePath)->log($this->resultHandler, __METHOD__);
-        if ($move->isFailure()) {
-            return;
-        }
-        $conflicts = $this->storedPaths->conflictsUnder($newTitlePath)->log($this->resultHandler, __METHOD__);
-        if ($conflicts->isFailure()) {
-            return;
-        }
-        $standing = $conflicts->getValue();
-        if ($standing['titles'] > 0 || $standing['live_files'] > 0 || $standing['library_paths'] > 0) {
-            $this->logger->warning(sprintf(
-                'The library already holds a title at "%s", so the title at "%s" keeps its stored paths. Scan & Update the library, or merge the two titles, to bring its files and history together.',
-                LogText::path($newTitlePath),
-                LogText::path($oldTitlePath),
-            ), $category);
-            return;
-        }
-
-        $location = $move->getValue();
-        $rewritten = $this->writeTransaction->run(fn(): Result => $this->storedPaths->rewrite($location));
-        if (!$rewritten instanceof Result) {
-            $this->logger->error(sprintf('The stored paths under "%s" were not moved to "%s", because the write did not commit.', LogText::path($oldTitlePath), LogText::path($newTitlePath)), $category);
-            return;
-        }
-        $rewritten->log($this->resultHandler, __METHOD__);
     }
 
     /** The plan of one title, measured over every video below its folder. */
@@ -316,7 +174,7 @@ class TitleFolderShortening
                     $folderFloor,
                 ), $manager);
         }
-        if ($context === null || $this->renamerFor($titlePath) === null) {
+        if ($context === null || $this->folderMove->renamerFor($titlePath) === null) {
             return TitleFolderPlan::kept($titlePath, 'no Sonarr or Radarr holds its title');
         }
         $noId = $this->withoutAnId($titlePath, $context->type, $manager);
@@ -475,13 +333,6 @@ class TitleFolderShortening
     public static function folderCanHelp(WholeWordFit $fit): bool
     {
         return !$fit->neverCut && !$fit->notUtf8 && !$fit->pastNameLimit();
-    }
-
-    private function renamerFor(string $titlePath): ?MediaManagerFolderRenamer
-    {
-        $renamer = $this->router->serviceFor($this->folderRenamers, $titlePath, 'moveTitleFolder');
-
-        return $renamer instanceof MediaManagerFolderRenamer ? $renamer : null;
     }
 
     /**

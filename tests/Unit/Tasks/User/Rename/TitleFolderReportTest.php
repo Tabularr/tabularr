@@ -328,6 +328,39 @@ final class TitleFolderReportTest extends TestCase
         self::assertSame('Kept, Shortened for Windows', $this->recorded()[0]['kept'] ?? null);
     }
 
+    /**
+     * A folder whose name an option of a rename task gave is left out with that option's name, and a
+     * run that includes kept names says in its Kept column what the option did.
+     */
+    #[DataProvider('optionReasons')]
+    public function testAFolderNameAnOptionGaveIsKeptForThatReason(string $reason, string $options, string $kept): void
+    {
+        $this->servarr->method('suggestTitleDirectory')->willReturn(self::suggestion('Receiver Extended ★ Edition (2024) {tvdb-447835}', '447835'));
+        $keeps = $this->createStub(MediaTitleFolderChoiceRepository::class);
+        $keeps->method('findForTitlePath')->willReturn(Result::successWithNullableObject(
+            new MediaTitleFolderChoice(3, 'Receiver (2024) {tvdb-447835}', 'tvdb-447835', '2026-12-15 10:00:00', $reason),
+            MediaTitleFolderChoice::class,
+        ));
+        $this->keeps = $keeps;
+
+        [$batch, $first] = $this->batch();
+        $this->task()->processBatch($batch);
+        self::assertFalse($batch->getOutcome($first)?->matched);
+        self::assertSame($options . ' gave the folder name, which is kept on purpose', $batch->getOutcome($first)->report?->summary);
+
+        [$batch, $first] = $this->batch();
+        $this->task(includeKept: true)->processBatch($batch);
+        self::assertSame($kept, $this->recorded()[0]['kept'] ?? null);
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function optionReasons(): iterable
+    {
+        yield 'characters' => [MediaTitleFolderChoice::REASON_CHARACTERS, 'Replace Special Characters', 'Kept, Special Characters Replaced'];
+        yield 'title length' => [MediaTitleFolderChoice::REASON_TITLE_LENGTH, 'Shorten Long Titles', 'Kept, Long Title Shortened'];
+        yield 'both' => [MediaTitleFolderChoice::REASON_CHARACTERS_AND_LENGTH, 'Replace Special Characters and Shorten Long Titles', 'Kept, Special Characters Replaced and Long Title Shortened'];
+    }
+
     /** @return list<array<array-key, mixed>> The values each recorded row carries. */
     private function recorded(): array
     {

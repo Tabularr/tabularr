@@ -207,6 +207,7 @@ final class TitleHistoryPresenter
             TitleEventAction::FolderNameKept => match (true) {
                 !is_string($value['n'] ?? null) => 'Folder name no longer kept on purpose.',
                 ($value['r'] ?? null) === MediaTitleFolderChoice::REASON_SHORTENED => 'Folder name shortened to “' . $value['n'] . '” by Shorten Long Paths for Windows, which keeps it.',
+                MediaTitleFolderChoice::optionsOf(RowCast::string($value['r'] ?? null)) !== null => 'Folder name “' . $value['n'] . '” given by ' . MediaTitleFolderChoice::optionsOf(RowCast::string($value['r'] ?? null)) . ', which keeps it.',
                 default => 'Folder name “' . $value['n'] . '” kept on purpose.',
             },
             TitleEventAction::TagLinkHidden => (RowCast::int($value['h'] ?? null) === 1 ? 'App tag link “' : 'App tag link shown again: “')

@@ -25,6 +25,9 @@ enum TitleFolderTemplateState: string
     /** The folder still has the shorter name Shorten Long Paths for Windows gave it. */
     case Shortened = 'shortened';
 
+    /** The folder still has the name Replace Special Characters or Shorten Long Titles gave it, which the plan's detail names. */
+    case GivenByOption = 'given_by_option';
+
     /** The file sits directly in a library root or outside every library. */
     case NoTitleFolder = 'no_title_folder';
 

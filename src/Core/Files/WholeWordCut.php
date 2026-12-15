@@ -42,15 +42,25 @@ final class WholeWordCut
             return [$ends, false];
         }
 
-        // One word: it ends after each of its characters instead, a character being what a
-        // reader sees as one, so a Thai vowel mark or a joined emoji stays with the letter it is on.
+        // One word: it ends after each of its characters instead.
+        return [self::characterEnds($text), true];
+    }
+
+    /**
+     * The byte offset at which each character of `$text` ends, a character being what a reader
+     * sees as one, so a Thai vowel mark or a joined emoji stays with the letter it is on.
+     *
+     * @return list<int>
+     */
+    public static function characterEnds(string $text): array
+    {
         preg_match_all('/\X/u', $text, $characters, PREG_OFFSET_CAPTURE);
         $ends = [];
         foreach ($characters[0] as [$character, $offset]) {
             $ends[] = $offset + strlen($character);
         }
 
-        return [$ends, true];
+        return $ends;
     }
 
     /**

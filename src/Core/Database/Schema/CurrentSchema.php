@@ -3986,8 +3986,8 @@ SQL;
 
     /**
      * Why a title folder's name is kept on purpose: empty for a name the user kept in Find Renamed
-     * Title Folders, and {@see \App\MediaManager\TitleFolders\MediaTitleFolderChoice::REASON_SHORTENED}
-     * for a name Shorten Long Paths for Windows gave the folder.
+     * Title Folders, and one of the reasons of {@see \App\MediaManager\TitleFolders\MediaTitleFolderChoice}
+     * for a name a task gave the folder.
      */
     public const string FOLDER_CHOICE_REASON = "TEXT NOT NULL DEFAULT ''";
 

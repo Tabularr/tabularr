@@ -22,6 +22,7 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Paths\TitlePathResolver;
+use App\Library\Rename\RepeatedYear;
 use App\Library\Scanner\FolderIdParser;
 use App\MediaManager\Models\MediaManagerFolderRename;
 use App\MediaManager\Models\MediaManagerFolderRenameState;
@@ -256,7 +257,7 @@ class ServarrFolderRenameProcessor
         // it matches the title and the path Sonarr or Radarr holds for it.
         return Result::successWithObject(new MediaManagerFolderSuggestion(
             currentFolder  : $currentFolder,
-            suggestedFolder: $lookupFolder === '' ? null : ServarrRenamePath::removeRepeatingYear($lookupFolder),
+            suggestedFolder: $lookupFolder === '' ? null : RepeatedYear::keptOnce($lookupFolder),
             supported      : true,
             idType         : $idType,
             managerId      : $externalId,
