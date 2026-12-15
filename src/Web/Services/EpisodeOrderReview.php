@@ -1001,6 +1001,48 @@ class EpisodeOrderReview
     }
 
     /**
+     * Keeps several answers for a series together with the step that needs them, such as queueing
+     * the rename Reorder Files starts, so all of them stand or none does. When an answer or the step
+     * fails, the series' matches on the provider are put back as they were before the first answer,
+     * an entry that had no match loses the one it was given, and the series is merged again, so the
+     * person who saw the failure keeps nothing of it.
+     *
+     * @template T
+     * @param array<int, list<string>> $answers What each entry is answered to be, by entry, as {@see answer()} takes it.
+     * @param callable(): Result<T> $then
+     * @return Result<T>
+     */
+    public function answerTogether(int $titleId, string $service, array $answers, callable $then): Result
+    {
+        $before = $this->map->rowsOf($titleId, $service);
+        if ($before->isFailure()) {
+            return Result::databaseFailure($before->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+        $failed = null;
+        foreach ($answers as $entryId => $choice) {
+            $answered = $this->answer($titleId, $entryId, $service, $choice);
+            if ($answered->isFailure()) {
+                $failed = $answered;
+                break;
+            }
+        }
+        $done = $failed ?? $then();
+        if ($done->isSuccess()) {
+            return $done;
+        }
+        $held = array_fill_keys(array_map(static fn(array $row): int => RowCast::int($row['media_entry_id'] ?? null), $before->getValue()), true);
+        $this->map->putBack($titleId, $service, $before->getValue())->log($this->resultHandler, __METHOD__);
+        foreach (array_keys($answers) as $entryId) {
+            if (!isset($held[$entryId])) {
+                $this->map->putBack($titleId, $service, [], $entryId)->log($this->resultHandler, __METHOD__);
+            }
+        }
+        $this->merge->mergeTitles([$titleId])->log($this->resultHandler, __METHOD__);
+
+        return $done;
+    }
+
+    /**
      * Keeps what a person said a file holds: `auto` to match it again, `none`, or the provider's
      * episodes it holds, one or more. The episodes are kept once each, in the order the provider
      * lists them, and an episode the provider no longer lists may stay only where the file's answer

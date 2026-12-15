@@ -13,6 +13,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
+use App\Library\Scanner\MediaPartParser;
 use App\MediaManager\MediaManagerFileRenamer;
 use App\MediaManager\MediaManagerFileRenamers;
 use App\MediaManager\MediaManagerTitles;
@@ -81,7 +82,8 @@ readonly class ReorderFiles
             return Result::databaseFailure('The files of the series could not be read.')->withCategory(LogCategory::forClass(self::class));
         }
         $placed = $placement->getValue();
-        $dialog = $placed['files'] !== [] ? $this->ofSonarr($placed, $askSonarr) : $this->ofTabularr($titleId);
+        $managed = array_any($placed['files'], static fn(array $file): bool => $file['listed']);
+        $dialog = $managed ? $this->ofSonarr($placed, $askSonarr) : $this->ofTabularr($titleId);
         if ($dialog->isFailure()) {
             return $dialog;
         }
@@ -157,6 +159,25 @@ readonly class ReorderFiles
      */
     private function startInSonarr(ReorderFilesDialog $dialog, array $sharing, string $two): Result
     {
+        $followers = [];
+        foreach ($dialog->files as $file) {
+            if ($file->follows !== 0 && $file->fixed === '') {
+                $followers[$file->follows][] = $file;
+            }
+        }
+        foreach (array_merge([], ...$sharing) as $file) {
+            if (isset($followers[$file->id])) {
+                return Result::invalidArgumentFailure(LogText::name($file->fileName) . ' has a part already, so Tabularr cannot name it as a part of another episode, and nothing was reordered. Choose again.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+            }
+        }
+        $joined = array_map(static fn(array $files): array => array_map(static fn(ReorderFilesFile $file): int => $file->id, $files), $sharing);
+        // A file that moves takes its later parts along as the parts of its new episode, which
+        // Sonarr does not manage, so they are named from its new name.
+        foreach ($dialog->moving() as $file) {
+            if (isset($followers[$file->id])) {
+                $sharing[] = [$file, ...$followers[$file->id]];
+            }
+        }
         $moves = [];
         $parts = [];
         $inGroups = [];
@@ -203,56 +224,53 @@ readonly class ReorderFiles
         $sentence = 'Rename Files in Media Manager is queued for ' . CountFormatter::withNoun(count($fileIds), 'file', 'files') . ': Sonarr moves '
             . ($dialog->renames === false ? 'them to the episodes you chose, and they keep their names.' : 'them to the episodes you chose, and then renames them.');
 
-        return $two === ReorderFilesDialog::JOIN ? $this->thenJoin($parts, $sentence) : Result::successWithObject(new ReorderFilesQueued($sentence), 'Queued.', LogLevel::Debug);
+        return $two === ReorderFilesDialog::JOIN ? $this->thenJoin($joined, $sentence) : Result::successWithObject(new ReorderFilesQueued($sentence), 'Queued.', LogLevel::Debug);
     }
 
     /**
      * Keeps the choices where Choose Episodes keeps them and queues Rename Files to Episode Order on
-     * the series, which names each group of files chosen for one episode as its parts. A group is
-     * handed to the task by the files' library ids, because a file is listed here by its episode.
+     * the series, which names each group of files chosen for one episode as its parts. Both happen or
+     * neither does: every read comes first, and a queue that fails takes the choices back, so the
+     * series never keeps choices that no rename follows. A choice is kept for the file's episode,
+     * because Tabularr keeps answers by episode, so a file that moves with another is answered with it.
      *
      * @param list<list<ReorderFilesFile>> $sharing Each group of files chosen for one episode, part 1 first.
      * @return Result<ReorderFilesQueued>
      */
     private function startInTabularr(int $titleId, ReorderFilesDialog $dialog, array $sharing, string $two): Result
     {
-        $parts = $this->libraryIdsOf($titleId, $sharing);
+        $parts = self::partsOf($dialog, $sharing);
         if ($parts->isFailure()) {
             return $parts;
+        }
+        $title = $this->renames->title($titleId);
+        $titlePath = $title->isSuccess() ? $title->getValue()['titlePath'] ?? '' : '';
+        if ($titlePath === '') {
+            return Result::databaseFailure('The folder of the series could not be read, so nothing was reordered.')->withCategory(LogCategory::forClass(self::class));
         }
         $choices = $this->orders->reorderChoices($titleId);
         if ($choices->isFailure()) {
             return $choices;
         }
-        $service = $choices->getValue()['service'];
         // Every part is answered, also the one on its episode already, because a person's answer for
         // the other part takes the episode from a match that is not a person's, which would leave
         // that file with no episode.
-        $answering = [];
+        $answers = [];
         foreach ([...array_merge([], ...$sharing), ...$dialog->moving()] as $file) {
-            $answering[$file->id] ??= $file;
-        }
-        foreach ($answering as $file) {
-            $answered = $this->orders->answer($titleId, $file->id, $service, [$file->chosen])->log($this->resultHandler, __METHOD__);
-            if ($answered->isFailure()) {
-                return $answered;
+            if ($file->hasList()) {
+                $answers[$file->entryId] ??= [$file->chosen];
             }
         }
-        $title = $this->renames->title($titleId);
-        $titlePath = $title->isSuccess() ? $title->getValue()['titlePath'] ?? '' : '';
-        if ($titlePath === '') {
-            return Result::databaseFailure('The folder of the series could not be read.')->withCategory(LogCategory::forClass(self::class));
-        }
-        $launched = $this->taskHandler->launch([
+        $launched = $this->orders->answerTogether($titleId, $choices->getValue()['service'], $answers, fn(): Result => $this->taskHandler->launch([
             'task_key'       => $this->taskRegistry->keyFor(RenameToEpisodeOrder::class),
             'target_paths'   => [$titlePath],
             'trigger_source' => 'manual',
             'options'        => [RenameToEpisodeOrder::CHOSEN_PARTS => (new ChosenEpisodes(parts: $parts->getValue()))->toText()],
-        ])->log($this->resultHandler, __METHOD__);
+        ])->log($this->resultHandler, __METHOD__));
         if ($launched->isFailure()) {
             return $launched;
         }
-        $renamed = array_unique([...array_map(static fn(ReorderFilesFile $file): int => $file->id, $dialog->moving()), ...array_merge([], ...array_map(static fn(array $files): array => array_map(static fn(ReorderFilesFile $file): int => $file->id, $files), $sharing))]);
+        $renamed = array_unique([...array_map(static fn(ReorderFilesFile $file): int => $file->id, $dialog->moving()), ...array_merge([], ...$parts->getValue())]);
         $sentence = 'Rename Files to Episode Order is queued for this series, and it renames ' . CountFormatter::withNoun(count($renamed), 'file', 'files') . ' to the episodes you chose'
             . ($sharing === [] ? '.' : ', with the files chosen for one episode named as its parts.');
 
@@ -260,42 +278,25 @@ readonly class ReorderFiles
     }
 
     /**
-     * The library ids of the files of each group, part 1 first. A file is listed by its episode for a
-     * series no media manager manages, and a group whose episode holds more than one video, such as
-     * two versions, cannot be named as parts.
+     * The library ids of the files of each group, part 1 first. A group with a file that shares its
+     * episode with another file, such as a second version or a part it has already, cannot be named
+     * as parts, because Tabularr keeps one answer for the episode of both.
      *
      * @param list<list<ReorderFilesFile>> $sharing
      * @return Result<list<list<int>>>
      */
-    private function libraryIdsOf(int $titleId, array $sharing): Result
+    private static function partsOf(ReorderFilesDialog $dialog, array $sharing): Result
     {
-        if ($sharing === []) {
-            return Result::successWithArray([], 'No parts.', LogLevel::Debug);
-        }
-        $files = $this->renames->files($titleId);
-        if ($files->isFailure()) {
-            return Result::databaseFailure('The files of the series could not be read.')->withCause($files)->withCategory(LogCategory::forClass(self::class));
-        }
-        $byEntry = [];
-        foreach ($files->getValue() as $file) {
-            /** @var EpisodeRenameFile $file */
-            if (count($file->entryIds) === 1) {
-                $byEntry[$file->entryIds[0]][] = $file->mediaFileId;
-            }
-        }
-        $groups = [];
+        $perEntry = array_count_values(array_map(static fn(ReorderFilesFile $file): int => $file->entryId, $dialog->files));
         foreach ($sharing as $group) {
-            $ids = [];
             foreach ($group as $file) {
-                if (count($byEntry[$file->id] ?? []) !== 1) {
-                    return Result::invalidArgumentFailure('Tabularr has more than one file, or no file, on the episode of ' . LogText::name($file->fileName) . ', so it cannot name the files as parts, and nothing was renamed. Choose again.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+                if (($perEntry[$file->entryId] ?? 0) !== 1) {
+                    return Result::invalidArgumentFailure('Tabularr has more than one file on the episode of ' . LogText::name($file->fileName) . ', so it cannot name the files as parts, and nothing was reordered. Choose again.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
                 }
-                $ids[] = $byEntry[$file->id][0];
             }
-            $groups[] = $ids;
         }
 
-        return Result::successWithArray($groups, 'Parts read.', LogLevel::Debug);
+        return Result::successWithArray(array_map(static fn(array $group): array => array_map(static fn(ReorderFilesFile $file): int => $file->id, $group), $sharing), 'Parts read.', LogLevel::Debug);
     }
 
     /**
@@ -324,7 +325,11 @@ readonly class ReorderFiles
     }
 
     /**
-     * @param array{episodes: list<array{id: int, season: int, number: int, title: string}>, files: list<array{fileId: int, path: string, fileName: string, episodeIds: list<int>}>} $placed
+     * The files of a series Sonarr manages, each by its library id. A file Sonarr does not manage
+     * that is a later part of an episode Sonarr has a file on, by its part ending, moves with that
+     * file, as Keep as Parts names it, and any other file Sonarr does not manage stays where it is.
+     *
+     * @param array{episodes: list<array{id: int, season: int, number: int, title: string}>, files: list<array{fileId: int, path: string, fileName: string, episodeIds: list<int>, listed: bool}>} $placed
      * @return Result<ReorderFilesDialog>
      */
     private function ofSonarr(array $placed, bool $askSonarr): Result
@@ -334,17 +339,35 @@ readonly class ReorderFiles
         foreach ($placed['episodes'] as $episode) {
             $codes[$episode['id']] = EpisodeCode::episode($episode['season'], $episode['number']);
         }
-        $files = [];
+        // The first file Sonarr manages on each single episode, which a later part moves with.
+        $leaders = [];
         foreach ($placed['files'] as $file) {
-            if (count($file['episodeIds']) !== 1) {
+            if ($file['listed'] && count($file['episodeIds']) === 1) {
+                $leaders[$file['episodeIds'][0]] ??= $file['fileId'];
+            }
+        }
+        $files = [];
+        $managed = null;
+        foreach ($placed['files'] as $file) {
+            $single = count($file['episodeIds']) === 1;
+            $now = $single ? (string) $file['episodeIds'][0] : '';
+            if (!$file['listed']) {
+                $leader = $single ? $leaders[$file['episodeIds'][0]] ?? 0 : 0;
+                $isPart = MediaPartParser::partEnding(pathinfo($file['fileName'], PATHINFO_FILENAME)) !== '';
+                $files[] = $leader !== 0 && $isPart
+                    ? new ReorderFilesFile($file['fileId'], $file['fileName'], $now, $now, follows: $leader)
+                    : new ReorderFilesFile($file['fileId'], $file['fileName'], $now, $now, ReorderFilesFile::NOT_MANAGED);
+                continue;
+            }
+            $managed ??= $file['path'];
+            if (!$single) {
                 $files[] = new ReorderFilesFile($file['fileId'], $file['fileName'], '', '', implode(', ', array_map(static fn(int $id): string => $codes[$id] ?? '', $file['episodeIds'])) ?: ReorderFilesFile::ON_NO_EPISODE);
                 continue;
             }
-            $now = (string) $file['episodeIds'][0];
             $files[] = new ReorderFilesFile($file['fileId'], $file['fileName'], $now, $now);
         }
 
-        return Result::successWithObject(new ReorderFilesDialog(ReorderFilesDialog::SONARR, $files, $episodes, $askSonarr ? $this->renames($placed['files'][0]['path']) : null), 'Read.', LogLevel::Debug);
+        return Result::successWithObject(new ReorderFilesDialog(ReorderFilesDialog::SONARR, $files, $episodes, $askSonarr && $managed !== null ? $this->renames($managed) : null), 'Read.', LogLevel::Debug);
     }
 
     /** @return Result<ReorderFilesDialog> */
@@ -355,7 +378,13 @@ readonly class ReorderFiles
             return $choices;
         }
         $read = $choices->getValue();
-        $files = array_map(static fn(array $file): ReorderFilesFile => new ReorderFilesFile($file['entryId'], $file['fileName'], $file['now'], $file['now']), $read['files']);
+        $onDisk = $read['files'] === [] ? Result::successWithArray([], 'No files.', LogLevel::Debug) : $this->renames->files($titleId);
+        if ($onDisk->isFailure()) {
+            return Result::databaseFailure('The files of the series could not be read.')->withCause($onDisk)->withCategory(LogCategory::forClass(self::class));
+        }
+        /** @var list<EpisodeRenameFile> $videos */
+        $videos = $onDisk->getValue();
+        $files = self::everyFile($read['files'], $videos);
 
         return Result::successWithObject(new ReorderFilesDialog(
             ReorderFilesDialog::TABULARR,
@@ -365,6 +394,44 @@ readonly class ReorderFiles
             $read['label'],
             $read['label'] === '' ? 'Tabularr numbers this series by no episode order yet, so it has no episodes to choose from. Set an order in Tabularr on the series\' card first.' : '',
         ), 'Read.', LogLevel::Debug);
+    }
+
+    /**
+     * Every video file of the episodes Tabularr lists for a series no media manager manages, each by
+     * its library id, in the order of its episode. The first file of an episode has the list, and
+     * every other file of it, such as part 2, moves with it, because the rename moves the files of
+     * one episode together. A file on more than one episode stays where it is.
+     *
+     * @param list<array{entryId: int, fileName: string, now: string}> $episodes The episodes with a file, each with the one it is on now.
+     * @param list<EpisodeRenameFile> $videos
+     * @return list<ReorderFilesFile>
+     */
+    private static function everyFile(array $episodes, array $videos): array
+    {
+        $byEntry = [];
+        $spanning = [];
+        foreach ($videos as $video) {
+            if (count($video->entryIds) === 1) {
+                $byEntry[$video->entryIds[0]][] = $video;
+            } else {
+                $spanning[$video->entryIds[0] ?? 0][] = $video;
+            }
+        }
+        $files = [];
+        foreach ($episodes as $episode) {
+            $held = $byEntry[$episode['entryId']] ?? [];
+            usort($held, static fn(EpisodeRenameFile $a, EpisodeRenameFile $b): int => strnatcasecmp(basename($a->path), basename($b->path)));
+            $first = $held[0]->mediaFileId ?? 0;
+            foreach ($held as $video) {
+                $files[] = new ReorderFilesFile($video->mediaFileId, basename($video->path), $episode['now'], $episode['now'], entryId: $episode['entryId'], follows: $video->mediaFileId === $first ? 0 : $first);
+            }
+            foreach ($spanning[$episode['entryId']] ?? [] as $video) {
+                $codes = implode(', ', array_map(static fn(int $number): string => EpisodeCode::episode($video->season, $number), $video->episodes));
+                $files[] = new ReorderFilesFile($video->mediaFileId, basename($video->path), '', '', $codes, $episode['entryId']);
+            }
+        }
+
+        return $files;
     }
 
     /** Whether Sonarr renames files, by its Rename Episodes setting, or null where it did not answer. */

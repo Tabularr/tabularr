@@ -1837,6 +1837,31 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertSame($answered, $matches(), 'The answers stand.');
     }
 
+    /**
+     * Reorder Files keeps its answers together with the rename it queues, so a queue that fails, or an
+     * answer that fails after another was kept, leaves every match as it was, and a queue that
+     * succeeds keeps them all.
+     */
+    public function testAnswersKeptTogetherWithAStepThatFailsAreAllTakenBack(): void
+    {
+        $this->mapped();
+        $matches = fn(): array => $this->rows('SELECT media_entry_id, state, provider_id, provider_ids_json, proofs_json, joined FROM metadataprovider_entry_matches ORDER BY media_entry_id');
+        $before = $matches();
+        $review = $this->review();
+
+        $refused = $review->answerTogether(1, self::TMDB, [1101 => ['43'], 1202 => ['43']], static fn(): Result => Result::invalidArgumentFailure('The queue refused the rename.'));
+        self::assertSame('The queue refused the rename.', $refused->getMessage());
+        self::assertSame($before, $matches(), 'a queue that fails keeps no answer');
+
+        $halfway = $review->answerTogether(1, self::TMDB, [1101 => ['43'], 1202 => ['999']], static fn(): Result => Result::success());
+        self::assertTrue($halfway->isInvalidArgumentFailure());
+        self::assertSame($before, $matches(), 'an answer that fails takes back the one kept before it');
+
+        $queued = $review->answerTogether(1, self::TMDB, [1101 => ['43'], 1202 => ['43']], static fn(): Result => Result::success('Queued.'));
+        self::assertTrue($queued->isSuccess());
+        self::assertSame([EpisodeMatchState::Person->value, EpisodeMatchState::Person->value], array_column($this->rows("SELECT state FROM metadataprovider_entry_matches WHERE media_entry_id IN (1101, 1202) AND service = 'themoviedb' ORDER BY media_entry_id"), 'state'));
+    }
+
     /** No count holds a special, so such a series fits with nothing to say of it. */
     public function testASeriesOfSpecialsAloneSaysSo(): void
     {

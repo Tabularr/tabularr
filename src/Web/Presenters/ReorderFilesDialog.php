@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\SentenceEnd;
 use App\MetadataProvider\EpisodeMap\EpisodeMatchRun;
 use App\MetadataProvider\EpisodeMap\EpisodeTitleAgreement;
 use App\MetadataProvider\EpisodeMap\FileNamedOtherwise;
@@ -78,7 +79,7 @@ final readonly class ReorderFilesDialog
      */
     public function needsPerson(ReorderFilesFile $file): bool
     {
-        return $file->fixed === '' && ($file->chosen === '' || ($file->chosen === $file->now && FileNamedOtherwise::namesOther($file->fileName, [$this->titleOf($file->now)])));
+        return $file->hasList() && ($file->chosen === '' || ($file->chosen === $file->now && FileNamedOtherwise::namesOther($file->fileName, [$this->titleOf($file->now)])));
     }
 
     /**
@@ -90,7 +91,7 @@ final readonly class ReorderFilesDialog
      */
     public function namedOtherwise(): array
     {
-        return array_values(array_filter($this->files, fn(ReorderFilesFile $file): bool => $file->fixed === '' && $file->now !== '' && FileNamedOtherwise::namesOther($file->fileName, [$this->titleOf($file->now)])));
+        return array_values(array_filter($this->files, fn(ReorderFilesFile $file): bool => $file->hasList() && $file->now !== '' && FileNamedOtherwise::namesOther($file->fileName, [$this->titleOf($file->now)])));
     }
 
     /**
@@ -103,15 +104,15 @@ final readonly class ReorderFilesDialog
         foreach ($this->episodes as $episode) {
             $titles[$episode['key']] = $episode['title'] ?? '';
         }
-        $files = array_map(static fn(ReorderFilesFile $file): ReorderFilesFile => $file->fixed !== '' ? $file : $file->withChoice(EpisodeTitleAgreement::episodeNamed(EpisodeMatchRun::titleText($file->fileName), $titles, $file->now)), $this->files);
+        $files = array_map(static fn(ReorderFilesFile $file): ReorderFilesFile => !$file->hasList() ? $file : $file->withChoice(EpisodeTitleAgreement::episodeNamed(EpisodeMatchRun::titleText($file->fileName), $titles, $file->now)), $this->files);
 
-        return new self($this->mode, $files, $this->episodes, $this->renames, $this->orderLabel, $this->empty);
+        return new self($this->mode, self::followed($files), $this->episodes, $this->renames, $this->orderLabel, $this->empty);
     }
 
     /** @return list<ReorderFilesFile> The files whose lists are blank, which keep the button off. */
     public function blank(): array
     {
-        return array_values(array_filter($this->files, static fn(ReorderFilesFile $file): bool => $file->fixed === '' && $file->chosen === ''));
+        return array_values(array_filter($this->files, static fn(ReorderFilesFile $file): bool => $file->hasList() && $file->chosen === ''));
     }
 
     /** Whether no list is blank, so the button can reorder the files. */
@@ -148,7 +149,7 @@ final readonly class ReorderFilesDialog
     {
         $byEpisode = [];
         foreach ($this->files as $file) {
-            if ($file->chosen !== '' && $file->fixed === '') {
+            if ($file->chosen !== '' && $file->hasList()) {
                 $byEpisode[$file->chosen][] = $file;
             }
         }
@@ -219,12 +220,35 @@ final readonly class ReorderFilesDialog
         };
     }
 
-    /** Why a file that has no list stays where it is, the line in place of its list. */
+    /** Why a file has no list, the line in place of it: it stays where it is, or it moves with the file above. */
     public static function staysLine(ReorderFilesFile $file): string
     {
-        return $file->fixed === ReorderFilesFile::ON_NO_EPISODE
-            ? 'It stays where it is, because Sonarr has it on no episode.'
-            : 'It stays where it is, because it is on more than one episode.';
+        if ($file->fixed === '' && $file->follows !== 0) {
+            return 'It moves with the file above, because Tabularr keeps the files of one episode together.';
+        }
+
+        return match ($file->fixed) {
+            ReorderFilesFile::ON_NO_EPISODE => 'It stays where it is, because Sonarr has it on no episode.',
+            ReorderFilesFile::NOT_MANAGED => 'It stays where it is, because Sonarr does not manage it.',
+            default => 'It stays where it is, because it is on more than one episode.',
+        };
+    }
+
+    /**
+     * The episode a file is on now, as the Current column shows it: its code and its title, "No
+     * episode" for a file Sonarr has on none, the codes of a file on several, or nothing where
+     * Tabularr is not sure of it.
+     *
+     * @return array{code: string, title: string}
+     */
+    public function currentOf(ReorderFilesFile $file): array
+    {
+        return match (true) {
+            $file->fixed === ReorderFilesFile::ON_NO_EPISODE => ['code' => '', 'title' => 'No episode'],
+            $file->now !== '' => $this->episodeParts($file->now),
+            $file->fixed !== '' && $file->fixed !== ReorderFilesFile::NOT_MANAGED => ['code' => $file->fixed, 'title' => ''],
+            default => ['code' => '', 'title' => ''],
+        };
     }
 
     /**
@@ -254,16 +278,19 @@ final readonly class ReorderFilesDialog
         return $key;
     }
 
-    /** The sentence of a question about files set to one episode, which names the episode. */
+    /**
+     * The sentence of a question about files set to one episode, which names the episode and ends in
+     * a colon before the files, or in the mark the episode title ends in, such as "Has Just Begun!".
+     */
     public function sharingSentence(string $key, int $count): string
     {
-        return ($count === 2 ? 'Two files are' : CountFormatter::format($count) . ' files are') . ' set to ' . $this->episodeLabel($key) . ':';
+        return SentenceEnd::withMark(($count === 2 ? 'Two files are' : CountFormatter::format($count) . ' files are') . ' set to ' . $this->episodeLabel($key), ':');
     }
 
-    /** The line in the row of each file set to one episode with another file. */
+    /** The line in the row of each file set to one episode with another file, with one mark after a title that ends in one. */
     public function sharingLine(string $key, int $count): string
     {
-        return ($count === 2 ? 'Two files are' : CountFormatter::format($count) . ' files are') . ' set to ' . $this->episodeLabel($key) . '.';
+        return SentenceEnd::of(($count === 2 ? 'Two files are' : CountFormatter::format($count) . ' files are') . ' set to ' . $this->episodeLabel($key));
     }
 
     /** What keeping the files as parts does, the tooltip of Keep as Parts. */
@@ -281,8 +308,25 @@ final readonly class ReorderFilesDialog
      */
     public function withChoices(array $chosen): self
     {
-        $files = array_map(static fn(ReorderFilesFile $file): ReorderFilesFile => isset($chosen[$file->id]) ? $file->withChoice($chosen[$file->id]) : $file, $this->files);
+        $files = array_map(static fn(ReorderFilesFile $file): ReorderFilesFile => isset($chosen[$file->id]) && $file->hasList() ? $file->withChoice($chosen[$file->id]) : $file, $this->files);
 
-        return new self($this->mode, $files, $this->episodes, $this->renames, $this->orderLabel, $this->empty);
+        return new self($this->mode, self::followed($files), $this->episodes, $this->renames, $this->orderLabel, $this->empty);
+    }
+
+    /**
+     * The files with each file that moves with another set to the episode that one is set to, so it
+     * counts as moving with it and its arrow shows.
+     *
+     * @param list<ReorderFilesFile> $files
+     * @return list<ReorderFilesFile>
+     */
+    private static function followed(array $files): array
+    {
+        $chosen = [];
+        foreach ($files as $file) {
+            $chosen[$file->id] = $file->chosen;
+        }
+
+        return array_map(static fn(ReorderFilesFile $file): ReorderFilesFile => $file->follows !== 0 && $file->fixed === '' ? $file->withChoice($chosen[$file->follows] ?? $file->now) : $file, $files);
     }
 }

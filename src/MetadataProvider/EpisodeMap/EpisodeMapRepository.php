@@ -291,12 +291,13 @@ class EpisodeMapRepository
     }
 
     /**
-     * The series' episodes as Sonarr lists them and the live files Sonarr manages, with the episodes
-     * Sonarr has each file on, which Reorder Files lists. Each episode is Sonarr's own,
-     * with its id in Sonarr, also one with no file. It reads the database alone and asks Sonarr
-     * nothing.
+     * The series' episodes as Sonarr lists them and its live video files, with the episodes Sonarr
+     * has each file on, which Reorder Files lists. Each episode is Sonarr's own, with its id in
+     * Sonarr, also one with no file. A file Sonarr does not manage, such as a second part of an
+     * episode that Sonarr never imported, is listed too, with `listed` false and the episodes of the
+     * entry Tabularr has it on. It reads the database alone and asks Sonarr nothing.
      *
-     * @return Result<array{episodes: list<array{id: int, season: int, number: int, title: string}>, files: list<array{fileId: int, path: string, fileName: string, episodeIds: list<int>}>}>
+     * @return Result<array{episodes: list<array{id: int, season: int, number: int, title: string}>, files: list<array{fileId: int, path: string, fileName: string, episodeIds: list<int>, listed: bool}>}>
      */
     public function sonarrPlacement(int $titleId): Result
     {
@@ -316,15 +317,15 @@ class EpisodeMapRepository
         }
         /* sql-identifier: the winning row subquery and the listed-file condition are built from constants */
         $files = $this->runner->fetchAll(
-            'SELECT mf.id, mf.file_path, mf.filename, mme.remote_id
+            'SELECT mf.id, mf.file_path, mf.filename, mf.file_extension, mme.remote_id, ' . MediaManagerWinningRow::listsFile('mf.id') . ' AS listed
                FROM media_entries me
                JOIN media_entry_items mei ON mei.media_entry_id = me.id
                JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
                LEFT JOIN mediamanager_entries mme ON mme.id = ' . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . '
-              WHERE me.media_title_id = :media_title_id AND ' . MediaManagerWinningRow::listsFile('mf.id') . '
+              WHERE me.media_title_id = :media_title_id
               ORDER BY mf.file_path, mei.position',
             [':media_title_id' => [$titleId, SQLITE3_INTEGER]],
-            'the files Sonarr manages of a series',
+            'the video files of a series Sonarr manages',
             LogCategory::forClass(self::class),
         );
         if ($files->isFailure()) {
@@ -337,10 +338,14 @@ class EpisodeMapRepository
                 $listed[$id] ??= ['id' => $id, 'season' => RowCast::int($row['volume_number'] ?? null), 'number' => RowCast::int($row['entry_number'] ?? null), 'title' => RowCast::string($row['title'] ?? null)];
             }
         }
+        $primary = array_fill_keys(FileTypeService::primaryMediaExtensions(), true);
         $byFile = [];
         foreach ($files->getValue() as $row) {
+            if (!isset($primary[strtolower(RowCast::string($row['file_extension'] ?? null))])) {
+                continue;
+            }
             $fileId = RowCast::int($row['id'] ?? null);
-            $byFile[$fileId] ??= ['fileId' => $fileId, 'path' => RowCast::string($row['file_path'] ?? null), 'fileName' => RowCast::string($row['filename'] ?? null), 'episodeIds' => []];
+            $byFile[$fileId] ??= ['fileId' => $fileId, 'path' => RowCast::string($row['file_path'] ?? null), 'fileName' => RowCast::string($row['filename'] ?? null), 'episodeIds' => [], 'listed' => RowCast::int($row['listed'] ?? null) === 1];
             $episodeId = RowCast::int($row['remote_id'] ?? null);
             if ($episodeId > 0 && !in_array($episodeId, $byFile[$fileId]['episodeIds'], true)) {
                 $byFile[$fileId]['episodeIds'][] = $episodeId;

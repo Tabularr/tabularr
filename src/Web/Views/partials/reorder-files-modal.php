@@ -89,7 +89,7 @@ $start = 'hx-post="/ui/title/' . (int) $titleId . '/reorder-files" hx-include="#
                             $file->moves() => ' eo-reorder__file--moves',
                             default => '',
                         };
-                        $now = $file->fixed !== '' ? ['code' => $file->fixed === ReorderFilesFile::ON_NO_EPISODE ? '' : $file->fixed, 'title' => $file->fixed === ReorderFilesFile::ON_NO_EPISODE ? 'No episode' : ''] : ($file->now === '' ? ['code' => '', 'title' => ''] : $dialog->episodeParts($file->now));
+                        $now = $dialog->currentOf($file);
                         [$before, $named, $after] = ReorderFilesDialog::nameParts($file->fileName);
                         ?>
                         <div class="eo-reorder__file<?= $tone ?>" role="listitem">
@@ -110,7 +110,7 @@ $start = 'hx-post="/ui/title/' . (int) $titleId . '/reorder-files" hx-include="#
                             <?php endif; ?>
                             <div class="eo-reorder__to">
                                 <p class="eo-reorder__head">Set To</p>
-                                <?php if ($file->fixed !== ''): ?>
+                                <?php if (!$file->hasList()): ?>
                                     <p class="eo-reorder__stays"><?= ViewEscape::escape(ReorderFilesDialog::staysLine($file)) ?></p>
                                 <?php else: ?>
                                     <div class="eo-choice" data-combo="<?= ViewEscape::jsonAttribute([

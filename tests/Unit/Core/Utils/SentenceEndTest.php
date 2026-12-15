@@ -24,6 +24,12 @@ final class SentenceEndTest extends TestCase
         self::assertSame('', SentenceEnd::of(''));
     }
 
+    public function testAColonFollowsOnlyANameThatEndsNoSentence(): void
+    {
+        self::assertSame('Two files are set to S01E07 Pilot:', SentenceEnd::withMark('Two files are set to S01E07 Pilot', ':'));
+        self::assertSame('Two files are set to S01E07 Has Just Begun!', SentenceEnd::withMark('Two files are set to S01E07 Has Just Begun!', ':'));
+    }
+
     public function testFragmentsJoinIntoSentencesAndTheLastStaysOpen(): void
     {
         self::assertSame('1 mark moved. It shows S01E22 The End? Plex reads it again', SentenceEnd::joined(['1 mark moved', '', 'It shows S01E22 The End?', 'Plex reads it again']));
