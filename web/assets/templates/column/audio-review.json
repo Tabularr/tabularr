@@ -18,7 +18,7 @@
     {
       "key": "title.kind",
       "label": "Kind",
-      "width": "90px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -27,7 +27,7 @@
     {
       "key": "audio.language_normalized",
       "label": "Language",
-      "width": "100px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -36,7 +36,7 @@
     {
       "key": "audio.format",
       "label": "Format",
-      "width": "110px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -45,7 +45,7 @@
     {
       "key": "audio.format_commercial_if_any",
       "label": "Commercial Name",
-      "width": "220px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -54,7 +54,7 @@
     {
       "key": "audio.format_additional_features",
       "label": "Features",
-      "width": "120px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -63,7 +63,7 @@
     {
       "key": "audio.channels",
       "label": "Channels",
-      "width": "90px",
+      "width": "auto",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -72,7 +72,7 @@
     {
       "key": "audio.channel_layout",
       "label": "Layout",
-      "width": "140px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -81,7 +81,7 @@
     {
       "key": "audio.bit_rate",
       "label": "Bitrate",
-      "width": "110px",
+      "width": "auto",
       "format": "kbps",
       "pinned": false,
       "wrap": false,
@@ -90,7 +90,7 @@
     {
       "key": "audio.sampling_rate",
       "label": "Sample Rate",
-      "width": "110px",
+      "width": "auto",
       "format": "thousands",
       "pinned": false,
       "wrap": false,
@@ -99,7 +99,7 @@
     {
       "key": "audio.bit_depth",
       "label": "Bit Depth",
-      "width": "90px",
+      "width": "auto",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -108,7 +108,7 @@
     {
       "key": "audio.default",
       "label": "Default",
-      "width": "90px",
+      "width": "auto",
       "format": "yes_no",
       "pinned": false,
       "wrap": false,
@@ -126,7 +126,7 @@
     {
       "key": "calc_audio.language_count",
       "label": "Languages",
-      "width": "100px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -134,8 +134,8 @@
     },
     {
       "key": "calc_audio.max_channels",
-      "label": "Max Channels",
-      "width": "120px",
+      "label": "Max Ch.",
+      "width": "auto",
       "format": "raw",
       "pinned": false,
       "wrap": false,

@@ -27,7 +27,8 @@ use Tests\Support\ReadsFolders;
  * column is a form of that one, as Language Normalized is of Language, and a label that names a
  * resolution, a width, a height, a size, a duration, a language, a codec, a bitrate, or channels
  * belongs to a column whose name or field says the same. A header the template's own width cuts to an
- * ellipsis hides what the column is, so every header fits the width its template gives the column.
+ * ellipsis hides what the column is, so every header fits the width its template gives the column. A
+ * column with a fixed width never grows, so only a column that Auto would make very wide has one.
  */
 #[ReadsFolders('web/assets/templates')]
 final class ShippedTemplatesSayWhatTheyShowTest extends TestCase
@@ -93,10 +94,24 @@ final class ShippedTemplatesSayWhatTheyShowTest extends TestCase
     ];
 
     /** The headers past the limit that are as short as their columns can be named. */
-    private const array WIDE_HEADERS_KEPT = ['A:Languages', 'S:Languages', 'Title Folders', 'Ep. Monitored', 'Plex Thumbs', 'Jellyfin Thumbs'];
+    private const array WIDE_HEADERS_KEPT = [
+        'A:Languages', 'S:Languages', 'Title Folders', 'Ep. Monitored', 'Plex Thumbs', 'Jellyfin Thumbs',
+        'Below Cutoff', 'Genre Count', 'Plex Accessible', 'Season Missing',
+    ];
 
-    /** The headers past the limit that still wait for a shorter name. A new header never goes here. */
-    private const array WIDE_HEADERS_TO_SHORTEN = ['Below Cutoff', 'Genre Count', 'Max Channels', 'Plex Accessible', 'Season Missing', 'Track Number'];
+    /**
+     * The columns that may have a fixed width, by the reason Auto would make each one very wide. A name
+     * with a source is that column alone, and a name without one is the field of every source.
+     */
+    private const array FIXED_WIDTHS = [
+        'A file can have many tracks, and the title of each one can be a sentence.' => ['audio.title', 'video.title', 'text.title'],
+        'An encoder writes hundreds of characters of settings.' => ['video.encoded_library_settings'],
+        'A title can have dozens of people.' => ['people.actor', 'people.director', 'people.producer', 'people.writer'],
+        'A title or a file can have any number of these names.' => ['genres', 'genre', 'collections', 'collection', 'labels', 'tags', 'title_tags', 'custom_formats'],
+        'It names every value Tabularr does not send, which can be many.' => ['not_sent'],
+        'It is a sentence or a paragraph.' => ['title.summary', 'title.tagline', 'general.title'],
+        'A folder has a name as long as a file name, and a root folder can be a long path.' => ['file.folder_name', 'file.root_dir'],
+    ];
 
     /** The width or height a 4K filter compared once, which VideoResolution now names. */
     private const array TIER_SIDES = ['3840', '2160', '1920', '1080', '1280', '720', '7680', '4320'];
@@ -243,6 +258,42 @@ final class ShippedTemplatesSayWhatTheyShowTest extends TestCase
     }
 
     /**
+     * A fixed width only limits a column that Auto would make very wide, such as the titles of a file's
+     * tracks. Auto sets every other column, because a fixed column never grows, so a file with several
+     * tracks, or a value longer than the usual ones, is cut in it.
+     *
+     * @param array<string, mixed> $template
+     */
+    #[DataProvider('columnTemplates')]
+    public function testOnlyAColumnAutoWouldMakeVeryWideHasAFixedWidth(string $file, array $template): void
+    {
+        self::assertNotSame([], self::columns($template), $file . ': has no columns.');
+        foreach (self::columns($template) as $column) {
+            $width = Cast::toString($column['width'] ?? '');
+            if ($width === 'auto') {
+                continue;
+            }
+            $key = Cast::toString($column['key'] ?? '');
+            self::assertMatchesRegularExpression('/^\d+px$/', $width, $file . ': ' . $key . ' is Auto or has a width in pixels.');
+            self::assertNotNull(self::fixedWidthName($key), $file . ': ' . $key . ' has a fixed width of ' . $width . ', and a column is fixed only where Auto would make it very wide, so set it to auto. FIXED_WIDTHS names the columns that may be fixed.');
+        }
+    }
+
+    /** Every name that may have a fixed width has one in a template, so the list holds no leftover. */
+    public function testEveryColumnThatMayHaveAFixedWidthHasOneInATemplate(): void
+    {
+        $used = [];
+        foreach (self::columnTemplates() as [, $template]) {
+            foreach (self::columns($template) as $column) {
+                if (($column['width'] ?? '') !== 'auto') {
+                    $used[] = self::fixedWidthName(Cast::toString($column['key'] ?? ''));
+                }
+            }
+        }
+        self::assertEqualsCanonicalizing(array_merge(...array_values(self::FIXED_WIDTHS)), array_values(array_unique($used)));
+    }
+
+    /**
      * A template that shows a column of one media server shows the same column of every other media
      * server beside it, because a library served by Jellyfin or Emby has the same questions as one
      * served by Plex. A template named for one server is about that server alone, and a column a server
@@ -338,11 +389,10 @@ final class ShippedTemplatesSayWhatTheyShowTest extends TestCase
     #[DataProvider('columnTemplates')]
     public function testNoHeaderIsMuchWiderThanTheValuesUnderIt(string $file, array $template): void
     {
-        $listed = [...self::WIDE_HEADERS_KEPT, ...self::WIDE_HEADERS_TO_SHORTEN];
         self::assertNotSame([], self::columns($template), $file . ': has no columns.');
         foreach (self::columns($template) as $column) {
             $label = Cast::toString($column['label'] ?? '');
-            if (!self::isTooWideForItsValues($column) || in_array($label, $listed, true)) {
+            if (!self::isTooWideForItsValues($column) || in_array($label, self::WIDE_HEADERS_KEPT, true)) {
                 continue;
             }
             self::fail(sprintf(
@@ -355,7 +405,7 @@ final class ShippedTemplatesSayWhatTheyShowTest extends TestCase
         }
     }
 
-    /** A header on one of the two lists is still shipped and still too wide, so the lists hold no leftover. */
+    /** A header on the list is still shipped and still too wide, so the list holds no leftover. */
     public function testEveryListedWideHeaderIsStillShippedAndWide(): void
     {
         $wide = [];
@@ -366,7 +416,7 @@ final class ShippedTemplatesSayWhatTheyShowTest extends TestCase
                 }
             }
         }
-        foreach ([...self::WIDE_HEADERS_KEPT, ...self::WIDE_HEADERS_TO_SHORTEN] as $label) {
+        foreach (self::WIDE_HEADERS_KEPT as $label) {
             self::assertArrayHasKey($label, $wide, $label . ' is no wide header any more, so it leaves the list.');
         }
     }
@@ -379,6 +429,7 @@ final class ShippedTemplatesSayWhatTheyShowTest extends TestCase
             'title.rating_rt_critic' => 'Rotten Tomatoes Critics Rating', 'title.rating_rt_audience' => 'Rotten Tomatoes Audience Rating',
             'calc_title.completion_percent' => 'Title Percent Complete', 'calc_volume.avg_duration' => 'Season Average Duration',
             'plex_file.file_exists' => 'Plex File Exists', 'mediamanager_title.year' => 'Media Manager Year',
+            'music.track_position' => 'Track Number', 'calc_audio.max_channels' => 'Max Channels',
         ] as $key => $label) {
             self::assertTrue(self::isTooWideForItsValues(['key' => $key, 'label' => $label]), $label);
         }
@@ -554,6 +605,15 @@ final class ShippedTemplatesSayWhatTheyShowTest extends TestCase
         $type = Cast::toString(Cast::toStringKeyedArray($column['display'] ?? [])['type'] ?? '');
 
         return ($type === 'integer' ? self::INTEGER_VALUE_WIDTHS[Cast::toString($column['field'] ?? '')] ?? null : null) ?? self::VALUE_WIDTHS[$type] ?? null;
+    }
+
+    /** The name of {@see FIXED_WIDTHS} that lets a column have a fixed width, or null for a column that is Auto. */
+    private static function fixedWidthName(string $key): ?string
+    {
+        $names = array_merge(...array_values(self::FIXED_WIDTHS));
+        $field = substr($key, (int) strpos($key, '.') + 1);
+
+        return in_array($key, $names, true) ? $key : (in_array($field, $names, true) ? $field : null);
     }
 
     /** The width in pixels the header face draws the label at, summed from its characters. */

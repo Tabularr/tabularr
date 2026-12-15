@@ -15,6 +15,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
+use App\MediaTable\Fields\HeaderLabelWidth;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\MediaTable\Presets\FilterRuleCheck;
 use App\MediaTable\Presets\UiPreset;
@@ -346,6 +347,9 @@ final readonly class PresetPreview
     }
 
     /**
+     * One column's header. A column with a width of its own keeps it, and an Auto or Fit Content
+     * column is as wide as it opens in the Media Table, which draws none narrower than its header.
+     *
      * @param array<array-key, mixed> $config
      * @param array<string, mixed> $metadata
      * @return array{key: string, label: string, width: string, align: string}
@@ -353,12 +357,13 @@ final readonly class PresetPreview
     private static function header(string $key, string $label, array $config, array $metadata): array
     {
         $width = Cast::toString($config['width'] ?? '');
+        $opens = max((int) Cast::toString($metadata['default_width'] ?? '160px'), HeaderLabelWidth::header($label));
         $display = is_array($metadata['display'] ?? null) ? $metadata['display'] : [];
 
         return [
             'key'   => $key,
             'label' => $label,
-            'width' => in_array($width, ['', 'auto', 'max-content'], true) ? Cast::toString($metadata['default_width'] ?? '160px') : $width,
+            'width' => in_array($width, ['', 'auto', 'max-content'], true) ? $opens . 'px' : $width,
             'align' => Cast::toString($display['align'] ?? ''),
         ];
     }

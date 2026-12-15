@@ -22,7 +22,7 @@
     {
       "key": "emby_title.library_title",
       "label": "Library",
-      "width": "140px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -40,7 +40,7 @@
     {
       "key": "emby_title.year",
       "label": "Year",
-      "width": "80px",
+      "width": "auto",
       "format": "raw",
       "pinned": false,
       "wrap": false,
@@ -49,7 +49,7 @@
     {
       "key": "emby_title.content_rating",
       "label": "Content Rating",
-      "width": "140px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -58,7 +58,7 @@
     {
       "key": "emby_title.studio",
       "label": "Studio",
-      "width": "150px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -85,7 +85,7 @@
     {
       "key": "emby_title.rating_audience",
       "label": "Audience",
-      "width": "100px",
+      "width": "auto",
       "format": "decimal_1",
       "pinned": false,
       "wrap": false,
@@ -103,7 +103,7 @@
     {
       "key": "emby_file.edition_title",
       "label": "Edition",
-      "width": "140px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,

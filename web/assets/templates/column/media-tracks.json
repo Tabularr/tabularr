@@ -181,7 +181,7 @@
     {
       "key": "audio.channels",
       "label": "Channels",
-      "width": "90px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,

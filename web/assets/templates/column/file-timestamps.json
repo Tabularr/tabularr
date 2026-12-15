@@ -25,7 +25,7 @@
     {
       "key": "file.file_mtime",
       "label": "Modified",
-      "width": "160px",
+      "width": "auto",
       "format": "datetime",
       "pinned": false,
       "wrap": false,
@@ -34,7 +34,7 @@
     {
       "key": "file.created_at",
       "label": "Added",
-      "width": "160px",
+      "width": "auto",
       "format": "datetime",
       "pinned": false,
       "wrap": false,
@@ -43,7 +43,7 @@
     {
       "key": "title.added_at",
       "label": "Title Added",
-      "width": "160px",
+      "width": "auto",
       "format": "datetime",
       "pinned": false,
       "wrap": false,
@@ -52,7 +52,7 @@
     {
       "key": "general.encoded_date",
       "label": "Encoded",
-      "width": "160px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -61,7 +61,7 @@
     {
       "key": "general.tagged_date",
       "label": "Tagged",
-      "width": "160px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -70,7 +70,7 @@
     {
       "key": "mediamanager_file.remote_added_at",
       "label": "Imported",
-      "width": "160px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,

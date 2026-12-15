@@ -45,7 +45,7 @@
     {
       "key": "file.file_extension",
       "label": "Extension",
-      "width": "100px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -54,7 +54,7 @@
     {
       "key": "file.file_size",
       "label": "Size",
-      "width": "110px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -63,7 +63,7 @@
     {
       "key": "file.file_mtime",
       "label": "Modified",
-      "width": "140px",
+      "width": "auto",
       "format": "relative",
       "pinned": false,
       "wrap": false,
@@ -72,7 +72,7 @@
     {
       "key": "file.created_at",
       "label": "Added",
-      "width": "140px",
+      "width": "auto",
       "format": "relative",
       "pinned": false,
       "wrap": false,
@@ -81,7 +81,7 @@
     {
       "key": "calc_file.duplicate_group_size",
       "label": "Duplicates",
-      "width": "110px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -90,7 +90,7 @@
     {
       "key": "calc_file.item_file_count",
       "label": "Item Files",
-      "width": "110px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -99,7 +99,7 @@
     {
       "key": "calc_file.directory_file_count",
       "label": "Folder Files",
-      "width": "120px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -108,7 +108,7 @@
     {
       "key": "calc_title.file_count",
       "label": "Title Files",
-      "width": "100px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,
@@ -117,7 +117,7 @@
     {
       "key": "calc_title.total_file_size",
       "label": "Title Size",
-      "width": "110px",
+      "width": "auto",
       "format": "auto",
       "pinned": false,
       "wrap": false,

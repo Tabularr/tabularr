@@ -28,7 +28,8 @@ use PHPUnit\Framework\TestCase;
  *    the kind of instruction that stops being followed. A default that is not on the list
  *    renders as the display type's fallback while the builder's dropdown shows a
  *    different style selected.
- *  - `default_width` and `auto_max_width` must be the pixel values of `width_level`.
+ *  - `auto_max_width` must be the pixel value of `width_level`, and `default_width` that value or a
+ *    narrower one.
  *    The level is what the settings UI edits; the two pixel fields are what the table
  *    renders from. A level whose ladder entry is missing silently becomes `auto` /
  *    `600px`, which is a column that ignores the width the user set.
@@ -185,7 +186,8 @@ final class MediaColumnCatalogShapeTest extends TestCase
     }
 
     /**
-     * The pixel width and the Auto cap are the ladder's values for the column's level.
+     * The Auto cap is the ladder's value for the column's level, and the pixel width is the ladder's
+     * value or a narrower one, which a column of short values opens at.
      *
      * Both directions are checked in one pass because they come from two maps keyed by the
      * same level, and a level missing from either one falls silently to `auto` / `600px`.
@@ -198,7 +200,8 @@ final class MediaColumnCatalogShapeTest extends TestCase
         foreach (MediaColumnReferenceCatalog::columns() as $key => $column) {
             $level = (int) Cast::toString($column['width_level'] ?? '');
 
-            if ((self::WIDTH_PIXELS[$level] ?? 'auto') !== ($column['default_width'] ?? null)) {
+            $width = Cast::toString($column['default_width'] ?? '');
+            if (preg_match('/^\d+px$/', $width) !== 1 || (int) $width > (int) (self::WIDTH_PIXELS[$level] ?? '0')) {
                 $badWidth[] = $key . ' (level ' . $level . ')';
             }
             if ((self::AUTO_MAX_PIXELS[$level] ?? '600px') !== ($column['auto_max_width'] ?? null)) {
@@ -206,7 +209,7 @@ final class MediaColumnCatalogShapeTest extends TestCase
             }
         }
 
-        self::assertSame([], $badWidth, 'default_width must be the ladder value for width_level.');
+        self::assertSame([], $badWidth, 'default_width must be the ladder value for width_level, or narrower.');
         self::assertSame([], $badCap, 'auto_max_width must be the cap for width_level.');
     }
 

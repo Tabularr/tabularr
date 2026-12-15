@@ -73,10 +73,12 @@ final readonly class LibraryVocabulary
             }
         }
         // A header saved under any of the three names, or under a column's former label, is a
-        // default, so it follows the libraries rather than reading as a person's own label.
+        // default, so it follows the libraries rather than reading as a person's own label. A name
+        // that a shipped column preset chose for the column is no default, so it keeps its words.
         if ($sharedDefaults !== []) {
             $former = Cast::toStringList($catalog['default_labels'] ?? []);
-            $catalog['default_labels'] = array_values(array_unique([...$former, ...$sharedDefaults]));
+            $chosen = Cast::toStringList($catalog['preset_labels'] ?? []);
+            $catalog['default_labels'] = array_values(array_diff(array_unique([...$former, ...$sharedDefaults]), $chosen));
         }
 
         return $catalog;

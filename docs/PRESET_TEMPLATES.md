@@ -75,7 +75,19 @@ A column template's `config` is the column list, which starts with the Filename 
 file name already names the title, so a column template leaves out the Title column, `title.title`,
 except Metadata Compare, which sets Tabularr's title beside the other sources' titles, and Tabularr
 Metadata Provider, which shows what Tabularr sends to a media server. `ColumnTemplatesLeaveTitleTest`
-holds both rules. A column preset saved from one of the other templates while they still had the Title
+holds both rules.
+
+A template sets a column's width to `auto`, and to a number of pixels only where Auto would make the
+column very wide, because a fixed width never grows. A file with several tracks lists a value for each
+one in a cell, so a fixed width over channels or languages cuts them. The columns that keep a fixed
+width are the titles of the video, audio, and subtitle tracks, the encoder's settings, the cast and the
+other people of a title, the lists of genres, collections, labels, tags, and custom formats, the fields
+Tabularr does not send, the summary, the tagline, the container's title, and the folder and root folder.
+`ShippedTemplatesSayWhatTheyShowTest` names them in `FIXED_WIDTHS`, each with its reason, and refuses a
+fixed width on any other column. An Auto column needs no width for its header, because the table draws
+none narrower than its header.
+
+A column preset saved from one of the other templates while they still had the Title
 column, and never changed since, loses that column in schema step 275, and a changed or renamed copy
 keeps its columns. `ShippedTemplatesSayWhatTheyShowTest` holds every column template to columns the
 Columns menu offers, each once, to headers in title case that name what their column shows, and to
@@ -103,6 +115,8 @@ season and an episode, `A:Tracks` over a count of audio tracks, and `RT Critics`
 score, because the header's tooltip holds the column's full name. The short forms are the tags
 `HeaderLabelResolver` writes: `V:`, `A:`, and `S:` for the video, audio, and subtitle tracks, and `MM`
 for Media Manager. The step also knows a copy under a name its template had before, such as Plex details.
+Schema step 333 sets every column to Auto except those that keep a fixed width, in the copies of the 31
+templates this changed, and gives three columns a shorter header: FPS Mode, `Track #`, and `Max Ch.`.
 `ShippedTemplatesSayWhatTheyShowTest` refuses a header wider than 100 pixels that is more than twice as
 wide as its column's usual values, except the headers it lists. A copy takes a new name only while it
 has a name the template had and no other preset of its kind has the new one. The same test also holds a template that shows a media server column to the same column of every other media
