@@ -193,6 +193,13 @@
     display: block;
 }
 
+/* Below the settings of one track type, what holds for the whole preset stands apart from them. */
+.tpb-whole-preset {
+    margin-top: var(--space-8);
+    border-top: 1px solid var(--border);
+    padding-top: var(--space-4);
+}
+
 .tpb-section-head {
     display: flex;
     flex-wrap: wrap;

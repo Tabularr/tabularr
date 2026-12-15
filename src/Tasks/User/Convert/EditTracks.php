@@ -159,6 +159,9 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
     #[SkipReason(when: 'The video is neither MKV nor MP4, as an AVI or a WebM is, and *Convert Unsupported Videos to MKV* is off.', blocked: true)]
     private const string VIDEO_NOT_CONVERTED = 'Edit Tracks cannot write the tracks of a video in the {container} format. Turn on Convert Unsupported Videos to MKV to edit it';
 
+    #[SkipReason(when: 'The video is in a format that cannot be converted to MKV, as a WMV is.', blocked: true)]
+    private const string VIDEO_NOT_CONVERTIBLE = 'Edit Tracks cannot edit the tracks of a video in the {container} format, because it cannot be converted to MKV';
+
     #[SkipReason(when: 'The file is no video, as an MP3 is, even when a run lists its extension.', blocked: true)]
     private const string OTHER_CONTAINER = 'Track edits skip the "{container}" container. Convert to MKV first';
 
@@ -439,6 +442,7 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
         return match (true) {
             $kind !== null => TaskSkip::of(self::MP4_NEEDS_DEFAULT, kind: $kind),
             TrackEditConversion::isUnsupportedVideo($taskRunFile->getRealPath()) => TaskSkip::of(self::VIDEO_NOT_CONVERTED, container: strtoupper($container)),
+            TrackEditConversion::isUnreadableVideo($taskRunFile->getRealPath()) => TaskSkip::of(self::VIDEO_NOT_CONVERTIBLE, container: strtoupper($container)),
             default => TaskSkip::of(self::OTHER_CONTAINER, container: $container),
         };
     }

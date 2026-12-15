@@ -65,6 +65,7 @@ final class SubtitleActionRulesTest extends TestCase
         yield 'PGS' => ['sup', 'mkv', ['', $image, $image, $image, $image, $image, $external, '', '']];
         yield 'SAMI' => ['smi', 'mkv', ['', SubtitleActionRules::CLEAN_FORMAT, $fix, $sync, SubtitleActionRules::CONVERT_FORMAT, $cover, $external, SubtitleActionRules::EMBED_FORMAT, '']];
         yield 'SRT beside an AVI' => ['srt', 'avi', ['', '', '', '', '', '', $external, '', '']];
+        yield 'SRT beside a WMV' => ['srt', 'wmv', ['', '', '', '', '', '', $external, SubtitleActionRules::EMBED_CONTAINER, '']];
         yield 'SRT beside a disc image' => ['srt', 'iso', ['', '', '', '', '', '', $external, SubtitleActionRules::EMBED_CONTAINER, '']];
     }
 

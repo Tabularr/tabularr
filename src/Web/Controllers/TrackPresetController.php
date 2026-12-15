@@ -263,7 +263,6 @@ final class TrackPresetController
             'warnings'      => TrackPresetWarnings::of($state),
             'focus'         => $request->getStringInput('_focus'),
             'removesTracks' => TrackRecipeRemoval::removesTracks(TrackPresetFormMapper::toRecipe($state)),
-            'convertsToMkv' => TrackEditConversion::isOn($body),
         ];
         $section = $request->getStringInput('_section');
         $html = match (true) {

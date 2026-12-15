@@ -95,7 +95,7 @@ final class TrackEditorPresenter
             ];
             $converts = TrackEditConversion::isUnsupportedVideo($file->filePath);
             if (!$converts && !in_array($container, self::SUPPORTED_CONTAINERS, true)) {
-                $views[] = $base + ['supported' => false, 'converts' => false, 'reason' => 'Edit Tracks changes MKV, MP4, and M4V files only.', 'issues' => [], 'tracks' => []];
+                $views[] = $base + ['supported' => false, 'converts' => false, 'reason' => self::unsupportedReason($file->filePath, $container), 'issues' => [], 'tracks' => []];
                 continue;
             }
             $record = $this->loadRecord($fileId);
@@ -130,6 +130,14 @@ final class TrackEditorPresenter
             ];
         }
         return Result::successWithArray($views);
+    }
+
+    /** Why a file is listed with no tracks to edit. */
+    private static function unsupportedReason(string $path, string $container): string
+    {
+        return TrackEditConversion::isUnreadableVideo($path)
+            ? str_replace('{container}', strtoupper($container), TrackEditConversion::CANNOT_CONVERT) . '.'
+            : 'Edit Tracks changes MKV, MP4, and M4V files only.';
     }
 
     /**

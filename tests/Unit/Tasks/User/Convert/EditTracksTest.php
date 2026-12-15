@@ -815,6 +815,7 @@ final class EditTracksTest extends TestCase
     /** A video with no edit, an audio file, and a dry run are never converted. */
     #[\PHPUnit\Framework\Attributes\TestWith([null, 'D:/m/x.avi', false, 'The tracks already match the edit'])]
     #[\PHPUnit\Framework\Attributes\TestWith(['en', 'D:/m/x.mp3', false, 'Track edits skip the "mp3" container. Convert to MKV first'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['en', 'D:/m/x.wmv', false, 'Edit Tracks cannot edit the tracks of a video in the WMV format, because it cannot be converted to MKV'])]
     #[\PHPUnit\Framework\Attributes\TestWith(['en', 'D:/m/x.avi', true, 'Would convert AVI to MKV and edit the tracks'])]
     public function testNothingElseIsConverted(?string $language, string $path, bool $dryRun, string $says): void
     {

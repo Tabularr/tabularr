@@ -18,7 +18,6 @@ use App\Web\Services\TrackEditor\TrackPresetFormMapper;
  * @var array<string, mixed> $state
  * @var array<string, string> $languageNames
  * @var string $focus
- * @var bool $convertsToMkv whether the preset turns on Edit Tracks' conversion to MKV
  */
 
 $streamKind = StreamKind::from($kind);
@@ -51,7 +50,4 @@ $autofocus = static fn(string $id): string => $id === $focus ? ' autofocus' : ''
             <?php require __DIR__ . '/_setting-' . str_replace('_', '-', $setting) . '.php'; ?>
         <?php endforeach; ?>
     </div>
-    <?php if ($streamKind === StreamKind::Video): ?>
-        <?php require __DIR__ . '/_convert.php'; ?>
-    <?php endif; ?>
 </section>

@@ -20,7 +20,7 @@ use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeV2;
  * Which videos a run of Edit Tracks converts to MKV, so it can edit tracks their container cannot
  * hold. The option is off by default, and the check in the Edit Tracks dialog sends the same one.
  *
- * Only a video is converted. An audio file, a subtitle file, and a disc image are no video to
+ * Only a video that mkvmerge reads is converted. An audio file, a subtitle file, and a disc image are no video to
  * {@see SidecarFiles::isVideo()}, and a video inside a disc folder such as `BDMV` is part of a disc
  * that plays only while its files stay as they are.
  */
@@ -51,9 +51,21 @@ final readonly class TrackEditConversion
             && !VideoContainers::has(VideoContainers::EDIT_TRACKS, pathinfo($path, PATHINFO_EXTENSION));
     }
 
-    /** Whether the file is a video a run may convert, and not a file of a disc folder. */
+    /** Why a video whose format mkvmerge cannot read is not edited, with the format's name in the hole. */
+    public const string CANNOT_CONVERT = 'Edit Tracks cannot edit the tracks of a video in the {container} format, because it cannot be converted to MKV';
+
+    /** Whether the file is a video in a format that no conversion to MKV reads, such as a WMV. */
+    public static function isUnreadableVideo(string $path): bool
+    {
+        return SidecarFiles::isVideo(basename($path)) && VideoContainers::has(VideoContainers::NOT_CONVERTIBLE, pathinfo($path, PATHINFO_EXTENSION));
+    }
+
+    /** Whether the file is a video a run may convert, and neither a file of a disc folder nor in a format mkvmerge cannot read. */
     public static function isConvertible(string $path): bool
     {
+        if (self::isUnreadableVideo($path)) {
+            return false;
+        }
         $folders = array_map(strtolower(...), explode('/', str_replace('\\', '/', dirname($path))));
 
         return SidecarFiles::isVideo(basename($path)) && array_intersect($folders, FilmFileRoleParser::DISC_FOLDERS) === [];

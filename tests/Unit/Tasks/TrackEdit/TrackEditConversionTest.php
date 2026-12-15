@@ -17,11 +17,17 @@ use Tests\Support\Tasks\TrackEditConversionFactory;
 /** Which files a run of Edit Tracks may convert to MKV, and which extensions it takes to reach them. */
 final class TrackEditConversionTest extends TestCase
 {
-    /** Audio, subtitles, and disc images are never converted, and nothing is while the option is off. */
+    /**
+     * Audio, subtitles, disc images, and the video formats mkvmerge cannot read are never converted,
+     * and nothing is while the option is off.
+     */
     #[TestWith(['/m/Film.mov', true])]
     #[TestWith(['/m/Film.AVI', true])]
     #[TestWith(['/m/Film.webm', true])]
     #[TestWith(['/m/Film.mp4', true])]
+    #[TestWith(['/m/Film.WMV', false])]
+    #[TestWith(['/m/Film.asf', false])]
+    #[TestWith(['/m/Film.dv', false])]
     #[TestWith(['/m/Song.mp3', false])]
     #[TestWith(['/m/Song.flac', false])]
     #[TestWith(['/m/Song.mka', false])]

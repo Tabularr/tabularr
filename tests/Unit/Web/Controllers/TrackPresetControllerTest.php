@@ -1320,6 +1320,24 @@ final class TrackPresetControllerTest extends TestCase
         self::assertSame($converts, $saved['convert_to_mkv'] ?? false);
     }
 
+    /**
+     * The conversion to MKV is for the whole preset, so it stands below the settings of every track
+     * type rather than inside one, and a track type that is drawn again never draws it.
+     */
+    public function testTheConversionToMkvStandsOutsideEveryTrackType(): void
+    {
+        $this->repo->method('getById')->willReturn(Result::successWithObject($this->preset(options: ['convert_to_mkv' => true, 'track_recipe' => ['version' => 2]])));
+        $this->repo->method('listAll')->willReturn(Result::successWithArray([]));
+        $controller = $this->renderingController();
+
+        $html = $controller->builder(new Request('GET', '/', ['preset_id' => '5']))->getBody();
+
+        self::assertSame(1, substr_count($html, 'id="tpb-convert-to-mkv"'));
+        self::assertMatchesRegularExpression('/<input[^>]*id="tpb-convert-to-mkv"[^>]*checked/', $html);
+        self::assertDoesNotMatchRegularExpression('/id="tpb-convert-to-mkv"(?:(?!<\/form>).)*<\/section>/s', $html, 'no section closes after it');
+        self::assertStringNotContainsString('tpb-convert-to-mkv', $controller->form($this->post(['_section' => 'video']))->getBody());
+    }
+
     public function testUpdateKeepsTheOptionsTheBuilderDoesNotShow(): void
     {
         $this->repo->method('getById')->willReturn(Result::successWithObject($this->preset(options: [

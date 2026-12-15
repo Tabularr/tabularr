@@ -16153,6 +16153,10 @@
                     "when": "The video is neither MKV nor MP4, as an AVI or a WebM is, and *Convert Unsupported Videos to MKV* is off."
                 },
                 {
+                    "reason": "Edit Tracks cannot edit the tracks of a video in the {container} format, because it cannot be converted to MKV",
+                    "when": "The video is in a format that cannot be converted to MKV, as a WMV is."
+                },
+                {
                     "reason": "Track edits skip the \"{container}\" container. Convert to MKV first",
                     "when": "The file is no video, as an MP3 is, even when a run lists its extension."
                 },

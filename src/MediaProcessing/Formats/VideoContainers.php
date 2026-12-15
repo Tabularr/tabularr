@@ -71,6 +71,15 @@ final class VideoContainers
     public const array PREVIEW = ['mkv', 'mp4', 'm4v', 'mov', 'avi', 'webm'];
 
     /**
+     * A conversion to MKV cannot take it, because mkvmerge names the format and reads no track of
+     * it: Windows Media in all its extensions, and raw DV. Checked with mkvmerge 92 on a file of
+     * every other video extension of Extension Groups, each of which it read.
+     *
+     * @var list<string>
+     */
+    public const array NOT_CONVERTIBLE = ['asf', 'dv', 'wmv', 'wmx'];
+
+    /**
      * Whether `$extension` is on `$containers`, one of the lists above, in any case and with or
      * without its dot.
      *

@@ -816,8 +816,23 @@ final class EmbedSubtitlesTest extends TestCase
         $run = $this->embedRun(['convert_to_mkv' => true], ['Movie.en.srt'], 'mov', planned: ['Movie.en.srt' => 'en']);
 
         self::assertTrue($run['result']->isFailure());
-        self::assertSame("The MKV would hold fewer tracks than the video, so nothing was changed\nmkvmerge left out 1 subtitle track.", $run['result']->getMessage());
+        self::assertSame("The MKV would hold fewer tracks than the video, so nothing was changed\nmkvmerge left out 1 subtitle track. Run Convert to MKV on this video instead. Its MKV waits in Staged Files for you to check, and once you accept it, the subtitles can be embedded into it.", $run['result']->getMessage());
         self::assertNull($run['installedExtension']);
+        self::assertFileExists($this->tmp . DIRECTORY_SEPARATOR . 'Movie.en.srt');
+    }
+
+    /**
+     * Captions inside the picture are no track of their own, so they are not counted among the tracks
+     * the run replaces, and a subtitle file that did not reach the MKV is still missed.
+     */
+    public function testACaptionOfTheVideoHidesNoLostTrack(): void
+    {
+        $this->videoTextTracks = [new MediaInfoText(format: 'EIA-608')];
+        $this->converted = new MediaInfoRecord(textTracks: []);
+
+        $run = $this->embedRun(['convert_to_mkv' => true, 'keep_existing_subtitles' => false], ['Movie.en.srt'], 'mov', planned: ['Movie.en.srt' => 'en']);
+
+        self::assertTrue($run['result']->isFailure());
         self::assertFileExists($this->tmp . DIRECTORY_SEPARATOR . 'Movie.en.srt');
     }
 

@@ -19,20 +19,25 @@ final class TracksLeftOut
      */
     public static function between(MediaInfoRecord $source, MediaInfoRecord $output, int $removedAudio = 0, int $removedSubtitles = 0): string
     {
-        $subtitles = static fn(MediaInfoRecord $record): int => count(array_filter(
-            $record->textTracks,
-            static fn(MediaInfoText $track): bool => $track->streamOrder !== null || !str_starts_with(strtoupper($track->format ?? ''), 'EIA-'),
-        ));
         $missing = [];
         $audio = count($source->audioTracks) - $removedAudio - count($output->audioTracks);
         if ($audio > 0) {
             $missing[] = CountFormatter::withNoun($audio, 'audio track', 'audio tracks');
         }
-        $text = $subtitles($source) - $removedSubtitles - $subtitles($output);
+        $text = self::subtitleTracks($source) - $removedSubtitles - self::subtitleTracks($output);
         if ($text > 0) {
             $missing[] = CountFormatter::withNoun($text, 'subtitle track', 'subtitle tracks');
         }
 
         return $missing === [] ? '' : 'mkvmerge left out ' . implode(' and ', $missing) . '.';
+    }
+
+    /** How many subtitle tracks the file holds, without the captions inside its video, which have no stream of their own. */
+    public static function subtitleTracks(MediaInfoRecord $record): int
+    {
+        return count(array_filter(
+            $record->textTracks,
+            static fn(MediaInfoText $track): bool => $track->streamOrder !== null || !str_starts_with(strtoupper($track->format ?? ''), 'EIA-'),
+        ));
     }
 }

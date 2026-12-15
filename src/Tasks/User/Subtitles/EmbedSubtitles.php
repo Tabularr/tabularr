@@ -291,6 +291,10 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
      */
     public const array DEFAULT_SUBTITLE_EXTENSIONS = ['srt', 'ass', 'sup'];
 
+    /** What a person does with a video whose conversion loses a track, because this task holds no output for review. */
+    private const string CONVERT_FIRST = 'Run Convert to MKV on this video instead. Its MKV waits in Staged Files for you to check, '
+        . 'and once you accept it, the subtitles can be embedded into it.';
+
     public const bool DEFAULT_TRACK_TITLES = true;
     public const bool DEFAULT_KEEP_EXISTING_SUBTITLES = true;
     public const bool DEFAULT_KEEP_SUBTITLE_FILES = false;
@@ -556,12 +560,12 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         $leftOut = TracksLeftOut::between(
             $source->getValue(),
             $output->getValue(),
-            removedSubtitles: ($keepsExisting ? 0 : count($source->getValue()->textTracks)) - $embedded,
+            removedSubtitles: ($keepsExisting ? 0 : TracksLeftOut::subtitleTracks($source->getValue())) - $embedded,
         );
 
         return $leftOut === ''
             ? Result::success()
-            : Result::commandFailure("The MKV would hold fewer tracks than the video, so nothing was changed\n" . $leftOut)->withCategory(LogCategory::forClass(self::class));
+            : Result::commandFailure("The MKV would hold fewer tracks than the video, so nothing was changed\n" . $leftOut . ' ' . self::CONVERT_FIRST)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
