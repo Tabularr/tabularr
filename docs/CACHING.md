@@ -393,7 +393,10 @@ for the next look. A picture the cache does not hold yet, for a card, the detail
 photo, waits for the same lane, and a request that finds it taken is answered 503. The cards ask again through `PosterQueue`, and
 every other picture through `app/picture-retry`, which hides it until a try loads, so its frame never shows the
 browser's broken picture icon. Both ask again for as long as the server is busy, one picture at a time and later
-each time, and fall back at once on a 404. A chat message takes the held image and asks nothing. An image of another item,
+each time, and fall back at once on a 404. The server also answers 404 when a source that may hold the picture did
+not answer it, and remembers that for an hour, because asking it again at every look would hold the lane. A request
+that got no answer from the server, as while Tabularr starts again, says nothing about the picture, so the page then
+asks for none until a wait is over, and goes on with all of them once the server answers. A chat message takes the held image and asks nothing. An image of another item,
 which a new match makes, is the one exception. It may be another work's, so its source is waited for,
 and it is not served when the source does not answer.
 
@@ -401,17 +404,27 @@ and it is not served when the source does not answer.
 Get Latest run, names the titles it merged in a file under `runtime/poster-saves-owed/`, through
 `PosterSavesOwed`, which took 8 ms for 69,613 titles, so no scan waits for a poster.
 `SavePostersDuty` in the background runner reads the files every 15 seconds and starts Save Posters,
-a system task, once one of the titles has a poster a page would wait for. A title whose poster the
+a system task, once one of the titles has a poster a page would wait for. The file says whether a person
+started the run that wrote it, because the posters of a person's run wait for no startup wait. A title whose poster the
 cache holds is passed over, also one whose source is asked at the next look, because the page shows
-the held one at once. The task saves one poster at a time, newest title first, from the source
+the held one at once. The task saves one poster at a time, newest title first, which `TitleAgeRepository` reads
+in the order of the Recently Added strip and never by the title's ID, from the source
 `CachedTitleArtwork::pageSource()` names, which is also the source a card's address names, and takes
 no turn of `PosterFetchLane`, so no page waits for it. A poster of a metadata provider or of an album's
 folder is saved only when every media manager and media server answered that it holds none.
 
-Saving never drops an image to make room. It stops at the size a trim leaves, 90 percent of
-`SettingsRegistry::MEDIA_ARTWORK_CACHE_MAX_BYTES`, about 1.8 GiB, and an image it saved has the access
-time `ArtworkCacheStore::NEVER_OPENED` until a page reads it, so a trim drops it before every image a
-person looked at. A title without room is no longer owed, because every later run would find the same
+A poster is saved while there is free room, which ends at the size a trim leaves, 90 percent of
+`SettingsRegistry::MEDIA_ARTWORK_CACHE_MAX_BYTES`, about 1.8 GiB. After that only the posters of the
+newest `SettingsRegistry::SAVE_POSTERS_ALWAYS_TITLES` titles of the library are saved, and as many older
+images as each one needs are dropped for it, because a library that filled the cache once would
+otherwise never have a new title's poster saved. An image the task saved has the access time
+`ArtworkCacheStore::NEVER_OPENED` until a page reads it. Images are dropped in one order, for a new
+title's poster and by a trim alike: the posters that still have that time, from the oldest title to
+the newest, and then the images looked at longest ago. The poster of one of the newest titles is never
+dropped for another one's, and a trim drops it only after every other poster nobody opened. A nearly
+full disk ends all saving, and nothing is dropped for it.
+
+No run starts for titles without room, and they are no longer owed, because every later run would find the same
 full cache, and neither are the titles of a run a person stopped, nor those of a connection that did
 not answer. A page fetches the posters of all of these when it first shows them. A run that a library scan, its
 time limit, or a restart ended leaves its files, and the next run goes on with them. On a library of

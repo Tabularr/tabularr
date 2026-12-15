@@ -1238,18 +1238,19 @@ class TaskJobRepository
     }
 
     /**
-     * When the canceled run of the task that started last did, a DbClock time, or when it was
-     * canceled for one that never started, and '' when no run of it was canceled. What was owed to
-     * the task by then is what a person stopped.
+     * When the run of the task that a person stopped last started, a DbClock time, or when it was
+     * stopped for one that never started, and '' when a person stopped no run of it. What was owed to
+     * the task by then is what the person stopped. A run that ended because Tabularr was stopped or
+     * updated is canceled too, but nobody asked for its end, so it is left out.
      *
      * @return Result<string>
      */
-    public function latestCanceledStart(string $taskKey): Result
+    public function latestStopByAPerson(string $taskKey): Result
     {
         $row = $this->sqliteStatementRunner->fetchOne(
-            'SELECT MAX(COALESCE(started_at, canceled_at, finished_at, created_at)) AS at FROM "jobs" WHERE task_key = :task_key AND status = :canceled',
+            'SELECT MAX(COALESCE(started_at, canceled_at, finished_at, created_at)) AS at FROM "jobs" WHERE task_key = :task_key AND status = :canceled AND cancel_requested_at IS NOT NULL',
             [':task_key' => [$taskKey, SQLITE3_TEXT], ':canceled' => [JobLifecycle::Canceled->value, SQLITE3_TEXT]],
-            'latestCanceledStart',
+            'latestStopByAPerson',
             LogCategory::forClass(self::class),
         );
 

@@ -9,11 +9,13 @@ use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Tmdb\TmdbModule;
 use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
 use App\ImageCache\ArtworkAsk;
 use App\ImageCache\ArtworkCacheStore;
 use App\ImageCache\CoverImage;
 use App\ImageCache\ImageBytes;
 use App\ImageCache\PosterFetchLane;
+use App\ImageCache\TitlesNewestFirst;
 use App\Library\Artwork\ArtworkFrom;
 use App\Library\Artwork\CachedTitleArtwork;
 use App\Library\Models\ArtworkKind;
@@ -345,6 +347,37 @@ final class CachedTitleArtworkLifetimeTest extends ArtworkTest
         self::assertFileDoesNotExist($this->path('saved'));
         self::assertFileExists($this->path('viewed'));
         self::assertFileExists($this->path('opened'));
+    }
+
+    /**
+     * The posters nobody opened all carry one time, so a trim reads how new their titles are and drops
+     * the oldest title's first, from whichever source each poster is. An image of a title that is
+     * gone goes before them all, and the newest title's poster goes last.
+     */
+    public function testATrimDropsTheNeverOpenedPosterOfTheOldestTitleFirst(): void
+    {
+        $posters = ['provider_11_poster', 'v4_12_poster', 'folder_13_poster', 'provider_14_poster', 'provider_99_poster'];
+        $left = function (bool $knowsAges) use ($posters): array {
+            $titles = self::createStub(TitlesNewestFirst::class);
+            $titles->method('newestFirst')->willReturn($knowsAges ? Result::successWithArray([11, 13, 14, 12]) : Result::databaseFailure('locked'));
+            $config = self::createStub(Config::class);
+            $config->method('getDataDir')->willReturn($this->root);
+            $store = new ArtworkCacheStore($config, $this->logger, titles: $titles);
+            $left = [];
+            foreach ($posters as $key) {
+                $store->storeImage($key, new CoverImage(str_repeat('s', 1000), 'image/png'), neverOpened: true);
+            }
+            for ($limit = 5_000; $limit > 1_000; $limit -= 1_000) {
+                self::assertSame(1, $store->enforceLimit($limit));
+                $left[] = implode(' ', array_map(static fn(string $key): string => explode('_', $key)[1], array_filter($posters, fn(string $key): bool => is_file($this->path($key)))));
+            }
+
+            return $left;
+        };
+
+        self::assertSame(['11 12 13 14', '11 13 14', '11 13', '11'], $left(true));
+        // Without the ages, a title with a lower id counts as older.
+        self::assertSame(['12 13 14 99', '13 14 99', '14 99', '99'], $left(false));
     }
 
     /** A page has the held image at once, and its source is asked once the page has it. */

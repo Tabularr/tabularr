@@ -1,6 +1,7 @@
 /**
  * Asks again for a picture the server was too busy to send, for as long as it stays busy, and
- * hides the picture while it waits.
+ * hides the picture while it waits. It also asks again when the request got no answer at all, as
+ * while Tabularr starts again.
  *
  * The server fetches one picture at a time from its source, across every worker, and answers
  * 503 to a page's `/media/{id}/artwork` or `/people/{id}/photo` while another is under way (see
@@ -8,7 +9,14 @@
  * picture whose load failed is asked for once more with `fetch()`, which reads the status. A busy
  * answer is never a failure: the picture is asked for again, later each time, until the server
  * sends it or the picture leaves the page. A 404 or any other answer makes the page fall back at
- * once, and so does a picture the server sent that the browser cannot show.
+ * once, and so does a picture the server sent that the browser cannot show. The server answers 404
+ * when no source holds the picture, and also when a source that may hold it did not answer, which it
+ * remembers for an hour and does not ask about again meanwhile.
+ *
+ * A request without an answer, or one a proxy in front of the server says it got none for, says
+ * nothing about the picture, only that the server cannot be reached. So the page then asks for no
+ * picture until a wait is over, which grows as a busy picture's does, and goes on with all of them
+ * once the server answers.
  *
  * The page asks for one such picture at a time, because the server fetches only one at a time
  * anyway, so a shelf of forty posters takes one worker and leaves the other for the pages. A 404
@@ -26,9 +34,9 @@ export const ASKED_AT_ONCE = 1;
 
 /**
  * How long a picture the server was too busy for waits before it is asked for again, doubled at
- * each busy answer in a row up to the most, and spread a quarter either way, as app/poster-queue
- * waits, so many tabs that wait for the one picture the server fetches at a time ask less and less
- * often, and not all at once.
+ * each busy answer in a row up to the most, and spread a quarter either way, so many tabs that wait
+ * for the one picture the server fetches at a time ask less and less often, and not all at once.
+ * app/poster-queue waits as long.
  */
 export const BUSY_RETRY_MS = 1500;
 export const BUSY_RETRY_MAX_MS = 12000;
@@ -71,6 +79,10 @@ const asking = new Map();
 const answered = new WeakMap();
 
 let timer = 0;
+
+/** How many requests in a row got no answer, and until when the page asks for no picture because of it. */
+let silences = 0;
+let silentUntil = 0;
 
 /**
  * Asks again for a picture that did not load, unless its address is not the server's artwork or
@@ -125,7 +137,7 @@ async function readKeptAnswer(entry) {
     if (asking.get(entry.image) !== entry) {
         return;
     }
-    if (status !== null && !isBusy(status) && (status < 200 || status >= 300)) {
+    if (status !== null && !isBusy(status) && !isWithoutAnswer(status) && (status < 200 || status >= 300)) {
         fallBack(entry);
         return;
     }
@@ -138,6 +150,7 @@ function run() {
     window.clearTimeout(timer);
     timer = 0;
     const now = performance.now();
+    const silent = silentUntil > now;
     let going = 0;
     for (const entry of asking.values()) {
         going += entry.request === null ? 0 : 1;
@@ -152,8 +165,8 @@ function run() {
         if (entry.request !== null || !entry.queued) {
             continue;
         }
-        if (entry.notBefore > now) {
-            soonest = Math.min(soonest, entry.notBefore);
+        if (silent || entry.notBefore > now) {
+            soonest = Math.min(soonest, Math.max(silentUntil, entry.notBefore));
             continue;
         }
         if (going >= ASKED_AT_ONCE) {
@@ -185,37 +198,53 @@ async function ask(entry) {
     const url = new URL(entry.source, window.location.origin);
     url.searchParams.set("retry", String(entry.tries));
     const next = url.pathname + url.search;
-    /** @type {"busy" | "sent" | "none" | "canceled"} */
+    /** @type {"busy" | "sent" | "none" | "unanswered" | "canceled"} */
     let outcome = "none";
     try {
         const response = await fetch(next, {signal: request.signal, credentials: "same-origin", headers: {"Accept": "image/*"}});
         if (isBusy(response.status)) {
             outcome = "busy";
+        } else if (isWithoutAnswer(response.status)) {
+            outcome = "unanswered";
         } else if (response.ok) {
             // The whole body is read, so the browser keeps it and the image is drawn from its copy.
             await response.arrayBuffer();
             outcome = "sent";
         }
     } catch {
-        outcome = request.signal.aborted ? "canceled" : "none";
+        outcome = request.signal.aborted ? "canceled" : "unanswered";
     }
     entry.request = null;
+    if (outcome === "unanswered") {
+        silences++;
+        silentUntil = performance.now() + busyWaitMs(silences);
+    } else if (outcome !== "canceled") {
+        silences = 0;
+    }
     if (asking.get(entry.image) === entry && outcome !== "canceled" && stillShown(entry)) {
         if (outcome === "busy") {
             entry.busy++;
-            const wait = Math.min(BUSY_RETRY_MAX_MS, BUSY_RETRY_MS * 2 ** (entry.busy - 1));
-            entry.notBefore = performance.now() + wait * (0.75 + Math.random() / 2);
+            entry.notBefore = performance.now() + busyWaitMs(entry.busy);
             asking.delete(entry.image);
             asking.set(entry.image, entry);
         } else if (outcome === "sent") {
             asking.delete(entry.image);
             answered.set(entry.image, next);
             entry.image.src = next;
-        } else {
+        } else if (outcome === "none") {
             fallBack(entry);
         }
     }
     run();
+}
+
+/**
+ * How long to wait after this many busy answers, or requests without an answer, in a row.
+ *
+ * @param {number} times
+ */
+export function busyWaitMs(times) {
+    return Math.min(BUSY_RETRY_MAX_MS, BUSY_RETRY_MS * 2 ** (times - 1)) * (0.75 + Math.random() / 2);
 }
 
 /**
@@ -233,6 +262,16 @@ function fallBack(entry) {
 /** @param {number} status */
 function isBusy(status) {
     return status === 503;
+}
+
+/**
+ * Whether a proxy in front of the server says that the server gave it no answer, 502 for a refused
+ * connection and 504 for one that took too long.
+ *
+ * @param {number} status
+ */
+export function isWithoutAnswer(status) {
+    return status === 502 || status === 504;
 }
 
 /**
@@ -269,6 +308,8 @@ function holdUntilLoaded(image, alongside, loaded) {
 export function forgetAskedPictures() {
     window.clearTimeout(timer);
     timer = 0;
+    silences = 0;
+    silentUntil = 0;
     for (const entry of asking.values()) {
         entry.request?.abort();
     }

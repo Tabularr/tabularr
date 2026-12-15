@@ -19,6 +19,7 @@ use App\ImageCache\ArtworkCacheStore;
 use App\ImageCache\CoverImage;
 use App\Library\Artwork\CachedTitleArtwork;
 use App\Library\Artwork\PosterSavesOwed;
+use App\Library\Artwork\TitleAgeRepository;
 use App\Library\Artwork\TitlePosterSaver;
 use App\MediaServer\Repositories\MediaServerSweepRepository;
 use App\MetadataProvider\MetadataProviderImageKeys;
@@ -37,7 +38,8 @@ use Tests\Support\Tasks\TaskKeys;
 
 /**
  * Save Posters saves the posters of the titles a scan owed, newest first, while the artwork cache has
- * room, drops no image to make room, and says in its result how many it saved and why it stopped.
+ * free room, and those of the newest titles also after that, for which it drops older images. Its
+ * result says how many it saved, what it dropped, and why it stopped.
  */
 final class SavePostersSystemTaskTest extends ArtworkTest
 {
@@ -54,6 +56,9 @@ final class SavePostersSystemTaskTest extends ArtworkTest
 
     /** @var \Closure(int): bool whether a library scan runs at each look */
     private \Closure $scanning;
+
+    /** @var list<int> the titles that were added after every title of the test, so none of its titles is one of the newest */
+    private array $newer = [];
 
     private int $cacheLimit = SettingsRegistry::MEDIA_ARTWORK_CACHE_MAX_BYTES;
 
@@ -93,14 +98,15 @@ final class SavePostersSystemTaskTest extends ArtworkTest
 
         $this->owe(range(1, 12));
         $again = $this->runTask();
-        self::assertSame('The poster of every title was saved already.', $again->message);
+        self::assertSame('There was no poster left to save.', $again->message);
         self::assertFalse($again->notable);
         self::assertCount(12, $this->requests, 'A saved poster is not fetched again.');
     }
 
-    /** It stops at the size a trim leaves, drops no picture, and owes the titles left no more. */
-    public function testItStopsWhenTheCacheHasNoMoreRoomAndDropsNoPicture(): void
+    /** For titles that are not among the newest it stops where no room is free, drops no picture, and owes them no more. */
+    public function testItStopsForOlderTitlesWhenNoRoomIsFreeAndDropsNoPicture(): void
     {
+        $this->newer = range(1000 + SettingsRegistry::SAVE_POSTERS_ALWAYS_TITLES, 1001);
         $this->titles(1, 6);
         $this->owe(range(1, 6));
         $this->store->storeImage('viewed', new CoverImage(str_repeat('v', 5_000), 'image/jpeg'));
@@ -110,7 +116,7 @@ final class SavePostersSystemTaskTest extends ArtworkTest
 
         $outcome = $this->runTask();
 
-        self::assertSame('Saved 2 of 6 posters. Save Posters stopped because the space Tabularr keeps for artwork is full. The 4 posters left load when a page first shows them.', $outcome->message);
+        self::assertSame('Saved 2 of 6 posters. Save Posters stopped because the space Tabularr keeps for artwork is full, and only the 1,000 newest titles still get their posters saved then. The 4 posters left load when a page first shows them.', $outcome->message);
         self::assertSame('completed', $outcome->terminalStatus());
         self::assertSame([6, 5], $this->saved());
         self::assertNotNull($this->store->read('viewed'), 'Saving drops no picture.');
@@ -118,9 +124,93 @@ final class SavePostersSystemTaskTest extends ArtworkTest
 
         $this->owe([4]);
         $full = $this->runTask();
-        self::assertSame('Saved 0 of 1 poster. Save Posters stopped because the space Tabularr keeps for artwork is full. The poster left loads when a page first shows it.', $full->message);
+        self::assertSame('Saved no poster. Save Posters stopped because the space Tabularr keeps for artwork is full, and only the 1,000 newest titles still get their posters saved then. The poster left loads when a page first shows it.', $full->message);
         self::assertFalse($full->notable);
         self::assertSame([6, 5], $this->saved());
+    }
+
+    /**
+     * The poster of one of the newest titles is saved in a full cache. The posters nobody opened go
+     * first, the oldest title's first, then the picture looked at longest ago, and never the poster
+     * of another of the newest titles.
+     */
+    public function testANewTitlesPosterIsSavedInAFullCache(): void
+    {
+        $always = SettingsRegistry::SAVE_POSTERS_ALWAYS_TITLES;
+        $one = TinyImages::jpeg(7);
+        $key = static fn(int $title): string => MetadataProviderImageKeys::TITLE_PREFIX . $title . '_poster';
+        // Titles 21 to 1020 are the newest. Nobody opened the posters of 3, 9, and 21.
+        $this->newer = range(20 + $always, 41);
+        foreach ([9, 3, 21] as $title) {
+            $this->store->storeImage($key($title), new CoverImage($one, 'image/jpeg'), neverOpened: true);
+        }
+        foreach (['seen-today' => 0, 'seen-last-month' => 30, $key(22) => 60] as $name => $days) {
+            $this->store->storeImage($name, new CoverImage($one, 'image/jpeg'));
+            touch($this->root . '/cache/artwork/' . $name . '.cache', time(), time() - $days * 86_400);
+        }
+        $this->titles(10, 40);
+        $this->owe([38, 39, 40, 10]);
+        // A little over the mark, so the first lines of the files, which are dropped too, leave no room free.
+        $this->cacheLimit = (int) floor(($this->bytes() - 500) / 0.9);
+
+        $outcome = $this->runTask();
+
+        self::assertSame('Saved 3 of 4 posters. To make room, Tabularr dropped 3 older pictures, which load again when a page shows them. Save Posters stopped because the space Tabularr keeps for artwork is full, and only the 1,000 newest titles still get their posters saved then. The poster left loads when a page first shows it.', $outcome->message);
+        self::assertSame([40, 39, 38, 22, 21], $this->saved());
+        self::assertNotNull($this->store->read('seen-today'));
+        self::assertNull($this->store->read('seen-last-month'));
+    }
+
+    /** A cache that pages filled past the mark a trim leaves gives up the room of the new posters and no more. */
+    public function testRoomIsMadeForTheNewPosterAlone(): void
+    {
+        $one = TinyImages::jpeg(7);
+        for ($image = 1; $image <= 10; $image++) {
+            $this->store->storeImage('seen-' . $image, new CoverImage($one, 'image/jpeg'));
+        }
+        $this->titles(1, 1);
+        $this->owe([1]);
+        $this->cacheLimit = (int) ceil(($this->bytes() - 5 * strlen($one)) / 0.9);
+
+        self::assertSame('Saved 1 poster. To make room, Tabularr dropped 1 older picture, which loads again when a page shows it.', $this->runTask()->message);
+
+        self::assertSame([1], $this->saved());
+        self::assertCount(9, glob($this->root . '/cache/artwork/seen-*.cache') ?: []);
+    }
+
+    /** A picture a page showed after the room was counted is not dropped. */
+    public function testAPictureOpenedMeanwhileStays(): void
+    {
+        $one = TinyImages::jpeg(7);
+        $key = static fn(int $title): string => MetadataProviderImageKeys::TITLE_PREFIX . $title . '_poster';
+        $this->newer = range(20 + SettingsRegistry::SAVE_POSTERS_ALWAYS_TITLES, 41);
+        $this->store->storeImage($key(3), new CoverImage($one, 'image/jpeg'), neverOpened: true);
+        $this->store->storeImage($key(9), new CoverImage($one, 'image/jpeg'), neverOpened: true);
+        $this->titles(40, 40);
+        $this->owe([40]);
+        $this->cacheLimit = (int) floor($this->bytes() / 0.9);
+        $this->response = function (string $url) use ($key, $one): array {
+            $this->store->read($key(3));
+
+            return self::http(200, $one, 'image/jpeg');
+        };
+
+        $this->runTask();
+
+        self::assertSame([40, 3], $this->saved());
+    }
+
+    /** A source that gave no answer may hold the poster, so the run does not end as one without a problem. */
+    public function testASourceThatDidNotAnswerIsAProblem(): void
+    {
+        $this->titles(1, 2);
+        $this->owe([1, 2]);
+        $this->response = static fn(string $url): array => str_contains($url, 'poster-2') ? self::http(503, '', 'text/plain') : self::http(200, TinyImages::jpeg(7), 'image/jpeg');
+
+        $outcome = $this->runTask();
+
+        self::assertSame('Saved 1 of 2 posters. 1 poster could not be fetched now, and loads when a page first shows it.', $outcome->message);
+        self::assertSame('completed_with_errors', $outcome->terminalStatus());
     }
 
     /** A scan ends the run, which keeps its titles owed, so the next run goes on with the rest. */
@@ -225,7 +315,7 @@ final class SavePostersSystemTaskTest extends ArtworkTest
     /** @param list<int> $titles */
     private function owe(array $titles): void
     {
-        $this->owed->owe($titles);
+        $this->owed->owe($titles, false);
         foreach ($this->files() as $file) {
             touch($file, time() - 60);
         }
@@ -246,7 +336,9 @@ final class SavePostersSystemTaskTest extends ArtworkTest
 
     private function bytes(): int
     {
-        return SettingsRegistry::MEDIA_ARTWORK_CACHE_MAX_BYTES - ($this->store->roomToSaveAhead((int) ceil(SettingsRegistry::MEDIA_ARTWORK_CACHE_MAX_BYTES / 0.9)));
+        clearstatcache();
+
+        return array_sum(array_map(filesize(...), glob($this->root . '/cache/artwork/*.cache') ?: []));
     }
 
     private function runTask(): SystemTaskOutcome
@@ -278,9 +370,12 @@ final class SavePostersSystemTaskTest extends ArtworkTest
         $registry = self::createStub(ConnectionRegistry::class);
         $registry->method('getConnection')->willReturnCallback(fn(string $key): ?Connection => $this->connections[$key] ?? null);
         $factory = new SqliteRunnerFactory();
+        $ages = self::createStub(TitleAgeRepository::class);
+        $ages->method('newestFirst')->willReturn(Result::successWithArray([...$this->newer, ...range(40, 1)]));
         $task = new SavePostersSystemTask(
             $this->owed,
             new TitlePosterSaver($this->facts, new CachedTitleArtwork($this->logger, $this->resolver, $this->store)),
+            $ages,
             $this->store,
             new ConnectionRepository($this->main, $factory, $this->logger, new MediaServerSweepRepository($this->main, $factory, $this->logger), new ConnectionDataClearRepository($this->main, $this->logger, $factory)),
             $registry,

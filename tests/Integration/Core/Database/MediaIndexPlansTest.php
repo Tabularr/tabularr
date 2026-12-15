@@ -6,6 +6,7 @@ namespace Tests\Integration\Core\Database;
 
 use App\Core\Database\SqliteConnection;
 use App\Core\Utils\RowCast;
+use App\Library\Artwork\TitleAgeRepository;
 use App\Library\Files\MediaFileEventRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\OwedTrashRecords;
@@ -87,6 +88,7 @@ final class MediaIndexPlansTest extends TestCase
             'the other names of a title from one connection' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(TitleNameRepository::class)->namesFor(7, 2)->isSuccess()), 'idx_media_title_names_title'],
             'the Credit Count filter of people' => [static fn(self $test): string => $test->planOfRule('calc_people', 'credit_count', 'gt', ['5']), 'idx_media_title_people_server_credit'],
             'the titles a rule turned its tag on for' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(TitleTagRuleRepository::class)->assignedTitleIds(2)->isSuccess()), 'idx_media_title_tags_source'],
+            'the titles, the newest first' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(TitleAgeRepository::class)->newestFirst()->isSuccess()), 'idx_media_titles_added_at'],
             'the season of a title by its number' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(MediaIdentityRepository::class)->findMediaVolume(7, 2)->isSuccess()), 'idx_media_volumes_title'],
         ];
     }

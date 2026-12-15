@@ -21,6 +21,7 @@ use App\Library\Artwork\ArtworkFrom;
 use App\Library\Artwork\PosterSave;
 use App\Library\Artwork\PosterSaveOutcome;
 use App\Library\Artwork\PosterSavesOwed;
+use App\Library\Artwork\TitleAgeRepository;
 use App\Library\Artwork\TitlePosterSaver;
 use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
@@ -42,11 +43,14 @@ use Override;
  * fetched at a time, which takes no turn of {@see \App\ImageCache\PosterFetchLane}, so a page never
  * waits for the run.
  *
- * It saves only while there is room. It stops at the size a trim of the artwork cache leaves, so it
- * never makes the cache drop an image, and an image it saved counts as never looked at, so a trim
- * drops it before any image a person looked at. The titles left then are no longer owed, because
+ * It saves while there is free room, which ends at the size a trim of the artwork cache leaves. The
+ * posters of the newest {@see SettingsRegistry::SAVE_POSTERS_ALWAYS_TITLES} titles of the library are
+ * saved after that too, and make their room by dropping older images, in the order
+ * {@see ArtworkCacheStore::saveAheadRoom()} gives. An image it saved counts as never looked at, so it
+ * is dropped before any image a person looked at. The titles left then are no longer owed, because
  * every later run would find the same full cache, and their posters load when a page first shows
- * them. It leaves the posters of a connection that does not answer in the same way.
+ * them. It leaves the posters of a connection that does not answer in the same way. A nearly full
+ * disk ends the run whatever the title, and nothing is dropped for it.
  *
  * A run that a library scan, its time limit, or a restart ended keeps its titles owed, so the next
  * run goes on with the posters that are still not saved. A run a person stopped does not.
@@ -79,6 +83,7 @@ final class SavePostersSystemTask implements ExecutableTask
     public function __construct(
         private readonly PosterSavesOwed $owed,
         private readonly TitlePosterSaver $saver,
+        private readonly TitleAgeRepository $ages,
         private readonly ArtworkCacheStore $cache,
         private readonly ConnectionRepository $connectionRows,
         private readonly ConnectionRegistry $registry,
@@ -107,10 +112,16 @@ final class SavePostersSystemTask implements ExecutableTask
         $this->connections = $this->unanswered = $this->down = $this->askedMonitor = [];
         $notRead = $this->reach->notRead();
         $owed = $this->owed->owed();
+        $ages = $this->ages->newestFirst();
+        if ($ages->isFailure()) {
+            return $ages;
+        }
+        $newest = array_slice($ages->getValue(), 0, SettingsRegistry::SAVE_POSTERS_ALWAYS_TITLES);
+        $isNewest = array_fill_keys($newest, true);
         $reporter->emit('running', 0, 'Looking for the titles whose poster is not saved yet.', null, 'info');
         $waiting = [];
         $stopped = '';
-        foreach (array_chunk(PosterSavesOwed::newestFirst($owed), SettingsRegistry::SAVE_POSTERS_LOOK_TITLES) as $titles) {
+        foreach (array_chunk(PosterSavesOwed::titlesOf($owed, $ages->getValue()), SettingsRegistry::SAVE_POSTERS_LOOK_TITLES) as $titles) {
             $stopped = $this->stopReason($reporter);
             if ($stopped !== '') {
                 break;
@@ -118,21 +129,26 @@ final class SavePostersSystemTask implements ExecutableTask
             $waiting = [...$waiting, ...$this->saver->waiting($titles)];
         }
 
+        // A look that was ended does not know how many posters are left, so its line names no number.
+        $waiting = $stopped === '' ? $waiting : [];
         $total = count($waiting);
         $counts = ['saved' => 0, 'none' => 0, 'unanswered' => 0];
-        $room = 0;
-        foreach ($stopped === '' ? $waiting : [] as $at => $titleId) {
+        $dropped = 0;
+        $room = null;
+        foreach ($waiting as $at => $titleId) {
             if ($at % SettingsRegistry::SAVE_POSTERS_SCAN_LOOK === 0) {
                 $stopped = $this->stopReason($reporter);
                 $this->askedMonitor = [];
             }
-            if ($at % SettingsRegistry::SAVE_POSTERS_ROOM_LOOK === 0) {
-                $room = $this->cache->roomToSaveAhead($this->cacheLimit);
-            }
-            if ($stopped === '' && $room <= 0) {
-                $stopped = 'room';
-            }
             if ($stopped !== '') {
+                break;
+            }
+            if ($room === null || $at % SettingsRegistry::SAVE_POSTERS_ROOM_LOOK === 0) {
+                $dropped += $room?->dropped() ?? 0;
+                $room = $this->cache->saveAheadRoom($newest, $this->cacheLimit);
+            }
+            if (!(isset($isNewest[$titleId]) ? $room->canBeMade() : $room->isFree())) {
+                $stopped = 'room';
                 break;
             }
             $save = $this->saver->save($titleId, fn(int $connection, ArtworkFrom $source): bool => $this->isDown($connection, $source, $notRead));
@@ -141,7 +157,11 @@ final class SavePostersSystemTask implements ExecutableTask
                 $stopped = $this->cache->hasNearlyFullDisk() ? 'disk' : 'kept';
                 break;
             }
-            $room -= $save->bytes;
+            if (isset($isNewest[$titleId])) {
+                $room->takeAndMakeRoom($save->bytes);
+            } else {
+                $room->take($save->bytes);
+            }
             $counts[match ($save->outcome) {
                 PosterSaveOutcome::Saved    => 'saved',
                 PosterSaveOutcome::NoPoster => 'none',
@@ -151,6 +171,8 @@ final class SavePostersSystemTask implements ExecutableTask
                 $reporter->emit('running', min(99, intdiv(100 * ($at + 1), $total)), self::savedOf($counts['saved'], $total), null, 'info');
             }
         }
+
+        $dropped += $room?->dropped() ?? 0;
 
         if ($stopped === 'limit') {
             $limit = $this->deadline->runLimitFailure();
@@ -162,11 +184,11 @@ final class SavePostersSystemTask implements ExecutableTask
             $this->owed->settle(array_keys($owed));
         }
         if ($stopped === 'canceled') {
-            return Result::noOp(self::sentences($stopped, $counts, $total, ''), LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+            return Result::noOp(self::sentences($stopped, $counts, $total, '', $dropped), LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
-        $message = self::sentences($stopped, $counts, $total, $notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY));
+        $message = self::sentences($stopped, $counts, $total, $notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY), $dropped);
         // A run that saved nothing and met no problem is no news, so it adds no row to the Events page.
-        $errors = in_array($stopped, ['disk', 'kept'], true) || !$notRead->isEmpty();
+        $errors = in_array($stopped, ['disk', 'kept'], true) || !$notRead->isEmpty() || $counts['unanswered'] > 0;
         $notable = $counts['saved'] > 0 || $errors;
 
         return Result::successWithObject(new SystemTaskOutcome($message, $notable, $errors), $message, $notable ? LogLevel::Info : LogLevel::Debug)
@@ -175,20 +197,21 @@ final class SavePostersSystemTask implements ExecutableTask
 
     /**
      * The closing sentences: the connections that did not answer, how many posters were saved of how
-     * many, and why the rest were not.
+     * many, what was dropped to make room for them, and why the rest were not.
      *
      * @param string $stopped why the run ended early: 'canceled', 'scan', 'room', 'disk', 'kept', or '' for a run that reached every title
      * @param array{saved: int, none: int, unanswered: int} $counts
      * @param int $total the titles whose poster was not saved when the run began
      * @param string $lead the sentences that name the connections that did not answer, or ''
+     * @param int $dropped the images that were dropped to make room
      */
-    public static function sentences(string $stopped, array $counts, int $total, string $lead): string
+    public static function sentences(string $stopped, array $counts, int $total, string $lead, int $dropped): string
     {
         if ($total === 0) {
             return match ($stopped) {
                 'canceled' => 'Save Posters was stopped before it saved a poster.',
                 'scan'     => 'Paused for a library scan before it saved a poster. The next run starts after the scan.',
-                default    => 'The poster of every title was saved already.',
+                default    => 'There was no poster left to save.',
             };
         }
         $left = $total - array_sum($counts);
@@ -197,12 +220,16 @@ final class SavePostersSystemTask implements ExecutableTask
         return implode(' ', array_filter([
             $lead,
             self::savedOf($counts['saved'], $total),
+            $dropped === 0 ? '' : ($dropped === 1
+                ? 'To make room, Tabularr dropped 1 older picture, which loads again when a page shows it.'
+                : 'To make room, Tabularr dropped ' . CountFormatter::format($dropped) . ' older pictures, which load again when a page shows them.'),
             $counts['none'] === 0 ? '' : 'No source has a poster for ' . CountFormatter::withNoun($counts['none'], 'title', 'titles') . '.',
             $counts['unanswered'] === 0 || $lead !== '' ? '' : CountFormatter::withNoun($counts['unanswered'], 'poster', 'posters') . ' could not be fetched now, and ' . ($counts['unanswered'] === 1 ? 'loads when a page first shows it.' : 'load when a page first shows them.'),
             match ($stopped) {
                 'canceled' => 'Save Posters was stopped. ' . $rest,
                 'scan'     => 'Paused for a library scan. The next run goes on after the scan.',
-                'room'     => 'Save Posters stopped because the space Tabularr keeps for artwork is full. ' . $rest,
+                'room'     => 'Save Posters stopped because the space Tabularr keeps for artwork is full, and only the '
+                    . CountFormatter::format(SettingsRegistry::SAVE_POSTERS_ALWAYS_TITLES) . ' newest titles still get their posters saved then. ' . $rest,
                 'disk'     => 'Save Posters stopped because the disk that holds the data of Tabularr is nearly full. ' . $rest,
                 'kept'     => 'Save Posters stopped because Tabularr could not write to its artwork folder. ' . $rest,
                 default    => '',
@@ -210,9 +237,16 @@ final class SavePostersSystemTask implements ExecutableTask
         ], static fn(string $sentence): bool => $sentence !== ''));
     }
 
-    /** How many posters are saved of how many were not, such as "Saved 1,250 of 20,000 posters." */
+    /**
+     * How many posters are saved of how many were not, such as "Saved 1,250 of 20,000 posters.", or
+     * of one, "Saved 1 poster."
+     */
     private static function savedOf(int $saved, int $total): string
     {
+        if ($total === 1) {
+            return $saved === 1 ? 'Saved 1 poster.' : 'Saved no poster.';
+        }
+
         return 'Saved ' . CountFormatter::format($saved) . ' of ' . CountFormatter::withNoun($total, 'poster', 'posters') . '.';
     }
 

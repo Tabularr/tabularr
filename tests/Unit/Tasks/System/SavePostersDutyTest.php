@@ -4,19 +4,23 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\System;
 
+use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
+use App\ImageCache\ArtworkCacheStore;
 use App\Library\Artwork\PosterSave;
 use App\Library\Artwork\PosterSaveOutcome;
 use App\Library\Artwork\PosterSavesOwed;
+use App\Library\Artwork\TitleAgeRepository;
 use App\Library\Artwork\TitlePosterSaver;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\ActiveLibraryScans;
 use App\Tasks\Jobs\TaskJobRepository;
+use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\System\SavePostersDuty;
 use App\Tasks\System\SavePostersSystemTask;
 use PHPUnit\Framework\TestCase;
@@ -26,8 +30,9 @@ use Tests\Support\Tasks\HoldsRunsForTheStartupWait;
 
 /**
  * While a title a scan or Get Latest fetched has a poster that is not saved, the duty starts Save
- * Posters and saves nothing itself. It starts nothing when every poster is saved, while a scan or a
- * run is unfinished, or for the titles of a run a person stopped.
+ * Posters and saves nothing itself. It starts nothing when no poster can be saved, while a scan or a
+ * run is unfinished, or for the titles of a run a person stopped. The run waits for the end of the
+ * startup wait unless a person started the scan that fetched a title it would save.
  */
 final class SavePostersDutyTest extends TestCase
 {
@@ -50,8 +55,20 @@ final class SavePostersDutyTest extends TestCase
 
     private int $active = 0;
 
-    /** When the last canceled run started, or '' when none was. */
+    /** When the last run a person stopped started, or '' when none was. */
     private string $canceled = '';
+
+    /** The highest title id. A higher id is a newer title, unless the test says otherwise. */
+    private int $titles = 600;
+
+    /** @var list<int>|null every title, the newest first */
+    private ?array $newestFirst = null;
+
+    /** Whether the artwork cache has free room. */
+    private bool $room = true;
+
+    /** @var list<string> the line each run that waited was brought forward with */
+    private array $broughtForward = [];
 
     private string $folder;
 
@@ -193,11 +210,146 @@ final class SavePostersDutyTest extends TestCase
         self::assertSame([SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 60], $this->startDelays);
     }
 
+    /** A person who scans and opens the library right after Tabularr started finds the posters being saved. */
+    public function testTheTitlesOfAPersonsScanDoNotWaitForTheStartupWait(): void
+    {
+        $this->sinceRunnerStart = 60;
+        $this->unsaved = [1, 2];
+        $this->owe([1, 2], byAPerson: true);
+
+        self::assertTrue($this->duty()->tick()->isSuccess());
+
+        self::assertSame([null], $this->startDelays);
+    }
+
+    /** A person's scan whose posters are all saved starts nothing sooner for the titles of a schedule's. */
+    public function testASchedulesTitlesWaitBesideAPersonsSavedOnes(): void
+    {
+        $this->sinceRunnerStart = 60;
+        $this->unsaved = [9];
+        $this->owe([9]);
+        $this->owe([1, 2], byAPerson: true);
+
+        self::assertTrue($this->duty()->tick()->isSuccess());
+
+        self::assertSame([SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 60], $this->startDelays);
+        self::assertCount(2, $this->files(), 'The run reads both files.');
+    }
+
+    /** The titles of a person's scan are looked up first, however many newer ones a schedule's fetched. */
+    public function testAPersonsTitlesDecideBeforeASchedules(): void
+    {
+        $this->sinceRunnerStart = 60;
+        $this->unsaved = [1, 600];
+        $this->owe(range(50, 600));
+        $this->owe([1], byAPerson: true);
+
+        self::assertTrue($this->duty()->tick()->isSuccess());
+
+        self::assertSame([null], $this->startDelays);
+    }
+
+    /** A run that waits for the end of the startup wait starts now once a person's scan owes titles. */
+    public function testARunThatWaitsIsBroughtForwardForAPersonsScan(): void
+    {
+        $this->sinceRunnerStart = 60;
+        $this->unsaved = [1, 2];
+        $this->owe([1]);
+        $duty = $this->duty();
+        self::assertTrue($duty->tick()->isSuccess());
+        $this->active = 1;
+        $this->clock->advance(15);
+        self::assertNoOp($duty->tick(), 'Only a schedule owes titles.');
+
+        $this->owe([2], byAPerson: true);
+        $this->scanning = true;
+        $this->clock->advance(15);
+        self::assertNoOp($duty->tick(), 'A run brought forward beside a scan would only pause for it.');
+        $this->scanning = false;
+        $this->clock->advance(15);
+        self::assertTrue($duty->tick()->isSuccess());
+        $this->clock->advance(15);
+        self::assertNoOp($duty->tick());
+
+        self::assertSame([SavePostersDuty::BROUGHT_FORWARD_LINE], $this->broughtForward);
+        self::assertCount(1, $this->launched, 'The run that waited is the one that starts.');
+        self::assertCount(2, $this->files(), 'The run reads both files.');
+    }
+
+    /** A person's scan that left no poster to save brings no run forward, and its file stays for the run. */
+    public function testARunThatWaitsStaysWaitingWhenAPersonsPostersAreSaved(): void
+    {
+        $this->sinceRunnerStart = 60;
+        $this->active = 1;
+        $this->owe([2], byAPerson: true);
+        $duty = $this->duty();
+
+        self::assertNoOp($duty->tick());
+        $this->clock->advance(15);
+        self::assertNoOp($duty->tick());
+
+        self::assertSame([], $this->broughtForward);
+        self::assertSame([[2]], $this->looked, 'The same files are looked up once.');
+        self::assertCount(1, $this->files());
+    }
+
+    /** When the space for artwork is full, a run starts only for one of the newest titles of the library. */
+    public function testAFullCacheStartsNoRunForAnOlderTitle(): void
+    {
+        $always = SettingsRegistry::SAVE_POSTERS_ALWAYS_TITLES;
+        $this->titles = $always + 5;
+        $this->room = false;
+        $this->unsaved = [5, 4, 6];
+        $this->owe([5, 4]);
+        $duty = $this->duty();
+
+        self::assertNoOp($duty->tick());
+        self::assertSame([], $this->launched);
+        self::assertSame([], $this->files(), 'The titles are no longer owed.');
+
+        $this->owe([6, 5]);
+        $this->clock->advance(15);
+        self::assertTrue($duty->tick()->isSuccess(), 'Title 6 is the oldest of the newest.');
+        self::assertCount(1, $this->launched);
+    }
+
+    /** The newest titles are those added last, which Recently Added shows first, and not those with the highest ids. */
+    public function testTheNewestTitlesAreThoseAddedLast(): void
+    {
+        $always = SettingsRegistry::SAVE_POSTERS_ALWAYS_TITLES;
+        $this->newestFirst = range(1, $always + 5);
+        $this->room = false;
+        $this->unsaved = [1, $always + 5];
+        $this->owe([$always + 5, 3, 1]);
+
+        self::assertTrue($this->duty()->tick()->isSuccess());
+
+        self::assertSame([[1, 3, $always + 5]], $this->looked);
+    }
+
+    /** A scan ended the last run, so the next goes on once the scan is over, however soon that is. */
+    public function testARunAScanPausedGoesOnAfterTheScan(): void
+    {
+        $this->unsaved = [1];
+        $this->owe([1]);
+        $duty = $this->duty();
+        self::assertTrue($duty->tick()->isSuccess());
+
+        $this->scanning = true;
+        $this->clock->advance(15);
+        self::assertNoOp($duty->tick());
+        $this->scanning = false;
+        $this->clock->advance(15);
+
+        self::assertTrue($duty->tick()->isSuccess());
+        self::assertCount(2, $this->launched);
+    }
+
     /** @param list<int> $titles */
-    private function owe(array $titles): void
+    private function owe(array $titles, bool $byAPerson = false): void
     {
         $before = $this->files();
-        $this->owed->owe($titles);
+        $this->owed->owe($titles, $byAPerson);
         foreach (array_diff($this->files(), $before) as $file) {
             touch($file, time() - 60);
         }
@@ -234,17 +386,32 @@ final class SavePostersDutyTest extends TestCase
         });
         $jobs = self::createStub(TaskJobRepository::class);
         $jobs->method('countActiveByTaskKey')->willReturnCallback(fn(): Result => Result::successWithInt($this->active));
-        $jobs->method('latestCanceledStart')->willReturnCallback(fn(): Result => Result::successWithString($this->canceled));
+        $jobs->method('latestStopByAPerson')->willReturnCallback(fn(): Result => Result::successWithString($this->canceled));
+
+        $ages = self::createStub(TitleAgeRepository::class);
+        $ages->method('newestFirst')->willReturnCallback(fn(): Result => Result::successWithArray($this->newestFirst ?? range($this->titles, 1)));
+        $config = self::createStub(Config::class);
+        $config->method('getDataDir')->willReturn(dirname($this->folder));
+        $cache = new ArtworkCacheStore($config, self::createStub(LoggerInterface::class));
+        $queue = self::createStub(TaskQueueRepository::class);
+        $queue->method('wakeWaitingRuns')->willReturnCallback(function (string $taskKey, string $notBefore, string $line): Result {
+            $this->broughtForward[] = $line;
+
+            return Result::successWithInt(1);
+        });
 
         return new SavePostersDuty(
             $this->owed,
             $saver,
+            $ages,
+            $cache,
             $scans,
-            $this->afterStartupLauncher($handler),
+            $this->afterStartupLauncher($handler, $queue),
             new TaskRegistry(),
             $jobs,
             $this->clock,
             new ResultHandler(self::createStub(LoggerInterface::class)),
+            $this->room ? SettingsRegistry::MEDIA_ARTWORK_CACHE_MAX_BYTES : 0,
         );
     }
 }

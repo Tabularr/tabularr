@@ -19,6 +19,7 @@ use App\Core\Models\Result;
 use App\Core\Progress\StageState;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\ResultHandler;
+use App\Library\Artwork\PosterSavesOwed;
 use App\Library\Extensions\FileTypeService;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Identity\ChangedRows;
@@ -37,6 +38,7 @@ use App\Library\Scanner\ScanTitlePathCache;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanPhase;
 use App\Library\ValueObjects\ScanPlan;
+use App\Library\ValueObjects\ScanStart;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaInfo\Services\SilentShareBudget;
@@ -952,16 +954,45 @@ final class ScanEnrichmentRunnerTest extends TestCase
             'findTitleIdsUnderPaths' => Result::successWithArray([1, 2]),
         ]);
         $directory = $this->createTemporaryDirectory('poster-saves');
-        $owed = new \App\Library\Artwork\PosterSavesOwed($directory);
+        $owed = new PosterSavesOwed($directory);
         $this->mergeService = $this->createMock(MetadataMergeService::class);
         $this->mergeService->expects(self::once())->method('mergeTitles')->willReturn(Result::successWithInt(3));
 
         $this->runEnrichment(new ScanGates(forcePopulateServarr: true), rawDirs: ['/lib'], cleanupDirs: ['/lib'], identityRepository: $identities, posterSaves: $owed);
 
+        $files = array_values(self::settledFiles($directory, $owed));
+        self::assertSame([5, 1, 2], $files[0]['titles'] ?? null);
+        self::assertFalse($files[0]['byAPerson'], 'Nobody started this scan.');
+    }
+
+    /** The posters of a scan a person started are owed as that person's, so they wait for no startup wait. */
+    public function testAPersonsScanOwesItsPostersAsThatPersons(): void
+    {
+        $this->titlePathResolver->method('getTitlePath')->willReturn('');
+        $this->servarrSyncService->method('syncForceForDirectories')->willReturn($this->servarrStats());
+        $identities = self::createConfiguredStub(\App\Library\Identity\MediaIdentityRepository::class, [
+            'findTitleIdentitiesByPaths' => Result::successWithArray([]),
+            'findTitleIdsUnderPaths' => Result::successWithArray([4]),
+        ]);
+        $directory = $this->createTemporaryDirectory('poster-saves');
+        $owed = new PosterSavesOwed($directory);
+        $this->mergeService->method('mergeTitles')->willReturn(Result::successWithInt(1));
+
+        $this->runEnrichment(new ScanGates(forcePopulateServarr: true), rawDirs: ['/lib'], cleanupDirs: ['/lib'], identityRepository: $identities, posterSaves: $owed, start: ScanStart::Person);
+
+        $files = array_values(self::settledFiles($directory, $owed));
+        self::assertSame([4], $files[0]['titles'] ?? null);
+        self::assertTrue($files[0]['byAPerson']);
+    }
+
+    /** @return array<string, array{titles: list<int>, at: int, byAPerson: bool}> what the files say once they are old enough to be read */
+    private static function settledFiles(string $directory, PosterSavesOwed $owed): array
+    {
         foreach (glob($directory . '/*') ?: [] as $file) {
             touch($file, time() - 60);
         }
-        self::assertSame([5, 2, 1], \App\Library\Artwork\PosterSavesOwed::newestFirst($owed->owed()));
+
+        return $owed->owed();
     }
 
     public function testAFailedMergeOwesNoPoster(): void
@@ -976,7 +1007,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         $this->mergeService = $this->createMock(MetadataMergeService::class);
         $this->mergeService->expects(self::once())->method('mergeTitles')->willReturn(Result::databaseFailure('database is locked'));
 
-        $this->runEnrichment(new ScanGates(forcePopulateServarr: true), rawDirs: ['/lib'], cleanupDirs: ['/lib'], identityRepository: $identities, posterSaves: new \App\Library\Artwork\PosterSavesOwed($directory));
+        $this->runEnrichment(new ScanGates(forcePopulateServarr: true), rawDirs: ['/lib'], cleanupDirs: ['/lib'], identityRepository: $identities, posterSaves: new PosterSavesOwed($directory));
 
         self::assertSame([], glob($directory . '/*') ?: []);
     }
@@ -5232,7 +5263,8 @@ final class ScanEnrichmentRunnerTest extends TestCase
         ?\App\MediaProcessing\Subtitles\Checks\EmbeddedTrackChecks $embeddedTrackChecks = null,
         ?\Closure $startWaveTwo = null,
         array $feedItemIds = [],
-        ?\App\Library\Artwork\PosterSavesOwed $posterSaves = null,
+        ?PosterSavesOwed $posterSaves = null,
+        ScanStart $start = ScanStart::Automatic,
     ): void {
         $registry ??= StubConnectionRegistry::allScanProviders()->providers();
         // A stub answers with the first rule set for a method, so these only reach a test that set none.
@@ -5320,6 +5352,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
             $coversEveryLibrary,
             $givenNoPaths,
             $feedItemIds,
+            $start,
         );
     }
 

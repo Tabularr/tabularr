@@ -12,7 +12,9 @@ import {ASKED_AT_ONCE, BUSY_RETRY_MAX_MS, askPictureAgain, forgetAskedPictures, 
  * Every request the page made to the server, answered by the test. A read of the browser's cache
  * is answered at once with what `kept` holds for the address, and fails when it holds nothing.
  *
- * @type {Array<{url: string, signal: AbortSignal, answer: (status: number) => Promise<void>}>}
+ * `lose` ends the request without an answer, as a server that is starting again does.
+ *
+ * @type {Array<{url: string, signal: AbortSignal, answer: (status: number) => Promise<void>, lose: () => Promise<void>}>}
  */
 let asked = [];
 
@@ -65,6 +67,9 @@ beforeEach(() => {
             signal.addEventListener('abort', () => reject(new DOMException('gone', 'AbortError')));
             asked.push({url, signal, answer: async (status) => {
                 resolve({status, ok: status >= 200 && status < 300, arrayBuffer: () => Promise.resolve(new ArrayBuffer(1))});
+                await flush();
+            }, lose: async () => {
+                reject(new TypeError('Failed to fetch'));
                 await flush();
             }});
         });
@@ -139,6 +144,33 @@ describe('askPictureAgain', () => {
         expect(fellBack).toHaveBeenCalledTimes(1);
         expect(asked).toHaveLength(1);
         expect(image.classList.contains(PICTURE_WAITING)).toBe(true);
+    });
+
+    it('asks again when the server gave no answer, and for no other picture until the wait is over', async () => {
+        document.body.innerHTML = [1, 2].map((id) => `<img src="/media/${id}/artwork?type=poster" alt="">`).join('');
+        const images = /** @type {HTMLImageElement[]} */ ([...document.querySelectorAll('img')]);
+        const fellBack = images.map((image) => listenLikeAPage(image));
+        images.forEach((image) => image.dispatchEvent(new Event('error')));
+        await flush();
+
+        await asked[0].lose();
+        expect(asked).toHaveLength(1);
+        vi.advanceTimersByTime(BUSY_RETRY_MAX_MS * 1.25);
+        await flush();
+        // A proxy in front of the server says the same in its own way.
+        await asked[1].answer(502);
+        expect(asked).toHaveLength(2);
+        expect(images.every((image) => image.classList.contains(PICTURE_WAITING))).toBe(true);
+
+        vi.advanceTimersByTime(BUSY_RETRY_MAX_MS * 1.25);
+        await flush();
+        await asked[2].answer(200);
+        await asked[3].answer(200);
+        expect(images.map((image) => image.getAttribute('src'))).toEqual([
+            '/media/1/artwork?type=poster&retry=3',
+            '/media/2/artwork?type=poster&retry=1',
+        ]);
+        fellBack.forEach((fallback) => expect(fallback).not.toHaveBeenCalled());
     });
 
     it('falls back without asking the server when the browser kept a 404', async () => {

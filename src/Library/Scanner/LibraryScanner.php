@@ -488,6 +488,7 @@ class LibraryScanner implements LibraryScannerInterface
                 $scope->coversEveryLibrary,
                 $scope->givenNoPaths,
                 $feedItemIds,
+                $start,
             );
 
             // The final merge writes the titles' ids, the MusicBrainz ones among them, and adds

@@ -29,15 +29,17 @@ It saves one poster for each title: the one its card shows. When Sonarr, Radarr,
 <!-- task:summary a858a242 -->
 
 1. When a library scan or a Get Latest run ends, Tabularr notes the titles it fetched. The scan does not wait for any poster.
-2. Within about 15 seconds, Tabularr looks for titles among them whose poster is not saved. When it finds one, it starts this task. In the first five minutes after Tabularr started, the run waits until those minutes are over, so the pages you open first are not slowed by it, and {page:Tasks} shows when it starts.
-3. The task saves one poster at a time, the newest title first, and its row says how many it saved of how many.
+2. Within about 15 seconds, Tabularr looks for titles among them whose poster is not saved. When it finds one, it starts this task. When you started the scan or the Get Latest run yourself, the task starts at once. After one that a schedule, the folder watcher, or Tabularr itself started in the first five minutes after Tabularr started, the task waits until those minutes are over, so that the pages you open first are not slowed by it, and {page:Tasks} shows when it starts.
+3. The task saves one poster at a time, in the order of the Recently Added strip, so the title you added last comes first. Its row says how many it saved of how many.
 4. It ends when a library scan runs or waits, and starts again after the scan with the posters that are still not saved.
 
 ### When there is no more room
 
-Tabularr keeps up to 2 GB of posters and other artwork, about 27,000 posters, and drops the pictures that were looked at longest ago when it passes that. The task stops before that point, at about 1.8 GB, so it never pushes out a picture. When Tabularr has to drop pictures later, a poster this task saved that nobody has looked at yet goes before any picture you looked at.
+Tabularr keeps up to 2 GB of posters and other artwork, about 27,000 posters. The task fills that space up to about 1.8 GB, so a library whose posters all fit has every poster saved.
 
-A library whose posters all fit has every poster saved. In a larger one, the newest titles have theirs saved, and the poster of any other title loads when a page first shows it.
+Once the space is full, only the 1,000 newest titles of your library still get their posters saved. For each of those posters, Tabularr drops as many older pictures as it needs room for. It drops the saved posters that nobody has opened yet first, the oldest title's first, and then the pictures that were looked at longest ago. It never drops the poster of one of the 1,000 newest titles for another one's. The poster of any other title loads when a page first shows it, and so does a picture that was dropped.
+
+When a scan fetched only older titles and the space is full, the task does not start. It saves nothing while the disk that holds Tabularr's data is nearly full, and drops nothing then either.
 
 ### Undo
 
@@ -82,5 +84,6 @@ A poster from TMDB took about a fifth of a second and 75 KB, so 1,000 posters ta
 | Moment | The closing line |
 |---|---|
 | The run after a first scan | "Saved 60 of 60 posters." |
-| A run in a library whose posters do not all fit | "Saved 24,900 of 69,600 posters. Save Posters stopped because the space Tabularr keeps for artwork is full. The 44,700 posters left load when a page first shows them." |
+| A run in a library whose posters do not all fit | "Saved 24,900 of 69,600 posters. Save Posters stopped because the space Tabularr keeps for artwork is full, and only the 1,000 newest titles still get their posters saved then. The 44,700 posters left load when a page first shows them." |
+| A run for three new titles after the space filled up | "Saved 3 of 3 posters. To make room, Tabularr dropped 3 older pictures, which load again when a page shows them." |
 | A run a library scan ended | "Saved 250 of 1,200 posters. Paused for a library scan. The next run goes on after the scan." |

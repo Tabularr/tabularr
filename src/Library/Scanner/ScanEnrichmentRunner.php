@@ -50,6 +50,7 @@ use App\Library\TitleTags\Sync\TagSyncTrigger;
 use App\Library\TitleTags\TitleTagInboundSync;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanPhase;
+use App\Library\ValueObjects\ScanStart;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaInfo\Services\SilentShareBudget;
@@ -118,6 +119,9 @@ class ScanEnrichmentRunner
      * per-run state, replaced at the start of each {@see run()}.
      */
     private DeferredMerge $deferredMerge;
+
+    /** Who started the scan that runs now. */
+    private ScanStart $start = ScanStart::Automatic;
 
     /**
      * Title paths resolved from the scan's directories, so the force Servarr phase and the
@@ -363,6 +367,8 @@ class ScanEnrichmentRunner
      * @param array<string, array<string, list<string>>> $feedItemIds The ids the run carries for the folders it was
      *                                                   queued for, by connection config key and then by title folder,
      *                                                   see {@see ScanChangeFeedStep::begin()}.
+     * @param ScanStart $start                           Who started the scan, which says whether the posters it
+     *                                                   owes wait for the end of the startup wait.
      */
     public function run(
         ScanGates            $gates,
@@ -375,7 +381,9 @@ class ScanEnrichmentRunner
         bool                 $coversEveryLibrary,
         bool                 $givenNoPaths = false,
         array                $feedItemIds = [],
+        ScanStart            $start = ScanStart::Automatic,
     ): void {
+        $this->start = $start;
         $this->rowUpdatePublisher = $rowUpdatePublisher;
         $this->progress = $progress;
         $this->stats = $state->stats();
@@ -2134,7 +2142,7 @@ class ScanEnrichmentRunner
             if ($merged->isSuccess()) {
                 $this->mergeAfterProviderRemoval();
                 $this->settleOwedMerges();
-                $this->posterSaves?->owe($this->deferredMerge->titleIds());
+                $this->posterSaves?->owe($this->deferredMerge->titleIds(), $this->start === ScanStart::Person);
             }
             return true;
         }
@@ -2183,7 +2191,7 @@ class ScanEnrichmentRunner
         if ($merged->isSuccess()) {
             $this->mergeAfterProviderRemoval();
             $this->settleOwedMerges();
-            $this->posterSaves?->owe($titleIds);
+            $this->posterSaves?->owe($titleIds, $this->start === ScanStart::Person);
         }
 
         return true;

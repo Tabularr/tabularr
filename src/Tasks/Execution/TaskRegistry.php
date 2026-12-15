@@ -1517,7 +1517,7 @@ class TaskRegistry implements TaskLabels
             'a858a242',
             \App\Tasks\System\SavePostersSystemTask::class,
             'Save Posters',
-            'The poster of each title a library scan or Get Latest fetched is saved ahead of the pages, the newest title first, so a page shows it without waiting. The run pauses while a library scan runs, and stops when the space Tabularr keeps for artwork is full. A poster that is not saved loads when a page first shows it.',
+            'The poster of each title a library scan or Get Latest fetched is saved ahead of the pages, the newest title first, so a page shows it without waiting. The run pauses while a library scan runs. When the space Tabularr keeps for artwork is full, only the 1,000 newest titles still get their posters saved, and older pictures are dropped to make room for them. A poster that is not saved loads when a page first shows it.',
             false,
             false,
             1,

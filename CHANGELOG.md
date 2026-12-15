@@ -52,9 +52,12 @@ All notable changes to this project are documented here. The format follows
   scan or a Get Latest run, Tabularr starts the new system task Save Posters, which saves the
   poster of each title the run fetched, the newest title first, so Recently Added finds its posters
   saved. Its row on the Tasks page says how many it saved of how many, and you can stop it there.
-  The scan does not wait for it. It saves only while there is room in the 2 GB Tabularr keeps for
-  artwork and never drops a picture to make room. A library whose posters all fit has every poster
-  saved, and any other poster loads when a page first shows it.
+  The scan does not wait for it. After a scan you started it begins within seconds, and after one
+  that Tabularr started by itself in its first five minutes, it waits until those are over. It saves
+  posters while there is free room in the 2 GB Tabularr keeps for artwork. When that room is full, the
+  1,000 newest titles still get their posters saved, and older pictures are dropped for them: first
+  the saved posters nobody has opened, then the pictures looked at longest ago. Any other poster
+  loads when a page first shows it.
 - **Library — An album shows its own cover art.** An album that no Lidarr or media server gives a
   cover now shows the `cover.jpg` or `folder.jpg` image in its folder, or else the cover embedded in
   its first music file that has one, on every page that shows the album, in place of a letter. The
@@ -315,8 +318,9 @@ All notable changes to this project are documented here. The format follows
 - **UI — A page full of new posters no longer leaves empty frames.** Tabularr fetches one new
   poster at a time, and a page gave up on a poster after asking three times, so Recently Added
   could show a few posters and empty frames for the rest until you refreshed it. Every page now
-  keeps asking while Tabularr is busy, and shows the empty frame only when no source has the poster.
-  The same goes for the detail panel, Metadata Matches, and the photos of people.
+  keeps asking while Tabularr is busy or starting again, and shows the empty frame only when no
+  source has the poster, or when the source that may have it does not answer Tabularr. The same goes
+  for the Posters view, the detail panel, Metadata Matches, and the photos of people.
 - **Tasks — Write Artwork Files writes posters from TMDB and TVDB.** With only TMDB or TVDB
   connected, Write Artwork Files wrote nothing, because it asked only media managers and media
   servers. It now asks TMDB and TVDB after them, as every page does, for posters, backgrounds,

@@ -17,9 +17,15 @@ use App\Core\Files\FolderListing;
  * none of whose titles needs a poster saved. The writer holds the file's lock while it writes, and
  * a file that is locked, or younger than {@see self::SETTLED_SECONDS}, is left for the next look,
  * because the moment between making a file and locking it would otherwise show an empty file.
+ *
+ * A file says whether a person started the run that wrote it, because the posters of such a run are
+ * saved at once, also in the first minutes after Tabularr started.
  */
 class PosterSavesOwed
 {
+    /** The first line of a file whose scan or Get Latest run a person started. */
+    private const string BY_A_PERSON = 'person';
+
     /** The folder inside the runtime directory. */
     public const string FOLDER = 'poster-saves-owed';
 
@@ -40,8 +46,9 @@ class PosterSavesOwed
      * pages then fetch those posters when they first show them, as they do for any other.
      *
      * @param list<int> $mediaTitleIds
+     * @param bool $byAPerson whether a person started the run that fetched the titles
      */
-    public function owe(array $mediaTitleIds): void
+    public function owe(array $mediaTitleIds, bool $byAPerson): void
     {
         $ids = array_values(array_unique(array_filter($mediaTitleIds, static fn(int $id): bool => $id > 0)));
         if ($ids === [] || (!is_dir($this->directory) && !@mkdir($this->directory, 0o775, true) && !is_dir($this->directory))) {
@@ -52,16 +59,17 @@ class PosterSavesOwed
             return;
         }
         @flock($handle, LOCK_EX);
-        fwrite($handle, implode("\n", $ids) . "\n");
+        fwrite($handle, ($byAPerson ? self::BY_A_PERSON . "\n" : '') . implode("\n", $ids) . "\n");
         fflush($handle);
         @flock($handle, LOCK_UN);
         fclose($handle);
     }
 
     /**
-     * Every settled file, oldest first, with the titles it names and when it was written.
+     * Every settled file, oldest first, with the titles it names, when it was written, and whether a
+     * person started the run that wrote it.
      *
-     * @return array<string, array{titles: list<int>, at: int}> by the file's path
+     * @return array<string, array{titles: list<int>, at: int, byAPerson: bool}> by the file's path
      */
     public function owed(): array
     {
@@ -81,9 +89,9 @@ class PosterSavesOwed
         asort($found);
         $owed = [];
         foreach ($found as $path => $at) {
-            $titles = $this->read((string) $path);
-            if ($titles !== null) {
-                $owed[(string) $path] = ['titles' => $titles, 'at' => $at];
+            $file = $this->read((string) $path);
+            if ($file !== null) {
+                $owed[(string) $path] = [...$file, 'at' => $at];
             }
         }
 
@@ -91,17 +99,21 @@ class PosterSavesOwed
     }
 
     /**
-     * Every title these files name once, the newest title first, which Recently Added shows first.
+     * Every title these files name once, in the order given, without a title that is no longer in
+     * the library.
      *
-     * @param array<string, array{titles: list<int>, at: int}> $owed as {@see owed()} gives them
+     * @param array<string, array{titles: list<int>, at: int, byAPerson: bool}> $owed as {@see owed()} gives them
+     * @param list<int> $newestFirst every title of the library, as {@see TitleAgeRepository} reads them
      * @return list<int>
      */
-    public static function newestFirst(array $owed): array
+    public static function titlesOf(array $owed, array $newestFirst): array
     {
-        $titles = array_unique(array_merge(...array_values(array_column($owed, 'titles'))));
-        rsort($titles);
+        $named = [];
+        foreach ($owed as $file) {
+            $named += array_fill_keys($file['titles'], true);
+        }
 
-        return $titles;
+        return array_values(array_filter($newestFirst, static fn(int $id): bool => isset($named[$id])));
     }
 
     /**
@@ -117,9 +129,9 @@ class PosterSavesOwed
     }
 
     /**
-     * The titles a file names, or null while another process holds it.
+     * What a file says, or null while another process holds it.
      *
-     * @return list<int>|null
+     * @return array{titles: list<int>, byAPerson: bool}|null
      */
     private function read(string $path): ?array
     {
@@ -136,13 +148,14 @@ class PosterSavesOwed
         @flock($handle, LOCK_UN);
         fclose($handle);
         $titles = [];
-        foreach (explode("\n", $text === false ? '' : $text) as $line) {
+        $lines = explode("\n", $text === false ? '' : $text);
+        foreach ($lines as $line) {
             $id = (int) trim($line);
             if ($id > 0) {
                 $titles[] = $id;
             }
         }
 
-        return $titles;
+        return ['titles' => $titles, 'byAPerson' => $lines[0] === self::BY_A_PERSON];
     }
 }

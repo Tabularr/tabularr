@@ -5616,6 +5616,13 @@ final class SettingsRegistry
      */
     public const int SAVE_POSTERS_ROOM_LOOK = 100;
 
+    /**
+     * How many of the newest titles of the library always get their posters saved, also when the
+     * artwork cache is full, when older images are dropped for them. They are the titles a person is
+     * most likely to open next, and their posters take about 75 MB of the cache's 2 GiB.
+     */
+    public const int SAVE_POSTERS_ALWAYS_TITLES = 1000;
+
     /** How many titles Save Posters and its duty look up at once to find those whose poster is not saved. */
     public const int SAVE_POSTERS_LOOK_TITLES = 500;
 
