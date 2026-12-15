@@ -505,7 +505,7 @@ describe("style pill colors", () => {
     });
 });
 
-// The Colorful title tag, whose fill is a hint of its color. The owner chose the fills.
+// The Colorful title tag, whose fill is a hint of its color.
 describe("Colorful title tag colors", () => {
     const names = styleColors(loaded.themes.light);
     const paint = (themeName, name) => tagPaint(loaded.themes[themeName], loaded.tags, `var(--style-${name})`, `var(--title-tag-${name}-fill)`);
@@ -522,7 +522,7 @@ describe("Colorful title tag colors", () => {
         }
     });
 
-    it("draws the fills the owner chose", () => {
+    it("draws red, orange, and blue in the three sets of fills", () => {
         expect(["red", "orange", "blue"].map((name) => rounded(paint("light", name).fill)))
             .toEqual([[0.945, 0.027, 21.16], [0.945, 0.032, 55.97], [0.945, 0.026, 253.88]]);
         expect(["red", "orange", "blue"].map((name) => rounded(paint("light", name).band)))
