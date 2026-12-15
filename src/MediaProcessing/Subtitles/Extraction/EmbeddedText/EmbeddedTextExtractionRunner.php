@@ -7,10 +7,12 @@ namespace App\MediaProcessing\Subtitles\Extraction\EmbeddedText;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\Core\Process\ExternalTool;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Analysis\Embedded\EmbeddedSubtitleAnalysisService;
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRepository;
 use App\Realtime\Mercure\Events\EmbeddedTextExtractedEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureTopics;
@@ -38,6 +40,7 @@ final class EmbeddedTextExtractionRunner
         private readonly ResultHandler           $resultHandler,
         private readonly LoggerInterface         $logger,
         private readonly EmbeddedSubtitleAnalysisService $analysisResults,
+        private readonly SubtitleComparisonRepository $comparisons,
     ) {}
 
     /** Returns the process exit code. Another process holding the entry's lock is a success. */
@@ -82,6 +85,11 @@ final class EmbeddedTextExtractionRunner
             return $this->fail($key, 'The subtitle extraction was started without a video.');
         }
 
+        // Read before the files of the entry are cleared, because the record is one of them.
+        $attempts = $this->store->readFailure($key, $problem)['attempts'] ?? 0;
+        if ($problem !== null) {
+            $this->logger->debug($problem, LogCategory::forClass(self::class));
+        }
         $this->store->clearExtractedFiles($key);
         $videoPath = $request['video_path'];
         $before = EmbeddedTextKey::forFile($key->mediaFileId, $videoPath);
@@ -95,7 +103,14 @@ final class EmbeddedTextExtractionRunner
         $started = $this->monotonicClock->now();
         $extracted = $this->extractor->extract($videoPath, $this->store->entryDirectory($key))->log($this->resultHandler, __METHOD__);
         if ($extracted->isFailure()) {
-            return $this->fail($key, 'The subtitles could not be read from the video.');
+            $now = EmbeddedTextKey::forFile($key->mediaFileId, $videoPath);
+            if ($now === null) {
+                return $this->fail($key, 'The video cannot be read.');
+            }
+
+            // Only a video that is still there unchanged is at fault, and not one whose drive went
+            // away while it was read or that a missing tool never read.
+            return $this->fail($key, 'The subtitles could not be read from the video.', $now->equals($key) && !$extracted->getFailureReason() instanceof ExternalTool ? $attempts + 1 : 0);
         }
 
         $after = EmbeddedTextKey::forFile($key->mediaFileId, $videoPath);
@@ -111,6 +126,10 @@ final class EmbeddedTextExtractionRunner
         }
 
         $this->analysisResults->analyze(EmbeddedTextManifest::fromExtraction($key, $tracks, time()));
+        if ($attempts > 0) {
+            // A row of New Subtitles may have been settled without the tracks that could not be read.
+            $this->comparisons->deleteOfVideo($key->mediaFileId)->log($this->resultHandler, __METHOD__);
+        }
 
         $this->logger->verbose(sprintf(
             'Extracted %s subtitle track(s) of media_file_id=%d in %.1f s.',
@@ -126,12 +145,16 @@ final class EmbeddedTextExtractionRunner
         return self::EXIT_OK;
     }
 
-    /** Records the failure, drops any partial output and publishes the outcome. */
-    private function fail(EmbeddedTextKey $key, string $reason): int
+    /**
+     * Records the failure, drops any partial output and publishes the outcome.
+     *
+     * @param int $attempts how many extractions in a row got no subtitles from this version of the video
+     */
+    private function fail(EmbeddedTextKey $key, string $reason, int $attempts = 0): int
     {
         $this->logger->warning('Embedded text extraction failed for ' . LogText::name($key->directoryName()) . ': ' . $reason, LogCategory::forClass(self::class));
         $this->store->clearExtractedFiles($key);
-        $this->store->recordFailure($key, $reason)->log($this->resultHandler, __METHOD__);
+        $this->store->recordFailure($key, $reason, $attempts)->log($this->resultHandler, __METHOD__);
         $this->publisher->publishEvent(MercureTopics::embeddedText($key->mediaFileId), EmbeddedTextExtractedEvent::failed($key->mediaFileId, $reason, $key->directoryName()))
             ->log($this->resultHandler, __METHOD__);
 

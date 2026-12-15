@@ -36,6 +36,7 @@ final class SubtitleComparisonRepositoryTest extends TestCase
         $this->db = new SqliteConnection(':memory:');
         $this->db->exec("ATTACH DATABASE ':memory:' AS runtime");
         (new RuntimeSchema())->ensure($this->db);
+        $this->db->exec('CREATE TABLE media_new_subtitles (id INTEGER PRIMARY KEY, subtitle_hash TEXT NOT NULL)');
         $main = self::createStub(MainDatabase::class);
         $main->method('getDb')->willReturn($this->db);
         $this->comparisons = new SubtitleComparisonRepository($main, self::createStub(LoggerInterface::class), new SqliteRunnerFactory());
@@ -57,6 +58,17 @@ final class SubtitleComparisonRepositoryTest extends TestCase
         self::assertTrue($deleted->isSuccess());
         self::assertSame(1, $deleted->getValue());
         self::assertSame(['edge', 'new'], $this->keys());
+    }
+
+    /** A subtitle New Subtitles still lists keeps its answer however old it is, because only a change of the subtitle or the video ends one. */
+    public function testTheComparisonOfASubtitleStillListedIsKept(): void
+    {
+        $this->keep('listed', self::NOW - 90 * self::DAY);
+        $this->keep('gone', self::NOW - 90 * self::DAY);
+        $this->db->exec("INSERT INTO media_new_subtitles (subtitle_hash) VALUES ('listed')");
+
+        self::assertSame(1, $this->comparisons->prune(self::NOW)->getValue());
+        self::assertSame(['listed'], $this->keys());
     }
 
     public function testNothingOldDeletesNothing(): void
@@ -92,7 +104,7 @@ final class SubtitleComparisonRepositoryTest extends TestCase
 
     /**
      * What the comparison counted of a subtitle's lines comes back as it was kept: the spoken
-     * lines, the sibling's, none for a sibling not counted, and every stretch without lines.
+     * lines, the track's, none for a track not counted, and every stretch without lines.
      */
     public function testTheLineCountsAreKeptWithTheAnswer(): void
     {

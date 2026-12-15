@@ -55,7 +55,8 @@ use Override;
  * {@see EventsPruner} prunes event-history rows in runtime.db, under
  * `events.retention_days`.
  * {@see SubtitleComparisonRepository::prune()} deletes the timing comparisons of the New Subtitles
- * page made more than {@see SubtitleComparisonRepository::KEEP_DAYS} days ago in runtime.db.
+ * page made more than {@see SubtitleComparisonRepository::KEEP_DAYS} days ago in runtime.db, except
+ * those of the subtitles the page still lists.
  * {@see SpeechProfiles::prune()} drops the speech profiles in runtime.db that Audio Reading Retention
  * and Most Space for Audio Readings no longer keep, under `speech_profiles.keep_days` and `speech_profiles.max_mb`.
  * {@see SpeechChecks::prune()} drops the checks of subtitles against the speech asked for longer ago

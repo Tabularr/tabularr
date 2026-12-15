@@ -39,7 +39,7 @@ enum NewSubtitleAlertKind: string
     /** Cues that hold a line longer than the wrap length. */
     case LongLines = 'long_lines';
 
-    /** The cues stop early, start after the video, end late, run late against another subtitle, or name a frame rate speed. */
+    /** The cues stop early, start after the video, end late, run late against a track inside the video, or name a frame rate speed. */
     case Timing = 'timing';
 
     /** A check against the audio of the video found that the lines need a sync, or could not line them up. */
@@ -54,7 +54,7 @@ enum NewSubtitleAlertKind: string
     /** The subtitle has so few lines that it may be a forced subtitle nobody marked as one. */
     case MayBeForced = 'may_be_forced';
 
-    /** The subtitle has no lines in a stretch where another subtitle in its language has many. */
+    /** The subtitle has no lines in a stretch where a track inside the video in its language has many. */
     case LinesMissing = 'lines_missing';
 
     /** The subtitle names no language, and its text reads as one. */
@@ -116,12 +116,12 @@ enum NewSubtitleAlertKind: string
             self::AdsFound => 'Subtitles that hold cues the cleaner would remove as advertisements.',
             self::TextErrors => 'Subtitles that hold a text error, such as a character a wrong encoding broke.',
             self::LongLines => 'Subtitles that hold a line longer than the wrap length.',
-            self::Timing => 'Subtitles whose cues stop early, start after the video, end late, run late against another subtitle, or fit another frame rate.',
+            self::Timing => 'Subtitles whose cues stop early, start after the video, end late, run late against the subtitle track inside the video, or fit another frame rate.',
             self::Speech => 'Subtitles that a check against the audio of the video found out of sync or could not line up.',
             self::AudioNotChecked => 'Subtitles that no check against the audio of the video has checked yet, with those whose check is still running.',
             self::NotAllChecked => 'Subtitles that the cleaner, the checks for long lines and text errors, or the language check has not checked, with those whose language it could not tell.',
             self::MayBeForced => 'Subtitles that nothing marks as forced but have so few lines that they may be forced subtitles.',
-            self::LinesMissing => 'Subtitles with no lines for a minute or more where another subtitle of the video in their language has many.',
+            self::LinesMissing => 'Subtitles with no lines for a minute or more where a subtitle track inside the video in their language has many.',
             self::NoLanguageTag => 'Subtitles that name no language while their text reads as one.',
             self::VideoChanged => 'Subtitles that wait again because their video changed or was cut, their file was replaced, or Tabularr changed their timing.',
             self::NotRead => 'Subtitles Tabularr has not read yet, holds no cues of, cannot read the cues of, or has no video length for.',

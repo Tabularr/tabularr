@@ -37,7 +37,7 @@ use App\Web\Services\Subtitles\SubtitlePreviewState;
  * panels. Each cue row carries its source times, which `app/subtitle-step-sync` retimes in
  * the browser while a value changes, before the server draws the panel again.
  *
- * The focused subtitle's timing is compared with another subtitle of its video, as New Subtitles
+ * The focused subtitle's timing is compared with a track inside its video, as New Subtitles
  * compares it, whether or not New Subtitles lists it. A sure answer is said above the controls,
  * and when one subtitle is checked its offset and speed travel as `suggest`, which
  * `app/subtitle-step-sync` fills in once when the step opens. One offset applies to every
@@ -177,10 +177,9 @@ final readonly class SubtitleSyncStep
         if ($request === null) {
             return null;
         }
-        $now = time();
-        $comparison = $this->comparisons->known([$request], $now)[$request->key()] ?? $this->comparisons->compare($request, $now);
-        $note = $comparison?->syncNote() ?? '';
-        if ($comparison === null || $note === '') {
+        $comparison = $this->comparisons->known([$request])[$request->key()] ?? $this->comparisons->compare($request, time());
+        $note = $comparison->syncNote();
+        if ($note === '') {
             return null;
         }
         $change = $alone ? $comparison->basicSync() : null;

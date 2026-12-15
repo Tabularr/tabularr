@@ -12,6 +12,7 @@ final readonly class EmbeddedTextLookup
         public ?EmbeddedTextKey      $key,
         public ?EmbeddedTextManifest $manifest,
         public string                $reason,
+        public bool                  $lasting = false,
     ) {}
 
     public static function pending(EmbeddedTextKey $key): self
@@ -24,9 +25,13 @@ final readonly class EmbeddedTextLookup
         return new self(EmbeddedTextState::Ready, $manifest->key, $manifest, '');
     }
 
-    /** `$key` is null when the video could not be read at all. */
-    public static function failed(?EmbeddedTextKey $key, string $reason): self
+    /**
+     * `$key` is null when the video could not be read at all. `$lasting` says that the failure is
+     * of the video as it is now, as {@see EmbeddedTextCache::LASTING_ATTEMPTS} counts it, so another
+     * extraction would end the same way. A drive that did not answer is never one.
+     */
+    public static function failed(?EmbeddedTextKey $key, string $reason, bool $lasting = false): self
     {
-        return new self(EmbeddedTextState::Failed, $key, null, $reason);
+        return new self(EmbeddedTextState::Failed, $key, null, $reason, $lasting);
     }
 }

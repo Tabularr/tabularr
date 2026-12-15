@@ -21,7 +21,7 @@ rules a change must follow. This document describes the parts those rules govern
 | File | Holds | Backed up | Losing it costs |
 |---|---|---|---|
 | `tabularr.db` | User data and configuration: libraries, the identity chain, files, presets, schedules, jobs, the trash ledgers, rejected staged outputs and track edit records, the MediaInfo snapshots of replaced versions, the subtitles a person checked for sync, what a subtitle manager recorded of each subtitle it downloaded, notices, the cache tables | Yes | The user's library |
-| `runtime.db` | What the running app produced about itself: task logs and file results, events, write probes, health and connection state, metadata provider login tokens, the requests the Tabularr Metadata Provider answered in the last seven days, the videos whose subtitle tracks a later scan lists on the New Subtitles page, the saved rounds of a scan's metadata provider lane that ended its process to wait, the files a Jellyfin or Emby walk found the server had not scanned yet, the scans in a row whose media server pass read nothing of a library that server had not filled yet, the titles Read Missing MediaInfo changed that the next Library Scan reads from the media managers and the media servers, how each subtitle on the New Subtitles page compares in timing with another subtitle of its video, the kinds of alert each row of that page shows, the requests that page sends a subtitle manager such as Bazarr, the rows of that page whose read of the subtitle manager's history a person waits for, the time a pass of that read last got no answer, what the Set Episode Order in Media Servers dialog read of each series and each of Plex's episode listings, the series whose new episode order a media server had not shown yet when Set Episode Order set it, the series a Write .plexmatch Files run found no line for, with why, the tracks that an Edit Tracks run of a schedule or a trigger left with presets that never settle, the subtitles and other sidecars that follow a video a task is about to move, the relinks of a scan that the hand-over of an emptied title's matches has not settled yet, the speech of each video a subtitle sync asked for and the videos still waiting for it, statistics | No | History, rebuilt or regrown in use |
+| `runtime.db` | What the running app produced about itself: task logs and file results, events, write probes, health and connection state, metadata provider login tokens, the requests the Tabularr Metadata Provider answered in the last seven days, the videos whose subtitle tracks a later scan lists on the New Subtitles page, the saved rounds of a scan's metadata provider lane that ended its process to wait, the files a Jellyfin or Emby walk found the server had not scanned yet, the scans in a row whose media server pass read nothing of a library that server had not filled yet, the titles Read Missing MediaInfo changed that the next Library Scan reads from the media managers and the media servers, how each subtitle on the New Subtitles page compares in timing with a subtitle track inside its video, the kinds of alert each row of that page shows, the requests that page sends a subtitle manager such as Bazarr, the rows of that page whose read of the subtitle manager's history a person waits for, the time a pass of that read last got no answer, what the Set Episode Order in Media Servers dialog read of each series and each of Plex's episode listings, the series whose new episode order a media server had not shown yet when Set Episode Order set it, the series a Write .plexmatch Files run found no line for, with why, the tracks that an Edit Tracks run of a schedule or a trigger left with presets that never settle, the subtitles and other sidecars that follow a video a task is about to move, the relinks of a scan that the hand-over of an emptied title's matches has not settled yet, the speech of each video a subtitle sync asked for and the videos still waiting for it, statistics | No | History, rebuilt or regrown in use |
 
 The rule decides every new table. Data the app produces at runtime and can lose without
 losing user data goes in `runtime.db`, and user data or configuration goes in the main
@@ -302,7 +302,9 @@ and the rules key of the facts, so the page's Alerts filter and its counts read 
 `RuntimeSchema` creates it, and R104 adds it to an existing `runtime.db`. It is safe to empty, because
 a row with no kinds kept counts as Not Read and Read New Subtitles reads it again. R113 empties it
 once, so every row is read again under the rule that a row the audio or a check of its text has
-not checked shows no green check. SUBTITLE_MANAGER.md "Reading the rows in the background"
+not checked shows no green check, and R117 empties it once, because a row is compared only with a track
+inside its video. A row read only in part keeps the kinds it shows with `owed:` before its rules key,
+so the filter finds it and it is still owed a read. SUBTITLE_MANAGER.md "Reading the rows in the background"
 describes it.
 
 `cache_speech_profiles` in `runtime.db` holds the speech profile of each video a subtitle sync asked
@@ -331,11 +333,16 @@ empty, because a lost check is asked for again. SUBTITLE_MANAGER.md
 "Sync to Audio" describes it.
 
 `cache_subtitle_timing_comparisons` in `runtime.db` keeps, beside each timing comparison of New
-Subtitles, what the comparison counted of the subtitle's lines: `spoken_lines` and `sibling_lines`,
+Subtitles, what the comparison counted of the subtitle's lines: `spoken_lines` and `track_lines`,
 each -1 when not counted, and `line_gaps`, a JSON list of the stretches without lines, each
-`[from_ms, to_ms, lines]`. R109 adds the three columns to an existing `runtime.db`, where a kept row
-reads as not counted until the row is compared again, which happens because its rules key differs from the current one.
+`[from_ms, to_ms, lines]`. R109 adds the three columns to an existing `runtime.db`, `track_lines` under
+its earlier name `sibling_lines`, and a kept row reads as not counted until it is compared again, which
+happens because its rules key differs from the current one.
 SUBTITLE_MANAGER.md "What a row says about its subtitle" says what New Subtitles reads from them.
+R117 empties the table and the kept alerts of New Subtitles, drops `reference_stamp`, and renames
+`sibling_lines` to `track_lines`, because a row kept before it could rest on another subtitle file
+beside the video, and a subtitle is compared only with a track inside its video. Read New Subtitles
+fills both again.
 
 ### Change counts
 

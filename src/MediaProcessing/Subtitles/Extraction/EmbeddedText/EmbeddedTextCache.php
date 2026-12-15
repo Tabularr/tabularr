@@ -24,6 +24,14 @@ use App\Core\Utils\ResultHandler;
  */
 final class EmbeddedTextCache
 {
+    /**
+     * How many extractions in a row must read the same version of a video and get no subtitles from
+     * it before the failure counts as one that will not change. One may fail for a passing reason,
+     * such as a full disk, and the next runs at least
+     * {@see SettingsRegistry::EMBEDDED_TEXT_FAILURE_RETRY_SECONDS} later.
+     */
+    public const int LASTING_ATTEMPTS = 2;
+
     /** Whether the extractions this cache starts now are background ones, set only for the length of {@see self::inBackground()}. */
     private bool $background = false;
 
@@ -54,8 +62,14 @@ final class EmbeddedTextCache
         }
     }
 
-    /** Where the video's tracks stand, starting an extraction when none is ready or running. */
-    public function lookup(int $mediaFileId, string $videoPath): EmbeddedTextLookup
+    /**
+     * Where the video's tracks stand, starting an extraction when none is ready or running.
+     *
+     * @param bool $retriesLasting whether a failure that will not change is tried again, which a
+     *     person who opened the subtitle asks for, and a read in the background, which would read the
+     *     whole video again and again for nothing, does not
+     */
+    public function lookup(int $mediaFileId, string $videoPath, bool $retriesLasting = true): EmbeddedTextLookup
     {
         $key = EmbeddedTextKey::forFile($mediaFileId, $videoPath);
         if ($key === null) {
@@ -83,8 +97,9 @@ final class EmbeddedTextCache
         if ($problem !== null) {
             $this->logger->debug($problem, LogCategory::forClass(self::class));
         }
-        if ($failure !== null && $now - $failure['failed_at'] < SettingsRegistry::EMBEDDED_TEXT_FAILURE_RETRY_SECONDS) {
-            return EmbeddedTextLookup::failed($key, $failure['reason']);
+        $lasting = $failure !== null && $failure['attempts'] >= self::LASTING_ATTEMPTS;
+        if ($failure !== null && (($lasting && !$retriesLasting) || $now - $failure['failed_at'] < SettingsRegistry::EMBEDDED_TEXT_FAILURE_RETRY_SECONDS)) {
+            return EmbeddedTextLookup::failed($key, $failure['reason'], $lasting);
         }
 
         $request = $this->store->readRequest($key, $problem);

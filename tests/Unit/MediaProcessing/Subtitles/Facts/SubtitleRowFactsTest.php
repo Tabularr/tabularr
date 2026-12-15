@@ -206,7 +206,7 @@ final class SubtitleRowFactsTest extends TestCase
         self::assertFalse($facts[SubtitleTimingKind::EndsEarlyBySubtitle->value]['warns']);
         self::assertSame([
             'label' => 'May be forced',
-            'sentence' => 'This subtitle has 31 spoken lines, and another subtitle of the video in its language has 812, so it may be a forced subtitle, which shows only signs and dialogue in another language. If it is one, Label in Edit Subtitles marks it as forced.',
+            'sentence' => 'This subtitle has 31 spoken lines, and the subtitle track inside the video in its language has 812, so it may be a forced subtitle, which shows only signs and dialogue in another language. If it is one, Label in Edit Subtitles marks it as forced.',
             'warns' => true,
         ], $facts[SubtitleRowFacts::FORCED_KIND]);
     }

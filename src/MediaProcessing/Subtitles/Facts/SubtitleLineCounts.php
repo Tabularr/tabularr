@@ -8,11 +8,11 @@ use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 
 /**
- * What the timing comparison counted of a subtitle's lines beside the other subtitles of its
- * video, which New Subtitles reads for two alerts: a subtitle so short beside another one in
- * its language that it may be a forced subtitle nobody marked as one, as
- * {@see SubtitleLineCoverage::mayBeForced()} says, and the stretches where the subtitle has no
- * lines while another subtitle in its language has many, as {@see SubtitleLineGaps} finds them.
+ * What the timing comparison counted of a subtitle's lines beside the tracks inside its video,
+ * which New Subtitles reads for two alerts: a subtitle so short beside a track in its language that
+ * it may be a forced subtitle nobody marked as one, as {@see SubtitleLineCoverage::mayBeForced()}
+ * says, and the stretches where the subtitle has no lines while a track in its language that it
+ * lined up with has many, as {@see SubtitleLineGaps} finds them.
  *
  * A spoken line is counted once for each text it says, so a sign that a typeset subtitle draws
  * again on every frame with the same text counts once, which keeps a full subtitle of an anime
@@ -22,12 +22,12 @@ final readonly class SubtitleLineCounts
 {
     /**
      * @param int $spokenLines the subtitle's spoken lines, each text once
-     * @param int|null $siblingLines the most spoken lines, each text once, of another subtitle of the video in the same language that is not marked as a subtitle of some lines, or null when the comparison had none at hand
+     * @param int|null $trackLines the most spoken lines, each text once, of a track inside the video in the same language that is not marked as a subtitle of some lines, or null when the comparison had none at hand
      * @param list<SubtitleLineGap> $gaps the stretches without lines where the subtitle the comparison lined it up with, in the same language, has many
      */
     public function __construct(
         public int $spokenLines,
-        public ?int $siblingLines = null,
+        public ?int $trackLines = null,
         public array $gaps = [],
     ) {}
 

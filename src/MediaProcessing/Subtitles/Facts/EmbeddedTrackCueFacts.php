@@ -23,7 +23,8 @@ use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextTrackKind;
  * extracted yet answers pending and starts one extraction in a detached worker, which publishes
  * its end on {@see \App\Realtime\Mercure\MercureTopics::embeddedText()}, and a video that was
  * extracted before answers at once from disk. A video that cannot be read, or a track with no
- * readable cues, answers failed, and the caller measures the track from MediaInfo.
+ * readable cues, answers failed, and the caller measures the track from MediaInfo. A video whose
+ * tracks no extraction could read is not read again for it.
  *
  * A text track's file is read as a subtitle file is, through {@see SubtitleContentFactsReader},
  * so the cleaner, the checks for long lines and text errors, and the language check run on its
@@ -62,7 +63,7 @@ class EmbeddedTrackCueFacts
                 return array_map(static fn(): EmbeddedTrackCueRead => EmbeddedTrackCueRead::pending(), $tracks);
             }
         }
-        $lookup = $this->cache->lookup($videoId, $videoPath);
+        $lookup = $this->cache->lookup($videoId, $videoPath, retriesLasting: false);
         if ($lookup->state === EmbeddedTextState::Pending) {
             return array_map(static fn(): EmbeddedTrackCueRead => EmbeddedTrackCueRead::pending(), $tracks);
         }

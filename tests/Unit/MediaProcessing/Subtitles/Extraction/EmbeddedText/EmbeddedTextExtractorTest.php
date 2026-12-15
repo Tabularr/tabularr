@@ -16,6 +16,7 @@ use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextTrack;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextTrackKind;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\PgsTimingReader;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -48,6 +49,9 @@ final class EmbeddedTextExtractorTest extends TestCase
     private string $mkvmergeJson = '';
     private int $toolExitCode = 0;
     private bool $skipWrites = false;
+
+    /** The tool that is not installed, or null when every tool is. */
+    private ?ExternalTool $missing = null;
 
     /** @var list<array<string, mixed>> */
     private array $ffprobeStreams = [];
@@ -150,6 +154,26 @@ final class EmbeddedTextExtractorTest extends TestCase
         $this->toolExitCode = 2;
 
         self::assertTrue($this->extractor()->extract('/lib/Movie.mkv', $this->output)->isFailure());
+    }
+
+    /** A failure names the tool that is not installed, so it is not taken for one of the video. */
+    #[DataProvider('toolsNotInstalled')]
+    public function testAFailureNamesTheToolThatIsNotInstalled(ExternalTool $tool, string $video): void
+    {
+        $this->mkvmergeJson = $tool === ExternalTool::MkvMerge ? '' : $this->mkvmergeTracks([['id' => 2, 'type' => 'subtitles', 'codec_id' => 'S_TEXT/UTF8', 'uid' => '9']]);
+        $this->ffprobeStreams = [['index' => 2, 'codec_type' => 'subtitle', 'codec_name' => 'subrip']];
+        $this->missing = $tool;
+
+        self::assertSame($tool, $this->extractor()->extract($video, $this->output)->getFailureReason());
+    }
+
+    /** @return iterable<string, array{ExternalTool, string}> */
+    public static function toolsNotInstalled(): iterable
+    {
+        yield 'mkvmerge' => [ExternalTool::MkvMerge, '/lib/Movie.mkv'];
+        yield 'mkvextract' => [ExternalTool::MkvExtract, '/lib/Movie.mkv'];
+        yield 'ffprobe' => [ExternalTool::Ffprobe, '/lib/Movie.mp4'];
+        yield 'ffmpeg' => [ExternalTool::Ffmpeg, '/lib/Movie.mp4'];
     }
 
     public function testATextFileTheToolDidNotWriteFailsTheExtraction(): void
@@ -271,6 +295,14 @@ final class EmbeddedTextExtractorTest extends TestCase
         );
     }
 
+    /** @return Result<null>|null what the runner answers for the tool that is not installed */
+    private function refusal(CommandLine $command): ?Result
+    {
+        return $this->missing !== null && ExternalTool::fromProgram($command->program()) === $this->missing
+            ? Result::commandFailure($this->missing->value . ' is not installed')->withFailureReason($this->missing)
+            : null;
+    }
+
     private function runner(): CommandRunner&Stub
     {
         $runner = self::createStub(CommandRunner::class);
@@ -278,11 +310,14 @@ final class EmbeddedTextExtractorTest extends TestCase
             $this->commands[] = $this->argv($command);
             $this->runDebugFlags[] = $logDebug;
 
-            return Result::success();
+            return $this->refusal($command) ?? Result::success();
         });
         $runner->method('runWatched')->willReturnCallback(function (CommandLine $command, ?int $seconds, \Closure $onOutput, \Closure $shouldStop): Result {
             $argv = $this->argv($command);
             $this->commands[] = $argv;
+            if (($refusal = $this->refusal($command)) !== null) {
+                return $refusal;
+            }
             if ($shouldStop()) {
                 return Result::noOp('The command was stopped by its caller.');
             }
@@ -307,7 +342,9 @@ final class EmbeddedTextExtractorTest extends TestCase
     private function ffprobe(): FfprobeClient&Stub
     {
         $ffprobe = self::createStub(FfprobeClient::class);
-        $ffprobe->method('streamData')->willReturnCallback(fn(): Result => Result::successWithArray($this->ffprobeStreams));
+        $ffprobe->method('streamData')->willReturnCallback(fn(): Result => $this->missing === ExternalTool::Ffprobe
+            ? Result::commandFailure('ffprobe produced no stream data')->withCause(Result::commandFailure('ffprobe is not installed')->withFailureReason(ExternalTool::Ffprobe))
+            : Result::successWithArray($this->ffprobeStreams));
 
         return $ffprobe;
     }

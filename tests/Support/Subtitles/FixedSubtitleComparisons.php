@@ -24,7 +24,7 @@ final class FixedSubtitleComparisons extends SubtitleComparisonService
     /** The answer is fixed, so the parent's readers are never built or used. */
     public function __construct(private readonly SubtitleComparison $answer) {}
 
-    public function known(array $requests, int $now): array
+    public function known(array $requests): array
     {
         $known = [];
         foreach ($requests as $request) {
@@ -36,7 +36,17 @@ final class FixedSubtitleComparisons extends SubtitleComparisonService
         return $known;
     }
 
-    public function compare(SubtitleComparisonRequest $request, int $now): SubtitleComparison
+    public function unanswered(array $requests): array
+    {
+        $answers = [];
+        foreach ($requests as $request) {
+            $answers[$request->key()] = SubtitleComparison::pending();
+        }
+
+        return $answers;
+    }
+
+    public function compare(SubtitleComparisonRequest $request, int $comparedAt): SubtitleComparison
     {
         $this->compared[] = $request;
         if ($this->answer->status->isSettled()) {

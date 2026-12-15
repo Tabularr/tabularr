@@ -28,7 +28,7 @@ Before the task reaches a subtitle, the page reads it itself when it shows its r
 
 1. It reads the subtitles that wait for a check first, the newest first, and then the checked and the ignored ones, ten at a time.
 2. After each ten, every open *New Subtitles* page draws those rows again with their alerts.
-3. A subtitle whose alerts need the subtitle tracks inside its video, for the track's own lines or to compare its timing with another subtitle of the video, starts the reading of that video, as the page does. Reading a video's tracks means reading the whole video once. At its end, the task waits for those readings and works out each subtitle's alerts as its reading ends, for as long as a reading ends at least every 5 minutes. A subtitle whose reading takes longer is under *Not Read* in the *Alerts* filter until the next run reads it.
+3. A subtitle whose alerts need the subtitle tracks inside its video, for the track's own lines or to compare its timing with one of them, starts the reading of that video, as the page does. Reading a video's tracks means reading the whole video once. At its end, the task waits for those readings and works out each subtitle's alerts as its reading ends, for as long as a reading ends at least every 5 minutes. A subtitle whose reading takes longer is under *Not Read* in the *Alerts* filter until the next run reads it, and so is a subtitle Tabularr could not read, such as one on a drive that did not answer.
 4. Before each ten, it checks whether a library scan runs or waits to run. If one does, it stops and says how far it got, so the scan has the drives to itself, and it starts again after the scan with the subtitles that are left.
 
 It runs beside every other task. It does not count toward {setting:tasks.max_parallel_workers}, so it never makes a task you start wait, and it never waits for one.
@@ -61,7 +61,7 @@ A subtitle it read already is not read again until it is listed again, such as w
 
 <!-- task:overrides ea79ef4f -->
 
-Tabularr starts it only while no run of it is going and no library scan runs or waits. When a run leaves subtitles it could not read and nothing new was listed since, such as tracks whose video could not be read, the next run waits a minute, then two, and so on up to an hour, so the same subtitles do not start one run after another. A newly listed subtitle starts a run at once, except in the first five minutes after Tabularr started, when the run waits until those minutes have passed and {page:Tasks} shows when it starts. A dry run reads nothing.
+Tabularr starts it only while no run of it is going and no library scan runs or waits. When a run leaves subtitles it could not read and nothing new was listed since, such as those on a drive that did not answer, the next run waits a minute, then two, and so on up to an hour, so the same subtitles do not start one run after another. A newly listed subtitle starts a run at once, except in the first five minutes after Tabularr started, when the run waits until those minutes have passed and {page:Tasks} shows when it starts. A dry run reads nothing.
 
 ## Pitfalls and quirks
 

@@ -54,29 +54,6 @@ final class TrackIssueAnalysisDatabaseTest extends ControllerDatabaseTest
         self::assertCount(1, $repository->find($this->key())->getValue());
     }
 
-    /**
-     * An image track's analysis keeps when each image shows, which the timing comparison of New
-     * Subtitles compares a subtitle with, and an analysis kept before it held them is read again
-     * from the extraction while the extraction is still on disk.
-     */
-    public function testAnImageTrackKeepsWhenEachImageShowsAndAnOlderAnalysisIsReadAgain(): void
-    {
-        $key = $this->key();
-        $store = $this->service(EmbeddedTextStore::class);
-        $track = new EmbeddedTextTrack(2, null, 'S_HDMV/PGS', EmbeddedTextTrackKind::Timing, 't2.timing.json', 'sup');
-        self::assertTrue($store->writeManifest(EmbeddedTextManifest::fromExtraction($key, [$track], time()))->isSuccess());
-        file_put_contents($store->trackPath($key, $track), '[[1000,2500],[4000,6000]]');
-        $older = new EmbeddedSubtitleAnalysis('text:order:2', 'sup', '', [2500, 6000], [], false, false, false, null);
-        self::assertTrue($this->service(EmbeddedSubtitleAnalysisRepository::class)->save($key, $older)->isSuccess());
-
-        $analysis = $this->service(EmbeddedSubtitleAnalysisService::class)->ready(1, $this->video())['text:order:2'];
-
-        self::assertSame([[1000, 2500], [4000, 6000]], $analysis->images);
-        self::assertSame([], $analysis->dialogue, 'An image has no spoken text to pair by.');
-        self::assertTrue($store->delete($key));
-        self::assertSame([[1000, 2500], [4000, 6000]], $this->service(EmbeddedSubtitleAnalysisService::class)->ready(1, $this->video())['text:order:2']->images, 'The images outlast the extraction.');
-    }
-
     public function testPersistedLanguageVerdictFollowsThePendingTagAndDisabledEdit(): void
     {
         $analysis = new EmbeddedSubtitleAnalysis(

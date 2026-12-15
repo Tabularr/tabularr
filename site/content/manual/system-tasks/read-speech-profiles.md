@@ -16,7 +16,7 @@ help:
 
 ## When to use it
 
-You never start it yourself. Tabularr starts it whenever a check against the audio needs a video whose speech profile it does not keep yet: a new subtitle on {page:NewSubtitles}, *Check Against Audio*, *Sync to Audio* in *Edit Subtitles*, or a subtitle from Bazarr. It reads each video once and keeps what it read, so a second sync of the same video, or of another subtitle for it, reads nothing from the video again. While {setting:new_subtitles.enabled} is off, it reads only the videos you asked about yourself, and drops the checks a setting asked for before it was turned off.
+You never start it yourself. Tabularr starts it whenever a check against the audio needs a video whose speech profile it does not keep yet: a new subtitle on {page:NewSubtitles} or a subtitle track inside its video, which [the timing check](../media-table/new-subtitles.md#comparing-the-timing-with-a-track-inside-the-video) uses only once the audio found it in sync, *Check Against Audio*, *Sync to Audio* in *Edit Subtitles*, or a subtitle from Bazarr. It reads each video once and keeps what it read, so a second sync of the same video, or of another subtitle for it, reads nothing from the video again. While {setting:new_subtitles.enabled} is off, it reads only the videos you asked about yourself, and drops the checks a setting asked for before it was turned off.
 
 ## What it does
 

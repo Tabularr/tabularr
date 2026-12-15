@@ -10,9 +10,9 @@ use App\Core\Utils\ListWords;
 
 /**
  * What a row of New Subtitles says about its subtitle: how its cues measure against the video's
- * length, how its timing compares with another subtitle of the video, whether it has so few
+ * length, how its timing compares with a subtitle track inside the video, whether it has so few
  * lines that it may be a forced subtitle nobody marked as one, whether it has no lines in a
- * stretch where another subtitle in its language has many, whether its text is in a language
+ * stretch where a track in its language has many, whether its text is in a language
  * other than its tag's or reads as one language while it has no tag, how many cues the cleaner
  * would remove, and what each further {@see SubtitleContentCheck} found, such as lines longer
  * than the wrap length.
@@ -31,7 +31,9 @@ use App\Core\Utils\ListWords;
  * Each fact is a short label, which the row and the strip of Edit Subtitles show, and the whole
  * sentence, which the label's tooltip shows. It is built from kept facts and the video's MediaInfo,
  * so drawing a row reads no file. A row whose facts are not kept yet says so in one fact, and
- * the page reads them in a request of its own.
+ * the page reads them in a request of its own. A row with no track to compare its subtitle with
+ * says Not read yet too until the lines of the subtitle are counted, because May be forced needs
+ * them, and it never says that a timing check waits, because none is coming.
  */
 final readonly class SubtitleRowFacts
 {
@@ -53,7 +55,7 @@ final readonly class SubtitleRowFacts
     /** The kind of the fact that a subtitle nobody marked as forced has so few lines that it may be forced. */
     public const string FORCED_KIND = 'may_be_forced';
 
-    /** The kind of the fact that a subtitle has no lines in a stretch where another subtitle in its language has many. */
+    /** The kind of the fact that a subtitle has no lines in a stretch where a track inside the video in its language has many. */
     public const string GAP_KIND = 'lines_missing';
 
     /** The kind of the fact that a check of the text did not run or could not decide: the cleaner, the text checks, or the language check. */
@@ -87,7 +89,7 @@ final readonly class SubtitleRowFacts
      * @param int|null $videoMs the video's length from MediaInfo
      * @param float|null $videoFps the video's frame rate from MediaInfo
      * @param bool $wholeVideo whether the subtitle should run the whole video, as {@see SubtitleTimingFit::measure()} reads it
-     * @param SubtitleComparison|null $comparison how the timing compares with another subtitle of the video, or null when it is not compared, as for a subtitle with no readable cues
+     * @param SubtitleComparison|null $comparison how the timing compares with a track inside the video, or null when it is not compared, as for a subtitle with no readable cues
      * @param SubtitleTextLanguage|null $language how the language of the text compares with the tag's, or null when the text was not read, as for an image subtitle
      */
     public static function describe(?SubtitleContentFacts $facts, ?int $videoMs, ?float $videoFps, bool $wholeVideo = true, ?SubtitleComparison $comparison = null, ?SubtitleTextLanguage $language = null): self
@@ -139,6 +141,9 @@ final readonly class SubtitleRowFacts
             && !($this->mayBeForced && $comparison->hadTooFewLines())) {
             $sync = $comparison->basicSync();
             $facts[] = self::fact(self::COMPARE_KIND, $comparison->label(), $comparison->sentence(), $comparison->warns(), $comparison->isPending(), $sync['speed']->value ?? null, $comparison->isNote(), $sync['offset'] ?? null);
+        }
+        if ($comparison !== null && $comparison->countsLinesOnly() && $timing->kind !== SubtitleTimingKind::Unreadable && $timing->kind !== SubtitleTimingKind::NoCues) {
+            $facts[] = self::fact(self::NOT_READ_KIND, self::NOT_READ_LABEL, $comparison->countingSentence(), false, true);
         }
         $counts = $comparison?->lines;
         if ($this->mayBeForced && $counts !== null) {
@@ -209,8 +214,8 @@ final readonly class SubtitleRowFacts
     private static function forcedSentence(SubtitleLineCounts $counts, ?int $videoMs, bool $inEditSubtitles = false): string
     {
         $spoken = 'This subtitle has ' . CountFormatter::withNoun($counts->spokenLines, 'spoken line', 'spoken lines');
-        $because = $counts->siblingLines !== null
-            ? $spoken . ', and another subtitle of the video in its language has ' . CountFormatter::format($counts->siblingLines)
+        $because = $counts->trackLines !== null
+            ? $spoken . ', and the subtitle track inside the video in its language has ' . CountFormatter::format($counts->trackLines)
             : $spoken . ' over a video of ' . CountFormatter::withNoun(max(1, (int) round(($videoMs ?? 0) / 60_000)), 'minute', 'minutes')
                 . ', fewer than ' . (int) SubtitleLineCoverage::LINES_PER_MINUTE . ' a minute';
 
@@ -232,7 +237,7 @@ final readonly class SubtitleRowFacts
     }
 
     /**
-     * Where the subtitle has no lines and how many the other subtitle has there. A subtitle with
+     * Where the subtitle has no lines and how many the track inside the video has there. A subtitle with
      * more stretches than {@see GAPS_NAMED} names the longest, and says how many more there are.
      *
      * @param non-empty-list<SubtitleLineGap> $gaps

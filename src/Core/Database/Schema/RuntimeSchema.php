@@ -1283,18 +1283,15 @@ final class RuntimeSchema
 
     /**
      * `runtime.cache_subtitle_timing_comparisons`, what New Subtitles found when it compared a
-     * subtitle's timing with another subtitle of its video, kept by the subtitle's key in the
+     * subtitle's timing with a track inside its video, kept by the subtitle's key in the
      * store of checks and the video's file. `video_stamp` is the video's size and modified time
      * as the library holds them, so a replaced video is compared again, and a row whose
      * `rules_key` is not the comparison's current key is compared again too.
-     * `reference_stamp` is the size and modified time of the subtitle file compared with, or
-     * empty for a track inside the video, which the video's stamp already dates, so a reference
-     * file that changed or is gone is compared again as well. `status` is
-     * `found`, `unsure`, or `no_reference`, `speed` a Basic Sync speed, `method` `text` or
+     * `status` is `found`, `unsure`, or `no_reference`, `speed` a Basic Sync speed, `method` `text` or
      * `timing` or empty, and `compared_at` a Unix time. `spoken_lines` is the subtitle's spoken
-     * lines, each text once, `sibling_lines` the most of another subtitle of the video in its
+     * lines, each text once, `track_lines` the most of a track inside the video in its
      * language, each -1 when not counted, and `line_gaps` a JSON list of the stretches without
-     * lines where that other subtitle has many, each `[from_ms, to_ms, lines]`, or empty.
+     * lines where that track has many, each `[from_ms, to_ms, lines]`, or empty.
      *
      * @return list<string>
      */
@@ -1317,9 +1314,8 @@ final class RuntimeSchema
                 reference_lines INTEGER NOT NULL,
                 confidence      REAL    NOT NULL,
                 compared_at     INTEGER NOT NULL,
-                reference_stamp TEXT    NOT NULL DEFAULT \'\',
                 spoken_lines    INTEGER NOT NULL DEFAULT -1,
-                sibling_lines   INTEGER NOT NULL DEFAULT -1,
+                track_lines     INTEGER NOT NULL DEFAULT -1,
                 line_gaps       TEXT    NOT NULL DEFAULT \'\',
                 PRIMARY KEY (subtitle_key, video_file_id)
             ) WITHOUT ROWID',
