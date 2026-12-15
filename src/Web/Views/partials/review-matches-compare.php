@@ -110,7 +110,7 @@ $siteButton = static function (string $label, Icon $icon, string $url, bool $fol
     ]],
     ReviewMatchesQuery::COMPARE_SEASONS => [MatchesViewName::label(ReviewMatchesQuery::COMPARE_SEASONS), $side === CompareSide::Tvdb ? [
         'Each series listed here has seasons that no TMDB order Tabularr keeps splits as TVDB does.',
-        'An episode group on TMDB with the seasons of TVDB gives every Tabularr user an order that matches their files.',
+        'An episode group on TMDB with the seasons of TVDB gives every Tabularr user that order to choose.',
         'TMDB\'s Episode Groups opens the Episode Groups section of the series\' edit page on TMDB, which asks you to sign in first.',
     ] : [
         'Each series listed here has seasons that TVDB splits differently from TMDB.',

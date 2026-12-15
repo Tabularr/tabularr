@@ -294,7 +294,7 @@ final class CompareProvidersViewTest extends TestCase
     {
         $body = $this->area(['seasons' => [], 'total' => 0], ['view' => 'compare-seasons', 'has' => 'tvdb']);
 
-        self::assertStringContainsString('An episode group on TMDB with the seasons of TVDB gives every Tabularr user an order that matches their files.', $body);
+        self::assertStringContainsString('An episode group on TMDB with the seasons of TVDB gives every Tabularr user that order to choose.', $body);
         self::assertStringNotContainsString('an order that fits', $body);
     }
 
