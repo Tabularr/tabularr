@@ -2092,7 +2092,7 @@ class ServarrSyncService implements MediaManagerScanSync
                 ], $now, true));
             }
             $dropped = $this->mediaManagerSatelliteRepository->dropFileRecordsExcept($mediaTitleId, $connectionId, array_values(array_filter(array_map(
-                static fn(array $ep): string => isset($ep['seasonNumber'], $ep['episodeNumber']) ? (int) $ep['seasonNumber'] . ':' . (int) $ep['episodeNumber'] : '',
+                static fn(array $ep): string => isset($ep['seasonNumber'], $ep['episodeNumber']) ? Cast::toInt($ep['seasonNumber']) . ':' . Cast::toInt($ep['episodeNumber']) : '',
                 $episodes,
             ))), $now);
             if ($dropped->isFailure()) {

@@ -55,7 +55,7 @@ class SameShowAnswerRepository
                 ':remote_id'     => [$remoteId, SQLITE3_TEXT],
                 ':guid'          => [$guid, SQLITE3_TEXT],
                 ':ids'           => [$ids, SQLITE3_TEXT],
-                ':since'         => [DbClock::fromTimestamp(time() - SettingsRegistry::SAME_SHOW_ANSWER_DAYS * 86400), SQLITE3_TEXT],
+                ':since'         => [DbClock::fromTimestamp((int) DbClock::parse(DbClock::now()) - SettingsRegistry::SAME_SHOW_ANSWER_DAYS * 86400), SQLITE3_TEXT],
             ],
             'the kept same show check of an item',
             LogCategory::forClass(self::class),
