@@ -200,6 +200,35 @@ final class ProviderMatchControllerTest extends TestCase
     }
 
     /**
+     * A provider matched by searching the title's name offers Confirm in its head, which posts
+     * that ID exactly as Search Match's candidate of the same ID does, so the confirm that exists
+     * decides it and its answer draws the block again in place. A match a source gave and a
+     * confirmed one offer no Confirm.
+     */
+    public function testASearchMatchOffersConfirmThatPostsWhatSearchMatchsCandidatePosts(): void
+    {
+        $block = function (array $state): string {
+            $review = self::createStub(ProviderMatchReview::class);
+            $review->method('states')->willReturn(Result::successWithArray([$state]));
+
+            return $this->controller($review)->block(new Request('GET', '/partials/title/1/provider-match', routeParams: ['id' => '1']))->getBody();
+        };
+        $review = self::createStub(ProviderMatchReview::class);
+        $review->method('search')->willReturn(Result::successWithArray([self::candidate()]));
+        $found = $this->controller($review)->rematch(new Request('GET', '/partials/title/1/rematch', ['service' => 'themoviedb', 'q' => '949', 'from' => 'detail'], routeParams: ['id' => '1']))->getBody();
+        $confirm = '~<button type="button" class="btn btn--sm btn--primary pm-confirm"\s+hx-post="(/ui/title/1/provider-match)" hx-vals="([^"]*)"\s+hx-target="closest \[data-match-target\]" hx-swap="outerHTML"~';
+
+        $search = $block(['searchMatchId' => '949'] + self::state('matched', false));
+        self::assertSame(1, preg_match($confirm, $found, $candidate), 'Search Match offers the candidate\'s Confirm.');
+        self::assertSame(1, preg_match($confirm, $search, $offered), 'The search match offers Confirm.');
+        self::assertSame(array_slice($candidate, 1), array_slice($offered, 1), 'Both post the same ID through the same confirm.');
+        self::assertMatchesRegularExpression('~<span class="pm-service-actions">\s*<button type="button" class="btn btn--sm btn--primary pm-confirm"[^>]*data-tooltip="Confirms TMDB ID 949 as this title&#039;s match"><i[^>]*></i> Confirm</button>~', $search);
+        self::assertStringContainsString('hx-post="/ui/title/1/not-on-provider"', $search, 'Not on TMDB stays beside it.');
+        self::assertStringNotContainsString('pm-confirm', $block(self::state('matched', false)), 'A match a source gave offers no Confirm.');
+        self::assertStringNotContainsString('pm-confirm', $block(self::state('matched', true)), 'A confirmed match offers no Confirm.');
+    }
+
+    /**
      * Metadata Matches, opened from an Edit submenu, draws the title's match block in a dialog of
      * its own: each provider's state, Not on Provider or Clear Decision, the candidates of a title
      * in review with Confirm, and Search Match, each acting on the block inside the dialog.
@@ -985,10 +1014,10 @@ final class ProviderMatchControllerTest extends TestCase
         );
     }
 
-    /** @return array{service: string, label: string, titleKind: string, state: string, text: string, decided: bool, posters: bool, candidates: list<MatchCandidate>} */
+    /** @return array{service: string, label: string, titleKind: string, state: string, text: string, decided: bool, posters: bool, candidates: list<MatchCandidate>, searchMatchId: string} */
     private static function state(string $state, bool $decided): array
     {
-        return ['service' => 'themoviedb', 'label' => 'TMDB', 'titleKind' => 'movie', 'state' => $state, 'text' => 'State text.', 'decided' => $decided, 'posters' => true, 'candidates' => []];
+        return ['service' => 'themoviedb', 'label' => 'TMDB', 'titleKind' => 'movie', 'state' => $state, 'text' => 'State text.', 'decided' => $decided, 'posters' => true, 'candidates' => [], 'searchMatchId' => ''];
     }
 
     /**

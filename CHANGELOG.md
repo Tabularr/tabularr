@@ -423,7 +423,10 @@ All notable changes to this project are documented here. The format follows
   leave such a title's files as they are, because a wrong guess written into a file name or an NFO
   file reaches Plex, Jellyfin, Emby, and Kodi. Each file's row says that the match must be
   confirmed first, in Metadata Matches, in the Edit menu of the title's right-click menu, and the
-  Bulk Rename dialog shows the same on the file. The pages still show the plot, the genres, the
+  Bulk Rename dialog shows the same on the file. The Files on Disk panel of such a series' Episode
+  Matching card offers no rename and says under Not possible that the match must be confirmed
+  first, and where. The Metadata Matches dialog has a Confirm button beside a provider matched by
+  search, which confirms that match. The pages still show the plot, the genres, the
   cast, the episode titles, and the artwork such a match gives, and a title an app, a media server,
   an NFO file, a folder ID, or a confirmed match names is written as before.
 - **UI — Posters show on every page when TMDB or TheTVDB holds them.** On an install whose

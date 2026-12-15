@@ -605,8 +605,11 @@ class ProviderMatchReview
 
     /**
      * Each usable provider's match state for a title, none for a title that is no movie or series.
+     * `searchMatchId` is the ID a provider matched the title to by searching its name, which no
+     * person confirmed, and the dialog's Confirm sends it to {@see confirm()}, as a candidate's
+     * Confirm does. It is '' for every other state.
      *
-     * @return Result<list<array{service: string, label: string, titleKind: string, state: string, text: string, decided: bool, posters: bool, candidates: list<MatchCandidate>}>>
+     * @return Result<list<array{service: string, label: string, titleKind: string, state: string, text: string, decided: bool, posters: bool, candidates: list<MatchCandidate>, searchMatchId: string}>>
      */
     public function states(int $titleId): Result
     {
@@ -635,7 +638,7 @@ class ProviderMatchReview
             if ($hidden->isFailure()) {
                 return $hidden;
             }
-            $entry = ['service' => $service, 'label' => $label, 'titleKind' => $title->kind->value, 'decided' => false, 'posters' => $this->artworkRegistry->forType($service) !== null, 'candidates' => []];
+            $entry = ['service' => $service, 'label' => $label, 'titleKind' => $title->kind->value, 'decided' => false, 'posters' => $this->artworkRegistry->forType($service) !== null, 'candidates' => [], 'searchMatchId' => ''];
             $confirmedId = $confirmed->getValue()[$titleId] ?? null;
             $declinedFolder = $declined->getValue()[$titleId] ?? null;
             if ($confirmedId !== null) {
@@ -1343,8 +1346,8 @@ class ProviderMatchReview
      * The state the sync left: a provider row, the matcher's last attempt, or nothing yet.
      *
      * @param list<int> $connectionIds
-     * @param array{service: string, label: string, titleKind: string, decided: bool, posters: bool, candidates: list<MatchCandidate>} $entry
-     * @return array{service: string, label: string, titleKind: string, state: string, text: string, decided: bool, posters: bool, candidates: list<MatchCandidate>}
+     * @param array{service: string, label: string, titleKind: string, decided: bool, posters: bool, candidates: list<MatchCandidate>, searchMatchId: string} $entry
+     * @return array{service: string, label: string, titleKind: string, state: string, text: string, decided: bool, posters: bool, candidates: list<MatchCandidate>, searchMatchId: string}
      */
     private function automaticState(int $titleId, array $connectionIds, array $entry): array
     {
@@ -1354,11 +1357,12 @@ class ProviderMatchReview
             $held = $row->isSuccess() ? ($row->getValue()[$titleId] ?? null) : null;
             if ($held !== null && $held->isFetched()) {
                 $method = MetadataProviderColumnGroups::matchMethodLabels()[$held->matchKind->value] ?? '';
-                $score = $held->matchKind === MetadataProviderMatchKind::Search && $held->matchScore !== null
+                $search = $held->matchKind === MetadataProviderMatchKind::Search;
+                $score = $search && $held->matchScore !== null
                     ? sprintf(', scored %d%%', (int) round($held->matchScore * 100))
                     : '';
 
-                return ['state' => 'matched', 'text' => 'Matched to ' . $label . ' ID ' . $held->providerId . ' by ' . $method . $score . '.'] + $entry;
+                return ['state' => 'matched', 'text' => 'Matched to ' . $label . ' ID ' . $held->providerId . ' by ' . $method . $score . '.', 'searchMatchId' => $search ? $held->providerId : ''] + $entry;
             }
         }
         foreach ($connectionIds as $connectionId) {
