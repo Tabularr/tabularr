@@ -37,6 +37,18 @@ final readonly class TaskConnectionPreflight
     ) {}
 
     /**
+     * Whether any of the connection types has a usable connection, which a choice of a task's
+     * option that names a source asks before Run Task offers it. {@see ProviderAvailability::meets()}
+     * answers it, as it answers whether the task itself can run.
+     *
+     * @param list<string> $types
+     */
+    public function anyConnected(array $types): bool
+    {
+        return $this->providerAvailability->meets(ConnectionNeed::anyOfTypes($types));
+    }
+
+    /**
      * The task's need as {@see ProviderAvailability::meets()} answers it: each role it requires, narrowed to the
      * types that serve the task, and met by any of them when the task accepts any role.
      */

@@ -26,6 +26,7 @@ use App\Web\Services\ReorderFiles;
 use App\Web\Services\StagedOutputNote;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\MetadataProvider\FixedSearchMatchHolds;
 
 /**
  * Reorder Files for a series Sonarr manages and for one no media manager manages. Each
@@ -67,6 +68,14 @@ final class ReorderFilesTest extends TestCase
 
     /** Whether Auto-accept Output is on, so a joined file replaces its parts without waiting in Staged Files. */
     private bool $autoAccept = true;
+
+    /** The series held back as matched only by search, by title id, with the providers that hold it. */
+    private FixedSearchMatchHolds $holds;
+
+    protected function setUp(): void
+    {
+        $this->holds = FixedSearchMatchHolds::none();
+    }
 
     /**
      * The dialog never chooses for the person when it opens: every file of both kinds of series starts
@@ -297,6 +306,26 @@ final class ReorderFilesTest extends TestCase
     }
 
     /**
+     * A series with no media manager whose only match is a search match nobody confirmed is renamed by
+     * no run, so the dialog says what to confirm and offers no button, and a press keeps no answer
+     * and queues nothing, rather than keeping the answers with a rename that renames nothing.
+     */
+    public function testASeriesMatchedOnlyBySearchSaysToConfirmItAndKeepsNoAnswer(): void
+    {
+        $this->holds = new FixedSearchMatchHolds([30 => ['TMDB']]);
+        $service = $this->tabularrService();
+
+        $dialog = $service->dialog(30)->getValue();
+        $started = $service->start(30, [701 => 'e5', 702 => 'e3'], '');
+
+        self::assertStringContainsString('TMDB match must be confirmed', $dialog->empty);
+        self::assertTrue($started->isFailure());
+        self::assertStringContainsString('TMDB match must be confirmed', $started->getMessage());
+        self::assertSame([], $this->answered, 'no answer is kept for a rename that would rename nothing');
+        self::assertSame([], $this->launched);
+    }
+
+    /**
      * Every file of an episode of a series Sonarr manages shows, also a part 2 Sonarr never imported,
      * which moves with part 1 and is named as its part on the new episode, and a file Sonarr does not
      * manage that is no part, which stays where it is.
@@ -492,6 +521,7 @@ final class ReorderFilesTest extends TestCase
             new ResultHandler(new SpyLogger()),
             $this->stagedNote(),
             $this->joins(),
+            $this->holds,
         );
     }
 
@@ -534,6 +564,7 @@ final class ReorderFilesTest extends TestCase
             new ResultHandler(new SpyLogger()),
             $this->stagedNote(),
             $this->joins(),
+            $this->holds,
         );
     }
 }

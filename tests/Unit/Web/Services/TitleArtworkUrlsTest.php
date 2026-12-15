@@ -9,6 +9,7 @@ use App\Config\Model\MediaKind;
 use App\Connections\Registry\Connection;
 use App\Connections\Tmdb\TmdbModule;
 use App\Connections\Tvdb\TvdbModule;
+use App\Core\Models\LogLevel;
 use App\ImageCache\ArtworkCacheStore;
 use App\ImageCache\PosterFetchLane;
 use App\Library\Artwork\ArtworkFrom;
@@ -16,7 +17,6 @@ use App\Library\Artwork\CachedTitleArtwork;
 use App\Library\Models\ArtworkFlags;
 use App\Library\Models\ArtworkKind;
 use App\MetadataProvider\MetadataProviderImageKeys;
-use App\Tasks\Batch\Models\BatchContext;
 use App\Web\Controllers\MediaArtworkController;
 use App\Web\Http\Request;
 use App\Web\Services\ArtworkProxyUrlBuilder;
@@ -53,8 +53,15 @@ final class TitleArtworkUrlsTest extends ArtworkTest
         'a source that does not answer' => ['poster' => 'sources', 'banner' => 'sources', 'fanart' => 'sources', 'season' => 'sources', 'episode' => 'sources'],
         'providers only' => ['poster' => 'provider', 'banner' => 'provider', 'fanart' => 'provider', 'season' => 'provider', 'episode' => 'provider'],
         'a music title no provider covers' => ['poster' => '', 'banner' => '', 'fanart' => '', 'season' => '', 'episode' => ''],
+        'an album with a cover image in its folder' => ['poster' => 'folder', 'banner' => '', 'fanart' => '', 'season' => '', 'episode' => ''],
+        'an album with only an embedded cover' => ['poster' => 'folder', 'banner' => '', 'fanart' => '', 'season' => '', 'episode' => ''],
+        'an album Lidarr holds with a cover image in its folder' => ['poster' => 'sources', 'banner' => '', 'fanart' => '', 'season' => '', 'episode' => ''],
+        'a series with a cover image in its folder' => ['poster' => '', 'banner' => '', 'fanart' => '', 'season' => '', 'episode' => ''],
         'none' => ['poster' => '', 'banner' => '', 'fanart' => '', 'season' => '', 'episode' => ''],
     ];
+
+    /** The cases whose title 1 is an album. */
+    private const array ALBUM_CASES = ['a music title no provider covers', 'an album with a cover image in its folder', 'an album with only an embedded cover', 'an album Lidarr holds with a cover image in its folder'];
 
     private CachedTitleArtwork $artwork;
 
@@ -135,10 +142,11 @@ final class TitleArtworkUrlsTest extends ArtworkTest
 
     /**
      * The route serves the provider's image for a plain address from the provider's own key and
-     * never stores it under the title's plain key, so exporting artwork and a chat message's
-     * poster, which read that key and the source walk, never get a provider's image.
+     * never stores it under the title's plain key, so a chat message's poster, which reads that key
+     * and the source walk, never gets a provider's image, because a message has no room for its
+     * credit. Write Artwork Files asks the providers itself, see ExportArtworkTest.
      */
-    public function testExportAndChatNeverGetTheProvidersImageTheRouteServed(): void
+    public function testAChatMessageNeverGetsTheProvidersImageTheRouteServed(): void
     {
         $this->arrange('providers only');
         self::assertSame(200, $this->answer('/media/1/artwork?type=poster'));
@@ -149,22 +157,101 @@ final class TitleArtworkUrlsTest extends ArtworkTest
         self::assertFileDoesNotExist($cache . 'v' . CachedTitleArtwork::SOURCE_POLICY_VERSION . '_1_poster.cache');
         self::assertFileDoesNotExist($cache . 'v' . CachedTitleArtwork::SOURCE_POLICY_VERSION . '_1_s2_poster.cache');
         self::assertNull($this->artwork->poster(1), "A chat message's poster is never the provider's.");
+    }
 
-        $this->options->initialize(['export_season_posters' => true] + $this->options->all());
-        $task = $this->task();
-        self::assertTrue($task->prepareDiscovery()->isSuccess());
-        $video = $this->video();
-        new \ReflectionMethod($task, 'beforeBatch')->invoke($task, new BatchContext([$video]));
-        self::assertTrue($task->processItem($video)->isSuccess());
-        self::assertSame([], glob($this->title . '/*.{jpg,png,webp}', GLOB_BRACE), 'An export writes no provider image.');
+    /**
+     * An album's cover from its own folder is read once into the cache, and a page load opens no
+     * file: the address comes from what the library holds, and the second ask is the cache's.
+     */
+    public function testAnAlbumsFolderCoverIsReadOnceAndAPageOpensNoFile(): void
+    {
+        $this->arrange('an album with a cover image in its folder');
+        $cover = $this->title . '/cover.jpg';
+        unlink($cover);
+        self::assertSame('/media/1/artwork?type=poster&source=folder', $this->urls->forTitle(1, [ArtworkKind::Poster])->url('poster'), 'The address needs no look at the folder.');
+        self::assertSame(['url' => '/media/1/artwork?type=poster&source=folder', 'held' => false], $this->urls->cardPosters([1])[1]);
+        self::assertSame(404, $this->answer('/media/1/artwork?type=poster&source=folder'), 'A cover that is gone answers none.');
 
-        // The same export writes Plex's poster, so the export above ran and found nothing to write.
-        $this->link('plex', flags: ArtworkFlags::POSTER);
-        $again = $this->task();
-        self::assertTrue($again->prepareDiscovery()->isSuccess());
-        new \ReflectionMethod($again, 'beforeBatch')->invoke($again, new BatchContext([$video]));
-        self::assertTrue($again->processItem($video)->isSuccess());
-        self::assertNotSame([], glob($this->title . '/poster.*'));
+        $this->arrange('an album with a cover image in its folder');
+        $this->artwork->forget([1]);
+        self::assertSame(200, $this->answer('/media/1/artwork?type=poster&source=folder'));
+        file_put_contents($cover, (string) base64_decode(self::PNG));
+        self::assertSame(base64_decode(self::JPEG), $this->body('/media/1/artwork?type=poster&source=folder'), 'The second ask is the cache\'s.');
+        $card = $this->urls->cardPosters([1])[1];
+        self::assertTrue($card['held']);
+        self::assertStringStartsWith('/media/1/artwork?type=poster&source=folder&v=', $card['url']);
+
+        self::assertTrue($this->db->exec("UPDATE media_files SET edge_hash = 'changed' WHERE id = 1"));
+        self::assertSame(base64_decode(self::PNG), $this->body('/media/1/artwork?type=poster&source=folder'), 'A changed cover is read again.');
+    }
+
+    public function testAnEmbeddedCoverRunsFfmpegOnceOnTheFirstMusicFileThatHasOne(): void
+    {
+        $this->arrange('an album with only an embedded cover');
+        self::assertSame('/media/1/artwork?type=poster&source=folder', $this->urls->forTitle(1, [ArtworkKind::Poster])->url('poster'));
+        self::assertCount(0, $this->ffmpegRuns, 'A page load runs no ffmpeg.');
+
+        self::assertSame(base64_decode(self::PNG), $this->body('/media/1/artwork?type=poster&source=folder'));
+        self::assertSame(base64_decode(self::PNG), $this->body('/media/1/artwork?type=poster'), 'A plain address no source answers gets the folder cover.');
+        $runs = $this->ffmpegRuns;
+        self::assertCount(1, $runs);
+        self::assertStringContainsString('02 - Two.flac', implode("\n", $runs));
+    }
+
+    /**
+     * MediaInfo records a cover for some MP3 files whose tags hold no picture, which ffmpeg then
+     * refuses. The album shows no cover, and nothing is logged above debug, because each warning would
+     * be an Events row every time the cover is asked about again.
+     */
+    public function testAnEmbeddedCoverFfmpegFindsNoPictureInIsNoFault(): void
+    {
+        $this->arrange('an album with only an embedded cover');
+        $this->embeddedCover = null;
+
+        self::assertSame(404, $this->answer('/media/1/artwork?type=poster&source=folder'));
+        self::assertCount(1, $this->ffmpegRuns);
+        $after = $this->urls->forTitle(1, [ArtworkKind::Poster]);
+        self::assertSame(['poster' => ''], $after->urls, 'Once the folder gave no picture, the page draws the empty frame.');
+        self::assertSame(['url' => '', 'held' => false], $this->urls->cardPosters([1])[1]);
+        self::assertSame([], [...$this->logger->messagesAt(LogLevel::Warning), ...$this->logger->messagesAt(LogLevel::Error)]);
+    }
+
+    /**
+     * A cover image in the album folder outranks an embedded cover, cover outranks folder, and an
+     * image in a disc folder, a deleted file, and a movie's folder image are no album cover.
+     */
+    public function testTheFolderCoverIsChosenByItsNameAndPlace(): void
+    {
+        $this->seedTitle(MediaKind::Music);
+        $this->seedAlbumFile(2, '01 - One.flac', 1);
+        $embedded = $this->sources->folderCoversOf([1])[1] ?? null;
+        self::assertSame(['path' => $this->title . '/01 - One.flac', 'embedded' => true, 'stamp' => 'edge:4:1'], $embedded);
+        $this->seedAlbumFile(3, 'Disc 1/cover.jpg');
+        $inDisc = $this->sources->folderCoversOf([1])[1] ?? null;
+        self::assertTrue($inDisc['embedded'] ?? false, 'An image in a disc folder is not the album folder\'s.');
+        $this->seedAlbumFile(4, 'Folder.JPG');
+        self::assertSame($this->title . '/Folder.JPG', $this->sources->folderCoversOf([1])[1]['path'] ?? null);
+        $this->seedAlbumFile(5, 'cover.png');
+        self::assertSame($this->title . '/cover.png', $this->sources->folderCoversOf([1])[1]['path'] ?? null);
+        self::assertTrue($this->db->exec("UPDATE media_files SET deleted_at = '2026-12-14' WHERE id = 5"));
+        self::assertSame($this->title . '/Folder.JPG', $this->sources->folderCoversOf([1])[1]['path'] ?? null);
+
+        $this->seedTitle(MediaKind::Movie);
+        self::assertSame([], $this->sources->folderCoversOf([1]));
+    }
+
+    /**
+     * The embedded cover is the album's first music file by path that has one, named with that
+     * file's own stamp, so a file before it without a cover and a later file with one do not count.
+     */
+    public function testTheEmbeddedCoverIsTheFirstCoveredMusicFileByPath(): void
+    {
+        $this->seedTitle(MediaKind::Music);
+        $this->seedAlbumFile(2, '03 - Three.flac', 1, 'third');
+        $this->seedAlbumFile(3, '00 - Intro.flac', 0, 'intro');
+        $this->seedAlbumFile(4, '02 - Two.flac', 1, 'second');
+
+        self::assertSame(['path' => $this->title . '/02 - Two.flac', 'embedded' => true, 'stamp' => 'second:4:1'], $this->sources->folderCoversOf([1])[1] ?? null);
     }
 
     /** A page of a hundred titles reads its images in as many statements as a page of three. */
@@ -226,8 +313,8 @@ final class TitleArtworkUrlsTest extends ArtworkTest
 
     private function arrange(string $case): void
     {
-        $this->seedTitle($case === 'a music title no provider covers' ? MediaKind::Music : MediaKind::Series);
-        $withProviders = !in_array($case, ['Sonarr or Radarr only', 'a music title no provider covers', 'none'], true);
+        $this->seedTitle(in_array($case, self::ALBUM_CASES, true) ? MediaKind::Music : MediaKind::Series);
+        $withProviders = !in_array($case, ['Sonarr or Radarr only', 'none', 'a series with a cover image in its folder', ...self::ALBUM_CASES], true);
         if ($withProviders) {
             $this->seedProviders();
         }
@@ -235,8 +322,18 @@ final class TitleArtworkUrlsTest extends ArtworkTest
             'a media server only', 'a connection that is off', 'a source that does not answer' => $this->linkPlex(),
             'Sonarr or Radarr only' => $this->link('sonarr'),
             'Sonarr holding the title without that image' => $this->link('sonarr', flags: 0),
+            'an album Lidarr holds with a cover image in its folder' => $this->link('lidarr', flags: ArtworkFlags::POSTER),
             default => null,
         };
+        if (in_array($case, ['an album with a cover image in its folder', 'an album Lidarr holds with a cover image in its folder', 'a series with a cover image in its folder'], true)) {
+            $this->seedCoverImage(1, 'cover.jpg', self::JPEG);
+            $this->seedAlbumFile(2, '01 - One.flac', 1);
+        }
+        if ($case === 'an album with only an embedded cover') {
+            $this->seedAlbumFile(2, '01 - One.flac', 0);
+            $this->seedAlbumFile(3, '02 - Two.flac', 1);
+            $this->embeddedCover = (string) base64_decode(self::PNG);
+        }
         if ($case === 'a connection that is off') {
             self::assertTrue($this->db->exec('UPDATE connections SET enabled = 0 WHERE id = 1'));
             $this->connections['connection_1'] = new Connection('connection_1', '', 'plex', false, 'plex.test', 80, false, '', 'token', '');
@@ -246,6 +343,15 @@ final class TitleArtworkUrlsTest extends ArtworkTest
             'Sonarr holding the title without that image' => static fn(string $url): array => str_contains($url, 'sonarr.test') ? self::http(404) : self::http(200, base64_decode(self::PNG)),
             default => null,
         };
+    }
+
+    /** An image file in title 1's folder, with the bytes it holds. */
+    private function seedCoverImage(int $id, string $name, string $base64, string $stamp = 'edge'): string
+    {
+        $path = $this->title . '/' . $name;
+        file_put_contents($path, (string) base64_decode($base64));
+
+        return $this->seedAlbumFile($id, $name, stamp: $stamp);
     }
 
     /** Plex holds the title with every image, its season, and its episode. */
@@ -284,6 +390,20 @@ final class TitleArtworkUrlsTest extends ArtworkTest
     /** The status the artwork route answers an address with. */
     private function answer(string $url): int
     {
+        return $this->respond($url)->getStatusCode();
+    }
+
+    /** The bytes the artwork route answers an address with. */
+    private function body(string $url): string
+    {
+        $response = $this->respond($url);
+        self::assertSame(200, $response->getStatusCode(), $url);
+
+        return $response->getBody();
+    }
+
+    private function respond(string $url): \App\Web\Http\Response
+    {
         $path = (string) parse_url($url, PHP_URL_PATH);
         parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
         self::assertSame(1, preg_match('#^/media/(\d+)/artwork$#', $path, $id), $url);
@@ -292,6 +412,6 @@ final class TitleArtworkUrlsTest extends ArtworkTest
             $strings[(string) $key] = is_string($value) ? $value : '';
         }
 
-        return $this->route->proxy(new Request('GET', $path, $strings, [], [], ['id' => $id[1] ?? '']))->getStatusCode();
+        return $this->route->proxy(new Request('GET', $path, $strings, [], [], ['id' => $id[1] ?? '']));
     }
 }

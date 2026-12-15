@@ -32,6 +32,14 @@ final class EpisodeRenameStopWordsTest extends TestCase
         self::assertSame('Tabularr is not sure which episode a file of this series holds.', EpisodeRenameStopWords::of($plan(SeriesRenameStop::files(EpisodeRenameState::Review))));
         self::assertSame('Sonarr manages this series and would rename the files back to its own episode numbers.', EpisodeRenameStopWords::of($plan(SeriesRenameStop::namedBy('Sonarr'))));
         self::assertSame('The series has no such order.', EpisodeRenameStopWords::of($plan(SeriesRenameStop::withoutOrder('The series has no such order'))));
+        self::assertSame(
+            'The series\' TVDB and TMDB matches must be confirmed before its files are renamed. Confirm them in the Metadata Matches dialog, which the Edit menu of the series\' right-click menu in the Media Table opens.',
+            EpisodeRenameStopWords::of($plan(SeriesRenameStop::matchNotConfirmed(['TVDB', 'TMDB']))),
+        );
+        self::assertSame(
+            'The series\' TMDB match must be confirmed before its files are renamed. Confirm it in the Metadata Matches dialog, which the Edit menu of the series\' right-click menu in the Media Table opens.',
+            EpisodeRenameStopWords::of($plan(SeriesRenameStop::matchNotConfirmed(['TMDB']))),
+        );
         foreach (EpisodeRenameState::cases() as $state) {
             $words = EpisodeRenameStopWords::of($plan(SeriesRenameStop::files($state)));
             self::assertMatchesRegularExpression('~^[A-Z][^0-9]*\.$~', $words, $state->name . ' says its cause in a sentence with no count.');

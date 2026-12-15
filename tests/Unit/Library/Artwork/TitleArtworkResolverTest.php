@@ -145,6 +145,10 @@ final class TitleArtworkResolverTest extends ArtworkTest
     {
         $this->seedProviders();
         self::assertTrue($this->db->exec('ALTER TABLE metadataprovider_titles ADD COLUMN match_kind TEXT'));
+        self::assertTrue($this->db->exec('ALTER TABLE metadataprovider_titles ADD COLUMN provider_id TEXT'));
+        self::assertTrue($this->db->exec('ALTER TABLE metadataprovider_titles ADD COLUMN service TEXT'));
+        self::assertTrue($this->db->exec("UPDATE metadataprovider_titles SET service = CASE connection_id WHEN 5 THEN 'themoviedb' ELSE 'thetvdb' END, provider_id = CAST(connection_id * 1000 AS TEXT)"));
+        self::assertTrue($this->db->exec('CREATE TABLE metadataprovider_title_choices (media_title_id INTEGER, service TEXT, provider_id TEXT, confirmed_at TEXT)'));
         self::assertTrue($this->db->exec("UPDATE metadataprovider_titles SET match_kind = CASE connection_id WHEN 5 THEN 'source_id' ELSE 'search' END"));
         $this->precedence = [TvdbModule::TYPE, TmdbModule::TYPE];
 
@@ -156,6 +160,12 @@ final class TitleArtworkResolverTest extends ArtworkTest
         $this->requests = [];
         self::assertNull($this->resolver->resolveFromProvidersForFiles(1, ArtworkKind::Poster));
         self::assertSame([], $this->requests);
+
+        // A person's Confirm of TMDB's own ID lets its image reach a file at once, and one of another ID does not.
+        self::assertTrue($this->db->exec("INSERT INTO metadataprovider_title_choices VALUES (1, 'themoviedb', '4000', '2026-12-15')"));
+        self::assertNull($this->resolver->resolveFromProvidersForFiles(1, ArtworkKind::Poster));
+        self::assertTrue($this->db->exec("UPDATE metadataprovider_title_choices SET provider_id = '5000'"));
+        self::assertSame('TMDB', $this->resolver->resolveFromProvidersForFiles(1, ArtworkKind::Poster)?->sourceName);
     }
 
     /** A provider that fails moves the read to the next, and a disabled one is never asked. */
@@ -405,7 +415,7 @@ final class TitleArtworkResolverTest extends ArtworkTest
 
     public function testSeasonCoordinatesUseEachFilesPrimaryEntryAndPreserveTheEpisodeProjection(): void
     {
-        self::assertTrue($this->db->exec('INSERT INTO media_files VALUES (1, 10), (2, 11), (3, 12), (4, 13)'));
+        self::assertTrue($this->db->exec('INSERT INTO media_files (id, media_item_id) VALUES (1, 10), (2, 11), (3, 12), (4, 13)'));
         self::assertTrue($this->db->exec('INSERT INTO media_entry_items VALUES (10, 20, 1), (10, 21, 2), (11, 22, 1), (13, 23, 1)'));
         self::assertTrue($this->db->exec('INSERT INTO media_entries (id, media_volume_id, number) VALUES (20, 30, 5), (21, 31, 6), (22, 32, 1), (23, 30, NULL)'));
         self::assertTrue($this->db->exec('INSERT INTO media_volumes (id, number) VALUES (30, 2), (31, 3), (32, 0)'));

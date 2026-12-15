@@ -2628,7 +2628,9 @@ a title's name and its poster come from the same provider where both answer.
   `/media/{id}/artwork?season=N` and `&episode=M`.
 - `MetadataProviderArtwork` fetches the image at the size the page needs from the provider's
   image host, with no key. TMDB serves a poster at `w500`, a backdrop and a still at `w1280`, and
-  a photo at `w185`. TheTVDB serves each image at its one size from `artworks.thetvdb.com`.
+  a photo at `w185`, and an original, which Write Artwork Files saves, at `original`. TheTVDB
+  serves each image at its one size from `artworks.thetvdb.com`. An image a page shows may be 5 MiB
+  at most, and an original may be 32 MiB, as a media server's original may.
   An answer is kept only when its bytes are a JPEG, PNG, or WebP image, and it is served with
   the type its bytes have, whatever type the host wrote.
 - `MetadataProviderArtwork::publicAddress()` gives the address of a stored image on that host,
@@ -2636,9 +2638,36 @@ a title's name and its poster come from the same provider where both answer.
   provider to give Plex an episode's still. It holds no key, and a stored path that is not a plain
   image path gives none.
 - The artwork cache keeps a provider's image under a key of its own, `provider_` for a title, a
-  season, or an episode and `provider-person:` for a person, so nothing else reads it. Exporting
-  artwork and a chat message's poster never use one, since each puts a copy where the app
-  cannot expire it.
+  season, or an episode and `provider-person:` for a person, so nothing else reads it. A chat
+  message's poster never uses one, because a message has no room for the provider's credit.
+- Write Artwork Files asks the providers itself, after every media manager and media server, in
+  the order the pages use, and fetches each image at its original size. With Automatic it takes a
+  title's poster, background, and banner, and a season's poster, from the first source that has
+  it. When a media manager or media server does not answer, no provider and no album folder is
+  asked in its place, because a lower source's image written into the folder would stay there as
+  the title's own. A provider whose match of the title is a search match is never asked, as
+  [No file is written from a search match](#no-file-is-written-from-a-search-match) says. Its
+  Artwork Source option names each provider type, and a named provider is the only source asked. Run Task offers only the sources that are connected, and a schedule or a preset that names
+  another runs and reports that the source has no image.
+- An album, which no provider holds, takes its own folder's cover art as its poster when no media
+  manager or media server gives one, which `TitleArtworkFacts::from()` answers as `Folder`, and the
+  page gives the address with `source=folder`. The cover is an image named `cover` or `folder`, a
+  JPEG or a PNG, in the album folder itself, and otherwise the cover embedded in the album's first
+  music file, by path, whose MediaInfo records one. `ArtworkSourceRepository::folderCoversOf()`
+  finds it in the library's rows, so a page opens no folder and no file. The artwork route reads it
+  once, the image file as it is and an embedded cover through ffmpeg, which copies the picture out
+  without converting it, and keeps it under `folder_` in the artwork cache, named by the file and its
+  edge hash, size, and modified time, so a changed cover is read again. Every question about the file
+  goes through `UnreachableRootGuard`, and ffmpeg runs only on a file the share has just answered
+  for, within 10 seconds, so an album folder on a share that does not answer holds no request. A
+  music file that holds no picture is no fault and is logged at debug, while a file ffmpeg cannot
+  read, which its decoder names in a line of its own, is warned about once in each process, with
+  the file's path. An ffmpeg that `ToolAvailability` does not find is not run at all, and the
+  reader warns once in each process. An ffmpeg that fails to start is not started again in that
+  process for an hour, because the command runner warns about every start that fails. A movie and a series never
+  read their folder's images, and nothing is written into the album folder. Write Artwork Files
+  writes an album's embedded cover as its cover file, but never copies a cover image the folder
+  already holds.
 - The library band's shelf and backdrop take a title whose only artwork is a provider's. The
   statistics keep the titles, and the band asks `TitleArtworkUrls` for their images when it shows
   them, keeping for the backdrop the titles that have a wide image.
@@ -2823,8 +2852,8 @@ A search match fills what a person sees, the plot, the genres, the cast, the epi
 dates, and the rest, but no file Tabularr writes takes anything from it until a person confirms it,
 because a guess written into a file name, an NFO file, or an image beside the video reaches Plex,
 Jellyfin, Emby, and Kodi and stays there after the guess is corrected. `SearchMatchHold` is the rule:
-a title is held back when an enabled TMDB or TheTVDB connection holds a search match of it and
-nothing else identifies it, which means no other provider row (a confirmed match, an ID a source
+a title is held back when an enabled TMDB or TheTVDB connection holds a search match of it that no
+person confirmed and nothing else identifies it, which means no other provider row (a confirmed match, an ID a source
 gave, an ID converted from another scheme, or the ID in the folder name), no media manager or media
 server row of an enabled connection, and no TMDB, TheTVDB, or IMDb ID of the title's own. A title
 nothing matched at all is written as before, from its folder and its files.
@@ -2833,7 +2862,26 @@ Write NFO Files, Write Artwork Files, Rename from Template, Bulk Rename's Templa
 Folders from Template, and Rename Files to Episode Order ask `SearchMatchHolds` before they write,
 and skip each file of a held title with the reason "The title's TMDB match must be confirmed first"
 and the instruction to confirm it in Metadata Matches, in the Edit menu of the title's right-click
-menu. The Bulk Rename dialog shows the same sentence on such a file in place of a new name. Write
+menu. The Bulk Rename dialog shows the same sentence on such a file in place of a new name.
+Rename Files to Episode Order reads the hold through its plan, because `EpisodeRenamePlanner`
+stops a held series with `SeriesRenameStop::matchNotConfirmed()`, and the Files on Disk panel of
+an Episode Matching card reads the same plan, so on a held series the panel says under Not possible
+that the provider's match must be confirmed before the files are renamed, and where, and offers no
+rename the run would refuse. The match block of the Metadata Matches dialog offers Confirm on a
+provider that matched the title by search, from the `searchMatchId` of
+`ProviderMatchReview::states()`, and the button posts that ID to `/ui/title/{id}/provider-match`
+exactly as Search Match's candidate of the same ID does, so `ProviderMatchReview::confirm()`
+records the decision and queues the title's Get Latest, and nothing new decides a match. The
+hold of that provider lifts at the click, because `SearchMatchHold` counts a confirmed choice in
+`metadataprovider_title_choices` of the same provider ID as the person's match, so the panel, the
+dialog, and every file writer agree at once, and a Get Latest that is queued, fails, or never runs
+holds nothing back again. The search row stays a search row until that fetch writes it with the
+`user` kind, so until then it identifies the title to no other provider, and a title another
+provider still holds by an unconfirmed search match stays held by that provider. A confirmed
+choice of another ID lifts nothing, and Clear Decision brings the hold back.
+`SearchMatchHold::rowFeedsFilesSql()` lets a confirmed search row give a file its image the same
+way. Reorder Files on a held series that no media manager manages says the same sentence as the
+panel and keeps no answer, because its rename is the same run. Write
 .plexmatch Files and Rename Temporary Episode Titles need a media server or a media manager, which
 identifies the title, so they never meet a held title. A file writer that takes a provider's image
 reads it through `TitleArtworkResolver::resolveFromProvidersForFiles()` or

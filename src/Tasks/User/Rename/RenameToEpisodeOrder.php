@@ -295,7 +295,6 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
         private readonly PlexmatchNumbers $plexmatchNumbers,
         private readonly MediaManagerPathContexts $managers,
         private readonly MediaManagerTitleListings $listings,
-        private readonly SearchMatchHolds $searchMatchHolds,
         private readonly JoinAfterRename $joins,
     ) {
         parent::__construct($config, $logger, $resultHandler);
@@ -445,11 +444,11 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
         if ($plan === null) {
             return ItemResult::skipped(TaskSkip::of(self::NOT_READ));
         }
-        // The order and the episode titles come from the series' match, which a search match
-        // nobody confirmed must not write into file names. See SearchMatchHold.
-        $held = $this->searchMatchSkip($this->searchMatchHolds, $plan->titleId);
-        if ($held !== null) {
-            return ItemResult::skipped($held);
+        // The plan stops a series whose only match is a search match nobody confirmed, because its
+        // order and episode titles must not reach a file name. The Episode Matching card reads the
+        // same stop, so it never offers a rename this refuses. See SearchMatchHold.
+        if ($plan->stop !== null && $plan->stop->heldBy !== []) {
+            return ItemResult::skipped($this->searchMatchSkipFor(SearchMatchHolds::namesText($plan->stop->heldBy)));
         }
         if ($plan->stop !== null && $plan->stop->state === null) {
             return ItemResult::skipped(match (true) {
@@ -1022,6 +1021,9 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
 
     private function stopSentence(SeriesRenamePlan $plan): string
     {
+        if ($plan->stop !== null && $plan->stop->heldBy !== []) {
+            return $this->searchMatchSkipFor(SearchMatchHolds::namesText($plan->stop->heldBy))->report()->summary . '.';
+        }
         if ($plan->stop !== null && $plan->stop->state === null) {
             return match (true) {
                 $plan->stop->unanswered => $plan->stop->who . ' did not answer, so Tabularr cannot tell whether it still manages this series',

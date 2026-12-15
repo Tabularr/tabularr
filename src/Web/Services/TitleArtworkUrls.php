@@ -22,10 +22,11 @@ use App\Library\Models\ArtworkKind;
  * rule of which source gives each kind is {@see TitleArtworkFacts::from()}. A kind a media manager
  * or media server may hold gets the artwork route's plain address, which walks
  * `metadata.source_precedence`, unless the cache records that every one of them answered none and
- * a metadata provider holds it. A kind they all lack gets the provider's address where a usable
- * provider holds it, and no address otherwise, which the page draws as the empty frame. So a
- * provider's image never shows in place of Plex's, Sonarr's or Radarr's, and the route answers a
- * plain address none of them holds with the provider's image.
+ * a metadata provider or the album's folder holds it. A kind they all lack gets the provider's
+ * address where a usable provider holds it, then an album's poster the address of its own folder's
+ * cover art, and no address otherwise, which the page draws as the empty frame. So a provider's or a
+ * folder's image never shows in place of Plex's, Sonarr's, Radarr's or Lidarr's, and the route
+ * answers a plain address none of them holds with the provider's image, or else the folder's.
  *
  * {@see ArtworkProxyUrlBuilder} writes the addresses, and only this class and the artwork route
  * may use it, which `TitleArtworkAddressMustUseAuthorityRule` enforces.
@@ -98,10 +99,14 @@ class TitleArtworkUrls
             $titleFacts = $facts[$id] ?? null;
             $artwork = $this->choose($id, $titleFacts, [ArtworkKind::Poster]);
             $url = $artwork->url(ArtworkKind::Poster->value);
-            $fromProvider = $artwork->from(ArtworkKind::Poster->value) === ArtworkFrom::Provider;
+            $from = $artwork->from(ArtworkKind::Poster->value);
             $version = $url === '' || $titleFacts === null
                 ? null
-                : $this->cache->version($id, ArtworkKind::Poster, $fromProvider, $fromProvider ? $titleFacts->providerOrigin(ArtworkKind::Poster) : $titleFacts->origin());
+                : $this->cache->version($id, ArtworkKind::Poster, $from, match ($from) {
+                    ArtworkFrom::Provider => $titleFacts->providerOrigin(ArtworkKind::Poster),
+                    ArtworkFrom::Folder   => $titleFacts->folderOrigin(),
+                    default               => $titleFacts->origin(),
+                });
             $cards[$id] = ['url' => $version === null || $version === '' ? $url : $url . '&v=' . $version, 'held' => $version !== null];
         }
 
@@ -152,7 +157,8 @@ class TitleArtworkUrls
     /**
      * Each kind's address and source for one title, from the source
      * {@see CachedTitleArtwork::pageSource()} names, so a kind the media managers and media servers
-     * answered none of has the address of the provider's picture the route serves for it.
+     * answered none of has the address of the picture the route serves for it, and an album whose
+     * folder was asked and gave no picture has none, so the page draws the empty frame.
      *
      * @param list<ArtworkKind> $kinds
      */
@@ -165,6 +171,7 @@ class TitleArtworkUrls
             $urls[$kind->value] = match ($source) {
                 ArtworkFrom::Sources  => $this->urls->build($id, $kind->value),
                 ArtworkFrom::Provider => $this->urls->buildProvider($id, $kind->value),
+                ArtworkFrom::Folder   => $this->urls->buildFolder($id),
                 ArtworkFrom::Nothing  => '',
             };
             $from[$kind->value] = $source;

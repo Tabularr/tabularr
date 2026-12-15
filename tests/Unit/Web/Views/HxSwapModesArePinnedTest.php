@@ -288,7 +288,9 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-target=#new-subtitles-strip', 'outerHTML'],
             ['hx-target=#new-subtitles-strip', 'outerHTML'],
         ],
+        // A search match's Confirm, Clear Decision, and Not on Provider each draw the block again in place.
         'partials/provider-match-block.php' => [
+            ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
             ['hx-target=closest [data-match-target]', 'outerHTML'],
         ],

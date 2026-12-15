@@ -60,6 +60,24 @@ final readonly class ConnectionNeed
     }
 
     /**
+     * A need that one usable connection of any of `$types` meets, such as a source Run Task offers
+     * in a task's option, which names the connection types that can answer it. Its roles, which only
+     * its sentence reads, are those of the types in the order of {@see ConnectionRole}'s cases, and a
+     * type no role knows is never met.
+     *
+     * @param list<string> $types
+     */
+    public static function anyOfTypes(array $types): self
+    {
+        $roles = array_values(array_filter(
+            ConnectionRole::cases(),
+            static fn(ConnectionRole $role): bool => array_intersect($types, $role->types()) !== [],
+        ));
+
+        return new self($roles, $types === [] ? [] : [array_values($types)], true);
+    }
+
+    /**
      * A need whose groups are narrowed to the types that serve it, one group for each role in
      * the same order.
      *

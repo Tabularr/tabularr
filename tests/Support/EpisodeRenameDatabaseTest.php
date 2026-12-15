@@ -27,6 +27,7 @@ use App\MetadataProvider\EpisodeRename\EpisodeRenameOrders;
 use App\MetadataProvider\EpisodeRename\EpisodeRenamePlanner;
 use App\MetadataProvider\EpisodeRename\EpisodeRenameRepository;
 use PHPUnit\Framework\MockObject\Stub;
+use Tests\Support\MetadataProvider\FixedSearchMatchHolds;
 
 /**
  * A series in the real schema with its files on disk, and an order to rename it to.
@@ -49,6 +50,9 @@ abstract class EpisodeRenameDatabaseTest extends LibraryMutationDatabaseTest
 
     /** The provider whose order the series is renamed to, whose episodes the map matches the files with. */
     protected string $service = 'themoviedb';
+
+    /** The series the planner holds back as matched only by search, or null for none. */
+    protected ?FixedSearchMatchHolds $searchMatchHolds = null;
 
     private int $next = 100;
 
@@ -159,7 +163,7 @@ abstract class EpisodeRenameDatabaseTest extends LibraryMutationDatabaseTest
         $fitter = self::createStub(RenamedNameFitter::class);
         $fitter->method('fit')->willReturnCallback(static fn(string $now, string $new): Result => strlen(basename($new)) > 200 ? Result::fileSystemFailure('255 bytes.') : Result::successWithString($new));
 
-        return new EpisodeRenamePlanner($this->renameRepository(), $this->orders(), $this->map(), $parser, $fitter, FileTransferFactory::sameDevice());
+        return new EpisodeRenamePlanner($this->renameRepository(), $this->orders(), $this->map(), $parser, $fitter, FileTransferFactory::sameDevice(), $this->searchMatchHolds ?? FixedSearchMatchHolds::none());
     }
 
     protected function renameRepository(): EpisodeRenameRepository

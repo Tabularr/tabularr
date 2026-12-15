@@ -19,8 +19,11 @@ use App\Library\Models\ArtworkKind;
  */
 interface MetadataProviderArtwork extends ConnectionPort
 {
-    /** One kind of a title's or a season's art, or null when the path or the fetch fails. */
-    public function fetchTitleArt(Connection $connection, string $path, ArtworkKind $kind): ?CoverImage;
+    /**
+     * One kind of a title's or a season's art, or null when the path or the fetch fails. The
+     * `$original` is the image at the size the provider keeps it, which Write Artwork Files saves.
+     */
+    public function fetchTitleArt(Connection $connection, string $path, ArtworkKind $kind, bool $original = false): ?CoverImage;
 
     /** An episode's still, or null when the path or the fetch fails. */
     public function fetchEpisodeStill(Connection $connection, string $path): ?CoverImage;

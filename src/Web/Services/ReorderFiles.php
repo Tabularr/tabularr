@@ -20,6 +20,7 @@ use App\MediaManager\MediaManagerTitles;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
 use App\MetadataProvider\EpisodeRename\EpisodeRenameFile;
 use App\MetadataProvider\EpisodeRename\EpisodeRenameRepository;
+use App\MetadataProvider\SearchMatchHolds;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\User\Manage\JoinVideoParts;
@@ -28,6 +29,7 @@ use App\Tasks\User\Rename\JoinAfterRename;
 use App\Tasks\User\Rename\RenameFilesInMediaManager;
 use App\Tasks\User\Rename\RenameToEpisodeOrder;
 use App\Web\Presenters\EpisodeOrderUser;
+use App\Web\Presenters\EpisodeRenameStopWords;
 use App\Web\Presenters\ReorderFilesDialog;
 use App\Web\Presenters\ReorderFilesFile;
 use App\Web\Presenters\ReorderFilesQueued;
@@ -69,6 +71,7 @@ readonly class ReorderFiles
         private ResultHandler $resultHandler,
         private StagedOutputNote $staged,
         private JoinAfterRename $joins,
+        private SearchMatchHolds $searchMatchHolds,
     ) {}
 
     /**
@@ -117,6 +120,9 @@ readonly class ReorderFiles
         $read = $read->getValue();
         if ($read->changedSince($seen)) {
             return Result::invalidArgumentFailure(ReorderFilesDialog::CHANGED, LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        }
+        if ($read->empty !== '') {
+            return Result::invalidArgumentFailure($read->empty . ' Nothing was reordered.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
         $dialog = new ReorderFilesDialog($read->mode, $read->files, $read->episodes, $renames, $read->orderLabel, $read->empty);
         if (!$dialog->ready()) {
@@ -407,6 +413,12 @@ readonly class ReorderFiles
             return $choices;
         }
         $read = $choices->getValue();
+        // Rename Files to Episode Order renames no file of a series held by a search match nobody
+        // confirmed, so the dialog says what to confirm rather than keep answers no rename follows.
+        $held = $this->searchMatchHolds->heldBy($titleId);
+        if ($held->isFailure()) {
+            return $held;
+        }
         $onDisk = $read['files'] === [] ? Result::successWithArray([], 'No files.', LogLevel::Debug) : $this->renames->files($titleId);
         if ($onDisk->isFailure()) {
             return Result::databaseFailure('The files of the series could not be read.')->withCause($onDisk)->withCategory(LogCategory::forClass(self::class));
@@ -421,7 +433,11 @@ readonly class ReorderFiles
             $read['episodes'],
             null,
             $read['label'],
-            $read['label'] === '' ? 'Tabularr numbers this series by no episode order yet, so it has no episodes to choose from. Set an order in Tabularr on the series\' card first.' : '',
+            match (true) {
+                $held->getValue() !== [] => EpisodeRenameStopWords::held($held->getValue()),
+                $read['label'] === '' => 'Tabularr numbers this series by no episode order yet, so it has no episodes to choose from. Set an order in Tabularr on the series\' card first.',
+                default => '',
+            },
         ), 'Read.', LogLevel::Debug);
     }
 
