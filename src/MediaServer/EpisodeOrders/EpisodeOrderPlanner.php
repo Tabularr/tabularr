@@ -103,7 +103,7 @@ final class EpisodeOrderPlanner
         };
         $problem = match (true) {
             $wish->kind === OrderWishKind::Best && $target->bestOrder === ''                 => self::noneCounted($target, $serverLabel),
-            $wish->kind === OrderWishKind::Best && $best === null                            => $serverLabel . ' does not offer the ' . $target->provider()->label() . ' order that fits this series best.',
+            $wish->kind === OrderWishKind::Best && $best === null                            => $serverLabel . ' does not offer the ' . $target->provider()->label() . ' order with the most files of this series at their own episode numbers.',
             $wish->kind === OrderWishKind::Pin                                               => self::whyNotPinned($shows),
             $wish->kind === OrderWishKind::Undo && $change === null && $elsewhere            => self::ELSEWHERE,
             $wish->kind === OrderWishKind::Undo && $change === null                          => 'Tabularr set no order for this series.',

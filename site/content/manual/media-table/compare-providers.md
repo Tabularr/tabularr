@@ -112,6 +112,6 @@ On TMDB's side, which the switch at the top of the view names What TMDB Has and 
 
 *Compare Providers* compares only what each scan keeps of both sites. It sends no request to TMDB or TVDB, so its lists change after the next scan or update, not when you change something on a site.
 
-- Tabularr keeps TMDB's other orders only for a series that each of them numbers differently, so an order it never read may already split a series as TVDB does.
-- Tabularr reads only TVDB's aired order, so it cannot tell whether TVDB's DVD, absolute, or alternate order splits a series as TMDB does.
+- Tabularr compares only the TMDB orders it has stored, so an order added to TMDB since may already split a series as TVDB does.
+- Tabularr compares only the TVDB order it uses for each series, so another TVDB order, such as DVD, may already split a series as TMDB does.
 - A title on neither site, or with a match on neither, is not listed anywhere here.

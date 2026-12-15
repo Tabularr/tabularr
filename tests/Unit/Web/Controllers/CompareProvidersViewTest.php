@@ -227,7 +227,7 @@ final class CompareProvidersViewTest extends TestCase
         self::assertStringContainsString('Open on TVDB opens a record&#039;s page where Tabularr does not know its edit page yet.', $body);
     }
 
-    public function testDifferentSeasonsDrawsEverySeasonAndMarksTheOrderThatFitsBest(): void
+    public function testDifferentSeasonsDrawsEverySeasonAndMarksTheClosestOrder(): void
     {
         $row = new CompareSeasonsRow(
             5,
@@ -256,7 +256,9 @@ final class CompareProvidersViewTest extends TestCase
         self::assertStringContainsString('<tr data-season-row="tvdb" data-season-name="TVDB Aired">', $body);
         self::assertStringContainsString('href="https://www.themoviedb.org/tv/64441/edit?active_nav_item=episode_groups"', $body);
         self::assertStringContainsString('href="https://thetvdb.com/dereferrer/series/312964#seasons-official"', $body);
-        self::assertStringContainsString('Tabularr reads only TVDB&#039;s aired order', $body, 'The TMDB side says what it cannot tell.');
+        self::assertStringContainsString('Tabularr compares only the TVDB order it uses for each series, so another TVDB order, such as DVD, may already split one of these series as TMDB does.', $body, 'The TMDB side says what it cannot tell.');
+        $tvdb = $this->area(['seasons' => [$row], 'total' => 1034], ['view' => 'compare-seasons', 'has' => 'tvdb']);
+        self::assertStringContainsString('Tabularr compares only the TMDB orders it has stored, so an order added to TMDB since may already split one of these series as TVDB does.', $tvdb, 'The TVDB side says what it cannot tell.');
         self::assertStringContainsString('<a class="pm-link" href="https://www.themoviedb.org/tv/64441" target="_blank" rel="noreferrer noopener" aria-label="Open TMDB 64441" data-tooltip="Opens TMDB 64441 in a new tab">TMDB</a>', $body);
         self::assertStringContainsString('<a class="pm-link" href="https://thetvdb.com/dereferrer/series/312964" target="_blank" rel="noreferrer noopener" aria-label="Open TVDB 312964" data-tooltip="Opens TVDB 312964 in a new tab">TVDB</a>', $body);
     }
