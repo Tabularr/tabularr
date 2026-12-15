@@ -6,7 +6,6 @@ namespace App\Web\Models;
 
 use App\Core\Utils\CssNamedColor;
 use App\Core\Utils\StoredColor;
-use App\Library\TitleTags\Models\TitleTag;
 
 /**
  * The winning decoration for a matched value, ready for rendering.
@@ -124,13 +123,15 @@ final readonly class StyleDecoration
     }
 
     /**
-     * A color's soft fill, which is the Colorful title tag's: the theme's own for a palette
-     * color, and one derived at the theme's lightness and at most its chroma for any other.
+     * A color's soft fill: the theme's own for a palette color, and one derived at the theme's
+     * lightness and at most its chroma for any other. A Colorful title tag has paler fills of
+     * its own, which {@see \App\Library\TitleTags\Models\TitleTag::cssFill()} names.
      */
     public static function softFillCss(string $color): string
     {
-        return TitleTag::cssFill($color)
-            ?? 'oklch(from ' . self::cssColor($color) . ' var(--title-tag-fill-l) min(c, var(--title-tag-fill-c)) h)';
+        return StoredColor::isPalette($color)
+            ? 'var(--' . $color . '-fill)'
+            : 'oklch(from ' . self::cssColor($color) . ' var(--style-soft-fill-l) min(c, var(--style-soft-fill-c)) h)';
     }
 
     /**

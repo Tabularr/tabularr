@@ -555,7 +555,7 @@ theme that defines it, and checks every role token against the sRGB gamut.
 ### Style palette
 
 The twenty colors a person picks for a style or a title tag are theme tokens, so a saved
-`style-red` is each theme's own red. Every theme file sets twelve tokens per color, and `auto.css`
+`style-red` is each theme's own red. Every theme file sets thirteen tokens per color, and `auto.css`
 holds the dark theme's values.
 
 | Token | Use |
@@ -564,7 +564,8 @@ holds the dark theme's values.
 | `--style-{color}-text` | Text on a row, and a number colored on a scale |
 | `--style-{color}-text-hover`, `-selected`, `-selected-hover` | The same text on a row under the pointer, selected, and both |
 | `--style-{color}-text-highlight`, `-highlight-hover`, `-highlight-selected`, `-highlight-selected-hover` | The same text in a highlighted column, in each state of its row |
-| `--style-{color}-fill` | A Soft pill and a Colorful title tag, under `--text-emphasis` |
+| `--style-{color}-fill` | A Soft pill, under `--text-emphasis` |
+| `--title-tag-{color}-fill` | A Colorful title tag, under `--text-emphasis` |
 | `--style-{color}-solid` | A Solid pill |
 | `--style-{color}-content` | The Automatic text and icon of a Solid pill |
 
@@ -582,8 +583,21 @@ holds the dark theme's values.
   draws.
 - Every Solid palette fill of the light theme has white text, so a color white cannot be read on has a
   deeper `-solid` than the color itself. The dark theme's `-solid` is the color itself, except black's.
-- Soft takes a HEX value or a CSS name too. Its fill is then the color at `--title-tag-fill-l`
-  and at most `--title-tag-fill-c`.
+- Soft takes a HEX value or a CSS name too. Its fill is then the color at `--style-soft-fill-l`
+  and at most `--style-soft-fill-c`.
+- A Colorful title tag has fills of its own, paler than a Soft pill's, because the color of a tag
+  is a hint and its label is what a person reads, while the color of a pill is the value. A HEX
+  value or a CSS name takes `--title-tag-fill-l` and at most `--title-tag-fill-c`. In the light
+  theme a yellow, a lime, or an amber looks olive or brown at the lightness of the others, so those
+  three fills are lighter, and `--title-tag-yellow-l-step` and `--title-tag-yellow-c-step` lift a
+  HEX value near yellow the same way. The fill has no contrast floor against the page behind it,
+  and `tools/css-tone-contrast.mjs` holds the label at 4.5 to 1 and the icon at 3 to 1 on it.
+- A tag on the details panel's header is a step deeper in the light theme than a tag anywhere else,
+  because a pale fill on the dark band looks paler than the same fill on a white page, so the two
+  look the same only when they differ. The one rule is `.title-tag-lane > .title-tag-chip` in
+  `tag-chip.css`, with `--title-tag-band-l-step` and `--title-tag-band-c-scale`. The panel of the
+  header's +N chip opens on the page's own ground, so its tags keep the fill of every other tag, and
+  in the dark theme the step changes nothing. Never make the two equal.
 - The text and the icon of a filled pill are Automatic, White, Black, or a HEX value. The adaptive
   white and the adaptive black are tuned to read on a row, so `--style-white-on-fill` and
   `--style-black-on-fill` are what a saved style that names them draws on its pill.
@@ -2909,7 +2923,9 @@ and its `href`. A label that is markup, such as an icon between two words, opens
   in the tag picker is `title-tag-chip--removable`, whose trailing padding holds the ×. A long
   list of tags, such as the lists of the Title Tags page, sets the chip's
   `--title-tag-chip-ground` input to `--title-tag-quiet-fill`, which a light theme makes fainter
-  than the neutral fill, so a column of tags does not read as a column of buttons.
+  than the neutral fill, so a column of tags does not read as a column of buttons. The wand of
+  an automatic tag is the label's color at half strength on every tag, in both tag styles, so it
+  never takes the tag's color. "Style palette" has the fills.
 
 ```php
 <?= Badge::html('Enabled', BadgeTone::Accent, dot: true) ?>

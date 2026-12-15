@@ -190,6 +190,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Colorful title tags are softer in both themes.** A tag's color is now a hint behind its
+  name, so the name is easier to read and a long list of tags stays calm. The tags on the details
+  panel's header are slightly deeper than the others in the light theme, because a pale color looks
+  paler on that dark band. The wand that marks a tag Tabularr added is the same quiet shade of the
+  text on every tag, in the Simple style too. The colors you picked for your tags are unchanged, and
+  so are the Soft pills of your table styles.
 - **UI — The column presets have short headers over short values.** A long header made its column
   wide over a single digit, so 67 headers in 23 of the column presets that come with Tabularr are
   shorter: Season and Episode is S & E, Audio Tracks is A:Tracks, Media Manager Status is MM Status,

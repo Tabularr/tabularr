@@ -70,7 +70,7 @@ describe("decorateTagChip", () => {
         expect(token.classList.contains("title-tag-chip")).toBe(true);
         expect(token.classList.contains("title-tag-chip--removable")).toBe(true);
         expect(token.style.getPropertyValue("--title-tag-color")).toBe("var(--style-red)");
-        expect(token.style.getPropertyValue("--title-tag-fill")).toBe("var(--style-red-fill)");
+        expect(token.style.getPropertyValue("--title-tag-fill")).toBe("var(--title-tag-red-fill)");
         // Ahead of the label, which is where the builder puts it too.
         expect(token.firstElementChild?.className).toBe("fa-solid fa-tag");
         expect(token.querySelector(".title-tag-chip-dot")).toBeNull();
