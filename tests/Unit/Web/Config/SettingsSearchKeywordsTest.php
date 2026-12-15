@@ -81,6 +81,7 @@ final class SettingsSearchKeywordsTest extends TestCase
             'reverse proxy' => ['reverse proxy', 'security', 'security_trusted_proxies'],
             'recycling bin' => ['recycling bin', 'trash', 'trash_dir'],
             'real time monitoring' => ['real time monitoring', 'scanning', 'watcher'],
+            'the button in a row' => ['recalculate', 'media-table', 'ui.library_stats_ttl_minutes'],
             'a misspelling' => ['sonnar', 'connections', 'connections'],
             'an earlier name' => ['app address', 'general', 'server.app_address'],
             'earlier words of a description' => ['app log', 'logs', 'logs.support_logs'],

@@ -237,7 +237,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         $this->db->exec("INSERT INTO metadataprovider_titles (media_title_id, original_language, original_language_code) VALUES (1, 'Japanese', 'ja')");
         $this->askAt(1, '2026-12-09 10:00:00');
 
-        self::assertSame('Tabularr could not read the audio of 1 video, such as a video whose audio is only dubbed.', $this->runTask());
+        self::assertSame('Tabularr could not read the audio of 1 video whose audio is only dubbed.', $this->runTask());
         self::assertSame([], $this->read);
         self::assertSame(SpeechProfileRefusal::OnlyDubs->value, $this->db->querySingle('SELECT refused_kind FROM runtime.media_file_owed_speech_profiles'));
         self::assertSame('No video was waiting for its audio to be read.', $this->runTask());
@@ -249,10 +249,37 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         $this->askAt(1, '2026-12-09 10:00:00');
         file_put_contents($this->folder . '/1.mkv', 'a longer video than the scan saw');
 
-        $this->runTask();
-
+        self::assertSame('Tabularr could not read the audio of 1 video whose file changed since the last library scan.', $this->runTask());
         self::assertSame([], $this->read);
         self::assertSame(SpeechProfileRefusal::FileChanged->value, $this->db->querySingle('SELECT refused_kind FROM runtime.media_file_owed_speech_profiles'));
+    }
+
+    /** A file that is not there is no changed file, so the reason kept and the closing line both say it was not found. */
+    public function testAFileThatIsNotThereIsSaidSo(): void
+    {
+        $this->askAt(1, '2026-12-09 10:00:00');
+        $this->askAt(2, '2026-12-09 10:01:00');
+        unlink($this->folder . '/1.mkv');
+        unlink($this->folder . '/2.mkv');
+
+        self::assertSame('Tabularr could not read the audio of 2 videos whose files were not found.', $this->runTask());
+        self::assertSame([], $this->read);
+        self::assertSame(2, (int) $this->db->querySingle("SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles WHERE refused_kind = '" . SpeechProfileRefusal::FileMissing->value . "'"));
+    }
+
+    /** A run that could not read videos for different reasons counts each reason. */
+    public function testTheClosingLineCountsEachReason(): void
+    {
+        $this->video(1, [['codec_name' => 'aac', 'channels' => 2, 'channel_layout' => 'stereo', 'tags' => ['language' => 'eng']]]);
+        $this->db->exec("INSERT INTO media_items (id, media_title_id) VALUES (1, 1)");
+        $this->db->exec("UPDATE media_files SET media_item_id = 1 WHERE id = 1");
+        $this->db->exec("INSERT INTO metadataprovider_titles (media_title_id, original_language, original_language_code) VALUES (1, 'Japanese', 'ja')");
+        foreach ([1, 2, 3] as $id) {
+            $this->askAt($id, '2026-12-09 10:0' . $id . ':00');
+        }
+        unlink($this->folder . '/2.mkv');
+
+        self::assertSame('Read the audio of 1 video. Tabularr could not read the audio of 2 videos: 1 whose audio is only dubbed and 1 whose file was not found.', $this->runTask());
     }
 
     /**

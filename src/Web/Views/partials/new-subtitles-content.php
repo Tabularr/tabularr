@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Config\SettingsRegistry;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageFlags;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleOrder;
 use App\Web\Config\Icon;
 use App\Web\Config\SettingsDestination;
 use App\Web\Presenters\AppLink;
@@ -79,6 +80,16 @@ $statusCombo = ViewEscape::jsonAttribute([
     'checkmark' => true,
     'ariaLabel' => 'Status',
     'registryId' => 'ns-status',
+]);
+$orderCombo = ViewEscape::jsonAttribute([
+    'name' => 'sort',
+    'options' => array_map(static fn(NewSubtitleOrder $order): array => ['value' => $order->value, 'label' => $order->label(), 'title' => $order->description()], NewSubtitleOrder::cases()),
+    'value' => $query->order->value,
+    'className' => 'combobox--flat',
+    'neutralValue' => NewSubtitleOrder::Title->value,
+    'checkmark' => true,
+    'ariaLabel' => 'Sort',
+    'registryId' => 'ns-sort',
 ]);
 $groups = [];
 foreach ($subtitles['rows'] as $pageRow) {
@@ -162,11 +173,17 @@ foreach ($subtitles['rows'] as $pageRow) {
         </div>
     </div>
     <div class="list-toolbar__end ns-search">
-        <?= SearchField::open(small: true) ?>
-            <input class="search-field-input" type="search" name="q" id="ns-search" value="<?= ViewEscape::escape($query->search) ?>"
-                   placeholder="Search titles and files…" aria-label="Search New Subtitles" autocomplete="off">
-            <div class="search-field-addon" id="ns-status" data-combo="<?= $statusCombo ?>"></div>
-        <?= SearchField::close() ?>
+        <div class="ns-find">
+            <?= SearchField::open(small: true) ?>
+                <input class="search-field-input" type="search" name="q" id="ns-search" value="<?= ViewEscape::escape($query->search) ?>"
+                       placeholder="Search titles and files…" aria-label="Search New Subtitles" autocomplete="off">
+                <div class="search-field-addon" id="ns-status" data-combo="<?= $statusCombo ?>"></div>
+            <?= SearchField::close() ?>
+            <div class="ns-filter" role="group" aria-label="Sort">
+                <span class="ns-filter-label">Sort</span>
+                <div id="ns-sort" data-combo="<?= $orderCombo ?>"></div>
+            </div>
+        </div>
     </div>
 </form>
 

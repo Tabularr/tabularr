@@ -1375,6 +1375,18 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringNotContainsString('pm-manager-link', $facts[1][1] ?? '', 'A title no manager holds has no link.');
     }
 
+    /** A title with no poster keeps the empty frame's look, which centers its icon, and one with a poster has the plain frame around it. */
+    public function testATitleWithNoPosterDrawsTheEmptyFrame(): void
+    {
+        $base = ['themoviedb', 'TMDB', 'Heat', 'Heat (1995)', MediaKind::Movie, 1995];
+        $rest = [new MatchEvidence(), [], [], 'review', true, []];
+        $html = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS), [new ReviewMatchRow(7, ...$base, ...['', ...$rest]), new ReviewMatchRow(8, ...$base, ...['/poster/8', ...$rest])], 2);
+
+        self::assertSame(2, preg_match_all('~<span class="(media-panel-poster[^"]*pm-poster)">\s*<(\w+)~', $html, $frames));
+        self::assertSame(['media-panel-poster media-panel-poster--empty pm-poster', 'media-panel-poster pm-poster'], $frames[1]);
+        self::assertSame(['i', 'img'], $frames[2]);
+    }
+
     /** Each title's box opens with a bar that says it needs a match, and a matched title's bar says what it holds. */
     public function testEachTitleBoxOpensWithABarThatSaysWhatItWaitsFor(): void
     {

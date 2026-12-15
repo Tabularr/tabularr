@@ -108,6 +108,10 @@ final class SubtitleManagerController
                 $scope = $scope->withFiles($videos->getValue());
             }
         }
+        $asked = self::newSubtitleIds($request);
+        if ($asked !== []) {
+            $scope = $scope->keepingOrder();
+        }
         if ($scope->isEmpty()) {
             $this->logger->notice('Edit Subtitles opened with no files and no folder.', LogChannel::SUBTITLE_MANAGER);
 
@@ -124,7 +128,6 @@ final class SubtitleManagerController
         // Review named and no other, so a step acts on all of them at once, and previews the
         // first subtitle of the walk through the subtitles that wait, from that row or from the
         // first row of a selection in the tree's order, which Checked moves on from.
-        $asked = self::newSubtitleIds($request);
         $walk = $asked === [] ? null : $this->newSubtitleStrip->walk($tree->getValue(), $asked);
         $selected = $walk?->selectedSources($asked) ?? [];
         $shown = $selected !== [] ? $tree->getValue()->withOpenedIds($selected) : $tree->getValue();

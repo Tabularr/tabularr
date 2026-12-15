@@ -22,6 +22,9 @@ enum SpeechProfileRefusal: string
     /** The file on its drive is not the one the last library scan recorded, so a scan reads it first. */
     case FileChanged = 'file_changed';
 
+    /** No file is at the video's path, such as a video deleted since the last library scan or on a share that is away. */
+    case FileMissing = 'file_missing';
+
     /** FFmpeg could not read the file or its speech. */
     case ReadFailed = 'read_failed';
 
