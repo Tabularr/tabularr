@@ -1,0 +1,24 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaProcessing\Conversion;
+
+/** The step at which {@see MkvConversion} stopped, which the task that asked for it words for a person. */
+enum MkvConversionFailure
+{
+    /** MediaInfo could not read the original. */
+    case OriginalUnread;
+
+    /** MediaInfo read the original and found no duration to check the output against. */
+    case OriginalWithoutDuration;
+
+    case Remux;
+    case OutputUnread;
+    case OutputWithoutDuration;
+
+    /** The message holds the two durations. */
+    case DurationDiffers;
+
+    case Install;
+}

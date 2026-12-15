@@ -14,20 +14,21 @@ final class TracksLeftOut
     /**
      * What the output holds fewer of than the source, as "mkvmerge left out 1 subtitle track.", or
      * '' when it holds as many. Captions inside the video have no stream of their own and are
-     * copied with it, while a QuickTime caption track has one.
+     * copied with it, while a QuickTime caption track has one. The tracks the run itself removed are
+     * not left out, so they are counted off the source.
      */
-    public static function between(MediaInfoRecord $source, MediaInfoRecord $output): string
+    public static function between(MediaInfoRecord $source, MediaInfoRecord $output, int $removedAudio = 0, int $removedSubtitles = 0): string
     {
         $subtitles = static fn(MediaInfoRecord $record): int => count(array_filter(
             $record->textTracks,
             static fn(MediaInfoText $track): bool => $track->streamOrder !== null || !str_starts_with(strtoupper($track->format ?? ''), 'EIA-'),
         ));
         $missing = [];
-        $audio = count($source->audioTracks) - count($output->audioTracks);
+        $audio = count($source->audioTracks) - $removedAudio - count($output->audioTracks);
         if ($audio > 0) {
             $missing[] = CountFormatter::withNoun($audio, 'audio track', 'audio tracks');
         }
-        $text = $subtitles($source) - $subtitles($output);
+        $text = $subtitles($source) - $removedSubtitles - $subtitles($output);
         if ($text > 0) {
             $missing[] = CountFormatter::withNoun($text, 'subtitle track', 'subtitle tracks');
         }
