@@ -75,18 +75,19 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
     /**
      * A server still moving files when each read is made keeps the series' card Updating until the
      * last read, and a file it still shows otherwise then is named in the series' outcome as a warning.
+     * Until then the outcome says when the reads still to come are made, and no read already made.
      */
     public function testAFileTheServerStillShowsOtherwiseAfterTheLastReadIsAWarningThatNamesIt(): void
     {
         $this->setLagging();
 
-        foreach (['5102', '5201'] as $read => $moved) {
+        foreach ([['5102', '5 and 15 minutes after the change'], ['5201', '15 minutes after the change']] as $read => [$moved, $again]) {
             $this->moveFiles([$moved]);
             self::assertSame(1, $this->service()->run());
             self::assertSame(1, $this->owed(), 'The files still wait after read ' . ($read + 1) . '.');
             self::assertSame([1], array_keys($this->applying()), 'The server moved a file since the read before, so the card says Updating.');
             self::assertSame(
-                'Plex is still applying the new order, so Tabularr reads the series again within a minute, and 5 and 15 minutes after the change',
+                'Plex is still applying the new order, so Tabularr reads the series again ' . $again,
                 $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue()?->outcome,
             );
             $this->due();
@@ -196,7 +197,7 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
         self::assertSame([1], array_keys($this->applying()));
         $change = $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue();
         self::assertSame(
-            ['Plex is still applying the new order, so Tabularr reads the series again within a minute, and 5 and 15 minutes after the change', ''],
+            ['Plex is still applying the new order, so Tabularr reads the series again 15 minutes after the change', ''],
             [$change?->outcome, $change?->outcomeKind],
         );
     }

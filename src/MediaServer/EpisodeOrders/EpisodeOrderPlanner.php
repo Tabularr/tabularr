@@ -37,12 +37,16 @@ final class EpisodeOrderPlanner
         private readonly OrderTargetRepository $targets,
         private readonly ResultHandler $resultHandler,
         private readonly EpisodeOrderFetch $providerOrders,
+        private readonly SameShowAnswerRepository $answers,
     ) {}
 
     /**
      * The series in every library of the server, its items in the app's libraries first. A series
      * the server no longer holds, matched to nothing, holds as two shows, or now matches to another
-     * show than the one its last read stored is refused, so no order is set on another show.
+     * show than the one its last read stored is refused, so no order is set on another show. Plex gives
+     * the same show a new GUID too, so a series whose item has one is said to match another show only
+     * where a sync checked that GUID and found so, see {@see SameShowCheck}, and else only to have a
+     * new ID, which the next sync checks.
      *
      * @return Result<non-empty-list<ServerShow>>
      */
@@ -62,8 +66,11 @@ final class EpisodeOrderPlanner
         }
         // An item a person matched to another show since the last read would take that show's
         // order, and the change would be kept under that show, where no Undo of this series finds it.
-        if (array_any($shows, static fn(ServerShow $show): bool => !$target->stillHolds($show))) {
-            return self::refused(self::movedAway($label, $server->connection->type));
+        $moved = array_find($shows, static fn(ServerShow $show): bool => !$target->stillHolds($show));
+        if ($moved !== null) {
+            return self::refused($target->heldBack($moved) && !$this->foundAnother($server, $moved)
+                ? $label . ' shows this series under a new ID. The next sync of ' . $label . ' checks whether it is still the same show.'
+                : self::movedAway($label, $server->connection->type));
         }
         // A list that is not kept only leaves Metadata Matches as it was, so reading goes on.
         $this->targets->storeOffered($server->connection, $shows)->log($this->resultHandler, __METHOD__);
@@ -600,6 +607,14 @@ final class EpisodeOrderPlanner
         }
 
         return $compared ? false : null;
+    }
+
+    /** Whether a sync checked the GUID the server gives this item now and found that it names another show. */
+    private function foundAnother(OrderServer $server, ServerShow $show): bool
+    {
+        $found = $this->answers->namesAnother($server->connection->id, $show->remoteId, $show->guid)->log($this->resultHandler, __METHOD__);
+
+        return $found->isSuccess() && $found->getValue();
     }
 
     /**

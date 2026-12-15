@@ -99,7 +99,7 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
             $this->providerOrders = $fetch;
         }
 
-        return new EpisodeOrderPlanner(new HeldEpisodeRepository($this->main, $this->logger, $this->factory, $this->providerTitles()), $this->targets(), new ResultHandler($this->logger), $this->providerOrders);
+        return new EpisodeOrderPlanner(new HeldEpisodeRepository($this->main, $this->logger, $this->factory, $this->providerTitles()), $this->targets(), new ResultHandler($this->logger), $this->providerOrders, $this->sameShowAnswers());
     }
 
     protected function targets(): OrderTargetRepository
