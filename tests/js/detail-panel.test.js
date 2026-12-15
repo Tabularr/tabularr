@@ -20,6 +20,8 @@ import {
 } from 'app/detail-panel';
 import { appState } from 'app/state';
 import {installActionDelegation} from 'app/actions';
+import {forgetAskedPictures} from 'app/picture-retry';
+import {failPicture} from './support/picture-answers.js';
 
 /** @type {any} */
 let grid = null;
@@ -30,34 +32,31 @@ vi.mock('app/media-grid', () => ({getMediaGrid: () => grid, onMediaGrid: () => (
 beforeAll(() => installActionDelegation());
 
 describe('cast photo fallback', () => {
-    it('asks again for a photo the server was busy for, before it reveals the initials', () => {
-        vi.useFakeTimers();
+    it('asks again for a photo while the server is busy, and reveals the initials once it has none', async () => {
         document.body.innerHTML = `<div class="detail-cast-photo">
             <span class="detail-cast-initials">AL</span>
             <img src="/people/8/photo" alt="" data-action-error="detail-panel.cast-photo-fallback">
         </div>`;
         const photo = document.querySelector('img');
-        photo.dispatchEvent(new Event('error'));
+
+        const busy = [503, 503, 503, 503];
+        expect(await failPicture(photo, busy)).toHaveLength(busy.length);
         expect(photo.hidden).toBe(false);
         expect(photo.classList.contains('is-picture-waiting')).toBe(true);
-        vi.runOnlyPendingTimers();
-        expect(photo.getAttribute('src')).toBe('/people/8/photo?retry=1');
-        photo.dispatchEvent(new Event('error'));
-        vi.runOnlyPendingTimers();
-        expect(photo.getAttribute('src')).toBe('/people/8/photo?retry=2');
-        photo.dispatchEvent(new Event('error'));
+        forgetAskedPictures();
+
+        expect(await failPicture(photo, [404])).toEqual(['/people/8/photo?retry=1']);
         expect(photo.hidden).toBe(true);
-        vi.useRealTimers();
     });
 
-    it('reveals initials when a photo error occurs in a newly inserted panel', () => {
+    it('reveals initials when a photo error occurs in a newly inserted panel', async () => {
         document.body.innerHTML = `<div class="detail-cast-photo">
             <span class="detail-cast-initials">AL</span>
             <img src="/people/8/photo" alt="" data-action-error="detail-panel.cast-photo-fallback">
         </div>`;
         const photo = document.querySelector('img');
         expect(photo.hidden).toBe(false);
-        failFully(photo);
+        await failPicture(photo, [404]);
         expect(photo.hidden).toBe(true);
         expect(document.querySelector('.detail-cast-initials').textContent).toBe('AL');
     });
@@ -77,49 +76,43 @@ describe('header artwork fallback', () => {
         return {backdrop: /** @type {HTMLElement} */ (document.querySelector('.media-detail__backdrop')), probe};
     }
 
-    it('walks every image in turn, blurring a poster and leaving the placeholder sharp', () => {
+    it('walks every image in turn, blurring a poster and leaving the placeholder sharp', async () => {
         const {backdrop, probe} = mountBackdrop([
             {url: '/media/9/artwork?type=fanart', look: 'art'},
             {url: '/media/9/artwork?type=poster', look: 'poster'},
             {url: '/assets/img/title-header-placeholder.jpg', look: 'placeholder'},
         ]);
 
-        failFully(probe);
+        await failPicture(probe, [404]);
         expect(backdrop.style.backgroundImage).toContain('type=fanart');
         expect(backdrop.dataset.backdrop).toBeUndefined();
         expect(probe.getAttribute('src')).toContain('type=fanart');
 
-        failFully(probe);
+        await failPicture(probe, [404]);
         expect(backdrop.style.backgroundImage).toContain('type=poster');
         expect(backdrop.dataset.backdrop).toBe('poster');
 
-        failFully(probe);
+        await failPicture(probe, [404]);
         expect(backdrop.style.backgroundImage).toContain('title-header-placeholder.jpg');
         expect(backdrop.dataset.backdrop).toBe('placeholder');
     });
 
-    it('moves the backdrop to a try only once the probe has loaded it', () => {
-        vi.useFakeTimers();
-        try {
-            const {backdrop, probe} = mountBackdrop([]);
+    it('moves the backdrop to a try only once the probe has loaded it', async () => {
+        const {backdrop, probe} = mountBackdrop([]);
 
-            probe.dispatchEvent(new Event('error'));
-            vi.runOnlyPendingTimers();
-            expect(probe.getAttribute('src')).toBe('/media/9/artwork?type=banner&retry=1');
-            expect(backdrop.style.backgroundImage).not.toContain('retry=1');
+        await failPicture(probe, [200]);
+        expect(probe.getAttribute('src')).toBe('/media/9/artwork?type=banner&retry=1');
+        expect(backdrop.style.backgroundImage).not.toContain('retry=1');
 
-            probe.dispatchEvent(new Event('load'));
-            expect(backdrop.style.backgroundImage).toContain('retry=1');
-        } finally {
-            vi.useRealTimers();
-        }
+        probe.dispatchEvent(new Event('load'));
+        expect(backdrop.style.backgroundImage).toContain('retry=1');
     });
 
-    it('clears the backdrop once the last image fails', () => {
+    it('clears the backdrop once the last image fails', async () => {
         const {backdrop, probe} = mountBackdrop([{url: '/media/9/artwork?type=poster', look: 'poster'}]);
 
-        failFully(probe);
-        failFully(probe);
+        await failPicture(probe, [404]);
+        await failPicture(probe, [404]);
 
         expect(backdrop.style.backgroundImage).toBe('');
         expect(backdrop.dataset.backdrop).toBeUndefined();
@@ -521,24 +514,6 @@ describe('normalizeAutoScanPath()', () => {
 // so A could never be auto-scanned again for the life of the page.
 
 import { queueAutoScanForPath } from 'app/detail-panel';
-
-/**
- * Fails an image as a picture that is not there: the panel asks again twice, and the third
- * error falls back.
- *
- * @param {Element} image
- */
-function failFully(image) {
-    vi.useFakeTimers();
-    try {
-        for (let attempt = 0; attempt < 3; attempt++) {
-            image.dispatchEvent(new Event('error'));
-            vi.runOnlyPendingTimers();
-        }
-    } finally {
-        vi.useRealTimers();
-    }
-}
 
 describe('queueAutoScanForPath()', () => {
     /** @type {ReturnType<typeof vi.fn>} */

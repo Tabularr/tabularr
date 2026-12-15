@@ -14,34 +14,34 @@ help:
 
 ## When to use it
 
-You do not start it. Tabularr starts it by itself in the background after a library scan or a *Get Latest* run that fetched titles whose posters are not saved yet, and the run shows in {page:Tasks} as any system task's does. A scan that found nothing new does not start it.
+You do not start it. Tabularr starts it by itself in the background after a library scan or a Get Latest run that fetched titles whose posters are not saved yet, and the run shows in {page:Tasks} as any system task's does. A scan that found nothing new does not start it.
 
 <!-- fold What does it mean that a poster is saved? -->
-A poster comes from Sonarr, Radarr, Lidarr, your media server, TMDB, TheTVDB, or the album's own folder. Tabularr keeps a copy of each one it showed, so the next page shows it at once. A poster with no copy yet has to be fetched first, which takes a moment, and Tabularr fetches one at a time so that a page full of new posters does not hold up the rest of the app. This task makes the copies before you open the page.
+A poster comes from Sonarr, Radarr, Lidarr, your media server, TMDB, TVDB, or the album's own folder. Tabularr keeps a copy of each one it showed, so the next page shows it at once. A poster with no copy yet has to be fetched first, which takes a moment, and Tabularr fetches one at a time so that a page full of new posters does not slow down the rest of Tabularr. This task makes the copies before you open the page.
 <!-- /fold -->
 
 ## What it does
 
-It saves one poster for each title: the one its card shows. When Sonarr, Radarr, Lidarr, or a media server has a poster for the title, that one is saved. The poster of TMDB or TheTVDB, or the cover in an album's folder, is saved only when none of them has one. Posters are saved in Tabularr's own data folder, and nothing is written into your library.
+It saves one poster for each title: the one its card shows. When Sonarr, Radarr, Lidarr, or a media server has a poster for the title, that one is saved. The poster of TMDB or TVDB, or the cover in an album's folder, is saved only when none of them has one. Posters are saved in Tabularr's own data folder, and nothing is written into your library.
 
 ## How it works
 
 <!-- task:summary a858a242 -->
 
-1. When a library scan or a *Get Latest* run ends, Tabularr notes the titles it fetched. The scan does not wait for any poster.
+1. When a library scan or a Get Latest run ends, Tabularr notes the titles it fetched. The scan does not wait for any poster.
 2. Within about 15 seconds, Tabularr looks for titles among them whose poster is not saved. When it finds one, it starts this task. In the first five minutes after Tabularr started, the run waits until those minutes are over, so the pages you open first are not slowed by it, and {page:Tasks} shows when it starts.
 3. The task saves one poster at a time, the newest title first, and its row says how many it saved of how many.
 4. It ends when a library scan runs or waits, and starts again after the scan with the posters that are still not saved.
 
 ### When there is no more room
 
-Tabularr keeps up to 2 GB of posters and other artwork, about 27,000 posters, and drops the pictures that were looked at longest ago when it passes that. Save Posters stops before that point, at about 1.8 GB, so it never pushes out a picture. When Tabularr has to drop pictures later, a poster this task saved that nobody has looked at yet goes before any picture you looked at.
+Tabularr keeps up to 2 GB of posters and other artwork, about 27,000 posters, and drops the pictures that were looked at longest ago when it passes that. The task stops before that point, at about 1.8 GB, so it never pushes out a picture. When Tabularr has to drop pictures later, a poster this task saved that nobody has looked at yet goes before any picture you looked at.
 
 A library whose posters all fit has every poster saved. In a larger one, the newest titles have theirs saved, and the poster of any other title loads when a page first shows it.
 
 ### Undo
 
-There is nothing to undo, because the task changes no file of your library. *Stop* ends it, and Tabularr does not start it again for the same titles. The next scan or *Get Latest* run that fetches titles starts it for those.
+There is nothing to undo, because the task changes no file of your library. *Stop* ends it, and Tabularr does not start it again for the same titles. The next scan or Get Latest run that fetches titles starts it for those.
 
 ## What it needs
 
