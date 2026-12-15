@@ -1541,6 +1541,24 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertTrue($review->answer(1, 1202, self::TMDB, ['43'])->isSuccess(), 'Sonarr does not manage S02E02.');
     }
 
+    /**
+     * The card of a series no media manager manages counts the files whose names give the title of
+     * another episode than the one Tabularr has them on, in the order Tabularr numbers the series by,
+     * by the comparison the Sonarr warning makes: a file named for another episode counts, and a file
+     * whose name gives no title, or whose episode Tabularr is not sure of, does not.
+     */
+    public function testTheCardCountsTheFilesNamedForOtherEpisodesThanTabularrHasThemOn(): void
+    {
+        $this->mapped();
+        $count = fn(): int => (self::assertSucceeded($this->review()->rowFor(1)) ?? self::fail('no row'))->namedInTabularr;
+        self::assertSame(0, $count(), 'S1E1.mkv gives no title');
+
+        $this->exec("UPDATE media_files SET filename = 'Series 1 - S01E01 - Salt and Copper.mkv' WHERE id = 1101");
+        $this->exec("UPDATE media_files SET filename = 'Series 1 - S02E01 - Salt and Copper.mkv' WHERE id = 1201");
+        $this->exec("UPDATE media_files SET filename = 'Series 1 - S02E02 - The Amber Gate.mkv' WHERE id = 1202");
+        self::assertSame(1, $count(), 'S01E01 is named for S01E02, S02E01 agrees, and Tabularr is not sure of S02E02');
+    }
+
     public function testASureMatchIsChangedAndTheFileThatHeldTheEpisodeIsMatchedAgain(): void
     {
         $this->mapped();

@@ -22,6 +22,9 @@ final readonly class RenameInSonarrPreview
     /** No file of the series is named for another episode than Sonarr's any longer, as after a rename. */
     public const string NONE = 'No file of this series is named for another episode than the one Sonarr has it under.';
 
+    /** What Open in Sonarr is for, its tooltip: the files hold the episodes their old names give. */
+    public const string OPEN_IN_SONARR = 'Choose each file\'s episode in Sonarr when the old names are right';
+
     /** The sentence under the list, which says what Rename does. */
     public const string RENAMES = 'Rename has Sonarr give each file the file name of the episode Sonarr has it on, by Sonarr\'s own naming settings.';
 

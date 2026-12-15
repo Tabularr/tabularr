@@ -983,7 +983,7 @@ final class ServarrProcessorTest extends TestCase
         $context = new ServarrContext($this->context->getMeta(), self::TITLE_PATH, 'http://host', 'key', 7);
         $commands = $this->createMock(ServarrCommandProcessor::class);
         $commands->expects(self::once())->method('rescanAndWait')->with($context, 55)->willReturn(Result::success());
-        $rescans = new \App\Connections\Servarr\Services\ServarrTitleCommands(
+        $rescans = \Tests\Support\MediaManager\MediaManagerPorts::servarrCommands(
             $this->build(),
             $commands,
             self::createStub(\App\Connections\Servarr\Updates\ServarrFileRenameProcessor::class),

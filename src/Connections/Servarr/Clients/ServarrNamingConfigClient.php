@@ -57,6 +57,7 @@ class ServarrNamingConfigClient extends AbstractServarrClient
             animeEpisodeFormat: Cast::toString($decoded['animeEpisodeFormat'] ?? ''),
             standardMovieFormat: Cast::toString($decoded['standardMovieFormat'] ?? ''),
             folderFormats: self::folderFormats($decoded),
+            renames: is_bool($decoded['renameEpisodes'] ?? $decoded['renameMovies'] ?? null) ? (bool) ($decoded['renameEpisodes'] ?? $decoded['renameMovies']) : null,
         ));
     }
 

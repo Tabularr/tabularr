@@ -225,13 +225,31 @@ final class EpisodeOrderControllerTest extends TestCase
         $card = $this->render('partials/review-matches-order-card.php', ['row' => self::card(namedOtherwise: 12)]);
         $one = $this->render('partials/review-matches-order-card.php', ['row' => self::card(namedOtherwise: 1)]);
 
-        self::assertMatchesRegularExpression('~<div class="pm-named-otherwise" data-named-otherwise>\s*<div class="inline-status inline-status--sm inline-status--warning" data-tooltip="Sonarr names a file when it imports it and never renames it on its own, so a file name is out of date after TVDB renames or reorders its episodes\. Rename in Sonarr gives each file the file name Sonarr gives its episode now\."[^>]*>.*?12 files are named for other episodes than the ones Sonarr has them under\.</span></div>\s*<button type="button" class="btn btn--sm" data-row-action="rename-in-manager" hx-get="/partials/title/1/rename-in-sonarr"\s+hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the file names Sonarr would give the files named for other episodes">Rename in Sonarr…</button>\s*<span class="pm-reach__status" data-reach-status></span>~s', $card);
+        self::assertMatchesRegularExpression('~<div class="pm-named-otherwise" data-named-otherwise>\s*<div class="inline-status inline-status--sm inline-status--warning" data-tooltip="Sonarr names a file when it imports it and never renames it on its own, so a file name is out of date after TVDB renames or reorders its episodes\. Rename in Sonarr gives each file the file name Sonarr gives its episode now\."[^>]*>.*?12 files are named for other episodes than the ones Sonarr has them under\.</span></div>\s*<button type="button" class="btn btn--sm" data-row-action="rename-in-manager" hx-get="/partials/title/1/rename-in-sonarr"\s+hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the file names Sonarr would give the files named for other episodes">Rename in Sonarr…</button>\s*<button type="button" class="btn btn--sm" data-row-action="reorder-files" hx-get="/partials/title/1/reorder-files"\s+hx-target="#task-log-modal-anchor" hx-swap="innerHTML"[^>]*>Reorder Files…</button>\s*<span class="pm-reach__status" data-reach-status></span>\s*<span class="pm-reach__status" data-reorder-files-status></span>~s', $card);
         self::assertStringNotContainsString('compare-named', $card, 'The warning has no Compare Episodes beside it.');
         self::assertStringNotContainsString('fit=named', $card);
         self::assertSame(1, substr_count($card, 'Compare Episodes</button>'), 'The card has one Compare Episodes, next to Hide.');
         self::assertStringNotContainsString('wrong episode', $card, 'Nothing on the card says Sonarr may have a file under the wrong episode.');
         self::assertStringContainsString('1 file is named for another episode than the one Sonarr has it under.', $one);
         self::assertStringNotContainsString('data-named-otherwise', $this->render('partials/review-matches-order-card.php', ['row' => self::card()]));
+        self::assertSame(1, substr_count($card, 'Reorder Files…</button>'), 'A series Sonarr manages has the dialog beside Rename in Sonarr alone.');
+    }
+
+    /**
+     * For a series no media manager manages, Reorder Files stands beside a notice that counts the
+     * files named for other episodes than the ones Tabularr has them on, worded like the Sonarr
+     * warning, and only while the notice shows. The header keeps only the buttons for every series.
+     */
+    public function testReorderFilesStandsBesideTheNoticeOfASeriesNoMediaManagerManages(): void
+    {
+        $named = $this->render('partials/review-matches-order-card.php', ['row' => self::card()->withNamedInTabularr(12)]);
+        $none = $this->render('partials/review-matches-order-card.php', ['row' => self::card()]);
+
+        self::assertMatchesRegularExpression('~<div class="pm-named-otherwise" data-named-in-tabularr>\s*<div class="inline-status inline-status--sm inline-status--warning" data-tooltip="[^"]+"[^>]*>.*?12 files are named for other episodes than the ones Tabularr has them on\.</span></div>\s*<button type="button" class="btn btn--sm" data-row-action="reorder-files" hx-get="/partials/title/1/reorder-files"\s+hx-target="#task-log-modal-anchor" hx-swap="innerHTML"[^>]*>Reorder Files…</button>\s*<span class="pm-reach__status" data-reorder-files-status></span>~s', $named);
+        self::assertSame(1, substr_count($named, 'Reorder Files…</button>'));
+        self::assertDoesNotMatchRegularExpression('~<div class="pm-row-actions">(?:(?!</div>).)*Reorder Files~s', $named, 'The header holds no Reorder Files.');
+        self::assertStringNotContainsString('Reorder Files…', $none, 'With no file named for another episode, the card has no Reorder Files.');
+        self::assertStringNotContainsString('data-named-in-tabularr', $none);
     }
 
     /**

@@ -16,7 +16,10 @@ use App\Config\Model\NamingFormat;
  */
 final readonly class ServarrNamingConfig
 {
-    /** @param array<string, string> $folderFormats */
+    /**
+     * @param array<string, string> $folderFormats
+     * @param bool|null $renames Whether Rename Episodes, or Rename Movies, is checked in the media manager's Media Management settings, null when the answer did not say.
+     */
     public function __construct(
         public string $type,
         public string $connectionName,
@@ -25,6 +28,7 @@ final readonly class ServarrNamingConfig
         public string $animeEpisodeFormat,
         public string $standardMovieFormat,
         public array $folderFormats = [],
+        public ?bool $renames = null,
     ) {}
 
     /**

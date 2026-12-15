@@ -33,6 +33,7 @@ use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Results\TaskResultRecorder;
 use App\Tasks\Results\TaskResultRepository;
 use App\Tasks\User\Manage\FollowingSidecars;
+use App\Tasks\User\Rename\ChosenEpisodes;
 use App\Tasks\User\Rename\EpisodeRenameRun;
 use App\Tasks\User\Rename\EpisodeRenameRunFactory;
 use App\Tasks\User\Rename\RenameMoveList;
@@ -446,6 +447,47 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
             [5, 1, 5, 'e23', 'sure'], [5, 1, 6, 'e24', 'sure'],
         ], array_map(array_values(...), $held));
         self::assertSame([], $this->rows('SELECT m.id FROM metadataprovider_entry_matches m WHERE NOT EXISTS (SELECT 1 FROM media_entry_items mei WHERE mei.media_entry_id = m.media_entry_id)'));
+    }
+
+    /**
+     * Two files a person chose for one episode in Reorder Files are named as its parts,
+     * part 2 from part 1, with its subtitle, beside a swap of two other files, and every file is
+     * kept. The library has both on the episode as its parts 1 and 2, so Join Video Parts finds them.
+     */
+    public function testFilesChosenAsPartsAreNamedAsPartsBesideASwapAndKeepEveryFile(): void
+    {
+        $this->episode('Season 01/Show - S01E01 - One.mkv', 1, [1], ['b']);
+        $this->episode('Season 01/Show - S01E02 - Two.mkv', 1, [2], ['a']);
+        $this->episode('Season 01/Show - S01E03 - Pilot.mkv', 1, [3], ['c']);
+        $this->episode('Season 01/Show - S01E05 - Pilot Continued.mkv', 1, [5], ['c']);
+        file_put_contents($this->show . '/Season 01/Show - S01E05 - Pilot Continued.en.srt', 'second');
+        $this->order = [[1, 1, 'a'], [1, 2, 'b'], [1, 3, 'c']];
+        $bytes = array_map(file_get_contents(...), glob($this->show . '/Season 01/*') ?: []);
+        sort($bytes);
+
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false, RenameToEpisodeOrder::CHOSEN_PARTS => (new ChosenEpisodes(parts: [[103, 104]]))->toText()]);
+
+        self::assertSame([
+            'Show - S01E01 - Two.mkv', 'Show - S01E02 - One.mkv',
+            'Show - S01E03 - Pilot - part1.mkv', 'Show - S01E03 - Pilot - part2.en.srt', 'Show - S01E03 - Pilot - part2.mkv',
+        ], array_map(basename(...), glob($this->show . '/Season 01/*') ?: []));
+        $after = array_map(file_get_contents(...), glob($this->show . '/Season 01/*') ?: []);
+        sort($after);
+        self::assertSame($bytes, $after, 'every file is kept, none written over');
+        self::assertSame([[103, 3, 1], [104, 3, 2]], array_map(array_values(...), $this->rows('SELECT mi.id, me.number, mi.part_number FROM media_items mi
+            JOIN media_entry_items mei ON mei.media_item_id = mi.id JOIN media_entries me ON me.id = mei.media_entry_id WHERE mi.id IN (103, 104) ORDER BY mi.id')));
+    }
+
+    /** The same two files without the person's choice stop the series, which keeps every name. */
+    public function testFilesOfOneNumberNobodyChoseAsPartsKeepTheirNames(): void
+    {
+        $this->episode('Season 01/Show - S01E03 - Pilot.mkv', 1, [3], ['c']);
+        $this->episode('Season 01/Show - S01E05 - Pilot Continued.mkv', 1, [5], ['c']);
+        $this->order = [[1, 3, 'c']];
+
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertSame(['Show - S01E03 - Pilot.mkv', 'Show - S01E05 - Pilot Continued.mkv'], array_map(basename(...), glob($this->show . '/Season 01/*') ?: []));
     }
 
     /** Numbers that go around in a circle have no file that could go first. */

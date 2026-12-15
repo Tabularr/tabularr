@@ -45,7 +45,9 @@ use App\Tasks\Batch\Results\TaskSkip;
  * `beforeBatch()` works per title: it optionally rescans and waits, then plans each file's
  * new name. `processItem()` renames one file under its mutation claim. With no adjustment
  * on, Sonarr or Radarr renames the file through `RenameFiles` and the task waits for it.
- * With any adjustment on, the app renames the file and rescans the title once afterwards.
+ * With any adjustment on, the app renames the file and rescans the title once afterwards, and
+ * so it does for a file with a part ending, whose ending Sonarr leaves out of its names, and for
+ * a part Sonarr does not manage, named from the part beside it, see {@see MediaManagerPartEndings}.
  * Each rename is a `Move` outcome that needs an update, so the run's title completion tells
  * the media servers. Sidecars Sonarr or Radarr left behind follow the video. See
  * docs/MEDIA_MANAGERS.md "Rescan and rename".
@@ -148,6 +150,35 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         return null;
     }
 
+    /**
+     * Work done on the title before its names are read, such as moving its files to the episodes a
+     * person chose, which returns the reason every file of the title is skipped, or null.
+     *
+     * @param list<TaskRunFile> $files
+     */
+    protected function beforePlanning(MediaManagerTitle $title, MediaManagerFileRenamer $renamer, array $files): ?TaskSkip
+    {
+        return null;
+    }
+
+    /** Why a file the media manager suggests no new name for keeps its name. */
+    protected function keptNameSkip(TaskRunFile $taskRunFile): TaskSkip
+    {
+        return TaskSkip::of(self::ALREADY_NAMED, manager: $this->source());
+    }
+
+    /** The title the batch that runs resolved, or null. */
+    protected function resolvedTitle(): ?MediaManagerTitle
+    {
+        return $this->title;
+    }
+
+    /** The title folder of the batch that runs, '' when it has none. */
+    protected function titlePath(): string
+    {
+        return $this->titlePath;
+    }
+
     /** Whether the file is one this task renames. */
     protected function selects(TaskRunFile $taskRunFile): bool
     {
@@ -193,6 +224,12 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
             return;
         }
 
+        $before = $this->beforePlanning($this->title, $this->renamer, $files);
+        if ($before !== null) {
+            $this->titleSkipReport = $before;
+            return;
+        }
+
         $rescanFirst = $this->rescanFirst();
         if ($rescanFirst) {
             $rescanned = $this->rescan();
@@ -209,7 +246,25 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
             $this->titleSkipReport = TaskSkip::of(self::NO_SUGGESTED_NAMES)->withDetail(FileReportDetail::output($planned->getMessage()));
             return;
         }
-        $this->plan = $planned->getValue();
+        // Sonarr leaves a part ending out of its names, so each part keeps its own, and a part
+        // Sonarr does not manage is named from the part beside it.
+        $this->plan = MediaManagerPartEndings::kept(
+            $planned->getValue(),
+            array_values(array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $files)),
+            $this->partGroups($files),
+        );
+    }
+
+    /**
+     * The groups of the run's files a person chose as the parts of one episode, part 1 first, by
+     * path, which get the endings ` - part1`, ` - part2`, and so on. None by default.
+     *
+     * @param list<TaskRunFile> $files
+     * @return list<list<string>>
+     */
+    protected function partGroups(array $files): array
+    {
+        return [];
     }
 
     /** @return Result<ProcessOutcome> */
@@ -229,7 +284,7 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
 
         $rename = $this->plan[$taskRunFile->getRealPath()] ?? null;
         if ($rename === null) {
-            return ItemResult::unchanged(TaskSkip::of(self::ALREADY_NAMED, manager: $this->source()));
+            return ItemResult::unchanged($this->keptNameSkip($taskRunFile));
         }
         $kept = $this->keepsItsName($taskRunFile, $rename);
         if ($kept !== null) {
@@ -242,7 +297,8 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         }
 
         $requestedName = basename($rename->newPath);
-        $renameInApp = $this->adjustments()->any();
+        // A name with a part ending, and a part Sonarr does not manage, are the app's to write.
+        $renameInApp = $this->adjustments()->any() || $rename->writtenByApp;
         $override = $this->longNameOverride();
         if ($this->fitsLongNames()) {
             $fitted = $this->renamedNameFitter->fit($rename->oldPath, $rename->newPath, true, $override)->log($this->resultHandler, __METHOD__);

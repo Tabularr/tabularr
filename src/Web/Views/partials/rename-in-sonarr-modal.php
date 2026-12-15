@@ -29,8 +29,12 @@ use App\Web\Presenters\ViewEscape;
  * @var RenameInSonarrPreview $preview
  * @var string $queued The sentence that the task is queued, or '' before Rename.
  * @var string $error Why the task was not started, or ''.
+ * @var string $sonarrUrl The series in Sonarr, which Open in Sonarr beside the Rename button opens, or ''. When the files hold
+ *                        the episodes their old names give, as after TVDB reordered a season, renaming gives
+ *                        each a wrong title, and a person who knows Sonarr chooses the episodes there.
  */
 $queued ??= '';
+$sonarrUrl ??= '';
 $error ??= '';
 $button = $queued === '' ? $preview->buttonLabel() : '';
 $listed = $queued === '' && $preview->emptyText() === '';
@@ -68,6 +72,9 @@ $listed = $queued === '' && $preview->emptyText() === '';
                 <button type="button" class="btn btn--ghost" data-action="modal.remove">Close</button>
             <?php else: ?>
                 <button type="button" class="btn btn--ghost" data-action="modal.remove">Cancel</button>
+                <?php if ($sonarrUrl !== ''): ?>
+                    <a class="btn btn--ghost" href="<?= ViewEscape::escape($sonarrUrl) ?>" target="_blank" rel="noreferrer noopener" data-tooltip="<?= ViewEscape::escape(RenameInSonarrPreview::OPEN_IN_SONARR) ?>"><?= Icon::OpenOnSite->html() ?> Open in Sonarr</a>
+                <?php endif; ?>
                 <button type="button" class="btn btn--primary btn--holds-press" data-row-action="rename-in-sonarr" hx-post="/ui/title/<?= (int) $titleId ?>/rename-in-sonarr"
                         hx-vals="<?= ViewEscape::escape(Json::encodeValue(['file_ids' => implode(',', $preview->renamedIds())]) ?? '{}') ?>" hx-target="#rename-in-sonarr-modal" hx-swap="outerHTML"><?= ViewEscape::escape($button) ?></button>
             <?php endif; ?>

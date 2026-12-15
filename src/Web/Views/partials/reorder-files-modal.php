@@ -1,0 +1,175 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Web\Config\Icon;
+use App\Web\Help\HelpDialog;
+use App\Web\Presenters\Callout;
+use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\ModalChrome;
+use App\Web\Presenters\ReorderFilesDialog;
+use App\Web\Presenters\ReorderFilesFile;
+use App\Web\Presenters\ReorderFilesQueued;
+use App\Web\Presenters\StatusTone;
+use App\Web\Presenters\ViewEscape;
+
+/**
+ * Reorder Files, which an Episode Matching card opens beside the warning or the notice of the files
+ * named for other episodes: each file of the series is a tile of its own, with the episode it is on
+ * now under Current, a list under Set To in which a person sets the episode it really is, and the
+ * file name under both with the episode title it gives in bold. Every list opens on the episode the
+ * file is on now, and the icon between the columns says what each file does: an arrow for a file set
+ * to another episode, an equals sign for a file that stays, and a warning for a file that needs the
+ * person, because its list is blank or its name gives another episode's title. Auto Match by Title
+ * sets every list by the file names. A change draws the dialog again in place, so the button counts
+ * the files that move, it stays off while a list is blank, and two files set to one episode stand
+ * under the list as a question in place of the button: keep both as parts, join them into one file,
+ * or choose again. The dialog changes no order. After the button, the dialog says what is queued in
+ * place of the list, so the card under it stays as it was.
+ *
+ * @var int $titleId
+ * @var ReorderFilesDialog $dialog
+ * @var ReorderFilesQueued|null $queued What is queued, or null before the button.
+ * @var string $error Why nothing was queued, or ''.
+ */
+$queued ??= null;
+$error ??= '';
+$listed = $queued === null && $dialog->empty === '' && $dialog->files !== [];
+// Files set to one episode are marked in their rows at once, and the question about them stands under the list once no list is blank.
+$pairs = $listed ? $dialog->sharing() : [];
+$sharing = $listed && $dialog->ready() ? $pairs : [];
+// The button stands in every state with a list, turned off while a list is blank or no file moves, with the sentence under the list saying why.
+$button = $listed && $sharing === [] ? $dialog->buttonLabel() : '';
+$off = $listed && $sharing === [] && (!$dialog->ready() || $button === '');
+if ($off) {
+    $button = $button !== '' ? $button : 'Reorder Files';
+}
+$redraw = 'hx-post="/partials/title/' . (int) $titleId . '/reorder-files" hx-include="#reorder-files-form" hx-target="#reorder-files-modal" hx-swap="outerHTML"';
+$start = 'hx-post="/ui/title/' . (int) $titleId . '/reorder-files" hx-include="#reorder-files-form" hx-target="#reorder-files-modal" hx-swap="outerHTML"';
+?>
+<div class="modal-backdrop" id="reorder-files-modal" data-modal-dismiss="removeModal" data-on-mount="modal.escape">
+    <div class="modal-content <?= $listed ? 'modal-size--elastic' : 'modal-size--md' ?>" role="dialog" aria-modal="true" aria-labelledby="reorder-files-title">
+        <div class="modal-header">
+            <?= ModalChrome::title(HelpDialog::ReorderFiles->title(), Icon::EpisodeFilesOnDisk, 'reorder-files-title') ?>
+            <div class="modal-header__actions">
+                <?= ModalChrome::help(HelpDialog::ReorderFiles, $helpTopics ?? null) ?>
+                <?= ModalChrome::close('Close', ['data-action' => 'modal.remove']) ?>
+            </div>
+        </div>
+        <?php // A list of files scrolls alone and fills the height the dialog has, so the question under it and the buttons stay in view with one scrollbar.?>
+        <div id="reorder-files-form" class="modal-body <?= $listed ? 'eo-rename__body' : 'modal-body--scrollable' ?>">
+            <?php // What Sonarr answered about renaming when the dialog opened, which each redraw keeps rather than asking again.?>
+            <input type="hidden" name="renames" value="<?= $dialog->renames === null ? '' : ($dialog->renames ? 'yes' : 'no') ?>">
+            <?php if ($queued !== null): ?>
+                <?= InlineStatus::html($queued->sentence, $queued->tone(), attributes: ['role' => 'status']) ?>
+            <?php elseif (!$listed): ?>
+                <p class="eo-rename__empty"><?= ViewEscape::escape($dialog->empty !== '' ? $dialog->empty : 'This series has no file to choose an episode for.') ?></p>
+            <?php else: ?>
+                <div class="eo-reorder__intro">
+                    <p class="eo-rename__empty"><?= ViewEscape::escape($dialog->intro()) ?></p>
+                    <button type="button" class="btn btn--sm btn--holds-press" data-row-action="auto-match" <?= $redraw ?> hx-vals="<?= ViewEscape::jsonAttribute(['auto' => '1']) ?>"
+                            data-tooltip="Sets each file to the episode whose title its file name gives, or leaves it blank"><?= Icon::ReorderAutoMatch->html() ?> Auto Match by Title</button>
+                </div>
+                <?php
+                $sharedLine = [];
+                foreach ($pairs as $key => $files) {
+                    foreach ($files as $file) {
+                        $sharedLine[$file->id] = $dialog->sharingLine((string) $key, count($files));
+                    }
+                }
+                ?>
+                <div class="eo-rename__list eo-reorder__list" role="list" aria-label="Files">
+                    <?php foreach ($dialog->files as $file): ?>
+                        <?php /** @var ReorderFilesFile $file */ ?>
+                        <?php
+                        $needs = $dialog->needsPerson($file);
+                        $tone = match (true) {
+                            $needs || isset($sharedLine[$file->id]) => ' eo-reorder__file--needs',
+                            $file->moves() => ' eo-reorder__file--moves',
+                            default => '',
+                        };
+                        $now = $file->fixed !== '' ? ['code' => $file->fixed === ReorderFilesFile::ON_NO_EPISODE ? '' : $file->fixed, 'title' => $file->fixed === ReorderFilesFile::ON_NO_EPISODE ? 'No episode' : ''] : ($file->now === '' ? ['code' => '', 'title' => ''] : $dialog->episodeParts($file->now));
+                        [$before, $named, $after] = ReorderFilesDialog::nameParts($file->fileName);
+                        ?>
+                        <div class="eo-reorder__file<?= $tone ?>" role="listitem">
+                            <div class="eo-reorder__now">
+                                <p class="eo-reorder__head">Current</p>
+                                <?php if ($now['code'] === '' && $now['title'] === ''): ?>
+                                    <p class="eo-reorder__unsure">Tabularr is not sure of its episode.</p>
+                                <?php else: ?>
+                                    <p class="eo-reorder__episode"><?php if ($now['code'] !== ''): ?><span class="eo-reorder__code"><?= ViewEscape::escape($now['code']) ?></span> <?php endif; ?><?= ViewEscape::name($now['title']) ?></p>
+                                <?php endif; ?>
+                            </div>
+                            <?php if ($needs): ?>
+                                <span class="eo-reorder__mark eo-reorder__mark--needs" role="img" aria-label="<?= ViewEscape::escape($dialog->needsPersonWhy($file)) ?>" data-tooltip="<?= ViewEscape::escape($dialog->needsPersonWhy($file)) ?>"><?= Icon::StatusWarning->html() ?></span>
+                            <?php elseif ($file->moves()): ?>
+                                <span class="eo-reorder__mark eo-reorder__mark--moves" role="img" aria-label="Moves to"><?= Icon::ReorderMoves->html() ?></span>
+                            <?php else: ?>
+                                <span class="eo-reorder__mark" role="img" aria-label="Stays on"><?= Icon::ReorderStays->html() ?></span>
+                            <?php endif; ?>
+                            <div class="eo-reorder__to">
+                                <p class="eo-reorder__head">Set To</p>
+                                <?php if ($file->fixed !== ''): ?>
+                                    <p class="eo-reorder__stays"><?= ViewEscape::escape(ReorderFilesDialog::staysLine($file)) ?></p>
+                                <?php else: ?>
+                                    <div class="eo-choice" data-combo="<?= ViewEscape::jsonAttribute([
+                                        'name' => 'choice[' . $file->id . ']',
+                                        'value' => $file->chosen,
+                                        'className' => 'combobox--sm',
+                                        'placeholder' => 'Choose an Episode',
+                                        'ariaLabel' => 'The episode ' . $file->fileName . ' is set to',
+                                        'searchable' => true,
+                                        'searchAbove' => 10,
+                                        'options' => array_map(static fn(array $episode): array => ['value' => $episode['key'], 'label' => $episode['label']], $dialog->episodes),
+                                    ]) ?>" hx-trigger="change" <?= $redraw ?>></div>
+                                <?php endif; ?>
+                            </div>
+                            <p class="eo-reorder__name"><bdi><?= ViewEscape::name($before) ?><?php if ($named !== ''): ?><strong class="eo-reorder__named"><?= ViewEscape::name($named) ?></strong><?= ViewEscape::name($after) ?><?php endif; ?></bdi></p>
+                            <?php if (isset($sharedLine[$file->id])): ?>
+                                <?= InlineStatus::html($sharedLine[$file->id], StatusTone::Warning, small: true) ?>
+                            <?php endif; ?>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+                <?php if ($sharing !== []): ?>
+                    <?= Callout::open(CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['data-two-on-one' => true]) ?>
+                        <?php foreach ($sharing as $key => $files): ?>
+                            <p><?= ViewEscape::escape($dialog->sharingSentence((string) $key, count($files))) ?><?php foreach ($files as $index => $file): ?><?= $index === 0 ? ' ' : ' and ' ?><?= ViewEscape::name($file->fileName) ?><?php endforeach; ?>.</p>
+                        <?php endforeach; ?>
+                        <p>Keep them as the parts of the episode, join them into one file, or choose again.</p>
+                        <?php foreach ($sharing as $files): ?>
+                            <?php foreach ($files as $file): ?>
+                                <input type="hidden" name="again[]" value="<?= (int) $file->id ?>">
+                            <?php endforeach; ?>
+                        <?php endforeach; ?>
+                    <?= Callout::close() ?>
+                <?php elseif ($off): ?>
+                    <p class="eo-rename__does" id="reorder-files-waits" data-reorder-waits><?php if (!$dialog->ready()): ?><?= ViewEscape::escape($dialog->waiting()) ?><?php else: ?><?= $dialog->nothingMovesHtml() ?><?php endif; ?></p>
+                <?php endif; ?>
+            <?php endif; ?>
+            <?php if ($error !== ''): ?>
+                <?= InlineStatus::error($error) ?>
+            <?php endif; ?>
+        </div>
+        <?php
+        // One row for every state: the dismiss first, Choose Again and Join into One File before the commit when two files share an episode, and the commit last.
+        $commit = $sharing !== [] ? 'Keep as Parts' : $button;
+        // htmx reads hx-vals as an object, so the commit sends one only with the answer Keep as Parts.
+        $commitVals = $sharing !== [] ? ' hx-vals="' . ViewEscape::jsonAttribute(['two' => ReorderFilesDialog::PARTS]) . '"' : '';
+        ?>
+        <div class="modal-footer">
+            <button type="button" class="btn btn--ghost" data-action="modal.remove"><?= $commit === '' ? 'Close' : 'Cancel' ?></button>
+            <?php if ($sharing !== []): ?>
+                <button type="button" class="btn btn--ghost" <?= $redraw ?> hx-vals="<?= ViewEscape::jsonAttribute(['again_all' => '1']) ?>" data-tooltip="Puts these files back on the episodes they are on now">Choose Again</button>
+                <button type="button" class="btn btn--secondary btn--holds-press" <?= $start ?> hx-vals="<?= ViewEscape::jsonAttribute(['two' => ReorderFilesDialog::JOIN]) ?>" data-tooltip="Names them as parts, then joins them into one file">Join into One File</button>
+            <?php endif; ?>
+            <?php if ($commit !== ''): ?>
+                <button type="button" class="btn btn--primary btn--holds-press" data-row-action="reorder-files"<?= $off ? ' disabled aria-describedby="reorder-files-waits"' : '' ?> <?= $start ?><?= $commitVals ?><?= $sharing !== [] ? ' data-tooltip="' . ViewEscape::escape($dialog->partsTip()) . '"' : '' ?>><?= ViewEscape::escape($commit) ?></button>
+            <?php endif; ?>
+        </div>
+    </div>
+</div>
+<?php if ($queued !== null): ?>
+<div hx-swap-oob="innerHTML:#episode-card-<?= (int) $titleId ?> [data-reorder-files-status]"><?= InlineStatus::html($queued->sentence, $queued->tone(), small: true, attributes: ['role' => 'status', 'data-order-waiting' => '']) ?></div>
+<?php endif; ?>
