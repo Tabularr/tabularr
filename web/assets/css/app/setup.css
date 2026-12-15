@@ -684,8 +684,13 @@
 .setup-folder {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: var(--space-3);
     align-items: center;
+}
+
+/* The gap belongs to Remove, so a lone folder's box, whose Remove is hidden, is as wide as the
+   boxes above it. */
+.setup-folder > .btn {
+    margin-inline-start: var(--space-3);
 }
 
 .setup-folder > .setup-path__check {

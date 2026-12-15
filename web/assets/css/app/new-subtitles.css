@@ -85,7 +85,7 @@
 /* The search and the Sort menu beside it. The basis is the narrowest the two read at with Newest
    First chosen, so the search field gives up width before the group wraps under the filters. */
 .ns-search {
-    flex: 1 1 384px;
+    flex: 1 1 408px;
     min-width: 0;
 }
 

@@ -48,6 +48,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — New Subtitles can list the newest first.** A Sort menu beside the status menu orders the
+  titles by Title, as before, or by Newest First, which lists the title with the newest subtitle
+  first. The subtitles of one title stay together in either order. The browser remembers the choice,
+  every page of the list follows it, and Review of several subtitles opens them in the order the
+  page lists them, so Checked goes to the next subtitle of the list.
 - **Library — An album shows its own cover art.** An album that no Lidarr or media server gives a
   cover now shows the `cover.jpg` or `folder.jpg` image in its folder, or else the cover embedded in
   its first music file that has one, on every page that shows the album, in place of a letter. The
@@ -305,6 +310,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Read Audio for Subtitle Checks says why it did not read a video.** Its closing line gave
+  a dubbed video as the example whatever the reason was. It now counts the videos by their reasons,
+  such as "Tabularr could not read the audio of 3 videos: 1 whose audio is only dubbed and 2 whose
+  files were not found." New Subtitles and Sync to Audio say too when the video's file was not found,
+  where they said that it changed since the last library scan.
+- **Settings — Searching Settings for "recalculate" finds Recalculate Now.** The search now lists
+  Library Statistics Refresh Interval, which holds the button.
+- **UI — Setup's Summary opens Connections for a media server with no API key.** While the Media
+  Server Matching line says that a connection has no API key, its button opens the Connections page of
+  Settings, where the key goes, rather than the Metadata page.
+- **UI — A title with no poster shows its icon in the middle of the frame in Title Matching.** The
+  icon sat in the top left corner of a dark frame.
 - **Tasks — Write Artwork Files writes posters from TMDB and TVDB.** With only TMDB or TVDB
   connected, Write Artwork Files wrote nothing, because it asked only media managers and media
   servers. It now asks TMDB and TVDB after them, as every page does, for posters, backgrounds,

@@ -50,11 +50,14 @@ final class TitleMergeSeekTest extends TestCase
             'the last files and their copies' => $this->plansOfWhatRuns(static fn(): bool => $repository->findLastFiles($emptied)->isSuccess()),
             'the files relabeled as moved' => $this->plansOfWhatRuns(static fn(): bool => $repository->relabelMovedCopies($removed)->isSuccess()),
             'the task states copied to the copies' => $this->plansOfWhatRuns(static fn(): bool => $repository->copyTaskStates($removed, $emptied + 1)->isSuccess()),
+            'the rows a merge made' => $this->plansOfWhatRuns(static fn(): bool => $repository->identityMadeAfter($emptied + 1, ['media_items' => 0, 'media_entries' => 0, 'media_volumes' => 0])->isSuccess()),
+            'the empty rows a split takes back' => $this->plansOfWhatRuns(static fn(): bool => $repository->deleteMadeIdentity($emptied + 1, ['media_items' => [1], 'media_entries' => [1], 'media_volumes' => [1]])->isSuccess()),
+            'the files a split gives back' => $this->plansOfWhatRuns(static fn(): bool => $repository->moveFilesBack($removed, $emptied, $emptied + 1)->isSuccess()),
         ];
 
         foreach ($plans as $read => $plan) {
             self::assertStringNotContainsString('AUTOMATIC', $plan, "$read: an index built during the read means a table is read whole.");
-            self::assertDoesNotMatchRegularExpression('/\bSCAN (media_files|media_items|media_titles|mf|mi|t|c|ci|live|li|old)\b(?! USING)/', $plan, "$read reads a whole table:\n$plan");
+            self::assertDoesNotMatchRegularExpression('/\bSCAN (media_files|media_items|media_titles|media_entries|media_volumes|media_entry_items|mf|mi|me|mv|t|c|ci|live|li|old|x)\b(?! USING)/', $plan, "$read reads a whole table:\n$plan");
         }
         foreach (['the last files and their copies' => 'c', 'the files relabeled as moved' => 'c', 'the task states copied to the copies' => 'live'] as $read => $alias) {
             self::assertStringContainsString("SEARCH $alias USING INDEX idx_media_files_edge_live (edge_hash=? AND file_size=?)", $plans[$read], "$read:\n{$plans[$read]}");
