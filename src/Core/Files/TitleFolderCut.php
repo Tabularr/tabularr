@@ -18,6 +18,16 @@ use App\Core\Utils\MountMapResolver;
  * in a file name. The year and every tag stay whole, because Sonarr, Radarr, and the media servers
  * read the ID tag. With nothing after the title, the cut has no three dots, because Windows keeps no
  * folder name that ends in a dot or a space.
+ *
+ * A name that holds no year in parentheses may hold one written with a replacement character, as
+ * `A Journey Through Another World _2024_ {tvdb-442839}`, which Replace Special Characters writes
+ * when "(" and ")" are among its extra characters. Such a year is kept as one in parentheses is,
+ * when the same text stands on both sides of its four digits and it stands where the naming puts
+ * the year, after the title with nothing but tags after it. A number in the title that only looks
+ * like a year, such as the 2049 of `Blade Runner 2049 _2017_` or of `Blade Runner 2049 2017`, stays
+ * part of the title. A name whose naming writes no year cannot tell its title's last number from a
+ * year, so `Blade Runner 2049 {tmdb-335984}` keeps 2049 as it keeps a year, which a cut never takes
+ * away.
  */
 final class TitleFolderCut
 {
@@ -30,28 +40,32 @@ final class TitleFolderCut
     /** A year in parentheses, a tag in brackets or braces, or an ID tag in parentheses, which no cut touches. */
     private const string KEPT_PART = '(?:\(\d{4}\)|\[[^\[\]]*\]|\{[^{}]*\}|' . self::ID_TAG_IN_PARENTHESES . ')';
 
-    /** The year and the tags at the end of a folder's name. */
-    private const string TAIL = '/^(.*?)((?:\s*' . self::KEPT_PART . ')+)\s*$/u';
+    /** A year in parentheses anywhere in a name, which makes it the name's year. */
+    private const string YEAR_IN_PARENTHESES = '/\(\d{4}\)/';
 
     /**
-     * The folder's title and what follows it, the year and the tags with the space before them,
-     * or the whole name with nothing after it when no year or tag ends the name.
-     *
-     * @return array{string, string}
+     * A year written with a replacement character: four digits with the same text on both sides,
+     * such as `_2024_`, `-2024-`, or `x2024x`, a text that holds no digit and no space; dots and a
+     * year after a space, as ` .2024` at the end of a name, because Windows keeps no dot at the end
+     * of a folder's name; or a year from 1800 to 2199 that stands alone, as a space or a blank
+     * replacement writes it. A dot that the three dots of a cut stand before belongs to them, so it
+     * opens no year.
      */
-    public static function split(string $folderName): array
-    {
-        if (preg_match(self::TAIL, $folderName, $match) !== 1 || trim($match[1]) === '') {
-            return [$folderName, ''];
-        }
+    private const string REPLACED_YEAR = '(?:(?!(?<=[^.]\.\.)\.)([^\p{N}\s]+?)\d{4}\g{-1}|(?<=\s)\.+\d{4}(?![\p{N}.])|(?<![\p{L}\p{N}])(?:1[89]|2[01])\d{2}(?!\p{N}))';
 
-        return [rtrim($match[1]), $match[2]];
-    }
+    /**
+     * A title that ends in a year written with a replacement character, and the signs that part it
+     * from the tags after it. A number that the three dots of a cut follow is the end of a title
+     * cut before, as `Gintama the Movie 2026...`, and no year.
+     */
+    private const string TITLE_WITH_REPLACED_YEAR = '/^(.*?)\s*' . self::REPLACED_YEAR . '(?![^\p{L}\p{N}]*\.\.\.)[^\p{L}\p{N}]*$/u';
 
     /**
      * The folder's name in three parts: the year and tags that open it, its title, and everything
      * from the first year or tag after the title on. A name such as `Movie (2019) - Bluray-1080p`
-     * keeps what follows its year in the last part, and so does the space before that part.
+     * keeps what follows its year in the last part, and so does the space before that part, and so
+     * does a name whose tags stand apart with dashes or underscores. Both cuts work from these
+     * parts, so they read a name the same way.
      *
      * A title that holds braces or brackets, as `Case Files {Rail Zeppelin} Grace note`, would end
      * at its first brace, so `$managerTitles`, the title the media manager holds in each way a
@@ -69,6 +83,9 @@ final class TitleFolderCut
         }
         $end = preg_match('/' . self::KEPT_PART . '/u', $folderName, $next, PREG_OFFSET_CAPTURE, $start) === 1 ? $next[0][1] : strlen($folderName);
         $title = rtrim(substr($folderName, $start, $end - $start));
+        if (self::hasReplacedYear($folderName) && preg_match(self::TITLE_WITH_REPLACED_YEAR, $title, $year) === 1 && trim($year[1]) !== '') {
+            $title = rtrim($year[1]);
+        }
 
         return [substr($folderName, 0, $start), $title, substr($folderName, $start + strlen($title))];
     }
@@ -95,6 +112,16 @@ final class TitleFolderCut
         }
 
         return null;
+    }
+
+    /**
+     * Whether a year written with a replacement character can be the name's year, which it can when
+     * the name holds no year in parentheses and holds such a year at all.
+     */
+    private static function hasReplacedYear(string $folderName): bool
+    {
+        return preg_match(self::YEAR_IN_PARENTHESES, $folderName) !== 1
+            && preg_match('/' . self::REPLACED_YEAR . '/u', $folderName) === 1;
     }
 
     /**
@@ -137,8 +164,8 @@ final class TitleFolderCut
      */
     public static function cut(string $folderName, int $loss, int $floor): ?string
     {
-        [$title, $tail] = self::split($folderName);
-        if ($loss < 1) {
+        [$before, $title, $after] = self::parts($folderName);
+        if ($loss < 1 || $title === '') {
             return null;
         }
         [$ends] = WholeWordCut::wordEnds($title);
@@ -146,7 +173,7 @@ final class TitleFolderCut
         $fewest = WholeWordCut::fewestWords($title, $ends, $floor);
         for ($words = count($ends) - 1; $words >= $fewest && $words >= 1; $words--) {
             $cut = WholeWordCut::keep($title, $ends, $words);
-            $candidate = $tail === '' ? WholeWordCut::keptWords($cut) : $cut . $tail;
+            $candidate = trim($after) === '' ? $before . WholeWordCut::keptWords($cut) : $before . $cut . $after;
             if ($length - MountMapResolver::utf16Length($candidate) >= $loss) {
                 return $candidate;
             }

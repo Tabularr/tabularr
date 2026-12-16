@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\User\Rename;
 
+use App\Core\Files\TitleFolderCut;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\StringUtils;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
@@ -172,6 +173,57 @@ final class TitleFolderNameOptionsTest extends TestCase
                 self::assertSame($fileLabels[$key] ?? 'missing', $labels[$key] ?? null, $key);
                 self::assertSame($files->getDefaultOptions()[$key] ?? 'missing', $defaults[$key] ?? null, $key);
             }
+        }
+    }
+
+    /**
+     * Replacements the cleaning keeps, which leaves out one such as ~, because the cleaning writes
+     * every ~ as a dash.
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function replacements(): iterable
+    {
+        foreach (['_', '-', '.', '+', '!', '#', '=', '\'', '★', '--'] as $replacement) {
+            yield $replacement => [$replacement];
+        }
+    }
+
+    /**
+     * With "(" and ")" among the extra characters the year is written with the replacement, and
+     * Shorten Long Titles and Shorten the Title Folder of Shorten Long Paths for Windows, which works
+     * from the folder's own name, keep it in the same place and give the same name, which a second
+     * run of either leaves as it is.
+     */
+    #[DataProvider('replacements')]
+    public function testBothCutsKeepAYearWrittenWithTheReplacement(string $replacement): void
+    {
+        $given = 'A Journey Through Another World - Raising Kids While Adventuring (2024) {tvdb-442839}';
+        $characters = [...self::REPLACE, 'replacement_character' => $replacement, 'extra_characters' => ['()']];
+        $year = $replacement . '2024' . $replacement;
+
+        $named = self::options([...$characters, ...self::SHORTEN])->nameFor($given);
+        self::assertSame('A Journey Through Another World - Raising Kids... ' . $year . ' {tvdb-442839}', $named);
+        self::assertSame($named, self::options([...$characters, ...self::SHORTEN])->nameFor($named), 'a second run of Shorten Long Titles changes nothing');
+
+        $cleaned = self::options($characters)->nameFor($given);
+        self::assertSame($named, TitleFolderCut::cut($cleaned, mb_strlen($cleaned) - mb_strlen($named), 20), 'Shorten the Title Folder gives the same name');
+        self::assertNull(TitleFolderCut::cut($named, 0, 20), 'a second run of Shorten the Title Folder changes nothing');
+        self::assertSame('A Journey Through Another World... ' . $year . ' {tvdb-442839}', TitleFolderCut::cut($named, 10, 20));
+    }
+
+    /** A space or a blank replacement leaves the year alone, and both cuts keep it there too. */
+    public function testBothCutsKeepAYearASpaceOrABlankLeavesAlone(): void
+    {
+        $given = 'A Journey Through Another World - Raising Kids While Adventuring (2024) {tvdb-442839}';
+        foreach ([' ', ''] as $replacement) {
+            $characters = [...self::REPLACE, 'replacement_character' => $replacement, 'extra_characters' => ['()']];
+
+            $named = self::options([...$characters, ...self::SHORTEN])->nameFor($given);
+            self::assertSame('A Journey Through Another World - Raising Kids... 2024 {tvdb-442839}', $named);
+            self::assertSame($named, self::options([...$characters, ...self::SHORTEN])->nameFor($named));
+            $cleaned = self::options($characters)->nameFor($given);
+            self::assertSame($named, TitleFolderCut::cut($cleaned, mb_strlen($cleaned) - mb_strlen($named), 20));
         }
     }
 }

@@ -363,7 +363,9 @@ class LidarrArtistResolver
      * the artist there, into those the connection lets go and those it keeps.
      *
      * Such an album is let go once two full syncs in a row find neither it nor its artist, so a list
-     * that left the artist out once empties no artist. A sync is full when `$isCovered` answers true
+     * that left the artist out once empties no artist. A full sync that did not read an album, as
+     * wave 1 of a parallel Scan & Update does not read an album with new files, keeps its mark, so
+     * the next full sync that reads it is the second. A sync is full when `$isCovered` answers true
      * for every album the connection holds. Any other, a null `$isCovered` included, counts for
      * nothing and keeps the album, and so does a sync that cannot ask Lidarr for the album itself.
      * An artist is there when Lidarr lists it by the ID the album was held under or by its
@@ -414,8 +416,17 @@ class LidarrArtistResolver
                 $awaiting[] = $folder;
             }
         }
+        // An album this pass did not read, as one wave 1 of a parallel scan held back for wave 2,
+        // keeps its mark, so its count goes on at the next full sync that reads it.
+        $asked = array_fill_keys($askedTitleIds, true);
+        foreach ($held as $titleId => $album) {
+            $folder = PathNormalizer::normalize($album['title_path']);
+            if (!isset($asked[$titleId]) && isset($marked[$folder])) {
+                $awaiting[] = $folder;
+            }
+        }
         if ($marked !== [] || $awaiting !== []) {
-            $this->markAlbums($connectionId, $awaiting);
+            $this->markAlbums($connectionId, array_values(array_unique($awaiting)));
         }
         if ($gone !== []) {
             $this->logger->verbose(sprintf(
