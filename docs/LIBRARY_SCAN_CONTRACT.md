@@ -1254,7 +1254,8 @@ run, which asks a source again about what it already answered.
    cannot list is one `MediaManagerUnlistedFileReason` names: the service lists no episode or
    track at its entry, another listed file holds its entry or, for a movie, the movie, or another
    folder of the album holds the track Lidarr lists, or the scan placed the file at no episode or
-   track at all. The read that retires a title for such files
+   track at all. A series' file whose name holds an air date sits at none too, and the service can list it, so
+   its title stays owed, and the read that finds it listed puts it on its episode. The read that retires a title for such files
    logs the title with its reasons, and its detail panel shows them, read live. A read the service
    answered without that counts in `reads` and holds
    the row back until `next_read_at`, by the wait `MEDIAMANAGER_OWED_READ_DELAYS_HOURS` names for

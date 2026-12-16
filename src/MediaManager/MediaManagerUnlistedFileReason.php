@@ -17,6 +17,9 @@ use App\Core\Utils\CountFormatter;
  */
 enum MediaManagerUnlistedFileReason: string
 {
+    /** A year, a month, and a day in a file name, such as `2026-11-14` and `2026.11.14`. */
+    private const string AIR_DATE_GLOB = '*[12][0-9][0-9][0-9][-._ ][01][0-9][-._ ][0-3][0-9]*';
+
     /** The service lists no episode or track at the file's entry. */
     case NoEntry = 'no_entry';
 
@@ -26,7 +29,11 @@ enum MediaManagerUnlistedFileReason: string
     /** Another title of this album is held at this title, so its track files sit in that folder. */
     case HeldHere = 'held_here';
 
-    /** The scan placed the file at no episode or track, so the service has nothing to list it at. */
+    /**
+     * The scan placed the file at no episode or track, so the service has nothing to list it at. A series' file
+     * whose name holds an air date is not one of these, because Sonarr names the files of a daily series so and
+     * finds their episodes by the date.
+     */
     case Unplaced = 'unplaced';
 
     /**
@@ -61,6 +68,8 @@ enum MediaManagerUnlistedFileReason: string
                WHEN EXISTS (SELECT 1 FROM mediamanager_title_absences up WHERE up.held_by_media_title_id = s.media_title_id)
                  THEN :unlisted_reason_held_here
                WHEN NOT EXISTS (SELECT 1 FROM media_entry_items ue WHERE ue.media_item_id = mf.media_item_id)
+                    AND NOT (mf.filename GLOB :unlisted_reason_air_date
+                             AND (SELECT ut.kind FROM media_titles ut WHERE ut.id = s.media_title_id) = :unlisted_reason_series_kind)
                  THEN :unlisted_reason_unplaced
              END',
             [
@@ -69,6 +78,8 @@ enum MediaManagerUnlistedFileReason: string
                 ':unlisted_reason_slot_held' => [self::SlotHeld->value, SQLITE3_TEXT],
                 ':unlisted_reason_held_here' => [self::HeldHere->value, SQLITE3_TEXT],
                 ':unlisted_reason_unplaced'  => [self::Unplaced->value, SQLITE3_TEXT],
+                ':unlisted_reason_air_date'  => [self::AIR_DATE_GLOB, SQLITE3_TEXT],
+                ':unlisted_reason_series_kind' => [MediaKind::Series->titleKind(), SQLITE3_TEXT],
             ],
         );
     }

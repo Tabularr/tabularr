@@ -440,7 +440,7 @@ share:
 | `no_entry` | sits at an episode or track the service lists nothing for |
 | `slot_held` | repeats an episode or track another listed file holds, or for a movie, the movie |
 | `held_here` | belongs to an album another folder of which holds the track files Lidarr lists |
-| `unplaced` | sits at no episode or track, such as an episode 0 inside a regular season |
+| `unplaced` | sits at no episode or track, such as an episode 0 inside a regular season, but not a series' file whose name holds an air date, because Sonarr finds the episode of a daily series' file by its date and can list it |
 
 A read whose every unlisted file has a reason retires the title at once and logs it at info with
 the reasons. A changed file with a reason owes its title no read either. A file with no reason
