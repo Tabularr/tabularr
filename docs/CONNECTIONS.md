@@ -818,25 +818,32 @@ that serves another source's data names the folder by a stand-in of its own, as 
 | Jellyfin | `[tvdbid-81189]`, `[tmdbid-603]`, `[imdbid-tt0133093]` |
 | Emby | `[tvdbid=81189]`, `[tmdbid=603]`, `[imdbid=tt0133093]` |
 
-A media server reads only some of these spellings, and which ones depends on whether the library
-holds series or movies, so a descriptor's `folderIdTags` lists the ones its server reads for each
-kind, each as the text before the number, as `FolderIdParser::tagPrefixes()` gives a name's tags,
-and `folderIdTagsFor()` reads them for the kind of the media manager's library. Jellyfin 10.11 and
-Emby 4.9 were measured in the lab, each with folders named for one work and tagged with another
-work's ID, and `MediaServerFolderIdsTest` holds what they did, with Plex 1.43 measured the same way
-while signed in to plex.tv, because its agents match nothing until it is. Jellyfin reads the brackets
-with a hyphen or an equals sign, and `{imdb-}`, and passes over `{tvdb-}` and `{tmdb-}`. Emby matches
-a series only by its TheTVDB ID, as `{tvdb-}`, `[tvdbid-]`, or `[tvdbid=]`, and a movie by any
-spelling of its TMDB or IMDb ID. Plex reads the braces, as its naming guide says, and an IMDb ID in
-brackets with either separator, which the guide leaves out, and passes over a TMDB or TheTVDB ID in
-brackets. A server that finds no tag it reads matches
-the folder by its name and year, so Shorten the Title Folder, and Shorten Long Titles of the two
-tasks that rename title folders, cut a title only when every media server the library path lists
-finds a tag it reads in the folder's name, which `MediaServerFolderIds` decides, and a library no
-media server shows needs any tag `FolderIdParser` reads. `ShorterFolderNameId` asks for all three. A folder without one keeps its
-name, because a cut name, or one that also has no year, can match another work. The result names
-the setting of the media manager that writes the tag, its descriptor's `folderFormatName`, with
-the token from `folderIdTokens` in the spelling the server reads, such as `{tvdb-{TvdbId}}`.
+A media server reads only some spellings, and which ones depends on whether the library holds series
+or movies, so a descriptor's `folderIdTags` lists the ones its server reads for each kind, each as the
+text before the number, as `FolderIdParser::tagPrefixes()` gives a name's tags. When an older version
+of the server reads other spellings, `earlierFolderIdTags` holds them under the version that replaced
+them, and `folderIdTagsFor()` takes the version the connection was last seen at. `MediaServerFolderIds`
+reads that version from `connection_versions`, and a connection with none stored counts as the newest.
+
+| Server | A show's folder | A movie's folder |
+|---|---|---|
+| Plex 1.43 | `{tvdb-}`, `{tmdb-}`, `{imdb-}`, `[imdbid-]`, `[imdbid=]` | `{tmdb-}`, `{imdb-}`, `[imdbid-]`, `[imdbid=]` |
+| Jellyfin 12.0 and later | TheTVDB, TMDB, and IMDb IDs in every spelling: braces, brackets, or parentheses, with or without `id`, and either separator | TMDB and IMDb IDs in every spelling |
+| Jellyfin 10.11 and earlier | `[tvdbid-]`, `[tvdbid=]`, `[tmdbid-]`, `[tmdbid=]`, and the IMDb ID in every spelling | `[tmdbid-]`, `[tmdbid=]`, and the IMDb ID in every spelling |
+| Emby 4.9 and 4.10 | `{tvdb-}`, `[tvdbid-]`, `[tvdbid=]` | `{tmdb-}`, `[tmdbid-]`, `[tmdbid=]`, `{imdb-}`, `[imdbid-]`, `[imdbid=]` |
+
+A server that finds no tag it reads matches the folder by its name and year, and a name that also has
+no year can match another work. Rename Title Folders from Template therefore refuses a new name that
+drops the ID a media server showing the library matches the folder by, which `droppedId()` in
+`TitleFolderTemplateRename` finds by asking `MediaServerFolderIds` about the old and the new name, so a
+folder that goes from `[tvdbid-81189]` to `{tvdb-81189}` is renamed under Jellyfin 12.4 and refused under
+10.11. The result names an ID tag every server that would lose it reads. The options that shorten a
+title ask nothing, because a person turned them on.
+
+A folder format writes an empty tag, such as `{tmdb-}`, for a title whose ID at that site nobody knows.
+`EmptyIdTag` takes it out, with the space before it, from the name Sonarr or Radarr suggests and from
+the name the Naming Formats give, so a folder without the tag matches and one with it is offered the
+clean name.
 
 The app shows no other warning about folders without an ID. A title without one is found through the
 history when its import is recent, or costs a share of one catalog download per pass otherwise,

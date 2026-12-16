@@ -78,15 +78,34 @@ final class JellyfinModule implements ConnectionModule
     /** Jellyfin and Emby read videos, audio, subtitles, and the NFO files and images beside them. */
     private const array CHANGED_FILE_CATEGORIES = [FileTypeService::CATEGORY_VIDEO, FileTypeService::CATEGORY_AUDIO, FileTypeService::CATEGORY_SUBTITLE, FileTypeService::CATEGORY_TEXT, FileTypeService::CATEGORY_IMAGE];
 
+    /** An IMDb ID in each spelling of a folder's ID tag. */
+    private const array IMDB_TAGS = ['{imdb-', '{imdb=', '{imdbid-', '{imdbid=', '[imdb-', '[imdb=', '[imdbid-', '[imdbid=', '(imdb-', '(imdb=', '(imdbid-', '(imdbid='];
+
+    /** A TMDB ID in each spelling of a folder's ID tag. */
+    private const array TMDB_TAGS = ['{tmdb-', '{tmdb=', '{tmdbid-', '{tmdbid=', '[tmdb-', '[tmdb=', '[tmdbid-', '[tmdbid=', '(tmdb-', '(tmdb=', '(tmdbid-', '(tmdbid='];
+
+    /** A TheTVDB ID in each spelling of a folder's ID tag. */
+    private const array TVDB_TAGS = ['{tvdb-', '{tvdb=', '{tvdbid-', '{tvdbid=', '[tvdb-', '[tvdb=', '[tvdbid-', '[tvdbid=', '(tvdb-', '(tvdb=', '(tvdbid-', '(tvdbid='];
+
     /**
-     * The ID tags Jellyfin matches a show's or a movie's folder by, rather than by its name, by
-     * the library's kind. It reads the bracketed tags with either separator, and an IMDb ID in
-     * any spelling, braces included, but passes over a TMDB or TheTVDB ID in braces. See
-     * docs/CONNECTIONS.md "Folder IDs".
+     * The ID tags Jellyfin 12.0 and later matches a show's or a movie's folder by, rather than by
+     * its name, by the library's kind. It reads each ID with and without `id` after the provider,
+     * with either separator, in brackets, braces, or parentheses. A movie's folder is never matched
+     * by a TheTVDB ID. See docs/CONNECTIONS.md "Folder IDs".
      */
     private const array JELLYFIN_FOLDER_ID_TAGS = [
-        'series' => ['[tvdbid-', '[tvdbid=', '[tmdbid-', '[tmdbid=', '[imdbid-', '[imdbid=', '{imdb-'],
-        'movie'  => ['[tmdbid-', '[tmdbid=', '[imdbid-', '[imdbid=', '{imdb-'],
+        'series' => [...self::TVDB_TAGS, ...self::TMDB_TAGS, ...self::IMDB_TAGS],
+        'movie'  => [...self::TMDB_TAGS, ...self::IMDB_TAGS],
+    ];
+
+    /**
+     * What Jellyfin matched a folder by before 12.0, as {@see JELLYFIN_FOLDER_ID_TAGS} are what it
+     * reads now. It read a TMDB or TheTVDB ID only in brackets and with `id` after the provider,
+     * and an IMDb ID in any spelling.
+     */
+    private const array JELLYFIN_10_FOLDER_ID_TAGS = [
+        'series' => ['[tvdbid-', '[tvdbid=', '[tmdbid-', '[tmdbid=', ...self::IMDB_TAGS],
+        'movie'  => ['[tmdbid-', '[tmdbid=', ...self::IMDB_TAGS],
     ];
 
     /**
@@ -103,7 +122,7 @@ final class JellyfinModule implements ConnectionModule
     public static function descriptors(): array
     {
         return [
-            new ConnectionTypeDescriptor('jellyfin', ConnectionRole::MediaServer, 'Jellyfin', 8096, 'jellyfin', ScanRequests::Off, scanUnit: 'libraries', scanWeights: new ConnectionScanWeights(plainScan: 4, update: 5, deepUpdate: 54, rereadMediaInfo: 2, baseline: 2, heldAlbumMicroseconds: 81_000), tableAlias: 'j', headerTag: 'JF', incrementalWalk: true, scopeCosts: new ConnectionScopeCosts(SettingsRegistry::JELLYFIN_TARGETED_ITEM_COST_MICROSECONDS, SettingsRegistry::JELLYFIN_WALK_FILE_COST_MICROSECONDS, SettingsRegistry::JELLYFIN_SCAN_WALK_FILE_COST_MICROSECONDS), updateTaskKey: '73a56416', syncTaskKey: '506e6fc9', updateTaskIcon: 'fa-house-signal', syncTaskIcon: 'fa-couch', apiKeyLocation: new ApiKeyLocation(SettingsPath::of('Dashboard', 'API Keys'), '/web/#/dashboard/keys'), writesCast: true, changes: [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::MetadataLocks], fieldsNotGiven: ['collection'], readsAlbumNfo: true, changedFileCategories: self::CHANGED_FILE_CATEGORIES, titleQuestionAnswers: self::JELLYFIN_TITLE_ANSWERS, folderIdTags: self::JELLYFIN_FOLDER_ID_TAGS),
+            new ConnectionTypeDescriptor('jellyfin', ConnectionRole::MediaServer, 'Jellyfin', 8096, 'jellyfin', ScanRequests::Off, scanUnit: 'libraries', scanWeights: new ConnectionScanWeights(plainScan: 4, update: 5, deepUpdate: 54, rereadMediaInfo: 2, baseline: 2, heldAlbumMicroseconds: 81_000), tableAlias: 'j', headerTag: 'JF', incrementalWalk: true, scopeCosts: new ConnectionScopeCosts(SettingsRegistry::JELLYFIN_TARGETED_ITEM_COST_MICROSECONDS, SettingsRegistry::JELLYFIN_WALK_FILE_COST_MICROSECONDS, SettingsRegistry::JELLYFIN_SCAN_WALK_FILE_COST_MICROSECONDS), updateTaskKey: '73a56416', syncTaskKey: '506e6fc9', updateTaskIcon: 'fa-house-signal', syncTaskIcon: 'fa-couch', apiKeyLocation: new ApiKeyLocation(SettingsPath::of('Dashboard', 'API Keys'), '/web/#/dashboard/keys'), writesCast: true, changes: [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::MetadataLocks], fieldsNotGiven: ['collection'], readsAlbumNfo: true, changedFileCategories: self::CHANGED_FILE_CATEGORIES, titleQuestionAnswers: self::JELLYFIN_TITLE_ANSWERS, folderIdTags: self::JELLYFIN_FOLDER_ID_TAGS, earlierFolderIdTags: ['12.0' => self::JELLYFIN_10_FOLDER_ID_TAGS]),
             new ConnectionTypeDescriptor('emby', ConnectionRole::MediaServer, 'Emby', 8096, 'emby', ScanRequests::Off, scanUnit: 'libraries', scanWeights: new ConnectionScanWeights(plainScan: 4, update: 7, deepUpdate: 10, rereadMediaInfo: 2, baseline: 2, heldAlbumMicroseconds: 97_000), tableAlias: 'eb', incrementalWalk: true, scopeCosts: new ConnectionScopeCosts(SettingsRegistry::EMBY_TARGETED_ITEM_COST_MICROSECONDS, SettingsRegistry::EMBY_WALK_FILE_COST_MICROSECONDS, SettingsRegistry::EMBY_SCAN_WALK_FILE_COST_MICROSECONDS), updateTaskKey: 'b299c95a', syncTaskKey: '17fdcb5c', updateTaskIcon: 'fa-network-wired', syncTaskIcon: 'fa-ticket', apiKeyLocation: new ApiKeyLocation(SettingsPath::of('Settings', 'API Keys'), '/web/index.html#!/apikeys'), writesCast: true, changes: [ConnectionChange::WatchHistory, ConnectionChange::EpisodeOrders, ConnectionChange::MetadataLocks], fieldsNotGiven: ['collection'], changedFileCategories: self::CHANGED_FILE_CATEGORIES, titleQuestionAnswers: self::EMBY_TITLE_ANSWERS, folderIdTags: self::EMBY_FOLDER_ID_TAGS),
         ];
     }

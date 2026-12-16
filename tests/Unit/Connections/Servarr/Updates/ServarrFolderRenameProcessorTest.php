@@ -444,6 +444,31 @@ final class ServarrFolderRenameProcessorTest extends TestCase
         self::assertSame([], $this->put);
     }
 
+    /**
+     * An ID tag Sonarr or Radarr has no ID for is left out of the suggested folder, so a folder
+     * without it matches, one with it gets the clean name, and the tag comes once the ID is known.
+     */
+    #[DataProvider('emptyIdTags')]
+    public function testAnEmptyIdTagIsLeftOutOfTheSuggestedFolder(string $type, MediaKind $kind, string $given, string $current, string $expected, MediaManagerFolderRenameState $state): void
+    {
+        $sut = $this->makeProcessor(mediaKind: $kind, lookup: ['folder' => $given], currentFolder: $current, item: ['path' => '/media/Series/Old Folder']);
+
+        $renamed = $sut->renameTitleDirectory($this->context($type), ['id' => 5, 'tvdbId' => 1, 'tmdbId' => 1, ...$this->resolvedItem])->getValue();
+
+        self::assertSame([$expected, $state], [$renamed->targetFolder, $renamed->state]);
+        self::assertSame($state === MediaManagerFolderRenameState::Requested ? '/media/Series/' . $expected : null, $this->put['body']['path'] ?? null);
+    }
+
+    /** @return iterable<string, array{string, MediaKind, string, string, string, MediaManagerFolderRenameState}> */
+    public static function emptyIdTags(): iterable
+    {
+        $series = 'Hunter x Hunter (1999) {tvdb-79076}';
+        yield 'a folder without the tag matches' => ['sonarr', MediaKind::Series, $series . ' {tmdb-}', $series, $series, MediaManagerFolderRenameState::AlreadyMatches];
+        yield 'a folder that holds the tag gets the clean name' => ['sonarr', MediaKind::Series, $series . ' {tmdb-}', $series . ' {tmdb-}', $series, MediaManagerFolderRenameState::Requested];
+        yield 'the tag comes once Sonarr knows the ID' => ['sonarr', MediaKind::Series, $series . ' {tmdb-46298}', $series, $series . ' {tmdb-46298}', MediaManagerFolderRenameState::Requested];
+        yield 'a movie with no IMDb ID' => ['radarr', MediaKind::Movie, 'Film (2020) {tmdb-603} [imdbid-]', 'Film (2020)', 'Film (2020) {tmdb-603}', MediaManagerFolderRenameState::Requested];
+    }
+
     public function testDerivesTargetFolderFromLookupPathBasenameWhenFolderMissing(): void
     {
         // No 'folder', so the basename of 'path' is used; it matches current folder → skip.

@@ -25,6 +25,8 @@ use App\Tasks\User\Metadata\WritePlexmatchFiles;
 use App\Tasks\User\Rename\RenameToEpisodeOrder;
 use App\Tasks\User\Subtitles\SyncEmbeddedSubtitles;
 use App\Tasks\User\Subtitles\SyncSubtitleFiles;
+use App\Tasks\User\Rename\RenameTitleFoldersFromTemplate;
+use App\Tasks\User\Rename\SyncTitleFolderName;
 use PHPUnit\Framework\TestCase;
 
 /** Pins how a stored reason is told to be one the task could not act on. */
@@ -215,6 +217,16 @@ final class BlockedReasonsTest extends TestCase
         self::assertIsArray($earlier);
         self::assertNotSame([], $earlier);
         self::assertSame([], array_values(array_diff(array_keys($earlier), $blocked)), 'These reasons are no longer blocked, so their earlier wording goes too.');
+    }
+
+    /** A run keeps the text it stored, so a title it left for a reason no task gives any more still reads as blocked. */
+    public function testAReasonNoTaskGivesAnyMoreStillReadsAsBlocked(): void
+    {
+        $reason = 'The title is not shortened, because the folder name holds no ID a media server reads';
+        foreach ([SyncTitleFolderName::class, RenameTitleFoldersFromTemplate::class] as $task) {
+            self::assertTrue(BlockedReasons::contain($task, $reason), $task);
+            self::assertTrue(self::selected($task, $reason), $task . ' in SQL');
+        }
     }
 
     /** A child gives the reasons its parents declare too. */

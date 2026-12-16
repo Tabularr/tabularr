@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaManager\TitleFolders;
 
 use App\Core\Utils\TitleNormalizer;
+use App\Library\Rename\EmptyIdTag;
 use App\Library\Scanner\FolderIdParser;
 use App\MediaManager\Models\MediaManagerFolderSuggestion;
 
@@ -138,13 +139,14 @@ final class TitleFolderComparer
     }
 
     /**
-     * The name's title and its trailing year, with every id token removed and spaces collapsed.
+     * The name's title and its trailing year, with every id token removed, one that holds no id
+     * included, and spaces collapsed.
      *
      * @return array{0: string, 1: ?string}
      */
     private static function titleAndYear(string $folder): array
     {
-        $name = trim(preg_replace('/\s+/u', ' ', FolderIdParser::stripTokens($folder)) ?? $folder);
+        $name = trim(preg_replace('/\s+/u', ' ', FolderIdParser::stripTokens(EmptyIdTag::leftOut($folder))) ?? $folder);
         if (preg_match('/^(.*\S)\s*\((\d{4})\)$/u', $name, $match) === 1) {
             return [$match[1], $match[2]];
         }

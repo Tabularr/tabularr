@@ -9,42 +9,47 @@ use App\Config\Model\MediaKind;
 use App\Config\Registry\LibraryRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\Library\OwedRefreshes\ConnectionVersion;
+use App\Library\OwedRefreshes\ConnectionVersionRepository;
 use App\MediaServer\MediaServerFolderIds;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Which media servers showing a library match a title folder by an ID tag in its name. The cases
- * are what Jellyfin 10.11, Emby 4.9, and Plex 1.43, signed in, did on a fresh library scan in the
- * lab on 2026-12-05, with each folder named for one work and tagged with another work's ID: a server
- * that reads the tag matched the tagged work, and one that passes it over matched the named work.
+ * are what Jellyfin 12.4, Jellyfin 10.11, Emby 4.10, and Plex 1.43, signed in, did on a fresh
+ * library scan in the lab, Plex on 2026-12-05 and the others on 2026-12-15: a server that reads the
+ * tag gives the title the ID the tag holds, and one that passes it over matches the folder's name.
  */
 final class MediaServerFolderIdsTest extends TestCase
 {
-    /** @return iterable<string, array{string, MediaKind, string, bool}> */
+    /** @return iterable<string, array{string, string, MediaKind, string, bool}> */
     public static function measured(): iterable
     {
-        $series = ['{tvdb-114921}', '{tmdb-30977}', '{imdb-tt1515996}', '[tvdbid-114921]', '[tvdbid=114921]', '[tmdbid-30977]', '[tmdbid=30977]', '[imdbid-tt1515996]', '[imdbid=tt1515996]'];
-        $jellyfinSeries = ['[tvdbid-114921]', '[tvdbid=114921]', '[tmdbid-30977]', '[tmdbid=30977]', '[imdbid-tt1515996]', '[imdbid=tt1515996]', '{imdb-tt1515996}'];
-        $embySeries = ['{tvdb-114921}', '[tvdbid-114921]', '[tvdbid=114921]'];
-        $plexSeries = ['{tvdb-114921}', '{tmdb-30977}', '{imdb-tt1515996}', '[imdbid-tt1515996]', '[imdbid=tt1515996]'];
-        foreach ($series as $tag) {
-            yield 'jellyfin series ' . $tag => ['jellyfin', MediaKind::Series, $tag, in_array($tag, $jellyfinSeries, true)];
-            yield 'emby series ' . $tag => ['emby', MediaKind::Series, $tag, in_array($tag, $embySeries, true)];
-            yield 'plex series ' . $tag => ['plex', MediaKind::Series, $tag, in_array($tag, $plexSeries, true)];
-        }
-        $movies = ['{tmdb-1028547}', '{imdb-tt22307338}', '[tmdbid-1028547]', '[tmdbid=1028547]', '[imdbid-tt22307338]', '[imdbid=tt22307338]'];
-        foreach ($movies as $tag) {
-            yield 'jellyfin movie ' . $tag => ['jellyfin', MediaKind::Movie, $tag, $tag !== '{tmdb-1028547}'];
-            yield 'emby movie ' . $tag => ['emby', MediaKind::Movie, $tag, true];
-            yield 'plex movie ' . $tag => ['plex', MediaKind::Movie, $tag, !in_array($tag, ['[tmdbid-1028547]', '[tmdbid=1028547]'], true)];
+        $plex = ['{tvdb-', '{tmdb-', '{imdb-', '[imdbid-', '[imdbid='];
+        $emby = ['series' => ['{tvdb-', '[tvdbid-', '[tvdbid='], 'movie' => ['{tmdb-', '[tmdbid-', '[tmdbid=', '{imdb-', '[imdbid-', '[imdbid=']];
+        foreach (['series' => ['tvdb' => '114921', 'tmdb' => '30977', 'imdb' => 'tt1515996'], 'movie' => ['tmdb' => '1028547', 'imdb' => 'tt22307338']] as $kind => $ids) {
+            foreach ($ids as $site => $id) {
+                foreach (['{' => '}', '[' => ']', '(' => ')'] as $open => $close) {
+                    foreach ([$site . '-', $site . '=', $site . 'id-', $site . 'id='] as $inside) {
+                        $tag = $open . $inside . $id . $close;
+                        yield 'jellyfin 12 ' . $kind . ' ' . $tag => ['jellyfin', '12.4.0', MediaKind::from($kind), $tag, true];
+                        yield 'jellyfin 10.11 ' . $kind . ' ' . $tag => ['jellyfin', '10.11.11', MediaKind::from($kind), $tag, $site === 'imdb' || ($open === '[' && str_contains($inside, 'id'))];
+                        yield 'emby ' . $kind . ' ' . $tag => ['emby', '4.10.3.0', MediaKind::from($kind), $tag, in_array($open . $inside, $emby[$kind], true)];
+                        yield 'plex ' . $kind . ' ' . $tag => ['plex', '1.43.6.11212', MediaKind::from($kind), $tag, in_array($open . $inside, $plex, true)];
+                    }
+                }
+            }
         }
     }
 
     #[DataProvider('measured')]
-    public function testAServerMatchesAFolderByTheTagsItReads(string $type, MediaKind $kind, string $tag, bool $reads): void
+    public function testAServerMatchesAFolderByTheTagsItReads(string $type, string $version, MediaKind $kind, string $tag, bool $reads): void
     {
-        $missing = $this->folderIds([[$type, 'Den']])->serversWithoutAnId('/media/Library/Title (2019) ' . $tag, $kind);
+        $missing = $this->folderIds([[$type, 'Den']], $version)->serversWithoutAnId('/media/Library/Title (2019) ' . $tag, $kind);
 
         self::assertSame($reads ? [] : ['Den'], array_column($missing, 'name'));
     }
@@ -56,6 +61,12 @@ final class MediaServerFolderIdsTest extends TestCase
 
         self::assertSame(['Living Room', 'Den'], array_column($missing, 'name'));
         self::assertSame(['{tvdb-', '[tvdbid-', '[tvdbid='], $missing[1]['tags']);
+    }
+
+    /** A version that could not be read, or that no probe has seen yet, counts as the newest Jellyfin. */
+    public function testAnUnknownVersionCountsAsTheNewest(): void
+    {
+        self::assertSame([], $this->folderIds([['jellyfin', 'Den']])->serversWithoutAnId('/media/Library/Title (2019) {tvdb-114921}', MediaKind::Series));
     }
 
     /** A library no media server shows has no server to name, whatever its folder holds. */
@@ -76,13 +87,13 @@ final class MediaServerFolderIdsTest extends TestCase
             new Connection('manager', 'Main', 'sonarr', true, 'localhost', 8989, false, '', 'key', ''),
         ]);
 
-        $missing = (new MediaServerFolderIds($libraries, $registry))->serversWithoutAnId('/media/Library/Title (2019)', MediaKind::Series);
+        $missing = (new MediaServerFolderIds($libraries, $registry, self::createStub(ConnectionVersionRepository::class), self::createStub(ResultHandler::class)))->serversWithoutAnId('/media/Library/Title (2019)', MediaKind::Series);
 
         self::assertSame(['Den'], array_column($missing, 'name'));
     }
 
     /** @param list<array{string, string}> $servers type and name of each media server the library lists */
-    private function folderIds(array $servers): MediaServerFolderIds
+    private function folderIds(array $servers, string $version = ''): MediaServerFolderIds
     {
         $connections = [];
         foreach ($servers as $index => [$type, $name]) {
@@ -93,6 +104,9 @@ final class MediaServerFolderIdsTest extends TestCase
         $registry = self::createStub(ConnectionRegistry::class);
         $registry->method('getConnections')->willReturn($connections);
 
-        return new MediaServerFolderIds($libraries, $registry);
+        $versions = self::createStub(ConnectionVersionRepository::class);
+        $versions->method('find')->willReturn(Result::successWithNullableObject($version === '' ? null : new ConnectionVersion($version, []), ConnectionVersion::class));
+
+        return new MediaServerFolderIds($libraries, $registry, $versions, new ResultHandler(self::createStub(LoggerInterface::class)));
     }
 }

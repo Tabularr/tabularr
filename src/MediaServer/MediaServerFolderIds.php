@@ -10,6 +10,8 @@ use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Connections\Registry\ConnectionTypes;
+use App\Core\Utils\ResultHandler;
+use App\Library\OwedRefreshes\ConnectionVersionRepository;
 use App\Library\Scanner\FolderIdParser;
 
 /**
@@ -18,8 +20,8 @@ use App\Library\Scanner\FolderIdParser;
  *
  * A media server finds a show or a movie by the ID a folder's name carries, in the spellings its
  * connection type lists as `folderIdTags`, and by the folder's name when the name carries none it
- * reads. A shorter name, or one without a year, can then match another work, so Shorten the Title
- * Folder cuts only a folder that every media server showing its library can match by ID. The
+ * reads. The spellings can depend on the server's version, so the version its connection was last
+ * seen at decides, and a connection no probe has answered for yet counts as the newest. The
  * servers are the ones the library path lists, enabled or not, because a server goes on matching
  * folders while its connection is turned off in Tabularr.
  */
@@ -28,6 +30,8 @@ final readonly class MediaServerFolderIds
     public function __construct(
         private LibraryRegistry $libraries,
         private ConnectionRegistry $connections,
+        private ConnectionVersionRepository $versions,
+        private ResultHandler $resultHandler,
     ) {}
 
     /**
@@ -51,12 +55,20 @@ final readonly class MediaServerFolderIds
             if ($descriptor?->role !== ConnectionRole::MediaServer || !in_array($connection->id, $shown, true)) {
                 continue;
             }
-            $tags = $descriptor->folderIdTagsFor($kind);
+            $tags = $descriptor->folderIdTagsFor($kind, $descriptor->earlierFolderIdTags === [] ? '' : $this->versionOf($connection->id));
             if (array_intersect($held, $tags) === []) {
                 $missing[] = ['name' => ConnectionTypeCatalog::displayName($connection->name, $connection->type), 'tags' => $tags];
             }
         }
 
         return $missing;
+    }
+
+    /** The version the connection was last seen at, or '' when none is stored or it could not be read. */
+    private function versionOf(string $connectionId): string
+    {
+        $found = $this->versions->find($connectionId)->log($this->resultHandler, __METHOD__);
+
+        return $found->isSuccess() ? ($found->getValue()->version ?? '') : '';
     }
 }
