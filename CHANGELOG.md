@@ -462,8 +462,9 @@ All notable changes to this project are documented here. The format follows
 - **Connections — The albums of an artist you deleted in Lidarr are no longer shown as held by Lidarr.**
   They stayed held however often Tabularr synced. Now they are let go once two full syncs in a row find
   neither the album nor its artist in Lidarr. A sync that Lidarr answered only in part, or a sync of some
-  libraries, does not count. Tabularr remembers what each album was held with, so Add Titles Back to
-  Media Manager can bring the artist back.
+  libraries, does not count. The closing line of each full sync counts such an album among the albums
+  Lidarr does not have, the first sync included. Tabularr remembers what each album was held with, so
+  Add Titles Back to Media Manager can bring the artist back.
 - **Connections — A scan while Lidarr is off no longer marks albums as missing from Lidarr.** The scan
   took the artist list it could not read for an empty one, so later scans did not look for a new album
   in Lidarr again until Get Latest from Media Managers ran. The next scan now looks for it again.
@@ -473,7 +474,8 @@ All notable changes to this project are documented here. The format follows
 - **Library — A title keeps its history when a folder rename is stopped partway.** When Rename Title
   Folders to Match Media Manager was canceled just after Sonarr or Radarr had moved a folder, the next
   run of the task added that folder as a second title. The first title was left empty, with the tags and
-  the history of its files. The title and its files now follow to the new folder.
+  the history of its files. The title and its files now follow to the new folder, and a folder that
+  Sonarr or Radarr moved into another library takes its files into that library.
 - **Tasks — A task on a file and a task on its folder no longer change files at the same time.** A
   task started on one episode could run beside a task that was renaming the episode's whole series,
   so the file could move while the first task was about to work on it. The two now take turns, and
