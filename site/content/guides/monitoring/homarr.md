@@ -71,7 +71,7 @@ The tile asks Tabularr every 30 seconds through Homarr's server, and Refresh int
 
 ## Every value
 
-The tile shows four values from one call that answers them all. A value in the template reads `data.summary?.data?.` followed by a field below, so `data.summary?.data?.tasks?.queued` gives the tasks waiting. To show it in place of Running, open the widget under Custom widgets, choose Edit, and change `tasks?.running` to `tasks?.queued` and the label beside it in the JSX template.
+The tile shows four values from one call that answers them all. A value in the template reads `data.summary?.data?.` followed by a field below, so `data.summary?.data?.tasks?.queued` gives the tasks waiting for their turn. To show it in place of Running, open the widget under Custom widgets, choose Edit, and change `tasks?.running` to `tasks?.queued` and the label beside it in the JSX template.
 
 | Field | Shows |
 |---|---|
@@ -81,7 +81,7 @@ The tile shows four values from one call that answers them all. A value in the t
 | `library.bytes` | The size of those files, in bytes |
 | `library.libraries` | The libraries |
 | `tasks.running` | The tasks running now |
-| `tasks.queued` | The tasks waiting in the queue |
+| `tasks.queued` | The tasks waiting for their turn to run, not counting a task set to start at a later time until that time comes |
 | `tasks.failedUnreviewed` | The runs that failed or ended with errors and that you have not marked reviewed on the {page:Tasks} |
 | `tasks.lastFinished.taskName` | The task that finished last |
 | `tasks.lastFinished.status` | How it ended: `completed`, `completed_with_errors`, `failed`, or `canceled` |
