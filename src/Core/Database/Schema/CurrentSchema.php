@@ -1567,6 +1567,9 @@ final class CurrentSchema
         // What each title a media manager let go was last held with. See V338ReleasedTitles.
         /* sql-identifier: mediaManagerReleasedTitlesDdl() returns only literal DDL */
         $this->db->exec(self::mediaManagerReleasedTitlesDdl());
+        // Which VobSub files New Subtitles still reads the languages of. See V339VobSubLanguagesOwed.
+        $this->ddl->addColumnIfMissing('media_new_subtitles', 'owes_languages', self::NEW_SUBTITLE_OWES_LANGUAGES);
+        $this->db->exec(self::NEW_SUBTITLE_OWES_LANGUAGES_INDEX);
     }
 
     /**
@@ -3214,8 +3217,14 @@ SQL;
 
     /** When a person chose to ignore a row of the New Subtitles page, or NULL. See V255NewSubtitleStates. */
     public const string NEW_SUBTITLE_IGNORED_AT = 'TEXT';
-    /** A New Subtitles row's language as an uppercase two-letter code, or NULL when it names none. See V255NewSubtitleStates. */
+    /**
+     * A New Subtitles row's language as an uppercase two-letter code, the codes of a VobSub file with
+     * several languages joined by commas, or NULL when it names none. See V255NewSubtitleStates.
+     */
     public const string NEW_SUBTITLE_LANGUAGE = 'TEXT';
+    /** Whether a New Subtitles row's VobSub file is still to be read for its languages. See V339VobSubLanguagesOwed. */
+    public const string NEW_SUBTITLE_OWES_LANGUAGES = 'INTEGER NOT NULL DEFAULT 0';
+    public const string NEW_SUBTITLE_OWES_LANGUAGES_INDEX = 'CREATE INDEX IF NOT EXISTS idx_media_new_subtitles_owes_languages ON media_new_subtitles(id) WHERE owes_languages = 1';
 
     /**
      * The type of `schedules.off_reason` and `triggers.off_reason`, the sentence its row shows

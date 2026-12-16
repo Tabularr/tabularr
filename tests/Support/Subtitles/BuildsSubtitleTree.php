@@ -25,6 +25,7 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryRepository;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
 use App\MediaProcessing\Subtitles\Inventory\VideoMatcher;
+use App\MediaProcessing\Subtitles\Inventory\VobSubLanguages;
 use App\Tasks\User\Subtitles\CleanEmbeddedSubtitles;
 use App\Web\Services\SubtitleManager\SubtitleActionRules;
 use App\Web\Services\SubtitleManager\SubtitleSourceDetailsReader;
@@ -122,6 +123,7 @@ trait BuildsSubtitleTree
             $this->extensionGroups(),
             new ResultHandler($logger),
             $logger,
+            new VobSubLanguages(new LanguageUtils()),
         );
     }
 

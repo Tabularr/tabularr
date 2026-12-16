@@ -18,13 +18,18 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
  */
 final class SubtitleSourceBuilder
 {
-    /** An external file, named after its video unless the evidence says it was matched otherwise. */
+    /**
+     * An external file, named after its video unless the evidence says it was matched otherwise.
+     *
+     * @param list<string> $fileLanguages
+     */
     public static function external(
         int $videoId,
         string $path,
         string $language = 'en',
         MatchEvidenceKind $evidence = MatchEvidenceKind::ExactStem,
         bool $forced = false,
+        array $fileLanguages = [],
     ): SubtitleSource {
         $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
         $followsVideo = $evidence === MatchEvidenceKind::ExactStem;
@@ -35,6 +40,7 @@ final class SubtitleSourceBuilder
             nameSuffix: $followsVideo ? '.' . ($language !== '' ? $language . '.' : '') . $extension : basename($path),
             tags: new SubtitleNameTags($extension, $language, $language, $forced, false, false, false),
             evidence: new MatchEvidence($evidence, $followsVideo ? '' : 'S01E04'),
+            fileLanguages: $fileLanguages,
         );
     }
 

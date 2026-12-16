@@ -264,9 +264,7 @@ final readonly class SubtitleFileActionStep
 
     private function languageName(SubtitleSource $source): string
     {
-        return $source->languageCode === ''
-            ? 'No language'
-            : $this->languageUtils->displayName($source->language !== '' ? $source->language : $source->languageCode);
+        return $source->languageName($this->languageUtils) ?: 'No language';
     }
 
     /** The track as the task reads it from mkvmerge, for the path planner. */

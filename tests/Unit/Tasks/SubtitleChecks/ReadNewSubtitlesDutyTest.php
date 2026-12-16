@@ -35,6 +35,7 @@ final class ReadNewSubtitlesDutyTest extends TestCase
     private SettableMonotonicClock $clock;
     private string $latest = '2026-12-07 10:00:00';
     private bool $owed = true;
+    private bool $owesLanguages = false;
     private bool $scanning = false;
     private int $active = 0;
     private int $looks = 0;
@@ -104,6 +105,16 @@ final class ReadNewSubtitlesDutyTest extends TestCase
         $this->clock->advance(5);
         $this->tick($duty);
         self::assertSame(2, $this->looks);
+        self::assertCount(1, $this->launched);
+    }
+
+    /** A VobSub file whose languages are still to be read starts a run, although every row has its alerts. */
+    public function testAVobSubFileWhoseLanguagesAreOwedStartsARun(): void
+    {
+        $this->owed = false;
+        $this->owesLanguages = true;
+        $this->tick($this->duty());
+
         self::assertCount(1, $this->launched);
     }
 
@@ -203,6 +214,7 @@ final class ReadNewSubtitlesDutyTest extends TestCase
         });
         $checks = $this->createStub(SubtitleChecks::class);
         $checks->method('settings')->willReturnCallback(fn(): NewSubtitleSettings => new NewSubtitleSettings($this->listing, ['EN'], true, false));
+        $checks->method('owesLanguages')->willReturnCallback(fn(): Result => Result::successWithBool($this->owesLanguages));
         $config = $this->createStub(\App\Config\Config::class);
         $config->method('getAppDir')->willReturn(dirname(__DIR__, 4));
         $facts = new SubtitleFactsRules($config);

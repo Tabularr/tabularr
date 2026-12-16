@@ -25,10 +25,13 @@ final readonly class NewSubtitleSettings
         public bool $listEmbedded,
     ) {}
 
-    /** Whether a subtitle in this language, or with none, may be on the page. */
+    /**
+     * Whether a subtitle with these languages, as {@see SubtitleLanguageList} holds them, or with
+     * none, may be on the page. One of them in Languages to List is enough.
+     */
     public function listsLanguage(?string $language): bool
     {
-        return $language === null ? $this->listNoLanguage : in_array(strtoupper($language), $this->languages, true);
+        return $language === null ? $this->listNoLanguage : array_intersect(SubtitleLanguageList::codes($language), $this->languages) !== [];
     }
 
     /** Whether a subtitle file, or a track inside a video, in this language may be on the page. */

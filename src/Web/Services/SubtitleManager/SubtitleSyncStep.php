@@ -282,7 +282,7 @@ final readonly class SubtitleSyncStep
         if ($source->isExternal()) {
             return $source->fileName;
         }
-        $language = $source->languageCode === '' ? 'No language' : $this->languageUtils->displayName($source->language !== '' ? $source->language : $source->languageCode);
+        $language = $source->languageName($this->languageUtils) ?: 'No language';
 
         return implode(', ', [$source->title !== '' ? $source->title : $language, 'Track ' . ($source->streamOrder ?? '?'), $source->format->label()]);
     }

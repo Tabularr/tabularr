@@ -5,29 +5,51 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Parsing;
 
 /**
- * How many pictures each language of a VobSub `.idx` index names, in the order of the index.
+ * What a VobSub `.idx` index says of each language it holds, in the order of the index.
  *
  * An index opens each language with an `id:` line and names each picture of it on a `timestamp:`
  * line. mkvmerge makes one track for each language that has a picture and none for a language
- * without one, so the list leaves such a language out and stands beside mkvmerge's own list.
+ * without one, so both lists leave such a language out and stand beside mkvmerge's own list.
  */
 final class VobSubIndex
 {
-    /** @return list<int> */
+    /**
+     * How many pictures each language has.
+     *
+     * @return list<int>
+     */
     public static function pictureCounts(string $idx): array
     {
-        $counts = [];
-        $language = -1;
+        return array_column(self::held($idx), 'pictures');
+    }
+
+    /**
+     * The two-letter code of each language, lowercase as the `id:` line gives it, or an empty text
+     * for a language that has none, such as `--`.
+     *
+     * @return list<string>
+     */
+    public static function languageCodes(string $idx): array
+    {
+        return array_column(self::held($idx), 'code');
+    }
+
+    /** @return list<array{code: string, pictures: int}> */
+    private static function held(string $idx): array
+    {
+        $languages = [];
+        $current = -1;
         foreach (preg_split('/\r\n|\r|\n/', $idx) ?: [] as $line) {
             if (str_starts_with($line, 'id:')) {
-                $counts[++$language] = 0;
+                $languages[++$current] = ['code' => preg_match('/^id:\s*([a-z]{2})\b/i', $line, $match) === 1 ? strtolower($match[1]) : '', 'pictures' => 0];
             } elseif (str_starts_with($line, 'timestamp:')) {
                 // A picture before the first language belongs to a language the index does not name.
-                $language = max(0, $language);
-                $counts[$language] = ($counts[$language] ?? 0) + 1;
+                $current = max(0, $current);
+                $languages[$current] ??= ['code' => '', 'pictures' => 0];
+                $languages[$current]['pictures']++;
             }
         }
 
-        return array_values(array_filter($counts, static fn(int $count): bool => $count > 0));
+        return array_values(array_filter($languages, static fn(array $language): bool => $language['pictures'] > 0));
     }
 }

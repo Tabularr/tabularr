@@ -37,6 +37,7 @@ use App\MediaProcessing\Subtitles\Checks\SubtitleContentHash;
 use App\MediaProcessing\Subtitles\Inventory\EmbeddedSidecar;
 use App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts;
 use App\MediaProcessing\Subtitles\Inventory\VideoChange;
+use App\MediaProcessing\Subtitles\Inventory\VobSubLanguages;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -165,7 +166,7 @@ final class EmbeddedTrackChecksTest extends TestCase
         self::assertSucceeded($this->tracks()->videoRewritten($video, $muxed, VideoChange::KeptTiming, [], $tracks, $facts));
 
         self::assertSame([[$muxed, 2, 'scan', 'new', 'checked'], [$muxed, 3, 'scan', 'new', 'checked']], $this->liveRows());
-        self::assertSame('en,fr', $this->db()->querySingle("SELECT group_concat(language) FROM (SELECT language FROM media_new_subtitles WHERE media_file_id = {$muxed} ORDER BY id)"));
+        self::assertSame('EN,FR', $this->db()->querySingle("SELECT group_concat(language) FROM (SELECT language FROM media_new_subtitles WHERE media_file_id = {$muxed} ORDER BY id)"));
     }
 
     /**
@@ -722,6 +723,7 @@ Hello
             new ResultHandler($logger),
             new SubtitleLanguageFromName(new LanguageUtils(), new LanguageMatcher(new LanguageUtils())),
             new LanguageUtils(),
+            new VobSubLanguages(new LanguageUtils()),
         );
     }
 

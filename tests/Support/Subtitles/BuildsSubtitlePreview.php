@@ -32,6 +32,7 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryRepository;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
 use App\MediaProcessing\Subtitles\Inventory\VideoMatcher;
+use App\MediaProcessing\Subtitles\Inventory\VobSubLanguages;
 use App\MediaProcessing\Subtitles\SubtitleTextNormalizer;
 use App\Web\Services\Files\PlayableFileLocator;
 use App\Web\Services\Subtitles\SubtitlePreviewReader;
@@ -155,6 +156,7 @@ trait BuildsSubtitlePreview
             $this->extensionGroups(),
             new ResultHandler($logger),
             $logger,
+            new VobSubLanguages(new LanguageUtils()),
         );
     }
 

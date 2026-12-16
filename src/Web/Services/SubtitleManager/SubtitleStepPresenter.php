@@ -319,7 +319,7 @@ final readonly class SubtitleStepPresenter
             return $source->title;
         }
 
-        return $source->languageCode === '' ? 'No title' : $this->languageUtils->displayName($source->language !== '' ? $source->language : $source->languageCode);
+        return $source->languageName($this->languageUtils) ?: 'No title';
     }
 
     private function label(SubtitleSource $source): string

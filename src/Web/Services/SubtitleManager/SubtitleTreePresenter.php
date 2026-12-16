@@ -51,8 +51,13 @@ final readonly class SubtitleTreePresenter
             $writeRefusals[$folder] ??= $this->writePolicy->verdictFor($video->path)->message;
             $row = $this->video($video, $writeRefusals[$folder], $details[$video->videoId] ?? null);
             foreach ($row->tracks as $track) {
-                $code = $track->languageCode === '' ? self::NO_LANGUAGE : $track->languageCode;
-                $languages[$code] ??= $track->languageCode === '' ? 'No language' : $track->languageName;
+                if (count($track->languageCodes) <= 1) {
+                    $languages[$track->languageCodes[0] ?? self::NO_LANGUAGE] ??= $track->languageName !== '' ? $track->languageName : 'No language';
+                    continue;
+                }
+                foreach ($track->languageCodes as $code) {
+                    $languages[$code] ??= $this->languageUtils->displayName($code);
+                }
             }
             $videos[] = $row;
         }
@@ -150,7 +155,7 @@ final readonly class SubtitleTreePresenter
         if ($fingerprint !== null) {
             $source = $this->factory->withDetails($source, $fingerprint, $details?->cueCount);
         }
-        $languageName = $source->languageCode === '' ? '' : $this->languageUtils->displayName($source->language !== '' ? $source->language : $source->languageCode);
+        $languageName = $source->languageName($this->languageUtils);
         $readsAs = $details === null ? '' : $details->readsAs;
 
         return new SubtitleTreeTrack(
@@ -160,7 +165,7 @@ final readonly class SubtitleTreePresenter
             name: $source->isExternal() ? $source->nameSuffix : $source->title,
             trackNumber: $source->streamOrder,
             fileName: $source->fileName,
-            languageCode: $source->languageCode,
+            languageCodes: $source->languageCodes(),
             languageName: $languageName,
             default: $source->default,
             forced: $source->forced,

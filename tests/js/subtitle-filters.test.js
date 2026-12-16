@@ -133,6 +133,19 @@ describe('the Edit Subtitles filters', () => {
             expect(block(2).hidden).toBe(true);
         });
 
+        it('keeps a file with several languages for any of them', () => {
+            mountModal();
+            row('1-a').dataset.language = 'en fr';
+            pickLanguage('fr');
+            expect(row('1-a').hidden).toBe(false);
+            expect(row('1-b').hidden).toBe(true);
+
+            pickLanguage('en');
+            expect(row('1-a').hidden).toBe(false);
+            pickLanguage('de');
+            expect(row('1-a').hidden).toBe(true);
+        });
+
         it('escapes the search text it repeats', () => {
             mountModal();
             searchFor('<img src=x>');

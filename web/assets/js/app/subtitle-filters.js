@@ -129,7 +129,8 @@ function hidersOf(row, view, text, fileFound) {
     if (!view.image_based && row.classList.contains("is-image")) {
         hiders.push("image_based");
     }
-    if (view.language !== "" && row.dataset.language !== view.language) {
+    // A VobSub file with several languages names each of them, with a space between.
+    if (view.language !== "" && !(row.dataset.language || "").split(" ").includes(view.language)) {
         hiders.push("language");
     }
     if (!fileFound && !rowSearchText(row).includes(text)) {

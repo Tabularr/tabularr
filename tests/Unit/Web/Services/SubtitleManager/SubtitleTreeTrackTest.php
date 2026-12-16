@@ -26,6 +26,17 @@ final class SubtitleTreeTrackTest extends TestCase
         self::assertSame('Track', self::track(false, '', null, '')->label());
     }
 
+    /** The chip of a VobSub file names two of its languages and counts the rest, and its tooltip names every one. */
+    public function testAFileWithSeveralLanguagesNamesThemOnItsChip(): void
+    {
+        self::assertSame('??', self::track(true, '.idx', null, '')->chipCode());
+        self::assertSame('en', self::track(true, '.idx', null, 'English', codes: ['en'])->chipCode());
+        self::assertSame('en, fr', self::track(true, '.idx', null, 'English, French', codes: ['en', 'fr'])->chipCode());
+        $many = self::track(true, '.idx', null, 'English, French, German, Dutch', codes: ['en', 'fr', 'de', 'nl']);
+        self::assertSame('en, fr +2', $many->chipCode());
+        self::assertSame('English, French, German, Dutch, .idx', $many->chipTitle());
+    }
+
     public function testTheSdhTooltipSaysWhereTheMarkComesFrom(): void
     {
         self::assertSame('Hearing Impaired (SDH), read from the file name', self::track(true, '.en.sdh.srt', null, 'English')->hearingImpairedSource());
@@ -33,7 +44,8 @@ final class SubtitleTreeTrackTest extends TestCase
         self::assertSame('Hearing Impaired (SDH), set by the track\'s flag', self::track(false, 'English', 3, 'English', true)->hearingImpairedSource());
     }
 
-    private static function track(bool $external, string $name, ?int $number, string $languageName, bool $flag = false): SubtitleTreeTrack
+    /** @param list<string>|null $codes */
+    private static function track(bool $external, string $name, ?int $number, string $languageName, bool $flag = false, ?array $codes = null): SubtitleTreeTrack
     {
         return new SubtitleTreeTrack(
             key: 'k',
@@ -42,7 +54,7 @@ final class SubtitleTreeTrackTest extends TestCase
             name: $name,
             trackNumber: $number,
             fileName: '',
-            languageCode: $languageName === '' ? '' : 'xx',
+            languageCodes: $codes ?? ($languageName === '' ? [] : ['xx']),
             languageName: $languageName,
             default: false,
             forced: false,

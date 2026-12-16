@@ -47,7 +47,7 @@ final class SubtitleTreePresenterTest extends TestCase
     {
         $tracks = $this->presenter()->present($this->inventory([$this->tideTable()]), 1000)->videos[0]->tracks;
 
-        self::assertSame('en', $tracks[0]->languageCode);
+        self::assertSame(['en'], $tracks[0]->languageCodes);
         self::assertSame('English', $tracks[0]->languageName);
         self::assertSame('SRT', $tracks[0]->formatLabel);
         self::assertTrue($tracks[0]->external);
@@ -131,7 +131,20 @@ final class SubtitleTreePresenterTest extends TestCase
         $tree = $this->presenter()->present($this->inventory([$video]), 1000);
 
         self::assertSame(['fr' => 'French', 'de' => 'German', '??' => 'No language'], $tree->languages);
-        self::assertSame('', $tree->videos[0]->tracks[2]->languageCode);
+        self::assertSame([], $tree->videos[0]->tracks[2]->languageCodes);
+    }
+
+    /** A VobSub file with several languages is one row that names each, and the filter offers each of them. */
+    public function testAFileWithSeveralLanguagesIsOneRowThatNamesEachAndTheFilterOffersEach(): void
+    {
+        $video = $this->video([SubtitleSourceBuilder::external(4, '/tv/Show/Show - S01E04.en.idx', 'en', fileLanguages: ['fr', 'de'])]);
+
+        $tree = $this->presenter()->present($this->inventory([$video]), 1000);
+
+        self::assertCount(1, $tree->videos[0]->tracks);
+        self::assertSame(['fr' => 'French', 'de' => 'German'], $tree->languages);
+        self::assertSame('French, German', $tree->videos[0]->tracks[0]->languageName);
+        self::assertSame(['fr', 'de'], $tree->videos[0]->tracks[0]->languageCodes);
     }
 
     public function testTheShortIdIsStableAndDistinctPerSource(): void

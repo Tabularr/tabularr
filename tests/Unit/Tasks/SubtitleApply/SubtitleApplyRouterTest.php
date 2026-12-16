@@ -17,6 +17,7 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryRepository;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
 use App\MediaProcessing\Subtitles\Inventory\VideoMatcher;
+use App\MediaProcessing\Subtitles\Inventory\VobSubLanguages;
 use App\MediaProcessing\Subtitles\Naming\SubtitleNameConflict;
 use App\Tasks\Plans\SubtitleEmbedPlan;
 use App\Tasks\Plans\SubtitleFilePlan;
@@ -862,6 +863,7 @@ Hello.
             $this->extensionGroups(),
             new ResultHandler($logger),
             $logger,
+            new VobSubLanguages(new LanguageUtils()),
         );
     }
 }

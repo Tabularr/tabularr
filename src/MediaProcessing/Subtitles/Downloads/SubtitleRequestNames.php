@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Downloads;
 
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
 use App\Library\Rename\SidecarFiles;
 use App\MediaProcessing\Subtitles\Checks\SubtitleCheckRepository;
@@ -35,7 +36,7 @@ class SubtitleRequestNames
         if ($listing === null) {
             return '';
         }
-        $language = $listing->language === null ? '' : $this->languages->displayName($listing->language);
+        $language = ListWords::joined(array_map($this->languages->displayName(...), $listing->languages()));
         $beside = $this->repository->pathsBeside($newSubtitleId)->log($this->resultHandler, __METHOD__);
 
         return SubtitleRequestName::of($listing, $language, self::shownName($listing->fileName, dirname($listing->filePath), $beside->isSuccess() ? $beside->getValue() : []));
