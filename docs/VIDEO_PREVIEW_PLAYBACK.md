@@ -459,7 +459,9 @@ session's `.source` file for the restarts.
   again when asked for.
 - An MKV cut from a longer recording keeps its layout, whose cues lose the start. Its Duration counts
   from 0 of its own clock, so it plays for its Duration less the start, unless its last cue lies past
-  its Duration, which a muxer that wrote the length itself gives. An MP4's list follows its edit
+  its Duration, which a muxer that wrote the length itself gives. A MediaInfo read keeps that length
+  less the start already, as `LateClockLength` does, so its last cue lies past it too, and only a
+  length read without the tracks' starts loses the start here. An MP4's list follows its edit
   list, so a shifted MP4 plays by the guess.
 - A browser plays a file from its serve URL on the file's own clock: Chrome opened an MKV cut at
   10:00 at 10:00 of a 30:00 time bar, and an MP4 whose edit list starts at 10 seconds at 0:09.98. So

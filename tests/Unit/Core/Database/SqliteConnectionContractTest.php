@@ -21,7 +21,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * Each case runs once on a raw `SQLite3` connection, the oracle, and once on a
  * `SqliteConnection`, each in its own directory, and the two observations must be equal. A
  * case the engine change alters asserts each engine against its own expectation instead: the
- * run count, a float bind's `typeof()`, the read an unfetched result holds, and `changes()`
+ * run count, the read an unfetched result holds, and `changes()`
  * while a `RETURNING` result is open. docs/DATABASE.md "The connection stack" lists each
  * difference. The warning case pins each engine to its own constants, because the extension
  * warns where the subject must not.
@@ -36,9 +36,6 @@ final class SqliteConnectionContractTest extends TestCase
 
     /** Runs of a sorting statement once its first row is fetched, which `Pdo\Sqlite` makes 1. */
     private const int SUBJECT_RUNS_BEFORE_FIRST_ROW = 1;
-
-    /** `typeof()` of a value bound with `SQLITE3_FLOAT`, which `Pdo\Sqlite` binds as text. */
-    private const string SUBJECT_FLOAT_BIND_TYPEOF = 'text';
 
     /**
      * What each of {@see failurePaths()} returns on the subject: the value or thrown class,
@@ -174,20 +171,47 @@ final class SqliteConnectionContractTest extends TestCase
         );
     }
 
-    public function testAFloatBoundWithItsTypeConstantHasTheTypeOfItsEngine(): void
+    /**
+     * A float is a real number in SQLite, bound with its type constant or untyped, by name or
+     * by position, wherever the parameter stands, so an expression with no column affinity
+     * compares it as a number. A parameter written in a string literal, a quoted identifier,
+     * or a comment is no parameter, and a value of another type bound later is that type.
+     */
+    public function testAFloatIsARealNumberWhereverItsParameterStands(): void
     {
-        $observations = $this->observeBoth(static function (string $engine): string {
+        $observed = $this->agree(static function (string $engine): array {
             $db = self::open($engine, ':memory:');
-            $statement = self::prepared($db, 'SELECT typeof(?)');
-            $statement->bindValue(1, 1.5, SQLITE3_FLOAT);
-            $type = self::executed($statement)->fetchArray(SQLITE3_NUM)[0] ?? null;
+            $db->exec('CREATE TABLE t (delay)');
+            $db->exec('INSERT INTO t VALUES (-0.7), (0.2)');
+            $far = self::prepared($db, 'SELECT abs(min(delay)) >= :far, typeof(:far), \':far\', "x:far" AS ":far" FROM t -- :far');
+            $far->bindValue(':far', 0.5, SQLITE3_FLOAT);
+            $typed = self::executed($far)->fetchArray(SQLITE3_NUM);
+            $far->bindValue(':far', 0.9);
+            $untyped = self::executed($far)->fetchArray(SQLITE3_NUM);
+            $far->bindValue(':far', '0.5', SQLITE3_TEXT);
+            $text = self::executed($far)->fetchArray(SQLITE3_NUM);
+
+            $positions = self::prepared($db, 'SELECT typeof(?), typeof(?), typeof(?2), typeof(:n), typeof(?), ? * 2 > 2.5');
+            $positions->bindValue(1, 1);
+            $positions->bindValue(2, 1.5, SQLITE3_FLOAT);
+            $positions->bindValue(':n', 2.5);
+            $positions->bindValue(4, 'four');
+            $positions->bindValue(5, 1.5);
+            $positional = self::executed($positions)->fetchArray(SQLITE3_NUM);
             $db->close();
 
-            return is_string($type) ? $type : '';
+            return ['typed' => $typed, 'untyped' => $untyped, 'text' => $text, 'positional' => $positional];
         });
 
-        self::assertSame('real', $observations['oracle']);
-        self::assertSame(self::SUBJECT_FLOAT_BIND_TYPEOF, $observations['subject']);
+        self::assertSame(
+            [
+                'typed' => [1, 'real', ':far', 'x:far'],
+                'untyped' => [0, 'real', ':far', 'x:far'],
+                'text' => [0, 'text', ':far', 'x:far'],
+                'positional' => ['integer', 'real', 'real', 'real', 'text', 1],
+            ],
+            $observed,
+        );
     }
 
     /**
@@ -498,10 +522,7 @@ final class SqliteConnectionContractTest extends TestCase
         self::assertSame([7, true, 7], $observed);
     }
 
-    /**
-     * An untyped float is left out, because PDO has no float parameter type and its
-     * `typeof()` is `text`. {@see testAFloatReadsBackAsTheSameDouble()} pins its value.
-     */
+    /** {@see testAFloatIsARealNumberWhereverItsParameterStands()} pins an untyped float. */
     public function testABindTakesItsTypeFromTheValueWhenNoTypeIsGiven(): void
     {
         $observed = $this->agree(static function (string $engine): array {
