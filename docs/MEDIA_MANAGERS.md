@@ -73,11 +73,34 @@ library that had no first fill open for the next plain scan,
 A manager that answers that it has none of at least
 `SettingsRegistry::SERVARR_NO_MATCH_WARNING_TITLES` titles, none of that many titles that make up a
 whole library folder, or none of the two or more titles Tabularr
-holds for it, nearly always has a wrong path mapping. The pass logs a warning, and the run's closing line
-says so with the count, the library folder where it is not the whole connection, and where to look, and
-the run closes at warning level, `UnlistedTitles::hintsAtAPathMapping()`, so it
-does not read as one with nothing wrong. The line counts those titles there alone. A connection that
-had a title in another pass of the same run, or did not answer for one, is not said to have none.
+holds for it, may have a wrong path mapping, or may not have those titles at all. Where Sonarr or Radarr
+has none of at least that many titles of a pass or of a library folder, the list of every item it sent,
+which the pass already holds, tells the two apart, through
+`ServarrTitlesElsewhere`: a title is the same item when its TheTVDB or TMDB ID is, which the folder name
+gives, or else the title's own sources, or the manager's row of it, held now or kept since it let the
+title go. The manager's own ID proves nothing there, because a manager gives its IDs out again once its
+database is built anew. An item whose path leads to another title Tabularr has, as the same film in a
+second library folder does, or to a folder Tabularr can see, as after a person moved the folder in the
+manager, is no title under another path, and each look at the disk goes through `UnreachableRootGuard`.
+That gives three cases:
+
+- The manager has some of the titles under another path, one or more. The mapping is wrong, so those
+  titles stay managed by it, and the pass logs a warning that names the path it has them under, such
+  as "It has 9 of them under /movies/Kids, so Tabularr keeps those 9 as managed by Lab Radarr".
+- The manager has none of them. Nobody added them there, or a person deleted them, so no warning is
+  written, and the titles count as any title the manager does not have. A title it held is let go.
+- No title holds an ID, a read failed, or the disk did not answer. Nothing can be told, so the pass
+  logs the warning that a wrong path mapping is the usual cause, as it does for every Lidarr album,
+  because Lidarr's artist list cannot prove an album held under another path without asking Lidarr
+  for the albums of each artist.
+
+In the first and the third case the run's closing line says so with the count, the library folder where
+it is not the whole connection, the manager's path where it showed one, and where to look, and the run
+closes at warning level, `UnlistedTitles::hintsAtAPathMapping()`, so it does not read as one with
+nothing wrong. The line counts those titles there alone. A connection that had a title in another pass
+of the same run, or did not answer for one, is not said to have none, and neither is a library folder
+in which another pass found a title. `UnlistedTitles` counts each title in its library folder, so the
+passes of a run add up.
 
 A manager that answers that it lists no title in a title's folder no longer manages the title, so
 the pass removes that connection's rows of the title through `MediaManagerTitleRepository::release()`,
@@ -86,8 +109,9 @@ it. The releases of one pass run in one transaction, so a failed delete leaves e
 pass as it was. A connection whose answer would release every title it holds releases
 none of them, because an empty catalog or a wrong path mapping answers that way for all of them at
 once, and the pass logs a warning that names the connection and how many titles it kept, which the
-Events page shows. A pass that already warned that the connection matched none of the titles it
-asked about logs no second warning. The guard holds only for a connection that holds more than one
+Events page shows. A pass that already judged the connection matched none of the titles it asked
+about logs no second warning: it warned of it, or the manager's list showed that it does not have
+them. A title the manager has under another path is never released, whatever its connection keeps. The guard holds only for a connection that holds more than one
 title, so the one title of a one-title connection is released when the manager's complete answer no
 longer lists it. A connection that answered only in part releases nothing in that pass, because a
 title the failed part would have found looks the same as one the manager no longer holds: a title it

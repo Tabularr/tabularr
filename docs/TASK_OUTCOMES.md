@@ -291,7 +291,8 @@ after it and replaces the task's sentence.
 closing sentence the task wrote supersedes the counts wording, as the library scan's does
 for a directory it could not open. `scopeIncomplete` marks a run that covered less than it
 was asked to, which needs attention without being a failure. A run that asked a media manager about
-titles it has none of, in all or in one library folder, carries it too, because a wrong path mapping answers so.
+titles it has none of, in all or in one library folder, carries it too, because a wrong path mapping
+answers so, unless the manager's own list showed that it does not have them at all.
 
 A run in which files failed opens its sentence with the counts the Task Dashboard row's progress
 column shows, as in "3,346 of 65,642 files failed, 62,296 were checked, and 3,171 would change."
