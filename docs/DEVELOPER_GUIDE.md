@@ -430,7 +430,8 @@ enforces.
 - A queued run that waits for a start time set on it, its `not_before` still ahead, is not
   supposed to run yet, so nothing that shows what is running or about to run shows or counts it
   until that time: the Task Dashboard's Active Now and its count, the top bar's task count, the
-  sidebar's Task Activity, the Media Table's task chips, and the scan button. Each reads itself
+  sidebar's Task Activity, the Media Table's task chips, the scan buttons, and `tasks.queued` of
+  the API's system summary. Each page reads itself
   again when the first such run starts, and a run brought forward shows at once. A run that waits
   behind a concurrency limit or another run is really waiting to run, so it keeps its card.
   `StartTimeWait` is the one authority, shared with the queue's claim, and the history keeps the

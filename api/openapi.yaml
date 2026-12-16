@@ -7085,7 +7085,7 @@ components:
               description: 'Runs working now, starting and winding down included.'
             queued:
               type: integer
-              description: Runs waiting in the queue.
+              description: 'Runs waiting in the queue for their turn. A run that waits for a start time set on it is left out until that time comes.'
             failedUnreviewed:
               type: integer
               description: 'Runs that failed or ended with errors and that nobody marked reviewed on the Task Dashboard.'

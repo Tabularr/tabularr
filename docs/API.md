@@ -729,7 +729,9 @@ Files, the error and warning rows of the Events page in the last 24 hours, the h
 its count of problems, its count of reminders, and its count of checks that could not run, which
 it keeps apart as the top bar does, and
 what the last update check found. `SystemSummary` in the spec names
-each field.
+each field. `tasks.queued` leaves out a queued run that waits for a start time set on it, such as
+a schedule's run that starts at midnight, until that time comes, as the top bar's task count does,
+because that run is not supposed to run yet, and a run that waits behind another run is counted.
 
 ```jsonc
 { "data": {
