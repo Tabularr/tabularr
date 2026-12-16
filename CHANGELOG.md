@@ -351,8 +351,10 @@ All notable changes to this project are documented here. The format follows
   too: joined with " + " in `{Episode Title}` and with `and` in `{Episode CleanTitle}`, without part
   endings such as `(1)`, and with a title that comes up again written once. A length such as
   `{Episode Title:40}` keeps the first and the last title. Split Multi-Episode Files ends the titles
-  of its new files the same way, and reads the titles in a name at each " + ". Files you named before
-  get the new name the next time you rename them.
+  of its new files the same way, and reads the titles in a name at each " + ". A token written all in
+  capitals or all in lowercase, such as `{EPISODE TITLE}`, changes accented, Greek, and Cyrillic
+  letters too, so `Café` becomes `CAFÉ` and not `CAFé`. Files you named before get the new name the
+  next time you rename them.
 - **Connections — Add Titles Back to Media Manager gives a series the type it had.** A daily series
   came back to Sonarr as Standard, and an anime series came back as Anime only when its genres
   included Anime. A series now comes back as the Standard, Daily, or Anime series it was. Only a
@@ -434,6 +436,12 @@ All notable changes to this project are documented here. The format follows
   turns with the tasks on what is in that library only when it renames, moves, or deletes files, so a
   long conversion of a library holds back no import. A dry run and every task that only reads still
   run beside the others, and so does a library scan.
+- **Tasks — A task on a whole library that waits for a long conversion no longer holds back the tasks
+  after it.** While a rename of a library waited for a conversion in it, every task you started
+  afterward on a file of that library waited for the rename, new imports and their subtitles included.
+  Once the conversion has run for 10 minutes, the later tasks go ahead. The waiting task still goes
+  before them while it only waits for short tasks, and it starts as soon as no running task holds its
+  files.
 - **Tasks — Renaming a title folder waits for a file in it that another task is changing.** While a
   task worked through a whole library, a rename of a title folder could move the file it was
   converting. Rename Title Folders to Match Media Manager, Rename Title Folders from Template,

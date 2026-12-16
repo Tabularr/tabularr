@@ -451,6 +451,13 @@ final class FilenameTemplateEngine
         return implode(' ', $names);
     }
 
+    /**
+     * The text in capitals for a token in all capitals, and in lowercase for one in all lowercase.
+     *
+     * Sonarr gives each letter the one letter that stands for its other case, so `ß` stays as it is
+     * rather than become `SS`, a sigma at the end of a word becomes `σ`, and the Turkish `İ` and `ı`,
+     * whose other case depends on the language, stay. The JavaScript preview does the same.
+     */
     private static function applyTokenCase(string $name, string $text): string
     {
         $letters = preg_replace('/[^A-Za-z]/', '', $name);
@@ -458,13 +465,26 @@ final class FilenameTemplateEngine
             return $text;
         }
         if (strtoupper($letters) === $letters) {
-            return strtoupper($text);
+            return self::withCase($text, MB_CASE_UPPER_SIMPLE, 'ı');
         }
         if (strtolower($letters) === $letters) {
-            return strtolower($text);
+            return self::withCase($text, MB_CASE_LOWER_SIMPLE, 'İ');
         }
 
         return $text;
+    }
+
+    /**
+     * The text in the case, with each `$kept` letter as it was.
+     *
+     * @param non-empty-string $kept
+     */
+    private static function withCase(string $text, int $case, string $kept): string
+    {
+        return implode($kept, array_map(
+            static fn(string $part): string => mb_convert_case($part, $case, 'UTF-8'),
+            explode($kept, $text),
+        ));
     }
 
     private static function truncate(string $input, int $maxLength): string

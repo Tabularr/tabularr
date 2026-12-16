@@ -7,6 +7,7 @@ namespace App\Web\Presenters;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ListWords;
 use App\Tasks\Execution\Models\JobLifecycle;
+use App\Tasks\Execution\QueuedJobGate;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\PathHolds;
 use App\Tasks\Jobs\RunReach;
@@ -21,12 +22,13 @@ use App\Tasks\Jobs\WholeLibraryFolders;
  * A run queued behind a conflicting task stores "Waiting for a conflicting task to finish." when it
  * is queued, and keeps that line until it starts, so the line named no run, and it stayed after the
  * conflicting run ended while the run still waited for an earlier run of its own task. The rules
- * here are the queue's own, as {@see \App\Tasks\Execution\QueuedJobGate} applies them: a run waits
+ * here are the queue's own, as {@see QueuedJobGate} applies them: a run waits
  * while a run of a task it conflicts with is starting, running, or stopping, while an earlier run
  * of its own task is active when the task runs one at a time, and, when its task changes files, while
  * a run at work or an earlier waiting run holds one of its paths, as {@see PathHolds} and
- * {@see RunReach} say. A run that waits for a later start, or for nothing these rules name, keeps
- * the line it stored.
+ * {@see RunReach} say. An earlier waiting run holds nothing while a run at work it waits for
+ * started by {@see QueuedJobGate::longSince()}. A run that waits for a later start, or
+ * for nothing these rules name, keeps the line it stored.
  */
 final readonly class QueuedRunWaits
 {
@@ -47,12 +49,18 @@ final readonly class QueuedRunWaits
         usort($byId, static fn(TaskJob $a, TaskJob $b): int => $a->id <=> $b->id);
         $lines = [];
         $held = new PathHolds();
+        $heldForLong = new PathHolds();
+        $longSince = QueuedJobGate::longSince();
         $jobs = [];
         foreach ($byId as $job) {
             $jobs[$job->id] = $job;
             $definition = $registry->get($job->taskKey);
             if ($definition !== null && $definition->mutatesFiles() && self::hasStarted($job)) {
-                $held->hold($job->id, $job->targetPaths, RunReach::of($definition, $job->options, $libraries));
+                $reach = RunReach::of($definition, $job->options, $libraries);
+                $held->hold($job->id, $job->targetPaths, $reach);
+                if ($job->startedAt !== null && DbClock::normalize($job->startedAt) <= $longSince) {
+                    $heldForLong->hold($job->id, $job->targetPaths, $reach);
+                }
             }
         }
         $waiting = new PathHolds();
@@ -87,7 +95,9 @@ final readonly class QueuedRunWaits
                 $holderId = $held->holderOf($queued->targetPaths, $reach) ?? $waiting->holderOf($queued->targetPaths, $reach);
                 if ($holderId !== null) {
                     $holders = [$jobs[$holderId]];
-                    $waiting->hold($queued->id, $queued->targetPaths, $reach);
+                    if ($heldForLong->holderOf($queued->targetPaths, $reach) === null) {
+                        $waiting->hold($queued->id, $queued->targetPaths, $reach);
+                    }
                 }
             }
             if ($holders === []) {

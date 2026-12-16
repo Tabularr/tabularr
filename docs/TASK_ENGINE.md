@@ -481,7 +481,14 @@ compared exactly it seeks the lock table's own index, one statement for the lock
 for those on the folders above them, and one for those under them, however many paths there are.
 
 A run that waits for a path alone keeps its turn: no run queued after it starts on a path that
-overlaps its own, or a run on a whole library would wait for as long as imports keep arriving. A run
+overlaps its own, or a run on a whole library would wait for as long as imports keep arriving. It
+gives up its turn while a run at work it waits for started `QUEUE_TURN_YIELD_SECONDS`, ten minutes,
+ago or earlier, because every import of the library would otherwise wait for a conversion of hours
+together with it. The turn comes back once every run at work it waits for is younger than that, so
+short runs cannot keep it waiting, while long ones that overlap each other can. `QueuedJobGate::longSince()` is the cutoff
+for the queue and for the cards alike. The queue is read when a run ends, when one is launched, and at
+each scheduling pass of the background runner, so a run that may go ahead starts within
+`SchedulingDuty::TICK_SECONDS`, 30 seconds, of the ten minutes when nothing else happens. A run
 that also waits for its task's own limit, for a conflicting task, or for a later start holds no
 turn yet. Each run waits only for runs at work and for runs queued before it, and no run waits for
 another while it holds a lock, except for a file claim, which gives up after

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\Jobs;
 
 use App\Config\Config;
+use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
@@ -12,6 +13,7 @@ use App\Core\Files\SameFileOnDisk;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryRepository;
 use App\Tasks\Execution\QueuedJobGate;
@@ -277,6 +279,53 @@ final class FolderLockTest extends TestCase
         self::assertSame(3, $this->gate($repo)->claimNextEligible($this->allKeys(), (int) getmypid())?->id);
     }
 
+    /**
+     * A waiting run gives up its turn while a run it waits for has been at work for ten minutes,
+     * because a conversion of hours would otherwise keep every import of the library waiting with
+     * it. A run it waits for that is younger keeps the turn, and so does one that has not begun.
+     */
+    public function testALaterRunGoesAheadOnceTheRunAWaitingOneWaitsForHasRunForTenMinutes(): void
+    {
+        $repo = $this->repo(HostPlatform::Linux);
+        $this->job(1, ConvertToMkv::class, 'running', ['/tv/Show/Season 1'], getmypid() ?: 0);
+        $this->job(2, RenameFromMediaInfo::class, 'queued', ['/tv']);
+        $this->job(3, CleanSubtitleFiles::class, 'queued', ['/tv/Other/a.mkv']);
+        $this->job(4, CleanSubtitleFiles::class, 'queued', ['/tv/Show/Season 1/b.mkv']);
+        self::assertNull($this->next($repo), 'A run that has no start yet is a new one.');
+
+        $this->startedAgo(1, SettingsRegistry::QUEUE_TURN_YIELD_SECONDS - 5);
+        self::assertNull($this->next($repo), 'The rename keeps its turn until the ten minutes are over.');
+
+        $this->startedAgo(1, SettingsRegistry::QUEUE_TURN_YIELD_SECONDS);
+        self::assertSame(3, $this->next($repo));
+        self::assertNull($this->next($repo), 'Neither the rename nor a run on a file of the season starts beside the conversion.');
+
+        $this->end(1);
+        $this->startedAgo(3, 5);
+        self::assertNull($this->next($repo), 'The rename waits for the short run alone now, so it has its turn again.');
+        $this->end(3);
+        self::assertSame(2, $this->next($repo), 'It starts as soon as nothing at work holds its files.');
+        self::assertNull($this->next($repo));
+    }
+
+    /** A run that waits for another waiting run waits its turn too, and goes ahead of it when that one gives up its turn. */
+    public function testAWaitingRunBehindOneThatGaveUpItsTurnKeepsItsOwnPlace(): void
+    {
+        $repo = $this->repo(HostPlatform::Linux);
+        $this->job(1, ConvertToMkv::class, 'running', ['/tv/Show/a.mkv'], getmypid() ?: 0);
+        $this->startedAgo(1, SettingsRegistry::QUEUE_TURN_YIELD_SECONDS + 60);
+        $this->job(2, MoveFiles::class, 'running', ['/tv/Other/b.mkv'], getmypid() ?: 0);
+        $this->startedAgo(2, 30);
+        $this->job(3, RenameFromMediaInfo::class, 'queued', ['/tv']);
+        $this->job(4, ConvertToMkv::class, 'queued', ['/tv/Other']);
+        $this->job(5, CleanSubtitleFiles::class, 'queued', ['/tv/Other/c.mkv']);
+        $this->job(6, CleanSubtitleFiles::class, 'queued', ['/tv/Third/d.mkv']);
+
+        self::assertSame(6, $this->next($repo), 'The run on the folder waits for a short one, so the run on its file waits behind it.');
+        $this->end(2);
+        self::assertSame(4, $this->next($repo));
+    }
+
     /** A run that waits for its own task's limit holds no turn, so it keeps nothing else from starting. */
     public function testARunThatWaitsForItsTasksLimitHoldsNothing(): void
     {
@@ -363,6 +412,16 @@ final class FolderLockTest extends TestCase
         $stmt->bindValue(':pid', $pid, SQLITE3_INTEGER);
         $stmt->bindValue(':options', json_encode((object) ($dry ? ['dry_run' => true] : $options), JSON_THROW_ON_ERROR), SQLITE3_TEXT);
         self::assertNotFalse($stmt->execute());
+    }
+
+    private function next(TaskQueueRepository $repo): ?int
+    {
+        return $this->gate($repo)->claimNextEligible($this->allKeys(), (int) getmypid())?->id;
+    }
+
+    private function startedAgo(int $id, int $seconds): void
+    {
+        $this->db->exec("UPDATE jobs SET started_at = '" . DbClock::fromTimestamp(time() - $seconds) . "' WHERE id = $id");
     }
 
     private function end(int $id): void

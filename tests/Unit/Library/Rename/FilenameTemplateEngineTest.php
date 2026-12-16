@@ -48,6 +48,25 @@ final class FilenameTemplateEngineTest extends TestCase
         self::assertSame('Missing.Dead.or.Alive', FilenameTemplateEngine::render('{Series.CleanTitle}', $context)->stem);
     }
 
+    /**
+     * A token in all capitals or in all lowercase changes the letters Sonarr changes, such as the
+     * one in `Café`, and leaves the ones it leaves, such as `ß` and the Turkish `İ` and `ı`.
+     */
+    public function testTheCaseOfATokenChangesTheLettersSonarrChanges(): void
+    {
+        $fixture = json_decode((string) file_get_contents(dirname(__DIR__, 3) . '/Fixtures/sonarr-token-case.json'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($fixture);
+        /** @var list<array{title: string, upper: string, lower: string}> $cases */
+        $cases = $fixture['cases'];
+        self::assertGreaterThan(100, count($cases));
+        foreach ($cases as $case) {
+            $context = new TemplateContext(['episodetitle' => $case['title']]);
+            self::assertSame('x' . $case['upper'], FilenameTemplateEngine::render('x{EPISODE TITLE}', $context)->stem);
+            self::assertSame('x' . $case['lower'], FilenameTemplateEngine::render('x{episode title}', $context)->stem);
+            self::assertSame('x' . $case['title'], FilenameTemplateEngine::render('x{Episode Title}', $context)->stem);
+        }
+    }
+
     /** Rendered tokens honor Unicode lengths and remove invalid filename characters. */
     public function testMetadataTokensRespectFormattingAndFilenameCleanup(): void
     {

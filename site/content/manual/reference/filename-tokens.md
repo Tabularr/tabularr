@@ -146,7 +146,7 @@ These tokens are accepted, but Tabularr has no value for them, so each prints no
 
 ### Capitals and spaces
 
-A token name written all in capitals prints its value in capitals, and one written all in lowercase prints it in lowercase. Any other mix prints the value as it is. Numbers aren't affected.
+A token name written all in capitals prints its value in capitals, and one written all in lowercase prints it in lowercase, so `{EPISODE TITLE}` prints `Café` as `CAFÉ`. Any other mix prints the value as it is. Numbers aren't affected.
 
 | Template | Prints |
 |---|---|

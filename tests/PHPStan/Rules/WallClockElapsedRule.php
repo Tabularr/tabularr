@@ -150,6 +150,9 @@ final class WallClockElapsedRule implements Rule
         'Streaming/HlsOutputDuty.php' => [
             'time() - SettingsRegistry::HLS_OUTPUT_QUIET_SECONDS' => 'A stream directory is quiet by the modification times ffmpeg gives its files.',
         ],
+        'Tasks/Execution/QueuedJobGate.php' => [
+            'time() - SettingsRegistry::QUEUE_TURN_YIELD_SECONDS' => 'How long a run has been at work compares with the start its worker persisted.',
+        ],
         'Tasks/Execution/TaskStallDuty.php' => [
             'time() - (int) ceil(SettingsRegistry::PATH_ANSWER_PATIENCE_SECONDS)' => 'The stall backstop compares with job activity persisted by task workers.',
         ],

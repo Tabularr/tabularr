@@ -107,6 +107,25 @@ final class QueuedRunWaitsTest extends TestCase
         self::assertSame('Waiting for Rename from MediaInfo #30 to finish.', self::lineFor([$renames, $file], $file));
     }
 
+    /**
+     * Once a conversion has run for ten minutes, the run that waits for it still names it, and a
+     * later run that only waited its turn behind that one waits for nothing.
+     */
+    public function testALaterRunNamesNoWaitingRunThatGaveUpItsTurn(): void
+    {
+        $waits = self::job(41, TaskKeys::of(RenameFromMediaInfo::class), 'queued', null, ['/tv']);
+        $later = self::job(42, TaskKeys::of(CleanSubtitleFiles::class), 'queued', null, ['/tv/Other/a.mkv']);
+        $converting = static fn(int $for): TaskJob => self::job(40, TaskKeys::of(ConvertToMkv::class), 'running', null, ['/tv/Show'], [], DbClock::fromTimestamp(time() - $for));
+
+        $young = [$converting(60), $waits, $later];
+        self::assertSame('Waiting for Convert to MKV #40 to finish.', self::lineFor($young, $waits));
+        self::assertSame('Waiting for Rename from MediaInfo #41 to finish.', self::lineFor($young, $later));
+
+        $old = [$converting(SettingsRegistry::QUEUE_TURN_YIELD_SECONDS), $waits, $later];
+        self::assertSame('Waiting for Convert to MKV #40 to finish.', self::lineFor($old, $waits));
+        self::assertSame(self::STORED, self::lineFor($old, $later));
+    }
+
     /** @param list<TaskJob> $active */
     private static function lineFor(array $active, TaskJob $job): string
     {
@@ -127,7 +146,7 @@ final class QueuedRunWaitsTest extends TestCase
      * @param list<string> $paths
      * @param array<string, mixed> $options
      */
-    private static function job(int $id, string $taskKey, string $status, ?string $notBefore = null, array $paths = [], array $options = []): TaskJob
+    private static function job(int $id, string $taskKey, string $status, ?string $notBefore = null, array $paths = [], array $options = [], ?string $startedAt = null): TaskJob
     {
         return new TaskJob(
             id               : $id,
@@ -149,7 +168,7 @@ final class QueuedRunWaitsTest extends TestCase
             cancelRequestedAt: null,
             canceledAt       : null,
             queuedAt         : '2026-12-14 22:26:53',
-            startedAt        : null,
+            startedAt        : $startedAt,
             finishedAt       : null,
             createdAt        : '2026-12-14 22:26:53',
             updatedAt        : '2026-12-14 22:26:53',

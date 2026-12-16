@@ -332,6 +332,40 @@ function truncateTitles(joined, first, last, maxLength) {
 }
 
 /**
+ * A letter in capitals, as Sonarr writes it and `FilenameTemplateEngine::applyTokenCase()` does: the
+ * one letter that stands for it, or the letter itself when its capital is two letters, as that of
+ * `ß` is, or depends on the language, as that of the Turkish `ı` does.
+ *
+ * @param {string} letter
+ * @returns {string}
+ */
+function upperLetter(letter) {
+    const upper = letter.toUpperCase();
+    if (letter === "ı") {
+        return letter;
+    }
+    if ([...upper].length === 1) {
+        return upper;
+    }
+    // A Greek vowel with a small iota below it has one capital letter 8 or 9 places on.
+    const code = letter.codePointAt(0) ?? 0;
+    return [code + 8, code + 9].map((place) => String.fromCodePoint(place))
+        .find((capital) => capital.toLowerCase() === letter) ?? letter;
+}
+
+/**
+ * A letter in lowercase, as {@link upperLetter} gives its capital. Letter by letter, a sigma at the
+ * end of a word is like any other.
+ *
+ * @param {string} letter
+ * @returns {string}
+ */
+function lowerLetter(letter) {
+    const lower = letter.toLowerCase();
+    return [...lower].length === 1 ? lower : letter;
+}
+
+/**
  * @param {string} token
  * @param {string} text
  * @returns {string}
@@ -342,10 +376,10 @@ function applyTokenCase(token, text) {
         return text;
     }
     if (letters.toUpperCase() === letters) {
-        return text.toUpperCase();
+        return Array.from(text, upperLetter).join("");
     }
     if (letters.toLowerCase() === letters) {
-        return text.toLowerCase();
+        return Array.from(text, lowerLetter).join("");
     }
     return text;
 }
