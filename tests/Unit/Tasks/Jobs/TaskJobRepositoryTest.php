@@ -322,6 +322,93 @@ final class TaskJobRepositoryTest extends TestCase
         self::assertSame(6, self::assertSucceeded($this->repo->countActiveJobs()));
     }
 
+    /**
+     * The API's system summary answers `tasks.queued` from this count, and a dashboard tile that
+     * shows it must never say a task waits all day for a schedule queued for midnight, so a queued
+     * run that waits for its start time is left out, as the top bar's count leaves it out. A run
+     * that waits behind another run, one whose start has come, and one the clock left too far
+     * ahead are queued and counted.
+     */
+    public function testTheUnfinishedCountLeavesOutAQueuedRunThatWaitsForItsStartTime(): void
+    {
+        $now = time();
+        $soon = DbClock::fromTimestamp($now + 600);
+        $past = DbClock::fromTimestamp($now - 60);
+        $farAhead = DbClock::fromTimestamp($now + SettingsRegistry::TASK_LAUNCH_DELAY_LIMIT_SECONDS + 3600);
+        $this->db->exec("DELETE FROM jobs");
+        $this->db->exec(
+            "INSERT INTO jobs (id, task_key, status, not_before) VALUES
+                (9101, 'waits-for-midnight', 'queued', '{$soon}'),
+                (9102, 'waits-behind-another', 'queued', NULL),
+                (9103, 'start-has-come', 'queued', '{$past}'),
+                (9104, 'clock-ran-ahead', 'queued', '{$farAhead}'),
+                (9105, 'running-task', 'running', NULL),
+                (9106, 'starting-task', 'starting', '{$soon}')",
+        );
+
+        self::assertSame(['queued' => 3, 'running' => 2], self::assertSucceeded($this->repo->countUnfinished()));
+    }
+
+    /**
+     * Many runs that wait for later start times, such as a webhook's runs for a large import, must
+     * never push a run that works now out of the list the pages read, because the pages leave the
+     * waiting runs out after the read and would then show nothing at work. The runs due now come
+     * first in their own read, and the waiting runs, soonest start first, in another.
+     */
+    public function testRunsDueNowAreListedApartFromAnyNumberOfRunsThatWaitForTheirStartTime(): void
+    {
+        $now = time();
+        $this->db->exec("DELETE FROM jobs");
+        $this->db->exec("INSERT INTO jobs (id, task_key, status) VALUES (1, 'long-conversion', 'running'), (2, 'behind-the-conversion', 'queued')");
+        for ($id = 100; $id < 400; $id++) {
+            $startsAt = DbClock::fromTimestamp($now + 600 + (400 - $id));
+            $this->db->exec("INSERT INTO jobs (id, task_key, status, not_before) VALUES ({$id}, 'webhook-run', 'queued', '{$startsAt}')");
+        }
+
+        $due = self::assertSucceeded($this->repo->listRunsDueNow());
+        $waits = self::assertSucceeded($this->repo->listStartTimeWaits(5));
+
+        self::assertSame([2, 1], array_map(static fn(TaskJob $job): int => $job->id, $due));
+        self::assertSame([399, 398, 397, 396, 395], array_map(static fn(TaskJob $job): int => $job->id, $waits), 'The soonest start comes first.');
+        self::assertNotContains(1, array_map(static fn(TaskJob $job): int => $job->id, self::assertSucceeded($this->repo->listActiveJobs())), 'The single read of every unfinished run loses the running run under 300 waiting runs.');
+    }
+
+    /**
+     * The top bar reads the count on every page load and every refresh, and the pages read the
+     * list, so both seek the status index rather than read every run in the history, which the
+     * planner chose for both on a copy of a real history with statistics, and which a long
+     * history makes slower with every run kept.
+     */
+    public function testTheRunsDueNowSeekTheStatusIndexOnAHistoryWithStatistics(): void
+    {
+        $this->db->exec("DELETE FROM jobs");
+        $this->db->exec('BEGIN');
+        for ($id = 1; $id <= 3000; $id++) {
+            $this->db->exec("INSERT INTO jobs (id, task_key, status, finished_at) VALUES ({$id}, 'history', 'completed', CURRENT_TIMESTAMP)");
+        }
+        $this->db->exec("INSERT INTO jobs (id, task_key, status) VALUES (3001, 'at-work', 'running')");
+        for ($id = 3002; $id < 3302; $id++) {
+            $this->db->exec("INSERT INTO jobs (id, task_key, status, not_before) VALUES ({$id}, 'later', 'queued', datetime('now', '+1 hour'))");
+        }
+        $this->db->exec('COMMIT');
+        $this->db->exec('ANALYZE');
+
+        foreach (['runsDueNowCountSql', 'runsDueNowListSql'] as $builder) {
+            $built = new \ReflectionMethod(TaskJobRepository::class, $builder)->invoke(null);
+            self::assertIsString($built);
+            $sql = str_replace(':limit', '200', $built);
+            $plan = $this->db->query('EXPLAIN QUERY PLAN ' . $sql);
+            self::assertNotFalse($plan);
+            $details = [];
+            while (($row = $plan->fetchArray(SQLITE3_ASSOC)) !== false) {
+                $details[] = RowCast::string($row['detail'] ?? null);
+            }
+            self::assertContains('SEARCH jobs USING INDEX idx_jobs_status (status=?)', $details, $builder . ': ' . implode(' / ', $details));
+        }
+        self::assertSame(1, self::assertSucceeded($this->repo->countRunsDueNow())->count);
+        self::assertSame([3001], array_map(static fn(TaskJob $job): int => $job->id, self::assertSucceeded($this->repo->listRunsDueNow())));
+    }
+
     public function testNoRunsDueNowCountsZeroWithNoStart(): void
     {
         $this->db->exec("DELETE FROM jobs");

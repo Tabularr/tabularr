@@ -29,8 +29,6 @@ const log = createLogger("scan-refresh", "Sidebar scan refresh failures");
  * connection down, so the button still reaches the real scan state rather than sticking.
  */
 
-const ACTIVE_STATUSES = ["queued", "running", "starting"];
-
 /**
  * Says whether a task belongs to the scan family, the `scanFamily` role of the layout's task
  * key map. The family's tasks carry distinct labels so the task log says which kind of scan
@@ -179,21 +177,18 @@ export async function confirmScanAction(preset, scope) {
 export const SCAN_FALLBACK_INTERVAL_MS = 5000;
 
 /**
- * Checks once whether a Library Scan job is active.
+ * Checks once whether a scan is in flight, as the server draws the Scan Libraries button from it.
  *
- * The Mercure event handler calls it once per pushed event, and the fallback poll calls it
- * each tick. It never throws and resolves false on any error.
+ * The server decides, because a queued scan that waits for a start time set on it, such as a
+ * schedule queued for midnight, is not supposed to run yet and is not in flight, and only the
+ * server's clock says whether its start has come. The Mercure event handler calls it once per
+ * pushed event, and the fallback poll calls it each tick. It never throws and resolves false on
+ * any error.
  * @returns {Promise<boolean>}
  */
 export function isLibraryScanActive() {
-    return requestJson("/ui/tasks?limit=200&include_meta=0")
-        .then((response) => (response.ok ? response.data : null))
-        .then((result) => {
-            const jobs = Array.isArray(result?.data?.jobs) ? result.data.jobs : [];
-            return jobs.some(/** @param {{taskKey?: string, status?: string}} job */(job) =>
-                isScanTaskKey(job?.taskKey)
-                && ACTIVE_STATUSES.includes(String(job?.status || "").toLowerCase()));
-        });
+    return requestJson("/ui/tasks/scan-state")
+        .then((response) => response.ok && /** @type {{active?: unknown}} */ (response.data)?.active === true);
 }
 
 /**

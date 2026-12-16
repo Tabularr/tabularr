@@ -79,22 +79,41 @@ describe("media-table-scan", () => {
     });
 
     describe("isLibraryScanActive", () => {
-        const mockJobs = (jobs) => {
-            global.fetch = vi.fn().mockResolvedValue({ok: true, status: 200, json: () => Promise.resolve({data: {jobs}})});
+        /**
+         * The server's answer to each read: the task list, which holds every run, and the scan
+         * state the Scan Libraries button is drawn from.
+         *
+         * @param {Array<{taskKey: string, status: string}>} jobs
+         * @param {boolean} active
+         */
+        const mockServer = (jobs, active) => {
+            global.fetch = vi.fn((url) => Promise.resolve({
+                ok: true,
+                status: 200,
+                json: () => Promise.resolve(String(url).startsWith("/ui/tasks/scan-state") ? {ok: true, active} : {ok: true, data: {jobs}}),
+            }));
         };
 
-        it("is true when a Library Scan job is queued/running/starting", async () => {
-            mockJobs([{taskKey: TASK_KEYS.libraryScan, status: "running"}]);
+        it("is true when the server says a scan is in flight", async () => {
+            mockServer([{taskKey: TASK_KEYS.libraryScan, status: "running"}], true);
             expect(await isLibraryScanActive()).toBe(true);
+            expect(String(global.fetch.mock.calls[0][0])).toBe("/ui/tasks/scan-state");
         });
 
         it("is false when the scan job has finished", async () => {
-            mockJobs([{taskKey: TASK_KEYS.libraryScan, status: "completed"}]);
+            mockServer([{taskKey: TASK_KEYS.libraryScan, status: "completed"}], false);
             expect(await isLibraryScanActive()).toBe(false);
         });
 
-        it("is false when no scan job is present", async () => {
-            mockJobs([{taskKey: "e40c0c9c", status: "running"}]);
+        // A scheduled scan queued for midnight is not supposed to run yet, so the path bar's scan
+        // button must not spin all day, and only the server can tell it waits for its start time.
+        it("is false while the only queued scan waits for its start time, as the server decides", async () => {
+            mockServer([{taskKey: TASK_KEYS.libraryScan, status: "queued"}], false);
+            expect(await isLibraryScanActive()).toBe(false);
+        });
+
+        it("is false when the answer is not a scan state", async () => {
+            global.fetch = vi.fn().mockResolvedValue({ok: true, status: 200, json: () => Promise.resolve({ok: true})});
             expect(await isLibraryScanActive()).toBe(false);
         });
 
@@ -224,8 +243,8 @@ describe("media-table-scan", () => {
     });
 
     describe("installScanFallbackPoll", () => {
-        const activeScan = {data: {jobs: [{taskKey: TASK_KEYS.libraryScan, status: "running"}]}};
-        const noScan = {data: {jobs: []}};
+        const activeScan = {ok: true, active: true};
+        const noScan = {ok: true, active: false};
         /** @param {object} payload */
         const mockTasks = (payload) => {
             global.fetch = vi.fn().mockResolvedValue({ok: true, status: 200, json: () => Promise.resolve(payload)});
