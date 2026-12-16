@@ -6,8 +6,8 @@ namespace App\Core\Utils;
 
 use App\Core\Files\FilesystemLink;
 use App\Core\Logging\LogCategory;
-use App\Core\Logging\LogText;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use FilesystemIterator;
 use Generator;
 use RecursiveDirectoryIterator;

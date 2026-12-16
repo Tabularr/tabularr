@@ -6,8 +6,8 @@ namespace App\MediaServer\Notify;
 
 use App\Core\Files\FolderListing;
 use App\Core\Logging\LogCategory;
-use App\Core\Logging\LogText;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 
 /** Makes the {@see RemovalLedger} of a run, and finds the ones that runs left behind. */
 class RemovalLedgers

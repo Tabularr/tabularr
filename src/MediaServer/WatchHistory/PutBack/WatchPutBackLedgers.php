@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\MediaServer\WatchHistory\PutBack;
 
 use App\Core\Logging\LogCategory;
-use App\Core\Logging\LogText;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\Json;
 
 /** Makes the {@see WatchPutBackLedger} of a run, and finds the ones nobody works with. */

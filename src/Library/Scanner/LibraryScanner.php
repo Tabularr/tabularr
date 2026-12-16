@@ -6,8 +6,8 @@ namespace App\Library\Scanner;
 
 use App\Config\Registry\LibraryRegistry;
 use App\Core\Logging\LogChannel;
-use App\Core\Logging\LogText;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Progress\StageSnapshot;
