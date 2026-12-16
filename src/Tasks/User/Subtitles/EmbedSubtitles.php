@@ -476,6 +476,10 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
             ? $this->ffmpegEmbedder->embed($taskRunFile, $collection, $keepExisting, true)
             : $this->embedder->embed($taskRunFile, $collection, $keepExisting)
         )->log($this->resultHandler, __METHOD__);
+        // mkvmerge lists the tracks of the files it was given, before the copies among them go.
+        $added = $convertToMkv && !$embedResult->isFailure()
+            ? $this->embedder->addedTrackCount($collection)->log($this->resultHandler, __METHOD__)
+            : null;
         // The transcode temps have served their purpose regardless of the outcome.
         foreach ($tempSidecars as $temp) {
             @unlink(WindowsLongPath::forPhp($temp));
@@ -496,8 +500,8 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
             return Result::commandFailure("Embed produced no output file\n" . $problem)->withCategory(LogCategory::forClass(self::class));
         }
 
-        if ($convertToMkv) {
-            $complete = $this->refuseLostTracks($taskRunFile, $tempFile, count($sidecars), $keepExisting);
+        if ($added !== null) {
+            $complete = $this->refuseLostTracks($taskRunFile, $tempFile, $added, $keepExisting);
             if ($complete->isFailure()) {
                 @unlink(WindowsLongPath::forPhp($tempFile));
 
@@ -546,21 +550,23 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
      * QuickTime subtitles mkvmerge cannot read. This task holds no output for a person to review,
      * so a conversion that would lose a track changes nothing, where Convert to MKV stages it.
      *
+     * @param Result<int> $added how many tracks the subtitle files add, without which nothing says that the MKV is complete
      * @return Result<mixed>
      */
-    private function refuseLostTracks(TaskRunFile $taskRunFile, string $tempFile, int $embedded, bool $keepsExisting): Result
+    private function refuseLostTracks(TaskRunFile $taskRunFile, string $tempFile, Result $added, bool $keepsExisting): Result
     {
         $source = $this->mediaInfo->getMediaInfoWithInMemoryFallback($taskRunFile)->log($this->resultHandler, __METHOD__);
         $output = $this->mediaInfo->getMediaInfoForPathInMemory($tempFile)->log($this->resultHandler, __METHOD__);
-        if ($source->isFailure() || $output->isFailure()) {
+        $unread = array_find([$added, $source, $output], static fn(Result $read): bool => $read->isFailure());
+        if ($unread !== null) {
             return Result::dependencyFailure('Could not check the tracks of the MKV, so nothing was changed')
-                ->withCause($source->isFailure() ? $source : $output)->withCategory(LogCategory::forClass(self::class));
+                ->withCause($unread)->withCategory(LogCategory::forClass(self::class));
         }
         // The tracks this run adds stand in the MKV beside those the video had, or replace them.
         $leftOut = TracksLeftOut::between(
             $source->getValue(),
             $output->getValue(),
-            removedSubtitles: ($keepsExisting ? 0 : TracksLeftOut::subtitleTracks($source->getValue())) - $embedded,
+            removedSubtitles: ($keepsExisting ? 0 : TracksLeftOut::subtitleTracks($source->getValue())) - $added->getValue(),
         );
 
         return $leftOut === ''
