@@ -10,6 +10,7 @@ import {describe, expect, it} from 'vitest';
 import parityFixture from '../Fixtures/filename-template-parity.json';
 import sonarrFixture from '../Fixtures/sonarr-episode-titles.json';
 import caseFixture from '../Fixtures/sonarr-token-case.json';
+import cutFixture from '../Fixtures/title-token-cuts.json';
 import {
     BLOCKED_ADDRESS_NAMES,
     BLOCKED_COLUMN_NAMES,
@@ -28,6 +29,14 @@ describe('renderFilenameTemplate — the case of a token', () => {
             expect(renderFilenameTemplate('x{EPISODE TITLE}', context, {}).stem).toBe('x' + upper);
             expect(renderFilenameTemplate('x{episode title}', context, {}).stem).toBe('x' + lower);
             expect(renderFilenameTemplate('x{Episode Title}', context, {}).stem).toBe('x' + title);
+        }
+    });
+});
+
+describe('renderFilenameTemplate — a length in a token', () => {
+    it('cuts a title where Sonarr and Radarr cut it', () => {
+        for (const {token, key, value, written} of cutFixture) {
+            expect(renderFilenameTemplate('x[' + token + ']x', {[key]: value}, {}).stem).toBe('x[' + written + ']x');
         }
     });
 });

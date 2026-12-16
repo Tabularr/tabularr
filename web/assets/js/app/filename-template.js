@@ -49,6 +49,9 @@ const KNOWN_KEYS = new Set([
     "artistname", "albumtitle", "medium", "track", "tracktitle",
 ]);
 
+/** The tokens whose length counts the bytes of the title, because Sonarr shortens an episode title apart from every other text. */
+const EPISODE_TITLE_KEYS = new Set(["episodetitle", "episodecleantitle"]);
+
 /** Context keys that print a number, which a `:00` formatter pads rather than truncates. */
 const NUMBER_KEYS = new Set(["season", "episode", "absolute", "medium", "track"]);
 
@@ -265,29 +268,34 @@ function cleanFileName(name) {
 }
 
 /**
+ * The text cut to the length a token names, from its end, or from its start for a negative length,
+ * as `FilenameTemplateEngine::truncate()` cuts it: only when it has more characters than the length,
+ * and then to as many whole characters as fit in that many bytes with the three dots.
+ *
  * @param {string} input
  * @param {number} maxLength
  * @returns {string}
  */
 function truncate(input, maxLength) {
-    if (input === "" || maxLength === 0) {
+    if (input === "" || maxLength === 0 || input.length <= Math.abs(maxLength)) {
         return input;
     }
-    if (input.length <= Math.abs(maxLength)) {
-        return input;
+    const room = Math.max(0, Math.abs(maxLength) - 3);
+    if (maxLength > 0) {
+        return fitting(Array.from(input), room).join("").replace(/[ .]+$/, "") + "{ellipsis}";
     }
-    if (maxLength < 0) {
-        const keep = Math.abs(maxLength) - 3;
-        if (keep < 1) {
-            return "{ellipsis}";
-        }
-        return "{ellipsis}" + input.slice(-keep).replace(/^[ .]+/, "");
-    }
-    const keep = maxLength - 3;
-    if (keep < 1) {
-        return "{ellipsis}";
-    }
-    return input.slice(0, keep).replace(/[ .]+$/, "") + "{ellipsis}";
+    return "{ellipsis}" + fitting(Array.from(input).reverse(), room).reverse().join("").replace(/^[ .]+/, "");
+}
+
+/**
+ * @param {string[]} characters
+ * @param {number} room
+ * @returns {string[]} The first characters that fit in so many UTF-8 bytes.
+ */
+function fitting(characters, room) {
+    let used = 0;
+    const end = characters.findIndex((character) => (used += byteLength(character)) > room);
+    return end === -1 ? characters : characters.slice(0, end);
 }
 
 /**
@@ -299,8 +307,8 @@ function byteLength(text) {
 }
 
 /**
- * The joined titles of a file of two or more episodes in at most `maxLength` bytes, as
- * `FilenameTemplateEngine::truncateTitles()` gives them: the first and the last title around an
+ * The joined titles of a file of two or more episodes, or the title of one, in at most `maxLength`
+ * bytes, as `FilenameTemplateEngine::truncateTitles()` gives them: the first and the last title around an
  * ellipsis, else the first title before one, else as much of the first title as fits.
  *
  * @param {string} joined
@@ -321,14 +329,7 @@ function truncateTitles(joined, first, last, maxLength) {
     if (first !== last && byteLength(first) <= room) {
         return start + "{ellipsis}";
     }
-    let kept = "";
-    for (const character of first) {
-        if (byteLength(kept + character) > room) {
-            break;
-        }
-        kept += character;
-    }
-    return kept.replace(/[ .]+$/, "") + "{ellipsis}";
+    return fitting(Array.from(first), Math.max(0, room)).join("").replace(/[ .]+$/, "") + "{ellipsis}";
 }
 
 /**
@@ -441,7 +442,10 @@ function resolveSonarrToken(token, formatter, ctx, rangeLetter = "") {
     const text = printValue(ctx, key);
     if (formatter !== "" && /^-?\d+$/.test(formatter) && !/^0+$/.test(formatter)) {
         const first = printValue(ctx, key + ":first");
-        return first === "" ? truncate(text, Number(formatter)) : truncateTitles(text, first, printValue(ctx, key + ":last"), Number(formatter));
+        if (first !== "") {
+            return truncateTitles(text, first, printValue(ctx, key + ":last"), Number(formatter));
+        }
+        return EPISODE_TITLE_KEYS.has(key) ? truncateTitles(text, text, text, Number(formatter)) : truncate(text, Number(formatter));
     }
     return text;
 }

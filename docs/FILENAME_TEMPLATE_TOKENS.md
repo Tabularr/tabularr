@@ -199,7 +199,7 @@ The modifiers a row may carry are the ones both engines implement:
 | Modifier | What the builder writes |
 |---|---|
 | `wrap` | `{[Token]}`, `{(Token)}`, `{ - Token}`, `{-Token}`, or `{.Token}`, so a blank value drops the wrap with it. |
-| `truncate` | `{Token:30}` from the end, `{Token:-30}` from the start. `{Episode Title}` and `{Episode CleanTitle}` of a file of several episodes keep the first and the last title around an ellipsis when all of them pass the length, the first title before one when those two pass it as well, and otherwise as much of the first title as fits. Their length counts bytes of UTF-8, as in Sonarr, and a negative one cuts nothing. |
+| `truncate` | `{Token:30}` from the end, `{Token:-30}` from the start. As in Sonarr and Radarr, a text of more characters than the length is cut, counted as UTF-16 does, and it then keeps the whole characters that fit in that many bytes of UTF-8 with the three dots, so a title in Greek or Japanese keeps fewer of them. `{Episode Title}` and `{Episode CleanTitle}` of a file of several episodes keep the first and the last title around an ellipsis when all of them pass the length, the first title before one when those two pass it as well, and otherwise as much of the first title as fits. The length of these two tokens counts bytes of UTF-8 for a file of one episode as well, as in Sonarr, and a negative one cuts nothing. |
 | `name` | `{Custom Format:Name}`, one named format. |
 | `edition` | `{edition-{Edition Tags}}`, which prints the braces Radarr writes. |
 | `imdb`, `tmdb`, `tvdb` | `{imdb-{ImdbId}}`, `{tmdb-{TmdbId}}`, or `{tvdb-{TvdbId}}`, the same form, offered on its own ID. |
