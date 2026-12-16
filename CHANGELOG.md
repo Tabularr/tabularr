@@ -437,6 +437,10 @@ All notable changes to this project are documented here. The format follows
   case.** On a disk that tells upper and lower case apart, as most Linux disks do, a task that renames
   title folders took such a folder for the title's own. Sonarr or Radarr would then have moved the
   files into it and replaced files of the same name. The folder now keeps its name, with the reason.
+- **Tasks — A title folder renamed just before Time Limit Per Run is shown as renamed.** A run that
+  reached its time limit while it renamed a title folder listed the files of that title under "Not
+  reached before the time limit per run", although the folder had its new name. The same held for
+  every task that works on a whole title or season at once.
 - **UI — A button no longer does the work of the button whose place it took.** When a page updates
   while you watch it, one button can take the place of another. The new button then also sent the
   request of the old one, and did not ask first. In a Task Monitor, Open Task could so ask a second
