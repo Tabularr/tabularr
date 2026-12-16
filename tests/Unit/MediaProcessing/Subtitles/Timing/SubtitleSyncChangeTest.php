@@ -288,6 +288,47 @@ final class SubtitleSyncChangeTest extends TestCase
     }
 
     /**
+     * Keep Every Line holds the lines a sync would end before the start of the video one after
+     * another before the first line that stays, in the order of the file, rather than all at once
+     * at the start: a cold open of signs that fits keeps each sign's own length, and one that does
+     * not shares the time before the first line that stays.
+     *
+     * @return iterable<string, array{int, list<array{int, int}>}>
+     */
+    public static function coldOpens(): iterable
+    {
+        // Six signs of 0.9 s a second apart, which a part moved 8 s earlier ends before the start,
+        // and the first line that stays, at 9 s before the change and so at 1 s after it.
+        yield 'six signs share the second before the first line that stays' => [9_000, [[0, 167], [167, 333], [333, 500], [500, 667], [667, 833], [833, 1_000]]];
+        // The same signs with the first line that stays at 14 s, so at 6 s, where all 5.4 s fit.
+        yield 'six signs that fit keep their own lengths' => [14_000, [[0, 900], [900, 1_800], [1_800, 2_700], [2_700, 3_600], [3_600, 4_500], [4_500, 5_400]]];
+        // The first line that stays starts at the start of the video, so nothing fits before it.
+        yield 'no room keeps their own lengths' => [8_000, [[0, 900], [900, 1_800], [1_800, 2_700], [2_700, 3_600], [3_600, 4_500], [4_500, 5_400]]];
+    }
+
+    /** @param list<array{int, int}> $slots */
+    #[DataProvider('coldOpens')]
+    public function testHeldLinesPlayOneAfterAnotherBeforeTheFirstLineThatStays(int $stayingStartMs, array $slots): void
+    {
+        $change = self::inParts([SubtitleSyncPart::everyLine(1.0, -8_000)]);
+        $spans = [];
+        for ($line = 1; $line <= 6; $line++) {
+            $spans[$line] = [$line * 1_000, $line * 1_000 + 900];
+        }
+        $spans[7] = [$stayingStartMs, $stayingStartMs + 1_500];
+
+        $kept = $change->keeping(array_keys($spans), $spans);
+
+        $times = [];
+        for ($line = 1; $line <= 6; $line++) {
+            self::assertTrue($kept->isHeldAtStart($line));
+            $times[] = $kept->cueTimes($spans[$line][0], $spans[$line][1], $line);
+        }
+        self::assertSame($slots, $times);
+        self::assertSame([$stayingStartMs - 8_000, $stayingStartMs - 6_500], $kept->cueTimes($spans[7][0], $spans[7][1], 7), 'The line that stays keeps its place.');
+    }
+
+    /**
      * When the part after a missing scene starts right where the line before the scene ends,
      * the scene's lines have no time of their own. The first starts there, and each next one
      * starts where the kept line before it ends, so a player shows them one after another, each

@@ -216,7 +216,7 @@ $takeOutChoice = !empty($panel['keepEvery']) ? 'remove' : '';
 $takeOutTooltip = $placedLine ? 'Takes this line out, because the video lacks its scene.' : 'Takes this line out again, as the check would.';
 $keepTooltip = match ($keep) {
     'can_place' => 'Keeps this line after the line before it, though the video lacks its scene.',
-    'can_hold' => 'Keeps this line at the start of the video for its own length, because the sync would move it before the video starts.',
+    'can_hold' => 'Keeps this line at the start of the video, before the first line the sync keeps in place, because the sync would move it before the video starts.',
     default => 'Keeps this line and moves it with the lines around it.',
 };
 $rowTooltip = match (true) {
