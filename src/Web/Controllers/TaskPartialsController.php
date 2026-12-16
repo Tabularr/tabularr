@@ -262,9 +262,7 @@ class TaskPartialsController
         // Fetched independently of the paginated history query above, so the
         // "Active Now" section always reflects every active job rather than
         // whichever ones happen to land inside the current history page.
-        $activeJobsResult = $this->taskJobRepository->listActiveJobs()
-            ->log($this->resultHandler, __METHOD__);
-        $activeJobs = $activeJobsResult->isSuccess() ? $activeJobsResult->getValue() : [];
+        $activeJobs = $this->runsShownNow(200);
         $scanIntake = $this->runningScanIntake->read(array_values($activeJobs));
         $scanSources = $this->scanSourcesOf(array_values($activeJobs), $scanIntake);
 
@@ -405,16 +403,7 @@ class TaskPartialsController
     {
         try {
             $cards = [];
-            $activeByStatus = [];
-            foreach (JobLifecycle::cases() as $activeStatus) {
-                if (!$activeStatus->isUnfinished()) {
-                    continue;
-                }
-                $activeResult = $this->taskJobRepository->listJobs($activeStatus->value, 80);
-                /** @var list<TaskJob> $listed */
-                $listed = $activeResult->isSuccess() ? $activeResult->getValue() : [];
-                $activeByStatus[] = $listed;
-            }
+            $activeByStatus = [$this->runsShownNow(1)];
             $scanIntake = $this->runningScanIntake->read(array_merge(...$activeByStatus));
             $queuedWaits = $this->waitsOf(array_merge(...$activeByStatus));
             $titles = $this->activeTitles($activeByStatus);
@@ -489,6 +478,24 @@ class TaskPartialsController
     }
 
     /**
+     * The runs a place that shows what runs now reads: every unfinished run that does not wait for
+     * its start time, newest first and at most 200, and after them the runs that wait for their
+     * start time, soonest first and at most `$waits`, which the place leaves out or draws hidden
+     * and reads the first start of. The two are read apart, because hundreds of waiting runs, such
+     * as a webhook's runs for a large import, would otherwise fill one limit and push a run that
+     * works now out of the page. A read that fails is logged and leaves its part empty.
+     *
+     * @return list<TaskJob>
+     */
+    private function runsShownNow(int $waits): array
+    {
+        $due = $this->taskJobRepository->listRunsDueNow(200)->log($this->resultHandler, __METHOD__);
+        $waiting = $this->taskJobRepository->listStartTimeWaits($waits)->log($this->resultHandler, __METHOD__);
+
+        return array_merge($due->isSuccess() ? $due->getValue() : [], $waiting->isSuccess() ? $waiting->getValue() : []);
+    }
+
+    /**
      * The task label of each unfinished run, by job id, so the card of a queued scan that a running
      * scan takes in can name that scan.
      *
@@ -511,16 +518,7 @@ class TaskPartialsController
     {
         try {
             $cards = [];
-            $activeByStatus = [];
-            foreach (JobLifecycle::cases() as $activeStatus) {
-                if (!$activeStatus->isUnfinished()) {
-                    continue;
-                }
-                $activeResult = $this->taskJobRepository->listJobs($activeStatus->value, 80);
-                /** @var list<TaskJob> $listed */
-                $listed = $activeResult->isSuccess() ? $activeResult->getValue() : [];
-                $activeByStatus[] = $listed;
-            }
+            $activeByStatus = [$this->runsShownNow(1)];
             $scanIntake = $this->runningScanIntake->read(array_merge(...$activeByStatus));
             $queuedWaits = $this->waitsOf(array_merge(...$activeByStatus));
             $titles = $this->activeTitles($activeByStatus);
@@ -594,6 +592,27 @@ class TaskPartialsController
             return Response::html('<div class="sidebar-scan-activity" id="sidebar-scan-activity" hx-get="/partials/scan-activity"'
                 . ' hx-target="this" hx-disinherit="hx-target" hx-trigger="refresh, run-start-time-came" hx-swap="outerHTML" data-live-morph style="display:none"></div>');
         }
+    }
+
+    /**
+     * GET /ui/tasks/scan-state
+     *
+     * Whether a scan is in flight, from the same state the Scan Libraries button is drawn from,
+     * which the path bar's scan button and the slow fallback that keeps the button current while
+     * live updates are down read. A queued scan that waits for its start time is not in flight,
+     * because it is not supposed to run yet, so a scan scheduled for midnight never holds a button
+     * busy all day. A read that fails answers false, as the button then draws itself idle.
+     */
+    public function scanState(Request $request): Response
+    {
+        try {
+            $active = $this->collectScanState()['active'];
+        } catch (\Throwable $e) {
+            $this->logger->error('scanState failed: ' . $e->getMessage(), LogChannel::SCAN_BUTTON_DIAGNOSTICS);
+            $active = false;
+        }
+
+        return Response::json(['ok' => true, 'active' => $active])->withHeader('Cache-Control', 'no-store');
     }
 
     /**
@@ -682,7 +701,7 @@ class TaskPartialsController
         $lastCompletedId = Cast::toInt($lastCompletedJob['id'] ?? 0);
         $lastCompletedSkipped = Cast::toInt($lastCompletedJob['skipped'] ?? 0);
 
-        $result = $this->taskJobRepository->listJobs('active', 200);
+        $result = $this->taskJobRepository->listRunsDueNow(200)->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             return [
                 'active'                 => false,
@@ -697,7 +716,8 @@ class TaskPartialsController
 
         $now = time();
         $waitingScans = [];
-        foreach ($result->getValue() as $job) {
+        $waits = $this->taskJobRepository->listStartTimeWaits()->log($this->resultHandler, __METHOD__);
+        foreach (array_merge($result->getValue(), $waits->isSuccess() ? $waits->getValue() : []) as $job) {
             $scanPreset = $this->taskRegistry->get($job->taskKey)?->getScanPreset();
             if ($scanPreset === null) {
                 continue;

@@ -126,12 +126,15 @@ describe('active task count transitions', () => {
     });
 
     // The count leaves out a run that waits for its start time, so a run that goes back to the
-    // queue to wait, or starts after waiting, may change it.
-    it('refreshes when a run moves into or out of the queue', () => {
+    // queue to wait, or starts after waiting, may change it. A second queued event of a run that
+    // went back to the queue moves its start, such as a series read that falls due sooner, which
+    // may change both the count and when the count reads itself again, and only the server can tell.
+    it('refreshes when a run moves into or out of the queue, and on every queued event', () => {
         expect(activeTaskCountMayHaveChanged({task_job_id: 91003, status: 'running'})).toBe(true);
         expect(activeTaskCountMayHaveChanged({task_job_id: 91003, status: 'queued'})).toBe(true);
-        expect(activeTaskCountMayHaveChanged({task_job_id: 91003, status: 'queued'})).toBe(false);
+        expect(activeTaskCountMayHaveChanged({task_job_id: 91003, status: 'queued'})).toBe(true);
         expect(activeTaskCountMayHaveChanged({task_job_id: 91003, status: 'starting'})).toBe(true);
+        expect(activeTaskCountMayHaveChanged({task_job_id: 91003, status: 'running'})).toBe(false);
     });
 
     it('refreshes conservatively when an event carries no job id', () => {

@@ -34,7 +34,7 @@ help:
 
 ## What a run is
 
-A task is one kind of work on your files, such as {task:4c0462e8}. A run is one time the task worked, on the folders or files it was given. *Tasks* in the top bar opens the {page:Tasks}, which shows the runs at work now and lists every run before them. The number on that button counts the runs that are waiting or working.
+A task is one kind of work on your files, such as {task:4c0462e8}. A run is one time the task worked, on the folders or files it was given. *Tasks* in the top bar opens the {page:Tasks}, which shows the runs at work now and lists every run before them. The number on that button counts the runs that are working or waiting for their turn. A run set to start at a later time, such as a scheduled task that says it starts at 12:55 AM, is counted once that time comes.
 
 Runs come from you, through [Run Task](run-task.md), and from Tabularr itself, such as a scan on a [schedule](../../guides/tasks/schedules.md). A run doesn't need this page open. It keeps going while you use the rest of Tabularr, and after you close the browser.
 

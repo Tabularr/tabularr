@@ -15,7 +15,8 @@ use App\Tasks\Execution\Models\JobLifecycle;
  * A run that waits for its start time is not supposed to run yet, so the queue claims it only
  * once the time has come, and nothing that shows what is running or about to run shows it: the
  * Task Dashboard's Active Now and its count, the top bar's task count, the sidebar's Task
- * Activity, the task chips of the Media Table, and the scan button. A schedule that runs at
+ * Activity, the task chips of the Media Table, the scan buttons, and `tasks.queued` of the API's
+ * system summary. A schedule that runs at
  * midnight would otherwise sit on every page all day as a queued run. A run that waits only for
  * a concurrency limit, a conflicting task, or another run has no start time ahead, so it is
  * really waiting to run and shows as it always did.
@@ -89,6 +90,18 @@ final class StartTimeWait
     {
         return "(status = '" . JobLifecycle::Queued->value . "' AND not_before > CURRENT_TIMESTAMP AND not_before <= datetime('now', '+"
             . SettingsRegistry::TASK_LAUNCH_DELAY_LIMIT_SECONDS . " seconds'))";
+    }
+
+    /**
+     * The SQL condition on a `jobs` row that holds while the run does not wait for a start time,
+     * the opposite of {@see self::aheadSql()}, which a read of the runs a page shows filters by
+     * before its limit, so no number of waiting runs pushes a run that works now out of it. It is
+     * written without NOT, because a queued row with no `not_before` makes the ahead condition
+     * NULL rather than false.
+     */
+    public static function dueSql(): string
+    {
+        return "(status <> '" . JobLifecycle::Queued->value . "' OR " . self::overSql() . ')';
     }
 
     /**

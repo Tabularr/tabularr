@@ -14,6 +14,7 @@ use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\History\BlockedFileCounts;
 use App\Tasks\Execution\History\TaskFileHistoryRepository;
 use App\Tasks\Execution\History\TaskMonitorTab;
+use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\Models\TaskPreset;
 use App\Tasks\Execution\Models\TaskResultProfile;
@@ -22,6 +23,7 @@ use App\Tasks\Execution\Models\TaskResultWording;
 use App\Tasks\Execution\TaskPresetRepository;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\RunsDueNow;
+use App\Tasks\Jobs\StartTimeWait;
 use App\Tasks\Jobs\TaskHistoryFilter;
 use App\Tasks\Jobs\TaskHistorySummary;
 use App\Tasks\Jobs\TaskJob;
@@ -244,8 +246,7 @@ final class TaskPartialsControllerTest extends TestCase
     public function testActiveCardsEmptySuccessReturnsJson(): void
     {
         $request = self::createStub(Request::class);
-        $this->taskJobRepository->method('listJobs')
-            ->willReturn(Result::successWithArray([]));
+        $this->unfinishedByStatus(static fn(): Result => Result::successWithArray([]));
 
         $response = $this->controller->activeCards($request);
 
@@ -324,8 +325,9 @@ final class TaskPartialsControllerTest extends TestCase
             ->with($noCutoff)
             ->willReturn(Result::successWithObject(new TaskHistorySummary()));
         $this->taskJobRepository->expects($this->once())
-            ->method('listActiveJobs')
+            ->method('listRunsDueNow')
             ->willReturn(Result::successWithArray([]));
+        $this->taskJobRepository->method('listStartTimeWaits')->willReturn(Result::successWithArray([]));
         $this->taskRegistry->method('all')->willReturn([]);
         $this->viewRenderer->expects($this->once())
             ->method('render')
@@ -352,7 +354,7 @@ final class TaskPartialsControllerTest extends TestCase
         $this->taskJobRepository->method('countHistory')->willReturn(Result::successWithInt(0));
         $this->taskJobRepository->method('listHistory')->willReturn(Result::successWithArray([]));
         $this->taskJobRepository->method('summarizeHistory')->willReturn(Result::successWithObject(new TaskHistorySummary()));
-        $this->taskJobRepository->method('listActiveJobs')->willReturn(Result::successWithArray([]));
+        $this->unfinished([]);
         $this->taskRegistry->method('all')->willReturn([]);
         $this->viewRenderer->expects($this->once())
             ->method('render')
@@ -385,8 +387,7 @@ final class TaskPartialsControllerTest extends TestCase
             ->method('summarizeHistory')
             ->with($ofKind)
             ->willReturn(Result::successWithObject(new TaskHistorySummary()));
-        $this->taskJobRepository->method('listActiveJobs')
-            ->willReturn(Result::successWithArray([]));
+        $this->unfinished([]);
         $this->taskRegistry->method('all')->willReturn([]);
         $this->viewRenderer->expects($this->once())
             ->method('render')
@@ -410,7 +411,7 @@ final class TaskPartialsControllerTest extends TestCase
      */
     public function testActiveCardsListsEachJobOnceAcrossTheThreeActiveStatuses(): void
     {
-        $this->taskJobRepository->method('listJobs')->willReturnCallback(
+        $this->unfinishedByStatus(
             fn(?string $status): Result => Result::successWithArray(match ($status) {
                 'queued' => [$this->job(5, TaskKeys::of(ConvertToMkv::class), 'queued', percent: 0)],
                 'running' => [$this->job(5, TaskKeys::of(ConvertToMkv::class), 'running', percent: 40)],
@@ -431,7 +432,7 @@ final class TaskPartialsControllerTest extends TestCase
 
     public function testActiveCardsSortByJobIdWhateverOrderTheQueriesReturned(): void
     {
-        $this->taskJobRepository->method('listJobs')->willReturnCallback(
+        $this->unfinishedByStatus(
             fn(?string $status): Result => Result::successWithArray(match ($status) {
                 'queued' => [$this->job(9, 'a', 'queued')],
                 'running' => [$this->job(2, 'b', 'running')],
@@ -480,7 +481,7 @@ final class TaskPartialsControllerTest extends TestCase
 
     public function testACancelRequestOnAQueuedJobDoesNotRewriteItsStatus(): void
     {
-        $this->taskJobRepository->method('listJobs')->willReturnCallback(
+        $this->unfinishedByStatus(
             fn(?string $status): Result => Result::successWithArray(
                 $status === 'queued' ? [$this->job(1, TaskKeys::of(ConvertToMkv::class), 'queued', cancelRequestedAt: 'now')] : [],
             ),
@@ -497,7 +498,7 @@ final class TaskPartialsControllerTest extends TestCase
             $this->setUp();
             $this->taskRegistry->method('get')->willReturnCallback(static fn(string $key): ?TaskDefinition => new TaskRegistry()->get($key));
             $atWork = $this->job(1, TaskKeys::of($task), 'running', targetPaths: ['/media/tv']);
-            $this->taskJobRepository->method('listJobs')->willReturnCallback(
+            $this->unfinishedByStatus(
                 static fn(?string $status): Result => Result::successWithArray(match ($status) {
                     'running' => [$atWork],
                     'queued' => [$waiting],
@@ -532,7 +533,7 @@ final class TaskPartialsControllerTest extends TestCase
      */
     public function testTheTaskChipsLeaveOutARunThatWaitsForItsStartTime(): void
     {
-        $this->taskJobRepository->method('listJobs')->willReturnCallback(
+        $this->unfinishedByStatus(
             fn(?string $status): Result => Result::successWithArray(match ($status) {
                 'queued' => [
                     $this->job(3, 'c', 'queued', notBefore: DbClock::fromTimestamp(time() + 600)),
@@ -555,7 +556,7 @@ final class TaskPartialsControllerTest extends TestCase
     /** The sidebar's Task Activity leaves out a run that waits for its start time, as the chips do. */
     public function testTheSidebarLeavesOutARunThatWaitsForItsStartTime(): void
     {
-        $this->taskJobRepository->method('listJobs')->willReturnCallback(
+        $this->unfinishedByStatus(
             fn(?string $status): Result => Result::successWithArray(match ($status) {
                 'queued' => [
                     $this->job(3, 'c', 'queued', notBefore: DbClock::fromTimestamp(time() + 600)),
@@ -579,7 +580,7 @@ final class TaskPartialsControllerTest extends TestCase
      */
     public function testTheSidebarAlsoLeavesAQueuedJobsStatusAloneOnACancelRequest(): void
     {
-        $this->taskJobRepository->method('listJobs')->willReturnCallback(
+        $this->unfinishedByStatus(
             fn(?string $status): Result => Result::successWithArray(match ($status) {
                 'queued' => [$this->job(1, 'a', 'queued', cancelRequestedAt: 'now')],
                 'running' => [$this->job(2, 'b', 'running', cancelRequestedAt: 'now')],
@@ -609,7 +610,7 @@ final class TaskPartialsControllerTest extends TestCase
             'trigger_source' => \App\Tasks\Jobs\TaskQueueRepository::WATCH_TRIGGER,
             'target_paths_json' => '["/media/library/A (2026)","/media/library/B (2025)","/media/library/C (2024)"]',
         ]));
-        $this->taskJobRepository->method('listJobs')->willReturnCallback(
+        $this->unfinishedByStatus(
             fn(?string $status): Result => Result::successWithArray(match ($status) {
                 'running' => [$this->job(1, $scanKey, 'running')],
                 'queued' => [$watch],
@@ -634,7 +635,7 @@ final class TaskPartialsControllerTest extends TestCase
 
     public function testAPercentOutsideTheBarIsClampedToIt(): void
     {
-        $this->taskJobRepository->method('listJobs')->willReturnCallback(
+        $this->unfinishedByStatus(
             fn(?string $status): Result => Result::successWithArray(match ($status) {
                 'running' => [$this->job(1, 'a', 'running', percent: 150)],
                 'queued' => [$this->job(2, 'b', 'queued', percent: -5)],
@@ -653,7 +654,7 @@ final class TaskPartialsControllerTest extends TestCase
      */
     public function testTheCardsLogLineIsStrippedOfItsPrefixesAndSkipsTracing(): void
     {
-        $this->taskJobRepository->method('listJobs')->willReturnCallback(
+        $this->unfinishedByStatus(
             fn(?string $status): Result => Result::successWithArray(match ($status) {
                 'running' => [$this->job(1, 'a', 'running', latestLogLine: '[INFO][LibraryScan] Indexed 12 files')],
                 'queued' => [$this->job(2, 'b', 'queued', latestLogLine: '[VERBOSE] probing /media/x')],
@@ -674,7 +675,7 @@ final class TaskPartialsControllerTest extends TestCase
 
     public function testActiveCardsSurviveARepositoryThatThrows(): void
     {
-        $this->taskJobRepository->method('listJobs')->willThrowException(new \RuntimeException('db gone'));
+        $this->taskJobRepository->method('listRunsDueNow')->willThrowException(new \RuntimeException('db gone'));
         $this->logger->expects($this->once())->method('error');
 
         $response = $this->controller->activeCards(new Request('GET', '/x'));
@@ -746,7 +747,7 @@ final class TaskPartialsControllerTest extends TestCase
      */
     public function testTheSidebarCollapsesToAHiddenContainerWhenTheQueryThrows(): void
     {
-        $this->taskJobRepository->method('listJobs')->willThrowException(new \RuntimeException('db gone'));
+        $this->taskJobRepository->method('listRunsDueNow')->willThrowException(new \RuntimeException('db gone'));
         $this->logger->expects($this->once())->method('error');
 
         $response = $this->controller->scanActivityPartial(new Request('GET', '/x'));
@@ -762,7 +763,7 @@ final class TaskPartialsControllerTest extends TestCase
      */
     public function testTheSidebarsFailureAnswerStillRefreshesLikeTheEmptyWidget(): void
     {
-        $this->taskJobRepository->method('listJobs')->willThrowException(new \RuntimeException('db gone'));
+        $this->taskJobRepository->method('listRunsDueNow')->willThrowException(new \RuntimeException('db gone'));
         $empty = (new \Tests\Support\Web\CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
             ->render('partials/sidebar-scan-activity.php', ['cards' => []]);
 
@@ -834,6 +835,30 @@ final class TaskPartialsControllerTest extends TestCase
     }
 
     /** A detail head asks for the compact button, and only the one size it names is compact. */
+    /**
+     * The path bar's scan button asks the scan state, which a scan that waits for its start time
+     * leaves idle, as it leaves the Scan Libraries button idle, and a scan that waits behind
+     * another run holds busy.
+     */
+    public function testTheScanStateLeavesOutAScanThatWaitsForItsStartTime(): void
+    {
+        $this->withRealDefinitions();
+        $this->latestCompletedScan([]);
+        $this->activeJobs([$this->job(1, TaskKeys::scan('scan'), 'queued', notBefore: DbClock::fromTimestamp(time() + 600))]);
+
+        $waiting = $this->controller->scanState(new Request('GET', '/ui/tasks/scan-state'));
+
+        self::assertSame(['ok' => true, 'active' => false], json_decode($waiting->getBody(), true, 512, JSON_THROW_ON_ERROR));
+        self::assertSame('no-store', $waiting->getHeaders()['Cache-Control'] ?? null);
+
+        $this->setUp();
+        $this->withRealDefinitions();
+        $this->latestCompletedScan([]);
+        $this->activeJobs([$this->job(1, TaskKeys::scan('scan'), 'queued')]);
+
+        self::assertSame(['ok' => true, 'active' => true], json_decode($this->controller->scanState(new Request('GET', '/ui/tasks/scan-state'))->getBody(), true, 512, JSON_THROW_ON_ERROR));
+    }
+
     public function testTheScanButtonTakesTheSizeItsPlaceAsksFor(): void
     {
         foreach (['sm' => true, 'lg' => false] as $size => $small) {
@@ -924,7 +949,8 @@ final class TaskPartialsControllerTest extends TestCase
     public function testAFailedActiveJobQueryStillLeavesTheLastCompletedScanReadable(): void
     {
         $this->latestCompletedScan(['id' => 41, 'skipped' => 7]);
-        $this->taskJobRepository->method('listJobs')->willReturn(Result::databaseFailure('jobs table locked'));
+        $this->taskJobRepository->method('listRunsDueNow')->willReturn(Result::databaseFailure('jobs table locked'));
+        $this->taskJobRepository->method('listStartTimeWaits')->willReturn(Result::successWithArray([]));
 
         $data = $this->renderOf(fn() => $this->controller->scanButtonPartial(new Request('GET', '/x')));
 
@@ -1097,6 +1123,32 @@ final class TaskPartialsControllerTest extends TestCase
         self::assertSame(['activeTaskCount' => 0, 'activeTaskNextStartMs' => 0], $data);
     }
 
+    /**
+     * Active Now reads the runs due now and the runs that wait for their start time apart, so
+     * hundreds of waiting runs never push the run at work out of its one limit: the run at work
+     * and the soonest waiting run both reach the view.
+     */
+    public function testActiveNowReadsTheRunsDueNowApartFromTheRunsThatWait(): void
+    {
+        $this->taskRegistry->method('all')->willReturn([]);
+        $this->taskJobRepository->method('countHistory')->willReturn(Result::successWithInt(0));
+        $this->taskJobRepository->method('listHistory')->willReturn(Result::successWithArray([]));
+        $this->taskJobRepository->method('summarizeHistory')->willReturn(Result::successWithObject(new TaskHistorySummary()));
+        $this->taskFileHistoryRepository->method('jobIdsWithFileHistory')->willReturn(Result::successWithArray([]));
+        $this->taskLogRepository->method('jobIdsWithLogs')->willReturn(Result::successWithArray([]));
+        $this->settingsConfig->method('getDatabaseSetting')->willReturn(50);
+        $this->taskJobRepository->expects($this->never())->method('listActiveJobs');
+        $this->taskJobRepository->expects($this->once())->method('listRunsDueNow')->with(200)
+            ->willReturn(Result::successWithArray([$this->job(1, 'a', 'running')]));
+        $this->taskJobRepository->expects($this->once())->method('listStartTimeWaits')->with(200)
+            ->willReturn(Result::successWithArray([$this->job(900, 'b', 'queued', notBefore: DbClock::fromTimestamp(time() + 600))]));
+
+        $data = $this->renderOf(fn() => $this->controller->taskDashboardPartial(new Request('GET', '/x')));
+
+        self::assertSame([1, 900], array_map(static fn(mixed $job): int => $job instanceof TaskJob ? $job->id : 0, array_values($this->renderedArray('activeJobs'))));
+        self::assertTrue($data['activeNowOn']);
+    }
+
     public function testDashboardCarriesAllDeclaredTaskMapsAndNonemptySummary(): void
     {
         $firstSnapshot = new TaskResultSnapshot(TaskResultProfile::Mutation, new TaskResultWording('processed', 'changed'));
@@ -1112,7 +1164,7 @@ final class TaskPartialsControllerTest extends TestCase
         $this->taskJobRepository->method('listHistory')->willReturn(Result::successWithArray([]));
         $this->taskJobRepository->method('summarizeHistory')->willReturn(Result::successWithObject(new TaskHistorySummary(['completed' => 3])));
         $active = $this->job(4, 'first', 'running');
-        $this->taskJobRepository->method('listActiveJobs')->willReturn(Result::successWithArray([$active]));
+        $this->unfinished([$active]);
         $this->taskFileHistoryRepository->method('jobIdsWithFileHistory')->willReturn(Result::successWithArray([]));
         $this->taskLogRepository->method('jobIdsWithLogs')->willReturn(Result::successWithArray([]));
         $this->settingsConfig->method('getDatabaseSetting')->willReturn(50);
@@ -1957,7 +2009,7 @@ final class TaskPartialsControllerTest extends TestCase
         $this->settingsConfig->method('getDatabaseSetting')->willReturn(null);
         $this->taskRegistry->method('all')->willReturn([]);
         $this->taskJobRepository->method('summarizeHistory')->willReturn(Result::successWithObject(new TaskHistorySummary()));
-        $this->taskJobRepository->method('listActiveJobs')->willReturn(Result::successWithArray([]));
+        $this->unfinished([]);
         $this->taskFileHistoryRepository->method('jobIdsWithFileHistory')->willReturn(Result::successWithArray([]));
         $this->taskLogRepository->method('jobIdsWithLogs')->willReturn(Result::successWithArray([]));
         $this->taskJobRepository->expects($this->once())->method('countHistory')
@@ -2001,7 +2053,7 @@ final class TaskPartialsControllerTest extends TestCase
             ->with($byLabel, 25, 0)
             ->willReturn(Result::successWithArray([]));
         $this->taskJobRepository->method('summarizeHistory')->willReturn(Result::successWithObject(new TaskHistorySummary()));
-        $this->taskJobRepository->method('listActiveJobs')->willReturn(Result::successWithArray([]));
+        $this->unfinished([]);
         $this->taskFileHistoryRepository->method('jobIdsWithFileHistory')->willReturn(Result::successWithArray([]));
         $this->taskLogRepository->method('jobIdsWithLogs')->willReturn(Result::successWithArray([]));
 
@@ -2027,7 +2079,7 @@ final class TaskPartialsControllerTest extends TestCase
         $this->taskJobRepository->expects($this->once())->method('countHistory')->with($serverPath)->willReturn(Result::successWithInt(0));
         $this->taskJobRepository->expects($this->once())->method('listHistory')->with($serverPath, 25, 0)->willReturn(Result::successWithArray([]));
         $this->taskJobRepository->method('summarizeHistory')->willReturn(Result::successWithObject(new TaskHistorySummary()));
-        $this->taskJobRepository->method('listActiveJobs')->willReturn(Result::successWithArray([]));
+        $this->unfinished([]);
         $this->taskFileHistoryRepository->method('jobIdsWithFileHistory')->willReturn(Result::successWithArray([]));
         $this->taskLogRepository->method('jobIdsWithLogs')->willReturn(Result::successWithArray([]));
 
@@ -2049,7 +2101,7 @@ final class TaskPartialsControllerTest extends TestCase
         $this->settingsConfig->method('getDatabaseSetting')->willReturn(25);
         $this->taskRegistry->method('all')->willReturn([]);
         $this->taskJobRepository->method('summarizeHistory')->willReturn(Result::successWithObject(new TaskHistorySummary()));
-        $this->taskJobRepository->method('listActiveJobs')->willReturn(Result::successWithArray([]));
+        $this->unfinished([]);
         $this->taskFileHistoryRepository->method('jobIdsWithFileHistory')->willReturn(Result::successWithArray([]));
         $this->taskLogRepository->method('jobIdsWithLogs')->willReturn(Result::successWithArray([]));
         $this->taskJobRepository->method('countHistory')->willReturn(Result::successWithInt(30));
@@ -2090,7 +2142,7 @@ final class TaskPartialsControllerTest extends TestCase
             ->willReturn(Result::successWithInt(0));
         $this->taskJobRepository->method('listHistory')->willReturn(Result::successWithArray([]));
         $this->taskJobRepository->method('summarizeHistory')->willReturn(Result::successWithObject(new TaskHistorySummary()));
-        $this->taskJobRepository->method('listActiveJobs')->willReturn(Result::successWithArray([]));
+        $this->unfinished([]);
 
         $data = $this->renderOf(fn() => $this->controller->taskDashboardPartial(new Request('GET', '/x', body: ['status' => 'errors', 'show_reviewed' => '1'])));
 
@@ -2172,17 +2224,48 @@ final class TaskPartialsControllerTest extends TestCase
 
     private function onlyRunning(TaskJob $job): void
     {
-        $this->taskJobRepository->method('listJobs')->willReturnCallback(
-            fn(?string $status): Result => Result::successWithArray($status === 'running' ? [$job] : []),
-        );
+        $this->unfinished([$job]);
     }
 
-    /** @param list<mixed> $jobs */
+    /** @param list<TaskJob> $jobs */
     private function activeJobs(array $jobs): void
     {
-        $this->taskJobRepository->method('listJobs')->willReturnCallback(
-            fn(?string $status): Result => Result::successWithArray($status === 'active' ? $jobs : []),
-        );
+        $this->unfinished($jobs);
+    }
+
+    /**
+     * Answers the two reads of the runs a page shows as the repository would from these runs:
+     * the runs that do not wait for their start time, and the runs that do, soonest first.
+     *
+     * @param list<TaskJob> $jobs
+     */
+    private function unfinished(array $jobs): void
+    {
+        $now = time();
+        $waits = array_values(array_filter($jobs, static fn(TaskJob $job): bool => StartTimeWait::holds($job, $now)));
+        usort($waits, static fn(TaskJob $a, TaskJob $b): int => [$a->notBefore, $a->id] <=> [$b->notBefore, $b->id]);
+        $this->taskJobRepository->method('listRunsDueNow')->willReturn(Result::successWithArray(StartTimeWait::withoutWaits($jobs, $now)));
+        $this->taskJobRepository->method('listStartTimeWaits')->willReturn(Result::successWithArray($waits));
+    }
+
+    /**
+     * {@see self::unfinished()} with the runs each unfinished status holds, in the order of the
+     * statuses, so a run listed under two statuses is listed twice, as a status that changes
+     * between two reads would list it.
+     *
+     * @param callable(?string): Result<list<TaskJob>> $byStatus
+     */
+    private function unfinishedByStatus(callable $byStatus): void
+    {
+        $jobs = [];
+        foreach (JobLifecycle::cases() as $status) {
+            if ($status->isUnfinished()) {
+                /** @var list<TaskJob> $listed */
+                $listed = $byStatus($status->value)->getValue();
+                array_push($jobs, ...$listed);
+            }
+        }
+        $this->unfinished($jobs);
     }
 
     /** @param array<string, mixed> $row */
@@ -2215,7 +2298,7 @@ final class TaskPartialsControllerTest extends TestCase
             $this->job(13, TaskKeys::of(ConvertToMp4::class), 'completed'),
         ]));
         $this->taskJobRepository->method('summarizeHistory')->willReturn(Result::successWithObject(new TaskHistorySummary()));
-        $this->taskJobRepository->method('listActiveJobs')->willReturn(Result::successWithArray([]));
+        $this->unfinished([]);
         $this->taskFileHistoryRepository->method('jobIdsWithFileHistory')->willReturn(Result::successWithArray([]));
         $this->taskLogRepository->method('jobIdsWithLogs')->willReturn(Result::successWithArray([]));
         $this->settingsConfig->method('getDatabaseSetting')->willReturn(50);
@@ -2245,7 +2328,7 @@ final class TaskPartialsControllerTest extends TestCase
             $row(16, ConvertToMp4::class, 2, 0, 0, 'running'),
         ]));
         $this->taskJobRepository->method('summarizeHistory')->willReturn(Result::successWithObject(new TaskHistorySummary()));
-        $this->taskJobRepository->method('listActiveJobs')->willReturn(Result::successWithArray([]));
+        $this->unfinished([]);
         $this->taskFileHistoryRepository->method('jobIdsWithFileHistory')->willReturn(Result::successWithArray([]));
         $this->taskLogRepository->method('jobIdsWithLogs')->willReturn(Result::successWithArray([]));
         $this->settingsConfig->method('getDatabaseSetting')->willReturn(50);
@@ -2276,7 +2359,7 @@ final class TaskPartialsControllerTest extends TestCase
             $row(24, 'completed', 'Finished with 1 error(s) (0 checked of 1).'),
         ]));
         $this->taskJobRepository->method('summarizeHistory')->willReturn(Result::successWithObject(new TaskHistorySummary()));
-        $this->taskJobRepository->method('listActiveJobs')->willReturn(Result::successWithArray([]));
+        $this->unfinished([]);
         $this->taskFileHistoryRepository->method('jobIdsWithFileHistory')->willReturn(Result::successWithArray([]));
         $this->taskFileHistoryRepository->expects($this->once())->method('getFailureGroupsForJobs')->with([21, 22])
             ->willReturn(Result::successWithArray([21 => [['reason' => 'Command timed out after 10s', 'count' => 1, 'folder' => '']]]));
@@ -2296,7 +2379,7 @@ final class TaskPartialsControllerTest extends TestCase
         $this->taskJobRepository->method('countHistory')->willReturn(Result::successWithInt(0));
         $this->taskJobRepository->method('listHistory')->willReturn(Result::successWithArray([]));
         $this->taskJobRepository->method('summarizeHistory')->willReturn(Result::successWithObject(new TaskHistorySummary()));
-        $this->taskJobRepository->method('listActiveJobs')->willReturn(Result::successWithArray([]));
+        $this->unfinished([]);
         $this->taskFileHistoryRepository->method('jobIdsWithFileHistory')->willReturn(Result::successWithArray([]));
         $this->taskLogRepository->method('jobIdsWithLogs')->willReturn(Result::successWithArray([]));
     }
