@@ -261,17 +261,27 @@ whole library takes a title's files one after the other and would otherwise clai
 first. The folder's own path is claimed before any file, so of two runs that rename one folder the
 second waits with nothing held. After `tasks.file_lock_timeout_seconds` the title is deferred with
 the name of the file, and the folder stays where it is. A run on a library that comes to
-a file whose folder has moved meanwhile leaves it and reports "File not found", or "Moved or deleted
-before the change started" when it was waiting for that file, and its next run takes the file.
+a file whose folder has moved meanwhile works on it in the folder's new place, see
+[A file that moves before the run reaches it](#a-file-that-moves-before-the-run-reaches-it).
 
 | Task | When it claims the folder |
 |---|---|
 | [Rename Title Folders to Match Media Manager](../site/content/manual/rename-tasks/rename-title-folders-to-match-media-manager.md) | Before it asks Sonarr or Radarr. A title whose folder keeps its name waits for no file |
 | [Rename Title Folders from Template](../site/content/manual/rename-tasks/rename-title-folders-from-template.md) | Once the folder's new name is known |
 | [Rename from Template](../site/content/manual/rename-tasks/rename-from-template.md) with *Rename Title Folders* on | After the title's files have their new names, which they keep when the folder stays |
+| [Shorten Long Paths for Windows](../site/content/manual/rename-tasks/shorten-long-paths-for-windows.md) with *Shorten the Title Folder* on | Before it asks Sonarr or Radarr, and it lets the folder go before it renames the files, each of which has its own claim. Every file that needs the shorter folder is deferred when the folder could not move in time |
 
-Shorten Long Paths for Windows claims a title folder's files along with the file it works on, all of
-them or none, and that file fails when the claim does.
+A run never waits for a folder while it holds a file of its own in work. [Rename Subtitle Files](../site/content/manual/subtitle-tasks/rename-subtitle-files.md)
+and [Extract Subtitles](../site/content/manual/subtitle-tasks/extract-subtitles.md), which replace a
+second file, claim the file and the ones it replaces together, all of them or none, because a run that held the first
+and waited for the second would wait for a folder rename that waits for the first.
+
+Rename Title Folders to Match Media Manager asks one title at a time and waits for Sonarr or Radarr
+to finish, up to 10 minutes. When one has not finished by then, that title fails, and every later
+title of the run that the same Sonarr or Radarr manages is deferred without being asked for, because
+it works through its moves one after the other and each title would wait its own 10 minutes. The
+library's own rows of the title follow the folder as soon as the move is done, so the runs that hold
+a file of the title find it without a library scan.
 
 [Rename Files in Media Manager](../site/content/manual/rename-tasks/rename-files-in-media-manager.md)
 holds only the video, so it moves the video's subtitles and other sidecars without holding them.
@@ -335,6 +345,55 @@ move along against the plain claims of five other workers.
 `ProcessState::recordProtected()` counts the skips by policy. `TaskRunSummary` names each policy
 beside its count, and a run that got at nothing because its files are protected says so. The
 first read costs one query per run and one hash read per file.
+
+### A file that moves before the run reaches it
+
+A run lists its files when it starts, and another run, Sonarr, or Radarr can rename a file or its
+title folder before the run gets to it. When a listed file is not at its path, `MovedFileFollower`
+asks `StaleTargetResolver` where the file is now, by its ID in the library, and the run works on it
+there. It asks before the work starts, again when the file turns out to be gone once the run has
+claimed it, and again after a failure of a task that claims nothing. A file at its path is never
+asked about, so a run in which nothing moved reads nothing more from the database.
+
+`StaleTargetResolver` answers for a launch too, whose targets can have moved since a person or a
+trigger chose them, and applies the same rules in this order:
+
+| Rule | The file is at |
+|---|---|
+| The library row of the file's ID still lives at another path, as it does after a rename of its title folder | That path. A launch, which has only paths, finds the folder's new name in the Title History |
+| `media_file_events` says that a rename, a move, or a new version replaced the file | The end of that chain |
+| The file's item holds other live files on the disk | The one with the same content, or the only one, when it is of the same kind and was found within a day of when the file left |
+
+No rule matches a similar name. A file in the trash is never followed, and a task that declares
+`removesFiles` follows only the same content, so Move to Trash never takes the new version of a file
+for the one a person chose. A file the library does not know the new place of reads as gone, and one
+on a share that does not answer fails, as before.
+
+A followed file is still one the run was given, or the run leaves it out with a reason, and the
+result says where the file is:
+
+| The file is now | The result says |
+|---|---|
+| In the trash | "Moved to the trash before the run reached it" |
+| Outside the folders the run was given. A folder of the run that was renamed where it stands still counts, and a file chosen by itself is followed anywhere | "Moved out of the folders of this run" |
+| Outside every library | "Moved out of every library" |
+| In a library that is read only | "Moved to a library that is read only" |
+| Of a kind the task does not take, as after a conversion | "Now a kind of file this task does not take" |
+| Where the run's own filters leave it out | "Moved to a place the filters of this run leave out" |
+| Replaced by another file, for a task that declares `removesFiles` | "Another file took its place, and this task leaves that one alone" |
+| A file the run lists already | "This run works on the file at its new place already" |
+| With another run of the same task | "Another run of this task has the file at its new place" |
+
+A file a safety policy protects is skipped at its new place as it is at any other. `TaskJobLifecycleRepository::followJobFile()` moves
+the run's own list row to the new path and ID in one transaction, which refuses when the list holds
+that file already, so the Task Monitor shows the file once and no file is worked on twice. The
+group a title or season belongs to, the unit of the run's report, and the entry of a plan such as
+Reorder Files' follow the file too. Files that moved out of one batch run in a batch of their own,
+by the title or season they are in now. A file that keeps moving is followed 5 times at most.
+
+Retry starts a run on what the earlier run was given. When that was a season folder, or another
+folder inside a title folder, that was renamed since, the new run does not find it, because the
+Title History holds title folders and no others.
 
 ### A launch is never dropped, and an exact repeat is never stacked
 

@@ -44,7 +44,7 @@ The task reads the folder name Sonarr or Radarr would give the title today, and 
 10. It sends Sonarr or Radarr the new path, tells them to move the files, and waits up to 10 minutes for them to finish. They move the whole folder with every file in it, whether or not the run selected that file. A folder that holds a file protected by a [safety policy](/manual/settings/title-tags#safety-policies) is skipped.
 11. With *Ask Connections to Rescan* on, and a media server whose *Scan Requests* accepts Tabularr's changes, it then asks Plex, Jellyfin, and Emby to scan the new folder. Plex is also asked to refresh what the folder holds, so the subtitle files beside the videos keep playing.
 
-The next scan finds the files in the new folder.
+Tabularr's records of the title and its files follow the folder as soon as the move is done, so each file keeps its history.
 
 ### Undo
 
@@ -82,9 +82,9 @@ Music folders cannot be renamed this way, so an album is skipped. So is a copy o
 
 ### The move takes time
 
-Sonarr or Radarr moves the folder itself, which can take minutes for a large series on a slow share. The run waits for the move, up to 10 minutes, and no other task changes a file of the title meanwhile. When the move takes longer, the run ends first, so wait for it to finish before you run another task on the title.
+Sonarr or Radarr moves the folder itself, which can take minutes for a large series on a slow share. The run waits for the move, up to 10 minutes, and no other task changes a file of the title meanwhile.
 
-When the move fails or takes longer than 10 minutes, no media server is asked to scan, and the file's result says why.
+When the move takes longer than 10 minutes, the title fails and its result says that Sonarr or Radarr did not finish. The run then defers every later title that the same Sonarr or Radarr manages, because it makes one move at a time and would not reach them. Wait for it to finish, and then choose *Retry Deferred*. When the move fails and the folder keeps its name, the result says that too. No media server is asked to scan in either case.
 
 ### Subtitles do not play in Plex after the move
 

@@ -20,6 +20,8 @@ covers:
   - src/Web/Presenters/TaskLabels.php
   - src/Tasks/Execution/TaskHandler.php
   - src/Tasks/Execution/QueuedJobGate.php
+  - src/Tasks/Batch/Processors/MovedFileFollower.php
+  - src/Tasks/Execution/Support/StaleTargetResolver.php
   - setting:library_read_only
   - setting:tasks_outside_libraries
   - setting:tasks.max_parallel_workers
@@ -185,6 +187,12 @@ A run starts at once unless something else has to finish first. It waits in the 
 - {setting:tasks.max_parallel_workers} runs are already working. {task:344efb6d} is not counted, because it runs beside every other task.
 
 It starts by itself when the way is clear. Starting the same task on the same files with the same options again, while the first run is still waiting, doesn't add a second run. A run that Tabularr queued by itself to start at a later time, which the {page:Tasks} shows with the time it starts, is the exception: the run you start is a run of its own and is not held until that time.
+
+### A file that moves while the run works
+
+A run lists its files when it starts, and another task, Sonarr, or Radarr can rename a file or its title folder before the run gets to it. When Tabularr knows where the file is now, the run works on it there, and [the task monitor](task-monitor.md) shows it once, at its new place. Tabularr goes by its own record of the file, never by a similar file name.
+
+The run skips a file that is no longer one of its files, and the result says why and where the file is now. That is a file that is in the trash, that left the folders you chose, that is in a library that is read only, or that became a kind of file the task does not take. A file you chose by itself is followed wherever it went. A file that was deleted is skipped as "File not found".
 
 ### Before a library's first scan
 
