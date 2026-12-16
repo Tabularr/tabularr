@@ -593,6 +593,8 @@ the gone one, and its own rows. In one transaction, `TitleMerge`:
    again by that sync.
 4. Moves the media manager and media server rows to the kept title for each connection it holds no
    row of, and deletes the others, so no two titles answer for one Sonarr series or one Plex item.
+   What a media manager held a title with when it let the title go, which Add Titles Back reads,
+   moves the same way, and is deleted once the kept title is one a media manager holds.
    The kept title's added date follows the rows it took, through the triggers that date titles.
 5. Writes the merge's row of the [Title History](#title-history) with what Split Apart needs: the
    rows moved and the items they left, the items, episodes, and seasons made on the kept title, the
