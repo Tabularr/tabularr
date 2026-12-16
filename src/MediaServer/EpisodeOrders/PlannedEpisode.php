@@ -106,13 +106,25 @@ final readonly class PlannedEpisode
     }
 
     /**
+     * Whether the server shows the file in the specials, which its cell counts apart. An item the server
+     * gives no season and no number, as Jellyfin does for a file whose name it cannot read, is a special only
+     * where Tabularr has the file in them too, or knows nothing of it.
+     */
+    public function isSpecial(): bool
+    {
+        $of = $this->held ?? $this->fileHolds[0] ?? null;
+
+        return $this->now->season === 0 && ($this->now->number !== 0 || $of === null || $of->season === 0);
+    }
+
+    /**
      * Whether the server shows this file worse than `$other` shows the same file, as for a file of two
      * episodes that Plex shows as two items: another episode before none, none before not known, and not
      * known before right. An item outside the specials stands for the file before one in them.
      */
     public function isShownWorseThan(self $other): bool
     {
-        $rank = static fn(self $episode): int => ($episode->now->season === 0 ? 10 : 0) + match ($episode->shownNow) {
+        $rank = static fn(self $episode): int => ($episode->isSpecial() ? 10 : 0) + match ($episode->shownNow) {
             ShownAs::Another   => 0,
             ShownAs::Unmatched => 1,
             ShownAs::Unknown   => 2,

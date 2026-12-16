@@ -140,10 +140,10 @@ final readonly class ServerShowsWrongRow
                         $shownAs,
                         $show->libraryName,
                         $why,
-                        $episode->now->season !== 0 && $shownAs !== self::RIGHT,
+                        !$episode->isSpecial() && $shownAs !== self::RIGHT,
                         $held->entryId ?? 0,
                         $episode->now->identified(),
-                        $episode->now->season === 0,
+                        $episode->isSpecial(),
                         $path === '' ? [] : $sonarrTitles[$path] ?? self::titlesIn($episode->fileHolds),
                         numberedOther: $held->numberedOther ?? false,
                     );

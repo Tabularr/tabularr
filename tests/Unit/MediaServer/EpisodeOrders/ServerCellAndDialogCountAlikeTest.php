@@ -168,6 +168,27 @@ final class ServerCellAndDialogCountAlikeTest extends LibraryMutationDatabaseTes
         }
     }
 
+    /**
+     * Jellyfin gives a file whose name it cannot read no season and no number, as one named by its air date. That
+     * is no special, so the file counts in both, by the season Tabularr has it in.
+     */
+    public function testAFileTheServerGivesNoNumberCountsInBoth(): void
+    {
+        $items = [[1, [1], 'The Amber Gate', '1', '2024-01-01'], [2, [2], 'Salt and Copper', '2', '2024-02-01'], [2, [22], 'Salt and Copper', '2', '2024-02-01'], [3, [3], 'A Quiet Harbor', '3', '2024-03-01'], [5, [5], 'some.show.2024.05.01', '', '']];
+        $expected = ['another' => 0, 'missing' => 1, 'unknown' => 1];
+
+        $this->afterSync('jellyfin', $items);
+        $this->exec("UPDATE mediaserver_entries SET volume_number = NULL, entry_number = NULL WHERE remote_id = 'r4'");
+        $repository = new ShownEpisodeRepository($this->main, $this->logger, $this->factory, $this->providers());
+        self::assertSame($expected, self::counts(EpisodeServerShows::of(self::assertSucceeded($repository->seriesOnServers([1]))[1][0], false, 'jellyfin')), 'After a sync.');
+
+        $items[4][0] = 0;
+        $plan = $this->afterRead('jellyfin', $items);
+        self::assertSame($expected, self::counts(EpisodeServerShows::ofKeptRead($plan, 'Attic', 'jellyfin')), 'After a read.');
+        $listed = ServerShowsWrongRow::listOf(new OrderPreview(1, 'Some Show', $plan->shows, '', '', $plan));
+        self::assertCount(2, $listed, 'The dialog lists the files the cell counts.');
+    }
+
     /** @return iterable<string, array{string}> */
     public static function servers(): iterable
     {
@@ -227,7 +248,7 @@ final class ServerCellAndDialogCountAlikeTest extends LibraryMutationDatabaseTes
                 $plex        => 'plex://episode/' . $tmdb,
                 default      => 'tmdb://' . $tmdb,
             };
-            $episodes[] = new ServerEpisode('r' . $index, 1, $number, $guid, $title, $date === '' ? null : $date, $tmdb === '' ? [] : ['tmdb' => [$tmdb]], array_map(self::path(...), $files), byFile: !$plex);
+            $episodes[] = new ServerEpisode('r' . $index, $number === 0 ? 0 : 1, $number, $guid, $title, $date === '' ? null : $date, $tmdb === '' ? [] : ['tmdb' => [$tmdb]], array_map(self::path(...), $files), byFile: !$plex);
         }
         $orders = self::createStub(MediaServerShowOrders::class);
         $orders->method('episodes')->willReturn(Result::successWithArray($episodes, '', LogLevel::Debug));

@@ -143,7 +143,7 @@ final readonly class EpisodeServerShows
     public static function ofKeptRead(EpisodeOrderPlan $shownNow, string $name, string $typeLabel, int $connectionId = 0, string $service = '', bool $readsHints = false): self
     {
         $files = array_filter($shownNow->eachFile(), static fn(PlannedEpisode $file): bool => $file->onDisk);
-        $counted = static fn(?ShownAs $shown, bool $ofSpecials): int => count(array_filter($files, static fn(PlannedEpisode $file): bool => ($shown === null || $file->shownNow === $shown) && ($file->now->season === 0) === $ofSpecials));
+        $counted = static fn(?ShownAs $shown, bool $ofSpecials): int => count(array_filter($files, static fn(PlannedEpisode $file): bool => ($shown === null || $file->shownNow === $shown) && $file->isSpecial() === $ofSpecials));
 
         return new self(
             $connectionId,
