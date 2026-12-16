@@ -687,6 +687,46 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         self::assertSame('sure', $this->stored('thetvdb')[103]['state'], 'A copy named as Sonarr names the episode is no doubt either.');
     }
 
+    /**
+     * Where Sonarr keeps a record of both files of an episode, the one Sonarr's episode row names is the
+     * episode's file, though the other is first in the database, so the other is the copy and is judged
+     * by its own name. Sonarr's rescan imports a copy onto an episode whose file is gone, and keeps its
+     * record on no episode once a person imports the episode's own file again (lab guest 1356, Goedam S01E07).
+     */
+    public function testTheFileSonarrsEpisodeRowNamesIsTheEpisodesFileWhereSonarrKeepsARecordOfBoth(): void
+    {
+        $this->listInSonarr([101, 102, 103, 201, 202, 203]);
+        $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (99, 1, 'sonarr', '99', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = media_entry_id');
+        $this->provider(4, 'thetvdb', $this->numbered());
+        $this->exec('UPDATE metadataprovider_titles SET tvdb_id = 10');
+        $this->copy(99, 103, 'Some Show - S01E03 - Paper Lanterns.mkv');
+        $this->merge();
+
+        $third = array_values(array_filter((new EpisodeMapRepository($this->main, $this->logger, $this->factory))->files(1)->getValue(), static fn($file): bool => $file->entryId === 103))[0];
+        self::assertSame('S01E03.mkv', $third->fileName);
+        self::assertSame('review', $this->stored('thetvdb')[103]['state']);
+    }
+
+    /**
+     * A file Sonarr has on another episode than its media item's holds no copy of that episode, because
+     * Tabularr puts it on Sonarr's episode, so it sends no episode to review.
+     */
+    public function testAFileSonarrHasOnAnotherEpisodeIsNoCopy(): void
+    {
+        $this->listInSonarr([101, 102, 103, 201, 202, 203]);
+        $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (99, 1, 'sonarr', '99', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = media_entry_id');
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = 99 WHERE media_entry_id = 201');
+        $this->provider(4, 'thetvdb', $this->numbered());
+        $this->exec('UPDATE metadataprovider_titles SET tvdb_id = 10');
+        $this->copy(99, 103, 'Some Show - S01E03 - Paper Lanterns.mkv');
+        $this->merge();
+
+        self::assertSame([], (new EpisodeMapRepository($this->main, $this->logger, $this->factory))->filesAndCopies(1)->getValue()->copies);
+        self::assertSame('sure', $this->stored('thetvdb')[103]['state']);
+    }
+
     /** A person's answer for an episode whose copy is named for another episode stands, and the copy does not send it back to review. */
     public function testAPersonsAnswerStandsOverACopyNamedForAnotherEpisode(): void
     {

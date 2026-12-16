@@ -1367,11 +1367,14 @@ manages takes no answer, as "A file Sonarr manages" below says.
 
 A scan keeps a second video file of an episode, such as a 720p version beside a 1080p one, on the
 same media item as the first. `EpisodeMapRepository::filesAndCopies()` reads every video file of
-each item: the entry's file is the one Sonarr lists where the item holds several, because the first
-file in the database need not be Sonarr's, else the first, and each other video file of the item is
-an `EpisodeCopy` under every entry the item is on. A subtitle beside the file is no copy, and neither
-is a part of an episode split in parts or a file of two episodes, because each of those is an item
-of its own.
+each item. Where an item holds several, the entry's file is the one whose record Sonarr's row of one
+of the item's episodes names, else one Sonarr keeps a record of, else the first, because the first
+file in the database need not be Sonarr's, and Sonarr's rescan keeps the record of a file it imported
+onto an episode whose file was gone, on no episode, once the episode's own file is imported again.
+Each other video file of the item is an `EpisodeCopy` under every entry the item is on. A subtitle
+beside the file is no copy, and neither is a part of an episode split in parts or a file of two
+episodes, because each of those is an item of its own, nor a file Sonarr has on another episode,
+which `SonarrFilePlacer` puts on that episode.
 
 - The match rests on the entry's file alone, so a copy changes no match by itself. A copy whose
   name numbers an episode its item does not hold, or whose title names another episode,

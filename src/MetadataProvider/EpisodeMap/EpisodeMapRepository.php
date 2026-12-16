@@ -151,9 +151,10 @@ class EpisodeMapRepository
      * A file {@see \App\MediaManager\SonarrFilePlacer} put on Sonarr's episode is marked the same way where its
      * name numbers another, so its match is the same before and after.
      *
-     * The file of an entry is the first video file of its first media item, or the one Sonarr lists
-     * where the item holds several, because the first file in the database need not be Sonarr's.
-     * The other video files of an item are copies, which {@see filesAndCopies()} reads.
+     * The file of an entry is the video file of its first media item. Where the item holds several,
+     * it is the one Sonarr has on one of the item's episodes, else one Sonarr keeps a record of, else
+     * the first, because the first file in the database need not be Sonarr's. The other video files
+     * of an item are copies, which {@see filesAndCopies()} reads.
      *
      * @return Result<list<FileEpisode>>
      */
@@ -225,14 +226,19 @@ class EpisodeMapRepository
                 $videos[$itemId][$fileId] ??= ['id' => $fileId, 'name' => RowCast::string($row['filename'] ?? null), 'seconds' => RowCast::nullableFloat($row['duration'] ?? null), 'listed' => RowCast::int($row['listed'] ?? null) === 1];
             }
         }
-        // The file of an item is the one Sonarr lists where it holds several, else its first.
+        $sonarr = SonarrFilePlacement::ofTitles($this->runner, [$titleId]);
+        if ($sonarr->isFailure()) {
+            return $sonarr;
+        }
+        $placement = $sonarr->getValue();
+
+        // Where an item holds several files, its file is the one Sonarr has on one of the item's
+        // episodes, else one Sonarr keeps a record of, else its first.
         $main = [];
         foreach ($videos as $itemId => $itemFiles) {
             foreach ($itemFiles as $file) {
-                $main[$itemId] ??= $file;
-                if ($file['listed']) {
+                if (!isset($main[$itemId]) || self::rank($file, $itemEntries[$itemId] ?? [], $placement) > self::rank($main[$itemId], $itemEntries[$itemId] ?? [], $placement)) {
                     $main[$itemId] = $file;
-                    break;
                 }
             }
         }
@@ -242,12 +248,6 @@ class EpisodeMapRepository
                 $held[$entryId]['file'] = $main[$first];
             }
         }
-
-        $sonarr = SonarrFilePlacement::ofTitles($this->runner, [$titleId]);
-        if ($sonarr->isFailure()) {
-            return $sonarr;
-        }
-        $placement = $sonarr->getValue();
 
         $files = array_map(static function (array $row) use ($held, $placement): FileEpisode {
             $entryId = RowCast::int($row['id'] ?? null);
@@ -278,12 +278,29 @@ class EpisodeMapRepository
             );
         }, $entries->getValue());
 
-        return Result::successWithObject(new EpisodeFiles($files, self::copies($files, $videos, $main, $itemEntries)), 'Entries read.', LogLevel::Debug);
+        return Result::successWithObject(new EpisodeFiles($files, self::copies($files, $videos, $main, $itemEntries, $placement)), 'Entries read.', LogLevel::Debug);
+    }
+
+    /**
+     * How much a file of an item is the item's own file: 2 for the file Sonarr has on one of the
+     * item's episodes, 1 for one Sonarr keeps a record of, and 0 for any other.
+     *
+     * @param array{id: int, name: string, seconds: float|null, listed: bool} $file
+     * @param array<int, int> $entries The item's entries, by entry.
+     */
+    private static function rank(array $file, array $entries, SonarrFilePlacement $placement): int
+    {
+        return match (true) {
+            array_any($placement->ofFile($file['id']), static fn(SonarrEpisode $episode): bool => isset($entries[$episode->entryId])) => 2,
+            $file['listed'] => 1,
+            default => 0,
+        };
     }
 
     /**
      * The copies of each entry's files: every video file of an item beside the item's own file,
-     * under each entry the item is on.
+     * under each entry the item is on. A file Sonarr has on another episode than the item's holds
+     * no copy of them, because {@see \App\MediaManager\SonarrFilePlacer} puts it on Sonarr's episode.
      *
      * @param list<FileEpisode> $files
      * @param array<int, array<int, array{id: int, name: string, seconds: float|null, listed: bool}>> $videos
@@ -291,7 +308,7 @@ class EpisodeMapRepository
      * @param array<int, array<int, int>> $itemEntries
      * @return array<int, list<EpisodeCopy>>
      */
-    private static function copies(array $files, array $videos, array $main, array $itemEntries): array
+    private static function copies(array $files, array $videos, array $main, array $itemEntries, SonarrFilePlacement $placement): array
     {
         $byEntry = [];
         foreach ($files as $file) {
@@ -310,7 +327,8 @@ class EpisodeMapRepository
             }
             $own = $main[$itemId];
             foreach ($itemFiles as $fileId => $file) {
-                if ($fileId === $own['id']) {
+                $sonarrs = $placement->ofFile($fileId);
+                if ($fileId === $own['id'] || ($sonarrs !== [] && !array_any($sonarrs, static fn(SonarrEpisode $episode): bool => isset($places[$episode->entryId])))) {
                     continue;
                 }
                 $copy = new EpisodeCopy($fileId, $file['name'], FileNamedOtherwise::copyNamesOther($file['name'], $own['name'], $on));

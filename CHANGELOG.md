@@ -451,8 +451,7 @@ All notable changes to this project are documented here. The format follows
   gives another episode's title, or numbers another episode, makes its episode one to review in every
   order, so the order no longer reads "8 of 8" and the server's cell counts the episode's files as not
   known. Two copies named alike, and a copy whose name gives no title or cuts it short, change
-  nothing. Where Sonarr lists one of an episode's files, that file is the episode's, whichever is
-  first. A series that has such a copy today is checked the next time a scan or a sync changes it.
+  nothing. The file Sonarr has on the episode is the episode's file, whichever is first. A series that has such a copy today is checked the next time a scan or a sync changes it.
 - **UI — An MP4 or a MOV plays from the moment you choose.** When the browser cannot play the sound
   of a video, such as AC-3 or DTS, Tabularr converts the sound and copies the picture. In an MP4, an
   M4V, or a MOV, a click on a subtitle's line or on the time bar could then play the video from
