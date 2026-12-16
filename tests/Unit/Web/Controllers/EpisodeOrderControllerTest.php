@@ -331,7 +331,7 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringNotContainsString('<span class="order-name"><span', $card, 'A name is escaped once.');
 
         $closest = $this->render('partials/review-matches-order-card.php', ['row' => self::card(group: EpisodeOrderGroup::Needs, lines: $lines(new EpisodeOrderScore(1, 1, 0, 0, null)))]);
-        self::assertStringContainsString('In&nbsp;the closest, ' . $name . ', 1&nbsp;file is at another number.', $closest, 'The callout names the closest order as an element of its own.');
+        self::assertStringContainsString('In&nbsp;the closest, ' . $name . ', 1&nbsp;episode is at another number.', $closest, 'The callout names the closest order as an element of its own.');
         self::assertStringNotContainsString('<span class="order-name"><span', $closest, 'A name is escaped once.');
 
         $orders = self::createStub(EpisodeOrderReview::class);
