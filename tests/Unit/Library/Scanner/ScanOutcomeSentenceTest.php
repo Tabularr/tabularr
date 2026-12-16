@@ -1060,20 +1060,20 @@ final class ScanOutcomeSentenceTest extends TestCase
         $kids = static fn(int $elsewhere): UnlistedTitles => (new UnlistedTitles())->add('Lab Radarr', 12, '/media/Kids')->noteSome('Lab Radarr', '/media/Movies')
             ->noteFolder('Lab Radarr', '/media/Kids')->noteElsewhere('Lab Radarr', '/media/Kids', $elsewhere, ['/movies/Kids']);
 
-        yield 'every title of one folder' => [[$radarr(0, $kids(12))], 'Completed, but Lab Radarr has none of the 12 titles in /media/Kids. It has them under /movies/Kids.'];
-        yield 'some titles of one folder' => [[$radarr(10, $kids(9))], 'Completed: 10 titles refreshed from Radarr, none changed, but Lab Radarr has none of the 12 titles in /media/Kids. It has 9 of them under /movies/Kids.'];
+        yield 'every title of one folder' => [[$radarr(0, $kids(12))], 'Completed, but Lab Radarr has the 12 titles in /media/Kids under another folder, /movies/Kids.'];
+        yield 'some titles of one folder' => [[$radarr(10, $kids(9))], 'Completed: 10 titles refreshed from Radarr, none changed, but Lab Radarr has 9 of the 12 titles in /media/Kids under another folder, /movies/Kids, and does not have the other 3.'];
         yield 'a whole connection' => [
             [$radarr(0, (new UnlistedTitles())->add('Lab Radarr', 12, '/media/Kids')->noteNone('Lab Radarr')->noteElsewhere('Lab Radarr', '', 12, ['/movies/Kids', '/movies/Old']))],
-            'Completed, but Lab Radarr has none of the 12 titles Tabularr asked it about. It has them under /movies/Kids and /movies/Old.',
+            'Completed, but Lab Radarr has the 12 titles Tabularr asked it about under other folders, /movies/Kids and /movies/Old.',
         ];
         yield 'one folder under another path and one that cannot be told' => [
             [$radarr(10, $kids(12)->add('Lab Radarr', 15, '/media/Old')->noteFolder('Lab Radarr', '/media/Old'))],
-            'Completed: 10 titles refreshed from Radarr, none changed, but Lab Radarr has none of the 12 titles in /media/Kids. It has them under /movies/Kids.'
+            'Completed: 10 titles refreshed from Radarr, none changed, but Lab Radarr has the 12 titles in /media/Kids under another folder, /movies/Kids.'
             . ' Lab Radarr has none of the 15 titles in /media/Old. The usual cause is a missing or wrong path mapping.',
         ];
         yield 'two managers' => [
             [$radarr(0, $kids(12)), new EnrichmentOutcome(ScanPhases::of('sonarr'), 0, 0, 0, unlisted: (new UnlistedTitles())->add('Lab Sonarr', 14, '/media/TV')->noteNone('Lab Sonarr')->noteElsewhere('Lab Sonarr', '', 14, ['/tv']))],
-            'Completed, but Lab Radarr has none of the 12 titles in /media/Kids. It has them under /movies/Kids. Lab Sonarr has none of the 14 titles Tabularr asked it about. It has them under /tv.',
+            'Completed, but Lab Radarr has the 12 titles in /media/Kids under another folder, /movies/Kids. Lab Sonarr has the 14 titles Tabularr asked it about under another folder, /tv.',
         ];
     }
 

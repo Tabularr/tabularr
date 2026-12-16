@@ -887,7 +887,7 @@ final class ScanOutcomeSentence
                 $asked = sprintf('the %s Tabularr asked it about', CountFormatter::withNoun($titles, 'title', 'titles'));
                 $elsewhere = $unlisted->elsewhere($connection);
                 if ($elsewhere !== null) {
-                    $proved[] = self::heldElsewhere($connection, $asked, $titles, $elsewhere);
+                    $proved[] = self::heldElsewhere($connection, $titles, 'Tabularr asked it about', $elsewhere);
                 } else {
                     $usual[] = sprintf('%s has none of %s', $connection, $asked);
                 }
@@ -898,7 +898,7 @@ final class ScanOutcomeSentence
                 foreach ($folders as $folder => $titles) {
                     $elsewhere = $unlisted->elsewhere($connection, (string) $folder);
                     if ($elsewhere !== null) {
-                        $proved[] = self::heldElsewhere($connection, sprintf('the %s in %s', CountFormatter::withNoun($titles, 'title', 'titles'), $folder), $titles, $elsewhere);
+                        $proved[] = self::heldElsewhere($connection, $titles, 'in ' . $folder, $elsewhere);
                     } else {
                         $plain[(string) $folder] = $titles;
                     }
@@ -925,22 +925,26 @@ final class ScanOutcomeSentence
     }
 
     /**
-     * That a connection has none of some titles at their folders, and under which of its own paths
-     * it has them, such as "Lab Radarr has none of the 12 titles in /media/Kids. It has 9 of them
-     * under /movies/Kids."
+     * That a connection has some titles under other folders of its own than the ones Tabularr has
+     * them in, and how many of them, such as "Lab Radarr has 9 of the 12 titles in /media/Kids under
+     * another folder, /movies/Kids, and does not have the other 3."
      *
+     * @param string $where where Tabularr has them, such as "in /media/Kids"
      * @param array{int, list<string>} $elsewhere how many of the titles it has under another path, and those paths
      */
-    private static function heldElsewhere(string $connection, string $titles, int $of, array $elsewhere): string
+    private static function heldElsewhere(string $connection, int $titles, string $where, array $elsewhere): string
     {
         [$held, $at] = $elsewhere;
+        $held = min($held, $titles);
+        $named = sprintf('the %s %s', CountFormatter::withNoun($titles, 'title', 'titles'), $where);
 
         return sprintf(
-            '%s has none of %s. It has %s under %s.',
+            '%s has %s under %s, %s%s.',
             $connection,
-            $titles,
-            $held >= $of ? ($of === 1 ? 'it' : 'them') : CountFormatter::format($held) . ' of them',
+            $held === $titles ? $named : CountFormatter::format($held) . ' of ' . $named,
+            count($at) === 1 ? 'another folder' : 'other folders',
             ListWords::bounded($at),
+            $held === $titles ? '' : ', and does not have the other ' . CountFormatter::format($titles - $held),
         );
     }
 

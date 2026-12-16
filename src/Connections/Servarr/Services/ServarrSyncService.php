@@ -1779,7 +1779,7 @@ class ServarrSyncService implements MediaManagerScanSync
                     $this->warnOfAPathMapping($context, $asked);
                 } elseif ($found !== []) {
                     $stats->unlisted()->noteNone($label)->noteElsewhere($label, '', count($found), self::foldersAbove($found));
-                    $this->warnOfTitlesElsewhere($context, $asked, count($verdicts['unmatched']), $found);
+                    $this->warnOfTitlesElsewhere($context, self::libraryPathsOf(array_values($verdicts['unmatched']), $libraryFolders), count($verdicts['unmatched']), $found);
                     $heldElsewhere += array_fill_keys(array_keys($found), true);
                 }
             }
@@ -1798,7 +1798,7 @@ class ServarrSyncService implements MediaManagerScanSync
                 $stats->unlisted()->noteElsewhere($label, $folder, count($found), self::foldersAbove($found));
                 $heldElsewhere += array_fill_keys(array_keys($found), true);
                 if (!$judged['none']) {
-                    $this->warnOfTitlesElsewhere($context, $named, count($titles), $found);
+                    $this->warnOfTitlesElsewhere($context, [$folder], count($titles), $found);
                 }
             }
         }
@@ -1872,29 +1872,33 @@ class ServarrSyncService implements MediaManagerScanSync
     }
 
     /**
-     * Warns that a connection matched none of some titles at their folders but has `$found` of them
-     * under its own paths, so Tabularr keeps those as managed by it.
+     * Warns that a connection has `$found` of the titles in these library folders under other
+     * folders of its own, so Tabularr keeps those as managed by it, and says what a path mapping is
+     * for, because a person who never set one up reads this.
      *
-     * @param string $titles the titles the connection has none of, such as "the 12 titles in /media/Movies"
+     * @param list<string> $folders the library folders Tabularr has the titles in
+     * @param int $of how many titles of those folders the connection has none of at their folders
      * @param array<int, string> $found the connection's path of each title it has elsewhere, by title
      */
-    private function warnOfTitlesElsewhere(ServarrContext $context, string $titles, int $of, array $found): void
+    private function warnOfTitlesElsewhere(ServarrContext $context, array $folders, int $of, array $found): void
     {
-        [$some, $those] = match (true) {
-            count($found) >= $of => ['them', 'them'],
-            count($found) === 1 => ['1 of them', 'that one'],
-            default => [CountFormatter::format(count($found)) . ' of them', 'those ' . CountFormatter::format(count($found))],
-        };
+        $held = min(count($found), $of);
+        $at = self::foldersAbove($found);
+        $named = sprintf('the %s in %s', CountFormatter::withNoun($of, 'title', 'titles'), ListWords::bounded(array_map(LogText::path(...), $folders)));
         $this->logger->warning(sprintf(
-            '%1$s matched none of %2$s. It has %3$s under %4$s, so Tabularr keeps %5$s as managed by %1$s. '
-            . 'The usual cause is a missing or wrong path mapping. The connection reports paths from its '
-            . 'own machine, which need translation to the paths Tabularr indexes. Check '
-            . SettingsPath::Connections->then('Path Mappings') . '.',
+            '%1$s has %2$s under %3$s, %4$s, so Tabularr keeps %5$s as managed by %1$s.%6$s Most often %1$s and Tabularr see the '
+            . 'same folders under different paths, and a path mapping tells Tabularr which of its folders each path of %1$s is. '
+            . 'Add or correct one in ' . SettingsPath::Connections->then('Path Mappings') . '.',
             LogText::name(self::connectionName($context)),
-            $titles,
-            $some,
-            ListWords::bounded(array_map(LogText::path(...), self::foldersAbove($found))),
-            $those,
+            $held === $of ? $named : CountFormatter::format($held) . ' of ' . $named,
+            count($at) === 1 ? 'another folder' : 'other folders',
+            ListWords::bounded(array_map(LogText::path(...), $at)),
+            match (true) {
+                $held === $of => $of === 1 ? 'it' : 'them',
+                $held === 1 => 'that one',
+                default => 'those ' . CountFormatter::format($held),
+            },
+            $held === $of ? '' : ' It does not have the other ' . CountFormatter::format($of - $held) . '.',
         ), LogCategory::forClass(self::class));
     }
 

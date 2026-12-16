@@ -333,7 +333,7 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
         self::assertSame([['Movies' => ['/lib/Movies/Kids' => 10]], [10, ['/movies/Kids']], []], [$stats->unlisted()->foldersWithoutAny(), $stats->unlisted()->elsewhere('Movies', '/lib/Movies/Kids'), $stats->unlisted()->others()]);
         $warnings = $this->noMatchWarnings();
         self::assertCount(1, $warnings, implode("\n", $warnings));
-        self::assertStringStartsWith('Movies matched none of the 10 titles in /lib/Movies/Kids. It has them under /movies/Kids, so Tabularr keeps them as managed by Movies. The usual cause is a missing or wrong path mapping.', $warnings[0]);
+        self::assertStringStartsWith('Movies has the 10 titles in /lib/Movies/Kids under another folder, /movies/Kids, so Tabularr keeps them as managed by Movies. Most often Movies and Tabularr see the same folders under different paths, and a path mapping tells Tabularr which of its folders each path of Movies is.', $warnings[0]);
         self::assertSame(10, $this->db->querySingle('SELECT count(*) FROM mediamanager_titles WHERE media_title_id > 100'), 'Every title of the folder is still managed.');
         self::assertSame(1, $this->catalogDownloads(), 'Nothing new is asked of Radarr.');
     }
@@ -353,7 +353,7 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
         self::assertSame([7, ['/movies/Kids']], $stats->unlisted()->elsewhere('Movies', '/lib/Movies/Kids'));
         $warnings = $this->noMatchWarnings();
         self::assertCount(1, $warnings, implode("\n", $warnings));
-        self::assertStringStartsWith('Movies matched none of the 10 titles in /lib/Movies/Kids. It has 7 of them under /movies/Kids, so Tabularr keeps those 7 as managed by Movies.', $warnings[0]);
+        self::assertStringStartsWith('Movies has 7 of the 10 titles in /lib/Movies/Kids under another folder, /movies/Kids, so Tabularr keeps those 7 as managed by Movies. It does not have the other 3.', $warnings[0]);
         self::assertSame(range(101, 107), $this->managedKids());
     }
 
@@ -471,7 +471,7 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
         self::assertSame([['Movies' => 10], [10, ['/movies']]], [$stats->unlisted()->connectionsWithoutAny(), $stats->unlisted()->elsewhere('Movies')]);
         $warnings = $this->spy->messagesAt(LogLevel::Warning);
         self::assertCount(1, $warnings, implode("\n", $warnings));
-        self::assertStringStartsWith('Movies matched none of the 10 titles this scan asked it about, under /lib/Movies. It has them under /movies, so Tabularr keeps them as managed by Movies.', $warnings[0]);
+        self::assertStringStartsWith('Movies has the 10 titles in /lib/Movies under another folder, /movies, so Tabularr keeps them as managed by Movies.', $warnings[0]);
         self::assertSame(10, $this->db->querySingle('SELECT count(*) FROM mediamanager_titles'));
 
         $this->held = [];
@@ -508,7 +508,7 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
         self::assertSame([5, ['/movies-small']], $stats->unlisted()->elsewhere('Movies'));
         $warnings = $this->spy->messagesAt(LogLevel::Warning);
         self::assertCount(1, $warnings, implode("\n", $warnings));
-        self::assertStringStartsWith('Movies matched none of the 5 titles this scan asked it about, under /lib/Movies. It has them under /movies-small, so Tabularr keeps them as managed by Movies.', $warnings[0]);
+        self::assertStringStartsWith('Movies has the 5 titles in /lib/Movies under another folder, /movies-small, so Tabularr keeps them as managed by Movies.', $warnings[0]);
         self::assertSame(5, $this->db->querySingle('SELECT count(*) FROM mediamanager_titles'));
     }
 
@@ -527,7 +527,30 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
         $stats = $this->service()->syncForceForDirectories('radarr', $this->libraries, preferBulkPathLookup: true);
 
         self::assertSame([10, ['Q:\\Films\\Kids']], $stats->unlisted()->elsewhere('Movies', '/lib/Movies/Kids'));
-        self::assertStringStartsWith('Movies matched none of the 10 titles in /lib/Movies/Kids. It has them under Q:\\Films\\Kids, so', $this->noMatchWarnings()[0] ?? '');
+        self::assertStringStartsWith('Movies has the 10 titles in /lib/Movies/Kids under another folder, Q:\\Films\\Kids, so', $this->noMatchWarnings()[0] ?? '');
+    }
+
+    /**
+     * A title is never held through an ID it no longer holds: the TMDB ID a Radarr held a title with
+     * until it let it go counts only where the title holds none of its own, so a film Radarr has
+     * under another path by that old ID keeps no title whose sources now agree on another film.
+     */
+    public function testATitleIsNeverHeldThroughAnIdItNoLongerHolds(): void
+    {
+        $this->seedSecondFolder(10);
+        foreach (range(101, 110) as $id) {
+            $this->execute('UPDATE media_titles SET tmdb_id = :tmdb WHERE id = :id', [':tmdb' => 9700 + $id, ':id' => $id]);
+            $this->execute(
+                'INSERT INTO mediamanager_released_titles (media_title_id, connection_id, service, tmdb_id, released_at) VALUES (:title, 1, \'radarr\', :tmdb, :at)',
+                [':title' => $id, ':tmdb' => 9500 + $id, ':at' => '2026-01-01 00:00:00'],
+            );
+            $this->held[500 + $id] = '/movies/Kids/Kid ' . $id . ' (2002)';
+        }
+
+        $stats = $this->service()->syncForceForDirectories('radarr', $this->libraries, preferBulkPathLookup: true);
+
+        self::assertSame([[], null, ['Movies' => 10]], [$this->noMatchWarnings(), $stats->unlisted()->elsewhere('Movies', '/lib/Movies/Kids'), $stats->unlisted()->others()]);
+        self::assertSame([], $this->managedKids());
     }
 
     /**
@@ -1114,7 +1137,7 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
     {
         return array_values(array_filter(
             $this->spy->messagesAt(LogLevel::Warning),
-            static fn(string $message): bool => str_contains($message, 'matched none of'),
+            static fn(string $message): bool => str_contains($message, 'matched none of') || str_contains($message, ' under another folder') || str_contains($message, ' under other folders'),
         ));
     }
 

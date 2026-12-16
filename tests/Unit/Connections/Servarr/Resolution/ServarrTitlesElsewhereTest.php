@@ -41,6 +41,18 @@ final class ServarrTitlesElsewhereTest extends TestCase
         self::assertSame([1 => '/tv/Kids/Bluey', 2 => '/tv/Kids/Peppa', 3 => '/tv/Kids/Hilda'], $found);
     }
 
+    /**
+     * An ID that changed at the provider: a manager keeps the ID it added a film with, which is the
+     * one its folder name holds, so a title whose sources agree on the provider's new ID is still
+     * found by the ID in its folder name.
+     */
+    public function testATitleIsFoundByItsFolderIdAfterTheProviderGaveItAnother(): void
+    {
+        $this->stored = [1 => ['tvdb' => null, 'tmdb' => 777]];
+
+        self::assertSame([1 => '/movies/Kids/Film (2001) {tmdb-100}'], $this->find(self::context('radarr'), self::catalog('tmdbId', [100 => '/movies/Kids/Film (2001) {tmdb-100}']), [1 => '/media/Kids/Film (2001) {tmdb-100}']));
+    }
+
     /** A title whose ID the manager does not list is not in it, and a list of such titles is empty, which is not nothing. */
     public function testTitlesTheManagerDoesNotListAreNone(): void
     {
