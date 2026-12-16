@@ -30,6 +30,7 @@ class SubtitleTrack
     private string $extension = '';
     private ?int $sourceKindOrder = null;
     private ?int $sourceKindCount = null;
+    private ?int $fileTrackId = null;
     private SubtitleFile $subtitleFile;
 
     // Getters.
@@ -282,6 +283,20 @@ class SubtitleTrack
     public function setExtension(string $extension): void
     {
         $this->extension = $extension;
+    }
+
+    /**
+     * The ID mkvmerge gives this track in a subtitle file that holds several, such as a VobSub
+     * index with a track for each of its languages, or null for the only track of its file.
+     */
+    public function getFileTrackId(): ?int
+    {
+        return $this->fileTrackId;
+    }
+
+    public function setFileTrackId(?int $fileTrackId): void
+    {
+        $this->fileTrackId = $fileTrackId;
     }
 
     public function getSubtitleFile(): SubtitleFile

@@ -37,11 +37,13 @@ use App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts;
 use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackFactory;
 use App\MediaProcessing\Subtitles\Parsing\SubtitleFileReader;
 use App\MediaProcessing\Subtitles\SubtitleFile;
+use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
 use App\Tasks\Batch\Results\ItemResolution;
+use App\Tasks\Batch\Results\OutputFile;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\TaskRunOptions;
@@ -95,6 +97,9 @@ final class EmbedSubtitlesTest extends TestCase
 
     /** @var Result<int>|null How many tracks mkvmerge lists in the subtitle files, or null for one in each. */
     private ?Result $addedTracks = null;
+
+    /** @var array<string, list<string>> The languages an .idx names for its tracks, by file name. A file not named here has one track with no language, and an empty list cannot be read. */
+    private array $idxLanguages = [];
 
     protected function tearDown(): void
     {
@@ -189,6 +194,7 @@ final class EmbedSubtitlesTest extends TestCase
             new TextLanguageDetector(new SubtitleTextStripper(), new LanguageVocabulary()),
             $this->mediaInfo,
             self::extensionGroups(),
+            new SubtitleContentHash(),
         );
 
         $result = $task->processItem(new TaskRunFile($video));
@@ -231,6 +237,7 @@ final class EmbedSubtitlesTest extends TestCase
             new TextLanguageDetector(new SubtitleTextStripper(), new LanguageVocabulary()),
             $this->mediaInfo,
             self::extensionGroups(),
+            new SubtitleContentHash(),
         );
     }
 
@@ -449,6 +456,7 @@ final class EmbedSubtitlesTest extends TestCase
             new TextLanguageDetector(new SubtitleTextStripper(), new LanguageVocabulary()),
             $this->mediaInfo,
             self::extensionGroups(),
+            new SubtitleContentHash(),
         );
 
         $result = $task->processItem($this->item($video));
@@ -540,6 +548,7 @@ final class EmbedSubtitlesTest extends TestCase
             new TextLanguageDetector(new SubtitleTextStripper(), new LanguageVocabulary()),
             $this->mediaInfo,
             self::extensionGroups(),
+            new SubtitleContentHash(),
         );
 
         self::assertTrue($task->processItem($this->item($video))->isSuccess());
@@ -627,6 +636,15 @@ final class EmbedSubtitlesTest extends TestCase
         $embedder->method('addedTrackCount')->willReturnCallback(
             fn(SubtitleTrackCollection $collection): Result => $this->addedTracks ?? Result::successWithInt(count($collection)),
         );
+        $embedder->method('tracksIn')->willReturnCallback(function (string $path): Result {
+            $languages = $this->idxLanguages[basename($path)] ?? [''];
+
+            return $languages === [] ? Result::commandFailure('exit 2') : Result::successWithArray(array_map(
+                static fn(string $language, int $id): array => ['id' => $id, 'language' => $language],
+                $languages,
+                array_keys($languages),
+            ));
+        });
         $ffmpegEmbedder = self::createStub(SubtitleEmbedderUsingFfmpeg::class);
         $ffmpegEmbedder->method('embed')->willReturnCallback(
             function (TaskRunFile $taskRunFile, SubtitleTrackCollection $collection, bool $keep = false, bool $preserve = false) use (&$captured, &$keepExisting, &$muxer, $videoTemp, $outputState): Result {
@@ -701,6 +719,7 @@ final class EmbedSubtitlesTest extends TestCase
             new TextLanguageDetector(new SubtitleTextStripper(), new LanguageVocabulary()),
             $this->mediaInfo,
             self::extensionGroups(),
+            new SubtitleContentHash(),
         );
 
         $file = $this->item($video);
@@ -842,6 +861,151 @@ final class EmbedSubtitlesTest extends TestCase
         self::assertFileExists($this->tmp . '/Movie.en.idx');
         self::assertFileExists($this->tmp . '/Movie.en.sub');
         self::assertFileDoesNotExist($this->tmp . '/proc/Movie.mov_tmp');
+    }
+
+    /**
+     * Each language of a VobSub file is a track of its own, with its language from the index, the
+     * name a track of that language gets, and the flags of the file's name.
+     */
+    public function testEachLanguageOfAVobSubFileIsATrackWithItsNameAndFlags(): void
+    {
+        $this->idxLanguages = ['Movie.en.forced.idx' => ['en', 'fr', '']];
+
+        $run = $this->embedRun(['subtitle_extensions' => ['idx']], ['Movie.en.forced.idx', 'Movie.en.forced.sub']);
+
+        self::assertSame(
+            [[0, 'en', 'English (Forced)', true, false], [1, 'fr', 'French (Forced)', true, false], [2, '', '', true, false]],
+            array_map(static fn(SubtitleTrack $track): array => [$track->getFileTrackId(), $track->getLanguage(), $track->getTitle(), $track->isForced(), $track->isDefault()], $run['tracks']->toArray()),
+        );
+        self::assertSame('Embedded 3 subtitles', self::outcome($run['result'])->report?->summary);
+        self::assertFileDoesNotExist($this->tmp . '/Movie.en.forced.idx');
+        self::assertFileDoesNotExist($this->tmp . '/Movie.en.forced.sub');
+    }
+
+    /** The name decides for a file with one language, and a file whose name has none takes the one the index names. */
+    public function testTheNameDecidesOnlyForAVobSubFileWithOneLanguage(): void
+    {
+        $this->idxLanguages = ['Movie.de.idx' => ['en'], 'Movie.idx' => ['fr']];
+
+        $run = $this->embedRun(['subtitle_extensions' => ['idx']], ['Movie.de.idx', 'Movie.de.sub', 'Movie.idx', 'Movie.sub']);
+
+        self::assertSame(
+            ['Movie.de.idx' => ['language' => 'de', 'title' => 'German'], 'Movie.idx' => ['language' => 'fr', 'title' => 'French']],
+            self::embeddedTracks($run['tracks']),
+        );
+    }
+
+    /**
+     * Subtitle Languages to Embed looks at each language of the file. The file stays beside the
+     * video while a language of it is in no video, and the run names that language.
+     */
+    public function testALanguageLeftOutKeepsTheVobSubFileAndIsNamed(): void
+    {
+        $this->idxLanguages = ['Movie.idx' => ['en', 'fr']];
+
+        $run = $this->embedRun(['subtitle_extensions' => ['idx', 'srt'], 'languages' => ['en']], ['Movie.idx', 'Movie.sub', 'Movie.en.srt'], contents: ['Movie.idx' => self::twoLanguages(3, 2), 'Movie.sub' => 'pictures']);
+
+        self::assertSame([0, null], array_map(static fn(SubtitleTrack $track): ?int => $track->getFileTrackId(), $run['tracks']->toArray()));
+        $outcome = self::outcome($run['result']);
+        self::assertSame('Embedded 2 subtitles', $outcome->report?->summary);
+        self::assertContains('Left out of Movie.idx: French. The file stays beside the video, because it holds that language.', self::detailTexts($outcome));
+        self::assertFileExists($this->tmp . '/Movie.idx');
+        self::assertFileExists($this->tmp . '/Movie.sub');
+        self::assertFileDoesNotExist($this->tmp . '/Movie.en.srt');
+        self::assertSame(['Movie.en.srt'], array_map(static fn(OutputFile $output): string => basename($output->path), $outcome->outputs));
+    }
+
+    /** A later run embeds only the language the video lacks, and then the file goes to the trash. */
+    public function testALaterRunEmbedsOnlyTheRestOfAVobSubFile(): void
+    {
+        $this->idxLanguages = ['Movie.idx' => ['en', 'fr']];
+        $this->videoTextTracks = [self::vobSub('en', 3)];
+
+        $run = $this->embedRun(['subtitle_extensions' => ['idx']], ['Movie.idx', 'Movie.sub'], contents: ['Movie.idx' => self::twoLanguages(3, 2)]);
+
+        self::assertSame([[1, 'fr']], array_map(static fn(SubtitleTrack $track): array => [$track->getFileTrackId(), $track->getLanguage()], $run['tracks']->toArray()));
+        self::assertContains('Already embedded: Movie.idx (English)', self::detailTexts(self::outcome($run['result'])));
+        self::assertFileDoesNotExist($this->tmp . '/Movie.idx');
+        self::assertFileDoesNotExist($this->tmp . '/Movie.sub');
+    }
+
+    /** @return iterable<string, array{bool, list<MediaInfoText>, bool}> */
+    public static function repeatedRuns(): iterable
+    {
+        yield 'the tracks are kept' => [true, [self::vobSub('en', 3), self::vobSub('de', 8)], true];
+        yield 'the tracks are replaced and the video holds only what the run embeds' => [false, [self::vobSub('en', 3)], true];
+        yield 'the tracks are replaced and the video holds another one' => [false, [self::vobSub('en', 3), self::vobSub('de', 8)], false];
+    }
+
+    /**
+     * The same run again, as a schedule repeats it, embeds nothing while the file waits with a left
+     * out language.
+     *
+     * @param list<MediaInfoText> $held
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('repeatedRuns')]
+    public function testTheSameRunAgainEmbedsNothingTwice(bool $keepsTracks, array $held, bool $skipped): void
+    {
+        $this->idxLanguages = ['Movie.idx' => ['en', 'fr']];
+        $this->videoTextTracks = $held;
+
+        $run = $this->embedRun(['subtitle_extensions' => ['idx'], 'languages' => ['en'], 'keep_existing_subtitles' => $keepsTracks], ['Movie.idx', 'Movie.sub'], contents: ['Movie.idx' => self::twoLanguages(3, 2)]);
+
+        self::assertSame($skipped ? 0 : 1, count($run['tracks']));
+        self::assertFileExists($this->tmp . '/Movie.idx');
+        if ($skipped) {
+            $outcome = self::outcome($run['result']);
+            self::assertSame('The video already carries every subtitle this run would embed', $outcome->report?->summary);
+            self::assertContains('Left out of Movie.idx: French. The file stays beside the video, because it holds that language.', self::detailTexts($outcome));
+        }
+    }
+
+    /** Each track is recorded with its own language and with the content the New Subtitles page keeps of the pair. */
+    public function testTheTracksOfAVobSubFileAreRecordedWithTheHashOfThePair(): void
+    {
+        $this->idxLanguages = ['Movie.en.idx' => ['en', 'fr']];
+
+        $run = $this->embedRun(['subtitle_extensions' => ['idx', 'srt']], ['Movie.en.idx', 'Movie.en.sub', 'Movie.fr.srt'], contents: ['Movie.en.idx' => 'index', 'Movie.en.sub' => 'pictures', 'Movie.fr.srt' => self::THREE_CUES]);
+
+        $pair = SubtitleContentHash::ofBytes('indexpictures');
+        self::assertSame(
+            [['Movie.en.idx', 'en', $pair, true], ['Movie.en.idx', 'fr', $pair, true], ['Movie.fr.srt', 'fr', SubtitleContentHash::ofBytes(self::THREE_CUES), false]],
+            array_map(static fn(EmbeddedSidecar $sidecar): array => [basename($sidecar->path), $sidecar->language, $sidecar->contentHash, $sidecar->ofSeveral], EmbeddedTrackFacts::of($run['file'])->sidecars),
+        );
+    }
+
+    /** An index mkvmerge cannot list says nothing of its languages, so nothing is embedded by a guess. */
+    public function testAVobSubFileWhoseLanguagesCannotBeReadChangesNothing(): void
+    {
+        $this->idxLanguages = ['Movie.idx' => []];
+
+        $run = $this->embedRun(['subtitle_extensions' => ['idx']], ['Movie.idx', 'Movie.sub']);
+
+        self::assertTrue($run['result']->isFailure());
+        self::assertStringStartsWith("Could not read the languages of a VobSub file, so nothing was changed\n", $run['result']->getMessage());
+        self::assertFileExists($this->tmp . '/Movie.idx');
+    }
+
+    /** An index of two languages, with that many pictures in each. */
+    private static function twoLanguages(int $first, int $second): string
+    {
+        $idx = "# VobSub index file, v7\n";
+        foreach (['en' => $first, 'fr' => $second] as $language => $pictures) {
+            $idx .= "\nid: {$language}, index: 0\n" . str_repeat("timestamp: 00:00:01:000, filepos: 000000000\n", $pictures);
+        }
+
+        return $idx;
+    }
+
+    private static function vobSub(string $language, int $pictures): MediaInfoText
+    {
+        return new MediaInfoText(streamOrder: 2, format: 'VobSub', codecId: 'S_VOBSUB', language: $language, elementCount: $pictures);
+    }
+
+    /** @return list<string> */
+    private static function detailTexts(ProcessOutcome $outcome): array
+    {
+        return array_map(static fn(FileReportDetail $detail): string => $detail->text, $outcome->report->details ?? []);
     }
 
     /** With every track of the file and of the video in the MKV, the two languages are embedded. */
@@ -1291,7 +1455,7 @@ final class EmbedSubtitlesTest extends TestCase
 
         $outcome = self::outcome($run['result']);
         self::assertTrue($outcome->isSkipped());
-        self::assertSame('The video already carries every subtitle file beside it', $outcome->report?->summary);
+        self::assertSame('The video already carries every subtitle this run would embed', $outcome->report?->summary);
         self::assertSame('Already embedded: Movie.en.srt', $outcome->report->details[0]->text);
         self::assertSame('', $run['muxer'], 'nothing is muxed');
     }

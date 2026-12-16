@@ -130,39 +130,68 @@ class SubtitleEmbedderUsingMkvMerge
     }
 
     /**
-     * How many subtitle tracks {@see embed()} adds to the video for these files, as mkvmerge lists
-     * the tracks of each one. A file can hold several, because a VobSub index has one for each of
-     * its languages. It is a failure when mkvmerge lists none for a file, because the caller checks
-     * with this count that no track of the video was lost.
+     * How many subtitle tracks {@see embed()} adds to the video. A track that names its place in a
+     * file with several counts as one, and a file given whole counts every track mkvmerge lists in
+     * it. It is a failure when mkvmerge lists no track, or not the one named, for a file, because
+     * the caller checks with this count that no track of the video was lost.
      *
      * @return Result<int>
      */
     public function addedTrackCount(SubtitleTrackCollection $tracks): Result
     {
         $count = 0;
+        $listed = [];
         foreach ($tracks as $track) {
             if (self::needsPlaceholder($track)) {
                 $count++;
                 continue;
             }
             $path = $track->getSubtitleFile()->getRealPath();
-            $read = $this->mkvMerge->readFresh($path)->log($this->resultHandler, __METHOD__);
+            $read = $listed[$path] ??= $this->tracksIn($path)->log($this->resultHandler, __METHOD__);
             if ($read->isFailure()) {
                 return $read;
             }
-            $identified = $read->getValue();
-            $listed = count(array_filter(
-                is_array($identified['tracks'] ?? null) ? $identified['tracks'] : [],
-                static fn(mixed $entry): bool => is_array($entry) && Cast::toString($entry['type'] ?? '') === 'subtitles',
-            ));
-            if ($listed === 0) {
-                return Result::invalidMetadataFailure(MkvMergeIdentifyProblem::of($identified) ?? 'mkvmerge lists no subtitle track in ' . LogText::path($path) . '.')
+            $id = $track->getFileTrackId();
+            if ($id !== null && !in_array($id, array_column($read->getValue(), 'id'), true)) {
+                return Result::invalidMetadataFailure('mkvmerge lists no track ' . $id . ' in ' . LogText::path($path) . '.')
                     ->withCategory(LogCategory::forClass(self::class));
             }
-            $count += $listed;
+            $count += $id === null ? count($read->getValue()) : 1;
         }
 
         return Result::successWithInt($count, 'Counted the tracks of the subtitle files.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The subtitle tracks mkvmerge lists in a subtitle file, each with its ID and the language the
+     * file itself gives it, which is empty when it names none. A VobSub index has one for each
+     * language with a picture. A file mkvmerge lists no subtitle track in is a failure.
+     *
+     * @return Result<list<array{id: int, language: string}>>
+     */
+    public function tracksIn(string $path): Result
+    {
+        $read = $this->mkvMerge->readFresh($path)->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $identified = $read->getValue();
+        $tracks = [];
+        foreach (is_array($identified['tracks'] ?? null) ? $identified['tracks'] : [] as $entry) {
+            if (!is_array($entry) || Cast::toString($entry['type'] ?? '') !== 'subtitles') {
+                continue;
+            }
+            $properties = is_array($entry['properties'] ?? null) ? $entry['properties'] : [];
+            $language = Cast::toString($properties['language_ietf'] ?? '');
+            $language = $language === '' ? Cast::toString($properties['language'] ?? '') : $language;
+            $tracks[] = ['id' => Cast::toInt($entry['id'] ?? count($tracks)), 'language' => $language === 'und' ? '' : $language];
+        }
+        if ($tracks === []) {
+            return Result::invalidMetadataFailure(MkvMergeIdentifyProblem::of($identified) ?? 'mkvmerge lists no subtitle track in ' . LogText::path($path) . '.')
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithArray($tracks, 'Listed the tracks of a subtitle file.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** Whether placeholder cues are embedded in place of the file, because mkvmerge refuses an empty SRT file. */
@@ -176,7 +205,7 @@ class SubtitleEmbedderUsingMkvMerge
      * before it writes anything, so the tag is replaced by what is known of it and the command
      * runs again. One file's name then costs the others nothing.
      *
-     * @param list<array{SubtitleTrack, string}> $inputs each track with the path it is read from
+     * @param list<array{SubtitleTrack, string}> $inputs each track with the path it is read from, the tracks of one file together
      * @return Result<null>
      */
     private function run(CommandLine $command, array $inputs): Result
@@ -188,12 +217,21 @@ class SubtitleEmbedderUsingMkvMerge
         // A tag has a handful of subtags at most, and each attempt shortens one of them.
         for ($attempts = 8 * count($languages); ; $attempts--) {
             $full = $command;
-            foreach ($inputs as [$track, $path]) {
-                $full = $full->withAll($this->buildEmbeddingTrackOptions($track, $languages[$track->getLanguage()]))->with($path);
+            foreach ($inputs as $index => [$track, $path]) {
+                $full = $full->withAll($this->buildEmbeddingTrackOptions($track, $languages[$track->getLanguage()]));
+                // mkvmerge takes the options of every track of a file before the file, once.
+                if (($inputs[$index + 1][1] ?? null) === $path && $track->getFileTrackId() !== null) {
+                    continue;
+                }
+                $chosen = array_filter(array_map(
+                    static fn(array $input): ?int => $input[1] === $path ? $input[0]->getFileTrackId() : null,
+                    $inputs,
+                ), is_int(...));
+                $full = ($chosen === [] ? $full : $full->with('--subtitle-tracks', implode(',', $chosen)))->with($path);
             }
             $result = $this->execCommand->run($full);
             $refused = $result->isFailure() && $attempts > 0
-                && preg_match("/--language 0:([A-Za-z0-9-]+)'/", $this->execCommand->output(), $match) === 1 ? $match[1] : null;
+                && preg_match("/--language \\d+:([A-Za-z0-9-]+)'/", $this->execCommand->output(), $match) === 1 ? $match[1] : null;
             if ($refused === null || !in_array($refused, $languages, true) || $refused === 'und') {
                 return $result;
             }
@@ -215,44 +253,46 @@ class SubtitleEmbedderUsingMkvMerge
     }
 
     /**
-     * Build the argv fragment for embedding a subtitle track.
+     * Build the argv fragment for embedding a subtitle track. Every track of a file gets every
+     * option, because mkvmerge marks a track that no option names as a default track.
      *
      * @param SubtitleTrack $track
      * @return list<string>
      */
     private function buildEmbeddingTrackOptions(SubtitleTrack $track, string $language): array
     {
+        $id = $track->getFileTrackId() ?? 0;
         $options = [];
         $options[] = '--default-track-flag';
-        $options[] = $track->isDefault() ? '0:1' : '0:0';
+        $options[] = $track->isDefault() ? $id . ':1' : $id . ':0';
         $options[] = '--track-enabled-flag';
-        $options[] = $track->isEnabled() ? '0:1' : '0:0';
+        $options[] = $track->isEnabled() ? $id . ':1' : $id . ':0';
         $options[] = '--commentary-flag';
-        $options[] = $track->isCommentary() ? '0:1' : '0:0';
+        $options[] = $track->isCommentary() ? $id . ':1' : $id . ':0';
         $options[] = '--hearing-impaired-flag';
-        $options[] = $track->isHearingImpaired() ? '0:1' : '0:0';
+        $options[] = $track->isHearingImpaired() ? $id . ':1' : $id . ':0';
         // A 0 says the track is a dub, which an embedded file does not say.
         if ($track->isOriginal()) {
             $options[] = '--original-flag';
-            $options[] = '0:1';
+            $options[] = $id . ':1';
         }
         $options[] = '--text-descriptions-flag';
-        $options[] = $track->hasTextDescriptions() ? '0:1' : '0:0';
+        $options[] = $track->hasTextDescriptions() ? $id . ':1' : $id . ':0';
         $options[] = '--visual-impaired-flag';
-        $options[] = $track->isVisualImpaired() ? '0:1' : '0:0';
+        $options[] = $track->isVisualImpaired() ? $id . ':1' : $id . ':0';
         $options[] = '--forced-display-flag';
-        $options[] = $track->isForced() ? '0:1' : '0:0';
+        $options[] = $track->isForced() ? $id . ':1' : $id . ':0';
 
         // See AudioEmbedderProcessor::buildEmbeddingTrackOptions(). It is the same option
         // from the same place, the source file's own track metadata. One argv element per
-        // `0:value` token, so no shell reads it and nothing has to be escaped.
+        // `id:value` token, so no shell reads it and nothing has to be escaped.
         if ($language !== '') {
             $options[] = '--language';
-            $options[] = '0:' . $language;
+            $options[] = $id . ':' . $language;
         }
         if ($track->getTitle() !== '') {
             $options[] = '--track-name';
-            $options[] = '0:' . $track->getTitle();
+            $options[] = $id . ':' . $track->getTitle();
         }
 
         return $options;

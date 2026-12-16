@@ -14,9 +14,8 @@ use App\MediaInfo\Models\MediaInfoText;
  * check when the task kept the timing, unless the task retimed it. A retime puts it back on the
  * list, a sync in Edit Subtitles included, because only a person marks a track as checked. A cut
  * or a video from outside puts every paired track back on the list. A new track that no old
- * track explains takes the check of the file the task embedded into it, matched by language and
- * cue count, and is otherwise a new subtitle. See docs/SUBTITLE_MANAGER.md "Checked subtitle
- * tracks".
+ * track explains takes the check of the file it came from, as {@see sidecarsOf()} finds it, and
+ * is otherwise a new subtitle. See docs/SUBTITLE_MANAGER.md "Checked subtitle tracks".
  */
 final class EmbeddedTrackCarry
 {
@@ -79,9 +78,14 @@ final class EmbeddedTrackCarry
     }
 
     /**
-     * The path of the embedded file each unpaired new track holds. A file matches the first
-     * unpaired track of its language whose line count agrees when both are known, because
-     * mkvmerge records the line count of a text track.
+     * The path of the embedded file each unpaired new track came from.
+     *
+     * The tools add the embedded tracks in the order the task gave them, after the tracks the video
+     * keeps, so when there are as many new tracks as embedded ones, each is the one at its place.
+     * When the numbers differ, a new track goes to the embedded track of its language, and to none
+     * when two embedded tracks could claim it, because a check must not land on a track that came
+     * from another file. Either way a picture file never fits a text track, and the numbers of
+     * lines agree when both are known, because mkvmerge records the line count of a text track.
      *
      * @param array<int, MediaInfoText> $after
      * @param array<int, int> $pairs each paired new track's index with its old track's
@@ -90,24 +94,50 @@ final class EmbeddedTrackCarry
      */
     private static function sidecarsOf(array $after, array $pairs, array $sidecars): array
     {
-        $matched = [];
-        foreach ($sidecars as $sidecar) {
-            foreach ($after as $index => $track) {
-                if (isset($pairs[$index]) || isset($matched[$index])) {
-                    continue;
-                }
-                $language = strtolower(trim((string) ($track->languageNormalized ?? $track->language)));
-                $sameLanguage = $sidecar->language === ''
-                    ? in_array($language, self::NO_LANGUAGE, true)
-                    : $language === strtolower($sidecar->language);
-                $countsAgree = $sidecar->cueCount === null || $track->elementCount === null || $sidecar->cueCount === $track->elementCount;
-                if ($sameLanguage && $countsAgree) {
-                    $matched[$index] = $sidecar->path;
-                    break;
-                }
+        $new = array_diff_key($after, $pairs);
+        if (count($new) === count($sidecars)) {
+            $placed = array_combine(array_keys($new), $sidecars);
+            $misplaced = array_filter($placed, static fn(EmbeddedSidecar $sidecar, int $index): bool => !self::fits($sidecar, $new[$index]), ARRAY_FILTER_USE_BOTH);
+            if ($misplaced === []) {
+                return array_map(static fn(EmbeddedSidecar $sidecar): string => $sidecar->path, $placed);
             }
         }
 
-        return $matched;
+        $matched = [];
+        foreach ($new as $index => $track) {
+            $claims = array_filter($sidecars, static fn(EmbeddedSidecar $sidecar): bool => self::fits($sidecar, $track) && self::sameLanguage($sidecar, $track));
+            if (count($claims) === 1) {
+                $matched[$index] = $claims[array_key_first($claims)]->path;
+            }
+        }
+        // A file that two new tracks could have come from names neither.
+        $times = array_count_values($matched);
+
+        return array_filter($matched, static fn(string $path): bool => $times[$path] === 1 || self::holdsSeveral($sidecars, $path));
+    }
+
+    /** Whether the embedded file and the track are both pictures or both text, with as many lines where both are known. */
+    private static function fits(EmbeddedSidecar $sidecar, MediaInfoText $track): bool
+    {
+        $isPicture = SubtitleFormat::fromExtension(pathinfo($sidecar->path, PATHINFO_EXTENSION))->isImageBased();
+        $known = trim((string) $track->format) !== '' || trim((string) $track->codecId) !== '';
+
+        return (!$known || SubtitleFormat::fromMediaInfo($track->format, $track->codecId)->isImageBased() === $isPicture)
+            && ($sidecar->cueCount === null || $track->elementCount === null || $sidecar->cueCount === $track->elementCount);
+    }
+
+    private static function sameLanguage(EmbeddedSidecar $sidecar, MediaInfoText $track): bool
+    {
+        $language = strtolower(trim((string) ($track->languageNormalized ?? $track->language)));
+
+        return $sidecar->language === ''
+            ? in_array($language, self::NO_LANGUAGE, true)
+            : $language === strtolower($sidecar->language);
+    }
+
+    /** @param list<EmbeddedSidecar> $sidecars */
+    private static function holdsSeveral(array $sidecars, string $path): bool
+    {
+        return array_filter($sidecars, static fn(EmbeddedSidecar $sidecar): bool => $sidecar->path === $path && $sidecar->ofSeveral) !== [];
     }
 }

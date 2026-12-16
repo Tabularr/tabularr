@@ -505,11 +505,12 @@ class SubtitleChecks
      * Reports that Tabularr embedded a subtitle file with this content into a new video as a
      * track, so the row of the media item's file that held the content, and its check, move into
      * the track as {@see subtitleEmbedded()} describes. A content the page holds no file of is
-     * ignored, because the file was an existing subtitle the page never listed.
+     * ignored, because the file was an existing subtitle the page never listed. A file with several
+     * languages passes the track's own as `$trackLanguage`, and any other track keeps the file's.
      *
      * @return Result<SubtitleArrival>
      */
-    public function contentEmbedded(string $subtitleHash, int $newVideoFileId, int $trackNumber, string $trackHash): Result
+    public function contentEmbedded(string $subtitleHash, int $newVideoFileId, int $trackNumber, string $trackHash, ?string $trackLanguage = null): Result
     {
         $read = $this->repository->file($newVideoFileId);
         if ($read->isFailure()) {
@@ -533,7 +534,7 @@ class SubtitleChecks
             return self::arrival(SubtitleArrivalKind::Ignored, null, 'The page holds no file with the embedded content.');
         }
 
-        return $this->subtitleEmbedded($file->mediaFileId, $newVideoFileId, $trackNumber, $trackHash);
+        return $this->subtitleEmbedded($file->mediaFileId, $newVideoFileId, $trackNumber, $trackHash, $trackLanguage);
     }
 
     /**
@@ -999,7 +1000,7 @@ class SubtitleChecks
      *
      * @return Result<SubtitleArrival>
      */
-    public function subtitleEmbedded(int $subtitleFileId, int $newVideoFileId, int $trackNumber, string $trackHash): Result
+    public function subtitleEmbedded(int $subtitleFileId, int $newVideoFileId, int $trackNumber, string $trackHash, ?string $trackLanguage = null): Result
     {
         $row = $this->rowOfFile($subtitleFileId);
         if ($row->isFailure()) {
@@ -1019,7 +1020,7 @@ class SubtitleChecks
             return $withHash;
         }
         $video = $withHash->getValue();
-        $track = new NewSubtitleRow((int) $video->mediaItemId, $video->id, $trackNumber, $trackHash, $earlier->source, $earlier->reason, $earlier->listedAt, null, null, $earlier->language, $earlier->ignoredAt);
+        $track = new NewSubtitleRow((int) $video->mediaItemId, $video->id, $trackNumber, $trackHash, $earlier->source, $earlier->reason, $earlier->listedAt, null, null, $trackLanguage ?? $earlier->language, $earlier->ignoredAt);
         if ($earlier->isWaiting()) {
             return $this->insert($track, null);
         }

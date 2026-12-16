@@ -289,7 +289,7 @@ class EmbeddedTrackChecks
             TrackCarry::VideoCut => $this->checks->trackArrived($newVideoFileId, $number, $key, NewSubtitleSource::Task, NewSubtitleReason::VideoCut, $language),
             TrackCarry::FromSidecar => $sidecar === null
                 ? self::ignored('The task recorded no content for the embedded file.')
-                : $this->checks->contentEmbedded($sidecar->contentHash, $newVideoFileId, $number, $key),
+                : $this->checks->contentEmbedded($sidecar->contentHash, $newVideoFileId, $number, $key, $sidecar->ofSeveral ? $language : null),
             TrackCarry::New => $tracksCountAsChecked
                 ? self::ignored('A new track counts as checked.')
                 : $this->checks->trackArrived($newVideoFileId, $number, $key, NewSubtitleSource::Task, NewSubtitleReason::New, $language),
