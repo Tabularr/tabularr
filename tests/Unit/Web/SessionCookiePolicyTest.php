@@ -23,6 +23,8 @@ use ReflectionMethod;
 #[PreserveGlobalState(false)]
 final class SessionCookiePolicyTest extends TestCase
 {
+    use \Tests\Support\Temp\CreatesTemporaryDirectories;
+
     /** @var array<mixed> */
     private array $serverBackup = [];
 
@@ -95,8 +97,7 @@ final class SessionCookiePolicyTest extends TestCase
     public function testInstallationsWithDataRootsOfOnePathKeepASessionEach(): void
     {
         $previous = getenv(\App\Config\AppDataRoot::ENV_VAR);
-        $root = sys_get_temp_dir() . '/cookie-key-' . uniqid();
-        mkdir($root);
+        $root = $this->createTemporaryDirectory('cookie-key');
         $nameWith = static function (string $key) use ($root): array {
             file_put_contents($root . '/config.json', "\xEF\xBB\xBF" . json_encode(['global_config' => ['mercure_subscriber_jwt_key' => $key]]));
             \App\Config\AppDataRoot::resetForTests();
@@ -118,8 +119,6 @@ final class SessionCookiePolicyTest extends TestCase
         } finally {
             putenv($previous === false ? \App\Config\AppDataRoot::ENV_VAR : \App\Config\AppDataRoot::ENV_VAR . '=' . $previous);
             \App\Config\AppDataRoot::resetForTests();
-            @unlink($root . '/config.json');
-            @rmdir($root);
         }
     }
 
