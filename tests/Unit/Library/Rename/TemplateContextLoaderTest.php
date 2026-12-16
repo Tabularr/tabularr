@@ -530,6 +530,8 @@ final class TemplateContextLoaderTest extends TestCase
     {
         $db = $this->openDatabase();
         $this->insertSeriesFile($db, 1, 'Show.mkv');
+        $db->exec("INSERT INTO mediamanager_titles (id, media_title_id, connection_id, service) VALUES (1, 1, 1, 'sonarr')");
+        $db->exec("INSERT INTO connection_versions VALUES ('main', '4.0.20.3012')");
         foreach ($titles as $index => $title) {
             $number = $index + 1;
             $name = \SQLite3::escapeString($title);
@@ -602,6 +604,73 @@ final class TemplateContextLoaderTest extends TestCase
         self::assertSame(1, $ctx->intOrNull('entry.count'));
         self::assertNull($ctx->intOrNull('lastepisode'));
         self::assertSame('Episode Title 1', $ctx->print('episodetitle'));
+    }
+
+    /**
+     * Every clean title token of a title with such letters is written as its media manager writes it:
+     * Sonarr 4 keeps them, and Sonarr 5, Radarr, a connection no version is known of, and a title no
+     * media manager has get plain letters. The other title tokens keep theirs.
+     *
+     * @param string|null $version The version of the connection that holds the title, or null when nobody has seen it.
+     */
+    #[DataProvider('managers')]
+    public function testACleanTitleHasTheLettersItsMediaManagerWrites(MediaKind $kind, ?string $holder, ?string $version, ?string $libraryManager, string $clean): void
+    {
+        $db = $this->openDatabase();
+        $this->insertFullyPopulatedFile($db);
+        $db->exec('DELETE FROM connections');
+        $db->exec('DELETE FROM mediamanager_titles');
+        $db->exec("UPDATE media_titles SET title = 'The Café Ðuß & Œuvre', kind = '" . $kind->titleKind() . "'");
+        $db->exec("UPDATE media_title_details SET collection = 'The Café Ðuß & Œuvre'");
+        $db->exec("UPDATE media_entries SET name = 'Café Ðuß & Œuvre'");
+        foreach ([7 => $holder, 8 => $libraryManager] as $id => $type) {
+            if ($type !== null) {
+                $db->exec("INSERT INTO connections (id, config_key, type) VALUES ($id, 'c$id', '$type')");
+            }
+        }
+        if ($holder !== null) {
+            $db->exec("INSERT INTO mediamanager_titles (id, media_title_id, connection_id, service, original_title) VALUES (1, 1, 7, '$holder', 'The Café Ðuß & Œuvre')");
+        }
+        if ($libraryManager !== null) {
+            $db->exec("INSERT INTO libraries (id, kind) VALUES (1, 'library')");
+            $db->exec("INSERT INTO library_paths (id, library_id, path, media_manager_connection_id) VALUES (1, 1, '/show', 8)");
+        }
+        if ($version !== null) {
+            $db->exec("INSERT INTO connection_versions VALUES ('" . ($holder === null ? 'c8' : 'c7') . "', '$version')");
+        }
+        if ($holder !== null && $libraryManager !== null) {
+            $db->exec("INSERT INTO connection_versions VALUES ('c8', '4.0.20.3012')");
+        }
+
+        $values = $this->loader($db)->load([1])->getValue()[1];
+
+        $expected = ['seriescleantitle' => "The $clean", 'seriescleantitleyear' => "The $clean (2010)", 'seriescleantitlewithoutyear' => "The $clean",
+            'seriescleantitlethe' => "$clean, The", 'seriescleantitletheyear' => "$clean, The (2010)", 'seriescleantitlethewithoutyear' => "$clean, The",
+            'moviecleantitle' => "The $clean", 'moviecleantitlethe' => "$clean, The", 'moviecleancollectionthe' => "$clean, The", 'episodecleantitle' => $clean,
+            'seriestitle' => 'The Café Ðuß & Œuvre', 'movietitle' => 'The Café Ðuß & Œuvre', 'moviecollection' => 'The Café Ðuß & Œuvre', 'episodetitle' => 'Café Ðuß & Œuvre'];
+        if ($holder !== null) {
+            $expected += ['moviecleanoriginaltitle' => "The $clean", 'movieoriginaltitle' => 'The Café Ðuß & Œuvre'];
+        }
+        foreach ($expected as $token => $text) {
+            self::assertSame($text, $values->print($token), $token);
+        }
+    }
+
+    /** @return iterable<string, array{MediaKind, ?string, ?string, ?string, string}> */
+    public static function managers(): iterable
+    {
+        $kept = 'Café Ðuß and Œuvre';
+        $plain = 'Cafe Duss and OEuvre';
+        $radarr = 'Cafe Ðuss and OEuvre';
+        yield 'Sonarr 4 holds the series' => [MediaKind::Series, 'sonarr', '4.0.20.3012', null, $kept];
+        yield 'Sonarr 5 holds the series' => [MediaKind::Series, 'sonarr', '5.0.0.2742', null, $plain];
+        yield 'nobody has seen the version of the Sonarr that holds it' => [MediaKind::Series, 'sonarr', null, null, $plain];
+        yield 'Sonarr 5 holds a series in a library of a Sonarr 4' => [MediaKind::Series, 'sonarr', '5.0.0.2742', 'sonarr', $plain];
+        yield 'no Sonarr holds it yet in a library of a Sonarr 4' => [MediaKind::Series, null, '4.0.20.3012', 'sonarr', $kept];
+        yield 'no media manager has the series' => [MediaKind::Series, null, null, null, $plain];
+        yield 'Radarr holds the movie' => [MediaKind::Movie, 'radarr', '7.0.3.10918', null, $radarr];
+        yield 'an early Radarr holds the movie' => [MediaKind::Movie, 'radarr', '4.7.5.7809', null, $radarr];
+        yield 'no media manager has the movie' => [MediaKind::Movie, null, null, null, $radarr];
     }
 
     /** The core field list stays aligned with the values buildContext sets directly. */
@@ -765,8 +834,11 @@ final class TemplateContextLoaderTest extends TestCase
         $db->exec('CREATE TABLE mediainfo_audio_tracks (id INTEGER PRIMARY KEY AUTOINCREMENT, media_file_id INTEGER, stream_kind_order INTEGER, stream_order INTEGER, format TEXT, format_profile TEXT, codec_id TEXT, format_additional_features TEXT, format_commercial_if_any TEXT, channels INTEGER, channel_positions TEXT, language TEXT, language_normalized TEXT)');
         $db->exec('CREATE TABLE mediainfo_text_tracks (id INTEGER PRIMARY KEY AUTOINCREMENT, media_file_id INTEGER, language TEXT, language_normalized TEXT)');
         $db->exec('CREATE TABLE mediamanager_custom_formats (id INTEGER PRIMARY KEY AUTOINCREMENT, connection_id INTEGER, remote_id INTEGER, name TEXT, include_when_renaming INTEGER DEFAULT 0)');
-        $db->exec('CREATE TABLE connections (id INTEGER PRIMARY KEY, type TEXT, enabled INTEGER NOT NULL DEFAULT 1, deleted_at TEXT)');
-        $db->exec("INSERT INTO connections (id, type) VALUES (1, 'sonarr')");
+        $db->exec('CREATE TABLE connections (id INTEGER PRIMARY KEY, config_key TEXT, type TEXT, api_key TEXT NOT NULL DEFAULT \'key\', enabled INTEGER NOT NULL DEFAULT 1, deleted_at TEXT)');
+        $db->exec('CREATE TABLE connection_versions (connection_config_key TEXT PRIMARY KEY, version TEXT)');
+        $db->exec('CREATE TABLE libraries (id INTEGER PRIMARY KEY, kind TEXT)');
+        $db->exec('CREATE TABLE library_paths (id INTEGER PRIMARY KEY, library_id INTEGER, path TEXT, media_manager_connection_id INTEGER, deleted_at TEXT)');
+        $db->exec("INSERT INTO connections (id, config_key, type) VALUES (1, 'main', 'sonarr')");
 
         return $db;
     }
