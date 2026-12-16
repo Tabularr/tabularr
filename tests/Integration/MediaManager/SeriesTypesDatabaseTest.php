@@ -95,6 +95,22 @@ final class SeriesTypesDatabaseTest extends LibraryMutationDatabaseTest
         self::assertNull($this->heldAt('/tv/Nowhere'));
     }
 
+    /**
+     * The record of a series its Sonarr lost keeps the type it had, for adding it back, and has no ID
+     * there. No Sonarr manages the series, so its files follow the Standard format, and a record with
+     * no type does not have its Sonarr asked about every day.
+     */
+    public function testASeriesItsSonarrLostIsManagedByNone(): void
+    {
+        $this->series(1, '/tv/Lost', [10 => 'daily']);
+        $this->series(2, '/tv/Lost Before', [10 => null]);
+        $this->exec('UPDATE mediamanager_titles SET remote_id = NULL');
+
+        self::assertEquals(new HeldSeriesType(1, false, 0, null, false), $this->heldAt('/tv/Lost'));
+        self::assertFalse($this->heldAt('/tv/Lost Before')?->isOwed());
+        self::assertSame([], self::assertSucceeded($this->stored->connectionsOwingTypes()));
+    }
+
     /** A Sonarr that is turned off answers for nothing, so its series has no manager. */
     public function testASonarrThatIsOffAnswersForNothing(): void
     {
@@ -153,11 +169,12 @@ final class SeriesTypesDatabaseTest extends LibraryMutationDatabaseTest
         $this->series(1, '/tv/One', [10 => null]);
         $this->series(2, '/tv/Two', [10 => null]);
         $reach = ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class));
-        $fill = fn(array $answer): int => self::assertSucceeded($this->types(all: Result::successWithArray($answer))->fillOwed($reach, $reach->notRead(), $reach->notRead()));
+        $filled = [];
+        foreach ([[], [100 => SonarrSeriesType::Daily], [100 => SonarrSeriesType::Daily, 200 => SonarrSeriesType::Anime]] as $answer) {
+            $filled[] = self::assertSucceeded($this->types(all: Result::successWithArray($answer))->fillOwed($reach, $reach->notRead(), $reach->notRead()));
+        }
 
-        self::assertSame(0, $fill([]));
-        self::assertSame(1, $fill([100 => SonarrSeriesType::Daily]));
-        self::assertSame(1, $fill([100 => SonarrSeriesType::Daily, 200 => SonarrSeriesType::Anime]));
+        self::assertSame([0, 1, 1], $filled);
 
         self::assertSame(['daily', 'anime'], array_column($this->rows('SELECT series_type FROM mediamanager_titles ORDER BY media_title_id'), 'series_type'));
     }

@@ -194,6 +194,11 @@ of the file has an absolute number, and every other file takes the Standard Epis
   wrong path mapping or a folder that just moved answers that way.
 - Add Titles Back to Media Manager adds a series with the stored type, and as Anime or Standard by
   its genres only when no type is stored.
+- A sync looks a title its manager no longer holds up by the ID in its folder name, and writes that
+  answer with no `remote_id`. `MediaManagerTitleRepository` then keeps the `quality_profile`,
+  `monitored`, and `series_type` the title was last held with, because the answer has none of them, or
+  has Sonarr's default for a new series. `SeriesTypeRepository` takes a row with no `remote_id` for a
+  series no Sonarr manages, so its files follow the Standard Episode Format.
 - When two Sonarr connections hold a title, the one the library path of the title folder is bound to
   decides, and a title no Sonarr holds is Standard.
 - `App\Core\Files\NamingFormatOfFile` is the port through which the version tag and Long Name Handling

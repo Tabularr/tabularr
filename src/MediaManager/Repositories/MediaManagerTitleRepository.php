@@ -153,6 +153,11 @@ class MediaManagerTitleRepository
         if ($mediaTitleId < 1 || $connectionId < 1) {
             return Result::invalidArgumentFailure('Positive media title and connection IDs are required.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
         }
+        $kept = $this->withFactsOfTheLastHolding($mediaTitleId, $connectionId, $data);
+        if ($kept->isFailure()) {
+            return $kept;
+        }
+        $data = $kept->getValue();
         $summaryId = SharedStrings::intern($this->sqliteStatementRunner, SharedStrings::KIND_OVERVIEW, $data['summary'] ?? null);
         if ($summaryId->isFailure()) {
             return $summaryId;
@@ -270,6 +275,51 @@ class MediaManagerTitleRepository
     }
 
     /**
+     * `$data` with the quality profile, the monitoring, and the series type the media manager last
+     * held the title with, when it holds the title no more.
+     *
+     * A sync looks a title its manager lost up by the ID in the folder name, and the answer is a
+     * record the manager holds nowhere: it has no ID of its own, no quality profile, and the series
+     * type Sonarr gives a new series. Add Titles Back to Media Manager adds a title the way it was
+     * held, so those three outlive every such answer, until the manager holds the title again.
+     *
+     * @param MediaManagerTitleData $data
+     * @return Result<MediaManagerTitleData>
+     */
+    private function withFactsOfTheLastHolding(int $mediaTitleId, int $connectionId, array $data): Result
+    {
+        if (!in_array(trim(Cast::toString($data['remote_id'] ?? '')), ['', '0'], true)) {
+            return Result::successWithArray($data, 'The media manager holds the title.', LogLevel::Debug);
+        }
+        $row = $this->sqliteStatementRunner->fetchOne(
+            'SELECT remote_id, quality_profile, monitored, series_type FROM mediamanager_titles
+              WHERE media_title_id = :media_title_id AND connection_id = :connection_id',
+            [
+                ':media_title_id' => [$mediaTitleId, SQLITE3_INTEGER],
+                ':connection_id'  => [$connectionId, SQLITE3_INTEGER],
+            ],
+            'read what a title was last held with',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure()) {
+            return $row;
+        }
+        $last = $row->getValue();
+        // A row written for a title the manager never held has none of the three.
+        $held = $last !== null && array_filter(
+            [$last['remote_id'] ?? null, $last['quality_profile'] ?? null, $last['series_type'] ?? null],
+            static fn(mixed $value): bool => trim(RowCast::string($value)) !== '',
+        ) !== [];
+        $data['series_type'] = $held ? RowCast::nullableString($last['series_type'] ?? null) : null;
+        if ($held) {
+            $data['quality_profile'] = RowCast::nullableString($last['quality_profile'] ?? null);
+            $data['monitored'] = RowCast::bool($last['monitored'] ?? null);
+        }
+
+        return Result::successWithArray($data, 'The media manager does not hold the title.', LogLevel::Debug);
+    }
+
+    /**
      * Removes what one connection holds of a title, once that media manager answered that it lists
      * no title in the title's folder: the title's row of the connection, its names, and the rows of
      * its volumes, entries, and files, as a rebind to another connection removes them. A title is
@@ -334,6 +384,11 @@ class MediaManagerTitleRepository
      */
     public function holdsTitle(int $mediaTitleId, int $connectionId, array $data): Result
     {
+        $kept = $this->withFactsOfTheLastHolding($mediaTitleId, $connectionId, $data);
+        if ($kept->isFailure()) {
+            return $kept;
+        }
+        $data = $kept->getValue();
         $conditions = [];
         foreach (self::DATA_COLUMNS as $column => $key) {
             $value = SharedStrings::referenceKind('mediamanager_titles', $column) === null ? $column : SharedStrings::valueSql($column);

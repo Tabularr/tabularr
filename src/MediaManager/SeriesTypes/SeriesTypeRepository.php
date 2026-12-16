@@ -47,7 +47,7 @@ class SeriesTypeRepository
      * there. The Sonarr whose library path holds the folder answers for it, whatever another
      * Sonarr says of the same series, and a series such a path does not hold takes the Sonarr of
      * the longest standing. A series its Sonarr has been asked for and does not hold is managed by
-     * none.
+     * none, and so is one whose record says that its Sonarr holds it no more.
      *
      * @return Result<?HeldSeriesType>
      */
@@ -58,7 +58,7 @@ class SeriesTypeRepository
         /* sql-identifier: MediaManagerWinningRow and ConnectionInUseSql give static SQL over literal aliases */
         $row = $this->runner->fetchOne(
             'WITH title AS (SELECT mt.id, ' . $binding->sql . ' AS bound_id FROM media_titles mt WHERE mt.title_path = :title_path AND mt.kind = :kind)
-             SELECT title.id, held.connection_id AS held_connection_id, held.series_type,
+             SELECT title.id, held.connection_id AS held_connection_id, held.remote_id, held.series_type,
                     (SELECT c.id FROM connections c WHERE c.id = title.bound_id AND ' . $managers->sql . ') AS bound_id,
                     EXISTS (SELECT 1 FROM mediamanager_title_absences a WHERE a.media_title_id = title.id) AS absent
                FROM title
@@ -80,6 +80,10 @@ class SeriesTypeRepository
             return Result::successWithNullableObject(null, HeldSeriesType::class, 'No series is at the folder.', LogLevel::Debug);
         }
         $heldBy = RowCast::int($found['held_connection_id'] ?? null);
+        // The record of a series its Sonarr does not hold has no ID, and its type is the one Sonarr last gave.
+        if ($heldBy > 0 && in_array(trim(RowCast::string($found['remote_id'] ?? null)), ['', '0'], true)) {
+            return Result::successWithNullableObject(new HeldSeriesType(RowCast::int($found['id'] ?? null), false, 0, null, false), HeldSeriesType::class, 'Its Sonarr does not hold the series.', LogLevel::Debug);
+        }
         $boundTo = RowCast::int($found['bound_id'] ?? null);
         $managed = $heldBy > 0 || ($boundTo > 0 && !RowCast::bool($found['absent'] ?? null));
 
@@ -156,7 +160,8 @@ class SeriesTypeRepository
 
     /**
      * The Sonarr connections in use that a series without a type is read from, as the database's
-     * ID of each by its ID in the configuration.
+     * ID of each by its ID in the configuration. A record of a series its Sonarr does not hold has
+     * no ID there and owes no type, or such a Sonarr would be asked again every day.
      *
      * @return Result<array<string, int>>
      */
@@ -168,7 +173,7 @@ class SeriesTypeRepository
             /* bulk-read-allow: one row for each Sonarr connection */
             'SELECT c.id, c.config_key FROM connections c
               WHERE ' . $managers->sql . ' AND ' . ConnectionInUseSql::canBeAskedRow('c') . '
-                AND EXISTS (SELECT 1 FROM mediamanager_titles t WHERE t.connection_id = c.id AND t.series_type IS NULL)
+                AND EXISTS (SELECT 1 FROM mediamanager_titles t WHERE t.connection_id = c.id AND t.series_type IS NULL AND COALESCE(t.remote_id, \'\') NOT IN (\'\', \'0\'))
               ORDER BY c.id',
             $managers->bindings,
             'list the Sonarr connections that owe series types',

@@ -427,6 +427,12 @@ All notable changes to this project are documented here. The format follows
   was never given. `--dry-run` carried over too, and a scan of other folders could start again without
   end. Each queued run now works on its own folders and files with its own options, and what you write
   on the command line holds for the run it starts.
+- **Connections — Add Titles Back to Media Manager still works after a sync noticed that a title is
+  gone.** A sync looks such a title up in Sonarr or Radarr by the ID in its folder name, and the
+  answer, which has no quality profile, replaced what Tabularr remembered. The task then skipped the
+  title with "Tabularr has no quality profile for this title". Tabularr now keeps the quality profile,
+  the monitoring, and the series type a title was last held with, and Details shows them too. A title
+  that lost them before this update has to be added by hand.
 - **Library — A title folder is never moved onto another one whose folder name differs only in letter
   case.** On a disk that tells upper and lower case apart, as most Linux disks do, a task that renames
   title folders took such a folder for the title's own. Sonarr or Radarr would then have moved the

@@ -22,12 +22,14 @@ use App\MediaManager\Models\MediaManagerTitleEditConnection;
 use App\MediaManager\Models\MediaManagerTitleState;
 use App\MediaManager\Repositories\MediaManagerTitleRepository;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
 use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /** @phpstan-import-type MediaManagerTitleData from MediaManagerTitleRepository */
 final class MediaManagerTitleRepositoryTest extends TestCase
 {
+    use AssertsResults;
     use CreatesTemporaryDirectories;
 
     private string $tempDir;
@@ -72,7 +74,7 @@ final class MediaManagerTitleRepositoryTest extends TestCase
         self::assertSame(5, Cast::toInt($row['artwork_flags']));
 
         // Second upsert for the same (media_title_id, connection_id) updates in place.
-        $updateResult = $repo->upsertTitle(1, 1, ['title' => 'Inception (Remaster)', 'studio' => 'WB', 'monitored' => false], $this->now);
+        $updateResult = $repo->upsertTitle(1, 1, ['remote_id' => 55, 'title' => 'Inception (Remaster)', 'studio' => 'WB', 'monitored' => false], $this->now);
         self::assertTrue($updateResult->isSuccess());
 
         self::assertSame(1, (int) $db->querySingle('SELECT COUNT(*) FROM mediamanager_titles'), 'Conflict updates, never duplicates.');
@@ -195,6 +197,43 @@ final class MediaManagerTitleRepositoryTest extends TestCase
         self::assertSame(1, $repo->countTitlesOver(['/Root Title/a.mkv'])->getValue());
         self::assertSame(0, $repo->countTitlesOver(['/media/Music', ''])->getValue());
         self::assertSame(0, $repo->countTitlesOver([])->getValue());
+    }
+
+    /**
+     * A title its manager lost is looked up by the ID in its folder name, and that answer has no ID,
+     * no profile, and the type Sonarr gives a new series. What the title was held with stays through
+     * any number of such answers, so it can be added back the way it was.
+     */
+    public function testWhatATitleWasLastHeldWithOutlivesTheAnswersOfAManagerThatLostIt(): void
+    {
+        $db = $this->db();
+        $db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr-1', 'Sonarr', 'sonarr')");
+        $db->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at) VALUES (1, '/lib/Show', '{$this->now}', '{$this->now}')");
+        $repo = $this->repository();
+        $facts = fn(): array => array_map(Cast::toString(...), array_intersect_key($this->row($db), ['quality_profile' => 1, 'monitored' => 1, 'series_type' => 1, 'title' => 1, 'remote_id' => 1]));
+        $lost = ['title' => 'Show Now', 'monitored' => true, 'quality_profile' => null, 'series_type' => 'standard'];
+
+        self::assertSucceeded($repo->upsertTitle(1, 1, ['remote_id' => 55, 'title' => 'Show', 'monitored' => false, 'quality_profile' => 'HD', 'series_type' => 'daily'], $this->now));
+        self::assertSucceeded($repo->upsertTitle(1, 1, $lost, $this->now));
+        self::assertSucceeded($repo->upsertTitle(1, 1, $lost, $this->now));
+
+        self::assertEquals(['title' => 'Show Now', 'monitored' => '0', 'quality_profile' => 'HD', 'series_type' => 'daily', 'remote_id' => ''], $facts());
+        self::assertTrue(self::assertSucceeded($repo->holdsTitle(1, 1, $lost)), 'the same answer again changes nothing');
+
+        self::assertSucceeded($repo->upsertTitle(1, 1, ['remote_id' => 60, 'title' => 'Show Now', 'monitored' => true, 'quality_profile' => 'Any', 'series_type' => 'anime'], $this->now));
+        self::assertEquals(['title' => 'Show Now', 'monitored' => '1', 'quality_profile' => 'Any', 'series_type' => 'anime', 'remote_id' => '60'], $facts());
+    }
+
+    /** A title the manager never held gets no series type from a lookup, whose type is Sonarr's for a new series. */
+    public function testALookupOfATitleNeverHeldGivesNoSeriesType(): void
+    {
+        $db = $this->db();
+        $db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr-1', 'Sonarr', 'sonarr')");
+        $db->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at) VALUES (1, '/lib/Show', '{$this->now}', '{$this->now}')");
+
+        self::assertSucceeded($this->repository()->upsertTitle(1, 1, ['title' => 'Show', 'monitored' => true, 'series_type' => 'standard'], $this->now));
+
+        self::assertSame([null, 1], [$this->row($db)['series_type'], Cast::toInt($this->row($db)['monitored'])]);
     }
 
     public function testUpsertIgnoresInvalidIds(): void

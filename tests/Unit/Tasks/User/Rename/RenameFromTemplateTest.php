@@ -712,6 +712,7 @@ final class RenameFromTemplateTest extends TestCase
         yield 'collision' => ['collision', 'A file with that name already exists'];
         yield 'season missing' => ['season', 'Season is missing'];
         yield 'air date missing' => ['air date', 'Air date is missing'];
+        yield 'two episodes and one date' => ['two episodes', 'The file holds more than one episode, and this template would name it by the first air date alone'];
         yield 'record missing' => ['record', 'No library record for this file'];
         yield 'rename refused' => ['failed', 'Could not rename the file'];
     }
@@ -726,10 +727,11 @@ final class RenameFromTemplateTest extends TestCase
         }
         $template = match ($path) {
             'season'   => '{Series Title} - S{season:00}',
-            'air date' => '{Series Title} - {Air-Date}',
+            'air date', 'two episodes' => '{Series Title} - {Air-Date}',
             default    => '{Series Title}',
         };
-        $task = $this->task(['template' => $template], $path === 'record' ? [] : [1 => TemplateContext::fromArray(['seriestitle' => 'Show'], MediaKind::Series)], dryRun: $path === 'dry', refuseRename: $path === 'failed');
+        $values = ['seriestitle' => 'Show', ...($path === 'two episodes' ? ['airdate' => '2016 03 28', 'episode' => 7, 'lastepisode' => 8, 'entry.count' => 2] : [])];
+        $task = $this->task(['template' => $template], $path === 'record' ? [] : [1 => TemplateContext::fromArray($values, MediaKind::Series)], dryRun: $path === 'dry', refuseRename: $path === 'failed');
         self::assertTrue($task->prepareDiscovery()->isSuccess());
         $task->beforeBatch(new BatchContext([$item]));
         $result = $task->processItem($item);
@@ -744,7 +746,7 @@ final class RenameFromTemplateTest extends TestCase
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
-        $skip = in_array($path, ['collision', 'season', 'air date', 'record'], true);
+        $skip = in_array($path, ['collision', 'season', 'air date', 'two episodes', 'record'], true);
         self::assertSame(!$skip, $outcome->isEvaluated());
         self::assertSame($skip, $outcome->isSkipped());
         self::assertSame([$path === 'changed', $path === 'dry', false], [$outcome->changed, $outcome->wouldChange, $outcome->matched]);

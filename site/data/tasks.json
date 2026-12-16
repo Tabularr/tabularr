@@ -20588,7 +20588,7 @@
                 },
                 {
                     "reason": "Sonarr did not say whether the series is Standard, Daily, or Anime",
-                    "when": "The run names files with the Naming Formats, Sonarr manages the series, and Tabularr does not know yet whether the series is Standard, Daily, or Anime, and Sonarr did not answer when the run asked. The file would otherwise be named with the wrong format."
+                    "when": "The run names files with the Naming Formats, Sonarr manages the series, and Tabularr does not know yet whether the series is Standard, Daily, or Anime, and Sonarr did not answer when the run asked or did not find the series at its folder. The file would otherwise be named with the wrong format."
                 },
                 {
                     "reason": "The title's {provider} match must be confirmed first",
@@ -20771,6 +20771,10 @@
                 {
                     "reason": "The file's absolute numbers are not in a row",
                     "when": "The template uses the absolute number, and the file holds two or more episodes whose absolute numbers have a gap or a blank, so the name would give one number for them all."
+                },
+                {
+                    "reason": "The file holds more than one episode, and this template would name it by the first air date alone",
+                    "when": "The file holds two or more episodes, and the template has the air date and prints no episode number, as the Daily Episode Format does. Sonarr would read the new name as the first episode alone and count the others as missing."
                 },
                 {
                     "reason": "{field} is missing",
