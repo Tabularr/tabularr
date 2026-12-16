@@ -48,6 +48,31 @@ final class FolderListing
     }
 
     /**
+     * Whether the folder opens and lists at least one entry. It stops at the first one, so a
+     * folder of thousands of titles costs no more than one of a few. One that will not open does
+     * not hold any, as far as anybody can see.
+     */
+    public static function holdsEntries(string $directory): bool
+    {
+        $handle = @opendir($directory);
+        if ($handle === false) {
+            return false;
+        }
+
+        try {
+            while (($entry = self::read($handle)) !== false) {
+                if ($entry !== '.' && $entry !== '..') {
+                    return true;
+                }
+            }
+        } finally {
+            closedir($handle);
+        }
+
+        return false;
+    }
+
+    /**
      * `readdir()`'s answer as PHP gives it, which on Windows may be the empty name.
      *
      * @param resource $handle

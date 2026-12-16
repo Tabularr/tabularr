@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Files;
 
+use App\Core\Platform\HostPlatform;
 use App\Core\Process\WindowsLongPath;
 
 /**
@@ -30,6 +31,12 @@ final class DiskOps
 
     /** The folder's entry names, without `.` and `..`, or false when it cannot be listed. */
     public const string LIST = 'list';
+
+    /** Whether the folder lists at least one entry, false for one that is empty or cannot be listed. */
+    public const string HOLDS_ENTRIES = 'holds_entries';
+
+    /** Whether a folder above the path refuses this account, so a file there would answer as a missing one does. */
+    public const string CLOSED_ABOVE = 'closed_above';
 
     /** The first `limit` bytes of the file, or false when it cannot be read. */
     public const string READ = 'read';
@@ -59,7 +66,7 @@ final class DiskOps
     private const int MAX_LINK_HOPS = 63;
 
     /** Every question, for the child to refuse anything else. */
-    public const array ALL = [self::IS_FILE, self::IS_DIR, self::STAT, self::IDENTITY, self::LIST, self::READ, self::REALPATH, self::FINAL_PATH, self::READABLE, self::IS_LINK, self::FREE, self::COUNT];
+    public const array ALL = [self::IS_FILE, self::IS_DIR, self::STAT, self::IDENTITY, self::LIST, self::HOLDS_ENTRIES, self::CLOSED_ABOVE, self::READ, self::REALPATH, self::FINAL_PATH, self::READABLE, self::IS_LINK, self::FREE, self::COUNT];
 
     private function __construct() {}
 
@@ -84,6 +91,8 @@ final class DiskOps
             self::STAT => self::stat($path),
             self::IDENTITY => self::identity($path),
             self::LIST => self::listFolder($path),
+            self::HOLDS_ENTRIES => FolderListing::holdsEntries($path),
+            self::CLOSED_ABOVE => self::closedAbove($path),
             self::READ => @file_get_contents($path, false, null, 0, max(0, $limit)),
             self::REALPATH => realpath($path),
             self::FINAL_PATH => self::finalPath($path),
@@ -196,6 +205,29 @@ final class DiskOps
         }
 
         return $opened ? ['files' => $files, 'complete' => $complete] : false;
+    }
+
+    /**
+     * Whether a folder above `$path` refuses this account, as
+     * {@see \App\Core\Utils\PathReachability::blockingFolder()} decides it, written out because the
+     * child loads neither that class nor what it needs. Through the POSIX extension the refusal
+     * itself says so, and without it the deepest folder that is there says so by whether it reads.
+     */
+    private static function closedAbove(string $path): bool
+    {
+        if (function_exists('posix_access')) {
+            $errno = @posix_access($path, POSIX_F_OK) ? 0 : posix_get_last_error();
+
+            return $errno === 13 || ($errno === 1 && HostPlatform::current() === HostPlatform::MacOs);
+        }
+        for ($folder = dirname($path); !file_exists($folder); $folder = $above) {
+            $above = dirname($folder);
+            if ($above === $folder) {
+                return false;
+            }
+        }
+
+        return !is_readable($folder);
     }
 
     /** @return list<string>|false */

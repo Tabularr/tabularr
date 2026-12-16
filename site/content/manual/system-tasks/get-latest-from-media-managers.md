@@ -46,7 +46,7 @@ It needs at least one Sonarr, Radarr, or Lidarr connection that is turned on, on
 
 <!-- task:skips 0a44d5f0 -->
 
-A title in a folder no media manager covers is not asked about.
+A title in a folder no media manager covers is not asked about. A title that its media manager does not have is asked about and changes nothing else in the run, which finishes normally. [What the closing line counts](scan-tasks.md#what-the-closing-line-counts) says how the run counts such titles.
 
 ## What overrides it
 

@@ -373,10 +373,10 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertStringContainsString('<th>File</th><th>Title in Filename</th><th>Sonarr</th><th>Plex</th><th>Shown in Plex as</th>', $html);
         self::assertSame(3, substr_count($html, '>Not known</span>'));
         self::assertStringContainsString('<td title="Not matched" data-title-value><bdi>Not matched</bdi></td>', $html);
-        self::assertSame(2, substr_count($html, '>Missing</span>'));
+        self::assertSame([1, 1], [substr_count($html, '>Not matched</span>'), substr_count($html, '>Missing</span>')], 'The file Plex lists with no episode is not matched, and only the file Plex does not hold is missing.');
         self::assertStringContainsString('<td class="data-table__muted">No episode</td>', $html);
         self::assertStringContainsString('Plex holds no episode of 1&nbsp;file on disk. Scan&nbsp;the library in Plex.', $html);
-        self::assertStringContainsString('Setting TMDB DVD in Plex shows the files Plex has not matched as the right episode.', $html, 'The sentence speaks only of the file it was worked out for, never of the three that are not known or the file Plex holds no episode of.');
+        self::assertStringContainsString('Setting TMDB DVD in Plex shows the files marked Not matched as the right episode.', $html, 'The sentence speaks only of the file it was worked out for, never of the three that are not known or the file Plex holds no episode of.');
         self::assertStringNotContainsString('shows these files as the right episode', $html);
         self::assertStringNotContainsString('Set Order', $html);
         self::assertStringNotContainsString('hx-post', $html);
@@ -637,12 +637,12 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 
         self::assertSame($reads, $this->orders->reads, 'The kept read answers without asking the server again.');
         self::assertStringNotContainsString("Not\u{a0}read\u{a0}yet", $cell);
-        self::assertStringContainsString("2\u{a0}missing<br>3\u{a0}not\u{a0}known", $cell, 'm519j item 2: Plex shows S02E02 as no episode and holds no episode of S03E01-E02, and the titles it shows name no episode Tabularr knows of the other files.');
+        self::assertStringContainsString("1\u{a0}not\u{a0}matched<br>1\u{a0}missing<br>3\u{a0}not\u{a0}known", $cell, 'm519j item 2: Plex shows S02E02 as no episode and holds no episode of S03E01-E02, and the titles it shows name no episode Tabularr knows of the other files.');
         self::assertStringContainsString('hx-get="/partials/title/1/server-shows-wrong?connection=plex-1"', $cell, 'The count opens the dialog of the files the server shows wrong, as a card\'s count does.');
 
         $this->key = '';
         $this->address = '';
-        self::assertStringContainsString("2\u{a0}missing", $this->controller()->showsNow(self::routed('GET', $query))->getBody(), 'The count asks the server nothing, so a connection without a key or an address counts what was read, as a sync\'s count does.');
+        self::assertStringContainsString("1\u{a0}not\u{a0}matched<br>1\u{a0}missing", $this->controller()->showsNow(self::routed('GET', $query))->getBody(), 'The count asks the server nothing, so a connection without a key or an address counts what was read, as a sync\'s count does.');
         $this->enabled = false;
         self::assertSame([204, ''], [($none = $this->controller()->showsNow(self::routed('GET', $query)))->getStatusCode(), $none->getBody()], 'A connection that is turned off counts nothing, as a sync\'s count does not.');
         $this->enabled = true;
@@ -669,8 +669,8 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $words = static fn(EpisodeOrderReviewRow $row): array => [array_values(array_filter(array_column($row->seasonTable()['rows'], 'plexShows')))[0]['values'] ?? [], $row->reaches(0, new DateFormatter())[1]->stateWords()];
 
         $cell = $this->controller()->showsNow(self::routed('GET', $query))->getBody();
-        self::assertStringContainsString("2\u{a0}missing<br>3\u{a0}not\u{a0}known", $cell, 'The kept read is newer than the sync, so the cell counts from it.');
-        self::assertSame([["2\u{a0}missing", "3\u{a0}not\u{a0}known"], 'Set'], $words($preview->withKeptReads($synced)), 'The panel reads the same count as the cell, so it says Set and not Done beside it, and repeats no count the table shows.');
+        self::assertStringContainsString("1\u{a0}not\u{a0}matched<br>1\u{a0}missing<br>3\u{a0}not\u{a0}known", $cell, 'The kept read is newer than the sync, so the cell counts from it.');
+        self::assertSame([["1\u{a0}not\u{a0}matched", "1\u{a0}missing", "3\u{a0}not\u{a0}known"], 'Set'], $words($preview->withKeptReads($synced)), 'The panel reads the same count as the cell, so it says Set and not Done beside it, and repeats no count the table shows.');
 
         $this->exec("UPDATE mediaserver_entries SET updated_at = '2099-01-01 00:00:00' WHERE connection_id = 2");
         self::assertSame(204, $this->controller()->showsNow(self::routed('GET', $query))->getStatusCode(), 'A sync stored rows after the kept read, so the cell keeps the sync\'s count.');
@@ -704,11 +704,11 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $cell = $this->controller()->showsNow(self::routed('GET', $query))->getBody();
 
         self::assertStringNotContainsString("Not\u{a0}read\u{a0}yet", $cell);
-        self::assertStringContainsString("1\u{a0}missing<br>3\u{a0}not\u{a0}known", $cell, 'Jellyfin shows S02E02 as no episode, and its connection maps no path to a file on disk, so Tabularr cannot tell the episode of the others.');
+        self::assertStringContainsString("1\u{a0}not\u{a0}matched<br>3\u{a0}not\u{a0}known", $cell, 'Jellyfin shows S02E02 as no episode, and its connection maps no path to a file on disk, so Tabularr cannot tell the episode of the others.');
         self::assertStringContainsString('hx-get="/partials/title/1/server-shows-wrong?connection=jellyfin-1"', $cell);
 
         $this->key = '';
-        self::assertStringContainsString("1\u{a0}missing", $this->controller()->showsNow(self::routed('GET', $query))->getBody(), 'A Jellyfin connection without a key counts what was read too.');
+        self::assertStringContainsString("1\u{a0}not\u{a0}matched", $this->controller()->showsNow(self::routed('GET', $query))->getBody(), 'A Jellyfin connection without a key counts what was read too.');
     }
 
     /**

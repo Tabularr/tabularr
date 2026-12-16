@@ -143,11 +143,14 @@ class ServarrLookupClient extends AbstractServarrClient
     }
 
     /**
-     * The server's record for an external id. Null when the server did not answer or the
-     * lookup found nothing.
+     * The item the server holds under an external id, or null when the server did not answer or
+     * holds no such item.
+     *
+     * Sonarr and Radarr answer a lookup from their metadata service, also for a series or movie
+     * they do not hold, and such a record carries no internal id, so it is no item of theirs.
      *
      * Where the type declares {@see \App\Connections\Servarr\Models\ServarrTypeMeta::$lookupOmitsLibraryFields},
-     * a record the server holds is read again by its internal id, because Sonarr's lookup
+     * the item is read again by its internal id, because Sonarr's lookup
      * answers a held series without its alternate titles. The filtered library route,
      * GET /series?tvdbId=, answers them too but costs about 8 s per call on a 12,000-series
      * library, against about 0.05 s for GET /series/{id}.
@@ -163,16 +166,21 @@ class ServarrLookupClient extends AbstractServarrClient
     public function getCatalogItem(ServarrContext $context, string $externalId, LogLevel $failureLevel = LogLevel::Error): ?array
     {
         $record = $this->getLookupItem($context, $externalId, $failureLevel);
-        if ($record === null || !$context->getMeta()->lookupOmitsLibraryFields) {
-            return $record;
-        }
-
         $itemId = Cast::toInt($record['id'] ?? 0);
-        if ($itemId <= 0) {
-            return $record;
+        if ($record === null || $itemId <= 0) {
+            return null;
         }
 
-        return $this->itemClient->getItem($context, $itemId);
+        return $context->getMeta()->lookupOmitsLibraryFields ? $this->itemClient->getItem($context, $itemId) : $record;
+    }
+
+    /**
+     * Drops every cached answer. A sync pass starts with it, because the cache lives as long as
+     * the process, and an item may have been added to the server or deleted there since.
+     */
+    public function clearCache(): void
+    {
+        $this->cache->clear();
     }
 
     /** Sonarr 4, Sonarr 5 and Radarr accept IMDb ids with the same lookup route. */

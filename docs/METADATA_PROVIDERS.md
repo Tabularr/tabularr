@@ -1711,15 +1711,16 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   the table's. A special is
   one the server shows in its season 0, as the dialog tells it, so a file Sonarr has on a special that the
   server numbers by its file name as a regular episode counts. It counts files, as the dialog of the cell lists them, each once by the worst of what
-  the server shows for it: wrong before missing, and missing before not known. A second file of an
+  the server shows for it: wrong before not matched, and not matched before not known. A second file of an
   episode counts beside the first, and a file of two episodes, or one that two libraries of the
   server hold, counts once. A file the server holds whose item the sync kept on no episode, as that of a
   file of two episodes the server numbers as neither, is not known and not missing
   (`ShownEpisodeRepository::filesHeldWithoutARow()`). An episode a server shows with no ID, no air date, and no title of its own,
   where it gives no episode of the series an ID, as Jellyfin does that could not look the series up,
-  is not known in the cell and in the dialog alike (`ServerEpisode::tellsNothing()`). It is missing
+  is not known in the cell and in the dialog alike (`ServerEpisode::tellsNothing()`). It is not matched
   where the server gives the series' other episodes their IDs, or says itself that it matched the
-  episode to nothing, as Plex does. `ServerCellAndDialogCountAlikeTest` feeds both the same answers. A file the guard marks nothing on counts under `unknown`, and the cell says how
+  episode to nothing, as Plex does. A file is missing only where it is on disk and the server holds no
+  episode of it, so the cell counts the two apart, such as 7 not matched and 1 missing. `ServerCellAndDialogCountAlikeTest` feeds both the same answers. A file the guard marks nothing on counts under `unknown`, and the cell says how
   many are not known rather than All correct, where the server holds no TMDB, TVDB, or IMDb ID for
   any episode of the series, as Emby does for a series it shows by its file names alone, or where
   the server shows no ID that a proving match of the file names, `ShownEpisodeRepository::shownKnown()`.
@@ -1868,8 +1869,8 @@ rules. They are the law of the card, and none is reopened.
   so the panel says so and offers nothing for it.
 - Set Episode Order changes an order and does nothing else, so nothing opens it on the order a
   server shows the series in now to show what is wrong.
-- What is wrong on a server is shown by its wrong, missing, or not known cell in the season table,
-  such as 21 wrong or 1 missing, and by the server's line in the warning above the table when the
+- What is wrong on a server is shown by its wrong, not matched, missing, or not known cell in the
+  season table, such as 21 wrong, 7 not matched, or 1 missing, and by the server's line in the warning above the table when the
   table has no row for the order the server shows. Each opens a dialog, such as Files Jellyfin Shows
   Wrong, or Files Tabularr Cannot Check in Jellyfin when every file it lists is not known, that lists each file the server shows as the wrong episode, as no episode, or as an
   episode Tabularr cannot tell, with what the server shows for it and a sentence of what puts the

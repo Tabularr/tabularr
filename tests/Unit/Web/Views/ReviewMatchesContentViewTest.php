@@ -358,7 +358,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         $card = static fn(string $order): string => str_replace('&nbsp;', ' ', (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-order-card.php', ['row' => $row, 'cardOrder' => $order]));
         $button = static fn(string $connection, string $type, string $text, string $mark = ''): string => '<button type="button" id="server-shows-cell-5-' . $connection . '" class="btn btn--link btn--inline" hx-get="/partials/title/5/server-shows-wrong?connection=' . $connection . '" hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-tooltip="Shows the files ' . $type . ' shows wrong, and what puts them right."' . $mark . '><span class="pm-reach__wrong">' . $text . '</span></button>';
         $plexCell = '<td class="pm-seasons__plex">' . self::following(5, 'plex_main', $button('plex_main', 'Plex', "1\u{a0}wrong", ' data-server-shows')) . '</td>';
-        $jellyfinCell = '<td class="pm-seasons__plex">' . self::following(5, 'jellyfin_den', $button('jellyfin_den', 'Jellyfin', "2\u{a0}wrong<br>1\u{a0}missing", ' data-server-shows')) . '</td>';
+        $jellyfinCell = '<td class="pm-seasons__plex">' . self::following(5, 'jellyfin_den', $button('jellyfin_den', 'Jellyfin', "2\u{a0}wrong<br>1\u{a0}not\u{a0}matched", ' data-server-shows')) . '</td>';
 
         $open = $card('themoviedb|alternate:g1');
         self::assertStringNotContainsString('pm-reach__fact', $open, 'No panel repeats the count the table shows (m507a item 4).');

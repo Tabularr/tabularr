@@ -14,10 +14,14 @@ use App\Library\Identity\ChangedRows;
  * A synced title counts as updated when its own fields or its media manager row changed, or
  * when any of its file rows changed, and as unchanged otherwise. Both counts are derived from
  * one per-title ledger, so a title is counted once whichever of the three changed.
+ *
+ * A title a connection answered that it does not have is neither of these and no failure, because
+ * the connection answered. It is counted by the connection's name, since another connection of the
+ * same type may have the title.
  */
 class MediaManagerSyncStats
 {
-    /** How many failed titles {@see failureLine()} names before it counts the rest. */
+    /** How many titles {@see failureLine()} and each of {@see notListedLines()} name before they count the rest. */
     public const int FAILURES_NAMED = 10;
 
     private int $skipped = 0;
@@ -29,6 +33,15 @@ class MediaManagerSyncStats
      * @var list<array{title: string, reason: string}>
      */
     private array $firstFailures = [];
+
+    /** The titles the connections answered that they do not have. */
+    private readonly UnlistedTitles $unlisted;
+
+    /** @var array<array-key, list<string>> connection name to the first of those titles */
+    private array $firstNotListed = [];
+
+    /** How many titles the pass left for a library's next first fill, see {@see settledEveryTitle()}. */
+    private int $leftOpen = 0;
 
     /** @var array<int, true> media_title_ids this run wrote a media manager row for */
     private array $syncedTitleIds = [];
@@ -51,6 +64,7 @@ class MediaManagerSyncStats
     public function __construct()
     {
         $this->changedRows = new ChangedRows();
+        $this->unlisted = new UnlistedTitles();
     }
 
     /**
@@ -226,19 +240,85 @@ class MediaManagerSyncStats
         if ($this->failed === 0) {
             return '';
         }
-        $named = array_map(static fn(array $failure): string => '"' . $failure['title'] . '", because ' . $failure['reason'], $this->firstFailures);
-        $rest = $this->failed - count($named);
-        if ($rest > 0) {
-            $named[] = CountFormatter::withNoun($rest, 'more title', 'more titles') . ($named === [] ? '' : ' not named here');
-        }
-        $list = count($named) < 3 ? implode('; and ', $named) : implode('; ', array_slice($named, 0, -1)) . '; and ' . $named[count($named) - 1];
 
         return sprintf(
             '%s could not read %s in this pass: %s.',
             $label,
             CountFormatter::withNoun($this->failed, 'title', 'titles'),
-            $list,
+            self::firstAndRest(array_map(static fn(array $failure): string => '"' . $failure['title'] . '", because ' . $failure['reason'], $this->firstFailures), $this->failed),
         );
+    }
+
+    /**
+     * The titles named one after another, and how many more there are of `$count`.
+     *
+     * @param list<string> $named
+     */
+    private static function firstAndRest(array $named, int $count): string
+    {
+        $rest = $count - count($named);
+        if ($rest > 0) {
+            $named[] = CountFormatter::withNoun($rest, 'more title', 'more titles') . ($named === [] ? '' : ' not named here');
+        }
+
+        return count($named) < 3 ? implode('; and ', $named) : implode('; ', array_slice($named, 0, -1)) . '; and ' . $named[count($named) - 1];
+    }
+
+    /**
+     * Counts a title the connection named `$connection` answered that it does not have.
+     *
+     * Sonarr and Radarr find a title by its folder, so a corrected path mapping may find it after
+     * all, and `$leavesLibraryOpen` then has the next plain scan ask again where the library has
+     * had no first fill, see {@see settledEveryTitle()}. Lidarr finds an album by its track files.
+     */
+    public function noteNotListed(string $title, string $connection, bool $leavesLibraryOpen = true): void
+    {
+        $this->unlisted->add($connection);
+        if (count($this->firstNotListed[$connection] ?? []) < self::FAILURES_NAMED) {
+            $this->firstNotListed[$connection][] = $title;
+        }
+        if ($leavesLibraryOpen) {
+            $this->leftOpen++;
+        }
+    }
+
+    /** Counts a title as skipped because its connection may not be asked in this run, as one that stopped answering may not. */
+    public function noteNotAsked(): void
+    {
+        $this->skipped++;
+        $this->leftOpen++;
+    }
+
+    /** The titles the connections answered that they do not have, for a reader and for a pass that notes what they have in common. */
+    public function unlisted(): UnlistedTitles
+    {
+        return $this->unlisted;
+    }
+
+    /** @return list<string> a line for each connection that names the titles it does not have, and counts the rest */
+    public function notListedLines(): array
+    {
+        $lines = [];
+        foreach ($this->unlisted->byConnection() as $connection => $count) {
+            $lines[] = sprintf(
+                '%s does not have %s: %s.',
+                $connection,
+                CountFormatter::withNoun($count, 'title', 'titles'),
+                self::firstAndRest(array_map(static fn(string $title): string => '"' . $title . '"', $this->firstNotListed[$connection] ?? []), $count),
+            );
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Whether every title the pass covered is answered for good, so the libraries a forced pass read
+     * need no first fill from the next plain scan. A title that failed, one whose connection could not
+     * be asked, and one Sonarr or Radarr does not have at its folder are not.
+     */
+    public function settledEveryTitle(): bool
+    {
+        return $this->failed === 0 && $this->leftOpen === 0;
     }
 
     public function getUpdated(): int
@@ -294,6 +374,9 @@ class MediaManagerSyncStats
             'skipped' => $this->skipped,
             'failed' => $this->failed,
             'firstFailures' => $this->firstFailures,
+            'unlisted' => $this->unlisted->toCounts(),
+            'firstNotListed' => $this->firstNotListed,
+            'leftOpen' => $this->leftOpen,
             'syncedTitleIds' => array_keys($this->syncedTitleIds),
             'changedTitleIds' => array_keys($this->changedTitleIds),
             'upsertedFileIds' => array_keys($this->upsertedFileIds),
@@ -334,6 +417,11 @@ class MediaManagerSyncStats
                 $stats->firstFailures[] = ['title' => Cast::toString($failure['title'] ?? ''), 'reason' => Cast::toString($failure['reason'] ?? '')];
             }
         }
+        $stats->unlisted->absorb(UnlistedTitles::fromCounts($summary['unlisted'] ?? null));
+        foreach (is_array($summary['firstNotListed'] ?? null) ? $summary['firstNotListed'] : [] as $connection => $titles) {
+            $stats->firstNotListed[$connection] = is_array($titles) ? array_values(array_map(Cast::toString(...), $titles)) : [];
+        }
+        $stats->leftOpen = Cast::toInt($summary['leftOpen'] ?? 0);
         $stats->syncedTitleIds = array_fill_keys(Cast::toPositiveIntList($summary['syncedTitleIds'] ?? null), true);
         $stats->changedTitleIds = array_fill_keys(Cast::toPositiveIntList($summary['changedTitleIds'] ?? null), true);
         $stats->upsertedFileIds = array_fill_keys(Cast::toPositiveIntList($summary['upsertedFileIds'] ?? null), true);

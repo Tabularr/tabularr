@@ -107,7 +107,7 @@ final class ServarrSyncCoverageTest extends RecordedSyncDatabaseTest
         $this->removed = true;
         $stats = $service->syncForce(preferBulkPathLookup: $preferBulk);
 
-        self::assertSame(2, $stats->getFailed());
+        self::assertSame([0, 2], [$stats->getFailed(), $stats->unlisted()->total()]);
         self::assertSame(0, $this->failures->count());
         self::assertSame(2, $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences'));
         $bulkUrl = self::fixture($product, 'bulk-catalog')->url;
@@ -215,7 +215,7 @@ final class ServarrSyncCoverageTest extends RecordedSyncDatabaseTest
         $this->removed = true;
         $stats = $service->syncForceForDirectories($product, [$this->titlePath], preferBulkPathLookup: true);
 
-        self::assertSame([1, 2, 0, 1], [$stats->getFailed(), $this->db->querySingle('SELECT count(*) FROM media_titles'), $this->db->querySingle('SELECT count(*) FROM mediamanager_titles WHERE media_title_id = 1'), $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences WHERE media_title_id = 1')]);
+        self::assertSame([0, 1, 2, 0, 1], [$stats->getFailed(), $stats->unlisted()->total(), $this->db->querySingle('SELECT count(*) FROM media_titles'), $this->db->querySingle('SELECT count(*) FROM mediamanager_titles WHERE media_title_id = 1'), $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences WHERE media_title_id = 1')]);
     }
 
     /** A successful title response cannot make a failed file response look complete. */

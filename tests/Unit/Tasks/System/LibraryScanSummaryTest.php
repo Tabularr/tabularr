@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\System;
 
 use App\Library\Models\EnrichmentOutcome;
 use App\Library\Models\ScanStats;
+use App\MediaManager\UnlistedTitles;
 use App\Tasks\System\LibraryScanSummary;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Scanner\ScanPhases;
@@ -167,6 +168,41 @@ final class LibraryScanSummaryTest extends TestCase
         self::assertSame([11, 11, 3, 2], [$summary->total, $summary->evaluated, $summary->changed, $summary->failed]);
         self::assertSame('completed_with_errors', $summary->terminalStatus());
         self::assertStringContainsString('4 titles refreshed from Sonarr, 3 changed, 2 could not be refreshed', $summary->terminalMessage());
+    }
+
+    /**
+     * A title Sonarr answered it does not have is checked and no failure, so the run finishes
+     * normally, where one such series ended every run with errors.
+     */
+    public function testATitleAMediaManagerDoesNotHaveIsNoFailure(): void
+    {
+        $stats = new ScanStats();
+        $stats->recordEnrichmentOnly();
+        $stats->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('sonarr'), 8, 0, 0, unlisted: (new UnlistedTitles())->add('Sonarr')));
+
+        $summary = LibraryScanSummary::fromStats($stats);
+
+        self::assertSame([9, 9, 0, 0], [$summary->total, $summary->evaluated, $summary->changed, $summary->failed]);
+        self::assertSame('completed', $summary->terminalStatus());
+        self::assertFalse($summary->scopeIncomplete);
+        self::assertSame('Completed: 8 titles refreshed from Sonarr, none changed; 1 title is not in Sonarr.', $summary->terminalMessage());
+    }
+
+    /**
+     * A wrong path mapping has Sonarr answer that it has none of a library's titles. No title failed,
+     * so the run completes, and it closes at warning level, which keeps its sentence on the run's row.
+     */
+    public function testAConnectionThatHasNoneOfItsTitlesClosesTheRunAtWarningLevel(): void
+    {
+        $stats = new ScanStats();
+        $stats->recordEnrichmentOnly();
+        $stats->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('sonarr'), 0, 0, 0, unlisted: (new UnlistedTitles())->add('Sonarr', 12)->noteNone('Sonarr')));
+
+        $summary = LibraryScanSummary::fromStats($stats);
+
+        self::assertSame(['completed', 0, true], [$summary->terminalStatus(), $summary->failed, $summary->scopeIncomplete]);
+        self::assertSame(12, $summary->total);
+        self::assertStringContainsString('Sonarr has none of the 12 titles Tabularr asked it about', $summary->terminalMessage());
     }
 
     /**

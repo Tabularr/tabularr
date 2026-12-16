@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Models;
 
 use App\Library\ValueObjects\ScanPhase;
+use App\MediaManager\UnlistedTitles;
 use App\MetadataProvider\MetadataProviderFailure;
 use App\MetadataProvider\MetadataProviderSyncStats;
 
@@ -18,6 +19,9 @@ use App\MetadataProvider\MetadataProviderSyncStats;
  * `$unreadPages` counts the requests of a media server read that went unanswered, each of which
  * leaves the rows it would have refreshed as they were and its library for the next run to read
  * again, see {@see \App\MediaServer\Support\MediaServerSyncStats::failedRead()}.
+ * `$unlisted` holds the titles each media manager answered that it does not have, which are no
+ * failures, with the connections and the library folders that have none at all, as a wrong path
+ * mapping makes a manager answer.
  */
 final readonly class EnrichmentOutcome
 {
@@ -28,6 +32,7 @@ final readonly class EnrichmentOutcome
         public ?int      $changed = null,
         public ?MetadataProviderFailure $endedBy = null,
         public int       $unreadPages = 0,
+        public UnlistedTitles $unlisted = new UnlistedTitles(),
     ) {}
 
     /**
@@ -43,8 +48,8 @@ final readonly class EnrichmentOutcome
 
     /**
      * The outcome of an enrichment lane, from the counts its closing summary reports. A media
-     * manager lane reports `updated`, `unchanged` and `failed`, and a media server lane
-     * reports `titles` and `pagesFailed`. See `EnrichmentLaneRunner`.
+     * manager lane reports `updated`, `unchanged`, `failed`, and what {@see UnlistedTitles::toCounts()} gives,
+     * and a media server lane reports `titles` and `pagesFailed`. See `EnrichmentLaneRunner`.
      *
      * @param array<string, int> $counts
      */
@@ -70,7 +75,7 @@ final readonly class EnrichmentOutcome
 
         $updated = $counts['updated'] ?? 0;
 
-        return new self($phase, $updated + ($counts['unchanged'] ?? 0), $counts['failed'] ?? 0, $updated);
+        return new self($phase, $updated + ($counts['unchanged'] ?? 0), $counts['failed'] ?? 0, $updated, unlisted: UnlistedTitles::fromCounts($counts));
     }
 
     /** This outcome with another pass of the same phase added to it. */
@@ -85,12 +90,13 @@ final readonly class EnrichmentOutcome
                 : ($this->changed ?? 0) + ($other->changed ?? 0),
             $this->endedBy ?? $other->endedBy,
             $this->unreadPages + $other->unreadPages,
+            (new UnlistedTitles())->absorb($this->unlisted)->absorb($other->unlisted),
         );
     }
 
-    /** Whether the phase touched anything in its scope. */
+    /** Whether the phase touched anything in its scope, a title its media manager does not have included. */
     public function touchedAnything(): bool
     {
-        return $this->refreshed > 0 || $this->failed > 0 || $this->unreadPages > 0;
+        return $this->refreshed > 0 || $this->failed > 0 || $this->unreadPages > 0 || $this->unlisted->total() > 0;
     }
 }

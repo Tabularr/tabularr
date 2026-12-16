@@ -345,8 +345,10 @@ class MediaManagerSatelliteRepository
 
     /**
      * What a media manager last held each title with, for adding the title back: its winning
-     * `mediamanager_titles` row, or, when that row holds no quality profile or there is none, what
-     * {@see MediaManagerTitleRepository::release()} kept as the manager let the title go. A title
+     * `mediamanager_titles` row, or, when there is none, what
+     * {@see MediaManagerTitleRepository::release()} kept as the manager let the title go. A row
+     * without a quality profile, which an earlier version wrote for a title the manager only looked
+     * up, gives way to one with a profile. A title
      * no media manager held has no entry. A connection that is off or deleted counts, because it is
      * the one that last held the title, and adding to it is refused with a reason that names it.
      *
@@ -500,6 +502,41 @@ class MediaManagerSatelliteRepository
         }
 
         return array_values($rows);
+    }
+
+    /**
+     * The title folders at or under a folder that have a live media file, which a pass compares
+     * with the titles it asked a media manager about, to tell whether it asked about every one.
+     *
+     * @return Result<list<string>>
+     */
+    public function titlePathsWithFilesUnder(string $folder): Result
+    {
+        $scope = PathScopeCondition::chunks([$folder], [], PathScopeColumn::TitlePath)[0] ?? null;
+        if ($scope === null) {
+            return Result::successWithArray([]);
+        }
+
+        // It carries `/* bulk-read-allow */` because it returns one path per title of one library
+        // folder. The rows stream.
+        $titlePaths = [];
+        $read = $this->sqliteStatementRunner->fetchUntil(
+            /* sql-identifier: the scope is a path predicate with every value bound */
+            'SELECT /* bulk-read-allow */ title_path FROM media_titles
+              WHERE (' . $scope->sql . ')
+                AND EXISTS (SELECT 1 FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id
+                             WHERE mi.media_title_id = media_titles.id AND mf.deleted_at IS NULL)',
+            $scope->bindings,
+            'titlePathsWithFilesUnder',
+            static function (array $row) use (&$titlePaths): bool {
+                $titlePaths[] = RowCast::string($row['title_path'] ?? null);
+
+                return true;
+            },
+            LogCategory::forClass(self::class),
+        );
+
+        return $read->isFailure() ? $read : Result::successWithArray($titlePaths);
     }
 
     /**

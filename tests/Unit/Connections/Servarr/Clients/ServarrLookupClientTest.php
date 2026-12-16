@@ -201,24 +201,38 @@ final class ServarrLookupClientTest extends TestCase
         self::assertSame([self::LOOKUP . '12345', self::ITEM . '101'], $this->asked);
     }
 
-    public function testASeriesSonarrDoesNotHoldIsReadThroughTheLookup(): void
+    /**
+     * Sonarr answers a lookup from its metadata service for a series it does not hold, with a record
+     * that has no ID of Sonarr's own, so the record is no series of Sonarr's, and Sonarr answered.
+     */
+    public function testASeriesSonarrOnlyLooksUpIsNoItemAndNoFailure(): void
     {
-        $unheld = ['title' => 'Never imported', 'tvdbId' => 12345];
-        $client = $this->routed([self::LOOKUP . '12345' => [200, [$unheld]]]);
+        foreach ([[], ['id' => 0], ['id' => -1]] as $id) {
+            $failures = new ServarrFetchFailureTracker();
+            $client = $this->routed([self::LOOKUP . '12345' => [200, [[...$id, 'title' => 'Never imported', 'tvdbId' => 12345]]]], $failures);
 
-        self::assertSame($unheld, $client->getCatalogItem($this->context(), '12345'));
-        self::assertSame([self::LOOKUP . '12345'], $this->asked);
+            self::assertNull($client->getCatalogItem($this->context(), '12345'));
+            self::assertSame([self::LOOKUP . '12345'], $this->asked);
+            self::assertSame(0, $failures->count());
+        }
     }
 
-    public function testANonpositiveInternalIdDoesNotRequestAnItem(): void
+    /** A series added to Sonarr since the last pass is found by the next one, though one process makes both. */
+    public function testASeriesAddedSinceTheLastLookupIsFound(): void
     {
-        foreach ([0, -1] as $id) {
-            $record = ['id' => $id, 'tvdbId' => 12345];
-            $client = $this->routed([self::LOOKUP . '12345' => [200, [$record]]]);
+        $record = ['title' => 'Example', 'tvdbId' => 12345];
+        $answers = [[$record], [['id' => 101, ...$record]], ['id' => 101, ...$record]];
+        $http = self::createStub(HttpClient::class);
+        $http->method('get')->willReturnCallback(static function () use (&$answers): array {
+            return ['ok' => true, 'status' => 200, 'body' => json_encode(array_shift($answers), JSON_THROW_ON_ERROR), 'error' => '', 'content_type' => 'application/json'];
+        });
+        $logger = self::createStub(LoggerInterface::class);
+        $failures = new ServarrFetchFailureTracker();
+        $client = new ServarrLookupClient($logger, $http, $failures, new ServarrItemClient($logger, $http, $failures));
 
-            self::assertSame($record, $client->getCatalogItem($this->context(), '12345'));
-            self::assertSame([self::LOOKUP . '12345'], $this->asked);
-        }
+        self::assertNull($client->getCatalogItem($this->context(), '12345'));
+        $client->clearCache();
+        self::assertSame(101, $client->getCatalogItem($this->context(), '12345')['id'] ?? null);
     }
 
     public function testAnEmptyCatalogLookupDoesNotRequestAnItem(): void

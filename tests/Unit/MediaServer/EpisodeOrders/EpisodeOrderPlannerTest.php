@@ -138,7 +138,7 @@ final class EpisodeOrderPlannerTest extends EpisodeOrderDatabaseTest
             self::assertSame([false, false, false, false], array_map(static fn(PlannedEpisode $episode): bool => $episode->onDisk, $of->all()), 'No old path is on disk, by ' . $which . '.');
         }
         $cell = EpisodeServerShows::ofKeptRead($shownNow, 'Plex', 'Plex');
-        self::assertSame([0, 0, 0, 5], [$cell->files, $cell->unknown, $cell->another, $cell->missing()], 'Each file is counted once, as missing, and no old path as not known.');
+        self::assertSame([0, 0, 0, 5], [$cell->files, $cell->unknown, $cell->another, $cell->notHeld], 'Each file is counted once, as missing, and no old path as not known.');
     }
 
     /** A server episode at a path Tabularr's index holds a live file at is on disk. */
@@ -163,6 +163,51 @@ final class EpisodeOrderPlannerTest extends EpisodeOrderDatabaseTest
 
         self::assertSame([true, true, true, true], array_map(static fn(PlannedEpisode $episode): bool => $episode->onDisk, $shownNow->all()));
         self::assertSame([], $shownNow->notHeldFiles);
+    }
+
+    /**
+     * Sonarr moved the series to another library folder, and the server has scanned neither library
+     * yet, so it lists every file at the old folder, which is gone. The old library folder is there,
+     * so its files are not on disk and count as no file, and each file at the new folder is missing.
+     */
+    public function testTheFilesTheServerListsAtTheFolderASeriesMovedFromAreNotOnDisk(): void
+    {
+        $base = PathNormalizer::normalize($this->createTemporaryDirectory('planner-moved'));
+        mkdir($base . '/Series A/Another Show', recursive: true);
+        mkdir($base . '/Series B/Some Show', recursive: true);
+        $this->localRoot = $base . '/Series A';
+        $this->libraryFolders = [$base . '/Series A', $base . '/Series B'];
+        $this->exec("UPDATE media_files SET file_path = REPLACE(file_path, '/tv/', '" . $base . "/Series B/')");
+
+        foreach (['shown now' => $this->shownNow(), 'the order shown now' => self::assertSucceeded($this->plan('tmdbAiring'))] as $which => $of) {
+            self::assertSame([false, false, false, false], array_map(static fn(PlannedEpisode $episode): bool => $episode->onDisk, $of->all()), 'No file is on disk at the old folder, by ' . $which . '.');
+            self::assertSame(5, $of->notHeld, 'The server holds no episode of the files at the new folder, by ' . $which . '.');
+        }
+
+        rmdir($base . '/Series A/Another Show');
+        $away = $this->shownNow();
+        self::assertSame([true, true, true, true], array_map(static fn(PlannedEpisode $episode): bool => $episode->onDisk, $away->all()), 'An empty library folder is what a share that is not mounted leaves behind.');
+        self::assertSame([], $away->notHeldFiles);
+    }
+
+    /**
+     * A server on a Mac lists an accent in another Unicode form than the disk of a Linux host holds
+     * it in, so its path names no file there and the file is there all the same. A file that was
+     * renamed to another file name is gone.
+     */
+    public function testAFileTheServerSpellsInAnotherUnicodeFormIsNotGone(): void
+    {
+        $this->localRoot = PathNormalizer::normalize($this->createTemporaryDirectory('planner-accent'));
+        mkdir($this->localRoot . '/Some Show');
+        $this->exec("UPDATE media_files SET file_path = REPLACE(file_path, '/tv/', '" . $this->localRoot . "/')");
+        $this->exec("UPDATE media_files SET file_path = '" . $this->localRoot . "/Some Show/\u{c9}t\u{e9}.mkv' WHERE id = 101");
+        $this->exec("UPDATE media_files SET file_path = '" . $this->localRoot . "/Some Show/New Name.mkv' WHERE id = 102");
+        $this->orders->shown['900'][0] = $this->shows('5101', 1, 1, 'plex://a', "E\u{301}te\u{301}.mkv");
+
+        self::assertSame(
+            ['5101' => true, '5102' => false, '5201' => true, '5202' => true],
+            array_column(array_map(static fn(PlannedEpisode $episode): array => [$episode->now->remoteId, $episode->onDisk], $this->shownNow()->all()), 1, 0),
+        );
     }
 
     /** Sonarr renamed the files of seasons one and two, and Tabularr's index has them under their new file names. */

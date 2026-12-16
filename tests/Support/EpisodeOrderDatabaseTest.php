@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use App\Config\AppDataRoot;
+use App\Config\Model\LibraryPath;
 use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\ConnectionDataClearRepository;
 use App\Connections\Registry\ConnectionRepository;
@@ -13,6 +14,7 @@ use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\EpisodeGuard\HeldEpisodeRepository;
+use App\Library\Scanner\FilesGoneFromDisk;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlanner;
 use App\MediaServer\EpisodeOrders\EpisodeOrderRunner;
 use App\MediaServer\EpisodeOrders\KeptOrderRepository;
@@ -43,6 +45,8 @@ use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\Web\Services\EpisodeOrderReview;
 use App\Web\Services\SetEpisodeOrderPreview;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Config\FixedLibraryRegistry;
+use Tests\Support\Files\ProbeGuardFactory;
 
 /** The series of {@see WatchHistoryDatabaseTest} on a media server with episode orders. */
 abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
@@ -94,6 +98,17 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
     /** The fetch of a provider's orders a plan for the dialog's read or for a run makes, which by default has nothing to fetch. */
     protected ?EpisodeOrderFetch $providerOrders = null;
 
+    /** @var list<string> Tabularr's library folders, none by default, so only a file's own folder says whether it is gone. */
+    protected array $libraryFolders = [];
+
+    protected function filesGone(): FilesGoneFromDisk
+    {
+        return new FilesGoneFromDisk(
+            ProbeGuardFactory::probesEverything(),
+            FixedLibraryRegistry::withPaths(array_map(static fn(string $path): LibraryPath => new LibraryPath($path, 'series', 1, null, false), $this->libraryFolders)),
+        );
+    }
+
     protected function planner(): EpisodeOrderPlanner
     {
         if ($this->providerOrders === null) {
@@ -102,7 +117,7 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
             $this->providerOrders = $fetch;
         }
 
-        return new EpisodeOrderPlanner(new HeldEpisodeRepository($this->main, $this->logger, $this->factory, $this->providerTitles()), $this->targets(), new ResultHandler($this->logger), $this->providerOrders, $this->sameShowAnswers());
+        return new EpisodeOrderPlanner(new HeldEpisodeRepository($this->main, $this->logger, $this->factory, $this->providerTitles()), $this->targets(), new ResultHandler($this->logger), $this->providerOrders, $this->sameShowAnswers(), $this->filesGone());
     }
 
     protected function targets(): OrderTargetRepository
