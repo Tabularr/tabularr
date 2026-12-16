@@ -32,7 +32,9 @@ function isScanStatusTransition(parsed) {
     if (jobKey === "" || status === "") {
         return true;
     }
-    if (lastScanJobStatus.get(jobKey) === status) {
+    // A repeated queued event moves the start of a scan that waits in the queue, which only the
+    // server can tell is now or later, so it always counts.
+    if (status !== "queued" && lastScanJobStatus.get(jobKey) === status) {
         return false;
     }
     // A terminal status releases the key, or the entry outlives the job for the life of the
@@ -96,8 +98,9 @@ function runEnded(parsed) {
  *
  * Progress ticks and transitions between working states keep the same membership. They do
  * not spend a database query. A move into or out of the queue may change it, because the count
- * leaves out a queued run that waits for its start time, which only the server can tell. The
- * bounded map stops an open tab retaining every task id.
+ * leaves out a queued run that waits for its start time, which only the server can tell, and so
+ * may every queued event of a run already in the queue, because it moves that run's start, such as
+ * a series read that falls due sooner. The bounded map stops an open tab retaining every task id.
  *
  * @param {*} parsed the decoded task.progress payload
  * @returns {boolean}
@@ -125,7 +128,7 @@ function activeTaskCountMayHaveChanged(parsed) {
         lastTaskActiveState.delete(oldest);
     }
 
-    return previous === undefined || previous !== state;
+    return previous === undefined || previous !== state || state === "queued";
 }
 
 /**

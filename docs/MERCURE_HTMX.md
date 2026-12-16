@@ -174,8 +174,9 @@ holds it sends no event. So the top bar's task count, the sidebar's Task Activit
 button carry `data-next-start-ms`, the time until the first such run starts, and
 `app/task-activity-refresh` fires their `run-start-time-came` trigger then. The task chips read their
 `next_start_ms` the same way. A `queued` event, which a run brought forward or a run that goes back
-to the queue sends, makes the top bar's count, the sidebar, and the chips read themselves again,
-because only the server can tell whether that run now waits for a start time.
+to the queue sends, makes the top bar's count, the sidebar, the chips, and the scan buttons read
+themselves again, a second `queued` event of the same run included, because only the server can tell
+whether that run now waits for a start time and when it starts.
 
 On every page, a run's own `failed` or `completed_with_errors`, one without a
 `media_file_id`, raises `health-may-have-changed` on the body, and `#topbar-health` fetches

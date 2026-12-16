@@ -108,7 +108,7 @@ Each row is a `field` the widget can show, with the `format` that suits it. A co
 | `data.library.bytes` | The size of those files | `bytes` |
 | `data.library.libraries` | The libraries | `number` |
 | `data.tasks.running` | The tasks running now | `number` |
-| `data.tasks.queued` | The tasks waiting in the queue | `number` |
+| `data.tasks.queued` | The tasks waiting for their turn to run, not counting a task set to start at a later time until that time comes | `number` |
 | `data.tasks.failedUnreviewed` | The runs that failed or ended with errors and that you have not marked reviewed on the {page:Tasks} | `number` |
 | `data.tasks.lastFinished.taskName` | The task that finished last | none |
 | `data.tasks.lastFinished.status` | How it ended: `completed`, `completed_with_errors`, `failed`, or `canceled` | none, or a `remap` |

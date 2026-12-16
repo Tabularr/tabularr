@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Before You Update
 
+- **API — `tasks.queued` in the system summary no longer counts a task set to start later.** A run
+  that waits for a start time set on it, such as a scheduled task that starts at midnight, is
+  counted in `tasks.queued` of `GET /api/v1/system/summary` only once that time comes, so a Homarr,
+  Dashy, or Homepage tile that shows the field no longer says a task waits all day. A run that waits
+  for another run to finish is counted as before.
 - **Library — Metadata Matches no longer lists moved titles.** The Title: Moved view, Keep as One
   Title, and Keep Both are gone, because a scan merges a title whose folder moved by itself. A pair
   that waited on Title: Moved is merged by the first scan after the update when its old title lost
@@ -475,10 +480,12 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — A run that waits for its start time is no longer shown as active all day.** A run set to
   start later, such as a scheduled task that says "Starts at 12:55 AM", had a card in Active Now on
   the Tasks page and was counted in the top bar, the sidebar's Task Activity, the task chips of the
-  Media Table, and the Scan Libraries button from the moment it was queued. It now shows in none of
-  them until its start time comes, and then shows by itself, without a reload. Its row in the task
+  Media Table, and the Scan Libraries button from the moment it was queued, and a scan set to start
+  later kept the scan button in the Media Table's path bar spinning. It now shows in none of them
+  until its start time comes, and then shows by itself, without a reload. Its row in the task
   history still says when it starts, so you can find it and cancel it there. A run that waits only
-  for another run to finish shows as before.
+  for another run to finish shows as before, and a run at work keeps its card however many runs
+  wait for a later start.
 - **UI — An MP4 or a MOV plays from the moment you choose.** When the browser cannot play the sound
   of a video, such as AC-3 or DTS, Tabularr converts the sound and copies the picture. In an MP4, an
   M4V, or a MOV, a click on a subtitle's line or on the time bar could then play the video from
