@@ -18,6 +18,9 @@ namespace App\MediaManager\Models;
  * `folderIdTitle` is the title and year a lookup by `folderId` answered under that same id,
  * set only when that is a live title other than the one the media manager holds. The folder
  * is then right and the media manager holds the wrong title, so no folder rename fixes it.
+ *
+ * `managerTitle` is the title the media manager holds without its year, which says where a
+ * title that holds braces ends in the suggested name.
  */
 final readonly class MediaManagerFolderSuggestion
 {
@@ -32,6 +35,7 @@ final readonly class MediaManagerFolderSuggestion
         public string  $heldTitle = '',
         public string  $folderId = '',
         public ?string $folderIdTitle = null,
+        public string  $managerTitle = '',
     ) {}
 
     /** The answer for a kind of title the media manager does not rename. */

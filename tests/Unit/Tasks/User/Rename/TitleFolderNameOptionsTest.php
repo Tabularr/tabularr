@@ -92,6 +92,32 @@ final class TitleFolderNameOptionsTest extends TestCase
         self::assertSame($reason, $names->reasonFor($given));
     }
 
+    /** @return iterable<string, array{int, string, string, string}> */
+    public static function managerTitles(): iterable
+    {
+        $melloi = "Lord El-Melloi II's Case Files {Rail Zeppelin} Grace note";
+        yield 'a title with braces is cut where the media manager says it ends' => [50, $melloi . ' (2019) {tvdb-366478}', $melloi, "Lord El-Melloi II's Case Files {Rail Zeppelin}... (2019) {tvdb-366478}"];
+        yield 'without the media manager the braces end the title' => [50, $melloi . ' (2019) {tvdb-366478}', '', $melloi . ' (2019) {tvdb-366478}'];
+        yield 'the title the media manager cleaned for a folder is found' => [30, 'Alpha - Beta {Gamma} Delta Epsilon Zeta (2020) {tvdb-1}', 'Alpha: Beta {Gamma} Delta Epsilon Zeta', 'Alpha - Beta {Gamma} Delta... (2020) {tvdb-1}'];
+        yield 'a title in brackets is cut where the media manager says it ends' => [20, 'Alpha [Beta] Gamma Delta Epsilon (2020)', 'Alpha [Beta] Gamma Delta Epsilon', 'Alpha [Beta]... (2020)'];
+        yield 'a cut never ends inside braces' => [40, $melloi . ' (2019) {tvdb-366478}', $melloi, "Lord El-Melloi II's Case Files... (2019) {tvdb-366478}"];
+        yield 'a title the name does not start with keeps the braces as the end' => [10, 'Other Name {Gamma} Delta Epsilon (2020)', 'Alpha {Gamma} Delta Epsilon', 'Other Name {Gamma} Delta Epsilon (2020)'];
+        yield 'a title with no braces keeps its year whole' => [16, 'Alpha Beta Gamma Delta (2020) {tvdb-1}', 'Alpha Beta Gamma Delta (2020)', 'Alpha Beta... (2020) {tvdb-1}'];
+    }
+
+    /**
+     * A title of the media manager's that holds braces or brackets is the title in the folder's
+     * name, so Shorten Long Titles cuts it and keeps the year and the tags after it.
+     */
+    #[DataProvider('managerTitles')]
+    public function testTheMediaManagersTitleSaysWhereATitleWithBracesEnds(int $most, string $given, string $managerTitle, string $expected): void
+    {
+        $names = self::options([...self::SHORTEN, 'most_title_characters' => $most]);
+
+        self::assertSame($expected, $names->nameFor($given, $managerTitle));
+        self::assertSame($expected === $given ? '' : MediaTitleFolderChoice::REASON_TITLE_LENGTH, $names->reasonFor($given, $managerTitle));
+    }
+
     /** A name Sonarr cut to 51 characters is cut once, so cutting the result again changes nothing. */
     public function testACutNameIsNotCutAgain(): void
     {

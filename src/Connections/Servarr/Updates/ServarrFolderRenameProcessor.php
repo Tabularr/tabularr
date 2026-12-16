@@ -266,6 +266,7 @@ class ServarrFolderRenameProcessor
             heldTitle      : self::titleAndYear($item),
             folderId       : $folderId,
             folderIdTitle  : $folderIdTitle,
+            managerTitle   : trim(Cast::toString($item['title'] ?? '')),
         ));
     }
 

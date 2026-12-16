@@ -763,6 +763,22 @@ final class SyncTitleFolderNameTest extends TestCase
         self::assertContains('move Garden... (2019)', $this->asked);
     }
 
+    /** The media manager's own title says where a title that holds braces ends, so the title is cut and its tags stay. */
+    public function testATitleWithBracesIsCutWhereTheMediaManagersTitleEnds(): void
+    {
+        $melloi = "Lord El-Melloi II's Case Files {Rail Zeppelin} Grace note";
+        $title = $this->suggestsFor('/media/Series/Old', $melloi . ' (2019) {tvdb-1}', $melloi);
+        $this->movesTo("Lord El-Melloi II's Case Files {Rail Zeppelin}... (2019) {tvdb-1}");
+        $file = new TaskRunFile($title . '/S01/e01.mkv');
+        $task = $this->processor(options: ['shorten_long_titles' => true]);
+
+        $task->beforeRun([$file->getRealPath()]);
+        $task->processBatch($batch = new BatchContext([$file]));
+
+        self::assertTrue($batch->getOutcome($file)?->changed);
+        self::assertContains("move Lord El-Melloi II's Case Files {Rail Zeppelin}... (2019) {tvdb-1}", $this->asked);
+    }
+
     /** A name neither option changes goes to the media manager as it does without them, and nothing is kept. */
     public function testANameTheOptionsDoNotChangeIsRenamedAsWithoutThem(): void
     {
@@ -939,10 +955,10 @@ final class SyncTitleFolderNameTest extends TestCase
     }
 
     /** The media manager suggests `$suggested` for the title folder `$titlePath`, whose path this answers. */
-    private function suggestsFor(string $titlePath, string $suggested): string
+    private function suggestsFor(string $titlePath, string $suggested, string $managerTitle = ''): string
     {
         $this->titlePathResolver->method('getTitlePath')->willReturn($titlePath);
-        $this->servarrProcessor->method('suggestTitleDirectory')->willReturn(Result::successWithObject(new MediaManagerFolderSuggestion(basename($titlePath), $suggested, true, 'tvdb', '1')));
+        $this->servarrProcessor->method('suggestTitleDirectory')->willReturn(Result::successWithObject(new MediaManagerFolderSuggestion(basename($titlePath), $suggested, true, 'tvdb', '1', managerTitle: $managerTitle)));
 
         return $titlePath;
     }

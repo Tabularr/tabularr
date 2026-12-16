@@ -53,11 +53,20 @@ final class TitleFolderCut
      * from the first year or tag after the title on. A name such as `Movie (2019) - Bluray-1080p`
      * keeps what follows its year in the last part, and so does the space before that part.
      *
+     * A title that holds braces or brackets, as `Case Files {Rail Zeppelin} Grace note`, would end
+     * at its first brace, so `$managerTitles`, the title the media manager holds in each way a
+     * folder's name can write it, says where it ends when the name starts with one of them.
+     *
+     * @param list<string> $managerTitles
      * @return array{string, string, string}
      */
-    public static function parts(string $folderName): array
+    public static function parts(string $folderName, array $managerTitles = []): array
     {
         $start = preg_match('/^(?:\s*' . self::KEPT_PART . ')+\s*/u', $folderName, $opening) === 1 ? strlen($opening[0]) : 0;
+        $known = self::managerTitleAt($folderName, $start, $managerTitles);
+        if ($known !== null) {
+            return [substr($folderName, 0, $start), $known, substr($folderName, $start + strlen($known))];
+        }
         $end = preg_match('/' . self::KEPT_PART . '/u', $folderName, $next, PREG_OFFSET_CAPTURE, $start) === 1 ? $next[0][1] : strlen($folderName);
         $title = rtrim(substr($folderName, $start, $end - $start));
 
@@ -65,10 +74,35 @@ final class TitleFolderCut
     }
 
     /**
+     * The first of the media manager's titles that the folder's name holds at byte `$start`,
+     * followed by the end of the name or a space, or null when none is there or the titles hold no
+     * brace or bracket. A title with neither is found by the tags alone, which keeps a year that
+     * ends a title, as `Doctor Who (2005)`, whole.
+     *
+     * @param list<string> $managerTitles
+     */
+    private static function managerTitleAt(string $folderName, int $start, array $managerTitles): ?string
+    {
+        foreach ($managerTitles as $written) {
+            $written = trim($written);
+            if ($written === '' || strpbrk($written, '{}[]') === false || substr_compare($folderName, $written, $start, strlen($written)) !== 0) {
+                continue;
+            }
+            $after = substr($folderName, $start + strlen($written), 1);
+            if ($after === '' || ctype_space($after)) {
+                return $written;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * The title cut so that it has at most `$most` characters, its three dots included, a
      * character being what a reader sees as one, or the title as it is when it has no more. The
      * cut ends after a whole word, and after a whole character in a title that is one word or whose
-     * first word is already longer. `$endsName` says that nothing follows the title in the
+     * first word is already longer, and never inside braces or brackets, so it keeps or drops a
+     * group such as `{Rail Zeppelin}` whole. `$endsName` says that nothing follows the title in the
      * folder's name, and such a cut has no three dots, because Windows keeps no folder name that
      * ends in a dot.
      */
@@ -80,13 +114,19 @@ final class TitleFolderCut
         foreach ([WholeWordCut::wordEnds($title)[0], WholeWordCut::characterEnds($title)] as $ends) {
             for ($kept = count($ends) - 1; $kept >= 1; $kept--) {
                 $cut = WholeWordCut::keep($title, $ends, $kept);
-                if ($cut !== '...' && WholeWordCut::characters($cut) <= $most) {
+                if ($cut !== '...' && WholeWordCut::characters($cut) <= $most && self::closesEveryGroup($cut)) {
                     return $endsName ? WholeWordCut::keptWords($cut) : $cut;
                 }
             }
         }
 
         return $title;
+    }
+
+    /** Whether every brace and bracket the text opens is closed in it. */
+    private static function closesEveryGroup(string $text): bool
+    {
+        return substr_count($text, '{') === substr_count($text, '}') && substr_count($text, '[') === substr_count($text, ']');
     }
 
     /**

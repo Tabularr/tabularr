@@ -215,7 +215,7 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
             $suggested = $renamer->suggestTitleFolder($titlePath)->log($this->resultHandler, __METHOD__);
             $this->suggestions[$key] = $suggested;
             $given = $suggested->isSuccess() && !$suggested->getValue()->holdsAnotherTitle() ? $suggested->getValue()->suggestedFolder : null;
-            $name = $given === null ? basename($titlePath) : $this->nameOptions->nameFor($given);
+            $name = $given === null ? basename($titlePath) : $this->nameOptions->nameFor($given, $suggested->getValue()->managerTitle);
             if ($given !== null && $name !== basename($titlePath)) {
                 $newPaths[$titlePath] = PathNormalizer::join(dirname($titlePath), $name);
             }
@@ -470,13 +470,13 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
         if ($given === null) {
             return null;
         }
-        $name = $this->nameOptions->nameFor($given);
+        $name = $this->nameOptions->nameFor($given, $suggestion->managerTitle);
         $other = $this->sharedNames->otherThan($titlePath);
         if ($other !== null) {
             return ProcessOutcome::skipped()->withReport(TaskSkip::of(self::SAME_NEW_NAME)
                 ->withDetail(FileReportDetail::text(sprintf('This folder and the folder %s would both be named %s.', $other, $name))));
         }
-        $reason = $this->nameOptions->reasonFor($given);
+        $reason = $this->nameOptions->reasonFor($given, $suggestion->managerTitle);
         $dryRun = $this->runOptions->isDryRun();
         if ($reason === '') {
             $this->forgetOptionName($titlePath, $name, $dryRun);
