@@ -10,7 +10,6 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
-use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SentenceEnd;
@@ -18,6 +17,7 @@ use App\Core\Utils\SettingsPath;
 use App\Library\EpisodeGuard\HeldEpisode;
 use App\Library\EpisodeGuard\HeldEpisodeRepository;
 use App\Library\EpisodeGuard\HeldEpisodesRead;
+use App\Library\Scanner\FilesGoneFromDisk;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch;
 use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\ExternalIdScheme;
@@ -38,6 +38,7 @@ final class EpisodeOrderPlanner
         private readonly ResultHandler $resultHandler,
         private readonly EpisodeOrderFetch $providerOrders,
         private readonly SameShowAnswerRepository $answers,
+        private readonly FilesGoneFromDisk $filesGone,
     ) {}
 
     /**
@@ -210,12 +211,13 @@ final class EpisodeOrderPlanner
             if ($episodes->isFailure()) {
                 return $episodes;
             }
-            $held = $this->held->atPaths(self::localPaths($episodes->getValue(), $mapper), $read);
+            $paths = self::localPaths($episodes->getValue(), $mapper);
+            $held = $this->held->atPaths($paths, $read);
             if ($held->isFailure()) {
                 return $held;
             }
             $onDisk += $held->getValue();
-            $planned[$show->remoteId] = self::planned($episodes->getValue(), [], $held->getValue(), $mapper, false, $show->numbersByFile);
+            $planned[$show->remoteId] = self::planned($episodes->getValue(), [], $held->getValue(), $this->gone($paths, $held->getValue()), $mapper, false, $show->numbersByFile);
         }
         $notHeld = $this->filesNotHeld($target, $planned, $onDisk, $mapper, $read);
         if ($notHeld->isFailure()) {
@@ -409,13 +411,14 @@ final class EpisodeOrderPlanner
         if ($episodes->isFailure()) {
             return $episodes;
         }
-        $held = $this->held->atPaths(self::localPaths($episodes->getValue(), $mapper), $read);
+        $paths = self::localPaths($episodes->getValue(), $mapper);
+        $held = $this->held->atPaths($paths, $read);
         if ($held->isFailure()) {
             return $held;
         }
         $onDisk += $held->getValue();
 
-        return Result::successWithArray(self::planned($episodes->getValue(), $lists[$effective], $held->getValue(), $mapper, $show->marksFollowEpisode, $show->numbersByFile), '', LogLevel::Debug);
+        return Result::successWithArray(self::planned($episodes->getValue(), $lists[$effective], $held->getValue(), $this->gone($paths, $held->getValue()), $mapper, $show->marksFollowEpisode, $show->numbersByFile), '', LogLevel::Debug);
     }
 
     /**
@@ -494,12 +497,13 @@ final class EpisodeOrderPlanner
      * @param list<ServerEpisode> $episodes
      * @param array<string, ServerEpisode> $list by number
      * @param array<string, list<HeldEpisode>> $held by path
+     * @param array<string, true> $gone the paths whose file is gone, {@see gone()}
      * @param bool $marksMove Whether the server keeps a watch mark by the episode rather than by the
      *                        item, as Plex and Emby do, so a change can move it to another file.
      * @param bool $byFile Whether the server numbers each episode by its file, so the list is the provider's order.
      * @return list<PlannedEpisode>
      */
-    private static function planned(array $episodes, array $list, array $held, PathMapper $mapper, bool $marksMove = true, bool $byFile = false): array
+    private static function planned(array $episodes, array $list, array $held, array $gone, PathMapper $mapper, bool $marksMove = true, bool $byFile = false): array
     {
         $episodes = ServerEpisode::ofOneLibrary($episodes);
         usort($episodes, static fn(ServerEpisode $a, ServerEpisode $b): int => [$a->season, $a->number, $a->remoteId] <=> [$b->season, $b->number, $b->remoteId]);
@@ -516,7 +520,7 @@ final class EpisodeOrderPlanner
         }
         $origins = $marksMove ? WatchMarkMoves::origins($episodes, $then) : [];
 
-        return array_map(static function (ServerEpisode $episode) use ($list, $held, $mapper, $atPath, $origins, $byFile): PlannedEpisode {
+        return array_map(static function (ServerEpisode $episode) use ($list, $held, $gone, $mapper, $atPath, $origins, $byFile): PlannedEpisode {
             $holds = null;
             $fileHolds = [];
             $locals = [];
@@ -534,35 +538,31 @@ final class EpisodeOrderPlanner
                 $part = array_search($episode->remoteId, $there, true);
                 $fileIs = $part !== false && count($known) === count($there) ? $known[$part] : null;
                 $holdsMore = count($known) > count($there) ? $known : [];
-                $files[] = ['path' => $path, 'held' => $fileIs, 'onDisk' => self::onDisk([$local], $held), 'fileHolds' => $fileIs === null ? $holdsMore : []];
+                $files[] = ['path' => $path, 'held' => $fileIs, 'onDisk' => !isset($gone[$local]), 'fileHolds' => $fileIs === null ? $holdsMore : []];
                 $holds ??= $fileIs;
                 $fileHolds = $fileHolds === [] ? $holdsMore : $fileHolds;
             }
 
-            return new PlannedEpisode($episode, $holds, $list[$episode->code()] ?? null, $origins[$episode->remoteId] ?? [$episode->remoteId], $byFile, self::onDisk($locals, $held), $holds === null ? $fileHolds : [], count($files) > 1 ? $files : []);
+            return new PlannedEpisode($episode, $holds, $list[$episode->code()] ?? null, $origins[$episode->remoteId] ?? [$episode->remoteId], $byFile, $locals === [] || !array_all($locals, static fn(string $local): bool => isset($gone[$local])), $holds === null ? $fileHolds : [], count($files) > 1 ? $files : []);
         }, $episodes);
     }
 
     /**
-     * Whether an episode's file may be on disk, which is false only where the server lists it at a
-     * path where no file is: Tabularr's index holds no live file at any of its local paths, no file
-     * stands at one, such as a file the folder watcher has not added yet, and the folder of one is
-     * on disk, so the server's path reaches this disk. A path whose folder is not on disk either
-     * says nothing, because the connection may lack a path mapping, so its episode counts as before,
-     * and so does an episode with no path a mapping maps. Only a path the index does not know is
-     * looked at on disk, so a series whose files the index knows costs no look.
+     * The paths of `$paths` the server lists a file at that is gone from disk, such as its old file
+     * name after Rename in Sonarr or its old folder after Sonarr moved the series to another library
+     * folder, {@see FilesGoneFromDisk}. An episode all of whose files are gone is not on disk. Every
+     * other path may hold its file, because a drive or share that is not mounted, a connection that
+     * lacks a path mapping, and a file the folder watcher has not added yet say nothing of one that
+     * is gone. Only a path Tabularr's index holds no live file at is looked at, so a series whose
+     * files the index knows costs no look at the disk.
      *
-     * @param list<string> $locals
-     * @param array<string, list<HeldEpisode>> $held by path
+     * @param list<string> $paths
+     * @param array<string, list<HeldEpisode>> $held The episodes of the files the index holds, by path.
+     * @return array<string, true>
      */
-    private static function onDisk(array $locals, array $held): bool
+    private function gone(array $paths, array $held): array
     {
-        if (array_any($locals, static fn(string $path): bool => isset($held[$path]))) {
-            return true;
-        }
-
-        return !array_any($locals, static fn(string $path): bool => is_dir(WindowsLongPath::forPhp(dirname($path))))
-            || array_any($locals, static fn(string $path): bool => is_file(WindowsLongPath::forPhp($path)));
+        return $this->filesGone->among(array_values(array_filter($paths, static fn(string $path): bool => !isset($held[$path]))));
     }
 
     /**

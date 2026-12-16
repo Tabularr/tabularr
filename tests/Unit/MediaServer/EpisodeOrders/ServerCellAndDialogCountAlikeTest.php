@@ -265,6 +265,7 @@ final class ServerCellAndDialogCountAlikeTest extends LibraryMutationDatabaseTes
             new ResultHandler($this->logger),
             self::createStub(EpisodeOrderFetch::class),
             self::createStub(\App\MediaServer\EpisodeOrders\SameShowAnswerRepository::class),
+            new \App\Library\Scanner\FilesGoneFromDisk(\Tests\Support\Files\ProbeGuardFactory::probesEverything(), \Tests\Support\Config\FixedLibraryRegistry::of([])),
         );
 
         return self::assertSucceeded($planner->shownNow(

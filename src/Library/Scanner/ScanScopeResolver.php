@@ -772,25 +772,10 @@ final class ScanScopeResolver
             . ' If the folder holds the files itself now, remove that line from /etc/fstab.';
     }
 
-    /** Whether a directory opens and lists at least one entry. One that will not open does not. */
+    /** Whether a directory opens and lists at least one entry, as {@see FolderListing::holdsEntries()} answers. */
     private static function holdsEntries(string $directory): bool
     {
-        $handle = @opendir(WindowsLongPath::forPhp($directory));
-        if ($handle === false) {
-            return false;
-        }
-
-        try {
-            while (($entry = FolderListing::read($handle)) !== false) {
-                if ($entry !== '.' && $entry !== '..') {
-                    return true;
-                }
-            }
-        } finally {
-            closedir($handle);
-        }
-
-        return false;
+        return FolderListing::holdsEntries(WindowsLongPath::forPhp($directory));
     }
 
     /**
