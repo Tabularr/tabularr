@@ -495,7 +495,7 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
      */
     private function betweenDue(int $seconds): void
     {
-        $this->exec("UPDATE runtime.mediaserver_order_follow_ups SET next_read_at = '2000-01-01 00:00:00', set_at = '" . \App\Core\Utils\DbClock::fromTimestamp(time() - $seconds) . "'");
+        $this->exec("UPDATE runtime.mediaserver_order_follow_ups SET next_read_at = '2000-01-01 00:00:00', set_at = '" . DbClock::fromTimestamp(time() - $seconds) . "'");
     }
 
     /** How many seconds after the change the follow-up's next read is due. */
@@ -504,7 +504,7 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
         $row = $this->db->querySingle('SELECT set_at, next_read_at FROM runtime.mediaserver_order_follow_ups', true);
         self::assertIsArray($row);
 
-        return (int) (\App\Core\Utils\DbClock::parse((string) $row['next_read_at']) - \App\Core\Utils\DbClock::parse((string) $row['set_at']));
+        return (int) (DbClock::parse(RowCast::string($row['next_read_at'] ?? null)) - DbClock::parse(RowCast::string($row['set_at'] ?? null)));
     }
 
     private function owed(): int
