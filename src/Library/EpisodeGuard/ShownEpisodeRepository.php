@@ -739,7 +739,7 @@ class ShownEpisodeRepository
      * file on that episode, as the dialog of the cell judges it, see `HeldEpisode::whyNotKnown()`.
      *
      * @param list<int> $titleIds
-     * @return Result<array<int, list<array{connectionId: int, name: string, service: string, files: int, another: int, unmatched: int, specials: int, unknown: int, notHeld: int}>>> By series, the servers by name.
+     * @return Result<array<int, list<array{connectionId: int, key: string, name: string, service: string, files: int, another: int, unmatched: int, specials: int, unknown: int, notHeld: int}>>> By series, the servers by name.
      */
     public function seriesOnServers(array $titleIds): Result
     {
@@ -774,6 +774,7 @@ class ShownEpisodeRepository
             $counts = array_count_values($notRight->getValue()[$titleId][$connectionId] ?? []);
             $servers[$titleId][] = [
                 'connectionId' => $connectionId,
+                'key'          => RowCast::string($row['config_key'] ?? null),
                 'name'         => RowCast::string($row['name'] ?? null),
                 'service'      => RowCast::string($row['type'] ?? null),
                 'files'        => $files,
@@ -901,7 +902,7 @@ class ShownEpisodeRepository
         $rows = $this->runner->fetchAll(
             /* sql-identifier: judged(), joinShownFiles(), listsFile(), and the winning row subquery are static SQL over literal aliases, shownKnown() is literal SQL over bound lists, and the series are a bound list */
             /* bulk-read-allow: one row per series and media server, a page of series at a time */
-            "SELECT oe.media_title_id, c.id AS connection_id, c.name, c.type, COUNT(DISTINCT CASE WHEN mv.number <> 0 THEN COALESCE(named.id, mf.id) END) AS files,
+            "SELECT oe.media_title_id, c.id AS connection_id, c.config_key, c.name, c.type, COUNT(DISTINCT CASE WHEN mv.number <> 0 THEN COALESCE(named.id, mf.id) END) AS files,
                     json_group_array(json_object('media_title_id', oe.media_title_id, 'connection_id', c.id, 'type', c.type, 'file_id', COALESCE(named.id, mf.id), 'entry_id', oe.id, 'season', mv.number,
                         'shown_episode', s.shown_episode, 'title', s.title, 'remote_library_id', s.remote_library_id, 'remote_id', s.remote_id, 'guid', s.guid,
                         'tmdb_id', s.tmdb_id, 'tvdb_id', s.tvdb_id, 'imdb_id', s.imdb_id, 'originally_available_at', s.originally_available_at, 'volume_number', s.volume_number, 'entry_number', s.entry_number,
@@ -919,7 +920,7 @@ class ShownEpisodeRepository
                JOIN media_volumes mv ON mv.id = oe.media_volume_id' . self::joinShownFiles() . '
                LEFT JOIN media_entries me ON me.id = ' . $judgedEntry . '
               WHERE ' . $in->sql . ' AND ' . self::HOLDS_THE_SERIES . '
-              GROUP BY oe.media_title_id, c.id, c.name, c.type
+              GROUP BY oe.media_title_id, c.id, c.config_key, c.name, c.type
               ORDER BY oe.media_title_id, c.name COLLATE NOCASE, c.id',
             $in->bindings + $known->bindings + $asNumbered->bindings + self::videoBinding() + ($judgedBy === [] ? [] : [':judged_by' => [(string) Json::encodeValue($judgedBy, JSON_FORCE_OBJECT), SQLITE3_TEXT]]),
             'what media servers show of series',

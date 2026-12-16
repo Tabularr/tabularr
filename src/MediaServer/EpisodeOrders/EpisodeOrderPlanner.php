@@ -356,7 +356,8 @@ final class EpisodeOrderPlanner
             if ($read->isFailure()) {
                 return $read;
             }
-            foreach ($read->getValue() as $episode) {
+            // Each file of an item by itself, because Plex may show one of two files it plays as one episode right.
+            foreach (array_merge(...array_map(static fn(PlannedEpisode $item): array => $item->asFiles(), $read->getValue())) as $episode) {
                 if ($episode->held === null || ($episode->shownNow !== ShownAs::Another && $episode->shownNow !== ShownAs::Unmatched)) {
                     continue;
                 }

@@ -518,6 +518,79 @@ final class SonarrPlacedFilesTest extends EpisodeLibraryTest
         self::assertSame([self::GUEST => ['S01E03']], $this->places());
     }
 
+    public function testAFileSonarrHasOnNoEpisodeStaysWhereItIs(): void
+    {
+        $this->add(self::GUEST, 'guest');
+        $this->scan();
+        $this->has(self::GUEST, ['S01E03']);
+        $this->sync();
+        $this->has(self::GUEST, []);
+        $this->sync();
+        $this->scan();
+
+        self::assertSame([self::GUEST => ['S01E03']], $this->places());
+    }
+
+    /** Where Sonarr put the file is kept on the file, so nothing puts it back once Sonarr is off or gone. */
+    public function testAFileStaysWhereSonarrPutItAfterSonarrIsOffOrRemoved(): void
+    {
+        $this->add(self::GUEST, 'guest');
+        $this->scan();
+        $this->has(self::GUEST, ['S01E03']);
+        $this->sync();
+
+        $this->db()->exec('UPDATE connections SET enabled = 0 WHERE id = 1');
+        $this->add(self::GUEST, 'a better version of the guest');
+        $this->scan();
+        self::assertSame([self::GUEST => ['S01E03']], $this->places(), 'off');
+
+        foreach (['mediamanager_files', 'mediamanager_entries', 'mediamanager_titles'] as $table) {
+            $this->db()->exec('DELETE FROM ' . $table);
+        }
+        $this->add(self::GUEST, 'the best version of the guest there is');
+        $this->scan();
+        self::assertSame([self::GUEST => ['S01E03']], $this->places(), 'removed');
+    }
+
+    /** Of two versions of an episode, each with a version before it, only the one that leaves takes its own along. */
+    public function testOnlyTheFilesOwnHistoryGoesAlong(): void
+    {
+        $this->add('Goedam - S01E02 - Destination.mkv', 'destination');
+        $this->add(self::GUEST, 'guest');
+        $this->scan();
+        $this->add('Goedam - S01E02 - Destination.mkv', 'destination again');
+        $this->add(self::GUEST, 'the guest again');
+        $this->scan();
+        $this->has('Goedam - S01E02 - Destination.mkv', ['S01E02']);
+        $this->has(self::GUEST, ['S01E03']);
+        $this->sync();
+
+        $versions = fn(string $name): array => array_column($this->rows("SELECT file_size FROM media_files WHERE media_item_id = {$this->item($name)} ORDER BY id"), 'file_size');
+        self::assertSame([strlen('guest'), strlen('the guest again')], $versions(self::GUEST));
+        self::assertSame([strlen('destination'), strlen('destination again')], $versions('Goedam - S01E02 - Destination.mkv'));
+    }
+
+    /** A choice is of an episode, so a file of two that becomes one of them leaves the other's choice on the other. */
+    public function testADoubleEpisodeThatBecomesASingleOneAndBackKeepsEachEpisodesChoice(): void
+    {
+        $this->add(self::GUEST, 'two episodes');
+        $this->add('Goedam.S01E02.Bluray-1080p.en.srt', 'english');
+        $this->scan();
+        $this->has(self::GUEST, ['S01E03', 'S01E04']);
+        $this->sync();
+        $this->answer('S01E03', 'guest');
+        $this->answer('S01E04', 'birth');
+        $this->has(self::GUEST, ['S01E04']);
+        $this->sync();
+        self::assertSame([['S01E04'], ['S01E04']], [$this->places()[self::GUEST], $this->places()['Goedam.S01E02.Bluray-1080p.en.srt']]);
+        self::assertSame(['S01E03' => 'guest', 'S01E04' => 'birth'], $this->answers());
+
+        $this->has(self::GUEST, ['S01E03', 'S01E04']);
+        $this->sync();
+        self::assertSame([['S01E03', 'S01E04'], ['S01E03', 'S01E04']], [$this->places()[self::GUEST], $this->places()['Goedam.S01E02.Bluray-1080p.en.srt']]);
+        self::assertSame(['S01E03' => 'guest', 'S01E04' => 'birth'], $this->answers());
+    }
+
     private function swappedOutsideSonarr(): void
     {
         $this->add('Goedam S01E02.mkv', 'the special guest');
