@@ -201,7 +201,9 @@ and [A scan of a whole library](LIBRARY_SCAN_CONTRACT.md#a-scan-of-a-whole-libra
   files.
 - A Sonarr sync that read a series whole, the series, its episodes, and every file record, deletes
   the `mediamanager_files` rows of the series' live files that Sonarr no longer lists, because such
-  a row makes the file one Sonarr manages, on the episode Sonarr last had it on. A row whose file
+  a row makes the file one Sonarr manages, on the episode Sonarr last had it on. A file whose record
+  no episode row names, beside the file Sonarr has on its episode, is judged by its own name, as
+  METADATA_PROVIDERS.md "Copies of an episode's file" says. A row whose file
   record Sonarr still lists stays, by the record's `remote_file_id`, whatever path Sonarr gives the
   file, because Sonarr keeps a record's ID when it renames or moves the file and the library scan
   sees the new path only later. A read with a failed request, or with a file record a library

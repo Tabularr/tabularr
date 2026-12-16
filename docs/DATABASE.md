@@ -520,6 +520,12 @@ files, whose other languages are in the files. The step opens no file, because a
 while the database updates, and Read New Subtitles reads them afterward. SUBTITLE_MANAGER.md has the
 rules of the column beside it.
 
+`V340CopiesMatchedAgain` clears `metadataprovider_titles.episode_map_key` of each series a media item
+of which holds two or more live video or audio files, so Rebuild Episode Matches builds the maps of
+those series alone again after the update and a copy of an episode's file named for another episode
+is judged then. It changes no match, and every other series keeps its key. METADATA_PROVIDERS.md
+"Copies of an episode's file" has the rules of a copy.
+
 ### Change journal
 
 `Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write
