@@ -274,36 +274,32 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
                     '-hls_flags', 'independent_segments', '-hls_playlist_type', 'event', ...$segTemplate],
             ];
 
-            $shifted = static fn(array $tail): array => [
-                ...array_slice($tail, 0, (int) array_search('-copyts', $tail, true) + 1), '-start_at_zero',
-                ...array_slice($tail, (int) array_search('-copyts', $tail, true) + 1),
-            ];
 
             // A recording whose clock starts far from 0 plays from 0, and its first run keeps the
             // times of its pictures there as an MKV's does.
             yield $label . ': a transport stream whose clock starts far from 0, from the start' => [$supported,
                 ['/media/rec.ts', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 0, null, HlsVideoMode::Copy, false, null, new HlsInput(false, 0.0, 40000.0)],
-                [...$head, '-i', '/media/rec.ts', ...$shifted(self::trueTimes($copyTail, $setts, '0.000000')), ...$segTemplate],
+                [...$head, '-i', '/media/rec.ts', ...self::shifted(self::trueTimes($copyTail, $setts, '0.000000')), ...$segTemplate],
             ];
 
             // A restart seeks the file at its own time, which is the asked time plus the shift.
             yield $label . ': a seek-restart of a file whose clock starts far from 0' => [$supported,
                 ['/media/rec.ts', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 12, 10.5, HlsVideoMode::Copy, false, null, new HlsInput(false, 0.0, 40000.0)],
                 [...$head, '-noaccurate_seek', '-seek_timestamp', '1', '-ss', '40010.500', '-i', '/media/rec.ts',
-                    ...$shifted($copyTail), '-start_number', '12', ...$segTemplate],
+                    ...self::shifted($copyTail), '-start_number', '12', ...$segTemplate],
             ];
 
             yield $label . ': a layout seek-restart of an MKV cut from a longer recording' => [$supported,
                 ['/media/cut.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 12, 10.5, HlsVideoMode::Copy, true, null, new HlsInput(true, 0.0, 600.0)],
                 [...$head, '-noaccurate_seek', '-seek_timestamp', '1', '-ss', '610.631', '-i', '/media/cut.mkv',
-                    ...$shifted(self::everyKeyframe($copyTail)), '-start_number', '12', ...$segTemplate],
+                    ...self::shifted(self::everyKeyframe($copyTail)), '-start_number', '12', ...$segTemplate],
             ];
 
             // A re-encode's -ss counts from the file's first time already.
             yield $label . ': a converted seek-restart of a file whose clock starts far from 0' => [$supported,
                 ['/media/rec.ts', 0, '/hls/dir', '/hls/dir/playlist.m3u8', 2, 'full', 3, 12.0, HlsVideoMode::Copy, true, null, new HlsInput(false, 0.0, 40000.0)],
                 [...$head, '-ss', '12.000', '-i', '/media/rec.ts',
-                    '-filter_complex', '[0:v:0][0:s:2]overlay[vsub]', ...$shifted($burnLayoutTail),
+                    '-filter_complex', '[0:v:0][0:s:2]overlay[vsub]', ...self::shifted($burnLayoutTail),
                     '-start_number', '3', ...$segTemplate],
             ];
 
@@ -345,7 +341,7 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
             // A file whose video tracks are all pictures plays its sound, with no picture filter.
             yield $label . ': only pictures, from the start of a shifted file' => [$supported,
                 ['/media/book.mp4', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 0, null, HlsVideoMode::Copy, false, null, new HlsInput(false, 0.0, 10.0, null)],
-                [...$head, '-i', '/media/book.mp4', ...$shifted(self::trueTimes(array_slice($copyTail, 2), null, '0.000000')), ...$segTemplate],
+                [...$head, '-i', '/media/book.mp4', ...self::shifted(self::trueTimes(array_slice($copyTail, 2), null, '0.000000')), ...$segTemplate],
             ];
 
             yield $label . ': only pictures, converted' => [$supported,
@@ -358,6 +354,20 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
                     '-hls_flags', 'independent_segments', '-hls_playlist_type', 'event', ...$segTemplate],
             ];
         }
+    }
+
+    /**
+     * The same tail with `-start_at_zero` after `-copyts`, which a file whose clock starts far from
+     * 0 plays with.
+     *
+     * @param list<string> $tail
+     * @return list<string>
+     */
+    private static function shifted(array $tail): array
+    {
+        $at = (int) array_search('-copyts', $tail, true) + 1;
+
+        return [...array_slice($tail, 0, $at), '-start_at_zero', ...array_slice($tail, $at)];
     }
 
     /**

@@ -115,7 +115,7 @@ final class HlsSessionManagerTest extends TestCase
             self::sourceProbe('{"streams":[{"codec_type":"video","codec_name":"mjpeg","nb_frames":"1"},{"codec_type":"video","codec_name":"h264"}],"format":{"start_time":"40001.400000"}}'),
         );
 
-        $manager->prepareHlsSession(HlsSubject::mediaFile(1, $sessionDir . '/rec.ts', static fn(): ?float => 1200.0), 0, 'sid', $sessionDir, $sessionDir . '/playlist.m3u8', $sessionDir . '/.hls.lock', null, 'full');
+        $manager->prepareHlsSession(HlsSubject::mediaFile(1, $sessionDir . '/rec.ts', static fn(): float => 1200.0), 0, 'sid', $sessionDir, $sessionDir . '/playlist.m3u8', $sessionDir . '/.hls.lock', null, 'full');
 
         self::assertSame('start:40001.400000 video:1', file_get_contents($sessionDir . '/' . HlsSessionManager::SOURCE_FILE));
         self::assertEquals(new SourceFacts(40001.4, 1), $manager->loadSourceFacts($sessionDir));
@@ -176,7 +176,7 @@ final class HlsSessionManagerTest extends TestCase
                 new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
                 self::sourceProbe('{"streams":[{"codec_type":"video","codec_name":"h264"}],"format":{"start_time":"' . $start . '"}}'),
             );
-            $manager->prepareHlsSession(HlsSubject::mediaFile(1, $folder . '/' . $file, static fn(): ?float => $duration), 0, 'sid', $session, $session . '/playlist.m3u8', $session . '/.hls.lock', 2, 'full');
+            $manager->prepareHlsSession(HlsSubject::mediaFile(1, $folder . '/' . $file, static fn(): float => $duration), 0, 'sid', $session, $session . '/playlist.m3u8', $session . '/.hls.lock', 2, 'full');
 
             return $manager->savedDuration($session);
         };

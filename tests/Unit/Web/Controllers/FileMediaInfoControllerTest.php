@@ -71,11 +71,18 @@ final class FileMediaInfoControllerTest extends TestCase
      */
     public function testAFileWhoseClockStartsFarFrom0IsSaidToStartThere(): void
     {
-        $record = static fn(array $video, array $sound): \App\MediaInfo\Models\MediaInfoRecord => new \App\MediaInfo\Models\MediaInfoRecord(
-            general: new \App\MediaInfo\Models\MediaInfoGeneral(mediaFileId: 1),
-            videoTracks: array_map(static fn(?float $delay) => new \App\MediaInfo\Models\MediaInfoVideo(mediaFileId: 1, format: 'AVC', delay: $delay), $video),
-            audioTracks: array_map(static fn(?float $delay) => new \App\MediaInfo\Models\MediaInfoAudio(mediaFileId: 1, format: 'AAC', delay: $delay), $sound),
-        );
+        $record = static function (array $video, array $sound): \App\MediaInfo\Models\MediaInfoRecord {
+            $videoTracks = [];
+            foreach ($video as $delay) {
+                $videoTracks[] = new \App\MediaInfo\Models\MediaInfoVideo(mediaFileId: 1, format: 'AVC', delay: is_float($delay) ? $delay : null);
+            }
+            $audioTracks = [];
+            foreach ($sound as $delay) {
+                $audioTracks[] = new \App\MediaInfo\Models\MediaInfoAudio(mediaFileId: 1, format: 'AAC', delay: is_float($delay) ? $delay : null);
+            }
+
+            return new \App\MediaInfo\Models\MediaInfoRecord(general: new \App\MediaInfo\Models\MediaInfoGeneral(mediaFileId: 1), videoTracks: $videoTracks, audioTracks: $audioTracks);
+        };
 
         self::assertTrue(FileMediaInfoController::startsFarFromZero($record([600.0], [600.0])));
         self::assertTrue(FileMediaInfoController::startsFarFromZero($record([10.0], [9.978])));

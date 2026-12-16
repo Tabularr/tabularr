@@ -100,7 +100,7 @@ final class HlsSegmentLayoutTest extends TestCase
         self::assertEquals($layout->mp4Run(3), $layout->mp4Run(99));
         self::assertEquals($layout->mp4Run(2), HlsSegmentLayout::parse($layout->serialize())?->mp4Run(2));
         // A layout a session kept before it knew of the stops reads as one without them.
-        self::assertNull(HlsSegmentLayout::parse(preg_replace('/^(\S+ \S+) \S+$/m', '$1', $layout->serialize()) ?? '')?->mp4Run(2)->decode);
+        self::assertNull(HlsSegmentLayout::parse(preg_replace('/^(\S+ \S+) \S+$/m', '$1', $layout->serialize()) ?? '')?->mp4Run(2)?->decode);
     }
 
     /** Only a run from the start of the file holds the pictures before 0. */
