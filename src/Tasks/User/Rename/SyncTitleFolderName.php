@@ -31,6 +31,7 @@ use App\MediaManager\Models\MediaManagerFolderSuggestion;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository;
 use App\MediaManager\TitleFolders\WrongTitleHeldNotice;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;

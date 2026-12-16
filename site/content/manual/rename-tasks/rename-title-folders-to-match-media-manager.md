@@ -48,7 +48,7 @@ Tabularr's records of the title and its files follow the folder as soon as the m
 
 ### Undo
 
-The task keeps no record to undo. To go back, change the folder back in the title's edit dialog in Sonarr or Radarr and let them move the files. Nothing goes to [the trash](/manual/tasks/trash). Each file's [File History](/manual/tasks/file-history) shows it as *Moved* once the next scan finds it in the new folder.
+The task keeps no record to undo. To go back, change the folder back in the title's edit dialog in Sonarr or Radarr and let them move the files. Nothing goes to [the trash](/manual/tasks/trash). Each file's [File History](/manual/tasks/file-history) shows the run, with the folder's new name.
 
 ## What it needs
 

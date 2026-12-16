@@ -279,9 +279,18 @@ and waited for the second would wait for a folder rename that waits for the firs
 Rename Title Folders to Match Media Manager asks one title at a time and waits for Sonarr or Radarr
 to finish, up to 10 minutes. When one has not finished by then, that title fails, and every later
 title of the run that the same Sonarr or Radarr manages is deferred without being asked for, because
-it works through its moves one after the other and each title would wait its own 10 minutes. The
-library's own rows of the title follow the folder as soon as the move is done, so the runs that hold
-a file of the title find it without a library scan.
+it works through its moves one after the other and each title would wait its own 10 minutes. Shorten
+Long Paths for Windows defers its later titles the same way.
+
+Every one of these renames ends in `MovedTitleFolder`, whatever gave the folder its name. It waits
+until this host sees the folder at its new path, has the library's rows of the title and its files
+follow it, and then tells the media servers, so the runs that hold a file of the title find it
+without a library scan. `KeptTitleFolderMove`, which gives a folder a name Tabularr made, such as one
+Shorten Long Titles cut, and keeps that name on purpose, ends there too, and its callers hold the
+folder around it. A scan that the folder watcher starts during the move can be faster. When it has
+moved the title itself, there is nothing left to do, and when it has only added a title at the new
+folder, it merges the two as it ends, because each file of the old one is in the new one, see
+[MEDIA_IDENTITY.md "A title whose folder moved merges by itself"](MEDIA_IDENTITY.md#a-title-whose-folder-moved-merges-by-itself).
 
 [Rename Files in Media Manager](../site/content/manual/rename-tasks/rename-files-in-media-manager.md)
 holds only the video, so it moves the video's subtitles and other sidecars without holding them.
