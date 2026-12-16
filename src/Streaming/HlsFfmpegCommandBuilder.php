@@ -84,13 +84,13 @@ final class HlsFfmpegCommandBuilder
      * Builds the ffmpeg command used by HLS background workers. A given subtitle track
      * is burned into the video, whether it is bitmap or text.
      *
-     * With $followsLayout the session serves a {@see HlsSegmentLayout}. The encode cuts
-     * at every keyframe, and a re-encode places its keyframes on the layout's grid. A
-     * stream-copy restart's $seekTime names the keyframe it starts at, as a time in the file. An
-     * MP4's session gives its {@see HlsMp4Run} as well, which says where to seek and where to cut.
-     * $isMatroska says that the source is an MKV or a WebM, with a layout or without one, whose
-     * copied video takes a step past its keyframe in a restart and keeps its true times from 0.
-     * $firstKeyframe is the time its first keyframe is shown, which a first run starts at.
+     * Every time here is one of the clock the session plays, which is the file's own clock less
+     * $input's shift. With $followsLayout the session serves a {@see HlsSegmentLayout}. The encode
+     * cuts at every keyframe, and a re-encode places its keyframes on the layout's grid. A
+     * stream-copy restart's $seekTime names the keyframe it starts at. An MP4's session gives its
+     * {@see HlsMp4Run} as well, which says where to seek and where to cut. $input says what else
+     * is known of the file: whether it is an MKV or a WebM, where its clock starts, and which video
+     * track is played.
      */
     public function build(
         string $realFilePath,
@@ -104,10 +104,13 @@ final class HlsFfmpegCommandBuilder
         HlsVideoMode $videoMode = HlsVideoMode::Copy,
         bool $followsLayout = false,
         ?HlsMp4Run $mp4Run = null,
-        bool $isMatroska = false,
-        float $firstKeyframe = 0.0,
+        HlsInput $input = new HlsInput(),
     ): CommandLine {
         $reencodes = $subtitleTrackIndex !== null || $videoMode->reencodes();
+        $shift = $input->shift;
+        // A run that starts at the file's first second can hold a picture whose decode time is
+        // below 0, which the true-time filters keep at its own time.
+        $startsEarly = ($seekTime ?? $input->firstKeyframe) < self::EARLY_START_SECONDS;
         $parts = ['-nostdin'];
         // Pace the encode at a bounded multiple of realtime rather than flat out.
         // Unthrottled, -c:v copy runs at about 100x realtime and saturates the media
@@ -141,16 +144,19 @@ final class HlsFfmpegCommandBuilder
                 $parts[] = '-noaccurate_seek';
                 // -ss counts from the first time in the file unless this option makes it a time
                 // of the file. A keyframe's time is one, and a file's first time can be above 0,
-                // as in a transport stream, or just below it, as the sound of many an MKV is.
+                // as in a transport stream, or just below it, as the sound of many an MKV is. So
+                // the shift goes back onto the keyframe's time.
                 $parts[] = '-seek_timestamp';
                 $parts[] = '1';
             }
+            // A re-encode's -ss counts from the first time in the file, which is where a shifted
+            // clock starts, so it needs no shift added.
             $parts[] = '-ss';
             $parts[] = match (true) {
-                $reencodes            => number_format($seekTime, 3, '.', ''),
+                $reencodes              => number_format($seekTime, 3, '.', ''),
                 $mp4Run?->seek !== null => number_format($mp4Run->seek, 6, '.', ''),
-                $isMatroska           => number_format($seekTime + self::MATROSKA_SEEK_MARGIN, 3, '.', ''),
-                default               => number_format($seekTime, 3, '.', ''),
+                $input->isMatroska      => number_format($seekTime + $shift + self::MATROSKA_SEEK_MARGIN, 3, '.', ''),
+                default                 => number_format($seekTime + $shift, 3, '.', ''),
             };
         }
         $parts[] = '-i';
@@ -160,7 +166,7 @@ final class HlsFfmpegCommandBuilder
             // Burn the selected subtitle stream onto the video, which is what makes a
             // bitmap subtitle displayable.
             $parts[] = '-filter_complex';
-            $overlayFilter = '[0:v:0][0:s:' . $subtitleTrackIndex . ']overlay';
+            $overlayFilter = '[0:v:' . ($input->videoTrack ?? 0) . '][0:s:' . $subtitleTrackIndex . ']overlay';
             // The video mode's cap applies here as well as on the pass-through branch
             // below. Burning subtitles already re-encodes the video, so without the cap
             // a session that asked for 720p and then turned a PGS track on gets a
@@ -193,6 +199,9 @@ final class HlsFfmpegCommandBuilder
             if ($followsLayout) {
                 array_push($parts, ...$this->gridKeyframeOptions());
             }
+            if ($startsEarly) {
+                array_push($parts, ...self::encodedTrueTimeOptions());
+            }
             $parts[] = '-c:a';
             $parts[] = 'aac';
             $parts[] = '-b:a';
@@ -200,8 +209,12 @@ final class HlsFfmpegCommandBuilder
             $parts[] = '-ac';
             $parts[] = '2';
         } else {
-            $parts[] = '-map';
-            $parts[] = '0:v:0?';
+            // The film's own track, which a file with a picture before it does not hold first. A
+            // file whose video tracks are all pictures plays its sound alone.
+            if ($input->videoTrack !== null) {
+                $parts[] = '-map';
+                $parts[] = '0:v:' . $input->videoTrack . '?';
+            }
             $parts[] = '-map';
             $parts[] = self::audioMap($audioTrackIndex);
             if ($videoMode->reencodes()) {
@@ -230,13 +243,17 @@ final class HlsFfmpegCommandBuilder
                 if ($followsLayout) {
                     array_push($parts, ...$this->gridKeyframeOptions());
                 }
+                if ($startsEarly && $input->videoTrack !== null) {
+                    array_push($parts, ...self::encodedTrueTimeOptions());
+                }
             } else {
                 $parts[] = '-c:v';
                 $parts[] = 'copy';
+                // A shifted file's first second is 0 too, so any container gets the filters there.
                 if ($mp4Run !== null) {
                     array_push($parts, ...self::trueTimeOptions($mp4Run->startsEarly, $mp4Run->leadIn, $mp4Run->start));
-                } elseif ($isMatroska && ($seekTime ?? $firstKeyframe) < self::EARLY_START_SECONDS) {
-                    array_push($parts, ...self::trueTimeOptions(true, 0.0, 0.0));
+                } elseif (($input->isMatroska || $shift !== 0.0) && $startsEarly) {
+                    array_push($parts, ...self::trueTimeOptions($input->videoTrack !== null, 0.0, 0.0));
                 }
             }
             $parts[] = '-c:a';
@@ -260,7 +277,13 @@ final class HlsFfmpegCommandBuilder
         // seek-restarted encode's content to the playlist's naive 4 s grid position. That
         // is up to a GOP away from the real keyframe landing point, and the subtitles
         // desync after a seek.
+        //
+        // A file whose clock starts far from 0 is played from 0, as every player shows it and as
+        // ffmpeg reads out its subtitles: -start_at_zero takes the file's first time off every time.
         $parts[] = '-copyts';
+        if ($shift !== 0.0) {
+            $parts[] = '-start_at_zero';
+        }
         $parts[] = '-muxdelay';
         $parts[] = '0';
         $parts[] = '-muxpreload';
@@ -340,6 +363,24 @@ final class HlsFfmpegCommandBuilder
             '-bsf:a',
             'noise=drop=lt(pts*tb\,' . sprintf('%.6f', $start) . ')',
         ];
+    }
+
+    /**
+     * The filters that keep an encoded run at the times of its source, for a run from the file's
+     * first second.
+     *
+     * The B-frames of libx264 put the decode time of its first pictures below 0 as a copied
+     * video's do, and the AAC encoder's first packet holds a little silence from before 0, so
+     * ffmpeg would move the whole run later by two or three frames. The encoder counts in ticks of
+     * a segment's 90 kHz clock rather than in frames, so that the least decode time the filter
+     * gives a packet is one such tick, as for a copied video, and not a frame, which would put a
+     * decode time after the time its picture is shown.
+     *
+     * @return list<string>
+     */
+    private static function encodedTrueTimeOptions(): array
+    {
+        return ['-enc_time_base:v', '1:90000', ...self::trueTimeOptions(true, 0.0, 0.0)];
     }
 
     /**

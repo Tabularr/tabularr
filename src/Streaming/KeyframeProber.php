@@ -48,8 +48,12 @@ final class KeyframeProber
      *
      * Returns null when no keyframe could be found. The caller falls back to the naive
      * grid estimate rather than failing the seek.
+     *
+     * $targetTime and the answer are times of the clock the session plays, which is the file's
+     * own less $shift, because ffprobe reads the file's own times. $videoTrack is the video track
+     * that is played, which a still picture before the film is not.
      */
-    public function findPrecedingKeyframeTime(string $realFilePath, float $targetTime): ?float
+    public function findPrecedingKeyframeTime(string $realFilePath, float $targetTime, float $shift = 0.0, int $videoTrack = 0): ?float
     {
         if ($targetTime <= 0) {
             return 0.0;
@@ -58,9 +62,9 @@ final class KeyframeProber
         $windowEnd = $targetTime;
         foreach (self::WINDOWS_SECONDS as $windowSeconds) {
             $windowStart = max(0.0, $targetTime - $windowSeconds);
-            $found = $this->lastKeyframeIn($realFilePath, $windowStart, $windowEnd, $targetTime);
+            $found = $this->lastKeyframeIn($realFilePath, $windowStart + $shift, $windowEnd + $shift, $targetTime + $shift, $videoTrack);
             if ($found !== null || $windowStart <= 0.0) {
-                return $found === false ? null : $found;
+                return $found === false ? null : $found - $shift;
             }
             $windowEnd = $windowStart;
         }
@@ -72,7 +76,7 @@ final class KeyframeProber
      * The last keyframe at or before $targetTime that ffprobe shows between two times, null when it
      * shows none, and false when it failed or took too long, after which a longer look is no use.
      */
-    private function lastKeyframeIn(string $realFilePath, float $windowStart, float $windowEnd, float $targetTime): float|false|null
+    private function lastKeyframeIn(string $realFilePath, float $windowStart, float $windowEnd, float $targetTime, int $videoTrack): float|false|null
     {
         // ffprobe's "start%end" read_intervals syntax. As an argv element the literal
         // `%` needs no quoting. Through a Windows shell, escapeshellarg() replaces it
@@ -89,7 +93,7 @@ final class KeyframeProber
         // It keeps its complaints to itself, because the runner returns them in the middle of
         // the JSON, which then cannot be read. A file that is cut short has many.
         $cmd = $this->toolPaths->commandLine(ExternalTool::Ffprobe)
-            ->with('-v', 'quiet', '-select_streams', 'v:0', '-skip_frame', 'nokey')
+            ->with('-v', 'quiet', '-select_streams', 'v:' . $videoTrack, '-skip_frame', 'nokey')
             ->with('-show_entries', 'frame=pts_time,pkt_pts_time,key_frame')
             ->with('-read_intervals', $interval)
             ->with('-print_format', 'json')

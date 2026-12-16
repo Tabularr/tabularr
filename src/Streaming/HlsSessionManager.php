@@ -64,6 +64,12 @@ final class HlsSessionManager
      */
     public const string SERVED_PLAYLIST_FILE = '.served.m3u8';
 
+    /**
+     * The session file holding the {@see SourceFacts} ffprobe gave when the session started, so a
+     * restart plays the same video track on the same clock without asking again.
+     */
+    public const string SOURCE_FILE = '.source';
+
     /** How close to the length of the file a run that read it to its end stops, in seconds. */
     public const float NEAR_END_SECONDS = 15.0;
 
@@ -84,6 +90,7 @@ final class HlsSessionManager
         private readonly HlsProcessSupervisor    $processSupervisor,
         private readonly MatroskaKeyframeIndex   $keyframeIndex,
         private readonly Mp4KeyframeIndex        $mp4KeyframeIndex,
+        private readonly SourceProbe             $sourceProbe,
     ) {}
 
     /**
@@ -143,7 +150,7 @@ final class HlsSessionManager
             $durationPath = $hlsDir . DIRECTORY_SEPARATOR . self::DURATION_FILE;
             @unlink($layoutPath);
             @unlink($durationPath);
-            foreach ([self::RUN_LIST_FILE, self::RESTART_FILE, self::SERVED_PLAYLIST_FILE] as $name) {
+            foreach ([self::RUN_LIST_FILE, self::RESTART_FILE, self::SERVED_PLAYLIST_FILE, self::SOURCE_FILE] as $name) {
                 @unlink($hlsDir . DIRECTORY_SEPARATOR . $name);
             }
             @file_put_contents(
@@ -152,11 +159,13 @@ final class HlsSessionManager
             );
             $layout = null;
             $skeletonWritten = false;
+            $source = $this->sourceProbe->read($realFilePath);
+            @file_put_contents($hlsDir . DIRECTORY_SEPARATOR . self::SOURCE_FILE, $source->serialize());
             $totalDuration = $subject->duration();
             if ($totalDuration !== null) {
                 @file_put_contents($durationPath, number_format($totalDuration, 6, '.', ''));
                 $sidParam = $this->buildHlsQuerySuffix($sessionId, $subtitleTrackIndex, $subtitleBurnProfile, $videoMode);
-                $layout = $this->planSegmentLayout($realFilePath, $totalDuration, $subtitleTrackIndex, $videoMode);
+                $layout = $this->planSegmentLayout($realFilePath, $totalDuration, $subtitleTrackIndex, $videoMode, $source);
                 if ($layout !== null && @file_put_contents($layoutPath, $layout->serialize()) === false) {
                     $layout = null;
                 }
@@ -180,8 +189,7 @@ final class HlsSessionManager
                 $videoMode,
                 $layout !== null,
                 $layout?->mp4Run(0),
-                $this->keyframeIndex->isMatroska($realFilePath),
-                $this->firstMatroskaKeyframe($realFilePath),
+                $this->inputFor($realFilePath, $source),
             );
 
             $this->logger->debug('prepareHlsSession() launching ffmpeg'
@@ -189,6 +197,7 @@ final class HlsSessionManager
                 . ' sub=' . ($subtitleTrackIndex ?? 'none')
                 . ' burn=' . LogText::path($subtitleBurnProfile)
                 . ' video=' . $videoMode->value
+                . ' source=' . $source->serialize()
                 . ' skeleton=' . ($skeletonWritten ? 'y' : 'n')
                 . ' layout_segments=' . ($layout?->count() ?? 'none')
                 . ' cmd=' . CommandRedactor::redact($ffmpegCmd->render()), LogChannel::HLS);
@@ -212,19 +221,29 @@ final class HlsSessionManager
      * keyframes, which a Matroska index and an MP4's moov box list without reading the whole
      * file. A file of another kind, a list that cannot be read, or Matroska cues that sit on most
      * frames leave the layout unknown.
+     *
+     * The layout's times are those of the clock the session plays, so a Matroska file's cues lose
+     * the shift of $source. Both lists are of the file's first video track, so a file that plays
+     * another, and an MP4 whose clock is shifted, whose edit list the times of its list follow,
+     * leave the layout unknown too.
      */
-    public function planSegmentLayout(string $realFilePath, float $totalDuration, ?int $subtitleTrackIndex, HlsVideoMode $videoMode): ?HlsSegmentLayout
+    public function planSegmentLayout(string $realFilePath, float $totalDuration, ?int $subtitleTrackIndex, HlsVideoMode $videoMode, ?SourceFacts $source = null): ?HlsSegmentLayout
     {
         if ($subtitleTrackIndex !== null || $videoMode->reencodes()) {
             return HlsSegmentLayout::grid($totalDuration);
         }
+        $source ??= SourceFacts::unknown();
+        if ($source->videoTrack !== 0) {
+            return null;
+        }
+        $shift = $source->shift();
         $read = $this->keyframeIndex->videoIndex($realFilePath)->log($this->resultHandler, __METHOD__);
         $index = $read->isSuccess() ? $read->getValue() : null;
 
         if ($index === null) {
-            return $read->isSuccess() ? $this->planMp4Layout($realFilePath, $totalDuration) : null;
+            return $read->isSuccess() && $shift === 0.0 ? $this->planMp4Layout($realFilePath, $totalDuration) : null;
         }
-        $cues = $index->cueSeconds();
+        $cues = array_map(static fn(float $cue): float => $cue - $shift, $index->cueSeconds());
         if ($this->cuesAreDenserThanKeyframes($cues)) {
             $this->logger->debug('planSegmentLayout() ignores an index of ' . count($cues) . ' cues as not a keyframe list', LogChannel::HLS);
 
@@ -258,22 +277,29 @@ final class HlsSessionManager
         return $gaps > 0 && ($cues[$gaps] - $cues[0]) / $gaps < self::MIN_AVERAGE_CUE_SPACING_SECONDS;
     }
 
-    /** Whether a file is an MKV or a WebM, which {@see HlsFfmpegCommandBuilder::build()} asks. */
-    public function isMatroska(string $realFilePath): bool
+    /**
+     * What {@see HlsFfmpegCommandBuilder::build()} is told of a file: whether it is an MKV or a
+     * WebM, the time its first keyframe is shown, read from its Cues, or 0.0 when it has none,
+     * which is where nearly every video starts, and the clock and the video track of $source.
+     */
+    public function inputFor(string $realFilePath, SourceFacts $source): HlsInput
     {
-        return $this->keyframeIndex->isMatroska($realFilePath);
+        $isMatroska = $this->keyframeIndex->isMatroska($realFilePath);
+        $read = $isMatroska ? $this->keyframeIndex->videoIndex($realFilePath) : null;
+        $cues = $read?->isSuccess() === true ? $read->getValue()?->cueSeconds() ?? [] : [];
+
+        return new HlsInput($isMatroska, isset($cues[0]) ? $cues[0] - $source->shift() : 0.0, $source->shift(), $source->videoTrack);
     }
 
     /**
-     * The time the first keyframe of a Matroska file is shown, read from its Cues, or 0.0 when the
-     * file has none, which is where nearly every video starts.
+     * The facts the session in $hlsDir started with, or those of a file ffprobe could not read for
+     * a session that kept none, which then goes on as it started.
      */
-    private function firstMatroskaKeyframe(string $realFilePath): float
+    public function loadSourceFacts(string $hlsDir): SourceFacts
     {
-        $read = $this->keyframeIndex->videoIndex($realFilePath);
-        $cues = $read->isSuccess() ? $read->getValue()?->cueSeconds() ?? [] : [];
+        $text = @file_get_contents($hlsDir . DIRECTORY_SEPARATOR . self::SOURCE_FILE);
 
-        return $cues[0] ?? 0.0;
+        return ($text === false ? null : SourceFacts::parse($text)) ?? SourceFacts::unknown();
     }
 
     /**

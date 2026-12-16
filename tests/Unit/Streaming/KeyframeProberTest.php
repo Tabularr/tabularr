@@ -261,6 +261,30 @@ final class KeyframeProberTest extends TestCase
         self::assertSame(['1201.000%1216.000', '1156.000%1201.000', '976.000%1156.000'], $intervals);
     }
 
+    /**
+     * A recording whose clock starts at 40,000 seconds is looked at by its own times, from the
+     * start of its clock rather than from 0, in the video track that plays, and answered on the
+     * clock the session plays.
+     */
+    public function testAShiftedFileIsSearchedByItsOwnTimesInThePlayedTrack(): void
+    {
+        $calls = [];
+        $commands = self::createStub(CommandRunner::class);
+        $commands->method('run')->willReturnCallback(static function (CommandLine $command) use (&$calls): Result {
+            $argv = $command->argv();
+            $calls[] = $argv[array_search('-select_streams', $argv, true) + 1] . ' ' . $argv[array_search('-read_intervals', $argv, true) + 1];
+
+            return Result::success();
+        });
+        $commands->method('output')->willReturnCallback(static function () use (&$calls): string {
+            return count($calls) < 2 ? '{"frames":[]}' : '{"frames":[{"key_frame":1,"pts_time":"40000.48"},{"key_frame":1,"pts_time":"40001.5"}]}';
+        });
+        $prober = new KeyframeProber(self::createStub(LoggerInterface::class), ToolPaths::offPath(), $commands);
+
+        self::assertEqualsWithDelta(1.5, $prober->findPrecedingKeyframeTime('/media/rec.ts', 20.0, 40000.0, 1), 1e-9);
+        self::assertSame(['v:1 40005.000%40020.000', 'v:1 40000.000%40005.000'], $calls);
+    }
+
     /** A probe that failed or took too long would do so again, and the click waits meanwhile. */
     public function testAFailedProbeIsNotFollowedByALongerOne(): void
     {

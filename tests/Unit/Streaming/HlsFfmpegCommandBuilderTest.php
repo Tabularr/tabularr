@@ -7,6 +7,7 @@ namespace Tests\Unit\Streaming;
 use App\Core\Process\WindowsLongPath;
 use App\Streaming\FfmpegCapabilities;
 use App\Streaming\HlsFfmpegCommandBuilder;
+use App\Streaming\HlsInput;
 use App\Streaming\HlsMp4Run;
 use App\Streaming\HlsVideoMode;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -49,7 +50,7 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
      * -readrate_initial_burst needs ffmpeg >= 6.1. Capturing current output locally
      * would freeze whichever half that machine produces.
      *
-     * @param array{0: string, 1: int, 2: string, 3: string, 4: ?int, 5: string, 6?: int, 7?: ?float, 8?: HlsVideoMode, 9?: bool, 10?: ?HlsMp4Run, 11?: bool, 12?: float} $args
+     * @param array{0: string, 1: int, 2: string, 3: string, 4: ?int, 5: string, 6?: int, 7?: ?float, 8?: HlsVideoMode, 9?: bool, 10?: ?HlsMp4Run, 11?: HlsInput} $args
      * @param list<string> $expected
      */
     #[DataProvider('ffmpegCommandCases')]
@@ -75,7 +76,7 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
         self::assertSame(DIRECTORY_SEPARATOR === '\\' ? '\\\\?\\UNC\\nas\\media\\' . str_repeat('a', 130) . '\\' . str_repeat('b', 130) . '\\Movie.mkv' : $source, $input);
     }
 
-    /** @return iterable<string, array{bool, array{0: string, 1: int, 2: string, 3: string, 4: ?int, 5: string, 6?: int, 7?: ?float, 8?: HlsVideoMode, 9?: bool, 10?: ?HlsMp4Run, 11?: bool, 12?: float}, list<string>}> */
+    /** @return iterable<string, array{bool, array{0: string, 1: int, 2: string, 3: string, 4: ?int, 5: string, 6?: int, 7?: ?float, 8?: HlsVideoMode, 9?: bool, 10?: ?HlsMp4Run, 11?: HlsInput}, list<string>}> */
     public static function ffmpegCommandCases(): iterable
     {
         // The segment template joins with DIRECTORY_SEPARATOR, so it is built the same
@@ -128,10 +129,11 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
                 [...$head, '-i', '/media/file.mkv', ...$copyTail, ...$segTemplate],
             ];
 
+            // An encode from the start keeps the times of its source, as a copied MKV does.
             yield $label . ': burn-in, full profile' => [$supported,
                 ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', 2, 'full'],
                 [...$head, '-i', '/media/file.mkv',
-                    '-filter_complex', '[0:v:0][0:s:2]overlay[vsub]', ...$burnTail, ...$segTemplate],
+                    '-filter_complex', '[0:v:0][0:s:2]overlay[vsub]', ...self::encodedTrueTimes($burnTail, $setts), ...$segTemplate],
             ];
 
             yield $label . ': burn-in, preview profile downscales and cheapens the encode' => [$supported,
@@ -139,7 +141,8 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
                 [...$head, '-i', '/media/file.mkv',
                     '-filter_complex', '[0:v:0][0:s:3]overlay,scale=-2:min(ih\,480)[vsub]',
                     '-map', '[vsub]', '-map', '0:a:1', '-c:v', 'libx264', '-preset', 'superfast',
-                    '-crf', '29', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-ac', '2',
+                    '-crf', '29', '-pix_fmt', 'yuv420p', '-enc_time_base:v', '1:90000', '-bsf:v', $setts,
+                    '-bsf:a', 'noise=drop=lt(pts*tb\\,0.000000)', '-c:a', 'aac', '-b:a', '192k', '-ac', '2',
                     '-copyts', '-muxdelay', '0', '-muxpreload', '0', '-af', 'aresample=async=1',
                     '-f', 'hls', '-hls_time', '4', '-hls_list_size', '0',
                     '-hls_flags', 'independent_segments', '-hls_playlist_type', 'event',
@@ -157,18 +160,18 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
             // The first run of an MKV or a WebM gives its pictures and its sound the times in the
             // file, with a layout and without one.
             yield $label . ': Matroska from the start, without a layout' => [$supported,
-                ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 0, null, HlsVideoMode::Copy, false, null, true],
+                ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 0, null, HlsVideoMode::Copy, false, null, new HlsInput(true)],
                 [...$head, '-i', '/media/file.mkv', ...self::trueTimes($copyTail, $setts, '0.000000'), ...$segTemplate],
             ];
 
             yield $label . ': Matroska layout from the start' => [$supported,
-                ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 0, null, HlsVideoMode::Copy, true, null, true],
+                ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 0, null, HlsVideoMode::Copy, true, null, new HlsInput(true)],
                 [...$head, '-i', '/media/file.mkv', ...self::trueTimes(self::everyKeyframe($copyTail), $setts, '0.000000'), ...$segTemplate],
             ];
 
             // A picture shown at a fifth of a second can be decoded before 0 as well.
             yield $label . ': Matroska layout seek-restart close to the start' => [$supported,
-                ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 1, 0.2, HlsVideoMode::Copy, true, null, true],
+                ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 1, 0.2, HlsVideoMode::Copy, true, null, new HlsInput(true)],
                 [...$head, '-noaccurate_seek', '-seek_timestamp', '1', '-ss', '0.331', '-i', '/media/file.mkv',
                     ...self::trueTimes(self::everyKeyframe($copyTail), $setts, '0.000000'), '-start_number', '1', ...$segTemplate],
             ];
@@ -176,24 +179,24 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
             // A picture shown at half a second is decoded after 0, and ffmpeg 5.1 would give it a
             // wrong time with the filter, so it gets none.
             yield $label . ': Matroska layout seek-restart at half a second' => [$supported,
-                ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 1, 0.5, HlsVideoMode::Copy, true, null, true],
+                ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 1, 0.5, HlsVideoMode::Copy, true, null, new HlsInput(true)],
                 [...$head, '-noaccurate_seek', '-seek_timestamp', '1', '-ss', '0.631', '-i', '/media/file.mkv',
                     ...self::everyKeyframe($copyTail), '-start_number', '1', ...$segTemplate],
             ];
 
             yield $label . ': Matroska from the start, whose video begins at a second' => [$supported,
-                ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 0, null, HlsVideoMode::Copy, true, null, true, 1.005],
+                ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 0, null, HlsVideoMode::Copy, true, null, new HlsInput(true, 1.005)],
                 [...$head, '-i', '/media/file.mkv', ...self::everyKeyframe($copyTail), ...$segTemplate],
             ];
 
             yield $label . ': Matroska seek-restart without a layout' => [$supported,
-                ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 12, 10.5, HlsVideoMode::Copy, false, null, true],
+                ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 12, 10.5, HlsVideoMode::Copy, false, null, new HlsInput(true)],
                 [...$head, '-noaccurate_seek', '-seek_timestamp', '1', '-ss', '10.631', '-i', '/media/file.mkv',
                     ...$copyTail, '-start_number', '12', ...$segTemplate],
             ];
 
             yield $label . ': a converted Matroska file takes neither filter nor step' => [$supported,
-                ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', 2, 'full', 3, 12.0, HlsVideoMode::Copy, true, null, true],
+                ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', 2, 'full', 3, 12.0, HlsVideoMode::Copy, true, null, new HlsInput(true)],
                 [...$head, '-ss', '12.000', '-i', '/media/file.mkv',
                     '-filter_complex', '[0:v:0][0:s:2]overlay[vsub]', ...$burnLayoutTail,
                     '-start_number', '3', ...$segTemplate],
@@ -210,7 +213,7 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
             // restart names a point just past the layout keyframe it starts at, counted from 0
             // rather than from the first time in the file, which a step this small cannot miss by.
             yield $label . ': layout seek-restart on the copy path' => [$supported,
-                ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 12, 10.5, HlsVideoMode::Copy, true, null, true],
+                ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 12, 10.5, HlsVideoMode::Copy, true, null, new HlsInput(true)],
                 [...$head, '-noaccurate_seek', '-seek_timestamp', '1', '-ss', '10.631', '-i', '/media/file.mkv',
                     ...self::everyKeyframe($copyTail), '-start_number', '12', ...$segTemplate],
             ];
@@ -249,12 +252,95 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
                 ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 0, null, HlsVideoMode::H264, true],
                 [...$head, '-i', '/media/file.mkv',
                     '-map', '0:v:0?', '-map', '0:a:0?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23',
+                    '-pix_fmt', 'yuv420p', ...$gridKeyframes, '-enc_time_base:v', '1:90000', '-bsf:v', $setts,
+                    '-bsf:a', 'noise=drop=lt(pts*tb\\,0.000000)', '-c:a', 'aac', '-b:a', '192k', '-ac', '2', '-sn',
+                    '-copyts', '-muxdelay', '0', '-muxpreload', '0', '-af', 'aresample=async=1',
+                    '-f', 'hls', '-hls_time', '0.01', '-hls_list_size', '0',
+                    '-hls_flags', 'independent_segments', '-hls_playlist_type', 'event', ...$segTemplate],
+            ];
+
+            $shifted = static fn(array $tail): array => [
+                ...array_slice($tail, 0, (int) array_search('-copyts', $tail, true) + 1), '-start_at_zero',
+                ...array_slice($tail, (int) array_search('-copyts', $tail, true) + 1),
+            ];
+
+            // A recording whose clock starts far from 0 plays from 0, and its first run keeps the
+            // times of its pictures there as an MKV's does.
+            yield $label . ': a transport stream whose clock starts far from 0, from the start' => [$supported,
+                ['/media/rec.ts', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 0, null, HlsVideoMode::Copy, false, null, new HlsInput(false, 0.0, 40000.0)],
+                [...$head, '-i', '/media/rec.ts', ...$shifted(self::trueTimes($copyTail, $setts, '0.000000')), ...$segTemplate],
+            ];
+
+            // A restart seeks the file at its own time, which is the asked time plus the shift.
+            yield $label . ': a seek-restart of a file whose clock starts far from 0' => [$supported,
+                ['/media/rec.ts', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 12, 10.5, HlsVideoMode::Copy, false, null, new HlsInput(false, 0.0, 40000.0)],
+                [...$head, '-noaccurate_seek', '-seek_timestamp', '1', '-ss', '40010.500', '-i', '/media/rec.ts',
+                    ...$shifted($copyTail), '-start_number', '12', ...$segTemplate],
+            ];
+
+            yield $label . ': a layout seek-restart of an MKV cut from a longer recording' => [$supported,
+                ['/media/cut.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 12, 10.5, HlsVideoMode::Copy, true, null, new HlsInput(true, 0.0, 600.0)],
+                [...$head, '-noaccurate_seek', '-seek_timestamp', '1', '-ss', '610.631', '-i', '/media/cut.mkv',
+                    ...$shifted(self::everyKeyframe($copyTail)), '-start_number', '12', ...$segTemplate],
+            ];
+
+            // A re-encode's -ss counts from the file's first time already.
+            yield $label . ': a converted seek-restart of a file whose clock starts far from 0' => [$supported,
+                ['/media/rec.ts', 0, '/hls/dir', '/hls/dir/playlist.m3u8', 2, 'full', 3, 12.0, HlsVideoMode::Copy, true, null, new HlsInput(false, 0.0, 40000.0)],
+                [...$head, '-ss', '12.000', '-i', '/media/rec.ts',
+                    '-filter_complex', '[0:v:0][0:s:2]overlay[vsub]', ...$shifted($burnLayoutTail),
+                    '-start_number', '3', ...$segTemplate],
+            ];
+
+            // A clock that starts a few frames from 0 is the file's own, as before.
+            yield $label . ': a clock near 0 is not shifted' => [$supported,
+                ['/media/file.ts', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 12, 10.5, HlsVideoMode::Copy, false, null, new HlsInput(false, 0.0, 0.0)],
+                [...$head, '-noaccurate_seek', '-seek_timestamp', '1', '-ss', '10.500', '-i', '/media/file.ts',
+                    ...$copyTail, '-start_number', '12', ...$segTemplate],
+            ];
+
+            // The film's own track is played when a still picture comes before it.
+            yield $label . ': the second video track when the first is a picture' => [$supported,
+                ['/media/film.mp4', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 0, null, HlsVideoMode::Copy, false, null, new HlsInput(false, 0.0, 0.0, 1)],
+                [...$head, '-i', '/media/film.mp4', '-map', '0:v:1?', ...array_slice($copyTail, 2), ...$segTemplate],
+            ];
+
+            yield $label . ': a subtitle burned into the second video track' => [$supported,
+                ['/media/film.mp4', 0, '/hls/dir', '/hls/dir/playlist.m3u8', 2, 'full', 3, 12.0, HlsVideoMode::Copy, true, null, new HlsInput(false, 0.0, 0.0, 1)],
+                [...$head, '-ss', '12.000', '-i', '/media/film.mp4',
+                    '-filter_complex', '[0:v:1][0:s:2]overlay[vsub]', ...$burnLayoutTail,
+                    '-start_number', '3', ...$segTemplate],
+            ];
+
+            // A file whose video tracks are all pictures plays its sound, with no picture filter.
+            yield $label . ': only pictures, from the start of a shifted file' => [$supported,
+                ['/media/book.mp4', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 0, null, HlsVideoMode::Copy, false, null, new HlsInput(false, 0.0, 10.0, null)],
+                [...$head, '-i', '/media/book.mp4', ...$shifted(self::trueTimes(array_slice($copyTail, 2), null, '0.000000')), ...$segTemplate],
+            ];
+
+            yield $label . ': only pictures, converted' => [$supported,
+                ['/media/book.mp4', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 0, null, HlsVideoMode::H264, true, null, new HlsInput(false, 0.0, 0.0, null)],
+                [...$head, '-i', '/media/book.mp4',
+                    '-map', '0:a:0?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23',
                     '-pix_fmt', 'yuv420p', ...$gridKeyframes, '-c:a', 'aac', '-b:a', '192k', '-ac', '2', '-sn',
                     '-copyts', '-muxdelay', '0', '-muxpreload', '0', '-af', 'aresample=async=1',
                     '-f', 'hls', '-hls_time', '0.01', '-hls_list_size', '0',
                     '-hls_flags', 'independent_segments', '-hls_playlist_type', 'event', ...$segTemplate],
             ];
         }
+    }
+
+    /**
+     * The same tail with the true-time filters of an encode after its pixel format.
+     *
+     * @param list<string> $tail
+     * @return list<string>
+     */
+    private static function encodedTrueTimes(array $tail, string $video): array
+    {
+        $at = (int) array_search('yuv420p', $tail, true) + 1;
+
+        return [...array_slice($tail, 0, $at), '-enc_time_base:v', '1:90000', '-bsf:v', $video, '-bsf:a', 'noise=drop=lt(pts*tb\\,0.000000)', ...array_slice($tail, $at)];
     }
 
     /**
