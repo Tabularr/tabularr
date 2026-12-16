@@ -331,17 +331,15 @@ final class ServerShowsWrongRowTest extends TestCase
         self::assertSame('', ServerShowsWrongRow::shownWrongFiles(array_slice($rows, 2), 'Plex'));
     }
 
-    /**
-     * A server finds the episode of a file named by its air date by that date and not by a number, so the
-     * order in which every file is at its own number need not put it right. Two episodes of one day are one
-     * episode there in every order (lab guest 1346, 2026-12-15, Frasier S11E23 and S11E24).
-     */
-    public function testNoSentenceSaysWhatPutsAFileNamedByItsAirDateRight(): void
+    /** A server finds the episode of a file named by its air date by that date, so the sentence under the list names no order for it. */
+    public function testAFileShownWrongUnderItsAirDateIsToldFromOneWithANumber(): void
     {
-        $at = static fn(string $file): array => ServerShowsWrongRow::listOf(self::preview(new ServerEpisode('e1', 1, 0, 'local://e1', 'Episode 05-13', paths: ['/tv/' . $file])));
+        $at = static fn(string $file, ServerEpisode $shown): bool => ServerShowsWrongRow::namesAFileByItsAirDate(ServerShowsWrongRow::listOf(self::preview(new ServerEpisode('e1', 1, $shown->number, $shown->guid, $shown->title, ids: $shown->ids, paths: ['/tv/' . $file]))));
+        $unmatched = new ServerEpisode('e1', 1, 0, 'local://e1', 'Episode 05-13');
 
-        self::assertSame('these files', ServerShowsWrongRow::shownWrongFiles($at('Some Show - S01E01 - 2004-05-13.mkv'), 'Plex'));
-        self::assertSame('', ServerShowsWrongRow::shownWrongFiles($at('Some Show - 2004-05-13 - The Amber Gate.mkv'), 'Plex'));
+        self::assertTrue($at('Some Show - 2004-05-13 - The Amber Gate.mkv', $unmatched));
+        self::assertFalse($at('Some Show - S01E01 - 2004-05-13.mkv', $unmatched));
+        self::assertFalse($at('Some Show - 2004-05-13 - The Amber Gate.mkv', new ServerEpisode('e1', 1, 1, 'plex://episode/1', 'Episode 1', ids: ['tmdb' => ['77']])), 'A file not known is not one the sentence speaks of.');
     }
 
     /** The sentence that says to scan the library in the server counts the files of each kind it names, and stands only where there are some. */

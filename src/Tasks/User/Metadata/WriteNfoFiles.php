@@ -503,6 +503,14 @@ final class WriteNfoFiles extends AbstractBatchProcessor implements SettlesFound
         if ($claim->isFailureOrNoOp()) {
             return $claim;
         }
+        // A sync with Sonarr can put the video on another episode while the run reads its data or waits for it.
+        $now = $writes === [] || $this->runOptions->isDryRun() ? $targets : $this->targets->ofVideo($path, $options->movieNfo);
+        if ($now->isFailure()) {
+            return self::unfinished($now);
+        }
+        if ($now->getValue() != $targets->getValue()) {
+            return $this->processItem($taskRunFile);
+        }
         foreach ($plans as $plan) {
             $carried = $this->carryOut($plan);
             if ($carried->isFailure()) {

@@ -343,24 +343,18 @@ final readonly class ServerShowsWrongRow
      * the server holds no episode of is marked Missing too, so where the list holds one, the files
      * the server shows as no episode are named as the files it has not matched, such as "the files
      * Plex has not matched", which its column says of them, and never by the mark they share. ''
-     * where the list holds none of them, so no sentence stands under it, and where one of them is named
-     * by its air date, because the server finds its episode by that date and not by its number. An order
-     * with every file at its own number need not put it right then, as of two episodes of one day.
+     * where the list holds none of them, so no sentence stands under it.
      *
      * @param list<self> $rows
      * @param string $typeLabel The type of the server, such as Plex.
      */
     public static function shownWrongFiles(array $rows, string $typeLabel = ''): string
     {
-        $speaksOf = static fn(self $row): bool => $row->onServer && $row->shownAs !== self::NOT_KNOWN && $row->shownAs !== self::NOT_ON_DISK;
-        if (array_any($rows, static fn(self $row): bool => $row->byAirDate && $speaksOf($row))) {
-            return '';
-        }
-        $others = array_map(static fn(self $row): string => $row->shownAs, array_filter($rows, static fn(self $row): bool => !$speaksOf($row)));
+        $others = array_map(static fn(self $row): string => $row->shownAs, array_filter($rows, static fn(self $row): bool => !$row->isShownWrong()));
         if ($others === [] && $rows !== []) {
             return 'these files';
         }
-        $marks = array_values(array_unique(array_map(static fn(self $row): string => $row->shownAs, array_filter($rows, $speaksOf))));
+        $marks = array_values(array_unique(array_map(static fn(self $row): string => $row->shownAs, array_filter($rows, static fn(self $row): bool => $row->isShownWrong()))));
         $shared = array_values(array_intersect($marks, $others));
         $named = array_values(array_diff($marks, $shared));
         $parts = $named === [] ? [] : ['the files marked ' . implode(' or ', $named)];
@@ -369,6 +363,24 @@ final readonly class ServerShowsWrongRow
         }
 
         return implode(' and ', $parts);
+    }
+
+    /**
+     * Whether one of the files {@see shownWrongFiles()} names is named by its air date. The server finds the
+     * episode of such a file by that date, so an order with every file at its own number need not put it
+     * right, as of two episodes of one day.
+     *
+     * @param list<self> $rows
+     */
+    public static function namesAFileByItsAirDate(array $rows): bool
+    {
+        return array_any($rows, static fn(self $row): bool => $row->byAirDate && $row->isShownWrong());
+    }
+
+    /** Whether the server holds the file and shows it as another episode than its own, or as none. */
+    private function isShownWrong(): bool
+    {
+        return $this->onServer && $this->shownAs !== self::RIGHT && $this->shownAs !== self::NOT_KNOWN && $this->shownAs !== self::NOT_ON_DISK;
     }
 
     /**

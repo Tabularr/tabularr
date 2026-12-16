@@ -62,6 +62,19 @@ final class ServerShowsRightSentenceTest extends TestCase
         }
     }
 
+    /**
+     * A server finds a file named by its air date by that date and not by its number, so no order is said to
+     * put it right. Two episodes of one day are one episode there in every order (lab guest 1346, 2026-12-15,
+     * Frasier S11E23 and S11E24, still wrong after Set TVDB Aired). The hints and the rename give the file its number.
+     */
+    public function testNoOrderIsSaidToPutAFileNamedByItsAirDateRight(): void
+    {
+        $of = static fn(EpisodeOrderUser $plex): string => ServerShowsRightSentence::of(self::row([self::tabularr(1), $plex]), 'plex_main', new DateFormatter(), byAirDate: true);
+
+        self::assertSame('Write .plexmatch Files writes a .plexmatch file that tells Plex the episode of each of these files.', $of(self::plex(1, [0, 1])));
+        self::assertSame('Rename Files to Episode Order renames these files to the episode numbers of the order Tabularr uses, so Plex shows them right.', $of(self::plex(1, [0, 1], readsNfo: true)));
+    }
+
     /** A server the row lacks gets no sentence. */
     public function testAServerTheRowLacksGetsNone(): void
     {
