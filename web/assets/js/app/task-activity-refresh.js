@@ -505,13 +505,22 @@ export function stopTaskStalenessWatch() {
  * which the server's ActiveNowCards decides. Nothing else may happen
  * on the page meanwhile, so this wait is what shows or removes that card. One wait is kept, the one
  * the region drawn last asks for, because every read of the region draws every card anew.
+ *
+ * Every swap on the page calls this, also a swap of the history, so a wait the region still asks for
+ * with the same value is kept rather than set again from the start. Set again, the wait for a start
+ * time hours away would move later with every swap and the card would not show when it is due.
  */
 export function scheduleActiveNowChange() {
+    const asked = String(document.getElementById("td-active-results")?.dataset.taskNextChangeMs || "");
+    if (appState._activeNowChangeTimer !== null && asked === appState._activeNowChangeFor) {
+        return;
+    }
     if (appState._activeNowChangeTimer !== null) {
         window.clearTimeout(appState._activeNowChangeTimer);
         appState._activeNowChangeTimer = null;
     }
-    const wait = Number.parseInt(String(document.getElementById("td-active-results")?.dataset.taskNextChangeMs || ""), 10);
+    appState._activeNowChangeFor = asked;
+    const wait = Number.parseInt(asked, 10);
     if (!Number.isFinite(wait) || wait <= 0) {
         return;
     }

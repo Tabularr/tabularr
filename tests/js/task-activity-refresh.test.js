@@ -883,6 +883,18 @@ describe('Active Now delays', () => {
         expect(window.htmx.trigger).not.toHaveBeenCalled();
     });
 
+    // Every swap on the page asks again, also a swap of the history, so a wait for a start time
+    // hours away must not start over each time, or the card would not show when it is due.
+    it('keeps the pending wait when a later swap asks for the same one', () => {
+        activeResults.dataset.taskNextChangeMs = '4000';
+        scheduleActiveNowChange();
+        vi.advanceTimersByTime(3000);
+        scheduleActiveNowChange();
+
+        vi.advanceTimersByTime(1000);
+        expect(window.htmx.trigger).toHaveBeenCalledWith(activeResults, 'refresh');
+    });
+
     it('asks for no card while Active Now is turned off', () => {
         activeResults.dataset.activeNow = 'off';
 

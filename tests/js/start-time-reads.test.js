@@ -49,6 +49,18 @@ describe('scheduleStartTimeReads()', () => {
         expect(window.htmx.trigger).toHaveBeenCalledTimes(1);
     });
 
+    // Every swap on the page sets the waits, so a swap of another region must not start a wait
+    // over, or a start hours away would move later with each swap and never come.
+    it('keeps the pending wait when a later swap finds the same start', () => {
+        document.body.innerHTML = '<span id="topbar-task-count" data-next-start-ms="171000"></span>';
+        scheduleStartTimeReads();
+        vi.advanceTimersByTime(170_000);
+        scheduleStartTimeReads();
+
+        vi.advanceTimersByTime(1000);
+        expect(window.htmx.trigger).toHaveBeenCalledTimes(1);
+    });
+
     it('clears the wait of a region that names no start any more', () => {
         document.body.innerHTML = '<span id="topbar-task-count" data-next-start-ms="1000"></span>';
         scheduleStartTimeReads();
