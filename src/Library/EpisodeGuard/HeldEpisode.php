@@ -170,9 +170,17 @@ final readonly class HeldEpisode
         if ($there === null || $there['entry'] === $this->matchesOf) {
             return false;
         }
-        $shares = static fn(array $ids): bool => array_any($shownIds, static fn(array $shown, string $scheme): bool => array_intersect($shown, $ids[$scheme] ?? []) !== []);
 
-        return $shares($there['ids']) && !$shares($this->provedIds);
+        return self::shareAnId($shownIds, $there['ids']) && !self::shareAnId($shownIds, $this->provedIds);
+    }
+
+    /**
+     * @param array<string, list<string>> $some
+     * @param array<string, list<string>> $others
+     */
+    private static function shareAnId(array $some, array $others): bool
+    {
+        return array_any($some, static fn(array $ids, string $scheme): bool => array_intersect($ids, $others[$scheme] ?? []) !== []);
     }
 
     /**

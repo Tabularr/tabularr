@@ -384,6 +384,20 @@ final class SonarrPlacedFilesTest extends EpisodeLibraryTest
         ], $this->rows('SELECT remote_id, media_entry_id FROM mediaserver_entries ORDER BY remote_id'), 'The row of two files stays with the one that stayed.');
     }
 
+    /** What an NFO file says is of the episode its video is on, so the file that says S01E03 speaks for it now. */
+    public function testWhatTheNfoFileBesideTheVideoSaysGoesToItsEpisode(): void
+    {
+        $this->add(self::GUEST, 'guest');
+        $this->scan();
+        $nfo = $this->season . '/Goedam.S01E02.Bluray-1080p.nfo';
+        $this->db()->exec("INSERT INTO nfo_files (id, file_path, role_kind, media_title_id, file_size, file_mtime, state_kind, read_owed, created_at, updated_at) VALUES (1, '{$nfo}', 'episode', 1, 1, 1, 'read', 0, 'n', 'n')");
+        $this->db()->exec("INSERT INTO nfo_entries (nfo_file_id, position, media_title_id, numbers_fit, volume_number, entry_number, title, created_at, updated_at) VALUES (1, 1, 1, 0, 1, 3, 'Special Guest', 'n', 'n')");
+        $this->has(self::GUEST, ['S01E03']);
+        $this->sync();
+
+        self::assertSame([['media_entry_id' => $this->entry('S01E03'), 'numbers_fit' => 1, 'is_winner' => 1]], $this->rows('SELECT media_entry_id, numbers_fit, is_winner FROM nfo_entries'));
+    }
+
     /** A person marks a subtitle checked against its video, and another version of the episode may stay. */
     public function testTheSubtitleChecksOfAFileThatLeavesAnotherVersionGoAlong(): void
     {

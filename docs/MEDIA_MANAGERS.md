@@ -161,9 +161,12 @@ and [A scan of a whole library](LIBRARY_SCAN_CONTRACT.md#a-scan-of-a-whole-libra
   title's videos named in absolute numbers, as `Show - 076 - Title.mkv`, that a scan left on an item of
   their own, see MEDIA_IDENTITY.md
   [A video named in absolute numbers joins Sonarr's episodes](MEDIA_IDENTITY.md#a-video-named-in-absolute-numbers-joins-sonarrs-episodes).
-- Sonarr puts a file on the episode of its number in its own order, so where the file's own name names
-  another episode, the episode map reads the file's name and the merge leaves Sonarr's name, date, and
-  plot out of that episode, as METADATA_PROVIDERS.md [The episode map](METADATA_PROVIDERS.md#the-episode-map) says.
+- Once a series' episodes and files are written, the sync puts each file on the episode Sonarr has it on,
+  with no request of its own, see MEDIA_IDENTITY.md
+  [A file on the episode Sonarr has it on](MEDIA_IDENTITY.md#a-file-on-the-episode-sonarr-has-it-on).
+- Sonarr has an episode at each number in its own order, so where the name of a file Sonarr does not
+  manage names another episode than the one at its number, the episode map reads the file's name and the
+  merge leaves Sonarr's name, date, and plot out of that episode, as METADATA_PROVIDERS.md [The episode map](METADATA_PROVIDERS.md#the-episode-map) says.
 - `mediamanager_owed_paths` is the one table here that holds a write to the manager rather than a
   copy of it, and a sync sends its rows rather than refilling them.
   [CONNECTIONS.md](CONNECTIONS.md) says when a row is sent and when it is dropped.

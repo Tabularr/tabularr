@@ -359,7 +359,8 @@ second scan move nothing. No file on disk changes, so the folder watcher sees no
   moves to them, `RenumberedItems::putOn()`, which Reorder Files and Rename Files in Media Manager use
   too. Another video of the episode it leaves stays there, and the episode keeps its rows.
 - What belongs to the file goes along: its earlier versions, the subtitle checks a person made on it, the
-  episode a person chose for it (`RenumberedFileAnswers::carryPlaced()`), and the media servers' rows of
+  episode a person chose for it (`RenumberedFileAnswers::carryPlaced()`), what the NFO file beside it
+  says, which is joined again to the episode of its number, and the media servers' rows of
   it (`MediaServerEntryRepository::followFile()`), so a server's cell still counts what the server shows.
   A row a server also plays another video of the old episode for stays there.
 - Its subtitles and other side files go along too. A side file belongs to the video whose name starts its

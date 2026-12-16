@@ -146,7 +146,7 @@ refreshes it for each title it merges, which a sync, a read, a moved folder, and
 | Status | When |
 |---|---|
 | Written by Tabularr | Its bytes are the ones Tabularr wrote |
-| Numbers Differ | A block of it holds another episode number than its video |
+| Numbers Differ | A block of it holds another episode number than the episode its video is on |
 | Read | It was read |
 | Not an NFO | It is no XML |
 | Unreadable | Any other state |
@@ -459,8 +459,9 @@ later, writes, fills, replaces, or deletes one.
   order, is written as the episode its name names. The episode map marks the second `Sonarr Differs`,
   as [METADATA_PROVIDERS.md "The episode map"](METADATA_PROVIDERS.md#the-episode-map) says, and the
   media servers and the provider give its values.
-- A block's numbers are the ones the video's name gives a player, because Plex reads no file whose numbers
-  are others. A video named in absolute numbers, as `Show - 076 - Title.mkv`, holds Sonarr's episodes of
+- A block's numbers are those of the video's episode. Plex reads no file whose numbers differ from the ones
+  in the video's name, so it reads none for a video Sonarr has on another episode than its name numbers,
+  until Rename in Sonarr gives the video its own number. A video named in absolute numbers, as `Show - 076 - Title.mkv`, holds Sonarr's episodes of
   those numbers, and its block says the season of its season folder, or season 1 without one, and the
   absolute number, which is how Plex 1.43.3 read such names. `AbsoluteEpisodeName::shownAs()` gives
   them, and `NfoJoin` joins such a block back to the episode it was written for. Without Sonarr no episode
