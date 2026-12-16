@@ -31,6 +31,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
 use App\Library\Exclusions\ScanExclusionPolicy;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
@@ -467,6 +468,30 @@ final class LidarrKnownArtistLookupTest extends RecordedSyncDatabaseTest
         self::assertSame(0, $this->marks());
     }
 
+    /**
+     * Each full sync after the artist was deleted counts its album as one Lidarr does not have, the
+     * one that keeps it too, so the closing line of the run says so, and none of them fails.
+     */
+    public function testEveryFullSyncCountsTheAlbumOfADeletedArtistAsNotInLidarr(): void
+    {
+        $service = $this->fullySynced();
+        $this->deletedArtists = [1];
+
+        foreach (['first', 'second', 'third'] as $sync) {
+            $stats = $service->syncForce(preferBulkPathLookup: true);
+            self::assertSame(1, $stats->unlisted()->total(), "The $sync sync counts the album as one Lidarr does not have.");
+            $folders = [];
+            foreach (array_keys($stats->unlisted()->toCounts()) as $name) {
+                if (str_starts_with($name, 'notListed:')) {
+                    $folders[] = Cast::toString(Json::decodeArrayOrEmpty(substr($name, strlen('notListed:')))[1] ?? '');
+                }
+            }
+            self::assertSame([self::MUSIC], $folders, "The $sync sync counts it in its library folder.");
+            self::assertSame(0, $stats->getFailed(), "The $sync sync fails no title.");
+            self::assertSame([], $stats->getUnplacedTitleIds(), "The $sync sync leaves the album to no later scan.");
+        }
+    }
+
     /** It is the same when every sync goes by the folders of the libraries, as Get Latest from Media Managers does over all of them. */
     public function testASyncOfEveryLibraryFolderCountsAsAFullOne(): void
     {
@@ -889,6 +914,7 @@ final class LidarrKnownArtistLookupTest extends RecordedSyncDatabaseTest
             self::createConfiguredStub(AbsoluteEpisodeLinks::class, ['linkTitle' => Result::successWithArray([])]),
             self::createConfiguredStub(\App\MediaManager\SonarrFilePlacer::class, ['place' => \App\Core\Models\Result::successWithArray(['files' => [], 'entries' => []]), 'withAnotherFilesRecord' => \App\Core\Models\Result::successWithArray([])]),
             new ServarrHistoryLookup(new ServarrHistoryClient($this->logger, $http, $failures), $this->logger),
+            self::createStub(\App\Connections\Servarr\Resolution\ServarrTitlesElsewhere::class),
         );
     }
 }

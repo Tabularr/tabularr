@@ -90,7 +90,7 @@ final class EnrichmentLaneRunnerTest extends TestCase
         self::assertIsArray($summary);
         self::assertSame('sonarr', $summary['phase']);
         self::assertSame([11, 12], $summary['merge']);
-        self::assertSame(['updated' => 1, 'unchanged' => 0, 'skipped' => 0, 'failed' => 0, 'notListed:Lab Sonarr' => 1, 'listsNothing:Lab Sonarr' => 1], $summary['counts'], 'the parent\'s closing line counts the title Sonarr does not have');
+        self::assertSame(['updated' => 1, 'unchanged' => 0, 'skipped' => 0, 'failed' => 0, 'notListed:["Lab Sonarr",""]' => 1, 'listsNothing:["Lab Sonarr"]' => 1], $summary['counts'], 'the parent\'s closing line counts the title Sonarr does not have');
         self::assertSame(['titles' => [11], 'volumes' => [], 'entries' => [], 'files' => []], $summary['changed'], 'the parent announces the row after its merge');
     }
 

@@ -458,7 +458,7 @@ through `AfterStartupLauncher`, so in the first five minutes after the runner's 
 waits for the end of [the startup wait](#the-startup-wait), because a restart finds every read
 that fell due while Tabularr was down, and a launch that also reads a series of Set Episode Order
 starts at once. When a run is unfinished, the duty
-wakes it instead through `TaskQueueRepository::wakeWaitingRuns()`, which moves the run's
+wakes it instead through `AfterStartupLauncher::moveStartSooner()`, which moves the run's
 `not_before` back to the first series read of `OrderFollowUps` that falls due sooner than
 the run would look, and rewrites the run's line with the new time. A run waiting in the queue
 for a read 10 minutes away thus reads a series Set Episode Order in Media Servers changed a
@@ -470,7 +470,9 @@ listed yet, and loading those rows held about a kilobyte each, which stopped the
 memory limit while the rows waited.
 
 `jobs.not_before` holds a delayed launch's planned start, and every delayed queued task shows
-that start in the dashboard and the monitor, formatted through `DateFormatter`.
+that start in the Task Dashboard's history and the monitor, formatted through `DateFormatter`.
+Until that start it has no card in Active Now and no count anywhere, as TASK_ENGINE.md "A run
+that waits for its start time" says.
 `jobs.target_summary` stores the target's explanation apart from its execution options.
 
 ## Deploying runner code

@@ -39,6 +39,8 @@ final class ServarrBulkClientTest extends TestCase
         $movie = array_merge(
             array_fill_keys($this->mappedItemFields(), 'x'),
             [
+                // A record without an ID of Radarr's own is no movie Radarr holds, so the list leaves it out.
+                'id'              => 7,
                 'path'            => '/media/Movies/Example (2026)',
                 'releaseDate'     => '2026-01-01',
                 // The unread 80% of a /movie record. `movieFile` alone carries a full
@@ -75,11 +77,24 @@ final class ServarrBulkClientTest extends TestCase
         }
     }
 
+    /** A record without an ID of the service's own is no item it holds, as a record it only looked up is none. */
+    public function testARecordWithoutTheServicesOwnIdIsLeftOut(): void
+    {
+        $map = $this->loadMap('radarr', [
+            ['id' => 7, 'path' => '/media/Movies/Held (2026)', 'title' => 'Held'],
+            ['path' => '/media/Movies/Looked Up (2026)', 'title' => 'Looked Up'],
+            ['id' => 0, 'path' => '/media/Movies/Zero (2026)', 'title' => 'Zero'],
+        ]);
+
+        self::assertSame(['/media/Movies/Held (2026)'], array_keys($map));
+    }
+
     public function testSonarrSeasonsSurviveWithOnlyTheFieldsThatAreRead(): void
     {
         $series = array_merge(
             array_fill_keys($this->mappedItemFields(), 'x'),
             [
+                'id'         => 7,
                 'path'       => '/media/Series/Example (2026)',
                 'firstAired' => '2026-01-01T00:00:00Z',
                 'seasons'    => [

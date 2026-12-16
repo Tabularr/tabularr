@@ -8,7 +8,6 @@ use App\Core\Background\RunnerStartupWait;
 use App\Core\Models\Result;
 use App\Tasks\Execution\AfterStartupLauncher;
 use App\Tasks\Execution\TaskHandler;
-use App\Tasks\Jobs\TaskQueueRepository;
 use PHPUnit\Framework\MockObject\Stub;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -40,7 +39,7 @@ trait HoldsRunsForTheStartupWait
     private const float RUNNER_FIRST_START_CLOCK = 5_000.0;
 
     /** A launcher whose startup wait counts from the runner's first start of this test. */
-    private function afterStartupLauncher(TaskHandler $handler, ?TaskQueueRepository $queue = null): AfterStartupLauncher
+    private function afterStartupLauncher(TaskHandler $handler): AfterStartupLauncher
     {
         if ($this->runnerStartFile === null) {
             $this->runnerStartFile = $this->createTemporaryDirectory('runner-start') . '/' . RunnerStartupWait::FILE_NAME;
@@ -53,11 +52,7 @@ trait HoldsRunsForTheStartupWait
             new SettableMonotonicClock(self::RUNNER_FIRST_START_CLOCK + $this->sinceRunnerStart),
         );
 
-        return new AfterStartupLauncher(
-            $wait,
-            $handler,
-            $queue ?? self::createStub(TaskQueueRepository::class),
-        );
+        return new AfterStartupLauncher($wait, $handler);
     }
 
     /**

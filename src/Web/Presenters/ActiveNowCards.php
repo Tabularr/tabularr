@@ -6,6 +6,7 @@ namespace App\Web\Presenters;
 
 use App\Core\Utils\DbClock;
 use App\Tasks\Execution\Models\JobLifecycle;
+use App\Tasks\Jobs\StartTimeWait;
 use App\Tasks\Jobs\TaskJob;
 
 /**
@@ -18,6 +19,12 @@ use App\Tasks\Jobs\TaskJob;
  * burst of short runs added and removed a card several times a second, and the history under
  * the cards jumped up and down with each one. A card not shown yet is still drawn, hidden, so
  * the live updates keep it current and a run's events never ask for a card it already has.
+ *
+ * A run that waits for a start time set on it, as {@see StartTimeWait} decides, is not supposed
+ * to run yet, so its card shows only when that time comes and Active Now does not count it until
+ * then. A schedule that runs at midnight would otherwise sit in Active Now all day. A run that
+ * waits only for a concurrency limit, a conflicting task, or another run has no such time, so
+ * its card shows as any other run's does.
  *
  * The cards go oldest first, so they stay packed to the left: the run that has existed longest has
  * the first place, a new run's card is added at the end, and when a card leaves, the cards after it
@@ -40,7 +47,7 @@ final readonly class ActiveNowCards
     public const int LEAVE_AFTER_SECONDS = 3;
 
     /**
-     * @param list<array{job: TaskJob, shown: bool}> $cards Oldest run first.
+     * @param list<array{job: TaskJob, shown: bool, waitsForStart: bool}> $cards Oldest run first.
      * @param int $nextChangeMs How long until a card shows or leaves, or 0 when none will.
      */
     private function __construct(
@@ -75,11 +82,15 @@ final readonly class ActiveNowCards
         foreach ($activeJobs as $job) {
             $created = DbClock::parse($job->createdAt);
             $showsAt = $created === null ? $now : $created + self::SHOW_AFTER_SECONDS;
+            $startsAt = StartTimeWait::startsAt($job, $now);
+            if ($startsAt !== null) {
+                $showsAt = max($showsAt, $startsAt);
+            }
             $shown = $showsAt <= $now;
             if (!$shown) {
                 $changes[] = $showsAt - $now;
             }
-            $cards[$job->id] = ['job' => $job, 'shown' => $shown];
+            $cards[$job->id] = ['job' => $job, 'shown' => $shown, 'waitsForStart' => $startsAt !== null];
         }
         foreach ($endedJobs as $job) {
             if (isset($cards[$job->id]) || JobLifecycle::isUnfinishedStatus($job->status)) {
@@ -95,7 +106,7 @@ final readonly class ActiveNowCards
                 continue;
             }
             $changes[] = $leavesAt - $now;
-            $cards[$job->id] = ['job' => $job, 'shown' => true];
+            $cards[$job->id] = ['job' => $job, 'shown' => true, 'waitsForStart' => false];
         }
         ksort($cards);
 

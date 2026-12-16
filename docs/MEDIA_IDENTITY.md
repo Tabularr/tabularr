@@ -450,7 +450,13 @@ A task can meet the new folder before a scan does, because a rename that is canc
 after Sonarr or Radarr moved a folder leaves the title at the old one. `LiveFileRegistrar::register()`
 therefore asks `MovedTitleClaims::follow()` before it adds a file the database does not hold. The same
 rules find the title, and `MediaLocationMoveRepository::rewrite()` moves it with every stored path in its
-old folder, so each file keeps its row and its history and no second title is made.
+old folder, so each file keeps its row and its history and no second title is made. The same write gives
+each file the library whose folder holds it now, through `settleLibrariesUnder()`, because a folder Sonarr
+moved into another library's folder takes its files there and a scan finds them at their paths already.
+That write also reads what stands at the new folder, and so does the write of `MovedTitleFolder::follow()`,
+which the rename itself makes, so whichever of the two comes second finds the title moved and leaves it.
+A second move would find nothing at the old folder and take the NFO and `.plexmatch` rows the first had
+moved there.
 
 An album Lidarr does not list at its new folder, and a folder renamed as it moved that no media
 manager lists, still become a new title, which the old title merges into once its files are gone, as [A title whose folder moved merges by itself](#a-title-whose-folder-moved-merges-by-itself) says. A title whose folder is gone and that moved nowhere

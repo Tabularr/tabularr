@@ -5,7 +5,8 @@ import {setValueTitle} from "app/value-title";
 
 /**
  * The task dashboard's progress updates, applied directly, and the throttled HTMX refresher
- * for an active-card lifecycle change.
+ * for an active-card lifecycle change, and the waits that read a region again when a run that
+ * waits for its start time starts, on every page.
  *
  * The dashboard's history controls and rows are never refresh targets.
  */
@@ -161,6 +162,15 @@ export function updateTaskActivityProgress(payload, reason = "mercure-task-event
     const statusLabel = STATUS_LABELS[status] || status;
     const activeCard = document.getElementById(`td-active-job-${jobId}`);
     const historyRow = document.getElementById(`td-history-job-${jobId}`);
+
+    // A run that waits for its start time has its card drawn hidden, and a run that goes back to
+    // the queue may wait for one now, which only the server can tell. An event of either, such as
+    // its start or a change that brings it forward, reads Active Now again, so its card shows when
+    // it is due and leaves while it waits.
+    if (activeCard && (activeCard.hasAttribute("data-task-waits-for-start")
+        || (status === "queued" && WORKER_STATUSES.has(normalizeStatus(activeCard.dataset.taskStatus))))) {
+        triggerTaskActivityRefresh(false, `${reason}-start-time`);
+    }
 
     if (activeCard) {
         const before = cardLine(activeCard);
@@ -491,17 +501,27 @@ export function stopTaskStalenessWatch() {
  * Reads Active Now again when its next card shows or leaves, which the region drawn last says in
  * `data-task-next-change-ms`.
  *
- * A run's card shows only once the run has existed a few seconds, and a finished run keeps its card
- * a few seconds more, which the server's ActiveNowCards decides. Nothing else may happen
+ * A run's card shows only once the run has existed a few seconds, a run that waits for its start
+ * time shows its card when that time comes, and a finished run keeps its card a few seconds more,
+ * which the server's ActiveNowCards decides. Nothing else may happen
  * on the page meanwhile, so this wait is what shows or removes that card. One wait is kept, the one
  * the region drawn last asks for, because every read of the region draws every card anew.
+ *
+ * Every swap on the page calls this, also a swap of the history, so a wait the region still asks for
+ * with the same value is kept rather than set again from the start. Set again, the wait for a start
+ * time hours away would move later with every swap and the card would not show when it is due.
  */
 export function scheduleActiveNowChange() {
+    const asked = String(document.getElementById("td-active-results")?.dataset.taskNextChangeMs || "");
+    if (appState._activeNowChangeTimer !== null && asked === appState._activeNowChangeFor) {
+        return;
+    }
     if (appState._activeNowChangeTimer !== null) {
         window.clearTimeout(appState._activeNowChangeTimer);
         appState._activeNowChangeTimer = null;
     }
-    const wait = Number.parseInt(String(document.getElementById("td-active-results")?.dataset.taskNextChangeMs || ""), 10);
+    appState._activeNowChangeFor = asked;
+    const wait = Number.parseInt(asked, 10);
     if (!Number.isFinite(wait) || wait <= 0) {
         return;
     }
@@ -696,3 +716,76 @@ export function openDashboardJobFromQuery() {
     });
 }
 
+/*
+ * The waits of the regions that leave out a run that waits for its start time.
+ *
+ * A place that shows what runs now, such as the top bar's task count or the sidebar's Task
+ * Activity, leaves out a queued run that waits for a start time set on it, because that run is
+ * not supposed to run yet. The run's start sends a live update when a worker takes it, but a run
+ * that a concurrency limit or another run then holds sends none, so the region says in
+ * `data-next-start-ms` how long until the first such run starts, and this fires the region's
+ * `run-start-time-came` trigger then. Nothing polls: one wait is kept for each region, the one
+ * the region drawn last asks for, and a region that names no start keeps none. Every swap on the
+ * page sets the waits, so a wait the region still asks for with the same value is kept rather than
+ * set again from the start, which would move it later with every swap of another region. They
+ * live here, beside Active Now's own wait for its next change, because every page loads this module.
+ */
+
+/** The attribute a region carries with the milliseconds until the first waiting run starts. */
+export const NEXT_START_ATTRIBUTE = "data-next-start-ms";
+
+/** The event the region's `hx-trigger` names, which reads it again. */
+export const START_TIME_CAME_EVENT = "run-start-time-came";
+
+/** @type {Map<string, {asked: string, timer: number}>} The wait of each region, by its id, with the value it was set from. */
+const waits = new Map();
+
+/**
+ * Sets the wait of every region that names a start, and clears the wait of a region that names
+ * none now or has gone.
+ */
+export function scheduleStartTimeReads() {
+    /** @type {Set<string>} */
+    const named = new Set();
+    document.querySelectorAll(`[${NEXT_START_ATTRIBUTE}]`).forEach((element) => {
+        const id = element.id;
+        const asked = String(element.getAttribute(NEXT_START_ATTRIBUTE) || "");
+        const ms = Number.parseInt(asked, 10);
+        if (id === "" || !Number.isFinite(ms) || ms <= 0) {
+            return;
+        }
+        named.add(id);
+        const previous = waits.get(id);
+        if (previous !== undefined && previous.asked === asked) {
+            return;
+        }
+        if (previous !== undefined) {
+            window.clearTimeout(previous.timer);
+        }
+        waits.set(id, {asked, timer: window.setTimeout(() => {
+            waits.delete(id);
+            const region = document.getElementById(id);
+            if (region && window.htmx) {
+                window.htmx.trigger(region, START_TIME_CAME_EVENT);
+            }
+        }, ms)});
+    });
+    for (const [id, wait] of waits) {
+        if (!named.has(id)) {
+            window.clearTimeout(wait.timer);
+            waits.delete(id);
+        }
+    }
+}
+
+let startTimeReadsInstalled = false;
+
+/** Sets the waits now and again after every swap, which is when a region may name another start. */
+export function installStartTimeReads() {
+    if (startTimeReadsInstalled) {
+        return;
+    }
+    startTimeReadsInstalled = true;
+    document.addEventListener("htmx:afterSettle", scheduleStartTimeReads);
+    scheduleStartTimeReads();
+}

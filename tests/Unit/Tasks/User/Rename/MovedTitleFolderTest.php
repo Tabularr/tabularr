@@ -42,6 +42,9 @@ final class MovedTitleFolderTest extends TestCase
     /** @var array<string, int> How many live files the library holds at each folder. */
     private array $filesAt = [];
 
+    /** Whether another task moves the title to the new folder while the write waits for the database. */
+    private bool $movesWhenTheWriteStarts = false;
+
     protected function setUp(): void
     {
         $this->logger = new SpyLogger();
@@ -80,6 +83,20 @@ final class MovedTitleFolderTest extends TestCase
         self::assertCount(1, $this->logger->messagesAt(LogLevel::Warning));
     }
 
+    /**
+     * A task that met the new folder and moved the title while this waited for the write is seen by
+     * the write, so the stored paths are not moved a second time. A second move found nothing left at
+     * the old folder and took the NFO and .plexmatch rows that the first had moved to the new one.
+     */
+    public function testATitleATaskMovedWhileTheWriteWaitedIsNotMovedOverAgain(): void
+    {
+        $this->movesWhenTheWriteStarts = true;
+
+        self::assertTrue($this->settle(Result::success(), true)->isSuccess());
+        self::assertSame(['servers'], $this->asked);
+        self::assertSame([], $this->logger->messagesAt(LogLevel::Warning));
+    }
+
     /** A folder that is not at its new path is followed by nobody, and the answer says what kept it. */
     #[TestWith(['never finished', 'runtime'])]
     #[TestWith(['not asked', 'command'])]
@@ -105,7 +122,13 @@ final class MovedTitleFolderTest extends TestCase
             return Result::successWithArray([]);
         });
         $writes = self::createStub(MediaWriteTransaction::class);
-        $writes->method('run')->willReturnCallback(static fn(callable $operation): mixed => $operation());
+        $writes->method('run')->willReturnCallback(function (callable $operation): mixed {
+            if ($this->movesWhenTheWriteStarts) {
+                $this->titlesAt = [self::OLD => 0, self::NEW => 1];
+            }
+
+            return $operation();
+        });
         $wait = self::createStub(RemoteRenameWait::class);
         $wait->method('untilSeen')->willReturn($seen);
         $wait->method('seenNow')->willReturn($seen);

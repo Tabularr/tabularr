@@ -442,6 +442,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A run that waits for its start time is no longer shown as active all day.** A run set to
+  start later, such as a scheduled task that says "Starts at 12:55 AM", had a card in Active Now on
+  the Tasks page and was counted in the top bar, the sidebar's Task Activity, the task chips of the
+  Media Table, and the Scan Libraries button from the moment it was queued. It now shows in none of
+  them until its start time comes, and then shows by itself, without a reload. Its row in the task
+  history still says when it starts, so you can find it and cancel it there. A run that waits only
+  for another run to finish shows as before.
 - **UI — An MP4 or a MOV plays from the moment you choose.** When the browser cannot play the sound
   of a video, such as AC-3 or DTS, Tabularr converts the sound and copies the picture. In an MP4, an
   M4V, or a MOV, a click on a subtitle's line or on the time bar could then play the video from
@@ -489,8 +496,9 @@ All notable changes to this project are documented here. The format follows
 - **Connections — The albums of an artist you deleted in Lidarr are no longer shown as held by Lidarr.**
   They stayed held however often Tabularr synced. Now they are let go once two full syncs in a row find
   neither the album nor its artist in Lidarr. A sync that Lidarr answered only in part, or a sync of some
-  libraries, does not count. Tabularr remembers what each album was held with, so Add Titles Back to
-  Media Manager can bring the artist back.
+  libraries, does not count. The closing line of each full sync counts such an album among the albums
+  Lidarr does not have, the first sync included. Tabularr remembers what each album was held with, so
+  Add Titles Back to Media Manager can bring the artist back.
 - **Connections — A scan while Lidarr is off no longer marks albums as missing from Lidarr.** The scan
   took the artist list it could not read for an empty one, so later scans did not look for a new album
   in Lidarr again until Get Latest from Media Managers ran. The next scan now looks for it again.
@@ -500,7 +508,8 @@ All notable changes to this project are documented here. The format follows
 - **Library — A title keeps its history when a folder rename is stopped partway.** When Rename Title
   Folders to Match Media Manager was canceled just after Sonarr or Radarr had moved a folder, the next
   run of the task added that folder as a second title. The first title was left empty, with the tags and
-  the history of its files. The title and its files now follow to the new folder.
+  the history of its files. The title and its files now follow to the new folder, and a folder that
+  Sonarr or Radarr moved into another library takes its files into that library.
 - **Tasks — A task on a file and a task on its folder no longer change files at the same time.** A
   task started on one episode could run beside a task that was renaming the episode's whole series,
   so the file could move while the first task was about to work on it. The two now take turns, and
@@ -918,9 +927,13 @@ All notable changes to this project are documented here. The format follows
   not have a title.** One such title ended every run with errors, as "1 could not be refreshed". The
   closing line now says how many titles each connection does not have, such as "3 titles are not in
   Sonarr", which it never said of Lidarr, and the log names them. The run still finishes with errors when
-  a connection did not answer or Tabularr could not save what it read. When a connection has none of the
-  titles it was asked about, or none of the titles in a library folder of at least ten, the line and a
-  warning on the Events page say so and where to check its path mappings. A series or movie that Sonarr
+  a connection did not answer or Tabularr could not save what it read. When Sonarr or Radarr has none of
+  the titles it was asked about, or none of the titles in a library folder of at least ten, but its own
+  list holds them by their TheTVDB or TMDB ID under another path, the line and a warning on the Events
+  page name that path and say to check its path mappings, and the titles stay managed by it. When its
+  list does not hold them, because nobody added them there or they were deleted there, no path mapping
+  is named and they count as any title it does not have. When none of them has such an ID, and for
+  Lidarr, the line and the warning say a path mapping is the usual cause. A series or movie that Sonarr
   or Radarr does not have but finds by the ID in its folder name is no longer shown as managed by it, and
   Add Titles Back to Media Manager still adds it back the way it was. A connection that
   could not be asked in the run no longer counts as having been asked about the whole library.

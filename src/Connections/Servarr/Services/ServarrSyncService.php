@@ -30,6 +30,7 @@ use App\Connections\Servarr\Models\ServarrTitleNames;
 use App\Connections\Servarr\Models\SonarrSeriesFields;
 use App\Connections\Servarr\Resolution\LidarrArtistResolver;
 use App\Connections\Servarr\Resolution\ServarrTitlePath;
+use App\Connections\Servarr\Resolution\ServarrTitlesElsewhere;
 use App\Connections\Servarr\ServarrModule;
 use App\Connections\Servarr\Updates\ServarrOwedPathSender;
 use App\Core\Logging\ConsoleLabel;
@@ -45,6 +46,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
+use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
@@ -138,6 +140,19 @@ use App\MetadataProvider\Models\TvdbId;
  *     episodeFileId?: int
  * }
  *
+ * @phpstan-type TitleVerdicts = array{
+ *     context: ServarrContext,
+ *     matched: int,
+ *     failed: int,
+ *     unmatched: array<int, string>,
+ *     others: array<string, true>,
+ *     judged?: TitlesJudged
+ * }
+ * @phpstan-type TitlesJudged = array{
+ *     none: bool,
+ *     found: array<int, string>|null,
+ *     folders: array<string, array{titles: array<int, string>, found: array<int, string>|null}>
+ * }
  * @phpstan-type MappedTitleData = array{
  *     connection_id: int|null,
  *     remote_id: int|null,
@@ -190,6 +205,7 @@ class ServarrSyncService implements MediaManagerScanSync
         private readonly AbsoluteEpisodeLinks    $absoluteLinks,
         private readonly SonarrFilePlacer        $filePlacer,
         private readonly ServarrHistoryLookup    $historyLookup,
+        private readonly ServarrTitlesElsewhere  $titlesElsewhere,
         ?HostPlatform $hostPlatform = null,
         /**
          * The open run's watch, which a scan holds. Optional for the tests, and the container
@@ -934,9 +950,10 @@ class ServarrSyncService implements MediaManagerScanSync
         }
 
         // Each connection's title verdicts, which tell a pass that matched nothing, or nothing in
-        // a library folder; see warnIfNoTitleMatched(). `others` holds the library folders of a
-        // title the connection has or did not answer for.
-        /** @var array<int, array{context: ServarrContext, matched: int, failed: int, unmatched: list<string>, others: array<string, true>}> $titleVerdicts */
+        // a library folder; see warnIfNoTitleMatched(). `unmatched` holds the title paths the
+        // connection does not have, by title, and `others` the library folders of a title the
+        // connection has or did not answer for.
+        /** @var array<int, TitleVerdicts> $titleVerdicts */
         $titleVerdicts = [];
         $libraryFolders = $this->libraryFolders();
 
@@ -1121,8 +1138,8 @@ class ServarrSyncService implements MediaManagerScanSync
                     $unmatchedTitleIds[] = (int) $titleRow['id'];
                     $releasedConnectionOf[(int) $titleRow['id']] = $verdictConnectionId;
                     $releasingContexts[$verdictConnectionId] = $context;
-                    $titleVerdicts[$verdictConnectionId]['unmatched'][] = $titlePath;
-                    $stats->noteNotListed(basename($titlePath), $service);
+                    $titleVerdicts[$verdictConnectionId]['unmatched'][(int) $titleRow['id']] = $titlePath;
+                    $stats->noteNotListed(basename($titlePath), $service, libraryFolder: self::libraryFolderOf($titlePath, $libraryFolders));
                 } else {
                     $titleVerdicts[$verdictConnectionId]['failed']++;
                     $titleVerdicts[$verdictConnectionId]['others'][self::libraryFolderOf($titlePath, $libraryFolders)] = true;
@@ -1263,6 +1280,16 @@ class ServarrSyncService implements MediaManagerScanSync
             ), LogCategory::forClass(self::class));
         }
         $this->warnIfItemsSitBelowATitle($titleVerdicts, $bulkMaps, $bulkMapFailed);
+        // Where Sonarr or Radarr has none of the titles of a folder, its catalog tells whether it has
+        // them under another path, so the verdict is taken while the catalogs are still held.
+        foreach ($titleVerdicts as $connectionId => $verdicts) {
+            $typeKey = $verdicts['context']->getType() . '|' . $verdicts['context']->getBaseUrl();
+            $titleVerdicts[$connectionId]['judged'] = $this->judgeTitlesWithoutAMatch(
+                $verdicts,
+                $libraryFolders,
+                ($bulkMapFailed[$typeKey] ?? true) ? null : ($bulkMaps[$typeKey] ?? null),
+            );
+        }
         // Read every connection this pass resolved, the Lidarr ones included, for the title
         // folder warning. The recorder skips a connection it read within its interval.
         $this->rootFolderRecorder->recordFor(array_values($contextsByTitleId));
@@ -1353,6 +1380,7 @@ class ServarrSyncService implements MediaManagerScanSync
             );
             // An album whose artist is gone from Lidarr is let go by the second full sync in a row
             // that finds neither. A walk with a failed fetch says nothing about it.
+            $kept = [];
             if ($this->fetchFailures->count() === $bucketFailuresBefore) {
                 $departed = $this->lidarrArtistResolver->settleAlbumsOfDeletedArtists(
                     $bucket['context'],
@@ -1371,9 +1399,16 @@ class ServarrSyncService implements MediaManagerScanSync
             }
             $albumFolders = array_column($bucketTitles, 'title_path', 'id');
             foreach (array_slice($unmatchedTitleIds, $unmatchedBefore) as $albumTitleId) {
-                $stats->noteNotListed(basename((string) ($albumFolders[$albumTitleId] ?? '')), self::connectionLabel($bucket['context']), leavesLibraryOpen: false);
+                $albumFolder = (string) ($albumFolders[$albumTitleId] ?? '');
+                $stats->noteNotListed(basename($albumFolder), self::connectionLabel($bucket['context']), leavesLibraryOpen: false, libraryFolder: self::libraryFolderOf($albumFolder, $libraryFolders));
                 $releasedConnectionOf[$albumTitleId] = $bucket['context']->getDbId() ?? 0;
                 $releasingContexts[$bucket['context']->getDbId() ?? 0] = $bucket['context'];
+            }
+            // An album kept for the next full sync is one Lidarr does not have all the same, so the
+            // closing line counts it as it counts the one let go.
+            foreach ($kept as $albumTitleId) {
+                $albumFolder = (string) ($albumFolders[$albumTitleId] ?? '');
+                $stats->noteNotListed(basename($albumFolder), self::connectionLabel($bucket['context']), leavesLibraryOpen: false, libraryFolder: self::libraryFolderOf($albumFolder, $libraryFolders));
             }
             // The walk answers for an artist's albums together, so a failed fetch anywhere in
             // it leaves every album of the bucket unanswered, and a walk that failed keeps no
@@ -1392,7 +1427,7 @@ class ServarrSyncService implements MediaManagerScanSync
             $titleVerdicts[$bucket['context']->getDbId() ?? 0] = self::albumVerdicts($bucket, $unmatchedTitleIds, $syncedTitleIds + $heldElsewhereTitleIds, $unansweredTitleIds, $libraryFolders);
         }
         unset($bucket, $lidarrBuckets);
-        $warnedNoMatch = $this->warnIfNoTitleMatched($titleVerdicts, $libraryFolders, $stats);
+        [$warnedNoMatch, $heldUnderAnotherPath] = $this->warnIfNoTitleMatched($titleVerdicts, $libraryFolders, $stats);
         unset($titleVerdicts);
         $this->servarrBulkClient->clearCache();
 
@@ -1426,9 +1461,12 @@ class ServarrSyncService implements MediaManagerScanSync
             // that lost rows again from the sources that still hold it. A manager that did not
             // answer is in neither list and changes nothing, and neither does one whose answer
             // in this pass held a failure, because a partial answer may leave out a title it holds.
+            // A title the manager has under another path is kept, because the path mapping is what
+            // is wrong, and the warning above names it.
             $releasing = array_filter(
                 $releasedConnectionOf,
-                static fn(int $connectionId, int $titleId): bool => $connectionId > 0 && !isset($syncedTitleIds[$titleId]) && !isset($answeredInPart[$connectionId]),
+                static fn(int $connectionId, int $titleId): bool => $connectionId > 0 && !isset($syncedTitleIds[$titleId]) && !isset($answeredInPart[$connectionId])
+                    && !isset($heldUnderAnotherPath[$titleId]),
                 ARRAY_FILTER_USE_BOTH,
             );
             foreach ($this->releaseTitles($releasing, $releasingContexts, $stats, $warnedNoMatch) as $releasedTitleId) {
@@ -1506,8 +1544,8 @@ class ServarrSyncService implements MediaManagerScanSync
      * A connection whose answer lists none of the two or more titles it holds keeps all of them,
      * because an empty catalog or a wrong path mapping answers that way for every title at once,
      * and the releases would empty the connection until a later sync wrote every row again. It
-     * warns of it once, so a connection {@see warnIfNoTitleMatched()} already warned of in the pass
-     * is not named again. A connection that holds one title releases it, because its complete
+     * warns of it once, so a connection {@see warnIfNoTitleMatched()} already judged in the pass is
+     * not named again: it was warned of, or its catalog showed that it does not have the titles. A connection that holds one title releases it, because its complete
      * answer no longer lists it, as an app whose one series a person deleted answers. A row with
      * no ID of the manager's own, which an earlier version wrote for a title the manager only
      * looked up, holds no title, so it goes whatever the connection keeps. A failed
@@ -1515,7 +1553,7 @@ class ServarrSyncService implements MediaManagerScanSync
      *
      * @param array<int, int> $releasing the connection of each title to release, by title
      * @param array<int, ServarrContext> $contexts each connection's context, by connection
-     * @param array<int, true> $warned the connections the pass already warned matched no title, by connection
+     * @param array<int, true> $warned the connections whose titles the pass already judged, by connection
      * @return list<int>
      */
     private function releaseTitles(array $releasing, array $contexts, MediaManagerSyncStats $stats, array $warned = []): array
@@ -1646,13 +1684,16 @@ class ServarrSyncService implements MediaManagerScanSync
     }
 
     /**
-     * Says out loud that every file record the services handed back landed nowhere.
+     * Says out loud that every file record the services handed back landed nowhere, because the
+     * scan then reports success while the quality, custom-format and release-group columns stay
+     * blank, which is indistinguishable from a library nobody has enriched.
      *
-     * It is the only symptom a broken path mapping has for titles synced before. They keep
-     * matching, because the fetch by their stored id reads no path, the scan
-     * reports success, and the quality, custom-format and release-group columns are blank,
-     * which is indistinguishable from a library nobody has enriched. It went unnoticed across
-     * two full scans on the test root: 1025 files fetched, 1025 unmatched, everything green.
+     * A broken path mapping rarely comes here. A title matches only where the manager's path of
+     * it translates to the title's folder, by its stored ID as by every other lookup, so a mapping
+     * that is wrong for a folder leaves its titles unmatched, and {@see warnIfNoTitleMatched()}
+     * names the folder and the path the manager has them under. What is left is a mapping that
+     * translates a title's folder and not its files, and a file the manager lists that this app
+     * has not indexed yet.
      *
      * It is silent when nothing was fetched, because a Radarr with no files for the titles in
      * scope is an ordinary, correct outcome and warning about it would train the user to
@@ -1694,44 +1735,102 @@ class ServarrSyncService implements MediaManagerScanSync
      * a folder with a title the connection did not answer for or this pass did not ask about,
      * because the connection may have that one.
      *
+     * {@see judgeTitlesWithoutAMatch()} tells three cases apart. Where the connection has such
+     * titles under another path, the warning names that path, and the titles stay managed by it.
+     * Where it does not have them, because nobody added them there or a person deleted them, no
+     * warning is written, and the titles are counted as any title it does not have. Where no title
+     * holds an ID of the manager's metadata provider, nothing can be told, and the warning says the
+     * usual cause is a path mapping.
+     *
      * The run's closing line says the same, from what this notes in `$stats`. A connection this
      * pass finds no title of keeps the folders it lacks there too, because another pass of the run
      * may find it a title in another folder.
      *
-     * @param array<int, array{context: ServarrContext, matched: int, failed: int, unmatched: list<string>, others: array<string, true>}> $titleVerdicts
+     * @param array<int, TitleVerdicts> $titleVerdicts
      * @param list<string> $libraryFolders
-     * @return array<int, true> The connections it warned have none of their titles, by connection.
+     * @return array{array<int, true>, array<int, true>} The connections whose titles need no
+     *         further word when they are all kept, by connection, and the titles a connection has
+     *         under another path, by title.
      */
     private function warnIfNoTitleMatched(array $titleVerdicts, array $libraryFolders, MediaManagerSyncStats $stats): array
     {
-        $warned = [];
+        $quiet = [];
+        $heldElsewhere = [];
         foreach ($titleVerdicts as $connectionId => $verdicts) {
             $context = $verdicts['context'];
             $label = self::connectionLabel($context);
-            $answeredWithNone = $verdicts['matched'] === 0 && $verdicts['failed'] === 0;
-            if (!$answeredWithNone) {
-                $stats->unlisted()->noteSome($label);
+            $judged = $verdicts['judged'] ?? $this->judgeTitlesWithoutAMatch($verdicts, $libraryFolders, null);
+            if ($verdicts['matched'] > 0 || $verdicts['failed'] > 0) {
+                $stats->unlisted()->noteSome($label, ...array_map(strval(...), array_keys($verdicts['others'])));
             }
-            $unmatched = count($verdicts['unmatched']);
-            $none = $answeredWithNone && $unmatched >= SettingsRegistry::SERVARR_NO_MATCH_WARNING_TITLES;
-            if ($none) {
-                $warned[$connectionId] = true;
-                $stats->unlisted()->noteNone($label);
-                $this->warnOfAPathMapping($context, sprintf(
+            if ($judged['none']) {
+                $quiet[$connectionId] = true;
+                $found = $judged['found'];
+                $asked = sprintf(
                     'the %s titles this scan asked it about, under %s',
-                    CountFormatter::format($unmatched),
-                    implode(', ', self::libraryPathsOf($verdicts['unmatched'], $libraryFolders)),
-                ));
+                    CountFormatter::format(count($verdicts['unmatched'])),
+                    implode(', ', self::libraryPathsOf(array_values($verdicts['unmatched']), $libraryFolders)),
+                );
+                if ($found === null) {
+                    $stats->unlisted()->noteNone($label);
+                    $this->warnOfAPathMapping($context, $asked);
+                } elseif ($found !== []) {
+                    $stats->unlisted()->noteNone($label)->noteElsewhere($label, '', count($found), self::foldersAbove($found));
+                    $this->warnOfTitlesElsewhere($context, $asked, count($verdicts['unmatched']), $found);
+                    $heldElsewhere += array_fill_keys(array_keys($found), true);
+                }
             }
-            foreach ($this->foldersWithoutAMatch($verdicts, $libraryFolders) as $folder => $titles) {
-                $stats->unlisted()->noteFolder($label, $folder, $titles);
-                if (!$none) {
-                    $this->warnOfAPathMapping($context, sprintf('the %s titles in %s', CountFormatter::format($titles), $folder));
+            foreach ($judged['folders'] as $folder => ['titles' => $titles, 'found' => $found]) {
+                if ($found === []) {
+                    continue;
+                }
+                $stats->unlisted()->noteFolder($label, $folder);
+                $named = sprintf('the %s titles in %s', CountFormatter::format(count($titles)), LogText::path($folder));
+                if ($found === null) {
+                    if (!$judged['none']) {
+                        $this->warnOfAPathMapping($context, $named);
+                    }
+                    continue;
+                }
+                $stats->unlisted()->noteElsewhere($label, $folder, count($found), self::foldersAbove($found));
+                $heldElsewhere += array_fill_keys(array_keys($found), true);
+                if (!$judged['none']) {
+                    $this->warnOfTitlesElsewhere($context, $named, count($titles), $found);
                 }
             }
         }
 
-        return $warned;
+        return [$quiet, $heldElsewhere];
+    }
+
+    /**
+     * Whether the connection has none of the titles of the pass, and the library folders of which
+     * it has none, each with its titles, and for both which of those titles it has under another
+     * path, by {@see ServarrTitlesElsewhere}. That needs the connection's catalog, so a connection
+     * whose catalog was not read, as Lidarr's is not, and the folders of a connection that has none
+     * of any title, which its own verdict answers for, are asked nothing more.
+     *
+     * @param TitleVerdicts $verdicts
+     * @param list<string> $libraryFolders
+     * @return TitlesJudged
+     */
+    private function judgeTitlesWithoutAMatch(array $verdicts, array $libraryFolders, ?ServarrCatalog $catalog): array
+    {
+        $none = $verdicts['matched'] === 0 && $verdicts['failed'] === 0
+            && count($verdicts['unmatched']) >= SettingsRegistry::SERVARR_NO_MATCH_WARNING_TITLES;
+        $context = $verdicts['context'];
+        $found = $none && $catalog !== null ? $this->titlesElsewhere->find($context, $this->pathMapperFor($context), $catalog, $verdicts['unmatched']) : null;
+        $folders = [];
+        foreach ($this->foldersWithoutAMatch($verdicts, $libraryFolders) as $folder => $titles) {
+            $folders[$folder] = ['titles' => $titles, 'found' => match (true) {
+                $catalog === null => null,
+                !$none => $this->titlesElsewhere->find($context, $this->pathMapperFor($context), $catalog, $titles),
+                $found === null => null,
+                default => array_intersect_key($found, $titles),
+            }];
+        }
+
+        return ['none' => $none, 'found' => $found, 'folders' => $folders];
     }
 
     /** @param string $titles the titles the connection has none of, such as "the 12 titles in /media/Movies" */
@@ -1748,33 +1847,75 @@ class ServarrSyncService implements MediaManagerScanSync
     }
 
     /**
-     * The library folders of at least {@see SettingsRegistry::SERVARR_NO_MATCH_WARNING_TITLES}
-     * titles this pass read whole and of which the connection has none, with how many titles each
-     * holds. A pass over some titles, as a plain scan makes for the ones it found changed, reads a
-     * folder whole only where it asked about every title there that has a file.
+     * Warns that a connection matched none of some titles at their folders but has `$found` of them
+     * under its own paths, so Tabularr keeps those as managed by it.
      *
-     * @param array{context: ServarrContext, matched: int, failed: int, unmatched: list<string>, others: array<string, true>} $verdicts
+     * @param string $titles the titles the connection has none of, such as "the 12 titles in /media/Movies"
+     * @param array<int, string> $found the connection's path of each title it has elsewhere, by title
+     */
+    private function warnOfTitlesElsewhere(ServarrContext $context, string $titles, int $of, array $found): void
+    {
+        [$some, $those] = match (true) {
+            count($found) >= $of => ['them', 'them'],
+            count($found) === 1 => ['1 of them', 'that one'],
+            default => [CountFormatter::format(count($found)) . ' of them', 'those ' . CountFormatter::format(count($found))],
+        };
+        $this->logger->warning(sprintf(
+            '%1$s matched none of %2$s. It has %3$s under %4$s, so Tabularr keeps %5$s as managed by %1$s. '
+            . 'The usual cause is a missing or wrong path mapping. The connection reports paths from its '
+            . 'own machine, which need translation to the paths Tabularr indexes. Check '
+            . SettingsPath::Connections->then('Path Mappings') . '.',
+            LogText::name(self::connectionName($context)),
+            $titles,
+            $some,
+            ListWords::bounded(array_map(LogText::path(...), self::foldersAbove($found))),
+            $those,
+        ), LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The folders a manager keeps these items in, which are the folders above each item's own.
+     *
+     * @param array<int, string> $servicePaths
+     * @return list<string>
+     */
+    private static function foldersAbove(array $servicePaths): array
+    {
+        $folders = array_values(array_unique(array_map(static fn(string $path): string => PathNormalizer::normalize(dirname(PathNormalizer::normalize($path))), $servicePaths)));
+        sort($folders);
+
+        return $folders;
+    }
+
+    /**
+     * The library folders of at least {@see SettingsRegistry::SERVARR_NO_MATCH_WARNING_TITLES}
+     * titles this pass read whole and of which the connection has none, with their titles. A pass
+     * over some titles, as a plain scan makes for the ones it found changed, reads a folder whole
+     * only where it asked about every title there that has a file.
+     *
+     * @param TitleVerdicts $verdicts
      * @param list<string> $libraryFolders
-     * @return array<string, int>
+     * @return array<string, array<int, string>> the title paths of each folder, by title
      */
     private function foldersWithoutAMatch(array $verdicts, array $libraryFolders): array
     {
-        /** @var array<string, array<string, true>> $asked */
+        /** @var array<string, array<int, string>> $asked */
         $asked = [];
-        foreach ($verdicts['unmatched'] as $titlePath) {
-            $asked[self::libraryFolderOf($titlePath, $libraryFolders)][PathNormalizer::normalize($titlePath)] = true;
+        foreach ($verdicts['unmatched'] as $titleId => $titlePath) {
+            $asked[self::libraryFolderOf($titlePath, $libraryFolders)][$titleId] = $titlePath;
         }
         $folders = [];
-        foreach ($asked as $folder => $titlePaths) {
+        foreach ($asked as $folder => $titles) {
             $folder = (string) $folder;
-            if ($folder === '' || isset($verdicts['others'][$folder]) || count($titlePaths) < SettingsRegistry::SERVARR_NO_MATCH_WARNING_TITLES) {
+            if ($folder === '' || isset($verdicts['others'][$folder]) || count($titles) < SettingsRegistry::SERVARR_NO_MATCH_WARNING_TITLES) {
                 continue;
             }
+            $titlePaths = array_fill_keys(array_map(PathNormalizer::normalize(...), $titles), true);
             $there = $this->mediaManagerSatelliteRepository->titlePathsWithFilesUnder($folder)->log($this->resultHandler, __METHOD__);
             if ($there->isFailure() || array_any($there->getValue(), static fn(string $titlePath): bool => !isset($titlePaths[$titlePath]) && self::libraryFolderOf($titlePath, $libraryFolders) === $folder)) {
                 continue;
             }
-            $folders[$folder] = count($titlePaths);
+            $folders[$folder] = $titles;
         }
 
         return $folders;
@@ -1790,7 +1931,7 @@ class ServarrSyncService implements MediaManagerScanSync
      * @param array<int, mixed> $matchedTitleIds
      * @param array<int, true> $unansweredTitleIds
      * @param list<string> $libraryFolders
-     * @return array{context: ServarrContext, matched: int, failed: int, unmatched: list<string>, others: array<string, true>}
+     * @return TitleVerdicts
      */
     private static function albumVerdicts(array $bucket, array $unmatchedTitleIds, array $matchedTitleIds, array $unansweredTitleIds, array $libraryFolders): array
     {
@@ -1798,7 +1939,7 @@ class ServarrSyncService implements MediaManagerScanSync
         $unmatched = array_fill_keys($unmatchedTitleIds, true);
         foreach ($bucket['titles'] as $title) {
             if (isset($unmatched[$title['id']]) && !isset($unansweredTitleIds[$title['id']])) {
-                $verdicts['unmatched'][] = $title['title_path'];
+                $verdicts['unmatched'][$title['id']] = $title['title_path'];
                 continue;
             }
             $verdicts[isset($matchedTitleIds[$title['id']]) ? 'matched' : 'failed']++;
@@ -1840,7 +1981,7 @@ class ServarrSyncService implements MediaManagerScanSync
      * A title is unmatched only after its connection's bulk map answered, so a connection whose
      * map failed or was never loaded has no unmatched titles and stays quiet.
      *
-     * @param array<int, array{context: ServarrContext, matched: int, failed: int, unmatched: list<string>, others: array<string, true>}> $titleVerdicts
+     * @param array<int, TitleVerdicts> $titleVerdicts
      * @param array<string, ServarrCatalog> $bulkMaps typeKey to that connection's catalog
      * @param array<string, bool> $bulkMapFailed
      */

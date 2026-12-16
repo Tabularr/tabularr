@@ -219,8 +219,8 @@ lists what each namespace holds.
 
 ### Load-bearing invariants
 
-Each has a full doc and a PHPStan rule. The guide's "Load-bearing invariants" states each in
-full.
+Each has a full doc and a PHPStan rule or, where the rule is about what a page shows at run
+time, a test that guards it. The guide's "Load-bearing invariants" states each in full.
 
 - Errors are values, not exceptions. Return `Result<T>` and `->log()` every `Result`.
   Catch third-party exceptions only at the adapter boundary. (`docs/RESULT_FLOW.md`)
@@ -274,6 +274,11 @@ full.
   name says it goes somewhere leaves the page. A reload or a redirect happens only where the
   whole app changed under the page, from one reasoned allowlist, which `PageStaysInPlaceTest`
   enforces. See CODING_STANDARDS "The page stays where the person left it".
+- A queued run that waits for a start time set on it, its `not_before` still ahead, is not
+  supposed to run yet, so nothing that shows what is running or about to run shows or counts it
+  until that time, while a run that waits behind a concurrency limit or another run keeps its
+  card. `StartTimeWait` decides it, `ActiveNowCardsTest` and `TaskPartialsControllerTest` guard
+  it, and `docs/TASK_ENGINE.md` "A run that waits for its start time" holds it in full.
 - Developer-facing surfaces are gated on `development_mode`, read with
   `Config::fileSettingBool()`. A new developer-only surface gets the same gate.
 - A task's knobs are declared options that resolve through one precedence chain, and a tier

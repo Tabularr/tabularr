@@ -1445,6 +1445,38 @@ final class TaskDashboardContentViewTest extends TestCase
     }
 
     /**
+     * The rule: a run that waits for its start time, such as a schedule
+     * queued for 12:55 AM, has no card in Active Now and is not counted, while a run that waits
+     * behind another run shows its card and is counted. The waiting run's card is drawn hidden and
+     * marked, so its events read the region again, and the region is read again at its start.
+     * Its history row stays, with its start time, so a person can find it and stop it.
+     */
+    public function testARunThatWaitsForItsStartTimeHasNoCardAndIsNotCounted(): void
+    {
+        $now = 1_800_000_000;
+        $midnight = self::assertSucceeded(TaskJob::fromRow([
+            'id' => 7010, 'task_key' => TaskKeys::scan('scan'), 'status' => 'queued',
+            'created_at' => \App\Core\Utils\DbClock::fromTimestamp($now - 3600),
+            'not_before' => \App\Core\Utils\DbClock::fromTimestamp($now + 900),
+        ]));
+        $behind = self::assertSucceeded(TaskJob::fromRow([
+            'id' => 7011, 'task_key' => TaskKeys::scan('scan-and-update'), 'status' => 'queued',
+            'created_at' => \App\Core\Utils\DbClock::fromTimestamp($now - 60),
+        ]));
+        $html = $this->renderActiveNow(['activeJobs' => [$midnight, $behind], 'jobs' => [$midnight, $behind], 'now' => $now]);
+
+        self::assertMatchesRegularExpression('~<div id="td-active-job-7010"[^>]*\shidden data-task-waits-for-start[\s>]~', $html);
+        self::assertDoesNotMatchRegularExpression('~<div id="td-active-job-7011"[^>]*\shidden[\s>]~', $html);
+        self::assertStringContainsString('>1 active</span>', $html);
+        self::assertStringContainsString('data-task-next-change-ms="900000"', $html);
+        self::assertStringContainsString('id="td-history-job-7010"', $html, 'The run keeps its history row.');
+
+        $alone = $this->renderActiveNow(['activeJobs' => [$midnight], 'jobs' => [$midnight], 'now' => $now]);
+        self::assertMatchesRegularExpression('~<div class="td-active-now" hidden>~', $alone, 'Active Now shows nothing for it alone.');
+        self::assertStringNotContainsString(' active</span>', $alone);
+    }
+
+    /**
      * A run that showed a card keeps it for a while after it ends, with its last status and no
      * Cancel button, and the count beside the heading counts only the runs still active, so it
      * is left out while none is.

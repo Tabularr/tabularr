@@ -100,11 +100,14 @@ class MovedTitleFolder
     }
 
     /**
-     * Moves the stored paths, unless a scan that the folder watcher started during the move was
-     * faster. A scan that moved the title itself leaves no title at the old folder, so there is nothing
-     * to do, and a file row it left there is marked as gone by the scan of that folder. One that has only added a title at the new folder merges the two when it ends, because
-     * each file of the old one is at the new one, so the rows stay where they are until then, as they
-     * do when another title already had that folder: two titles cannot share one.
+     * Moves the stored paths, unless a scan that the folder watcher started during the move, or a
+     * task that met a file of the new folder, was faster. What stands at the new folder is read in
+     * the write, so a move committed a moment before is seen and its rows are not taken a second
+     * time. Such a move leaves no title at the old folder, so there is nothing to do, and a file row
+     * a scan left there is marked as gone by the scan of that folder. A scan that has only added a
+     * title at the new folder merges the two when it ends, because each file of the old one is at
+     * the new one, so the rows stay where they are until then, as they do when another title already
+     * had that folder: two titles cannot share one.
      */
     public function follow(string $oldPath, string $newPath): void
     {
@@ -113,31 +116,38 @@ class MovedTitleFolder
         if ($move->isFailure()) {
             return;
         }
-        $conflicts = $this->storedPaths->conflictsUnder($newPath)->log($this->resultHandler, __METHOD__);
-        if ($conflicts->isFailure()) {
-            return;
-        }
-        $standing = $conflicts->getValue();
-        if ($standing['titles'] > 0 || $standing['live_files'] > 0 || $standing['library_paths'] > 0) {
-            $left = $this->storedPaths->conflictsUnder($oldPath)->log($this->resultHandler, __METHOD__);
-            if ($left->isSuccess() && $left->getValue()['titles'] === 0) {
-                $this->logger->verbose('A library scan has moved the title to ' . LogText::path($newPath) . ' already.', $category);
-                return;
-            }
-            $this->logger->warning(sprintf(
-                'The library already holds a title at "%s", so the title at "%s" keeps its stored paths until the next library scan. If both are still in the library after that scan, merge the two titles to bring their files and history together.',
-                LogText::path($newPath),
-                LogText::path($oldPath),
-            ), $category);
-            return;
-        }
 
         $location = $move->getValue();
-        $rewritten = $this->writeTransaction->run(fn(): Result => $this->storedPaths->rewrite($location));
+        $rewritten = $this->writeTransaction->run(function () use ($location, $newPath): Result {
+            $conflicts = $this->storedPaths->conflictsUnder($newPath);
+            if ($conflicts->isFailure()) {
+                return $conflicts;
+            }
+            $standing = $conflicts->getValue();
+            if ($standing['titles'] > 0 || $standing['live_files'] > 0 || $standing['library_paths'] > 0) {
+                return Result::noOp('The library holds a title at the new folder already.');
+            }
+
+            return $this->storedPaths->rewrite($location);
+        });
         if (!$rewritten instanceof Result) {
             $this->logger->error(sprintf('The stored paths under "%s" were not moved to "%s", because the write did not commit.', LogText::path($oldPath), LogText::path($newPath)), $category);
             return;
         }
-        $rewritten->log($this->resultHandler, __METHOD__);
+        if ($rewritten->getStatus() !== ResultStatus::NoOp) {
+            $rewritten->log($this->resultHandler, __METHOD__);
+            return;
+        }
+
+        $left = $this->storedPaths->conflictsUnder($oldPath)->log($this->resultHandler, __METHOD__);
+        if ($left->isSuccess() && $left->getValue()['titles'] === 0) {
+            $this->logger->verbose('The title was moved to ' . LogText::path($newPath) . ' already.', $category);
+            return;
+        }
+        $this->logger->warning(sprintf(
+            'The library already holds a title at "%s", so the title at "%s" keeps its stored paths until the next library scan. If both are still in the library after that scan, merge the two titles to bring their files and history together.',
+            LogText::path($newPath),
+            LogText::path($oldPath),
+        ), $category);
     }
 }
