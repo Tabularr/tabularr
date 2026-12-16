@@ -131,7 +131,9 @@ every album of it. `LidarrArtistResolver::settleAlbumsOfDeletedArtists()` keeps 
   lost `runtime.db` only starts the count again.
 - A sync is full when it compares every title the connection holds and no request failed. A sync of some
   libraries or titles, and one with a failed request, neither counts nor takes a count away. Until the
-  second full sync, the album stays held and gets no `mediamanager_title_absences` row.
+  second full sync, the album stays held and gets no `mediamanager_title_absences` row, but the pass
+  counts it among the titles the connection does not list, so the closing line of the first sync names
+  it as the second does.
 - A sync of any kind that finds the album again takes its mark away.
 - A list that leaves out the artist of every album the connection holds marks none, and the guard above
   keeps them all and warns.

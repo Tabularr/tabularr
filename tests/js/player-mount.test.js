@@ -36,6 +36,7 @@ import {
     slowStreamPreparationMessage,
     syncNativeSubtitleTracks,
     vttTimeSecs,
+    watchStreamEnd,
 } from "app/player-mount";
 
 describe('preview HLS session cleanup', () => {
@@ -650,6 +651,12 @@ function installFakeShaka() {
                 (this.listeners ??= {})[name] = listener;
             }
 
+            getNetworkingEngine() {
+                return {registerResponseFilter: (filter) => {
+                    this.responseFilter = filter;
+                }};
+            }
+
             load(url, start, mime) {
                 this.loads.push({url, start, mime});
                 return Promise.resolve();
@@ -922,6 +929,174 @@ describe("mountVideoPlayer()", () => {
         player.destroy();
     });
 
+    /**
+     * What a person asks of the player while it changes streams, in each way a stream changes. The
+     * video is an element whose place and pause the test keeps, because jsdom plays nothing, and
+     * taking a stream away sends both back to their start, as a browser does.
+     */
+    describe("while a stream loads", () => {
+        /** @type {*} */
+        let player;
+        let paused = true;
+        const firstPicture = () => {
+            player.video.currentTime = players[0].loads.at(-1).start;
+            player.video.dispatchEvent(new Event("loadeddata"));
+        };
+        /** Lets the promises of the steps before a load run. */
+        const steps = () => new Promise((resolve) => {
+            setTimeout(resolve, 0);
+        });
+        const burn = [{kind: "burn", trackIndex: 0, profile: "preview"}];
+
+        beforeEach(async () => {
+            vi.mocked(HTMLMediaElement.prototype.play).mockImplementation(() => {
+                paused = false;
+                return Promise.resolve();
+            });
+            player = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: false, autoplay: false});
+            paused = true;
+            Object.defineProperty(player.video, "paused", {configurable: true, get: () => paused});
+            await player.ready;
+            firstPicture();
+            player.video.currentTime = 300;
+            const unload = players[0].unload.bind(players[0]);
+            players[0].unload = () => {
+                player.video.currentTime = 0;
+                paused = true;
+                return unload();
+            };
+        });
+
+        afterEach(() => player.destroy());
+
+        it.each([
+            ["the sound track changes", () => player.setAudio(1)],
+            ["a subtitle is burned in", () => player.setSubtitles(burn)],
+        ])("keeps a click made right as %s", async (_name, change) => {
+            const changed = change();
+            player.seek(600);
+            await changed;
+            firstPicture();
+
+            expect(player.currentTime()).toBe(600);
+        });
+
+        it("keeps the last of several clicks, and a place picked on the time bar", async () => {
+            const bar = document.createElement("input");
+            bar.className = "shaka-seek-bar";
+            bar.type = "range";
+            bar.max = "0";
+            player.root.querySelector(".preview-shaka-host").appendChild(bar);
+            const changed = player.setSubtitles(burn);
+            player.seek(42);
+            player.seek(600);
+            // The bar has no length until the new stream is known, so it names no place yet.
+            bar.dispatchEvent(new Event("input", {bubbles: true}));
+            await changed;
+            firstPicture();
+            expect(player.currentTime()).toBe(600);
+
+            const again = player.setSubtitles([]);
+            bar.max = "1200";
+            bar.value = "90";
+            bar.dispatchEvent(new Event("input", {bubbles: true}));
+            await again;
+            firstPicture();
+            // Exactly 90 is where the bar itself left the video, which shaka takes for a start it
+            // has to make again.
+            expect(player.currentTime()).toBeCloseTo(90, 2);
+            expect(player.currentTime()).not.toBe(90);
+        });
+
+        it.each([
+            ["the sound track", () => player.setAudio(1)],
+            ["the burned-in subtitle", () => player.setSubtitles(burn)],
+        ])("plays on after a change of %s when it played, and stays paused when it did not", async (_name, change) => {
+            await change();
+            player.seek(600);
+            firstPicture();
+            expect(paused).toBe(true);
+
+            player.play();
+            await player.setSubtitles([]);
+            await player.setAudio(2);
+            firstPicture();
+            expect(paused).toBe(false);
+            expect(player.currentTime()).toBe(600);
+        });
+
+        it("goes on from the same place when a second change comes before the first has loaded", async () => {
+            const first = player.setAudio(1);
+            await steps();
+            const second = player.setAudio(0);
+            await Promise.all([first, second]);
+            firstPicture();
+
+            expect(players[0].loads.at(-1).url).toMatch(/\/hls\/0\/playlist/);
+            expect(player.currentTime()).toBe(300);
+        });
+
+        it("leaves the newer stream alone when the one it replaced fails", async () => {
+            let refuse = () => undefined;
+            const load = players[0].load.bind(players[0]);
+            players[0].load = () => {
+                players[0].load = load;
+                return new Promise((_resolve, reject) => {
+                    refuse = () => reject(new Error("LOAD_INTERRUPTED"));
+                });
+            };
+            const first = player.setAudio(1);
+            await steps();
+            const second = player.setAudio(2);
+            await steps();
+            const unloads = vi.spyOn(players[0], "unload");
+            refuse();
+            await Promise.all([first, second]);
+
+            expect(unloads).not.toHaveBeenCalled();
+            expect(players[0].loads.at(-1).url).toMatch(/\/hls\/2\/playlist/);
+        });
+
+        it("takes a burned-in subtitle out again when it is unchosen before it has loaded", async () => {
+            const chosen = player.setSubtitles(burn);
+            await steps();
+            await player.setSubtitles([]);
+            await chosen;
+
+            expect(players[0].loads.at(-1).url).not.toContain("sub=");
+            expect(player.subtitleState().burnTrack).toBeNull();
+            player.destroy();
+            expect(new Set(beaconUrls()).size).toBe(beaconUrls().length);
+        });
+
+        it("keeps a click made while the player recovers from a stall", async () => {
+            vi.useFakeTimers();
+            const stalled = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: false, autoplay: false});
+            await stalled.ready;
+            stalled.video.dispatchEvent(new Event("loadeddata"));
+            const own = players.at(-1);
+            let playing = true;
+            Object.defineProperty(stalled.video, "paused", {configurable: true, get: () => !playing});
+            stalled.video.currentTime = 300;
+            own.unload = () => {
+                stalled.video.currentTime = 0;
+                playing = false;
+                stalled.seek(600);
+                return Promise.resolve();
+            };
+            // The first kick nudges the video, and the second loads the stream again.
+            await vi.advanceTimersByTimeAsync(40000);
+            vi.useRealTimers();
+            expect(own.loads).toHaveLength(2);
+            expect(own.loads[1].start).toBeCloseTo(300.1);
+            stalled.video.currentTime = own.loads[1].start;
+            stalled.video.dispatchEvent(new Event("loadeddata"));
+
+            expect(stalled.currentTime()).toBe(600);
+            stalled.destroy();
+        });
+    });
+
     it("tells the person when shaka jumped away from the time they asked for, over HLS alone", async () => {
         for (const canDirectPlay of [false, true]) {
             const player = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/ui/files/7/serve", canDirectPlay});
@@ -1170,5 +1345,87 @@ describe("mountVideoPlayer()", () => {
         expect(new URL(players[0].loads[0].url, "http://localhost").searchParams.get("_csrf")).toBe("renewed");
         mounted.destroy();
         vi.mocked(csrfToken).mockReturnValue("test-csrf");
+    });
+});
+
+/**
+ * A stand-in for shaka that takes one segment at a time: the answer passes the response filter, its
+ * pictures join the buffer, and the player says the segment was taken.
+ */
+describe("the real end of a converted stream", () => {
+    /** @type {*} */
+    let media;
+    /** @type {Array<[number, number]>} */
+    let ranges;
+    /** @type {(segment: {startTime: number, endTime: number}, holds: [number, number], isLast?: boolean) => void} */
+    let take;
+    const moved = vi.fn();
+
+    beforeEach(() => {
+        ranges = [];
+        moved.mockClear();
+        media = {currentTime: 0, buffered: {
+            get length() {
+                return ranges.length;
+            },
+            start: (/** @type {number} */ at) => ranges[at][0],
+            end: (/** @type {number} */ at) => ranges[at][1],
+        }};
+        let filter = /** @type {(...args: *[]) => void} */ (() => undefined);
+        const listeners = /** @type {Record<string, (event: *) => void>} */ ({});
+        watchStreamEnd({
+            getNetworkingEngine: () => ({registerResponseFilter: (/** @type {*} */ given) => {
+                filter = given;
+            }}),
+            addEventListener: (/** @type {string} */ name, /** @type {*} */ listener) => {
+                listeners[name] = listener;
+            },
+        }, media, moved);
+        take = (segment, holds, isLast = false) => {
+            filter(1, {headers: isLast ? {"x-tabularr-last-segment": "1"} : {}}, {segment});
+            ranges = [holds];
+            listeners.segmentappended({start: segment.startTime, end: segment.endTime});
+        };
+    });
+
+    it("ends the stream after the segment the server marks, and after no other", () => {
+        const middle = {startTime: 1180, endTime: 1184};
+        const last = {startTime: 1184, endTime: 1188};
+
+        take(middle, [1150, 1196]);
+        take(last, [1150, 1200], true);
+
+        expect(middle.endTime).toBe(1184);
+        expect(last.endTime).toBe(Infinity);
+    });
+
+    it("leaves a seek that found its picture where it is", () => {
+        media.currentTime = 1190;
+
+        take({startTime: 1184, endTime: 1188}, [1150, 1200], true);
+
+        expect(media.currentTime).toBe(1190);
+        expect(moved).not.toHaveBeenCalled();
+    });
+
+    it("takes a seek past the end back to the first picture before it, and says it was its own move", () => {
+        media.currentTime = 1225;
+
+        take({startTime: 1216, endTime: 1220}, [1150, 1184]);
+        expect(media.currentTime).toBe(1225);
+        take({startTime: 1220, endTime: 1224}, [1184, 1200], true);
+
+        expect(media.currentTime).toBe(1184);
+        expect(moved).toHaveBeenCalledTimes(1);
+    });
+
+    it("goes on past a segment that was the last one before another seek and is not now", () => {
+        const segment = {startTime: 1184, endTime: 1188};
+        take(segment, [1184, 1200], true);
+
+        take(segment, [1150, 1184], true);
+        take(segment, [1140, 1184]);
+
+        expect(segment.endTime).toBe(1188);
     });
 });

@@ -42,11 +42,17 @@ final readonly class HlsFirstSegment
         if (!is_file($path)) {
             return $closed ? HlsFirstSegmentState::NoPicture : HlsFirstSegmentState::Waiting;
         }
-        if (self::isPlayable((string) @file_get_contents($path, length: self::READ_BYTES))) {
+        if (self::isPlayableFile($path)) {
             return HlsFirstSegmentState::Ready;
         }
 
         return $closed ? HlsFirstSegmentState::NoPicture : HlsFirstSegmentState::Waiting;
+    }
+
+    /** Whether a segment holds the start of a picture, or sound alone in a file without video. */
+    public static function isPlayableFile(string $path): bool
+    {
+        return self::isPlayable((string) @file_get_contents($path, length: self::READ_BYTES));
     }
 
     /**

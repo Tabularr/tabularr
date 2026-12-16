@@ -140,6 +140,81 @@ final class MovedTitleClaimsTest extends TestCase
         self::assertFalse($this->claims(listed: true)->follow($new, $new . '/Season 01/a.mkv', self::NOW), 'The folder has its title now.');
     }
 
+    /**
+     * A series Sonarr moved to the folder of another library follows into that library, so the
+     * Media Table, the library's statistics, and a purge of either library count each file where it
+     * is. A scan finds the files at their paths already and leaves their library as it is.
+     */
+    public function testATitleThatFollowsIntoAnotherLibrarysFolderHasItsFilesInThatLibrary(): void
+    {
+        $old = $this->root . '/Series/ANIME/11eyes (2009) {tvdb-117851}';
+        $new = $this->root . '/Series/ANIME-DUB/11eyes (2009) {tvdb-117851}';
+        mkdir($new);
+        foreach ([1 => 'Anime', 2 => 'Anime Dub'] as $libraryId => $name) {
+            $this->db()->exec("INSERT INTO libraries (id, config_key, name) VALUES ($libraryId, 'library_$libraryId', '$name')");
+        }
+        $this->db()->exec("INSERT INTO library_paths (library_id, path, media_type) VALUES (1, '{$this->root}/Series/ANIME', 'series'), (2, '{$this->root}/Series/ANIME-DUB', 'series')");
+        $id = $this->heldTitle($old, MediaKind::Series);
+        $this->db()->exec("INSERT INTO media_items (id, media_title_id, created_at, updated_at) VALUES (1, $id, '" . self::NOW . "', '" . self::NOW . "')");
+        foreach ([1 => $old . '/Season 01/a.mkv', 2 => $old . '/poster.jpg'] as $fileId => $path) {
+            $this->db()->exec(sprintf("INSERT INTO media_files (id, media_item_id, library_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (%d, 1, 1, '%s', '%s', 'mkv', 1, 1, '%s')", $fileId, $path, basename($path), self::NOW));
+        }
+
+        self::assertTrue($this->claims(listed: true)->follow($new, $new . '/Season 01/a.mkv', self::NOW));
+
+        self::assertSame([2, 2], [$this->db()->querySingle('SELECT library_id FROM media_files WHERE id = 1'), $this->db()->querySingle('SELECT library_id FROM media_files WHERE id = 2')]);
+    }
+
+    /**
+     * A rename that moves the same title in the moment between the check for what stands at the new
+     * folder and the write is seen by the write, so the title is not moved a second time. A second
+     * move found nothing left at the old folder and took the NFO file the first had just moved there,
+     * with the person's lock on it.
+     */
+    public function testARenameThatMovedTheTitleAMomentBeforeIsNotMovedOverAgain(): void
+    {
+        $old = $this->root . '/Series/ANIME/11eyes (2009) {tvdb-117851}';
+        $new = $this->root . '/Series/ANIME/11eyes (2009) {tvdb-117851} {tmdb-5}';
+        mkdir($new);
+        $id = $this->heldTitle($old, MediaKind::Series);
+        $this->db()->exec("INSERT INTO media_items (id, media_title_id, created_at, updated_at) VALUES (1, $id, '" . self::NOW . "', '" . self::NOW . "')");
+        $this->db()->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (1, 1, '$old/Season 01/a.mkv', 'a.mkv', 'mkv', 1, 1, '" . self::NOW . "')");
+        $this->db()->exec("INSERT INTO nfo_files (file_path, role_kind, media_title_id, file_size, file_mtime, locked, created_at, updated_at) VALUES ('$old/tvshow.nfo', 'series', $id, 1, 1, 1, '" . self::NOW . "', '" . self::NOW . "')");
+        $rename = new class ($this->main(), self::createStub(LoggerInterface::class), new SqliteRunnerFactory(), $this->main()->getDatabasePath(), $old, $new) extends MediaLocationMoveRepository {
+            private bool $armed = true;
+
+            public function __construct(MainDatabase $main, LoggerInterface $logger, SqliteRunnerFactory $factory, private readonly string $path, private readonly string $old, private readonly string $new)
+            {
+                parent::__construct($main, $logger, $factory);
+            }
+
+            /** The rename commits its own move right after this read, when no write holds the database. */
+            public function conflictsUnder(string $prefix): Result
+            {
+                $standing = parent::conflictsUnder($prefix);
+                if ($this->armed) {
+                    $this->armed = false;
+                    $other = new \SQLite3($this->path);
+                    $other->busyTimeout(0);
+                    if (@$other->exec('BEGIN IMMEDIATE')) {
+                        foreach (['media_titles' => 'title_path', 'media_files' => 'file_path', 'nfo_files' => 'file_path'] as $table => $column) {
+                            $other->exec("UPDATE $table SET $column = '{$this->new}' || substr($column, " . (mb_strlen($this->old) + 1) . ") WHERE $column LIKE '{$this->old}%'");
+                        }
+                        $other->exec('COMMIT');
+                    }
+                    $other->close();
+                }
+
+                return $standing;
+            }
+        };
+
+        $this->claims(listed: true, storedPaths: $rename)->follow($new, $new . '/Season 01/b.mkv', self::NOW);
+
+        self::assertSame([$new], $this->titlePaths());
+        self::assertSame(1, $this->db()->querySingle("SELECT locked FROM nfo_files WHERE file_path = '$new/tvshow.nfo'"));
+    }
+
     /** A folder that already holds a file of the library is left to the next scan, so no path gets two live rows. */
     public function testATitleDoesNotFollowToAFolderThatHoldsAFileOfTheLibrary(): void
     {
@@ -296,7 +371,7 @@ final class MovedTitleClaimsTest extends TestCase
         self::assertSame([], $this->asked);
     }
 
-    private function claims(bool $listed, bool $served = true): MovedTitleClaims
+    private function claims(bool $listed, bool $served = true, ?MediaLocationMoveRepository $storedPaths = null): MovedTitleClaims
     {
         $listing = self::createStub(MediaManagerTitleListing::class);
         $listing->method('listsTitleAt')->willReturnCallback(function (string $titlePath, string $folder) use ($listed): Result {
@@ -331,7 +406,7 @@ final class MovedTitleClaimsTest extends TestCase
                 new LibraryPath($this->root . '/Albums-B', 'music', 1, null, false),
             ])),
             new ShortenedFileNameRepository($this->main(), $logger, new SqliteRunnerFactory()),
-            new MediaLocationMoveRepository($this->main(), $logger, new SqliteRunnerFactory()),
+            $storedPaths ?? new MediaLocationMoveRepository($this->main(), $logger, new SqliteRunnerFactory()),
         );
     }
 

@@ -1380,6 +1380,7 @@ class ServarrSyncService implements MediaManagerScanSync
             );
             // An album whose artist is gone from Lidarr is let go by the second full sync in a row
             // that finds neither. A walk with a failed fetch says nothing about it.
+            $kept = [];
             if ($this->fetchFailures->count() === $bucketFailuresBefore) {
                 $departed = $this->lidarrArtistResolver->settleAlbumsOfDeletedArtists(
                     $bucket['context'],
@@ -1402,6 +1403,11 @@ class ServarrSyncService implements MediaManagerScanSync
                 $stats->noteNotListed(basename($albumFolder), self::connectionLabel($bucket['context']), leavesLibraryOpen: false, libraryFolder: self::libraryFolderOf($albumFolder, $libraryFolders));
                 $releasedConnectionOf[$albumTitleId] = $bucket['context']->getDbId() ?? 0;
                 $releasingContexts[$bucket['context']->getDbId() ?? 0] = $bucket['context'];
+            }
+            // An album kept for the next full sync is one Lidarr does not have all the same, so the
+            // closing line counts it as it counts the one let go.
+            foreach ($kept as $albumTitleId) {
+                $stats->noteNotListed(basename((string) ($albumFolders[$albumTitleId] ?? '')), self::connectionLabel($bucket['context']), leavesLibraryOpen: false);
             }
             // The walk answers for an artist's albums together, so a failed fetch anywhere in
             // it leaves every album of the bucket unanswered, and a walk that failed keeps no

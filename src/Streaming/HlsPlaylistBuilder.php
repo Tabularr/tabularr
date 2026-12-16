@@ -21,6 +21,16 @@ namespace App\Streaming;
 final class HlsPlaylistBuilder
 {
     /**
+     * How many segments {@see withSpareSegments()} names past the end. A restart begins at the
+     * keyframe before the time it is asked for, so this many segments of 4 seconds leave room for
+     * keyframes more than six minutes apart.
+     */
+    private const int SPARE_SEGMENTS = 100;
+
+    /** How long each of them is said to play, which is too short for a person to see in the length. */
+    private const float SPARE_SECONDS = 0.001;
+
+    /**
      * `$playlist` with `$name=$value` added to the query of every URI line. A tag line, which
      * starts with `#`, and a blank line are left as they are, and so is each line's ending.
      */
@@ -256,6 +266,39 @@ final class HlsPlaylistBuilder
         }
 
         return implode("\n", $lines) . "\n";
+    }
+
+    /**
+     * A guessed playlist with spare segments after its last one.
+     *
+     * A restart numbers its segments from the one that was asked for, but it begins at the keyframe
+     * before that one's time. So close to the end of the file it can write more segments than the
+     * guess still has names for, and a player that has taken the last name ends the video there,
+     * before its real end. The server marks the real last segment, so the rest is never asked for.
+     */
+    public function withSpareSegments(string $playlist, string $sidParam): string
+    {
+        $segments = $this->parsePlaylistSegments($playlist)['segments'];
+        $next = $segments === [] ? 0 : max(array_keys($segments)) + 1;
+        $lines = [];
+        for ($i = $next; $i < $next + self::SPARE_SEGMENTS; $i++) {
+            $lines[] = sprintf('#EXTINF:%.6f,', self::SPARE_SECONDS);
+            $lines[] = sprintf('seg_%05d.ts%s', $i, $sidParam);
+        }
+
+        return rtrim($playlist, "\n") . "\n" . implode("\n", $lines) . "\n";
+    }
+
+    /**
+     * The segments a playlist lists, each with how long it plays, and whether the list is finished.
+     *
+     * @return array{durations: array<int, float>, isFinished: bool}
+     */
+    public function listedSegments(string $playlistContent): array
+    {
+        $parsed = $this->parsePlaylistSegments($playlistContent);
+
+        return ['durations' => $parsed['segments'], 'isFinished' => $parsed['isComplete']];
     }
 
     /**

@@ -361,6 +361,33 @@ final class FolderLockTest extends TestCase
         self::assertSame(4, $this->next($repo));
     }
 
+    /**
+     * A rename of one library that waits behind a long conversion, a conversion in another library,
+     * and a conversion that covers both: each starts once what it waits for ends, the rename before
+     * the conversion that covers its library, and no run waits for one queued after it.
+     */
+    public function testARenameOfOneLibraryAndConversionsOfTwoEachStartInTurn(): void
+    {
+        $repo = $this->repo(HostPlatform::Linux);
+        $this->job(1, ConvertToMkv::class, 'running', ['/tv/Show/a.mp4'], getmypid() ?: 0);
+        $this->startedAgo(1, SettingsRegistry::QUEUE_TURN_YIELD_SECONDS + 60);
+        $this->job(2, RenameFromMediaInfo::class, 'queued', ['/tv']);
+        $this->job(3, ConvertToMkv::class, 'queued', ['/tv/Show/b.mp4', '/movies/Film/c.mp4']);
+        $this->job(4, ConvertToMp4::class, 'queued', ['/movies/Film/c.mp4']);
+        $this->job(5, ConvertToMkv::class, 'queued', ['/movies/Other/d.mp4']);
+
+        self::assertSame(5, $this->next($repo), 'A conversion of other movies is held back by nothing.');
+        self::assertNull($this->next($repo), 'The conversion of both libraries stays behind the rename, and the conversion of its movie behind it.');
+        $this->end(1);
+        self::assertSame(2, $this->next($repo));
+        self::assertNull($this->next($repo));
+        $this->end(2);
+        self::assertSame(3, $this->next($repo));
+        self::assertNull($this->next($repo));
+        $this->end(3);
+        self::assertSame(4, $this->next($repo));
+    }
+
     /** A conversion that waits for a short run too gives its turn up with the run before it, so a later import is not kept behind both. */
     public function testAConversionBehindARunThatGaveUpItsTurnHoldsBackNoImport(): void
     {
