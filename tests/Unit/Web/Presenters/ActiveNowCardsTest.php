@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Presenters;
 
+use App\Config\SettingsRegistry;
 use App\Core\Utils\DbClock;
 use App\Tasks\Jobs\TaskJob;
 use App\Web\Presenters\ActiveNowCards;
@@ -153,12 +154,67 @@ final class ActiveNowCardsTest extends TestCase
         self::assertSame(0, $cards->nextChangeMs);
     }
 
-    private function job(int $id, string $status, int $created, ?int $finished = null): TaskJob
+    /**
+     * The owner's rule of 2026-12-16: a run that waits for a start time set on it, such as a
+     * schedule queued for 12:55 AM, is not supposed to run yet, so it has no card and is not
+     * counted until that time, when its card shows by itself.
+     */
+    public function testARunThatWaitsForItsStartTimeHasNoCardAndIsNotCountedUntilThatTime(): void
+    {
+        $waiting = $this->job(1, 'queued', created: self::NOW - 3600, notBefore: self::NOW + 600);
+
+        $cards = ActiveNowCards::of([$waiting], [], self::NOW);
+
+        self::assertCount(1, $cards->cards, 'Its card is drawn, hidden, so its events find it.');
+        self::assertFalse($cards->cards[0]['shown']);
+        self::assertTrue($cards->cards[0]['waitsForStart']);
+        self::assertSame(0, $cards->shownUnfinished(), 'Active Now does not count it.');
+        self::assertFalse($cards->anyShown(), 'Active Now shows nothing for it.');
+        self::assertSame(600_000, $cards->nextChangeMs, 'The region is read again when the run starts.');
+
+        $atItsStart = ActiveNowCards::of([$waiting], [], self::NOW + 600);
+        self::assertTrue($atItsStart->cards[0]['shown'], 'Its card shows when its start time comes.');
+        self::assertFalse($atItsStart->cards[0]['waitsForStart']);
+        self::assertSame(1, $atItsStart->shownUnfinished());
+    }
+
+    /** A run that waits only for a concurrency limit or another run is really waiting to run, so it keeps its card. */
+    public function testARunThatWaitsForAConcurrencyLimitKeepsItsCard(): void
+    {
+        $cards = ActiveNowCards::of([
+            $this->job(1, 'running', created: self::NOW - 60),
+            $this->job(2, 'queued', created: self::NOW - 30),
+        ], [], self::NOW);
+
+        self::assertSame([true, true], array_column($cards->cards, 'shown'));
+        self::assertSame(2, $cards->shownUnfinished());
+    }
+
+    /** A start time the clock left farther ahead than any launch waits is started by the queue at once, so it shows as any run does. */
+    public function testAStartTimeFartherAheadThanAnyLaunchWaitsShowsItsCard(): void
+    {
+        $cards = ActiveNowCards::of([$this->job(1, 'queued', created: self::NOW - 30, notBefore: self::NOW + SettingsRegistry::TASK_LAUNCH_DELAY_LIMIT_SECONDS + 60)], [], self::NOW);
+
+        self::assertTrue($cards->cards[0]['shown']);
+        self::assertSame(1, $cards->shownUnfinished());
+    }
+
+    /** A run brought forward to now, such as one that writes "Starts now, because ...", shows its card at once. */
+    public function testARunBroughtForwardToNowShowsItsCardAtOnce(): void
+    {
+        $cards = ActiveNowCards::of([$this->job(1, 'queued', created: self::NOW - 3600, notBefore: self::NOW)], [], self::NOW);
+
+        self::assertTrue($cards->cards[0]['shown']);
+        self::assertSame(1, $cards->shownUnfinished());
+    }
+
+    private function job(int $id, string $status, int $created, ?int $finished = null, ?int $notBefore = null): TaskJob
     {
         return self::assertSucceeded(TaskJob::fromRow([
             'id' => $id,
             'task_key' => 'abcd1234',
             'status' => $status,
+            'not_before' => $notBefore === null ? null : DbClock::fromTimestamp($notBefore),
             'created_at' => DbClock::fromTimestamp($created),
             'started_at' => DbClock::fromTimestamp($created),
             'finished_at' => $finished === null ? null : DbClock::fromTimestamp($finished),

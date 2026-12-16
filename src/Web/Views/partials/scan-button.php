@@ -22,7 +22,12 @@ use App\Web\Presenters\ViewEscape;
  * requests before either lands.
  *
  * Variables:
- * @param bool  $scanActive       true when any scan-family job is queued, running or starting
+ * A queued scan that waits for its start time is not active, because it is not supposed to run
+ * yet, so the button names when the first such scan starts in `data-next-start-ms`, and
+ * app/start-time-reads has the wrapper read it again then.
+ *
+ * @param bool  $scanActive       true when any scan-family job is queued, running or starting,
+ *        without the scans that wait for their start time
  * @param int   $scanCount        how many scan-family jobs are active, including queued jobs
  * @param int   $scanQueuedCount  how many scan-family jobs are waiting, at status 'queued'
  * @param array<string, string> $scanPresetState  preset name to 'running' or 'queued',
@@ -32,6 +37,8 @@ use App\Web\Presenters\ViewEscape;
  *        to tell "no scan has run" apart from "a scan ran and indexed nothing", which are
  *        the same empty table.
  * @param bool  $scanSmall        true for the compact button of a detail head
+ * @param int   $scanNextStartMs  how long until the first scan that waits for its start time
+ *        starts, or 0 when none waits
  * @param int   $scanLastCompletedSkipped  that job's `result_skipped`: files the scan
  *        refused because no configured library owned them.
  */
@@ -43,6 +50,7 @@ $scanPresetState = is_array($scanPresetState ?? null) ? $scanPresetState : [];
 $scanLastCompletedId = max(0, Cast::toInt($scanLastCompletedId ?? 0));
 $scanSmall = (bool) ($scanSmall ?? false);
 $scanLastCompletedSkipped = max(0, Cast::toInt($scanLastCompletedSkipped ?? 0));
+$scanNextStartMs = max(0, Cast::toInt($scanNextStartMs ?? 0));
 
 $queueLabel = CountFormatter::withNoun($scanQueuedCount, 'scan queued', 'scans queued');
 $countLabel = CountFormatter::withNoun($scanCount, 'scan active', 'scans active');
@@ -65,6 +73,7 @@ $title = $scanActive
         data-scan-queued-count="<?= $scanQueuedCount ?>"
         data-scan-last-completed-id="<?= $scanLastCompletedId ?>"
         data-scan-last-completed-skipped="<?= $scanLastCompletedSkipped ?>"
+        <?= $scanNextStartMs > 0 ? 'data-next-start-ms="' . $scanNextStartMs . '"' : '' ?>
         data-scan-preset-state="<?= ViewEscape::jsonAttribute(
             // Cast to object so "nothing active" reaches the client as `{}` and not as
             // PHP's `[]` for an empty map, which the reader has to reject as not-a-map.

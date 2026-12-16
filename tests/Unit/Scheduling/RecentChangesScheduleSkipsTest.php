@@ -9,6 +9,7 @@ use App\Config\Model\LibraryPath;
 use App\Config\Registry\LibraryRegistry;
 use App\Connections\Registry\Connection;
 use App\Core\Models\Result;
+use App\Core\Utils\DbClock;
 use App\Library\RecentChanges\RecentChangesSync;
 use App\Scheduling\Models\Schedule;
 use App\Scheduling\RecentChangesScheduleSkips;
@@ -43,6 +44,24 @@ final class RecentChangesScheduleSkipsTest extends TestCase
 
         self::assertTrue($reason->isSuccess(), $reason->getMessage());
         self::assertSame($sentence, $reason->getValue());
+    }
+
+    /**
+     * A library scan that waits for its start time has no card anywhere, but it still runs, so
+     * the run it would join is skipped as it always was: what this reads is unchanged.
+     */
+    public function testAScanThatWaitsForItsStartTimeStillSkipsTheRun(): void
+    {
+        $waiting = TaskJob::fromRow([
+            'id' => 7, 'task_key' => TaskKeys::scan('scan'), 'status' => 'queued', 'target_paths_json' => '[]',
+            'not_before' => DbClock::fromTimestamp(time() + 3600), 'trigger_source' => 'schedule',
+            'queued_at' => '2026-11-21 00:00:00', 'created_at' => '2026-11-21 00:00:00', 'updated_at' => '2026-11-21 00:00:00',
+        ]);
+        self::assertTrue($waiting->isSuccess(), $waiting->getMessage());
+
+        $reason = $this->skips([$waiting->getValue()], [self::connection()])->reasonFor($this->schedule(ScheduleSeeder::RECENT_CHANGES));
+
+        self::assertSame('Skipped while a library scan is active.', $reason->getValue());
     }
 
     public function testNoConnectionWithAFeedSkipsTheRun(): void

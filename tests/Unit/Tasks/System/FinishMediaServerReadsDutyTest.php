@@ -18,7 +18,6 @@ use App\MediaServer\Sync\MediaServerOwedReads;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJobRepository;
-use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\System\FinishMediaServerReadsDuty;
 use App\Tasks\System\FinishMediaServerReadsSystemTask;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -37,7 +36,6 @@ final class FinishMediaServerReadsDutyTest extends TestCase
     private MediaServerOwedReads&MockObject $pending;
     private TaskHandler&MockObject $handler;
     private TaskJobRepository&MockObject $jobs;
-    private ?TaskQueueRepository $queue = null;
     private SettableMonotonicClock $clock;
     private ?OrderFollowUps $orderFollowUps = null;
 
@@ -145,9 +143,7 @@ final class FinishMediaServerReadsDutyTest extends TestCase
         $this->pending->expects(self::never())->method('nextFollowUp');
         $this->jobs->expects(self::once())->method('countActiveByTaskKey')->willReturn(Result::successWithInt(1));
         $this->handler->expects(self::never())->method('launch');
-        $queue = $this->createMock(TaskQueueRepository::class);
-        $this->queue = $queue;
-        $queue->expects(self::once())->method('wakeWaitingRuns')
+        $this->handler->expects(self::once())->method('wakeWaitingRuns')
             ->with(TaskKeys::of(FinishMediaServerReadsSystemTask::class), DbClock::fromTimestamp($due), self::stringStartsWith('A media server does not show a series in its new episode order yet, so this run looks again at '))
             ->willReturn(Result::successWithInt(1));
 
@@ -160,9 +156,7 @@ final class FinishMediaServerReadsDutyTest extends TestCase
         $this->pending->expects(self::never())->method('nextFollowUp');
         $this->jobs->expects(self::once())->method('countActiveByTaskKey')->willReturn(Result::successWithInt(1));
         $this->handler->expects(self::never())->method('launch');
-        $queue = $this->createMock(TaskQueueRepository::class);
-        $this->queue = $queue;
-        $queue->expects(self::never())->method('wakeWaitingRuns');
+        $this->handler->expects(self::never())->method('wakeWaitingRuns');
 
         self::assertTrue($this->duty()->tick()->isNoOp());
     }
@@ -235,7 +229,6 @@ final class FinishMediaServerReadsDutyTest extends TestCase
             $this->jobs,
             $this->clock,
             new ResultHandler(self::createStub(LoggerInterface::class)),
-            $this->queue ?? self::createStub(TaskQueueRepository::class),
             new DateFormatterFactory(self::createStub(Config::class), new AutomaticSettings()),
         );
     }

@@ -19,6 +19,7 @@ use App\Core\Process\ProcessSwitch;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\DisplayUtils;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
@@ -28,6 +29,7 @@ use App\Library\TitleTags\TitleTagPolicyService;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Batch\Models\FileSource;
 use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\Support\TaskRunEventRecorder;
 use App\Tasks\Jobs\FirstScanHold;
@@ -1110,8 +1112,7 @@ class TaskHandler
      */
     public function launchNow(array $input): Result
     {
-        $woken = $this->taskQueueRepository
-            ->wakeWaitingRuns(Cast::toString($input['task_key'] ?? ''), DbClock::now(), self::BROUGHT_FORWARD_LINE)
+        $woken = $this->wakeWaitingRuns(Cast::toString($input['task_key'] ?? ''), DbClock::now(), self::BROUGHT_FORWARD_LINE)
             ->log($this->resultHandler, __METHOD__);
         $launched = $this->launch($input);
         // A launch that joins a waiting run returns before it drains the queue, so the run brought
@@ -1121,6 +1122,31 @@ class TaskHandler
         }
 
         return $launched;
+    }
+
+    /**
+     * Brings the start of each run of the task that waits in the queue forward to `$notBefore`, as
+     * {@see TaskQueueRepository::wakeWaitingRuns()} does, and announces each run it changed with
+     * `$line`, because a run that waits for its start time has no card or count on any page until
+     * its start comes, and a run brought forward to now shows them at once, even when it then
+     * waits behind another run. Starting the runs is the caller's part.
+     *
+     * @param string $notBefore The instant the runs start, as canonical naive-UTC text.
+     * @return Result<int> How many runs start sooner.
+     */
+    public function wakeWaitingRuns(string $taskKey, string $notBefore, string $line): Result
+    {
+        $woken = $this->taskQueueRepository->wakeWaitingRuns($taskKey, $notBefore, $line);
+        if ($woken->isFailure()) {
+            return $woken;
+        }
+        foreach ($woken->getValue() as $jobId) {
+            $this->mercurePublisher->publishJobQueued($jobId, $taskKey, JobLifecycle::Queued->value, 0, DisplayUtils::stripColor($line))
+                ->log($this->resultHandler, __METHOD__);
+        }
+
+        return Result::successWithInt(count($woken->getValue()), 'Waiting runs brought forward.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

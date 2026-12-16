@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\Jobs;
 
-use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\SqlFragment;
@@ -2171,14 +2170,18 @@ class TaskQueueRepository
      * read a new change adds, wakes it then rather than at the time it asked for. A run with no
      * `not_before` never asked to wait, and one a person stopped is left as it is.
      *
+     * The ids of the runs it changed come back, so the caller announces each one, because a page
+     * that leaves out a run that waits for its start time shows it once its start has come.
+     *
      * @param string $notBefore The instant the run looks again, as canonical naive-UTC text.
-     * @return Result<int> How many runs look sooner now.
+     * @return Result<list<int>> The runs that look sooner now.
      */
     public function wakeWaitingRuns(string $taskKey, string $notBefore, string $line): Result
     {
-        return $this->sqliteStatementRunner->execute(
+        $woken = $this->sqliteStatementRunner->executeReturning(
             "UPDATE \"jobs\" SET not_before = :not_before, latest_log_line = :line, updated_at = CURRENT_TIMESTAMP
-              WHERE task_key = :task_key AND status = 'queued' AND not_before IS NOT NULL AND not_before > :not_before AND cancel_requested_at IS NULL",
+              WHERE task_key = :task_key AND status = 'queued' AND not_before IS NOT NULL AND not_before > :not_before AND cancel_requested_at IS NULL
+              RETURNING id",
             [
                 ':not_before' => [$notBefore, SQLITE3_TEXT],
                 ':line'       => [DisplayUtils::stripColor($line), SQLITE3_TEXT],
@@ -2187,6 +2190,13 @@ class TaskQueueRepository
             'wake waiting runs',
             LogCategory::forClass(self::class),
         );
+        if ($woken->isFailure()) {
+            return $woken;
+        }
+        $ids = array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $woken->getValue());
+        sort($ids);
+
+        return Result::successWithArray($ids, 'Waiting runs woken.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -2717,12 +2727,12 @@ class TaskQueueRepository
     /**
      * The condition under which a queued job's wait is over: it has none, its instant has
      * passed, or its instant lies farther ahead than any launch waits, which a clock that ran
-     * ahead and was set right leaves behind. The limit is a literal integer.
+     * ahead and was set right leaves behind. {@see StartTimeWait} owns it, because the pages
+     * that leave a waiting run out must agree with the queue on when its wait ends.
      */
     private static function waitIsOver(): string
     {
-        return "(not_before IS NULL OR not_before <= CURRENT_TIMESTAMP OR not_before > datetime('now', '+"
-            . SettingsRegistry::TASK_LAUNCH_DELAY_LIMIT_SECONDS . " seconds'))";
+        return StartTimeWait::overSql();
     }
 
     /**

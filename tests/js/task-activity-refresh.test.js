@@ -388,6 +388,45 @@ describe('updateTaskActivityProgress()', () => {
         expect(window.htmx.trigger).toHaveBeenCalledTimes(1);
         expect(window.htmx.trigger).toHaveBeenCalledWith(activeResults, 'refresh');
     });
+
+    // The owner's rule of 2026-12-16: a run that waits for its start time has its card drawn
+    // hidden, so its start, or a change that brings it forward, reads Active Now again, which
+    // shows the card at once.
+    it('reads Active Now again for an event of a run that waits for its start time', () => {
+        activeResults.innerHTML = `
+            <div id="td-active-job-42" class="td-run td-is-queued is-queued" data-task-status="queued" data-task-active-card hidden data-task-waits-for-start>
+                <span class="td-progress-pct">0%</span>
+            </div>`;
+
+        updateTaskActivityProgress({task_job_id: 42, status: 'queued', percent: 0, message: 'Starts now, because a change you made left work for it.'});
+
+        expect(window.htmx.trigger).toHaveBeenCalledWith(activeResults, 'refresh');
+    });
+
+    // A run that goes back to the queue may wait for a start time now, which only the server can
+    // tell, so its card is read again and leaves while it waits.
+    it('reads Active Now again when a working run goes back to the queue', () => {
+        activeResults.innerHTML = `
+            <div id="td-active-job-42" class="td-run td-is-running is-running" data-task-status="running" data-task-active-card>
+                <span class="td-progress-pct">40%</span>
+            </div>`;
+
+        updateTaskActivityProgress({task_job_id: 42, status: 'queued', percent: 0});
+
+        expect(window.htmx.trigger).toHaveBeenCalledWith(activeResults, 'refresh');
+    });
+
+    // A run that waits behind another run keeps its card, and its events change it in place.
+    it('leaves the card of a run that waits behind another run in place', () => {
+        activeResults.innerHTML = `
+            <div id="td-active-job-42" class="td-run td-is-queued is-queued" data-task-status="queued" data-task-active-card>
+                <span class="td-progress-pct">0%</span>
+            </div>`;
+
+        updateTaskActivityProgress({task_job_id: 42, status: 'queued', percent: 0, message: 'Waiting for Library Scan #7 to finish.'});
+
+        expect(window.htmx.trigger).not.toHaveBeenCalled();
+    });
 });
 
 describe('active-card note', () => {

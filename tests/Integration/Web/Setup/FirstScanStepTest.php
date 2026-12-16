@@ -25,6 +25,7 @@ use App\Web\Presenters\OptionName;
 use App\Web\Services\LibraryScanService;
 use App\Web\Setup\FirstScanEstimate;
 use App\Web\Setup\FirstScanEstimator;
+use App\Web\Setup\FirstScanRuns;
 use App\Web\Setup\FolderCheck;
 use App\Web\Setup\FolderState;
 use App\Web\Setup\SetupChecklist;
@@ -474,6 +475,19 @@ final class FirstScanStepTest extends SettingsControllerFixture
         self::assertSame(self::EVERY_RUN, $this->firstScanUrl(), 'a scan of another folder');
         $this->seedRun('scan', 'completed', [], '2020-01-01 10:00:00', '2020-01-01 11:00:00');
         self::assertSame(self::EVERY_RUN, $this->firstScanUrl(), 'a scan from before the folder was added');
+    }
+
+    /**
+     * A first scan that waits for its start time has no card anywhere, but it still runs, so Setup
+     * still finds it and queues no second one: what this reads is unchanged.
+     */
+    public function testAFirstScanThatWaitsForItsStartTimeIsStillTheFirstScan(): void
+    {
+        $this->seedLibrary('tv', 'TV Shows', ['/srv/tv']);
+        $waiting = $this->seedRun('scan', 'queued', ['/srv/tv']);
+        $this->db->exec("UPDATE jobs SET not_before = datetime('now', '+1 hour') WHERE id = " . $waiting);
+
+        self::assertSame($waiting, $this->service(FirstScanRuns::class)->active()?->id);
     }
 
     public function testTheFirstScanLineOpensTheScanAtWork(): void

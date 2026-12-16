@@ -162,6 +162,15 @@ export function updateTaskActivityProgress(payload, reason = "mercure-task-event
     const activeCard = document.getElementById(`td-active-job-${jobId}`);
     const historyRow = document.getElementById(`td-history-job-${jobId}`);
 
+    // A run that waits for its start time has its card drawn hidden, and a run that goes back to
+    // the queue may wait for one now, which only the server can tell. An event of either, such as
+    // its start or a change that brings it forward, reads Active Now again, so its card shows when
+    // it is due and leaves while it waits.
+    if (activeCard && (activeCard.hasAttribute("data-task-waits-for-start")
+        || (status === "queued" && WORKER_STATUSES.has(normalizeStatus(activeCard.dataset.taskStatus))))) {
+        triggerTaskActivityRefresh(false, `${reason}-start-time`);
+    }
+
     if (activeCard) {
         const before = cardLine(activeCard);
         updateStatusClasses(activeCard, status, true);
@@ -491,8 +500,9 @@ export function stopTaskStalenessWatch() {
  * Reads Active Now again when its next card shows or leaves, which the region drawn last says in
  * `data-task-next-change-ms`.
  *
- * A run's card shows only once the run has existed a few seconds, and a finished run keeps its card
- * a few seconds more, which the server's ActiveNowCards decides. Nothing else may happen
+ * A run's card shows only once the run has existed a few seconds, a run that waits for its start
+ * time shows its card when that time comes, and a finished run keeps its card a few seconds more,
+ * which the server's ActiveNowCards decides. Nothing else may happen
  * on the page meanwhile, so this wait is what shows or removes that card. One wait is kept, the one
  * the region drawn last asks for, because every read of the region draws every card anew.
  */

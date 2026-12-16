@@ -11,6 +11,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\FailureCause;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskDashboardKind;
@@ -285,6 +286,51 @@ final class TaskJobRepositoryTest extends TestCase
         $limited = $this->repo->scheduleRuns(4, 1);
         self::assertTrue($limited->isSuccess());
         self::assertCount(1, $limited->getValue());
+    }
+
+    /**
+     * The owner's rule of 2026-12-16: the top bar's count leaves out a queued run that waits for
+     * its start time and names when the first one starts, and counts a run that waits behind
+     * another run, one whose start has come, and one whose start the clock left farther ahead
+     * than any launch waits. What the duties read to avoid queueing a second run is unchanged:
+     * listActiveJobs() and countActiveJobs() still see the run that waits.
+     */
+    public function testTheRunsDueNowLeaveOutARunThatWaitsForItsStartTimeAndTheActiveListKeepsIt(): void
+    {
+        $now = time();
+        $soon = DbClock::fromTimestamp($now + 600);
+        $later = DbClock::fromTimestamp($now + 3600);
+        $past = DbClock::fromTimestamp($now - 60);
+        $farAhead = DbClock::fromTimestamp($now + SettingsRegistry::TASK_LAUNCH_DELAY_LIMIT_SECONDS + 3600);
+        $this->db->exec("DELETE FROM jobs");
+        $this->db->exec(
+            "INSERT INTO jobs (id, task_key, status, not_before) VALUES
+                (9001, 'waits-for-midnight', 'queued', '{$soon}'),
+                (9002, 'waits-later', 'queued', '{$later}'),
+                (9003, 'waits-behind-another', 'queued', NULL),
+                (9004, 'start-has-come', 'queued', '{$past}'),
+                (9005, 'clock-ran-ahead', 'queued', '{$farAhead}'),
+                (9006, 'running-task', 'running', NULL),
+                (9007, 'finished-task', 'completed', '{$soon}')",
+        );
+
+        $due = self::assertSucceeded($this->repo->countRunsDueNow());
+
+        self::assertSame(4, $due->count);
+        self::assertSame(DbClock::parse($soon), $due->nextStartAt);
+        self::assertContains(9001, array_map(static fn(TaskJob $job): int => $job->id, self::assertSucceeded($this->repo->listActiveJobs())), 'The duties still see the run that waits.');
+        self::assertSame(6, self::assertSucceeded($this->repo->countActiveJobs()));
+    }
+
+    public function testNoRunsDueNowCountsZeroWithNoStart(): void
+    {
+        $this->db->exec("DELETE FROM jobs");
+
+        $due = self::assertSucceeded($this->repo->countRunsDueNow());
+
+        self::assertSame(0, $due->count);
+        self::assertNull($due->nextStartAt);
+        self::assertSame(0, $due->msUntilNextStart(time()));
     }
 
     public function testActiveCountUsesTheStatusIndexAndIncludesEveryNonTerminalState(): void
