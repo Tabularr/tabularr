@@ -256,7 +256,7 @@ $filterLookupData = $filterLookupData ?? [];
         <div class="toolbar-right">
         <span id="scan-libraries-btn-wrap"
               hx-get="/partials/scan-button"
-              hx-target="this" hx-disinherit="hx-target" hx-trigger="load, scan-state-changed from:body, refresh-scan-button from:body, live-updates-opened from:body"
+              hx-target="this" hx-disinherit="hx-target" hx-trigger="load, scan-state-changed from:body, refresh-scan-button from:body, live-updates-opened from:body, run-start-time-came"
               hx-swap="innerHTML">
             <?php
             // First paint only. The wrapper's `load` trigger replaces this with the

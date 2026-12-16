@@ -8,6 +8,7 @@ use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryFirstScans;
 use App\Library\Libraries\LibraryRepository;
@@ -66,6 +67,31 @@ final class ScanScheduleSkipsTest extends TestCase
         yield 'deep-scan-and-update, a Scan & Update of every library' => ['deep-scan-and-update', 'scan-and-update', [], ''];
         yield 'deep-scan-and-update, a Deep Scan & Update of one library' => ['deep-scan-and-update', 'deep-scan-and-update', ['/m/Movies'], ''];
         yield 'scan-and-update, a Deep Scan & Update of one library' => ['scan-and-update', 'deep-scan-and-update', ['/m/Movies'], ''];
+    }
+
+    /**
+     * A Scan & Update that waits for its start time has no card anywhere, but it still runs, so a
+     * schedule it covers is skipped as it always was: what this reads is unchanged.
+     */
+    public function testAScanThatWaitsForItsStartTimeStillCoversTheSchedule(): void
+    {
+        $job = self::assertSucceeded(TaskJob::fromRow([
+            'id' => 7, 'task_key' => TaskKeys::scan('scan-and-update'), 'status' => 'queued', 'not_before' => DbClock::fromTimestamp(time() + 3600),
+            'target_paths_json' => '[]', 'options_json' => json_encode(['scan_gates' => 'scan-and-update']),
+        ]));
+        $jobs = self::createStub(TaskJobRepository::class);
+        $jobs->method('listActiveJobs')->willReturn(Result::successWithArray([$job]));
+        $jobs->method('countActiveByTaskKey')->willReturnCallback(static fn(string $taskKey): Result => Result::successWithInt($taskKey === $job->taskKey ? 1 : 0));
+        $schedules = self::createStub(ScheduleRepository::class);
+        $schedules->method('listEnabled')->willReturn(Result::successWithArray([]));
+        $schedule = self::assertSucceeded(Schedule::fromRow([
+            'kind' => 'system', 'system_key' => 'scan-and-update', 'task_key' => TaskKeys::scan('scan-and-update'),
+            'options_json' => json_encode(['scan_gates' => 'scan-and-update']), 'target_paths_json' => '[]', 'interval_mode' => 'automatic',
+        ]));
+
+        $reason = self::skips($schedules, $jobs)->reasonFor($schedule, new DateTimeImmutable('2026-11-21 03:00:00 UTC'));
+
+        self::assertSame('Skipped while Scan & Update job #7 covers its folders.', self::assertSucceeded($reason));
     }
 
     /**

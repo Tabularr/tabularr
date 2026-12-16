@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Services;
 
 use App\Core\Utils\ResultHandler;
+use App\Tasks\Jobs\RunsDueNow;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Staging\StagedOutputRepository;
 use App\Web\Config\AppDestination;
@@ -89,12 +90,15 @@ final readonly class TopbarCounts
         return $this->newSubtitles->topbarCount();
     }
 
-    /** Queued, starting and running tasks. */
-    public function activeTasks(): int
+    /**
+     * Queued, starting and running tasks, without a queued run that waits for its start time,
+     * because that run is not supposed to run yet, and when the first such run starts.
+     */
+    public function activeTasks(): RunsDueNow
     {
-        $count = $this->jobs->countActiveJobs()->log($this->resultHandler, __METHOD__);
+        $count = $this->jobs->countRunsDueNow()->log($this->resultHandler, __METHOD__);
 
-        return $count->isSuccess() ? $count->getValue() : 0;
+        return $count->isSuccess() ? $count->getValue() : new RunsDueNow(0);
     }
 
     /** The number of things waiting in an alert page other than Metadata Matches, zero for a page that is not one. */

@@ -138,6 +138,59 @@ describe('task chip terminal statuses', () => {
 });
 
 /**
+ * The rule: a run that waits for its start time has no chip. The server
+ * leaves it out of the chips and says when the first one starts, and the chips are read again
+ * then, and a run that goes back to the queue may wait for one, which only the server can tell.
+ */
+describe('task chips of runs that wait for their start time', () => {
+    const JOB_ID = String(CARD.id);
+
+    /** @param {{cards: object[], next_start_ms?: number}} body */
+    function answer(body) {
+        globalThis.fetch = vi.fn(() => Promise.resolve({ok: true, json: () => Promise.resolve({ok: true, ...body})}));
+    }
+
+    async function settle() {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+
+    function chipWrap() {
+        return document.querySelector(`.task-chip-wrap[data-job-id="${JOB_ID}"]`);
+    }
+
+    beforeEach(async () => {
+        answer({cards: [CARD]});
+        document.dispatchEvent(new CustomEvent('htmx:afterSettle', {detail: {target: document.getElementById('media-table-wrapper')}}));
+        await settle();
+    });
+
+    it('reads the chips again when a working run goes back to the queue, and drops it while it waits', async () => {
+        expect(chipWrap()).not.toBeNull();
+        answer({cards: [], next_start_ms: 600000});
+
+        window.dispatchEvent(new CustomEvent('task-progress-event', {detail: {event_type: 'task.progress', task_job_id: JOB_ID, status: 'queued', percent: 0}}));
+        await settle();
+
+        expect(globalThis.fetch).toHaveBeenCalled();
+        expect(chipWrap()).toBeNull();
+    });
+
+    it('reads the chips again when the first run that waits for its start time starts', async () => {
+        answer({cards: [], next_start_ms: 5});
+        document.dispatchEvent(new CustomEvent('htmx:afterSettle', {detail: {target: document.getElementById('media-table-wrapper')}}));
+        await settle();
+        expect(chipWrap()).toBeNull();
+
+        answer({cards: [CARD]});
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        await settle();
+
+        expect(chipWrap()).not.toBeNull();
+    });
+});
+
+/**
  * Every task's popup has a working Task Monitor button. A system task opens the monitor of its
  * stages, as the Task Dashboard's Monitor button does, because the server decides which monitor
  * a run gets, so the chip never dims the button or says a system task has nothing to monitor.

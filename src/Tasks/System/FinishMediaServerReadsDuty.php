@@ -15,7 +15,6 @@ use App\MediaServer\Sync\MediaServerOwedReads;
 use App\Tasks\Execution\AfterStartupLauncher;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJobRepository;
-use App\Tasks\Jobs\TaskQueueRepository;
 use Override;
 
 /**
@@ -49,7 +48,6 @@ final class FinishMediaServerReadsDuty implements BackgroundDuty
         private readonly TaskJobRepository $jobs,
         private readonly MonotonicClock $clock,
         private readonly ResultHandler $handler,
-        private readonly TaskQueueRepository $queue,
         private readonly DateFormatterFactory $dateFormatters,
     ) {}
 
@@ -120,7 +118,7 @@ final class FinishMediaServerReadsDuty implements BackgroundDuty
             return Result::noOp();
         }
         $at = max(time(), $due);
-        $woken = $this->queue->wakeWaitingRuns($taskKey, DbClock::fromTimestamp($at), FinishMediaServerReadsSystemTask::waitLine($this->dateFormatters, $at))
+        $woken = $this->launcher->moveStartSooner($taskKey, DbClock::fromTimestamp($at), FinishMediaServerReadsSystemTask::waitLine($this->dateFormatters, $at))
             ->log($this->handler, __METHOD__);
 
         return $woken->isSuccess() && $woken->getValue() > 0 ? Result::success() : Result::noOp();

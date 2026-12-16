@@ -38,6 +38,7 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Housekeeping\TaskResultRetention;
 use App\Tasks\Jobs\RunningScanIntake;
 use App\Tasks\Jobs\RunningScanIntakeReader;
+use App\Tasks\Jobs\StartTimeWait;
 use App\Tasks\Jobs\TaskHistorySummary;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobRepository;
@@ -173,17 +174,21 @@ class TaskPartialsController
         return Response::html($html);
     }
 
-    /** Returns the indexed active-task count displayed in the application shell. */
+    /**
+     * Returns the indexed active-task count displayed in the application shell, which leaves out
+     * a run that waits for its start time.
+     */
     public function topbarTaskCountPartial(Request $request): Response
     {
-        $countResult = $this->taskJobRepository->countActiveJobs()
+        $countResult = $this->taskJobRepository->countRunsDueNow()
             ->log($this->resultHandler, __METHOD__);
         if ($countResult->isFailure()) {
             return Response::html('', 500);
         }
 
         return Response::html($this->viewRenderer->render('partials/topbar-task-count.php', [
-            'activeTaskCount' => max(0, $countResult->getValue()),
+            'activeTaskCount' => max(0, $countResult->getValue()->count),
+            'activeTaskNextStartMs' => $countResult->getValue()->msUntilNextStart(time()),
         ]));
     }
 
@@ -413,10 +418,13 @@ class TaskPartialsController
             $scanIntake = $this->runningScanIntake->read(array_merge(...$activeByStatus));
             $queuedWaits = $this->waitsOf(array_merge(...$activeByStatus));
             $titles = $this->activeTitles($activeByStatus);
+            // A run that waits for its start time has no chip until that time, which the answer
+            // names so the chips are read again then.
+            $now = time();
             foreach ($activeByStatus as $activeJobs) {
                 foreach ($activeJobs as $job) {
                     $jobId = $job->id;
-                    if ($jobId < 1 || isset($cards[$jobId])) {
+                    if ($jobId < 1 || isset($cards[$jobId]) || StartTimeWait::holds($job, $now)) {
                         continue;
                     }
 
@@ -454,7 +462,11 @@ class TaskPartialsController
 
             usort($cards, static fn(array $a, array $b): int => ($a['id'] ?? 0) <=> ($b['id'] ?? 0));
 
-            return Response::json(['ok' => true, 'cards' => $cards]);
+            return Response::json([
+                'ok'            => true,
+                'cards'         => $cards,
+                'next_start_ms' => StartTimeWait::msUntilNextStart(array_merge(...$activeByStatus), $now),
+            ]);
         } catch (\Throwable $e) {
             $this->logger->error('failed: ' . $e->getMessage(), LogChannel::ACTIVE_CARDS);
             return Response::json(['ok' => false, 'cards' => []], 500);
@@ -512,10 +524,13 @@ class TaskPartialsController
             $scanIntake = $this->runningScanIntake->read(array_merge(...$activeByStatus));
             $queuedWaits = $this->waitsOf(array_merge(...$activeByStatus));
             $titles = $this->activeTitles($activeByStatus);
+            // A run that waits for its start time has no card until that time, which the widget
+            // names so it is read again then.
+            $now = time();
             foreach ($activeByStatus as $activeJobs) {
                 foreach ($activeJobs as $job) {
                     $jobId = $job->id;
-                    if ($jobId < 1) {
+                    if ($jobId < 1 || StartTimeWait::holds($job, $now)) {
                         continue;
                     }
 
@@ -568,7 +583,8 @@ class TaskPartialsController
             usort($cards, static fn(array $a, array $b): int => ($a['id'] ?? 0) <=> ($b['id'] ?? 0));
 
             $html = $this->viewRenderer->render('partials/sidebar-scan-activity.php', [
-                'cards' => $cards,
+                'cards'       => $cards,
+                'nextStartMs' => StartTimeWait::msUntilNextStart(array_merge(...$activeByStatus), $now),
             ]);
 
             return Response::html($html);
@@ -576,7 +592,7 @@ class TaskPartialsController
             $this->logger->error('scanActivityPartial failed: ' . $e->getMessage(), LogChannel::SCAN_ACTIVITY_DIAGNOSTICS);
             // The answer takes the widget's place, so it keeps what refreshes it, as the empty partial does.
             return Response::html('<div class="sidebar-scan-activity" id="sidebar-scan-activity" hx-get="/partials/scan-activity"'
-                . ' hx-target="this" hx-disinherit="hx-target" hx-trigger="refresh" hx-swap="outerHTML" data-live-morph style="display:none"></div>');
+                . ' hx-target="this" hx-disinherit="hx-target" hx-trigger="refresh, run-start-time-came" hx-swap="outerHTML" data-live-morph style="display:none"></div>');
         }
     }
 
@@ -608,6 +624,7 @@ class TaskPartialsController
                 'scanPresetState'      => $state['presets'],
                 'scanLastCompletedId'  => $state['last_completed_id'],
                 'scanLastCompletedSkipped' => $state['last_completed_skipped'],
+                'scanNextStartMs'      => $state['next_start_ms'],
                 'scanSmall'            => $small,
             ]);
 
@@ -640,8 +657,11 @@ class TaskPartialsController
      * wrong badge is cosmetic, and guessing here and letting it gate anything would not
      * be.
      *
+     * A scan that waits for its start time is not in flight, because it is not supposed to run yet,
+     * so it is left out, and `next_start_ms` says how long until the first such scan starts.
+     *
      * @return array{active: bool, active_count: int, queued_count: int, presets: array<string, string>,
-     *         last_completed_id: int, last_completed_skipped: int}
+     *         last_completed_id: int, last_completed_skipped: int, next_start_ms: int}
      */
     private function collectScanState(): array
     {
@@ -671,12 +691,19 @@ class TaskPartialsController
                 'presets'                => [],
                 'last_completed_id'      => $lastCompletedId,
                 'last_completed_skipped' => $lastCompletedSkipped,
+                'next_start_ms'          => 0,
             ];
         }
 
+        $now = time();
+        $waitingScans = [];
         foreach ($result->getValue() as $job) {
             $scanPreset = $this->taskRegistry->get($job->taskKey)?->getScanPreset();
             if ($scanPreset === null) {
+                continue;
+            }
+            if (StartTimeWait::holds($job, $now)) {
+                $waitingScans[] = $job;
                 continue;
             }
             $active = true;
@@ -706,6 +733,7 @@ class TaskPartialsController
             'presets'                => $presets,
             'last_completed_id'      => $lastCompletedId,
             'last_completed_skipped' => $lastCompletedSkipped,
+            'next_start_ms'          => StartTimeWait::msUntilNextStart($waitingScans, $now),
         ];
     }
 
