@@ -82,6 +82,9 @@ title go. The manager's own ID proves nothing there, because a manager gives its
 database is built anew. An item whose path leads to another title Tabularr has, as the same film in a
 second library folder does, or to a folder Tabularr can see, as after a person moved the folder in the
 manager, is no title under another path, and each look at the disk goes through `UnreachableRootGuard`.
+On Windows a path rooted at `/` that no mapping translates, as a Linux manager lists its folders, is
+never looked for on disk, because Windows reads it on the drive Tabularr runs from, where a library
+such as `C:\media` can hold a folder of that spelling.
 That gives three cases:
 
 - The manager has some of the titles under another path, one or more. The mapping is wrong, so those
