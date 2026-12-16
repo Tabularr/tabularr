@@ -105,7 +105,7 @@ A media server finds a show or a movie by the ID tag in its folder name. When a 
 | Plex | `{tvdb-81189}`, `{tmdb-1396}`, `{imdb-tt0903747}`, or `[imdbid-tt0903747]` | `{tmdb-603}`, `{imdb-tt0133093}`, or `[imdbid-tt0133093]` |
 | Jellyfin 12.0 and later | the TVDB, TMDB, or IMDb ID in braces, square brackets, or parentheses, such as `{tvdb-81189}`, `[tvdbid-81189]`, or `(tvdb-81189)` | the TMDB or IMDb ID in the same spellings, such as `{tmdb-603}` or `[tmdbid-603]` |
 | Jellyfin 10.11 and earlier | `[tvdbid-81189]`, `[tmdbid-1396]`, or the IMDb ID in any of these spellings | `[tmdbid-603]`, or the IMDb ID in any of these spellings |
-| Emby | the TVDB ID in braces or square brackets, such as `{tvdb-81189}` or `[tvdbid-81189]`, because Emby finds a show only by the ID that TVDB gives it | the TMDB or IMDb ID in the same spellings, such as `{tmdb-603}` or `[imdbid-tt0133093]` |
+| Emby | the ID that TVDB gives the show, in braces or square brackets, such as `{tvdb-81189}` or `[tvdbid-81189]`, because Emby finds a show only by that ID | the TMDB or IMDb ID in the same spellings, such as `{tmdb-603}` or `[imdbid-tt0133093]` |
 
 To give a folder name an ID, open the Media Management page of Sonarr's or Radarr's own settings, add the ID to the *Series Folder Format* or the *Movie Folder Format*, such as `{Series TitleYear} {tvdb-{TvdbId}}`, and give the folder its new name with {task:79c42c09}.
 

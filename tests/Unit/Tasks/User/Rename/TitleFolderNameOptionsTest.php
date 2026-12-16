@@ -88,7 +88,14 @@ final class TitleFolderNameOptionsTest extends TestCase
 
         self::assertSame($expected, $names->nameFor($given));
         self::assertSame($reason, $names->reasonFor($given));
-        self::assertSame($expected, $names->nameFor($expected), 'a second run changes nothing');
+    }
+
+    /** A name Sonarr cut to 51 characters is cut once, so cutting the result again changes nothing. */
+    public function testACutNameIsNotCutAgain(): void
+    {
+        foreach (['Atelier Ryza - Ever Darkness & the Secret... (2023)', 'Osamake - Romcom Where the Childhood Friend... (2021)', 'Atelier Escha & Logy - -Alchemists of The Dusk... (2014)'] as $name) {
+            self::assertSame($name, self::options([...self::REPLACE, ...self::SHORTEN])->nameFor($name));
+        }
     }
 
     /** @param array<string, mixed> $options */
