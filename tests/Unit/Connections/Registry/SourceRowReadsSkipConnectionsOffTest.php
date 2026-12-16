@@ -49,7 +49,7 @@ final class SourceRowReadsSkipConnectionsOffTest extends TestCase
     private const string KEEPS_ROWS = "It moves, owes, or counts the rows of every connection, so a connection that is turned on again finds its rows where they belong.";
 
     /** Evidence of a title's identity, which gives no value to the title. */
-    private const string IDENTITY = 'It reads which media manager once held a title, as evidence of the title\'s identity, and gives the title no value.';
+    private const string IDENTITY = 'It reads which media manager once held a title, or the TheTVDB and TMDB IDs it held the title by, as evidence of the title\'s identity, and gives the title no value.';
 
     /**
      * Reads of every connection's rows, on purpose, by file: how many statements, and why.
@@ -60,7 +60,7 @@ final class SourceRowReadsSkipConnectionsOffTest extends TestCase
         'src/Config/Migration/LibraryMediaServersMigration.php' => [1, 'It moves an older config.json onto the libraries the stored media server rows name, whatever the connection is now.'],
         'src/Connections/Registry/ConnectionRepository.php' => [3, "It asks whether a connection holds rows, to tell that it answers as another server, which a connection that is off can be too."],
         'src/Library/EpisodeGuard/ShownEpisodeRepository.php' => [8, 'Its reads tie each row to a row whose connection judged() or the rule\'s own predicate keeps, built in another statement or on that row\'s own connection, as the name of the file a server plays for a row is, or serve the one connection their caller names.'],
-        'src/Library/Identity/MediaIdentityRepository.php' => [2, self::IDENTITY],
+        'src/Library/Identity/MediaIdentityRepository.php' => [3, self::IDENTITY],
         'src/Library/Identity/TitleMergeRepository.php' => [1, 'It keeps an episode or a season that any media server row names when Split Apart takes back what its merge made, because a connection that is off keeps its rows.'],
         'src/Library/Statistics/FileAddedDatesOwed.php' => [1, 'It picks the files of the connection that was turned off or on, which may be off, and dates them through CurrentSchema::fileServerAddedDatesSql(), which holds the rule.'],
         'src/Library/Identity/MusicTagIdentityRefiner.php' => [1, self::KEEPS_ROWS],

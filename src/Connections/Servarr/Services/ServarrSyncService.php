@@ -1785,7 +1785,7 @@ class ServarrSyncService implements MediaManagerScanSync
                     continue;
                 }
                 $stats->unlisted()->noteFolder($label, $folder);
-                $named = sprintf('the %s titles in %s', CountFormatter::format(count($titles)), $folder);
+                $named = sprintf('the %s titles in %s', CountFormatter::format(count($titles)), LogText::path($folder));
                 if ($found === null) {
                     if (!$judged['none']) {
                         $this->warnOfAPathMapping($context, $named);
@@ -1855,7 +1855,6 @@ class ServarrSyncService implements MediaManagerScanSync
      */
     private function warnOfTitlesElsewhere(ServarrContext $context, string $titles, int $of, array $found): void
     {
-        $name = self::connectionName($context);
         [$some, $those] = match (true) {
             count($found) >= $of => ['them', 'them'],
             count($found) === 1 => ['1 of them', 'that one'],
@@ -1866,10 +1865,10 @@ class ServarrSyncService implements MediaManagerScanSync
             . 'The usual cause is a missing or wrong path mapping. The connection reports paths from its '
             . 'own machine, which need translation to the paths Tabularr indexes. Check '
             . SettingsPath::Connections->then('Path Mappings') . '.',
-            $name,
+            LogText::name(self::connectionName($context)),
             $titles,
             $some,
-            ListWords::bounded(self::foldersAbove($found)),
+            ListWords::bounded(array_map(LogText::path(...), self::foldersAbove($found))),
             $those,
         ), LogCategory::forClass(self::class));
     }
