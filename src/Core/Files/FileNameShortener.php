@@ -123,13 +123,30 @@ final class FileNameShortener
 
     /**
      * Yields progressively shorter names with one ellipsis and whole UTF-8 characters.
+     *
+     * A name a template wrote for two or more episodes is cut as Sonarr's
+     * `FileNameBuilder.GetEpisodeTitle` cuts its joined titles: the first and the last title
+     * around the ellipsis, then the first title before it, then a cut of the first title. Two
+     * titles skip the first form, because the first and the last title with the ellipsis are as
+     * long as the joined titles, which did not fit.
      * @return \Generator<int, string>
      */
     private function shortenedNames(FileNameTitle $parts): \Generator
     {
-        $title = rtrim($parts->title, ' ._-');
+        $titles = $parts->episodeTitles();
+        $trim = ' ._-';
+        $title = $parts->title;
+        if ($titles !== []) {
+            $trim = ' .';
+            $title = $titles[0];
+            if (count($titles) > 2) {
+                yield $parts->before . rtrim($title, $trim) . '...' . $titles[count($titles) - 1] . $parts->after;
+            }
+            yield $parts->before . rtrim($title, $trim) . '...' . $parts->after;
+        }
+        $title = rtrim($title, $trim);
         for ($bytes = strlen($title) - 1; $bytes > 0; $bytes--) {
-            $cut = rtrim(mb_strcut($title, 0, $bytes, 'UTF-8'), ' ._-');
+            $cut = rtrim(mb_strcut($title, 0, $bytes, 'UTF-8'), $trim);
             if (mb_strlen($cut, 'UTF-8') < $parts->minimum || $cut === '') {
                 break;
             }

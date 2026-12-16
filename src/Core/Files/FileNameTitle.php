@@ -37,14 +37,47 @@ final readonly class FileNameTitle
         . '|^\d+(?= - )'
         . '|(?<= - )\d+(?:-\d+)?(?![\pL\pN])/i';
 
-    /** `$kind` says what the title is the title of, so a report can name it. */
+    /**
+     * Two or more episodes in one name, as Sonarr writes them: `S01E01E02`, `S01E01-E02`,
+     * `S01E01-02`, `S01E01.S01E02`, `1x01-1x02`, `1x01-02`, or the absolute numbers `107-108`.
+     */
+    private const string SEVERAL_EPISODES = '/(?<![\pL\pN])S\d+E\d+(?:[-. ]?(?:S\d+)?E\d+|-\d+)+(?![\pL\pN])'
+        . '|(?<![\dx])\d{1,2}x\d{1,3}(?:-(?:\d{1,2}x)?\d{1,3})+(?![\dx])'
+        . '|^\d+-\d+(?= - )'
+        . '|(?<= - )\d+-\d+(?![\pL\pN])/i';
+
+    /**
+     * `$kind` says what the title is the title of, so a report can name it. `$joiner` is what
+     * joins the titles of the episodes of a name a template wrote for two or more episodes,
+     * ` + ` for `{Episode Title}` and ` and ` for `{Episode CleanTitle}` as Sonarr joins them,
+     * and empty for any other name.
+     */
     public function __construct(
         public string $before,
         public string $title,
         public string $after,
         public int $minimum,
         public FileNameTitleKind $kind = FileNameTitleKind::Other,
+        public string $joiner = '',
     ) {}
+
+    /**
+     * The titles of the episodes the title joins, in their order, when a template wrote the name
+     * for two or more episodes and the title holds two or more of them, and none otherwise. Sonarr
+     * writes the title of two episodes once when the two have one title, so a name of two episodes
+     * can hold one title.
+     *
+     * @return list<string>
+     */
+    public function episodeTitles(): array
+    {
+        if ($this->joiner === '') {
+            return [];
+        }
+        $titles = explode($this->joiner, $this->title);
+
+        return count($titles) >= 2 ? $titles : [];
+    }
 
     /** A configured title token takes precedence over the protected token scan. */
     public static function fromName(string $name, string $format, ?string $compoundExtension = null): self
@@ -58,14 +91,16 @@ final readonly class FileNameTitle
         $kind = $episode ? FileNameTitleKind::Episode : ($movie ? FileNameTitleKind::Movie : FileNameTitleKind::Other);
         $configured = self::fromFormat($stem, $format);
         if ($configured !== null) {
-            [$start, $length, $episode] = $configured;
+            [$start, $length, $episode, $clean] = $configured;
             [$start, $length] = self::titleSpan($stem, $start, $start + $length);
+            $joiner = $episode && preg_match(self::SEVERAL_EPISODES, $stem) === 1 ? ($clean ? ' and ' : ' + ') : '';
             return self::span(
                 $name,
                 $start,
                 $length,
                 $episode ? SettingsRegistry::FILE_NAME_EPISODE_MIN_TITLE : SettingsRegistry::FILE_NAME_MOVIE_MIN_TITLE,
                 $episode ? FileNameTitleKind::Episode : FileNameTitleKind::Movie,
+                $joiner,
             );
         }
 
@@ -141,8 +176,9 @@ final readonly class FileNameTitle
     /**
      * Matches the configured episode or movie title token against the stem. A decorated token
      * such as `{-Release Group}` and the separator before it are optional, because Sonarr and
-     * Radarr drop both when the token is empty.
-     * @return array{int, int, bool}|null
+     * Radarr drop both when the token is empty. The answer is where the title starts, its length,
+     * whether it is an episode's title, and whether the token is a clean title.
+     * @return array{int, int, bool, bool}|null
      */
     private static function fromFormat(string $stem, string $format): ?array
     {
@@ -153,6 +189,7 @@ final readonly class FileNameTitle
         $pattern = '';
         $found = false;
         $episode = false;
+        $clean = false;
         $optional = false;
         foreach ($tokens as $index => $token) {
             $name = $token[1] ?? '';
@@ -163,11 +200,12 @@ final readonly class FileNameTitle
                 $pattern .= ($optional ? '(?:' : '') . preg_quote($literal, '~');
                 continue;
             }
-            $title = preg_match('/^(Episode|Movie) (?:Clean)?(?:Original)?Title(?:The)?(?:[: ._-]|$)/i', $name, $kind) === 1;
+            $title = preg_match('/^(Episode|Movie) (Clean)?(?:Original)?Title(?:The)?(?:[: ._-]|$)/i', $name, $kind) === 1;
             $pattern .= ($title && !$found ? '(?<title>.*)' : '.*?') . ($optional ? ')?' : '');
             $optional = false;
             if ($title && !$found) {
                 $episode = strcasecmp($kind[1], 'Episode') === 0;
+                $clean = ($kind[2] ?? '') !== '';
                 $found = true;
             }
         }
@@ -175,16 +213,16 @@ final readonly class FileNameTitle
             return null;
         }
 
-        return [$match['title'][1], strlen($match['title'][0]), $episode];
+        return [$match['title'][1], strlen($match['title'][0]), $episode, $clean];
     }
 
     /** Separators surrounding the title stay outside its removable span. */
-    private static function span(string $name, int $start, int $length, int $minimum, FileNameTitleKind $kind): self
+    private static function span(string $name, int $start, int $length, int $minimum, FileNameTitleKind $kind, string $joiner = ''): self
     {
         $raw = substr($name, $start, $length);
         $leading = strlen($raw) - strlen(ltrim($raw, ' ._-'));
         $title = rtrim(substr($raw, $leading), ' _-');
 
-        return new self(substr($name, 0, $start + $leading), $title, substr($name, $start + $leading + strlen($title)), $minimum, $kind);
+        return new self(substr($name, 0, $start + $leading), $title, substr($name, $start + $leading + strlen($title)), $minimum, $kind, $joiner);
     }
 }
