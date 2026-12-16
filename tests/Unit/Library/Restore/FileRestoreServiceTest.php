@@ -89,6 +89,9 @@ final class FileRestoreServiceTest extends TestCase
     /** The safety policies of a test that has one, set before the subject is built. */
     private ?\App\Library\TitleTags\TitleTagPolicyService $titleTagPolicies = null;
 
+    /** The NFO files a video's restore puts back, a stub that puts back none unless a test sets it. */
+    private ?\App\Library\Restore\RestoredNfoFiles $nfoFiles = null;
+
     private string $tempDir;
     private string $libraryDir;
     private string $trashDir;
@@ -337,6 +340,26 @@ final class FileRestoreServiceTest extends TestCase
         $payload = $result->getValue();
         self::assertNull($payload['superseded_media_file_id']);
         self::assertSame([], $this->history->kept, 'A restore with no successor retires no version.');
+    }
+
+    /** A restored video asks for the NFO files Move to Trash took with it, once it is back. */
+    public function testARestoredVideoPutsBackTheNfoFilesTrashedWithIt(): void
+    {
+        $db = $this->freshDb();
+        $itemId = $this->seedChain($db, $this->tempDir . '/Series/Show');
+        $trashedPath = $this->trashDir . '/MoveToTrash/a.mkv';
+        mkdir(dirname($trashedPath), 0777, true);
+        file_put_contents($trashedPath, 'ORIGINAL');
+        $fileId = $this->insertFile($db, $itemId, $this->libraryDir . '/a.mkv', deletedAt: $this->now, reason: DeleteReason::TRASHED, trashedPath: $trashedPath);
+        $nfoFiles = $this->createMock(\App\Library\Restore\RestoredNfoFiles::class);
+        $nfoFiles->expects(self::once())->method('putBackWith')
+            ->with(self::callback(fn(\App\Library\Models\MediaFile $video): bool => $video->id === $fileId && is_file($this->libraryDir . '/a.mkv')))
+            ->willReturn([$this->libraryDir . '/movie.nfo']);
+        $this->nfoFiles = $nfoFiles;
+
+        $result = $this->service()->restore($fileId, TrashFolder::of('FileRestoreSystemTask'));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
     }
 
     /**
@@ -1500,6 +1523,7 @@ final class FileRestoreServiceTest extends TestCase
             $this->titleTagPolicies ?? TitleTagPolicyFixture::unprotected(),
             self::noJoinedSubtitle(),
             new EdgeHashReader(new \App\Library\Scanner\EdgeHashProcessor($logger), $resultHandler),
+            $this->nfoFiles ?? self::createStub(\App\Library\Restore\RestoredNfoFiles::class),
         );
     }
 

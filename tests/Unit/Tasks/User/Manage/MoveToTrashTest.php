@@ -180,6 +180,46 @@ final class MoveToTrashTest extends TestCase
         $this->assertFileExists(dirname($realPath) . '/.trash/MoveToTrash/Show (2020) {tvdb-123}/Season 01/' . basename($realPath) . '.trashed');
     }
 
+    /** A processor over the library on disk, whose trash is the default one in each library. */
+    private function nfoProcessor(): MoveToTrash
+    {
+        $this->trashDir = '';
+        $config = $this->createConfigMock(false);
+        $logger = self::createStub(LoggerInterface::class);
+        $resultHandler = self::createStub(ResultHandler::class);
+        $libraryRegistry = $this->createLibraryRegistryMock();
+        $titlePathResolver = new TitlePathResolver($libraryRegistry, new MountMapResolver($config, self::createStub(LoggerInterface::class)));
+        $trashPathProvider = \Tests\Support\TrashPathProviderFactory::create($config, $this->createRuntimeContext(), $titlePathResolver, new UniquePathBuilder(), new DirectoryMaker(), FixedDirectoryWriteAccess::allWritable());
+        $trashFileMover = new TrashFileMover($config->runOptions(), $logger, $resultHandler, $trashPathProvider, $titlePathResolver, new MediaTypeClassifier($libraryRegistry), $libraryRegistry, $this->guardedTransfer($this->tempRoot, FileTransferFactory::sameDevice()));
+
+        return new MoveToTrash($config, $logger, $resultHandler, $trashFileMover, self::createStub(LibraryChangeBroadcaster::class), $titlePathResolver, self::createStub(TrashUnmonitorCoordinator::class), new TaskRunOptions());
+    }
+
+    /**
+     * A film's last video takes its folder's movie.nfo and the NFO named for it to the trash, and
+     * a video that leaves another behind takes only the NFO named for it.
+     */
+    public function testAFilmsLastVideoTakesItsNfoFilesToTheTrash(): void
+    {
+        $folder = $this->moviesDir . '/Sintel (2010)';
+        mkdir($folder, 0777, true);
+        foreach (['Sintel (2010) [1080p].mkv', 'Sintel (2010) [2160p].mkv', 'Sintel (2010) [1080p].nfo', 'movie.nfo'] as $name) {
+            file_put_contents($folder . '/' . $name, $name);
+        }
+        $trash = $folder . '/.trash/MoveToTrash/Sintel (2010)/';
+        $processor = $this->nfoProcessor();
+
+        self::assertTrue($processor->processItem(new TaskRunFile($folder . '/Sintel (2010) [1080p].mkv'))->isSuccess());
+
+        self::assertFileExists($trash . 'Sintel (2010) [1080p].nfo.trashed');
+        self::assertFileExists($folder . '/movie.nfo', 'The movie.nfo stays beside the video that stays.');
+
+        self::assertTrue($processor->processItem(new TaskRunFile($folder . '/Sintel (2010) [2160p].mkv'))->isSuccess());
+
+        self::assertFileDoesNotExist($folder . '/movie.nfo');
+        self::assertSame('movie.nfo', file_get_contents($trash . 'movie.nfo.trashed'));
+    }
+
     public function testDoFileLevelProcessDoesNotMoveFileDuringDryRun(): void
     {
         $config = $this->createConfigMock(true);
