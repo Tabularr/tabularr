@@ -23,6 +23,10 @@ for the reasoning.
 
 ## Behavioral rules
 
+- Judge every change for every user, never by the maintainer's own library, because, in the
+  maintainer's words, "The app is used by other people. Do not use my library as a reference for
+  what is acceptable or unacceptable." A case is never called rare, or left, because that library,
+  its database copy, or the lab does not hold it.
 - LF line endings, which `.gitattributes` holds.
 - Every comment, docblock and doc you write follows CODING_STANDARDS "Prose — comments,
   docblocks and docs", whose first rule is to be understandable: a developer who has not seen

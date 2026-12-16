@@ -11265,7 +11265,7 @@
                             },
                             "queued": {
                                 "type": "integer",
-                                "description": "Runs waiting in the queue."
+                                "description": "Runs waiting in the queue for their turn. A run that waits for a start time set on it is left out until that time comes."
                             },
                             "failedUnreviewed": {
                                 "type": "integer",

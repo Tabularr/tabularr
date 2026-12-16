@@ -55,6 +55,67 @@ final class StartTimeWaitTest extends TestCase
         self::assertSame("(not_before IS NULL OR not_before <= CURRENT_TIMESTAMP OR not_before > datetime('now', '+" . SettingsRegistry::TASK_LAUNCH_DELAY_LIMIT_SECONDS . " seconds'))", StartTimeWait::overSql());
     }
 
+    /**
+     * The pages decide by PHP's clock and the queue by SQLite's CURRENT_TIMESTAMP, so the two must
+     * agree to the second at each edge of a wait: the second before its start, the start itself,
+     * the second after, and the same three seconds at the farthest start any launch waits for. The
+     * stored start is naive UTC, so a time zone far from UTC, or one that changes for daylight
+     * saving, changes neither side. A read that a second's tick splits is read again.
+     */
+    public function testTheDatabaseAndThePagesAgreeToTheSecondInEveryTimeZone(): void
+    {
+        $zone = date_default_timezone_get();
+        $db = new \SQLite3(':memory:');
+        try {
+            foreach (['Pacific/Kiritimati', 'Pacific/Pago_Pago', 'America/St_Johns', 'Australia/Lord_Howe', 'UTC'] as $timeZone) {
+                date_default_timezone_set($timeZone);
+                foreach ([-2, -1, 0, 1, 2, 600, SettingsRegistry::TASK_LAUNCH_DELAY_LIMIT_SECONDS - 1, SettingsRegistry::TASK_LAUNCH_DELAY_LIMIT_SECONDS, SettingsRegistry::TASK_LAUNCH_DELAY_LIMIT_SECONDS + 1] as $offset) {
+                    do {
+                        $now = time();
+                        $notBefore = DbClock::fromTimestamp($now + $offset);
+                        $sql = "SELECT CASE WHEN " . str_replace('not_before', "'{$notBefore}'", str_replace('status', "'queued'", StartTimeWait::aheadSql())) . " THEN 1 ELSE 0 END";
+                        $ahead = $db->querySingle($sql) === 1;
+                        $over = $db->querySingle('SELECT CASE WHEN ' . str_replace('not_before', "'{$notBefore}'", StartTimeWait::overSql()) . ' THEN 1 ELSE 0 END') === 1;
+                        $due = $db->querySingle('SELECT CASE WHEN ' . str_replace('not_before', "'{$notBefore}'", str_replace('status', "'queued'", StartTimeWait::dueSql())) . ' THEN 1 ELSE 0 END') === 1;
+                    } while (time() !== $now);
+
+                    $holds = StartTimeWait::holds($this->job(1, 'queued', $now + $offset), $now);
+                    self::assertSame($holds, $ahead, "{$timeZone}, {$offset} seconds ahead: the page and the database disagree.");
+                    self::assertSame(!$holds, $over, "{$timeZone}, {$offset} seconds ahead: the queue claims what the page hides, or the reverse.");
+                    self::assertSame(!$holds, $due, "{$timeZone}, {$offset} seconds ahead: a list of the runs due now disagrees with the page.");
+                }
+            }
+        } finally {
+            date_default_timezone_set($zone);
+            $db->close();
+        }
+    }
+
+    /**
+     * A wait across a daylight saving change, read in a zone that changes, ends at the same second
+     * as in UTC, because the stored start and both clocks are UTC: a run queued an hour before the
+     * spring and the fall change of New York starts 3600 seconds later, neither an hour early nor late.
+     */
+    public function testAWaitAcrossADaylightSavingChangeEndsAtItsSecond(): void
+    {
+        $zone = date_default_timezone_get();
+        try {
+            date_default_timezone_set('America/New_York');
+            foreach ([strtotime('2026-03-08 07:00:00 UTC'), strtotime('2026-11-01 06:00:00 UTC')] as $change) {
+                self::assertIsInt($change);
+                $queued = $change - 1800;
+                $job = $this->job(1, 'queued', $queued + 3600);
+
+                self::assertSame($queued + 3600, StartTimeWait::startsAt($job, $queued));
+                self::assertTrue(StartTimeWait::holds($job, $queued + 3599));
+                self::assertFalse(StartTimeWait::holds($job, $queued + 3600));
+                self::assertSame(3_600_000, StartTimeWait::msUntilNextStart([$job], $queued));
+            }
+        } finally {
+            date_default_timezone_set($zone);
+        }
+    }
+
     private function job(int $id, string $status, ?int $notBefore = null): TaskJob
     {
         return self::assertSucceeded(TaskJob::fromRow([

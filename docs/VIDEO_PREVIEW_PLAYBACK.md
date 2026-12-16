@@ -15,6 +15,9 @@ covers:
   - src/Streaming/HlsSegmentLayout.php
   - src/Streaming/HlsMp4Run.php
   - src/Streaming/HlsEncodeRun.php
+  - src/Streaming/HlsInput.php
+  - src/Streaming/SourceFacts.php
+  - src/Streaming/SourceProbe.php
   - src/Streaming/HlsPlaylistBuilder.php
   - src/Streaming/KeyframeProber.php
   - src/Streaming/MatroskaKeyframeIndex.php
@@ -343,9 +346,11 @@ the segments ffmpeg 5.1, 7.1, and 9.1 cut:
   first run of an MKV or a WebM gets the same two filters, with Cues and without them, and so does a
   restart at a keyframe shown in the first quarter of a second. A run that starts later gets no
   `setts` filter, because nothing in it is decoded before 0, and ffmpeg 5.1 gives the first picture
-  of such a run a wrong time when the filter is there. A converted
-  video and one with burned-in subtitles are still 0.08 s late until the first seek that starts
-  ffmpeg again.
+  of such a run a wrong time when the filter is there. The first run of a converted video and of one
+  with burned-in subtitles gets them too, because the B-frames of libx264 and the first AAC packet
+  put it below 0 as well. Its encoder then counts in the 90 kHz ticks of a segment rather than in
+  frames, so that the least decode time the filter gives is a tick and not a frame, and
+  `-fps_mode passthrough` keeps ffmpeg from filling that clock with copies of each frame.
 - An edit list that starts inside a group of pictures, as `ffmpeg -ss … -c copy` writes it, keeps
   the pictures before the start for the decoder. They share the first 20 ms of the stream, or
   half a percent of the time they span when that is longer.
@@ -408,8 +413,62 @@ list as well when something else ends it, such as a restart of Tabularr's servic
 A click in the last minutes of a film of 20 minutes shows its picture within 0.4 to 1.8 seconds, as
 measured with a TS, a fragmented MP4, and an MKV without Cues on a local disk.
 
-A transport stream whose own clock does not start near 0, as in most recordings of a broadcast, does
-not play, because its segments carry times far past the end of the playlist.
+## A file whose clock starts far from 0
+
+Every player shows a file's time from 0, and ffmpeg reads a file's subtitles out from its first
+time as well, but a file's own clock can start anywhere. A recording of a broadcast starts where the
+broadcaster's clock stood, which can be hours from 0, a transport stream that ffmpeg wrote starts at
+1.4 seconds, an MKV cut out of a longer recording keeps the times it had there, and an MP4 whose edit
+list starts late begins at that time. `App\Streaming\SourceProbe` asks ffprobe once, when a session
+starts, for the time the file's clock starts, the earliest of its tracks, and keeps it in the
+session's `.source` file for the restarts.
+
+- A start at least `SourceFacts::FAR_SECONDS`, half a second, from 0 is taken off every time: ffmpeg
+  runs with `-start_at_zero`, a restart that copies the video opens the file at the keyframe's time
+  plus the start, and the keyframe search reads the file's own times and answers on the session's.
+  So the time bar, the time a click asks for, the layout, the seek note, Edit Subtitles, and Basic
+  Sync all count from 0, as for any other file, and the first run gets the true-time filters as an
+  MKV's does, because its first pictures are now decoded before 0.
+- A start nearer 0 is the delay B-frames give a first picture or the priming of a sound track, so
+  such a file plays on its own clock as before.
+- The speech profile that Sync to Audio and New Subtitles' check compare a subtitle with is read on
+  the same clock, by the same rule.
+- An MKV cut from a longer recording keeps its layout, whose cues lose the start. Its Duration counts
+  from 0 of its own clock, so it plays for its Duration less the start, unless its last cue lies past
+  its Duration, which a muxer that wrote the length itself gives. An MP4's list follows its edit
+  list, so a shifted MP4 plays by the guess.
+- A browser plays a file from its serve URL on the file's own clock: Chrome opened an MKV cut at
+  10:00 at 10:00 of a 30:00 time bar, and an MP4 whose edit list starts at 10 seconds at 0:09.98. So
+  `/ui/files/{id}/mediainfo` carries `starts_far_from_zero`, which the earliest delay of the file's
+  video and sound tracks in its MediaInfo says, and `decideVideoPlayback()` streams such a file
+  rather than play it directly.
+
+The clock of a transport stream counts 2^33 ticks of 90 kHz and starts again at 0 after about 26.5
+hours, which a recording can cross in its middle. ffmpeg's reader carries the count on past that
+point, and reads a recording that starts in the last minute before it from below 0, so the start is
+the same either way.
+
+## Which video track plays
+
+A video plays the first of its video tracks that is not a picture. An MP4 or a MOV can hold a cover
+or a still picture as a video track before the film, which a transport stream cannot carry, so
+mapping the first video track gave no picture at all. `SourceProbe` takes a track for a picture when
+it is flagged as a cover or a still image, or when it holds a single frame of a picture's codec,
+such as JPEG or PNG. A Motion JPEG film of many frames, or one whose frames are not counted, as in an
+MKV, plays. A file whose video tracks are all pictures, such as an audiobook with its cover, plays
+its sound alone. A file with several films plays the first one, as before. `Mp4KeyframeIndex` lists
+the keyframes of the track that plays, so a film after a still picture has its layout, and a
+Matroska file that plays another track than its first plays by the guess.
+
+ffmpeg opens a file at a time by its first video track, and a still picture has one frame, shown
+at 0, so `-ss` opened such a file at its start whatever time it named, and `-discard` comes too late
+to change that. A restart of a file that plays another track than its first therefore reads the
+file from its start at full speed, with `-readrate_initial_burst` reaching past the time, and seeks
+the output, with `-output_ts_offset` putting back the time that seek takes off. A copied video
+starts at the first keyframe decoded at or after the time it is given, so it is given a time halfway
+back to the keyframe before, and a second back at most, which lies between the decode times of the
+two whenever B-frames put decoding less than that ahead. Reading the first ten minutes of a
+1.1 Mbit/s film from the lab's share took 0.6 seconds.
 
 ## How much a preview may write
 

@@ -18,6 +18,7 @@ use App\Streaming\HlsSubject;
 use App\Streaming\HlsVideoMode;
 use App\Streaming\MatroskaKeyframeIndex;
 use App\Streaming\Mp4KeyframeIndex;
+use App\Streaming\SourceFacts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Streaming\FakeHlsProcessSupervisor;
@@ -34,6 +35,7 @@ use Tests\Support\ToolPaths;
  */
 final class HlsSessionManagerTest extends TestCase
 {
+    use \Tests\Support\Streaming\AnswersSourceProbes;
     use CreatesTemporaryDirectories;
 
     private HlsSessionManager $manager;
@@ -51,6 +53,7 @@ final class HlsSessionManagerTest extends TestCase
             new HlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class))),
             new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)),
             new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
+            self::sourceProbe(),
         );
     }
 
@@ -72,6 +75,7 @@ final class HlsSessionManagerTest extends TestCase
             $supervisor,
             new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)),
             new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
+            self::sourceProbe(),
         );
 
         $manager->prepareHlsSession(
@@ -90,6 +94,97 @@ final class HlsSessionManagerTest extends TestCase
         self::assertSame($inode, fileinode($lockPath));
         self::assertCount(1, $supervisor->commands);
         self::assertSame(HlsProcessSupervisor::lockText(new ProcessIdentity(42, FakeHlsProcessSupervisor::START_MARK)), file_get_contents($lockPath));
+    }
+
+    /**
+     * A session asks ffprobe once, keeps what it said for its restarts, and plays a recording
+     * whose clock starts far from 0 from 0, and the film's own track past a still picture.
+     */
+    public function testASessionKeepsItsSourceFactsAndPlaysOnThem(): void
+    {
+        $sessionDir = $this->createTemporaryDirectory('hls_prepare_source');
+        $supervisor = new FakeHlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class)));
+        $manager = new HlsSessionManager(
+            self::createStub(LoggerInterface::class),
+            self::createStub(ResultHandler::class),
+            new HlsPlaylistBuilder(),
+            new HlsFfmpegCommandBuilder(self::createStub(FfmpegCapabilities::class), ToolPaths::offPath()),
+            $supervisor,
+            new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)),
+            new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
+            self::sourceProbe('{"streams":[{"codec_type":"video","codec_name":"mjpeg","nb_frames":"1"},{"codec_type":"video","codec_name":"h264"}],"format":{"start_time":"40001.400000"}}'),
+        );
+
+        $manager->prepareHlsSession(HlsSubject::mediaFile(1, $sessionDir . '/rec.ts', static fn(): float => 1200.0), 0, 'sid', $sessionDir, $sessionDir . '/playlist.m3u8', $sessionDir . '/.hls.lock', null, 'full');
+
+        self::assertSame('start:40001.400000 video:1', file_get_contents($sessionDir . '/' . HlsSessionManager::SOURCE_FILE));
+        self::assertEquals(new SourceFacts(40001.4, 1), $manager->loadSourceFacts($sessionDir));
+        $argv = $supervisor->commands[0]->argv();
+        self::assertContains('-start_at_zero', $argv);
+        self::assertSame('0:v:1?', $argv[array_search('-map', $argv, true) + 1]);
+        self::assertEquals(SourceFacts::unknown(), $manager->loadSourceFacts($sessionDir . '/none'));
+    }
+
+    /**
+     * A Matroska file cut from a longer recording has cues on its own clock, which lose the shift.
+     * An MP4's list follows its edit list, so a shifted MP4 has none, and neither has a file that
+     * plays another video track than the one the lists are of.
+     */
+    public function testTheLayoutFollowsTheClockAndTheTrackThatPlay(): void
+    {
+        $folder = $this->createTemporaryDirectory('hls_layout_shift');
+        file_put_contents($folder . '/cut.mkv', MatroskaFixture::bytes(withSeekHead: true));
+        file_put_contents($folder . '/late.mp4', Mp4Fixture::bytes([1, 49, 241], samples: 480, lengths: [[480, 1001]]));
+
+        self::assertEqualsWithDelta([0.0, 5.632, 16.059], $this->manager->planSegmentLayout($folder . '/cut.mkv', 30.0, null, HlsVideoMode::Copy, new SourceFacts(1.0))?->starts, 1e-9);
+        self::assertSame([0.0, 6.632, 17.059], $this->manager->planSegmentLayout($folder . '/cut.mkv', 30.0, null, HlsVideoMode::Copy, new SourceFacts(0.3))?->starts);
+        self::assertNull($this->manager->planSegmentLayout($folder . '/cut.mkv', 30.0, null, HlsVideoMode::Copy, new SourceFacts(0.0, 1)));
+        self::assertNull($this->manager->planSegmentLayout($folder . '/late.mp4', 30.0, null, HlsVideoMode::Copy, new SourceFacts(10.0)));
+        self::assertNull($this->manager->planSegmentLayout($folder . '/late.mp4', 30.0, null, HlsVideoMode::Copy, new SourceFacts(0.0, null)));
+        self::assertEqualsWithDelta([0.0, 2.002, 10.01], $this->manager->planSegmentLayout($folder . '/late.mp4', 30.0, null, HlsVideoMode::Copy, new SourceFacts(0.083))?->starts, 1e-9);
+        self::assertSame(8, $this->manager->planSegmentLayout($folder . '/late.mp4', 30.0, null, HlsVideoMode::H264, new SourceFacts(10.0, 1))?->count());
+
+        // The film past a still picture has its own layout, and the picture alone has none.
+        file_put_contents($folder . '/picture.mp4', Mp4Fixture::bytes([1, 49, 241], samples: 480, lengths: [[480, 1001]], pictureFirst: true));
+        self::assertEqualsWithDelta([0.0, 2.002, 10.01], $this->manager->planSegmentLayout($folder . '/picture.mp4', 30.0, null, HlsVideoMode::Copy, new SourceFacts(0.0, 1))?->starts, 1e-9);
+        self::assertNull($this->manager->planSegmentLayout($folder . '/picture.mp4', 30.0, null, HlsVideoMode::Copy, new SourceFacts(0.0, 2)));
+        self::assertEqualsWithDelta(-1.0, $this->manager->inputFor($folder . '/cut.mkv', new SourceFacts(1.0))->firstKeyframe, 1e-9);
+        self::assertSame(1.0, $this->manager->inputFor($folder . '/cut.mkv', new SourceFacts(1.0))->shift);
+    }
+
+    /**
+     * The Duration of an MKV counts from 0 of its clock, so an MKV whose clock starts at 10 seconds
+     * plays for its Duration less 10 seconds. One whose last cue lies past its Duration was given
+     * its length, which stays, and so does the length of any other file.
+     */
+    public function testAShiftedMatroskaFilePlaysForItsDurationLessItsStart(): void
+    {
+        $folder = $this->createTemporaryDirectory('hls_length_shift');
+        file_put_contents($folder . '/cut.mkv', MatroskaFixture::bytes(withSeekHead: true));
+        file_put_contents($folder . '/rec.ts', 'not matroska');
+        $lengthFor = function (string $file, float $start, float $duration) use ($folder): ?float {
+            $supervisor = new FakeHlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class)));
+            $session = $folder . '/s' . md5($file . $start . $duration);
+            mkdir($session);
+            $manager = new HlsSessionManager(
+                self::createStub(LoggerInterface::class),
+                self::createStub(ResultHandler::class),
+                new HlsPlaylistBuilder(),
+                new HlsFfmpegCommandBuilder(self::createStub(FfmpegCapabilities::class), ToolPaths::offPath()),
+                $supervisor,
+                new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)),
+                new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
+                self::sourceProbe('{"streams":[{"codec_type":"video","codec_name":"h264"}],"format":{"start_time":"' . $start . '"}}'),
+            );
+            $manager->prepareHlsSession(HlsSubject::mediaFile(1, $folder . '/' . $file, static fn(): float => $duration), 0, 'sid', $session, $session . '/playlist.m3u8', $session . '/.hls.lock', 2, 'full');
+
+            return $manager->savedDuration($session);
+        };
+
+        self::assertSame(20.0, $lengthFor('cut.mkv', 10.0, 30.0));
+        self::assertSame(15.0, $lengthFor('cut.mkv', 10.0, 15.0), 'its last cue, at 17 seconds, lies past its Duration');
+        self::assertSame(30.0, $lengthFor('cut.mkv', 0.2, 30.0));
+        self::assertSame(30.0, $lengthFor('rec.ts', 10.0, 30.0));
     }
 
     // planSegmentLayout() and loadSegmentLayout()
@@ -144,6 +239,7 @@ final class HlsSessionManagerTest extends TestCase
             new HlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class))),
             new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)),
             new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
+            self::sourceProbe(),
         );
 
         self::assertNull($manager->planSegmentLayout($source, 30.0, null, HlsVideoMode::Copy));
@@ -343,10 +439,10 @@ final class HlsSessionManagerTest extends TestCase
         file_put_contents($folder . '/film.mkv', 'RIFF....AVI ');
         file_put_contents($folder . '/short.mkv', "\x1A\x45");
 
-        self::assertTrue($this->manager->isMatroska($folder . '/film.avi'));
-        self::assertFalse($this->manager->isMatroska($folder . '/film.mkv'));
-        self::assertFalse($this->manager->isMatroska($folder . '/short.mkv'));
-        self::assertFalse($this->manager->isMatroska($folder . '/gone.mkv'));
+        self::assertTrue($this->manager->inputFor($folder . '/film.avi', SourceFacts::unknown())->isMatroska);
+        self::assertFalse($this->manager->inputFor($folder . '/film.mkv', SourceFacts::unknown())->isMatroska);
+        self::assertFalse($this->manager->inputFor($folder . '/short.mkv', SourceFacts::unknown())->isMatroska);
+        self::assertFalse($this->manager->inputFor($folder . '/gone.mkv', SourceFacts::unknown())->isMatroska);
     }
 
     // lastRun()
@@ -441,6 +537,7 @@ final class HlsSessionManagerTest extends TestCase
             $supervisor,
             new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)),
             new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
+            self::sourceProbe(),
         );
     }
 

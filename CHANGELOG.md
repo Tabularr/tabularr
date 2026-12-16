@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Before You Update
 
+- **API — `tasks.queued` in the system summary no longer counts a task set to start later.** A run
+  that waits for a start time set on it, such as a scheduled task that starts at midnight, is
+  counted in `tasks.queued` of `GET /api/v1/system/summary` only once that time comes, so a Homarr,
+  Dashy, or Homepage tile that shows the field no longer says a task waits all day. A run that waits
+  for another run to finish is counted as before.
 - **Library — Metadata Matches no longer lists moved titles.** The Title: Moved view, Keep as One
   Title, and Keep Both are gone, because a scan merges a title whose folder moved by itself. A pair
   that waited on Title: Moved is merged by the first scan after the update when its old title lost
@@ -469,10 +474,12 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — A run that waits for its start time is no longer shown as active all day.** A run set to
   start later, such as a scheduled task that says "Starts at 12:55 AM", had a card in Active Now on
   the Tasks page and was counted in the top bar, the sidebar's Task Activity, the task chips of the
-  Media Table, and the Scan Libraries button from the moment it was queued. It now shows in none of
-  them until its start time comes, and then shows by itself, without a reload. Its row in the task
+  Media Table, and the Scan Libraries button from the moment it was queued, and a scan set to start
+  later kept the scan button in the Media Table's path bar spinning. It now shows in none of them
+  until its start time comes, and then shows by itself, without a reload. Its row in the task
   history still says when it starts, so you can find it and cancel it there. A run that waits only
-  for another run to finish shows as before.
+  for another run to finish shows as before, and a run at work keeps its card however many runs
+  wait for a later start.
 - **UI — An MP4 or a MOV plays from the moment you choose.** When the browser cannot play the sound
   of a video, such as AC-3 or DTS, Tabularr converts the sound and copies the picture. In an MP4, an
   M4V, or a MOV, a click on a subtitle's line or on the time bar could then play the video from
@@ -482,9 +489,22 @@ All notable changes to this project are documented here. The format follows
   the player says so for a few seconds, as in "This video can only start at certain points, so it
   plays from 1:46 instead of 1:21." A click in the last minutes of such a file, or past its end,
   plays the end of the video, where it showed nothing before.
-- **UI — An MKV plays at its true times from the first second.** While Tabularr converted only the
-  sound of an MKV or a WebM, its picture and sound ran 0.08 seconds late against its subtitles until
-  the first time you moved to another moment. They now match the file from the start.
+- **UI — A video plays at its true times from the first second.** While Tabularr converted only the
+  sound of an MKV or a WebM, or converted the picture of a video your browser cannot play, or burned
+  a subtitle into it, its picture and sound ran 0.08 seconds late against its subtitles until the
+  first time you moved to another moment. They now match the file from the start.
+- **UI — A recording whose clock starts late plays from 0:00.** A recording of a broadcast, whose own
+  clock can start hours from 0, opened on a black picture that never moved, and an MKV cut out of a
+  longer recording or an MP4 whose start is set later in the file played on that clock, so their
+  time bar did not start at 0:00 and their subtitles did not meet the picture. Such a file now
+  plays from 0:00, as in any other player, and so does a recording whose clock starts again at 0 in
+  its middle, as one does after about 26.5 hours. A transport stream that FFmpeg wrote, whose
+  subtitles showed 1.4 seconds early, now meets its subtitles too. Sync to Audio and the check of
+  New Subtitles read the speech of such a file on the same clock.
+- **UI — An MP4 or a MOV with a still picture before its film plays the film.** A video whose first
+  video track is a picture, such as a cover stored in front of the film, could not be previewed. The
+  player now plays the film, and moves to the moment you choose in it. A file whose video tracks
+  are all pictures, such as an audiobook with its cover, plays its sound.
 - **UI — The video player keeps your place when its stream changes.** When you burned a subtitle in,
   a click made at that moment was lost and a playing video stopped, and changing the sound track
   twice in a row sent the video back to its start. The player now goes to the last moment you chose,
@@ -500,14 +520,20 @@ All notable changes to this project are documented here. The format follows
   Folders no longer lists a folder only because the tag is not in its name. A folder that has an empty
   tag today is offered the name without it, and a folder gets the whole tag once Sonarr or Radarr knows
   the ID.
-- **Library — The options that shorten a title folder keep an ID tag in parentheses.** Shorten Long
+- **Library — The options that shorten a title folder keep the year and every ID tag.** Shorten Long
   Titles and Shorten the Title Folder took a tag such as `(tmdbid-603)` for a part of the title and could
-  cut it away. They now keep it whole, as they keep one in brackets or braces. Shorten the Title Folder
-  also shortens a folder whose name holds nothing but its title, which it left as it was before.
+  cut it away. They now keep it whole, as they keep one in brackets or braces. They also keep a year that
+  Replace Special Characters wrote without its parentheses, as `_2024_` or `2024`, in the place of the
+  year, while a number in the title, such as the 2049 of Blade Runner 2049, is cut as the title is.
+  Shorten the Title Folder now reads a folder's name as Shorten Long Titles does, so it no longer cuts
+  a tag that a dash or an underscore sets apart from the next, or what follows the year, and both give
+  the same name. It also shortens a folder whose name holds nothing but its title, which it left as it
+  was before.
 - **Connections — The albums of an artist you deleted in Lidarr are no longer shown as held by Lidarr.**
   They stayed held however often Tabularr synced. Now they are let go once two full syncs in a row find
   neither the album nor its artist in Lidarr. A sync that Lidarr answered only in part, or a sync of some
-  libraries, does not count. The closing line of each full sync counts such an album among the albums
+  libraries, does not count, and a full sync that holds an album back to read its new files keeps the
+  count that album has, so the next full sync that reads it lets it go. The closing line of each full sync counts such an album among the albums
   Lidarr does not have, the first sync included. Tabularr remembers what each album was held with, so
   Add Titles Back to Media Manager can bring the artist back.
 - **Connections — A scan while Lidarr is off no longer marks albums as missing from Lidarr.** The scan

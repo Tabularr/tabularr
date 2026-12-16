@@ -15,6 +15,7 @@ use App\Core\Process\ToolPathResolver;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
+use App\Streaming\SourceProbe;
 use Closure;
 
 /**
@@ -34,6 +35,7 @@ class SpeechProfileReader
         private readonly FfprobeClient $ffprobe,
         private readonly LanguageUtils $languages,
         private readonly ResultHandler $resultHandler,
+        private readonly SourceProbe $sourceProbe,
     ) {}
 
     /**
@@ -60,7 +62,8 @@ class SpeechProfileReader
      * yes while FFmpeg ran, which ends FFmpeg. FFmpeg runs at low priority, so the read gives way
      * to playback and to everything else on the machine.
      *
-     * FFmpeg writes a value for each hundredth of a second of the track, from time 0, as it reads,
+     * FFmpeg writes a value for each hundredth of a second of the track, from time 0 of the clock the
+     * player shows the file on, as it reads,
      * so the values that arrived say how far the read has got, which `$onRead` hears each time
      * more arrive.
      *
@@ -70,7 +73,7 @@ class SpeechProfileReader
      */
     public function read(string $path, SpeechAudioTrack $track, Closure $shouldStop, ?Closure $onRead = null): Result
     {
-        $command = SpeechProfileCommand::build($this->toolPaths->commandLine(ExternalTool::Ffmpeg), $path, $track);
+        $command = SpeechProfileCommand::build($this->toolPaths->commandLine(ExternalTool::Ffmpeg), $path, $track, $this->sourceProbe->read($path)->shift());
         $power = '';
         $ran = $this->runner->runWatched(
             $command,

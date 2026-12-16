@@ -37,6 +37,7 @@ final class Mp4Fixture
         int $timescale = self::TIMESCALE,
         string $handler = 'vide',
         bool $wide = false,
+        bool $pictureFirst = false,
     ): string {
         $all = [
             'stsd' => self::box('stsd', pack('NN', 0, 1) . self::box('avc1', str_repeat("\0", 78))),
@@ -51,7 +52,9 @@ final class Mp4Fixture
         }
         $video = self::track($handler, $timescale, implode('', [...$all, ...$tables]), $edits, $wide);
         $audio = self::track('soun', 48000, self::box('stsd', pack('NN', 0, 1)) . self::pairs('stts', [[10, 1024]]) . self::box('stsz', pack('NNN', 0, 4, 10)), null, false);
-        $moov = self::box('moov', self::header('mvhd', 1000, $wide) . $audio . $video . ($fragmented ? self::box('mvex', '') : ''));
+        // A still picture before the film is a video track of one frame, as a JPEG stored in front of it.
+        $picture = $pictureFirst ? self::track('vide', $timescale, self::box('stsd', pack('NN', 0, 1) . self::box('jpeg', str_repeat("\0", 78))) . self::pairs('stts', [[1, self::FRAME]]) . self::box('stsz', pack('NNN', 0, 100, 1)) . self::box('stss', pack('NNN', 0, 1, 1)), null, false) : '';
+        $moov = self::box('moov', self::header('mvhd', 1000, $wide) . $audio . $picture . $video . ($fragmented ? self::box('mvex', '') : ''));
         $media = self::box('mdat', str_repeat('moov', 5000));
 
         return self::box('ftyp', 'isom' . pack('N', 512) . 'isom') . ($moovAtTheEnd ? $media . $moov : $moov . $media);

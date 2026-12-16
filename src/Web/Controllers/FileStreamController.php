@@ -33,6 +33,7 @@ use App\Streaming\HlsSessionManager;
 use App\Streaming\HlsSessionStopper;
 use App\Streaming\HlsVideoMode;
 use App\Streaming\KeyframeProber;
+use App\Streaming\SourceFacts;
 use App\Web\Http\ApiResponder;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
@@ -278,7 +279,8 @@ final class FileStreamController
                                 $this->hlsSessionManager->deleteUnfinishedSegment($hlsDir);
                             }
 
-                            $restartPoint = $this->restartPoint($layout, $run, $requestedSegIdx, $hlsDir, $realFilePath, $subtitleTrackIndex, $videoMode);
+                            $source = $this->hlsSessionManager->loadSourceFacts($hlsDir);
+                            $restartPoint = $this->restartPoint($layout, $run, $requestedSegIdx, $hlsDir, $realFilePath, $subtitleTrackIndex, $videoMode, $source);
                             $restartStartIdx = $restartPoint['idx'];
                             $seekTime = $restartPoint['seek'];
 
@@ -328,7 +330,7 @@ final class FileStreamController
                                 $videoMode,
                                 $layout !== null,
                                 $layout?->mp4Run($restartStartIdx),
-                                $this->hlsSessionManager->isMatroska($realFilePath),
+                                $this->hlsSessionManager->inputFor($realFilePath, $source),
                             );
 
                             $this->logger->debug('hlsAsset() seek-restart launching ffmpeg cmd=' . CommandRedactor::redact($ffmpegCmd->render()), LogChannel::HLS);
@@ -844,10 +846,12 @@ final class FileStreamController
      * before the time it is asked for, so the player finds that time in it. The segment after one
      * that exists goes on from where that one ends, because a player that plays on asks for it.
      *
+     * Both are of the clock the session plays, which is the file's own less the shift of $source.
+     *
      * @param HlsEncodeRun $run what the run before this restart wrote
      * @return array{idx: int, seek: float}
      */
-    private function restartPoint(?HlsSegmentLayout $layout, HlsEncodeRun $run, int $requestedSegIdx, string $hlsDir, string $realFilePath, ?int $subtitleTrackIndex, HlsVideoMode $videoMode): array
+    private function restartPoint(?HlsSegmentLayout $layout, HlsEncodeRun $run, int $requestedSegIdx, string $hlsDir, string $realFilePath, ?int $subtitleTrackIndex, HlsVideoMode $videoMode, SourceFacts $source): array
     {
         $segSeconds = HlsSegmentLayout::GRID_SECONDS;
         if ($layout !== null) {
@@ -871,7 +875,7 @@ final class FileStreamController
         // A copied video can only start at a keyframe, so ffmpeg is sent to the real one before
         // the time. A re-encode starts at any time.
         if ($subtitleTrackIndex === null && !$videoMode->reencodes()) {
-            $seekTime = $this->keyframeProber->findPrecedingKeyframeTime($realFilePath, $seekTime) ?? $seekTime;
+            $seekTime = $this->keyframeProber->findPrecedingKeyframeTime($realFilePath, $seekTime, $source->shift(), $source->videoTrack ?? 0) ?? $seekTime;
         }
         $this->logger->debug('seek-restart without a layout requested_seg=' . $requestedSegIdx
             . ' asked_time=' . number_format($askedTime, 3, '.', '')

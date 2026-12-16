@@ -493,6 +493,67 @@ class TaskJobRepository
     }
 
     /**
+     * The runs that have not ended and do not wait for a start time, newest first and at most
+     * `$limit`, which are the runs a page that shows what runs now shows. The runs that wait for
+     * their start time, as {@see StartTimeWait} decides, are left out before the limit, because
+     * hundreds of them, such as a webhook's runs for a large import, would otherwise fill the
+     * limit and push a run that works now out of the page.
+     *
+     * @return Result<list<TaskJob>>
+     */
+    public function listRunsDueNow(int $limit = 200): Result
+    {
+        return $this->fetchJobs(
+            self::runsDueNowListSql(),
+            [':limit' => [max(1, $limit), SQLITE3_INTEGER]],
+            'listRunsDueNow',
+        );
+    }
+
+    /**
+     * The count of {@see self::countRunsDueNow()}, which names the status index, because the
+     * planner otherwise reads the whole history for the CASE over the wait condition, 5 ms on a
+     * copy of 6,000 runs on 2026-12-16 and more with every run kept, on every page load.
+     */
+    private static function runsDueNowCountSql(): string
+    {
+        $ahead = StartTimeWait::aheadSql();
+
+        /* sql-identifier: lifecycle values come from JobLifecycle enum cases, and the wait condition from StartTimeWait */
+        return 'SELECT COALESCE(SUM(CASE WHEN ' . $ahead . ' THEN 0 ELSE 1 END), 0) AS due, MIN(CASE WHEN ' . $ahead . ' THEN not_before END) AS next_start
+            FROM "jobs" INDEXED BY idx_jobs_status WHERE status IN (' . JobLifecycle::activeSqlList(includeQueued: true) . ')';
+    }
+
+    /**
+     * The list of {@see self::listRunsDueNow()}, which names the status index, because the planner
+     * otherwise walks the history newest first for its order and reads all of it when fewer runs
+     * than the limit are due, which hundreds of newer waiting runs make the usual case.
+     */
+    private static function runsDueNowListSql(): string
+    {
+        /* sql-identifier: lifecycle values come from JobLifecycle enum cases, and the wait condition from StartTimeWait */
+        return 'SELECT ' . self::JOB_COLUMNS . ' FROM "jobs" INDEXED BY idx_jobs_status WHERE status IN (' . self::activeStatusList() . ') AND '
+            . StartTimeWait::dueSql() . ' ORDER BY id DESC LIMIT :limit';
+    }
+
+    /**
+     * The queued runs that wait for their start time, soonest start first and at most `$limit`. A
+     * page that leaves them out reads the first one's start to read itself again then, and Active
+     * Now draws their cards hidden so their events find them.
+     *
+     * @return Result<list<TaskJob>>
+     */
+    public function listStartTimeWaits(int $limit = 200): Result
+    {
+        /* sql-identifier: the wait condition comes from StartTimeWait */
+        return $this->fetchJobs(
+            'SELECT ' . self::JOB_COLUMNS . ' FROM "jobs" WHERE ' . StartTimeWait::aheadSql() . ' ORDER BY not_before, id LIMIT :limit',
+            [':limit' => [max(1, $limit), SQLITE3_INTEGER]],
+            'listStartTimeWaits',
+        );
+    }
+
+    /**
      * The runs that ended at or after `$since`, a naive-UTC time, newest first and at most
      * `$limit`, which the Task Dashboard's Active Now keeps a card for a while after they end. It
      * seeks `idx_jobs_finished`, because every way a run ends writes its `finished_at`.
@@ -967,11 +1028,9 @@ class TaskJobRepository
      */
     public function countRunsDueNow(): Result
     {
-        $ahead = StartTimeWait::aheadSql();
         $row = $this->sqliteStatementRunner->fetchOne(
-            /* sql-identifier: lifecycle values come from JobLifecycle enum cases, and the wait condition from StartTimeWait */
-            'SELECT COALESCE(SUM(CASE WHEN ' . $ahead . ' THEN 0 ELSE 1 END), 0) AS due, MIN(CASE WHEN ' . $ahead . ' THEN not_before END) AS next_start
-               FROM "jobs" WHERE status IN (' . JobLifecycle::activeSqlList(includeQueued: true) . ')',
+            /* sql-identifier: the whole statement is built by runsDueNowCountSql() from JobLifecycle enum cases and StartTimeWait */
+            self::runsDueNowCountSql(),
             [],
             'countRunsDueNow',
             LogCategory::forClass(self::class),
@@ -1076,14 +1135,17 @@ class TaskJobRepository
 
     /**
      * How many runs wait in the queue and how many are working, which counts starting and
-     * winding down. Both seek `idx_jobs_status`.
+     * winding down. Both seek `idx_jobs_status`. A queued run that waits for its start time, as
+     * {@see StartTimeWait} decides, is not counted, because it is not supposed to run yet, so the
+     * API's system summary never shows a dashboard a task that waits all day for midnight.
      *
      * @return Result<array{queued: int, running: int}>
      */
     public function countUnfinished(): Result
     {
         $rows = $this->sqliteStatementRunner->fetchAll(
-            'SELECT status, COUNT(1) AS cnt FROM "jobs" WHERE /* sql-identifier: lifecycle values come from JobLifecycle enum cases */ status IN (' . JobLifecycle::activeSqlList(includeQueued: true) . ') GROUP BY status',
+            'SELECT status, COUNT(1) AS cnt FROM "jobs" WHERE /* sql-identifier: lifecycle values come from JobLifecycle enum cases, and the wait condition from StartTimeWait */ status IN ('
+                . JobLifecycle::activeSqlList(includeQueued: true) . ') AND ' . StartTimeWait::dueSql() . ' GROUP BY status',
             [],
             'countUnfinished',
             LogCategory::forClass(self::class),

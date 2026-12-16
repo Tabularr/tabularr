@@ -8,9 +8,11 @@ import {describe, expect, it} from 'vitest';
 import {isScanStatusTransition, scanStateDetail} from 'app/mercure';
 
 describe('isScanStatusTransition()', () => {
-    it('suppresses repeated statuses and allows terminal replay after cleanup', () => {
+    // A repeated queued event moves the start of a scan that waits in the queue, which may make it
+    // count as in flight now or later, so it is never suppressed.
+    it('suppresses repeated working statuses, never a queued one, and allows terminal replay after cleanup', () => {
         expect(isScanStatusTransition({task_job_id: 'scan-1', status: 'queued'})).toBe(true);
-        expect(isScanStatusTransition({task_job_id: 'scan-1', status: 'queued'})).toBe(false);
+        expect(isScanStatusTransition({task_job_id: 'scan-1', status: 'queued'})).toBe(true);
         expect(isScanStatusTransition({task_job_id: 'scan-1', status: 'running'})).toBe(true);
         expect(isScanStatusTransition({task_job_id: 'scan-1', status: 'running'})).toBe(false);
         expect(isScanStatusTransition({task_job_id: 'scan-1', status: 'running'})).toBe(false);

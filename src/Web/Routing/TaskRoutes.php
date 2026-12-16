@@ -36,6 +36,7 @@ final class TaskRoutes
         $router->post('/ui/tasks/launch', fn(Request $request): Response => $tasksController->launch($request));
         $router->get('/ui/tasks', fn(Request $request): Response => $tasksController->list($request));
         $router->get('/ui/tasks/active-cards', fn(Request $request): Response => $taskPartialsController->activeCards($request));
+        $router->get('/ui/tasks/scan-state', fn(Request $request): Response => $taskPartialsController->scanState($request));
         $router->getWithPostedQuery('/ui/tasks/target-notices', fn(Request $request): Response => $taskPartialsController->targetNotices($request), '/ui/tasks/target-notices');
         $router->get('/ui/tasks/{id}/log-tail', fn(Request $request): Response => $taskPartialsController->taskLogTail($request));
         $router->get('/ui/tasks/{id}/paths', fn(Request $request): Response => $tasksController->paths($request));

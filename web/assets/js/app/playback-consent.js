@@ -330,7 +330,10 @@ async function decideVideoPlayback(host, sessionAbort, info, options = {}) {
     // Whether the server can copy this video into a stream at all, which VideoCopyCheck reads
     // from the file. It matters only where the file does not play from its serve URL.
     const containerNeedsEncode = info?.needs_video_encode === true;
-    const playsDirectly = forceDirectPlay || (!needsTranscode && audioTracks.length <= 1 && videoPlayable && containerPlayable);
+    // A file whose clock starts far from 0 plays from its serve URL on that clock, so its time bar
+    // and its subtitles would not count from 0. The stream counts from 0, as for any other file.
+    const startsFarFromZero = info?.starts_far_from_zero === true;
+    const playsDirectly = forceDirectPlay || (!needsTranscode && audioTracks.length <= 1 && videoPlayable && containerPlayable && !startsFarFromZero);
     const codecLabel = friendlyVideoCodecLabel(info?.video_codec ?? null);
     // The size the conversion is capped at, which is the install's setting unless the
     // convert-once button carries the size its own dialog was left on.

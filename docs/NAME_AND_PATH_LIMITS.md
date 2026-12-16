@@ -204,17 +204,31 @@ template and a person never chose how far they may be cut.
 
 ### Title folder cuts for Shorten the Title Folder
 
-`TitleFolderCut` cuts the title part of a title folder's name, the part before a year in
-parentheses and the tags at its end, at whole words with `...`, and keeps that tail whole. A tag is
-anything in brackets or braces, such as `{tvdb-349109}`, and an ID tag in parentheses, such as
-`(tmdbid-603)`, which Jellyfin 12 reads. A name with no such tail is cut without the three dots,
-because they would end the name and Windows keeps no folder name that ends in a dot. The title keeps
-at least Fewest Characters Kept in the Folder's Title, by the rule of the file name floors.
+`TitleFolderCut::parts()` reads a title folder's name as the tags that open it, its title, and
+everything from the first year or tag after the title on, and `TitleFolderCut::cut()` cuts only the
+title, at whole words with `...`, and keeps the rest whole, whatever stands between its tags, such as
+` - ` or `_`. A tag is anything in brackets or braces, such as `{tvdb-349109}`, and an ID tag in
+parentheses, such as `(tmdbid-603)`, which Jellyfin 12 reads. A name with nothing after its title is
+cut without the three dots, because they would end the name and Windows keeps no folder name that
+ends in a dot. The title keeps at least Fewest Characters Kept in the Folder's Title, by the rule of
+the file name floors.
+
+A name with no year in parentheses can hold the year Replace Special Characters wrote when "(" and ")"
+are among its extra characters: four digits with the same text on both sides, as `_2024_`, dots and
+the year after a space, as ` .2024` at the end of a name, or a year from 1800 to 2199 that stands
+alone, as a space or a blank replacement writes it. Such a year counts only at the end of the title,
+with nothing but signs before the first tag, and the three dots of an earlier cut never stand after
+it, so `Blade Runner 2049 _2017_` keeps 2049 in its title. A name whose naming writes no year cannot
+tell its title's last number from a year, so `Wonder Woman 1984 {tmdb-464052}` keeps 1984 whole. A
+digit as the replacement, or a blank one with no space before the year, joins the year to the title,
+and the cut takes it as title.
 
 Shorten Long Titles uses the same parts of the name through `TitleFolderNameOptions` and cuts the
 title with `TitleFolderCut::toMostCharacters()` to Most Characters in the Title, the three dots
 included, whatever the length of any path. A title written without spaces is cut after a whole
-character. With nothing after the title, the cut ends without the three dots.
+character. With nothing after the title, the cut ends without the three dots. Both cuts work from
+these parts, so a second run of either changes nothing, and Shorten the Title Folder gives the name
+Shorten Long Titles gives when it needs the same room.
 
 Neither option asks whether the folder's name holds an ID. A person who turns one on gets the
 shorter name, and the option's description says that a media server could match a name without an ID

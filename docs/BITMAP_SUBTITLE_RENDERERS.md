@@ -153,5 +153,8 @@ picture the browser receives already holds the subtitles.
   holds that rule.
 - Most of the preview profile's saving is in the pixel count, so its 480-line cap is the
   profile rather than a detail of it.
+- The subtitle is drawn onto the video track that plays, which a still picture before the film
+  is not, and the first run keeps the times of its source, as
+  [VIDEO_PREVIEW_PLAYBACK.md](VIDEO_PREVIEW_PLAYBACK.md#where-a-seek-lands) says.
 - The burn and its profile are part of the HLS session key, so a burned session and a plain
   one of the same file never share segments.

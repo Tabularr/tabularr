@@ -465,15 +465,25 @@ A run brought forward, such as the runs whose line says "Starts now, because ...
 `TaskHandler::wakeWaitingRuns()` moves its start and announces it with a `queued` event, which the
 pages take as a change, even when the run then waits behind another run. A run that goes back to
 the queue sends a `queued` event too, and the pages read themselves again, so its card leaves while
-it waits.
+it waits. Every `queued` event counts as a change, a second one of the same run included, because
+moving the start of a run that went back to the queue, as a series read that falls due sooner does,
+sends one while the run stays queued.
 
 Only what is shown changes. `TaskJobRepository::listActiveJobs()` and `countActiveJobs()` still
 return every unfinished run, so `ScanScheduleSkips`, `RecentChangesScheduleSkips`,
 `ActiveLibraryScans`, and `FirstScanRuns` still see a run that waits and queue no second one, and
 `ConnectionReadCheck` reads only runs that start or run, as before. The history keeps the run's
 row with its start time, and its Active filter lists it, because the filter names the runs that
-have not ended and is where a person finds a waiting run to stop it. The API's system summary still
-counts it in `tasks.queued`.
+have not ended and is where a person finds a waiting run to stop it. The API's system summary
+leaves it out of `tasks.queued`, because `TaskJobRepository::countUnfinished()` filters by
+`StartTimeWait::dueSql()`, so a monitoring dashboard never shows a task queued all day for midnight.
+
+A place that lists the runs it shows reads the runs due now and the waiting runs apart, through
+`TaskJobRepository::listRunsDueNow()` and `listStartTimeWaits()`, the second soonest start first,
+because hundreds of waiting runs, such as a webhook's runs for a large import, would fill one
+limit and push a run that works now out of the page. The path bar's scan button and the scan
+button's slow fallback ask `GET /ui/tasks/scan-state`, which answers from the state the Scan
+Libraries button is drawn from, so a scan that waits for its start time holds neither busy.
 
 #### Which runs take turns on a path
 
