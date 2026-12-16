@@ -13,6 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\MountMapResolver;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Rename\OwedSidecarMoveRepository;
 use App\Library\Rename\RenamedNameFitter;
@@ -74,7 +75,7 @@ final class ShortenFilenamesTest extends TestCase
         self::assertSame([], $logger->messagesAt(LogLevel::Warning));
         self::assertSame([], $logger->messagesAt(LogLevel::Error));
         self::assertContains('Dry run: the filename would be shortened.', $logger->messagesAt(LogLevel::Verbose));
-        self::assertContains('Old Name: ' . $path, $logger->messagesAt(LogLevel::Info));
+        self::assertContains('Old Name: ' . PathNormalizer::forDisplay($path), $logger->messagesAt(LogLevel::Info));
         self::assertStringStartsWith('New Name: ', $logger->messagesAt(LogLevel::Info)[1]);
         self::assertSame('video', file_get_contents($path));
         $files = glob($directory . '/*');
@@ -399,7 +400,7 @@ final class ShortenFilenamesTest extends TestCase
             self::assertTrue($result->isFailure());
             $report = FileReport::failure($result);
             self::assertSame('Could not rename the file', $report->summary);
-            self::assertStringContainsString($dir, $report->details[0]->text);
+            self::assertStringContainsString(PathNormalizer::forDisplay($dir), $report->details[0]->text);
             return;
         }
         self::assertTrue($result->isSuccess());

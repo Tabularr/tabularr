@@ -86,7 +86,8 @@ character, a Unicode line separator, a character that changes text direction, an
 UTF-8 are written as their escapes, so a log is always UTF-8 text. `EventRecorder` and `BootError` use the same class.
 A name a line joins goes through `LogText::name()`, which puts it between a first-strong isolate
 and the mark that closes it, and a path through `LogText::path()`, which does so for each folder
-name between its separators. Those two marks are kept while
+name between its separators and writes a Windows path with backslashes through
+`PathNormalizer::forDisplay()`, as Settings shows it. Those two marks are kept while
 every other direction character in the name is escaped, so a name written right to left reads in
 its own direction without turning the words around it, in a log file and on the Events page.
 A run's sentence takes the direction characters alone through `LogText::directionSafe()` where it

@@ -10,6 +10,7 @@ use App\Core\Files\FileTransfer;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Models\ResultSubtype;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
 use App\Library\Libraries\LibraryRepository;
@@ -186,7 +187,7 @@ final class CopyFilesTest extends TestCase
         $result = $this->task([])->processItem($this->taskRunFile($src));
 
         self::assertSame([true, ResultSubtype::FileSystemFailure,
-            "Could not create the destination folder\n" . $destination, 'content', 'content'], [
+            "Could not create the destination folder\n" . PathNormalizer::forDisplay($destination), 'content', 'content'], [
                 $result->isFailure(), $result->getSubtype(), $result->getMessage(), file_get_contents($src), file_get_contents($blocker),
             ]);
     }
@@ -341,7 +342,7 @@ final class CopyFilesTest extends TestCase
         self::assertSame($summary, $outcome->report?->summary);
         if ($case === 'occupied') {
             $this->assertNormalLog($logger, 'The destination already contains this file name, so the file is skipped.');
-            self::assertContains('Destination: ' . $destination . '/a.mkv', $logger->messagesAt(\App\Core\Models\LogLevel::Debug));
+            self::assertContains('Destination: ' . PathNormalizer::forDisplay($destination . '/a.mkv'), $logger->messagesAt(\App\Core\Models\LogLevel::Debug));
         }
         if (!$skip) {
             self::assertSame('Destination', $outcome->report->details[0]->label);

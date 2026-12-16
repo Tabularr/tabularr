@@ -171,7 +171,7 @@ final class ImportPlanTest extends TestCase
         // place the plan explains WHY an import states every destination, and a
         // fragment assertion lets either half of the concatenation be dropped.
         self::assertSame(
-            'Entry D:/in/bad.mkv has no new_path. An import states every '
+            'Entry D:\\in\\bad.mkv has no new_path. An import states every '
             . 'destination explicitly so a dropped folder keeps its subtree.',
             $result->getMessage(),
         );

@@ -68,7 +68,7 @@ The panel follows what you select in the table. Clicking a row fills it, and it 
 | One file or one folder | The detail band of that file or folder, and the title it belongs to |
 | Two or more files | The selection band, with their count, their size, and the tasks you pinned |
 
-When a scan, a task, or a sync from Sonarr, Radarr, or Lidarr changes the row you selected, such as a new title or a film that Radarr no longer has, the panel shows the change by itself, on the tab you have open and where you scrolled it to. If the file is no longer in the library, the panel closes.
+When a scan, a task, or a sync from Sonarr, Radarr, or Lidarr changes the row you selected, such as a new title or a film that Radarr no longer has, the panel shows the change by itself, on the tab you have open and where you scrolled it to. If the file is no longer in the library, the panel closes. With several rows checked, the Files or Totals tab you have open in the selection band shows such a change of a checked file in the same way.
 
 The button to the left of the view buttons hides and shows the panel. {setting:ui.default_header_visibility} on {page:Settings.MediaTable} decides whether it is shown when the page opens. Until a library has files, the panel stays hidden, and it opens by itself when the first scanned files reach the table.
 

@@ -8,6 +8,7 @@ use App\Config\Cli\RunOptions;
 use App\Core\Files\FileTransfer;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashPathProvider;
 use App\Library\Rename\SidecarFiles;
@@ -175,7 +176,7 @@ final class FileInstallerInPlaceTest extends TestCase
         self::assertTrue($result->isFailure());
         // The path is the whole content of this refusal: it says which sidecar the
         // cleaner claims to have rewritten and the installer cannot find.
-        self::assertSame('File does not exist: ' . $this->tempDir . '/never-written.srt', $result->getMessage());
+        self::assertSame('File does not exist: ' . PathNormalizer::forDisplay($this->tempDir . '/never-written.srt'), $result->getMessage());
         self::assertNull($item->getReplacement());
     }
 
@@ -419,7 +420,7 @@ final class FileInstallerInPlaceTest extends TestCase
         $result = $this->installer->renameInPlace($item);
 
         self::assertTrue($result->isFailure());
-        self::assertSame('File does not exist: ' . $this->tempDir . '/never-written.mkv', $result->getMessage());
+        self::assertSame('File does not exist: ' . PathNormalizer::forDisplay($this->tempDir . '/never-written.mkv'), $result->getMessage());
         self::assertNull($item->getReplacement());
     }
 
@@ -456,6 +457,6 @@ final class FileInstallerInPlaceTest extends TestCase
         $result = $this->installer->installNewVersion($this->item('/lib/a.mkv'), $missing);
 
         self::assertTrue($result->isFailure());
-        self::assertSame('Output file was not created: ' . $missing, $result->getMessage());
+        self::assertSame('Output file was not created: ' . PathNormalizer::forDisplay($missing), $result->getMessage());
     }
 }

@@ -9,6 +9,7 @@ use App\Core\Files\OutputTempPathProvider;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Audio\Models\AudioFile;
 use App\MediaProcessing\Audio\Models\AudioTrack;
@@ -396,7 +397,7 @@ final class AudioEmbedderProcessorTest extends TestCase
         self::assertTrue($result->isFailure());
         // Which extract went missing is the whole diagnosis. The mux itself has no
         // other way to say which of N tracks was not produced.
-        self::assertSame('Audio file does not exist: ' . $missing, $result->getMessage());
+        self::assertSame('Audio file does not exist: ' . PathNormalizer::forDisplay($missing), $result->getMessage());
     }
 
     // Helpers

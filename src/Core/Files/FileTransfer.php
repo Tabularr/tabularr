@@ -1684,7 +1684,7 @@ class FileTransfer
     {
         if (!is_file(WindowsLongPath::forPhp($source))) {
             return Result::fileNotFoundFailure(
-                LogText::name($options->label) . ': source does not exist or is not a regular file: ' . $source,
+                LogText::name($options->label) . ': source does not exist or is not a regular file: ' . LogText::path($source),
             )->withCategory(LogCategory::forClass(self::class));
         }
 

@@ -228,12 +228,22 @@ are among its extra characters: four digits with the same text on both sides, as
 the year after a space, as ` .2024` at the end of a name, or a year from 1800 to 2199 that stands
 alone, as a space or a blank replacement writes it. Such a year counts only at the end of the title,
 with nothing but signs before the first tag, and the three dots of an earlier cut never stand after
-it, so `Blade Runner 2049 _2017_` keeps 2049 in its title. A name whose naming writes no year cannot
-tell its title's last number from a year, so `Wonder Woman 1984 {tmdb-464052}` keeps 1984 whole. A
-digit as the replacement, or a blank one with no space before the year, joins the year to the title,
-and the cut takes it as title.
+it, so `Blade Runner 2049 _2017_` keeps 2049 in its title.
 
-Shorten Long Titles uses the same parts of the name through `TitleFolderNameOptions` and cuts the
+The name alone cannot tell a year that a digit as the replacement, or a blank one with no space before
+the year, joins to the title, as `Eighty Six2021` or `Eighty Six020210`, from the title, nor a name
+whose naming writes no year, as `Wonder Woman 1984 {tmdb-464052}`, from one that ends in its year.
+`TitleFolderShortening` therefore passes the title's years in the library to `TitleFolderCut::cut()`,
+the title's own year and each media manager's, through
+`MediaTitleFolderChoiceRepository::yearsOfTitleAt()`, and with them the year is that year where it
+ends the title, with nothing but signs after its four digits or with the same text on both sides of
+them, and no other number is. `Eighty Six2021` keeps `2021`, and the 1984 of `Wonder Woman 1984`,
+whose year in the library is 2020, is cut as the title. A year in parentheses is the year as before,
+and a title that is only its year's number, as `1984`, stays the title. A title that the library holds
+no year for is read by the name alone, as above, and then keeps its title's last number as a year.
+
+Shorten Long Titles uses the same parts of the name through `TitleFolderNameOptions`, from the name
+the media manager or the folder format gives with the year still in its parentheses, and cuts the
 title with `TitleFolderCut::toMostCharacters()` to Most Characters in the Title, the three dots
 included, whatever the length of any path. A title written without spaces is cut after a whole
 character. With nothing after the title, the cut ends without the three dots. Both cuts work from

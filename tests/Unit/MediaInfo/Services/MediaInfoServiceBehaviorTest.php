@@ -28,6 +28,7 @@ use App\Core\Process\CommandRunner;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
 use App\MediaInfo\Database\MediaInfoRepository;
@@ -324,7 +325,7 @@ final class MediaInfoServiceBehaviorTest extends TestCase
 
         self::assertSame([ResultStatus::NoOp, [1, 1, 0, 0, 1], []], [$result->getStatus(), array_values($stats), $this->writes]);
         self::assertContains(
-            $this->path . ' was replaced or removed before its media info was read.',
+            PathNormalizer::forDisplay($this->path) . ' was replaced or removed before its media info was read.',
             $this->spy->messagesAt(LogLevel::Info),
         );
     }
@@ -604,7 +605,7 @@ final class MediaInfoServiceBehaviorTest extends TestCase
         );
         self::assertCount(1, array_filter(
             $this->spy->messagesAt(LogLevel::Notice),
-            fn(string $line): bool => $line === 'MediaInfo timed out again on ' . $this->path . ', so the file stays marked as unreadable. The next Scan & Update reads it once more, and a plain scan skips it until the file changes.',
+            fn(string $line): bool => $line === 'MediaInfo timed out again on ' . PathNormalizer::forDisplay($this->path) . ', so the file stays marked as unreadable. The next Scan & Update reads it once more, and a plain scan skips it until the file changes.',
         ), implode("\n", $this->spy->messagesAt(LogLevel::Notice)));
     }
 
@@ -720,7 +721,7 @@ final class MediaInfoServiceBehaviorTest extends TestCase
         );
         self::assertCount(1, array_filter(
             $this->spy->messagesAt(LogLevel::Notice),
-            fn(string $line): bool => str_starts_with($line, 'MediaInfo could not read ' . $this->path . ' while its folder did not answer.'),
+            fn(string $line): bool => str_starts_with($line, 'MediaInfo could not read ' . PathNormalizer::forDisplay($this->path) . ' while its folder did not answer.'),
         ));
     }
 

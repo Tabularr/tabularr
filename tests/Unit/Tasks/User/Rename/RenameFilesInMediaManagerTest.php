@@ -14,6 +14,7 @@ use App\Connections\Servarr\Updates\ServarrFileRenameProcessor;
 use App\Connections\Servarr\Updates\ServarrProcessor;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Paths\TitlePathResolver;
@@ -853,7 +854,7 @@ final class RenameFilesInMediaManagerTest extends TestCase
             self::assertStringContainsString('/private/video.mkv', $outcome->report->details[0]->text);
         }
         if ($path === 'missing') {
-            self::assertStringContainsString($destination, $outcome->report->details[0]->text);
+            self::assertStringContainsString(PathNormalizer::forDisplay($destination), $outcome->report->details[0]->text);
         }
         $tags = array_values(array_filter($outcome->report->details, static fn($detail): bool => $detail->kind === 'tags'));
         self::assertSame($path === 'dry' ? ['New name'] : [], array_column($tags, 'label'));

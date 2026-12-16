@@ -13,6 +13,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Logging\BootErrorLog;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Net\AddressRedactor;
+use App\Core\Utils\PathNormalizer;
 use PHPUnit\Framework\Attributes\WithoutErrorHandler;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -135,7 +136,7 @@ final class SupportLogExportServiceTest extends TestCase
         }
 
         self::assertTrue($result->isFileSystemFailure());
-        self::assertSame('Failed to create the support export folder: ' . $directory, $result->getMessage());
+        self::assertSame('Failed to create the support export folder: ' . PathNormalizer::forDisplay($directory), $result->getMessage());
         self::assertSame('SupportLogExportService', $result->getCategory());
         self::assertSame('blocking fixture', file_get_contents($directory));
         self::assertSame([], $warnings);

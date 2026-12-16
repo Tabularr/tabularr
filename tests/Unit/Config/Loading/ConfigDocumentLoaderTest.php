@@ -275,7 +275,7 @@ final class ConfigDocumentLoaderTest extends TestCase
         $result = $this->loader->load($path);
 
         self::assertTrue($result->isFileSystemFailure());
-        self::assertSame('Config file is empty after waiting 2 seconds: ' . $path, $result->getMessage());
+        self::assertSame('Config file is empty after waiting 2 seconds: ' . PathNormalizer::forDisplay($path), $result->getMessage());
         self::assertSame(array_fill(0, 80, 25_000), ConfigBootstrapRace::$waits);
         self::assertSame(2_000_000, ConfigBootstrapRace::$elapsedMicroseconds);
         self::assertSame('', file_get_contents($path));

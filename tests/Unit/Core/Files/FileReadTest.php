@@ -6,6 +6,7 @@ namespace Tests\Unit\Core\Files;
 
 use App\Core\Files\FileRead;
 use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\FailsReads;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -95,7 +96,7 @@ final class FileReadTest extends TestCase
     private function assertUnreadable(Result $result, string $message, string $reason = ''): void
     {
         self::assertTrue($result->isFailure());
-        self::assertStringStartsWith($message . "\n" . $this->path . ': ' . $reason, $result->getMessage());
+        self::assertStringStartsWith($message . "\n" . PathNormalizer::forDisplay($this->path) . ': ' . $reason, $result->getMessage());
         self::assertStringNotContainsString('the system gave no reason', $result->getMessage());
     }
 }

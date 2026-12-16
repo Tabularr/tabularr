@@ -1307,7 +1307,7 @@ final class MediaFileRepositoryLookupTest extends TestCase
         $routine = new \Tests\Support\Logging\SpyLogger();
         self::assertNull($this->lifecycleRepo($routine)->replaceProcessedFile($originalPath, $newPath, 'processed', $this->now, null));
         $this->assertNormalLog($routine, 'The source file is not indexed, so no replacement is recorded.');
-        self::assertContains('Replacement source: ' . $originalPath, $logger->messagesAt(\App\Core\Models\LogLevel::Debug));
+        self::assertContains('Replacement source: ' . PathNormalizer::forDisplay($originalPath), $logger->messagesAt(\App\Core\Models\LogLevel::Debug));
         self::assertSame(0, $this->countWhere($db, '1=1'));
     }
 

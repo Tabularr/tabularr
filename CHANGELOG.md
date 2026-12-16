@@ -230,10 +230,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Diagnostics — A Windows path is named with backslashes.** On a Tabularr that runs on Windows, the
+  messages on the Events page and the closing lines of a run named a path of Tabularr's own with
+  forward slashes, such as `C:/media/Movies`, where Settings shows `C:\media\Movies`. They now name it
+  as Settings does. Paths on Linux and a Mac do not change.
 - **UI — The media panel shows what a live update changed.** When a sync or a task changes the row you
   selected in the Media Table, such as a new title or a film Radarr let go, the media panel beside it
   now shows the change without a new click. It keeps its open tab, where it is scrolled to, and the
   focus. When the file is no longer in the library, the panel closes as it does when you close it.
+  With several rows checked, the open Files or Totals tab of the panel shows what a live update changed
+  in a checked file, such as its size, in the same way.
 - **Library — Shorten the Title Folder shortens a folder whatever ID its name holds.** This option of
   Shorten Long Paths for Windows kept a folder's name when it held no ID that each media server reads,
   and it did not know that Jellyfin reads an ID such as `{tvdb-371980}` since 12.0. With the option on,
@@ -535,6 +541,10 @@ All notable changes to this project are documented here. The format follows
   cut it away. They now keep it whole, as they keep one in brackets or braces. They also keep a year that
   Replace Special Characters wrote without its parentheses, as `_2024_` or `2024`, in the place of the
   year, while a number in the title, such as the 2049 of Blade Runner 2049, is cut as the title is.
+  Shorten the Title Folder reads where the year stands by the title's year in the library, so it keeps
+  a year that Replace Special Characters joined to the title, as `Eighty Six2021` with a blank
+  replacement or `Eighty Six020210` with a digit, and cuts the 1984 of `Wonder Woman 1984 {tmdb-464052}`
+  as the title, because that name holds no year.
   Shorten the Title Folder now reads a folder's name as Shorten Long Titles does, so it no longer cuts
   a tag that a dash or an underscore sets apart from the next, or what follows the year, and both give
   the same name. It also shortens a folder whose name holds nothing but its title, which it left as it
@@ -979,7 +989,10 @@ All notable changes to this project are documented here. The format follows
   titles it manages, but its own list holds them by their TheTVDB or TMDB ID in another folder, the
   line and a warning on the Events page name that folder as Sonarr or Radarr shows it, such as "Radarr
   has the 12 titles in /media/Kids under another folder, /movies/Kids", and say to check its path
-  mappings, and the titles stay managed by it. When its
+  mappings, and the titles stay managed by it. Where Sonarr or Radarr holds such a title by a new ID, as
+  after its database was built anew, Tabularr lets go of what it showed of the title's files, episodes,
+  and seasons from that connection, because those IDs may name another title's files there, until a
+  sync with the right path mapping reads them again. When its
   list does not hold them, because nobody added them there or they were deleted there, no path mapping
   is named and they count as any title it does not have. When none of them has such an ID, and for
   Lidarr, the line and the warning say a path mapping is the usual cause. A series or movie that Sonarr

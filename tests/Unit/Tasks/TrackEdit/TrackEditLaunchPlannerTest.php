@@ -10,6 +10,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaFileScopeRepository;
@@ -198,7 +199,7 @@ final class TrackEditLaunchPlannerTest extends TestCase
         ]], $compilation->skipped);
         self::assertNotEmpty(array_filter(
             $logger->messagesAt(LogLevel::Info),
-            static fn(string $message): bool => str_contains($message, 'Skipped file ' . $englishPath),
+            static fn(string $message): bool => str_contains($message, 'Skipped file ' . PathNormalizer::forDisplay($englishPath)),
         ));
     }
 

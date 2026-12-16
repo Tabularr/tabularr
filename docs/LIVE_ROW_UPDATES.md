@@ -9,6 +9,7 @@ covers:
   - src/Web/Presenters/RowLaneState.php
   - web/assets/js/app/row-mutation.js
   - web/assets/js/app/detail-panel.js
+  - web/assets/js/app/selection-band.js
   - web/assets/js/app/grid-pending.js
   - web/assets/js/app/row-status.js
   - web/assets/js/app/row-focus.js
@@ -180,8 +181,13 @@ that names only other rows asks for nothing.
   takes no answer. A file replaced by another, as `add_remove` says, moves the panel to the new file.
 - A file or title the library no longer holds answers 404, and the panel closes as
   `closeDetailPanel()` closes it. A failed request keeps what the panel shows.
-- With several rows checked, the selection band shows and the detail panel is hidden, so nothing
-  is fetched. With the media panel hidden, the detail is still brought up to date, so it shows
+- With several rows checked, the selection band shows and the detail panel is hidden, so the
+  detail panel fetches nothing. `selection-band.js` reads the same event and fetches the band's
+  open Files or Totals tab again when the pass names a checked file: a file checked by itself, a
+  file inside a checked folder, or any file while every matching file is checked. It patches the
+  tab in place with `app/dom-morph`, so the tab keeps its scroll position and the focus, runs one
+  fetch at a time with one more after it for the passes meanwhile, and takes no answer once the
+  selection changed. A failed fetch keeps what the tab shows. With the media panel hidden, the detail is still brought up to date, so it shows
   what is true when it is shown again.
 
 A rename, a move, or a trash marks its rows pending in the grid's row store as it launches, in

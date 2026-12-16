@@ -15,6 +15,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Identity\RenumberedItems;
@@ -703,7 +704,7 @@ final class RenameFilesTest extends TestCase
         $logger = new SpyLogger();
         $outcome = $this->runTaskWith($this->task(logger: $logger), $src);
         $this->assertNormalLog($logger, 'The target name is already in use, so the file is skipped.');
-        self::assertContains('Target: ' . $this->tmp . '/taken.mkv', $logger->messagesAt(LogLevel::Debug));
+        self::assertContains('Target: ' . PathNormalizer::forDisplay($this->tmp . '/taken.mkv'), $logger->messagesAt(LogLevel::Debug));
         self::assertTrue($outcome->isSkipped());
         self::assertFileExists($src); // not renamed over the collision
         self::assertSame('other', file_get_contents($this->tmp . '/' . 'taken.mkv'));
@@ -1756,7 +1757,7 @@ final class RenameFilesTest extends TestCase
         $logger = new SpyLogger();
         self::assertSame('Skipped: The sidecar name Film.en.srt is taken.', $this->skipMessage($this->task(logger: $logger), $src));
         $this->assertNormalLog($logger, 'The sidecar target name is already in use, so the file is skipped.');
-        self::assertContains('Sidecar target: ' . $this->tmp . '/Film.en.srt', $logger->messagesAt(LogLevel::Debug));
+        self::assertContains('Sidecar target: ' . PathNormalizer::forDisplay($this->tmp . '/Film.en.srt'), $logger->messagesAt(LogLevel::Debug));
         self::assertSame(['Film.en.srt', 'Movie.en.srt', 'Movie.mkv'], $this->names());
     }
 

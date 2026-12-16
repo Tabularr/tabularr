@@ -101,7 +101,7 @@ final class HandFilledFolderTest extends TestCase
         $folder = new HandFilledFolder($this->directory);
 
         self::assertSame(['Denied.php', 'Task.php'], $folder->names());
-        $why = 'Could not read Denied.php in ' . $folder->path() . '.';
+        $why = 'Could not read Denied.php in ' . PathNormalizer::forDisplay($folder->path()) . '.';
         self::assertSame([$why, $why], [self::refusalOf($folder->read('Denied.php')), self::refusalOf($folder->fingerprint('Denied.php'))]);
 
         $this->liftReadDenials();

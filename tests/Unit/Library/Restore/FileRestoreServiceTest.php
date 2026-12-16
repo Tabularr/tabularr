@@ -24,6 +24,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Models\ResultSubtype;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Cleanup\RegenerableFileDataCleaner;
@@ -1194,7 +1195,7 @@ final class FileRestoreServiceTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('error')->with(
             'Restore failed and a displaced file could not be put back: '
-            . 'it is at ' . $successorTrash . ' and ' . $successor . ' is now empty.',
+            . 'it is at ' . PathNormalizer::forDisplay($successorTrash) . ' and ' . PathNormalizer::forDisplay($successor) . ' is now empty.',
             'FileRestoreService',
         );
 

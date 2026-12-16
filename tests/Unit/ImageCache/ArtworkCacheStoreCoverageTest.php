@@ -7,6 +7,7 @@ namespace Tests\Unit\ImageCache;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\PathNormalizer;
 use App\ImageCache\ArtworkCacheStore;
 use App\ImageCache\CoverImage;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -46,7 +47,7 @@ final class ArtworkCacheStoreCoverageTest extends TestCase
         $dir = $this->createTemporaryDirectory('artwork-blocked');
         file_put_contents($dir . '/cache', 'blocker');
         $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects(self::exactly(2))->method('debug')->with('Cannot create artwork cache dir: ' . $dir . '/cache/artwork', 'ArtworkCacheStore');
+        $logger->expects(self::exactly(2))->method('debug')->with('Cannot create artwork cache dir: ' . PathNormalizer::forDisplay($dir . '/cache/artwork'), 'ArtworkCacheStore');
         $store = $this->store($dir, $logger);
         $store->storeImage('key', new CoverImage('data', 'image/png'));
         $store->storeMiss('key');

@@ -261,7 +261,7 @@ final class TrashFileMoverCoverageTest extends TestCase
         $subject = $this->subject(FileTransferFactory::sameDevice(), 'music', directories: [$this->root . '/library']);
 
         self::assertSame(
-            'The folder ' . $this->root . '/library holds more than the title Title, so its files stay where they are. Choose the titles, or the folder of one title.',
+            'The folder ' . PathNormalizer::forDisplay($this->root . '/library') . ' holds more than the title Title, so its files stay where they are. Choose the titles, or the folder of one title.',
             $subject->refusalBeforeMove($source),
         );
         self::assertDirectoryDoesNotExist($this->root . '/trash/Trash', 'Asking created no trash folder.');
@@ -299,7 +299,7 @@ final class TrashFileMoverCoverageTest extends TestCase
         $result = $this->subject(FileTransferFactory::sameDevice())->putBack($trashed, $source);
 
         self::assertTrue($result->isFileSystemFailure());
-        self::assertStringEndsWith('is ' . FittedFileName::measure(256, new NetworkShareLookup()->nameLengthUnit(dirname($source))) . ', past the 255 a file name can hold. The file stays at ' . $trashed . '.', $result->getMessage());
+        self::assertStringEndsWith('is ' . FittedFileName::measure(256, new NetworkShareLookup()->nameLengthUnit(dirname($source))) . ', past the 255 a file name can hold. The file stays at ' . PathNormalizer::forDisplay($trashed) . '.', $result->getMessage());
         self::assertSame('older', file_get_contents($trashed));
     }
 

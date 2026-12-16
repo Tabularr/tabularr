@@ -93,6 +93,10 @@ That gives three cases:
   folder, /movies/Kids, so Tabularr keeps those 9 as managed by Lab Radarr". A title kept so takes
   the manager's own ID of the item it was found as, because that ID changes once the manager's
   database is built anew, and an edit or a tag Tabularr sends by the old one would reach another item.
+  Where the ID changed, the title's file, episode, and season rows of that connection go, as a
+  release takes them, because their IDs come from the same old database and Release Info sends its
+  edits by a file's ID. The title row stays, and the next sync that finds the title at its folder,
+  once the mapping is right, writes those rows again.
 - The manager has none of them. Nobody added them there, or a person deleted them, so no warning is
   written, and the titles count as any title the manager does not have. A title it held is let go.
 - No title holds an ID, a read failed, or the disk did not answer. Nothing can be told, so the pass

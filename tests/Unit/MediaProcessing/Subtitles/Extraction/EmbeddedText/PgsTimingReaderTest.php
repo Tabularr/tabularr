@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Extraction\EmbeddedText;
 
+use App\Core\Utils\PathNormalizer;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\PgsTimingReader;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\FailsReads;
@@ -178,6 +179,6 @@ final class PgsTimingReaderTest extends TestCase
         $this->letReadsThrough();
 
         self::assertTrue($result->isFailure());
-        self::assertStringStartsWith("Cannot read the PGS stream\n" . $path . ': Read of ', $result->getMessage());
+        self::assertStringStartsWith("Cannot read the PGS stream\n" . PathNormalizer::forDisplay($path) . ': Read of ', $result->getMessage());
     }
 }

@@ -12,6 +12,7 @@ use App\Core\Cache\VersionedCache;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
@@ -315,7 +316,7 @@ final class ConfigJsonStoreTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('log')->with(
             LogLevel::Warning,
-            'Failed removing the replacement config file: ' . $temporaryPath,
+            'Failed removing the replacement config file: ' . PathNormalizer::forDisplay($temporaryPath),
             'ConfigJsonStore',
             ConfigJsonStore::class . '::writeAtomically',
             'FileSystemFailure',

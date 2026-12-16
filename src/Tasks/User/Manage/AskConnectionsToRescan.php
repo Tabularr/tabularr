@@ -455,7 +455,7 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
             $this->logger->info(sprintf(
                 'Rescanned %s although %s is in use, because its rescan had been held for %s.',
                 LogText::path($titlePath),
-                $busy,
+                LogText::path($busy),
                 DurationFormatter::words($heldFor),
             ), LogCategory::forClass(self::class));
         }

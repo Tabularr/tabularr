@@ -1497,7 +1497,7 @@ final class ScanScopeResolverTest extends TestCase
         self::assertSame([$library => 73.0], $scope->openWaits);
         self::assertContains($library, $recorded, 'the record names the library path while the resolver opens it');
         self::assertNull($walks->libraryPathOf($pid, ''), 'the record is gone once the resolver is done');
-        self::assertContains('The scan waited 1 minute 13 seconds for ' . $library . ' to answer before it walked it, and went on once it did.', $logger->messagesAt(LogLevel::Notice));
+        self::assertContains('The scan waited 1 minute 13 seconds for ' . PathNormalizer::forDisplay($library) . ' to answer before it walked it, and went on once it did.', $logger->messagesAt(LogLevel::Notice));
     }
 
     /** A library path that opens at once is no wait, and the resolver leaves no record behind. */

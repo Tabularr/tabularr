@@ -9,6 +9,7 @@ use App\Config\Model\Library;
 use App\Config\Model\LibraryKind;
 use App\Config\Model\LibraryPath;
 use App\Core\Models\LogLevel;
+use App\Core\Utils\PathNormalizer;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
 use App\Library\Scanner\FileSearch;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -639,7 +640,7 @@ final class FileSearchScopeTest extends TestCase
         $search->search();
 
         self::assertSame(
-            ['Not walking ' . $missing . ', because it is not a folder on disk.'],
+            ['Not walking ' . PathNormalizer::forDisplay($missing) . ', because it is not a folder on disk.'],
             $this->logged(LogLevel::Notice),
         );
         self::assertSame([], $this->logged(LogLevel::Warning));

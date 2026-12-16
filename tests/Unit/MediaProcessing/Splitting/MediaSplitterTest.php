@@ -8,6 +8,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Splitting\MediaSplitter;
 use App\MediaProcessing\Splitting\SplitOptions;
@@ -299,6 +300,6 @@ final class MediaSplitterTest extends TestCase
         $this->letReadsThrough();
 
         self::assertSame([], $parts);
-        self::assertStringContainsString($path . ': Read of ', $logger->messagesAt(LogLevel::Warning)[0] ?? '');
+        self::assertStringContainsString(PathNormalizer::forDisplay($path) . ': Read of ', $logger->messagesAt(LogLevel::Warning)[0] ?? '');
     }
 }

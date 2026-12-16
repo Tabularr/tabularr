@@ -11,6 +11,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Rename\SidecarFiles;
 use App\MediaInfo\Services\MediaInfoService;
@@ -77,8 +78,8 @@ final class RenameFromMediaInfoTest extends TestCase
         self::assertSame([], $logger->messagesAt(LogLevel::Error));
         self::assertContains('Dry run: the file would be renamed from MediaInfo.', $logger->messagesAt(LogLevel::Verbose));
         self::assertSame([
-            'Old Name: ' . $path,
-            'New Name: ' . $directory . '/Movie [x265][1080p].mkv',
+            'Old Name: ' . PathNormalizer::forDisplay($path),
+            'New Name: ' . PathNormalizer::forDisplay($directory . '/Movie [x265][1080p].mkv'),
         ], $logger->messagesAt(LogLevel::Echo));
         self::assertSame('video', file_get_contents($path));
         $files = glob($directory . '/*');

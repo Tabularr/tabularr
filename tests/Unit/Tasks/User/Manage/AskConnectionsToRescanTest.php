@@ -416,7 +416,7 @@ final class AskConnectionsToRescanTest extends TestCase
         self::assertSame('Asked connections to rescan', self::summary($sent));
         self::assertSame('The title waits for a file in use', self::summary($held));
         self::assertCount(1, $this->limitLines());
-        self::assertStringStartsWith('Rescanned ' . $busy . ' although ' . $busy . ' is in use, because its rescan had been held for 12 hours', $this->limitLines()[0]);
+        self::assertStringStartsWith('Rescanned ' . PathNormalizer::forDisplay($busy) . ' although ' . PathNormalizer::forDisplay($busy) . ' is in use, because its rescan had been held for 12 hours', $this->limitLines()[0]);
         self::assertSame([PathNormalizer::normalize($moving) => 12], $this->holds->jobs());
     }
 
@@ -437,7 +437,7 @@ final class AskConnectionsToRescanTest extends TestCase
         $this->task(titles: self::parentTitles(), checkUse: true)->afterRun();
 
         self::assertCount(1, $this->limitLines());
-        self::assertStringContainsString($film . '/E01.mkv is in use', $this->limitLines()[0]);
+        self::assertStringContainsString(PathNormalizer::forDisplay($film . '/E01.mkv') . ' is in use', $this->limitLines()[0]);
         self::assertSame([], $this->holds->jobs());
     }
 

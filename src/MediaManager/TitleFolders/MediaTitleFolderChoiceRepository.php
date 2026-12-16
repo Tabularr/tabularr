@@ -19,6 +19,7 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Library\TitleHistory\TitleChangeCause;
 use App\Library\TitleHistory\TitleHistory;
+use App\MetadataProvider\Support\ShownTitleIdentity;
 
 /**
  * The `media_title_folder_choices` rows: the title folder names kept on purpose.
@@ -172,8 +173,9 @@ class MediaTitleFolderChoiceRepository
     }
 
     /**
-     * The years the library holds for the title at a folder: the title's own and the year each
-     * media manager holds it with, which a folder format writes into the folder's name. Shorten
+     * The years the library holds for the title at a folder: the year the title shows, its own or
+     * a provider's, and the year each media manager holds it with, which a folder format writes
+     * into the folder's name. Shorten
      * Long Paths for Windows reads by them where the year stands in a folder's name.
      *
      * @return Result<list<int>>
@@ -181,8 +183,9 @@ class MediaTitleFolderChoiceRepository
     public function yearsOfTitleAt(string $titlePath): Result
     {
         $rows = $this->runner->fetchAll(
-            'SELECT mt.release_year AS year FROM media_titles mt
-              WHERE mt.title_path = :title_path AND mt.release_year IS NOT NULL
+            /* sql-identifier: the year is ShownTitleIdentity's code-built SQL, and the path is bound */
+            'SELECT year FROM (SELECT ' . ShownTitleIdentity::titleYearSql('mt') . ' AS year FROM media_titles mt
+              WHERE mt.title_path = :title_path) WHERE year IS NOT NULL
              UNION
              SELECT mm.year FROM media_titles mt
                JOIN mediamanager_titles mm ON mm.media_title_id = mt.id

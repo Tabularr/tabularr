@@ -10,6 +10,7 @@ use App\Core\Http\HttpClient;
 use App\Core\Lifecycle\AdministratorToken;
 use App\Core\Lifecycle\InstallShape;
 use App\Core\Models\LogLevel;
+use App\Core\Utils\PathNormalizer;
 use App\Tools\Provisioning\HostDistribution;
 use App\Tools\Provisioning\HostPackageManager;
 use App\Updates\Release;
@@ -291,7 +292,7 @@ final class UpdateInstallerTest extends TestCase
         self::assertTrue($result->isFailure());
         // The path, because "run it yourself" is not actionable without it - the staging
         // directory is inside a data root restricted to SYSTEM + Administrators.
-        self::assertStringContainsString($installerPath, $result->getMessage());
+        self::assertStringContainsString(PathNormalizer::forDisplay($installerPath), $result->getMessage());
         // And WHY, in the shape's own words, so the user is not left thinking the update
         // failed. The sentence comes from InstallShape::selfDescription(), which is the single
         // owner of it - asserting the phrase here is what keeps the two in step.
@@ -664,7 +665,7 @@ final class UpdateInstallerTest extends TestCase
         self::assertSame(
             'This installation runs under the account xferf25, which is not an administrator, so it cannot '
             . 'start an installer that needs administrator rights. The update was downloaded and verified: run '
-            . 'it yourself from ' . $path,
+            . 'it yourself from ' . PathNormalizer::forDisplay($path),
             $result->getMessage(),
         );
     }

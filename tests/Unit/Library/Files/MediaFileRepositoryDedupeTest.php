@@ -14,6 +14,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
 use App\Library\Files\MediaFileRemovalRepository;
 use App\Library\Files\MediaFileRepository;
 use PHPUnit\Framework\TestCase;
@@ -225,7 +226,7 @@ final class MediaFileRepositoryDedupeTest extends TestCase
         self::assertSucceeded($this->createMediaFileRemovalRepository($logger)->dedupeLiveRowsForPath($filePath, $this->now));
 
         self::assertSame(
-            [sprintf('3 live rows held one path, %s. File ID %d stays and file IDs %d, %d removed.', $filePath, $kept, $first, $second)],
+            [sprintf('3 live rows held one path, %s. File ID %d stays and file IDs %d, %d removed.', PathNormalizer::forDisplay($filePath), $kept, $first, $second)],
             $logger->messagesAt(LogLevel::Warning),
         );
     }

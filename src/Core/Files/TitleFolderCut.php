@@ -130,8 +130,10 @@ final class TitleFolderCut
      * The title without the year of `$years` that ends it, or null when none does. The year ends
      * the title when nothing but signs follows its four digits, or when the text that follows them
      * stands before them too, as the replacement of both parentheses does, digits and letters
-     * included, as `x2021x` or `020210`. A title the year would leave with no letter or digit is
-     * only that number, so it stays the title.
+     * included, as `x2021x` or `020210`, with only signs after it, as the separator before the tags
+     * such as the `_` of `_x2021x_`, which then goes with the year when it stands before it too. A
+     * number the three dots of a cut follow is where a title was cut, and no year. A title the
+     * year would leave empty is only that number, so it stays the title.
      *
      * @param list<int> $years
      */
@@ -144,15 +146,11 @@ final class TitleFolderCut
             }
             preg_match_all('/(?=' . $year . ')/', $title, $found, PREG_OFFSET_CAPTURE);
             foreach (array_reverse(array_column($found[0], 1)) as $at) {
-                $closing = substr($title, $at + 4);
-                $opening = $at;
-                if ($closing !== '' && preg_match('/\s/u', $closing) !== 1 && $at >= strlen($closing) && substr($title, $at - strlen($closing), strlen($closing)) === $closing) {
-                    $opening = $at - strlen($closing);
-                } elseif (preg_match('/^[^\p{L}\p{N}]*$/u', $closing) !== 1) {
+                $before = self::beforeYearAt($title, $at);
+                if ($before === false) {
                     continue;
                 }
-                $before = rtrim(substr($title, 0, $opening));
-                if (preg_match('/[\p{L}\p{N}]/u', $before) === 1 && ($best === null || strlen($before) > strlen($best))) {
+                if ($before !== null && ($best === null || strlen($before) > strlen($best))) {
                     $best = $before;
                 }
                 break;
@@ -160,6 +158,41 @@ final class TitleFolderCut
         }
 
         return $best;
+    }
+
+    /**
+     * The title before the year whose four digits stand at byte `$at`, null when the year would
+     * leave nothing before it, or false when no year stands there.
+     */
+    private static function beforeYearAt(string $title, int $at): string|false|null
+    {
+        $closing = substr($title, $at + 4);
+        if (str_starts_with($closing, '...')) {
+            return false;
+        }
+        $opening = null;
+        // The longest text after the digits that also stands before them, with only signs after it.
+        for ($length = strlen($closing); $length >= 1 && $opening === null; $length--) {
+            $replacement = substr($closing, 0, $length);
+            $separator = substr($closing, $length);
+            if (preg_match('/\s/u', $replacement) !== 1 && mb_check_encoding($replacement, 'UTF-8')
+                && preg_match('/^[^\p{L}\p{N}]*$/u', $separator) === 1
+                && $at >= $length && substr($title, $at - $length, $length) === $replacement) {
+                $opening = $at - $length;
+                if ($separator !== '' && $opening >= strlen($separator) && substr($title, $opening - strlen($separator), strlen($separator)) === $separator) {
+                    $opening -= strlen($separator);
+                }
+            }
+        }
+        if ($opening === null) {
+            if (preg_match('/^[^\p{L}\p{N}]*$/u', $closing) !== 1) {
+                return false;
+            }
+            $opening = $at;
+        }
+        $before = rtrim(substr($title, 0, $opening));
+
+        return trim($before) !== '' ? $before : null;
     }
 
     /**

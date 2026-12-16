@@ -179,7 +179,7 @@ final class FileSearchLinksTest extends TestCase
 
         self::assertSame([$link], $search->getDanglingLinks());
         self::assertSame([], $search->getFiles());
-        self::assertSame(['Not walking ' . $link . ', because the folder it links to is gone.'], $this->notices);
+        self::assertSame(['Not walking ' . PathNormalizer::forDisplay($link) . ', because the folder it links to is gone.'], $this->notices);
     }
 
     /** The first link the listing names is entered, and the order is the filesystem's, so either may win. */

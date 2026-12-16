@@ -10,6 +10,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ProcessIdentity;
 use App\Core\Process\ProcessPresence;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Rename\OwedSidecarMoveRepository;
 use App\Library\Rename\OwedSidecarMoves;
@@ -427,7 +428,7 @@ final class StoppedSidecarMovesTest extends TestCase
         self::assertSame([$one . 'Old.mkv', $one . 'New.mkv', $one . 'Old.en.srt', $one . 'New.en.srt', $this->folder . '/Show - S01E02 Old.nfo'], $recovery->leftOut());
         self::assertSame(['Show - S01E01 New.mkv', 'Show - S01E01 Old.en.srt', 'Show - S01E02 New.mkv', 'Show - S01E02 Old.nfo'], $this->names());
         self::assertSame(
-            ['Another run is moving the sidecars of ' . $one . 'New.mkv that a stopped run left at ' . $one . 'Old.mkv, so this run leaves the video and those sidecars out of its own files.'],
+            ['Another run is moving the sidecars of ' . PathNormalizer::forDisplay($one) . 'New.mkv that a stopped run left at ' . PathNormalizer::forDisplay($one) . 'Old.mkv, so this run leaves the video and those sidecars out of its own files.'],
             array_values(array_filter($this->logger->messagesAt(LogLevel::Info), static fn(string $line): bool => str_starts_with($line, 'Another run'))),
         );
     }
@@ -452,8 +453,8 @@ final class StoppedSidecarMovesTest extends TestCase
         self::assertSame([$old . '.en.srt', $old . '-thumb.jpg'], $recovery->leftOut());
         $would = array_values(array_filter($this->logger->messagesAt(LogLevel::Info), static fn(string $line): bool => str_starts_with($line, 'Would move')));
         self::assertSame([
-            'Would move ' . $old . '.en.srt, which a stopped run left at the old name of its video, to ' . $this->folder . '/Show - S01E01 New.en.srt beside the video, before this run\'s own files.',
-            'Would move ' . $old . '-thumb.jpg, which a stopped run left at the old name of its video, to ' . $this->folder . '/Show - S01E01 New-thumb.jpg beside the video, before this run\'s own files.',
+            'Would move ' . PathNormalizer::forDisplay($old) . '.en.srt, which a stopped run left at the old name of its video, to ' . PathNormalizer::forDisplay($this->folder . '/Show - S01E01 New.en.srt') . ' beside the video, before this run\'s own files.',
+            'Would move ' . PathNormalizer::forDisplay($old) . '-thumb.jpg, which a stopped run left at the old name of its video, to ' . PathNormalizer::forDisplay($this->folder . '/Show - S01E01 New-thumb.jpg') . ' beside the video, before this run\'s own files.',
         ], $would);
     }
 

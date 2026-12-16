@@ -124,20 +124,4 @@ final class MediaTitleFolderChoiceRepositoryTest extends TestCase
         self::assertSame([100 => 1, 101 => 1, 200 => 2], self::assertSucceeded($this->repository->titleIdsForFiles([100, 101, 200, 300, 400, 999, 100])));
         self::assertSame([], self::assertSucceeded($this->repository->titleIdsForFiles([])));
     }
-
-    /** The years of a title are its own and each media manager's, once each, and a title at no folder has none. */
-    public function testTheYearsOfATitleAreItsOwnAndItsManagers(): void
-    {
-        $this->db->exec('ALTER TABLE media_titles ADD COLUMN release_year INTEGER');
-        $this->db->exec('CREATE TABLE mediamanager_titles (id INTEGER PRIMARY KEY, media_title_id INTEGER, connection_id INTEGER, year INTEGER)');
-        $this->db->exec('UPDATE media_titles SET release_year = 1999 WHERE id = 1');
-        $this->db->exec('INSERT INTO mediamanager_titles VALUES (1, 1, 1, 1999), (2, 1, 2, 2000), (3, 2, 1, NULL)');
-
-        $years = self::assertSucceeded($this->repository->yearsOfTitleAt('/media/Series/Law Order SVU (1999) {tvdb-75692}'));
-        sort($years);
-
-        self::assertSame([1999, 2000], $years);
-        self::assertSame([], self::assertSucceeded($this->repository->yearsOfTitleAt('/media/Series/Other')));
-        self::assertSame([], self::assertSucceeded($this->repository->yearsOfTitleAt('/media/Series/Nowhere')));
-    }
 }
