@@ -1732,10 +1732,11 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   the file everywhere else: in Compare Episodes, in an order's columns, in a panel's Not needed,
   and in Rename Files to Episode Order. `HeldEpisode::whyNotKnown()` carries the same rule to the
   dialog a cell opens, which lists those files as Not known with a sentence for each reason, and
-  `PlexmatchSeriesRepository` counts them through the same `shownKnown()` for the `.plexmatch` tasks, which write no file and say
-  why while Plex shows no file wrong but some are not known (`PlexmatchRefusal::NotKnown`).
+  `PlexmatchSeriesRepository` takes the cell's own counts, `ShownEpisodeRepository::seriesOnServers()`,
+  for the `.plexmatch` tasks, so a task never skips what the card offers it for. They write no file and
+  say why while Plex shows no file wrong but some are not known (`PlexmatchRefusal::NotKnown`).
 - A file of several episodes that a server shows as fewer, as Jellyfin and Emby show a double episode,
-  is not known once in the cell and in its dialog, by `ShownEpisodeRepository::severalAsFewer()` and
+  is not known once in the cell and in its dialog, by `ShownEpisodeRepository::notRight()` and
   `HeldEpisode::SEVERAL`, and its other episodes are not missing. Only a video file holds an episode
   there, so a subtitle beside one is never a file the server misses.
 - The season table of each row has a row for On Disk, each counted TMDB order, and each counted

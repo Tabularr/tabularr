@@ -791,6 +791,9 @@ All notable changes to this project are documented here. The format follows
   check a file of two episodes. Two files of one episode count as two in both. Emby showed the second
   one as missing, because Tabularr asked Emby in a way that leaves it out. An episode that Jellyfin
   shows with no ID, no air date, and no title of its own is not known in both.
+  Write .plexmatch Files counts the same files, so it now also gives the right episode to a file that
+  Plex plays as a second version of another episode, such as one of two episodes that aired on one day
+  and are named by that day.
 - **Library — A renamed file moves to the episode its new name gives.** Rename in Sonarr could leave a
   file on the episode of its old name, so a file renamed from S01E02 to S01E03 still counted under
   S01E02 on its Episode Matching card and in the Media Table. Every rename now moves the file to the
