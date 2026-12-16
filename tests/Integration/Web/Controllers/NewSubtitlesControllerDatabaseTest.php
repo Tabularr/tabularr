@@ -299,6 +299,22 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
     }
 
     /**
+     * A track whose read failed while its comparison has not ended says so in its Not all checked
+     * tooltip, and what the person can do, because no check reads the text again by itself.
+     */
+    public function testATrackWhoseReadFailedSaysSoInItsTooltip(): void
+    {
+        $this->replaceService(SubtitleComparisonService::class, new FixedSubtitleComparisons(SubtitleComparison::pending()));
+        $this->shortTrack();
+        $this->answerTrackCues(EmbeddedTrackCueRead::failed());
+
+        $row = $this->trackRow($this->readFacts());
+
+        self::assertStringContainsString(htmlspecialchars(NewSubtitleRows::TRACK_READ_FAILED, ENT_QUOTES), $row);
+        self::assertStringNotContainsString('It reads the text when it checks the track against the audio.', $row);
+    }
+
+    /**
      * An alert's label is hidden from a screen reader, because its box carries the label and
      * the whole sentence as its name. The alert of a subtitle that stops early opens Basic Sync,
      * so it is a button in its tone, which a screen reader names by its label and needs no other role.
