@@ -75,6 +75,26 @@ final class GateEnvironment
         $kernel32->CloseHandle($token);
     }
 
+    /**
+     * The folders of Git's own programs that Git Bash puts first on its path: the one folder of the
+     * platform that holds its git.exe, and then its Unix tools.
+     *
+     * Git Bash puts only the folder of its own platform there. Git for Windows 2.56 moved its
+     * programs from mingw64 to ucrt64 and keeps a mingw64 folder that holds only a stand-in for the
+     * credential manager, so a folder counts only when it holds git.exe. An install in which none
+     * does gives the first platform folder that is there.
+     *
+     * @return list<string>
+     */
+    public static function programFolders(string $git): array
+    {
+        $platforms = array_values(array_filter(['ucrt64', 'mingw64', 'clangarm64'], static fn(string $part): bool => is_dir($git . '/' . $part . '/bin')));
+        $withGit = array_values(array_filter($platforms, static fn(string $part): bool => is_file($git . '/' . $part . '/bin/git.exe')));
+        $parts = [...array_slice($withGit === [] ? $platforms : $withGit, 0, 1), ...(is_dir($git . '/usr/bin') ? ['usr'] : [])];
+
+        return array_map(static fn(string $part): string => str_replace('/', '\\', $git . '/' . $part . '/bin'), $parts);
+    }
+
     /** The folder of the Git for Windows a path finds first, or null. */
     public static function git(string $path): ?string
     {
@@ -129,11 +149,7 @@ final class GateEnvironment
             $git ??= strcasecmp($name, 'PATH') === 0 ? self::git($value) : null;
         }
         $git ??= self::git($shells);
-        foreach ($git === null ? [] : ['ucrt64', 'mingw64', 'clangarm64', 'usr'] as $part) {
-            if (is_dir($git . '/' . $part . '/bin')) {
-                $folders[] = str_replace('/', '\\', $git . '/' . $part . '/bin');
-            }
-        }
+        $folders = $git === null ? [] : self::programFolders($git);
         foreach ($base as $name => $value) {
             if (strcasecmp($name, 'PATH') === 0) {
                 unset($base[$name]);
