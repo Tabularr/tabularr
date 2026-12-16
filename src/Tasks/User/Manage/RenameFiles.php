@@ -6,6 +6,7 @@ namespace App\Tasks\User\Manage;
 
 use App\Config\Config;
 use App\Connections\Registry\ConnectionRunWatch;
+use App\Core\Files\EpisodeTitles;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\FolderListing;
 use App\Core\Files\LongNameMode;
@@ -258,6 +259,12 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
      * @var array{template: string, label: string}|null
      */
     private ?array $itemTemplate = null;
+
+    /**
+     * The titles of the episodes of the file in work that its template wrote into the name,
+     * which Long Name Handling cuts by, or null when the name came from no template.
+     */
+    private ?EpisodeTitles $itemTitles = null;
 
     /**
      * The plan those contexts were loaded for, held as a reference rather than as an
@@ -1074,7 +1081,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
         }
 
         $fitted = $this->renamedNameFitter
-            ->fit($realPath, dirname($realPath) . '/' . $newName, $plan->renameSidecars, $override, $this->folderListing, $keptEnd)
+            ->fit($realPath, dirname($realPath) . '/' . $newName, $plan->renameSidecars, $override, $this->folderListing, $keptEnd, $plan->mode === RenamePlan::MODE_TEMPLATE ? $this->itemTitles : null)
             ->log($this->resultHandler, __METHOD__);
 
         return $fitted->isFailure() ? $fitted : Result::successWithString(basename($fitted->getValue()), $fitted->getMessage(), LogLevel::Debug);
@@ -1145,6 +1152,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
     private function resolveTemplateName(RenamePlan $plan, RenameEntry $entry, string $realPath): array
     {
         $this->itemTemplate = null;
+        $this->itemTitles = null;
         $this->ensureTemplateContexts($plan);
         if ($this->templateContextsFailed) {
             return ['name' => null, 'skip' => TaskSkip::of(self::NO_TEMPLATE_CONTEXT), 'error' => null];
@@ -1162,6 +1170,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
             return ['name' => null, 'skip' => TaskSkip::of(self::NO_NAMING_FORMAT), 'error' => null];
         }
         $this->itemTemplate = $template;
+        $this->itemTitles = $context->episodeTitles;
         $render = FilenameTemplateEngine::render($template['template'], $context);
         if ($render->isSkip()) {
             return ['name' => null, 'skip' => self::templateSkip($render->skipReason ?? ''), 'error' => null];

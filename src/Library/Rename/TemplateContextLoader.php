@@ -14,6 +14,7 @@ use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Files\EpisodeTitles;
 use App\Core\Files\FolderListing;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -141,6 +142,7 @@ final class TemplateContextLoader implements TemplateContextSource
                 $contexts[$fileId] = TemplateContext::fromArray(
                     [...($fieldValues[$fileId] ?? []), ...$context->values],
                     $context->scope,
+                    $context->episodeTitles,
                 );
             }
         }
@@ -635,7 +637,7 @@ final class TemplateContextLoader implements TemplateContextSource
             RowCast::int($row['mediamanager_file_id'] ?? null),
         );
 
-        return TemplateContext::fromArray($values, $scope);
+        return TemplateContext::fromArray($values, $scope, count($episodeTitles) < 2 ? null : new EpisodeTitles($episodeTitles, $episodeCleanTitles));
     }
 
     /**

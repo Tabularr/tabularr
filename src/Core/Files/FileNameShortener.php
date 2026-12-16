@@ -29,6 +29,8 @@ final class FileNameShortener
 
     /**
      * Video suffixes reserve at least `.en.forced.srt`. The caller supplies its AppLink reference and mapped client folder.
+     * A rename that wrote the titles of the file's episodes into the name passes them as
+     * `$episodeTitles`, so a name whose titles hold the joiner is cut where one title ends.
      * @param list<string>|null $sidecarSuffixes Null identifies a file without paired sidecars. An empty list identifies a video.
      * @return Result<FittedMediaName>
      */
@@ -43,6 +45,7 @@ final class FileNameShortener
         string $namingFormat = '',
         bool $pairedSidecar = false,
         ?string $compoundExtension = null,
+        ?EpisodeTitles $episodeTitles = null,
     ): Result {
         if ($desiredName === '' || str_contains($desiredName, '/') || str_contains($desiredName, "\0") || $windowsPathLimit < 1) {
             return Result::invalidArgumentFailure('A valid file name and a positive path limit are required.' . self::see($settingsReference), LogLevel::Error);
@@ -68,7 +71,8 @@ final class FileNameShortener
             return Result::fileSystemFailure($this->refusal($measured, $mode, $clientFolder, $windowsPathLimit, $unit) . ' A name that is not UTF-8 text is never shortened.' . self::see($settingsReference));
         }
 
-        $parts = FileNameTitle::fromName($desiredName, $namingFormat, $compoundExtension);
+        $parts = ($episodeTitles === null ? null : FileNameTitle::aroundTitles($desiredName, $episodeTitles, $compoundExtension))
+            ?? FileNameTitle::fromName($desiredName, $namingFormat, $compoundExtension);
         $minimumName = $desiredName;
         foreach ($this->shortenedNames($parts) as $minimumName) {
             $candidate = self::measure($minimumName, true, $clientFolder, $reserveLength, $reserveUnits, $unit);
