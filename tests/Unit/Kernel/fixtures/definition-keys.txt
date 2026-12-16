@@ -183,6 +183,7 @@ App\Library\FileUse\Probes\DotSiblingProbe
 App\Library\FileUse\Probes\MtimeRecencyProbe
 App\Library\FileUse\WriterHandoverRegistry
 App\Library\Files\MediaFileLifecycleRepository
+App\Library\Files\OwedTrashMovesOfFile
 App\Library\Files\TrashMoveRecords
 App\Library\Health\LibraryWritabilityHealthCheck
 App\Library\Health\MissingLibraryRootHealthCheck
