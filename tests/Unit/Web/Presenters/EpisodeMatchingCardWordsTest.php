@@ -13,7 +13,9 @@ use PHPUnit\Framework\TestCase;
  * an order and does nothing else, so no file of the card's area or of the dialog calls a panel a
  * way out, ranks one as the best, names a panel's action after a way, or offers what fixes the files
  * a server shows wrong. Those names come from the card's first design, which listed ways out in the
- * order to try them, and a reader who meets one takes the panels for fixes.
+ * order to try them, and a reader who meets one takes the panels for fixes. No line says that a
+ * server's cell, a count, or a sentence of the warning opens Set Episode Order, because each opens
+ * the dialog of what is wrong, and no line offers a Set for another order than the clicked one.
  *
  * It reads the presenters, the views, the controllers, the stylesheets, and the scripts of the card
  * and of the dialog, their tests, the topic doc, and the manual pages on episode orders.
@@ -66,6 +68,12 @@ final class EpisodeMatchingCardWordsTest extends TestCase
     /** The words of the old model, matched without regard to case. */
     private const array WORDS = ['way out', 'ways out', 'is-best', 'EpisodeOrderFix', 'Fixes These Files'];
 
+    /**
+     * A line that says a cell, a count, or a sentence opens Set Episode Order, unless it says that
+     * none does, or that offers a Set for another order.
+     */
+    private const string OPENS_SET = '~(?<!\bno )\b(?:cells?|counts?|sentence)\b(?:(?!\b(?:no|never|not|nothing|nor)\b)[^.;])*?\bopen(?:s|ing)?\b(?: (?:its|that server\'s|the server\'s))? Set Episode Order\b|\banother order, \*Set in\b~i';
+
     /** A panel's action, icon, route, or controller method named after a way. */
     private const string WAY_NAME = '~\b\w*Way(?:Action|Rename|Plexmatch)\b|EpisodeWay|episode-ways?\b|queueWay|pm-ways?\b~';
 
@@ -80,6 +88,9 @@ final class EpisodeMatchingCardWordsTest extends TestCase
                 if (preg_match(self::WAY_NAME, $line, $name) === 1) {
                     $hits[] = $name[0];
                 }
+                if (preg_match(self::OPENS_SET, $line, $opens) === 1) {
+                    $hits[] = $opens[0];
+                }
                 if ($hits !== []) {
                     $found[] = substr($path, strlen(self::ROOT) + 1) . ':' . ($index + 1) . ' says ' . implode(', ', $hits);
                 }
@@ -88,7 +99,8 @@ final class EpisodeMatchingCardWordsTest extends TestCase
 
         self::assertGreaterThan(40, $read, 'The guard reads the files of the card and of Set Episode Order.');
         self::assertSame([], $found, 'LAW of the Episode Matching card: every panel below the table is about the clicked order only, and the panels are not ways out. '
-            . 'Set Episode Order changes an order and does nothing else. Name each thing for what it is, a panel of the clicked order and its action.');
+            . 'Set Episode Order changes an order and does nothing else, and a cell, a count, or a line of the warning opens the dialog of what is wrong. '
+            . 'Name each thing for what it is, a panel of the clicked order and its action.');
     }
 
     /** The guard finds an old name, so its silence means something. */
@@ -98,6 +110,10 @@ final class EpisodeMatchingCardWordsTest extends TestCase
         self::assertSame(1, preg_match(self::WAY_NAME, '<li class="pm-way is-best">'));
         self::assertSame(0, preg_match(self::WAY_NAME, 'enum EpisodeOrderPanelAction: string'));
         self::assertNotFalse(stripos('This replaces the list of Ways Out.', self::WORDS[1]));
+        self::assertSame(1, preg_match(self::OPENS_SET, 'how many files it shows wrong is the server\'s cell, which opens its Set Episode Order'));
+        self::assertSame(1, preg_match(self::OPENS_SET, 'For another order, *Set in Jellyfin…* opens the dialog'));
+        self::assertSame(0, preg_match(self::OPENS_SET, 'no cell of the season table opens Set Episode Order on the order a server shows'));
+        self::assertSame(0, preg_match(self::OPENS_SET, 'the server\'s cell, which opens the dialog of the files that server shows wrong'));
     }
 
     /** @return list<string> every file the guard reads, this guard excluded */

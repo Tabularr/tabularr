@@ -660,7 +660,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
         self::assertStringContainsString('<button type="button" class="pm-seasons__label pm-seasons__pick pm-seasons__pick--card" aria-pressed="false" hx-get="/partials/title/5/episode-order-card" hx-vals="{&quot;card_order&quot;:&quot;themoviedb|alternate:g1&quot;}"', $html, 'An order\'s name opens the card on it.');
-        self::assertStringContainsString('data-action="review-matches.card-order"', $html, 'The wash follows the click at once.');
+        self::assertStringContainsString('data-card-order-pick="themoviedb|alternate:g1"', $html, 'The wash follows the click at once, and the click sends the order its wash shows.');
         self::assertStringNotContainsString('role="menu"', $html);
         self::assertStringContainsString('data-help-tip="review-matches.order-names"', $html, 'A tip a person can close for good says what a click on a name does.');
         self::assertLessThan(strpos($html, 'data-episode-card'), strpos($html, 'pm-order-tip'), 'The tip stands before the first card.');

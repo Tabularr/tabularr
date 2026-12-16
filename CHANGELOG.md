@@ -452,6 +452,13 @@ All notable changes to this project are documented here. The format follows
   order, so the order no longer reads "8 of 8" and the server's cell counts the episode's files as not
   known. Two copies named alike, and a copy whose name gives no title or cuts it short, change
   nothing. The file Sonarr has on the episode is the episode's file, whichever is first. A series that has such a copy today is checked the next time a scan or a sync changes it.
+- **UI — A click on an order's name on an Episode Matching card never leaves the panels of
+  another order to press.** The order you click under Episode Matching is highlighted at once, and
+  the panels of the order shown before now leave at the same moment, so a button pressed while the
+  card is drawn again can no longer set or write the order you clicked away from. Two quick clicks
+  now open the card as the highlight shows: a second click on the same order closes it, and a click
+  back on the order shown before opens it on that order.
+
 - **UI — An MP4 or a MOV plays from the moment you choose.** When the browser cannot play the sound
   of a video, such as AC-3 or DTS, Tabularr converts the sound and copies the picture. In an MP4, an
   M4V, or a MOV, a click on a subtitle's line or on the time bar could then play the video from

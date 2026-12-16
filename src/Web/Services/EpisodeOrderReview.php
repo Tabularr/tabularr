@@ -1728,7 +1728,7 @@ class EpisodeOrderReview
      *
      * @param array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string, key?: string, remoteId?: string, run?: array{status: string, wish: string, error: string}} $server
      * @param list<EpisodeOrderLine> $lines
-     * @param array<int, string> $wishes The order each row of the server opens Set Episode Order with.
+     * @param array<int, string> $wishes The order the server's panel opens Set Episode Order with, by the line of the card's order.
      */
     private static function displayMove(array $server, string $name, string $logo, array $lines, array $wishes): ?EpisodeOrderUser
     {
@@ -1761,7 +1761,7 @@ class EpisodeOrderReview
      *
      * @param array{connectionId: int, name: string, service: string, own: string, ownName: string, kind: string, library: string, list: string, readsNfo?: bool, readsFrom?: string, key?: string} $server
      * @param list<EpisodeOrderLine> $lines
-     * @param array<int, string> $wishes The order each row of the server opens Set Episode Order with.
+     * @param array<int, string> $wishes The order the server's panel opens Set Episode Order with, by the line of the card's order.
      */
     private static function displayOrderUser(array $server, string $name, string $logo, array $lines, array $wishes): EpisodeOrderUser
     {
