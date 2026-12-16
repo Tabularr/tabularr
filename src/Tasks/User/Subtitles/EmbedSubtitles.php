@@ -557,8 +557,13 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
     {
         $source = $this->mediaInfo->getMediaInfoWithInMemoryFallback($taskRunFile)->log($this->resultHandler, __METHOD__);
         $output = $this->mediaInfo->getMediaInfoForPathInMemory($tempFile)->log($this->resultHandler, __METHOD__);
-        $unread = array_find([$added, $source, $output], static fn(Result $read): bool => $read->isFailure());
-        if ($unread !== null) {
+        if ($added->isFailure() || $source->isFailure() || $output->isFailure()) {
+            $unread = match (true) {
+                $added->isFailure() => $added,
+                $source->isFailure() => $source,
+                default => $output,
+            };
+
             return Result::dependencyFailure('Could not check the tracks of the MKV, so nothing was changed')
                 ->withCause($unread)->withCategory(LogCategory::forClass(self::class));
         }

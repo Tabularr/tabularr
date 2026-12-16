@@ -370,9 +370,9 @@ day after any other. [VIRTUAL_SCROLL.md](VIRTUAL_SCROLL.md#files-on-disk) has it
   its Not checked row, because a hold read as no hold would let a scan remove what it held back.
   `HeldConfigRemoval` reads a record that holds the count of files the removal affects but no
   live total as a `HeldRecord` with no live total, so it holds the libraries as a whole record
-  does, and Settings, Status offers the same two answers for it, because the removal they act on is measured again from `config.json` and the tables.
-  Its row gives the count it has without a share, and either answer ends the hold, because
-  answering it retires the record.
+  does, and Settings, Status offers the same two answers for it, because the removal they act on
+  is measured again from `config.json` and the tables. Its row gives the count it has without a
+  share, and either answer ends the hold, because answering it retires the record.
 - A record whose removal `config.json` no longer makes holds nothing, and the held panel says that
   the hold ends when Tabularr restarts. A start whose `config.json` matches the copy it last
   synced skips the sync, so that start asks `HeldLibraries::isStale()` and retires such a record
