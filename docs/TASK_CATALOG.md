@@ -71,9 +71,14 @@ whose name carries none. Both fields appear under Tracks.
 | Missing Subtitle Language: Set Language | Every unnamed sidecar takes Language to Set. Save, Test, and launch require one language and no more. |
 | Language to Set | A language chip field offers the subtitle language catalog. Only Set Language reads it. |
 
+A VobSub index names its own languages. An index with one language and none in its name takes its own,
+which only Set Language replaces. An index with several gives each track its own language, and neither
+its name nor these options change them.
+
 Subtitle Languages to Embed matches the resolved language, and Add Language Track Titles uses its
 display name. A filename language stays unchanged and is never detected again. An Edit
-Subtitles plan supplies every file's language and bypasses both options. Dry-run reports name
+Subtitles plan supplies every file's language and bypasses both options, except in a VobSub index
+with several languages. Dry-run reports name
 the assigned language and whether it is detected or set, without writing subtitle text.
 
 ## Finder visibility
