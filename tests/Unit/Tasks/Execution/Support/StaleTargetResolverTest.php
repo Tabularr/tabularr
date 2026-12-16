@@ -48,7 +48,7 @@ final class StaleTargetResolverTest extends TestCase
             $this->mediaFiles,
             $this->events,
             $this->jobs,
-            self::createStub(\App\Library\TitleHistory\TitleHistoryRepository::class),
+            self::noRenamedFolder(),
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
         );
@@ -77,7 +77,7 @@ final class StaleTargetResolverTest extends TestCase
         $handler->method('log')->willReturnCallback(static function (Result $result) use (&$logged): void {
             $logged[] = $result;
         });
-        $resolver = new StaleTargetResolver($this->mediaFiles, $this->events, $jobs, self::createStub(\App\Library\TitleHistory\TitleHistoryRepository::class), self::createStub(\App\Library\TitleHistory\TitleHistoryRepository::class), $logger, $handler);
+        $resolver = new StaleTargetResolver($this->mediaFiles, $this->events, $jobs, self::noRenamedFolder(), $logger, $handler);
 
         self::assertSame([$missing], $resolver->resolve([$missing], 'task', 42));
         self::assertSame([$failure], array_values(array_filter($logged, static fn(Result $result): bool => $result->isFailure())));
@@ -98,7 +98,7 @@ final class StaleTargetResolverTest extends TestCase
         $handler->method('log')->willReturnCallback(static function (Result $result) use (&$logged): void {
             $logged[] = $result;
         });
-        $resolver = new StaleTargetResolver($mediaFiles, $events, $this->jobs, self::createStub(\App\Library\TitleHistory\TitleHistoryRepository::class), self::createStub(LoggerInterface::class), $handler);
+        $resolver = new StaleTargetResolver($mediaFiles, $events, $this->jobs, self::noRenamedFolder(), self::createStub(LoggerInterface::class), $handler);
 
         self::assertSame(
             [[$missing], [$failure]],
@@ -122,9 +122,18 @@ final class StaleTargetResolverTest extends TestCase
         $handler->method('log')->willReturnCallback(static function (Result $result) use (&$logged): void {
             $logged[] = $result;
         });
-        $resolver = new StaleTargetResolver($mediaFiles, self::createStub(MediaFileEventRepository::class), $this->jobs, self::createStub(\App\Library\TitleHistory\TitleHistoryRepository::class), self::createStub(LoggerInterface::class), $handler);
+        $resolver = new StaleTargetResolver($mediaFiles, self::createStub(MediaFileEventRepository::class), $this->jobs, self::noRenamedFolder(), self::createStub(LoggerInterface::class), $handler);
 
         self::assertSame([[$missing], [$failure]], [$resolver->resolve([$missing], 'task', 42), $logged]);
+    }
+
+    /** A Title History in which no title folder was ever renamed. */
+    private static function noRenamedFolder(): \App\Library\TitleHistory\TitleHistoryRepository
+    {
+        $history = self::createStub(\App\Library\TitleHistory\TitleHistoryRepository::class);
+        $history->method('foldersNow')->willReturn(Result::successWithArray([]));
+
+        return $history;
     }
 
     private function makeFile(string $name): string
@@ -332,14 +341,14 @@ final class StaleTargetResolverTest extends TestCase
             $this->mediaFiles,
             $this->events,
             $jobs,
-            self::createStub(\App\Library\TitleHistory\TitleHistoryRepository::class),
+            self::noRenamedFolder(),
             $logger,
             self::createStub(ResultHandler::class),
         );
 
         $this->assertSame($missing, $resolver->resolve([$missing], TaskKeys::of(RemoveNonEnglishSubtitles::class), 42)[0]);
         $this->assertNormalLog($logger, 'Another running task holds the replacement file, so the original target is kept for skipping.');
-        self::assertContains('Replacement held: ' . $missing . ' to ' . $renamed . ' (event-chain).', $logger->messagesAt(LogLevel::Debug));
+        self::assertContains('Replacement held: ' . $missing . ' to ' . $renamed . '.', $logger->messagesAt(LogLevel::Debug));
     }
 
     public function testMultipleTargetsAndEmptyTargetsKeepTheirOrder(): void
@@ -397,9 +406,110 @@ final class StaleTargetResolverTest extends TestCase
         $jobs->expects($this->once())->method('hasActiveJobForPath')
             ->with($live, ['task'], [42], true, false, true)
             ->willReturn(Result::successWithBool(false));
-        $resolver = new StaleTargetResolver($this->mediaFiles, $this->events, $jobs, self::createStub(\App\Library\TitleHistory\TitleHistoryRepository::class), self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class));
+        $resolver = new StaleTargetResolver($this->mediaFiles, $this->events, $jobs, self::noRenamedFolder(), self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class));
 
         self::assertSame([$live], $resolver->resolve([$missing], 'task', 42));
     }
 
+    /**
+     * A video and its subtitles share one item, so the video is no new version of a subtitle that is
+     * gone. Move to Trash on that subtitle would otherwise take the video.
+     */
+    public function testAVideoNeverStandsInForASubtitleThatIsGone(): void
+    {
+        $missing = $this->tempDir . '/episode.en.srt';
+        $video = $this->makeFile('episode.mkv');
+        $this->mediaFiles->method('findMediaFileIdentityByPath')->willReturn(FileRowLookup::found(['id' => 1, 'media_item_id' => 5, 'deleted_at' => '2026-12-15 10:00:00', 'deleted_reason' => 'missing']));
+        $this->events->method('findForwardReplacement')->willReturn(Result::successWithNullableInt(null));
+        $this->mediaFiles->method('findLiveFilesByMediaItemId')->willReturn([['id' => 2, 'file_path' => $video]]);
+
+        self::assertSame($missing, $this->resolveOne($missing));
+    }
+
+    /** Two versions of an episode can stand side by side, and the one that stayed is not the one that left. */
+    public function testAVersionThatWasThereBeforeNeverStandsInForTheOneThatIsGone(): void
+    {
+        $missing = $this->tempDir . '/episode 1080p.mkv';
+        $other = $this->makeFile('episode 2160p.mkv');
+        $this->mediaFiles->method('findMediaFileIdentityByPath')->willReturn(FileRowLookup::found(['id' => 1, 'media_item_id' => 5, 'deleted_at' => '2026-12-15 10:00:00', 'deleted_reason' => 'missing']));
+        $this->events->method('findForwardReplacement')->willReturn(Result::successWithNullableInt(null));
+        $found = '2026-11-01 10:00:00';
+        $this->mediaFiles->method('findLiveFilesByMediaItemId')->willReturnCallback(static function () use ($other, &$found): array {
+            return [['id' => 2, 'file_path' => $other, 'created_at' => $found]];
+        });
+
+        self::assertSame($missing, $this->resolveOne($missing));
+        $found = '2026-12-15 09:59:00';
+        self::assertSame($other, $this->resolveOne($missing), 'An upgrade is found as the old file leaves.');
+    }
+
+    /** Of several files of one item, the one with the content of the file that moved is that file. */
+    public function testTheFileWithTheSameContentIsTheOneThatMoved(): void
+    {
+        $missing = $this->tempDir . '/old/episode.mkv';
+        $moved = $this->makeFile('moved.mkv');
+        $other = $this->makeFile('other.mkv');
+        $this->mediaFiles->method('findMediaFileIdentityByPath')->willReturn(FileRowLookup::found(['id' => 1, 'media_item_id' => 5, 'deleted_at' => '2026-12-15 10:00:00', 'deleted_reason' => 'moved', 'edge_hash' => 'abc', 'file_size' => 9]));
+        $this->events->method('findForwardReplacement')->willReturn(Result::successWithNullableInt(null));
+        $this->mediaFiles->method('findLiveFilesByMediaItemId')->willReturn([
+            ['id' => 3, 'file_path' => $other, 'edge_hash' => 'abc', 'file_size' => 8],
+            ['id' => 2, 'file_path' => $moved, 'edge_hash' => 'abc', 'file_size' => 9],
+        ]);
+
+        self::assertSame($moved, $this->resolveOne($missing));
+    }
+
+    /** A file a person trashed stays in the trash, whatever other file its episode has. */
+    #[\PHPUnit\Framework\Attributes\TestWith(['trashed'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['folder_trashed'])]
+    public function testATrashedFileIsNotFollowedToAnotherFile(string $reason): void
+    {
+        $missing = $this->tempDir . '/episode.mkv';
+        $other = $this->makeFile('episode again.mkv');
+        $this->mediaFiles->method('findMediaFileIdentityByPath')->willReturn(FileRowLookup::found(['id' => 1, 'media_item_id' => 5, 'deleted_at' => '2026-12-15 10:00:00', 'deleted_reason' => $reason]));
+        $this->events->method('findForwardReplacement')->willReturn(Result::successWithNullableInt(null));
+        $this->mediaFiles->method('findLiveFilesByMediaItemId')->willReturn([['id' => 2, 'file_path' => $other]]);
+
+        self::assertSame($missing, $this->resolveOne($missing));
+    }
+
+    /** Move to Trash and Delete Title take the file they were given and never the one that replaced it. */
+    public function testATaskThatRemovesFilesFollowsAFileOnlyByItsContent(): void
+    {
+        $missing = $this->tempDir . '/episode.mkv';
+        $now = $this->makeFile('episode now.mkv');
+        $this->mediaFiles->method('findMediaFileIdentityByPath')->willReturn(FileRowLookup::found(['id' => 1, 'media_item_id' => 5, 'deleted_at' => '2026-12-15 10:00:00', 'deleted_reason' => 'processed', 'edge_hash' => 'old', 'file_size' => 9]));
+        $this->events->method('findForwardReplacement')->willReturnCallback(static fn(int $id): Result => Result::successWithNullableInt($id === 1 ? 2 : null));
+        $hash = 'new';
+        $this->mediaFiles->method('findMediaFileById')->willReturnCallback(static function () use ($now, &$hash): Result {
+            return Result::successWithArray(['id' => 2, 'media_item_id' => 5, 'file_path' => $now, 'deleted_at' => null, 'edge_hash' => $hash, 'file_size' => 9]);
+        });
+
+        self::assertSame([$missing], $this->resolver->resolve([$missing], 'task', 42, true));
+        self::assertSame([$now], $this->resolver->resolve([$missing], 'task', 42), 'Any other task works on the new version.');
+        $hash = 'old';
+        self::assertSame([$now], $this->resolver->resolve([$missing], 'task', 42, true), 'A renamed file is the same file.');
+    }
+
+    /**
+     * The rename of a title folder moves the rows in place, so nothing is left at the old path. The
+     * Title History knows the title's folder before, for a file and for the folder itself, as a
+     * retry of a run names them.
+     */
+    public function testATargetUnderARenamedTitleFolderIsFoundAtTheTitlesFolderNow(): void
+    {
+        $this->makeFile('Show {tvdb-5}.txt');
+        mkdir($this->tempDir . '/Show {tvdb-5}/Season 01', 0777, true);
+        touch($this->tempDir . '/Show {tvdb-5}/Season 01/e1.mkv');
+        $root = \App\Core\Utils\PathNormalizer::normalize($this->tempDir);
+        $this->mediaFiles->method('findMediaFileIdentityByPath')->willReturn(FileRowLookup::found(null));
+        $history = $this->createMock(\App\Library\TitleHistory\TitleHistoryRepository::class);
+        $history->method('foldersNow')->willReturnCallback(static fn(array $folders): Result => Result::successWithArray(in_array($root . '/Show (2020)', $folders, true) ? [$root . '/Show (2020)' => $root . '/Show {tvdb-5}'] : []));
+        $resolver = new StaleTargetResolver($this->mediaFiles, $this->events, $this->jobs, $history, self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class));
+
+        self::assertSame(
+            [$root . '/Show {tvdb-5}/Season 01/e1.mkv', $root . '/Show (2020)/Season 01/e2.mkv', $root . '/Show {tvdb-5}', $root . '/Other/e1.mkv'],
+            $resolver->resolve([$root . '/Show (2020)/Season 01/e1.mkv', $root . '/Show (2020)/Season 01/e2.mkv', $root . '/Show (2020)', $root . '/Other/e1.mkv'], 'task', 42),
+        );
+    }
 }

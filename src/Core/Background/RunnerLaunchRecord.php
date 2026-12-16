@@ -15,9 +15,10 @@ use App\Core\Utils\Json;
  * the process that launched it. This file names the runner itself, so every web worker can tell a
  * runner that is still starting from one that ended before it took the lease over. Only the
  * process that won the lease for a launch writes it, and a reader compares its token with the
- * lease's, so a file left by an earlier launch says nothing. A file that cannot be written or read
- * is no launch, and {@see BackgroundSupervisor} then judges the lease by its holder and its
- * heartbeat alone.
+ * lease's, so a file left by an earlier launch says nothing. Each launch takes the place of the last
+ * one whole, so a full disk, or a process that ends while it writes, leaves no half of one. A file
+ * that cannot be written or read is no launch, and {@see BackgroundSupervisor} then judges the lease
+ * by its holder and its heartbeat alone.
  */
 class RunnerLaunchRecord
 {
@@ -84,10 +85,17 @@ class RunnerLaunchRecord
             return;
         }
         $path = $this->path();
-        if (@file_put_contents($path, $encoded, LOCK_EX) === false) {
+        if (!is_dir(dirname($path))) {
             @mkdir(dirname($path), 0775, true);
-            @file_put_contents($path, $encoded, LOCK_EX);
         }
+        $temporary = $path . '.' . getmypid() . '.tmp';
+        if (@file_put_contents($temporary, $encoded) === strlen($encoded) && @rename($temporary, $path)) {
+            return;
+        }
+        @unlink($temporary);
+        // Some Windows folders refuse a rename, so the file is then written where it is. A reader
+        // that meets half of it reads no launch and asks again a minute later.
+        @file_put_contents($path, $encoded, LOCK_EX);
     }
 
     /** The size of the runner's log now, 0 when there is none. */
