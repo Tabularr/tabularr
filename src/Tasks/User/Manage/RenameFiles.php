@@ -164,6 +164,9 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
     #[SkipReason(when: 'An undo of a rename to an episode order over several series cannot read the marks of this one again, so it is left as it is. The cause follows the reason.', blocked: true)]
     private const string NOT_READ_AGAIN = 'Its watch history could not be read again';
 
+    #[SkipReason(when: 'The files or the title folder of the series moved or changed after the run began, so what the run saved for the series no longer fits it. A new run takes the series as it is now.', blocked: true)]
+    private const string CHANGED = 'The series changed after the run began';
+
     #[SkipReason(when: 'The run\'s rename list has no entry for the file, as when it was moved or renamed after the run was queued.', blocked: true)]
     private const string NO_PLAN_ENTRY = 'No plan entry for this file';
 
@@ -706,6 +709,9 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
             return ItemResult::skipped(TaskSkip::of(self::NUMBER_TAKEN, number: $this->renumberKept[$entry->path]));
         }
         $titlePath = $renumberRun === null ? '' : $this->titlePathResolver->getTitlePath($entry->path);
+        if ($titlePath !== '' && $renumberRun !== null && !$renumberRun->holds($titlePath)) {
+            return ItemResult::skipped(TaskSkip::of(self::CHANGED));
+        }
         $turn = $titlePath === '' ? null : $renumberRun?->turn($titlePath);
         if ($turn !== null && $turn->isFailure()) {
             $why = FileReportDetail::text(ReaderMessage::of($turn));

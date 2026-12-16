@@ -234,6 +234,9 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
     #[SkipReason(when: 'The run is over several series, and the marks of this one could not be read again right before its turn, so it is left as it is. The cause follows the reason.', blocked: true)]
     private const string NOT_READ_AGAIN = 'Its watch history could not be read again';
 
+    #[SkipReason(when: 'The files or the title folder of the series moved or changed after the run began, so what the run planned and saved for the series no longer fits it. A new run takes the series as it is now.', blocked: true)]
+    private const string CHANGED = 'The series changed after the run began';
+
     #[SkipReason(when: 'The library could not be read, so no file of the series is renamed.', blocked: true)]
     private const string NOT_READ = 'The series could not be read';
 
@@ -702,7 +705,10 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
     private function turnRefusal(SeriesRenamePlan $plan): ?TaskSkip
     {
         if ($this->refused === null && $this->done === []) {
-            $turn = $this->run === null ? Result::dependencyFailure('The series\' files changed after the run began.', LogLevel::Notice) : $this->run->turn($plan->titlePath);
+            if ($this->run === null || !$this->run->holds($plan->titlePath)) {
+                return $this->refused = TaskSkip::of(self::CHANGED);
+            }
+            $turn = $this->run->turn($plan->titlePath);
             $why = FileReportDetail::text(ReaderMessage::of($turn));
             $this->refused = match (true) {
                 $turn->isSuccess()        => null,
