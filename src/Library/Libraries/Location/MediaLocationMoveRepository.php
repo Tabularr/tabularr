@@ -16,6 +16,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
+use App\Library\Files\LibraryOfPathSql;
 
 /**
  * The database half of a {@see MediaLocationMove}: what it would touch, what stands in its
@@ -472,6 +473,30 @@ class MediaLocationMoveRepository
         $counts['runtime.directory_write_probes.path'] = $probes->getValue();
 
         return Result::successWithArray($counts, 'Stored paths moved.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Gives each live file at or under `$prefix` the library whose folder holds its path now, and
+     * returns how many changed. A title that follows its folder into the folder of another library
+     * needs it, because {@see rewrite()} keeps each file's library and a scan finds the files at
+     * their paths already. A move of whole library folders leaves it to the library save, which
+     * recomputes every file under the paths it changed.
+     *
+     * @return Result<int>
+     */
+    public function settleLibrariesUnder(string $prefix): Result
+    {
+        [$lo, $hi] = PathNormalizer::prefixRange($prefix);
+        $library = LibraryOfPathSql::libraryIdOf('media_files.file_path');
+
+        return $this->runner->execute(
+            /* sql-identifier: $library is LibraryOfPathSql's own subquery over the bare column */
+            'UPDATE media_files SET library_id = ' . $library
+            . ' WHERE deleted_at IS NULL AND file_path >= :lo AND file_path < :hi AND library_id IS NOT ' . $library,
+            [':lo' => [$lo, SQLITE3_TEXT], ':hi' => [$hi, SQLITE3_TEXT]],
+            'settleLibrariesUnder',
+            LogCategory::forClass(self::class),
+        );
     }
 
     /**
