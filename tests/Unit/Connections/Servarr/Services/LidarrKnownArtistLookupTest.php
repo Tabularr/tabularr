@@ -467,6 +467,23 @@ final class LidarrKnownArtistLookupTest extends RecordedSyncDatabaseTest
         self::assertSame(0, $this->marks());
     }
 
+    /**
+     * Each full sync after the artist was deleted counts its album as one Lidarr does not have, the
+     * one that keeps it too, so the closing line of the run says so, and none of them fails.
+     */
+    public function testEveryFullSyncCountsTheAlbumOfADeletedArtistAsNotInLidarr(): void
+    {
+        $service = $this->fullySynced();
+        $this->deletedArtists = [1];
+
+        foreach (['first', 'second', 'third'] as $sync) {
+            $stats = $service->syncForce(preferBulkPathLookup: true);
+            self::assertSame(1, $stats->unlisted()->total(), "The $sync sync counts the album as one Lidarr does not have.");
+            self::assertSame(0, $stats->getFailed(), "The $sync sync fails no title.");
+            self::assertSame([], $stats->getUnplacedTitleIds(), "The $sync sync leaves the album to no later scan.");
+        }
+    }
+
     /** It is the same when every sync goes by the folders of the libraries, as Get Latest from Media Managers does over all of them. */
     public function testASyncOfEveryLibraryFolderCountsAsAFullOne(): void
     {
