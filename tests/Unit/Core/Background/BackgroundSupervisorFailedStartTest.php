@@ -15,6 +15,7 @@ use App\Core\Process\ProcessLeaseRepository;
 use App\Core\Process\ProcessLeaseStatus;
 use App\Core\Process\ServerProcess;
 use App\Core\Utils\ResultHandler;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Logging\SpyLogger;
@@ -263,6 +264,50 @@ final class BackgroundSupervisorFailedStartTest extends TestCase
         $this->check();
 
         self::assertCount(2, $this->launched);
+    }
+
+    /**
+     * A record that says nothing about this launch, because it is cut off, is another launch's, or
+     * was written before this machine started again, leaves the lease to judge by itself: no second
+     * runner beside one that may still start, and a new one after the half hour a silent holder gets.
+     */
+    #[TestWith(['cut off'])]
+    #[TestWith(['gone'])]
+    #[TestWith(['another launch'])]
+    #[TestWith(['before a restart'])]
+    public function testARecordThatSaysNothingLeavesTheLeaseToJudge(string $state): void
+    {
+        $this->check();
+        $this->endTheRunner();
+        $file = $this->runtimeDir . '/runner-launch.json';
+        $written = (string) file_get_contents($file);
+        match ($state) {
+            'cut off'        => file_put_contents($file, substr($written, 0, 40)),
+            'another launch' => file_put_contents($file, str_replace($this->lease->instanceToken, 'other-token', $written)),
+            'before a restart' => file_put_contents($file, (string) preg_replace('/"started_clock":[0-9.]+/', '"started_clock":9999999.0', $written)),
+            default          => unlink($file),
+        };
+
+        $this->passTime(SettingsRegistry::BACKGROUND_UNRESPONSIVE_SECONDS - 60);
+        $this->check();
+        self::assertCount(1, $this->launched);
+
+        $this->passTime(60);
+        $this->check();
+        self::assertCount(2, $this->launched);
+        self::assertSame([], $this->logger->messagesAt(LogLevel::Warning));
+    }
+
+    /** A record takes the place of the last one whole, so a launch cut short leaves no file beside it. */
+    public function testTheRecordIsWrittenWholeAndLeavesNothingBeside(): void
+    {
+        $this->check();
+        $this->endTheRunner();
+        $this->passTime(60);
+        $this->check();
+
+        self::assertSame(['runner-launch.json'], array_values(array_diff((array) scandir($this->runtimeDir), ['.', '..'])));
+        self::assertNotNull(new RunnerLaunchRecord($this->runtimeDir . '/runner-launch.json')->read());
     }
 
     /**

@@ -171,6 +171,58 @@ final class TitleMergeTest extends TestCase
         self::assertNull($this->scalar("SELECT merged_into_id FROM media_titles WHERE id = $old"));
     }
 
+    /**
+     * Two series can share one file, such as a special both hold. When a series lost its own
+     * episodes before that file left, the one file does not show that it moved into the other.
+     */
+    public function testTwoSeriesThatShareOneFileDoNotMerge(): void
+    {
+        [$old, $oldFiles] = $this->series($this->old, [1, 2, 3], live: false, tvdbId: null);
+        $this->leftEarlier($oldFiles[0], 'trashed', '2026-12-06 10:00:00');
+        $this->leftEarlier($oldFiles[1], 'missing', '2026-12-06 10:00:00');
+        $other = $this->tempDir . '/lib/Series/ANIME-DUB/Another Show (2021)';
+        mkdir($other);
+        $this->series($other, [3, 4, 5], live: true, foundAt: self::HOUR_AGO, tvdbId: 77);
+
+        self::assertSame([], self::assertSucceeded($this->merges()->settle([$oldFiles[2]], [], self::NOW)));
+        self::assertNull($this->scalar("SELECT merged_into_id FROM media_titles WHERE id = $old"));
+    }
+
+    /**
+     * A series whose other episodes a person deleted 8 days before the last one moved still moved,
+     * and its shared id shows it, or its folder name when it has no id.
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([424242, 'Renamed Show (2020)'])]
+    #[\PHPUnit\Framework\Attributes\TestWith([null, 'LAB Show (2020)'])]
+    public function testTheLastEpisodeOfASeriesThatLostTheOthersStillMergesIt(?int $tvdbId, string $folder): void
+    {
+        [$old, $oldFiles] = $this->series($this->old, [1, 2, 3], live: false, tvdbId: $tvdbId);
+        $this->leftEarlier($oldFiles[0], 'trashed', '2026-12-06 10:00:00');
+        $this->leftEarlier($oldFiles[1], 'trashed', '2026-12-06 10:00:00');
+        $moved = $this->tempDir . '/lib/Series/ANIME-SUB/' . $folder;
+        mkdir($moved, 0777, true);
+        [$new] = $this->series($moved, [3], live: true, foundAt: self::HOUR_AGO, tvdbId: $tvdbId);
+
+        self::assertSame([$moved], self::assertSucceeded($this->merges()->settle([$oldFiles[2]], [], self::NOW)));
+        self::assertSame($new, $this->scalar("SELECT merged_into_id FROM media_titles WHERE id = $old"));
+    }
+
+    /** A move by hand that takes 10 days merges, because each episode is in the new folder, whenever it got there. */
+    public function testASeriesMovedOverTenDaysMerges(): void
+    {
+        [$old, $oldFiles] = $this->series($this->old, [1, 2, 3, 4], live: false, tvdbId: null);
+        $moved = $this->tempDir . '/lib/Series/ANIME-SUB/Renamed Show';
+        mkdir($moved, 0777, true);
+        [$new, $newFiles] = $this->series($moved, [1, 2, 3, 4], live: true, foundAt: self::HOUR_AGO, tvdbId: null);
+        foreach (['2026-12-04 10:00:00', '2026-12-05 10:00:00', '2026-12-06 10:00:00'] as $index => $day) {
+            $this->leftEarlier($oldFiles[$index], 'moved', $day);
+            $this->db()->exec("UPDATE media_files SET created_at = datetime('$day', '-1 hour') WHERE id = {$newFiles[$index]}");
+        }
+
+        self::assertSame([$moved], self::assertSucceeded($this->merges()->settle([$oldFiles[3]], [], self::NOW)));
+        self::assertSame($new, $this->scalar("SELECT merged_into_id FROM media_titles WHERE id = $old"));
+    }
+
     /** A series of which half the files reached the new folder did not all move there. */
     public function testASeriesThatLostHalfItsFilesAtTheMoveMergesNothing(): void
     {

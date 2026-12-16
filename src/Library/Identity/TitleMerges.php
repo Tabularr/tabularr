@@ -30,7 +30,9 @@ use App\MediaManager\MediaManagerTitleListings;
  * {@see TitleMergeRepository::SUCCESSOR_DAYS} days before it left, or the file a scan matched to
  * it while its storage listed nothing. When the files do not show it, because they changed on the
  * way, Sonarr, Radarr, or Lidarr listing the title's item at a title first found in that window
- * shows it. The two must be of one kind with no id that differs, a person must not have kept them
+ * shows it. When the title lost at least as many files before that window as show the move, a few
+ * files are weak evidence, because two series can share one, so the two titles must then also share
+ * an id or a folder name. The two must be of one kind with no id that differs, a person must not have kept them
  * apart, and the old folder must still open or be gone from a parent folder that answers, because
  * a drive or a share that went away reads as empty. A title whose files went to two titles, or
  * left with no copy, merges with nothing.
@@ -174,10 +176,12 @@ class TitleMerges
         $emptiedAt = max(array_column($media, 'deleted_at'));
         $leftWithTheMove = self::windowBefore($emptiedAt);
         $targets = [];
+        $earlier = [];
         $unsettled = false;
         $evidence = 'files';
         foreach ($media as $file) {
             if ($file['deleted_at'] < $leftWithTheMove) {
+                $earlier[] = $file['successors'];
                 continue;
             }
             if (!in_array($file['reason'], TitleMergeRepository::GONE_REASONS, true)) {
@@ -201,8 +205,13 @@ class TitleMerges
             $targetId = $this->listedTarget($titleId, $targetId, $emptiedAt);
             $evidence = 'manager';
         }
+        if ($targetId === null) {
+            return null;
+        }
+        $unexplained = count(array_filter($earlier, static fn(array $successors): bool => !in_array($targetId, $successors, true)));
+        $fewFiles = $evidence !== 'manager' && $unexplained >= count($media) - $unexplained;
 
-        return $targetId === null ? null : $this->guarded($titleId, $targetId, $evidence);
+        return $this->guarded($titleId, $targetId, $evidence, $fewFiles);
     }
 
     /** The time {@see TitleMergeRepository::SUCCESSOR_DAYS} days before `$time`. */
@@ -248,9 +257,10 @@ class TitleMerges
      * differs, the target merged nowhere and holding a file, the two not kept apart, and the old
      * folder still opening or gone from a parent folder that answers.
      *
+     * @param bool $fewFiles Whether the title lost at least as many files before the move as show it, so the two must also share an id or a folder name.
      * @return array{0: int, 1: string, 2: string}|null
      */
-    private function guarded(int $titleId, int $targetId, string $evidence): ?array
+    private function guarded(int $titleId, int $targetId, string $evidence, bool $fewFiles): ?array
     {
         $facts = $this->merges->findFacts([$titleId, $targetId])->log($this->resultHandler, __METHOD__);
         $old = $facts->isSuccess() ? ($facts->getValue()[$titleId] ?? null) : null;
@@ -262,6 +272,9 @@ class TitleMerges
             if ($new['ids'][$column] !== $value) {
                 return null;
             }
+        }
+        if ($fewFiles && array_intersect_key($old['ids'], $new['ids']) === [] && !self::sameFolderName($old['path'], $new['path'])) {
+            return null;
         }
         $apart = $this->merges->keptApart($titleId, $targetId)->log($this->resultHandler, __METHOD__);
         if (!$apart->isSuccess() || $apart->getValue()) {
@@ -279,6 +292,12 @@ class TitleMerges
         }
 
         return [$targetId, $evidence, $new['path']];
+    }
+
+    /** Whether two title folders carry one name, in whatever case. */
+    private static function sameFolderName(string $path, string $other): bool
+    {
+        return mb_strtolower(basename($path)) === mb_strtolower(basename($other));
     }
 
     /**
