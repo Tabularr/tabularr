@@ -668,7 +668,7 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
     /**
      * Two copies named alike change nothing, even where the name is out of date and gives another
      * title than Sonarr's, because the copy names the episode the file Sonarr lists names (Ted Lasso
-     * S04E10 of the owner's library, whose 1080p and 720p files kept their title after TheTVDB renamed
+     * S04E10 in a library of 11,000 series, whose 1080p and 720p files kept their title after TheTVDB renamed
      * the episode).
      */
     public function testACopyNamedAsTheEpisodesFileIsNoDoubtWhereSonarrNamesTheEpisodeOtherwise(): void
