@@ -111,6 +111,12 @@ final class HlsFfmpegCommandBuilder
         // A run that starts at the file's first second can hold a picture whose decode time is
         // below 0, which the true-time filters keep at its own time.
         $startsEarly = ($seekTime ?? $input->firstKeyframe) < self::EARLY_START_SECONDS;
+        // ffmpeg opens a file at a time by its first video track, so it opens a file whose first
+        // video track is a still picture at that picture's one frame, which is shown at 0. Such a
+        // run reads the file from its start at full speed and drops what comes before the time.
+        $outputSeek = $seekTime !== null && $seekTime >= self::EARLY_START_SECONDS && ($input->videoTrack ?? 0) > 0
+            ? ($reencodes ? $seekTime : $mp4Run->decode ?? $seekTime - self::EARLY_START_SECONDS)
+            : null;
         $parts = ['-nostdin'];
         // Pace the encode at a bounded multiple of realtime rather than flat out.
         // Unthrottled, -c:v copy runs at about 100x realtime and saturates the media
@@ -118,18 +124,21 @@ final class HlsFfmpegCommandBuilder
         // so every segment request does too, the player's request timeouts expire, and
         // playback dies with a network error. 8x realtime keeps the buffer ahead of
         // playback at negligible IO.
-        $parts[] = '-readrate';
-        $parts[] = '8.0';
-        if ($this->ffmpegCapabilities->supportsReadrateInitialBurst()) {
+        $burst = $this->ffmpegCapabilities->supportsReadrateInitialBurst();
+        if ($outputSeek === null || $burst) {
+            $parts[] = '-readrate';
+            $parts[] = '8.0';
+        }
+        if ($burst) {
             // Encode the first 40 seconds of content unthrottled, so a fresh start or
             // restart fills the player's buffer within a second or two before settling
             // into the paced rate. Without it a long-GOP source needs several seconds
             // per segment after a seek, longer than the player and the segment-wait
             // loop tolerate.
             $parts[] = '-readrate_initial_burst';
-            $parts[] = (string) self::UNPACED_SECONDS;
+            $parts[] = $outputSeek === null ? (string) self::UNPACED_SECONDS : number_format($outputSeek + self::UNPACED_SECONDS, 3, '.', '');
         }
-        if ($seekTime !== null && $seekTime > 0) {
+        if ($seekTime !== null && $seekTime > 0 && $outputSeek === null) {
             if (!$reencodes) {
                 // Without -noaccurate_seek, ffmpeg trims the decoded audio stream
                 // forward to the exact requested timestamp while the stream-copied
@@ -159,8 +168,21 @@ final class HlsFfmpegCommandBuilder
                 default                 => number_format($seekTime + $shift, 3, '.', ''),
             };
         }
+        // ffmpeg seeks the file by its first video track, and a still picture before the film has
+        // a single keyframe at 0, so the tracks before the one that plays are left out of the input.
+        for ($track = 0; $track < ($input->videoTrack ?? 0); $track++) {
+            $parts[] = '-discard:v:' . $track;
+            $parts[] = 'all';
+        }
         $parts[] = '-i';
         $parts[] = WindowsLongPath::forToolArgument($realFilePath);
+        if ($outputSeek !== null) {
+            // A copied video starts at the first keyframe decoded at or after the time, which is the
+            // keyframe the run starts at, and the offset puts back the time the seek takes off, so
+            // the run keeps the session's clock.
+            $time = number_format($outputSeek, 6, '.', '');
+            array_push($parts, '-ss', $time, '-output_ts_offset', $time);
+        }
 
         if ($subtitleTrackIndex !== null) {
             // Burn the selected subtitle stream onto the video, which is what makes a
@@ -200,7 +222,7 @@ final class HlsFfmpegCommandBuilder
                 array_push($parts, ...$this->gridKeyframeOptions());
             }
             if ($startsEarly) {
-                array_push($parts, ...self::encodedTrueTimeOptions());
+                array_push($parts, ...$this->encodedTrueTimeOptions());
             }
             $parts[] = '-c:a';
             $parts[] = 'aac';
@@ -244,7 +266,7 @@ final class HlsFfmpegCommandBuilder
                     array_push($parts, ...$this->gridKeyframeOptions());
                 }
                 if ($startsEarly && $input->videoTrack !== null) {
-                    array_push($parts, ...self::encodedTrueTimeOptions());
+                    array_push($parts, ...$this->encodedTrueTimeOptions());
                 }
             } else {
                 $parts[] = '-c:v';
@@ -374,13 +396,18 @@ final class HlsFfmpegCommandBuilder
      * ffmpeg would move the whole run later by two or three frames. The encoder counts in ticks of
      * a segment's 90 kHz clock rather than in frames, so that the least decode time the filter
      * gives a packet is one such tick, as for a copied video, and not a frame, which would put a
-     * decode time after the time its picture is shown.
+     * decode time after the time its picture is shown. Each frame keeps its own time, because
+     * ffmpeg would otherwise fill that clock with 90,000 frames a second.
      *
      * @return list<string>
      */
-    private static function encodedTrueTimeOptions(): array
+    private function encodedTrueTimeOptions(): array
     {
-        return ['-enc_time_base:v', '1:90000', ...self::trueTimeOptions(true, 0.0, 0.0)];
+        return [
+            '-enc_time_base:v', '1:90000',
+            $this->ffmpegCapabilities->supportsFpsMode() ? '-fps_mode:v' : '-vsync', 'passthrough',
+            ...self::trueTimeOptions(true, 0.0, 0.0),
+        ];
     }
 
     /**

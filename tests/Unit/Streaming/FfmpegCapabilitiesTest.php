@@ -38,4 +38,19 @@ final class FfmpegCapabilitiesTest extends TestCase
         self::assertSame($expected, $capabilities->supportsReadrateInitialBurst());
         self::assertSame($expected, $capabilities->supportsReadrateInitialBurst());
     }
+
+    /** One listing answers both questions, from ffmpeg 7.1's own words and from 5.0's, which has no -fps_mode. */
+    public function testOneListingAnswersWhetherFfmpegKnowsFpsMode(): void
+    {
+        foreach (["-fps_mode[:<stream_spec>] <string>  set framerate mode\n-readrate_initial_burst <double>" => true, "-vsync <string>  set video sync method globally" => false] as $listing => $known) {
+            $commands = $this->createMock(CommandRunner::class);
+            $commands->expects(self::once())->method('run')->willReturn(Result::success());
+            $commands->expects(self::once())->method('output')->willReturn($listing);
+            $capabilities = new FfmpegCapabilities(ToolPaths::offPath(), $commands);
+
+            self::assertSame($known, $capabilities->supportsFpsMode());
+            self::assertSame($known, $capabilities->supportsReadrateInitialBurst());
+            self::assertSame($known, $capabilities->supportsFpsMode());
+        }
+    }
 }

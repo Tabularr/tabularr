@@ -30,6 +30,7 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
     {
         $capabilities = self::createStub(FfmpegCapabilities::class);
         $capabilities->method('supportsReadrateInitialBurst')->willReturn($supportsReadrateBurst);
+        $capabilities->method('supportsFpsMode')->willReturn(true);
 
         return new HlsFfmpegCommandBuilder($capabilities, ToolPaths::offPath());
     }
@@ -59,6 +60,20 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
         $cmd = $this->builderWithCapabilities($burstSupported)->build(...$args);
 
         self::assertSame($expected, $cmd->argv());
+    }
+
+    /**
+     * An ffmpeg older than 5.1 knows -fps_mode as -vsync, which an encode from the start uses to
+     * keep each frame at its own time.
+     */
+    public function testAnOlderFfmpegKeepsEachEncodedFrameWithVsync(): void
+    {
+        $capabilities = self::createStub(FfmpegCapabilities::class);
+        $capabilities->method('supportsFpsMode')->willReturn(false);
+        $argv = (new HlsFfmpegCommandBuilder($capabilities, ToolPaths::offPath()))->build('/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 0, null, HlsVideoMode::H264)->argv();
+
+        self::assertSame('passthrough', $argv[array_search('-vsync', $argv, true) + 1]);
+        self::assertNotContains('-fps_mode:v', $argv);
     }
 
     /**
@@ -141,7 +156,7 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
                 [...$head, '-i', '/media/file.mkv',
                     '-filter_complex', '[0:v:0][0:s:3]overlay,scale=-2:min(ih\,480)[vsub]',
                     '-map', '[vsub]', '-map', '0:a:1', '-c:v', 'libx264', '-preset', 'superfast',
-                    '-crf', '29', '-pix_fmt', 'yuv420p', '-enc_time_base:v', '1:90000', '-bsf:v', $setts,
+                    '-crf', '29', '-pix_fmt', 'yuv420p', '-enc_time_base:v', '1:90000', '-fps_mode:v', 'passthrough', '-bsf:v', $setts,
                     '-bsf:a', 'noise=drop=lt(pts*tb\\,0.000000)', '-c:a', 'aac', '-b:a', '192k', '-ac', '2',
                     '-copyts', '-muxdelay', '0', '-muxpreload', '0', '-af', 'aresample=async=1',
                     '-f', 'hls', '-hls_time', '4', '-hls_list_size', '0',
@@ -252,7 +267,7 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
                 ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 0, null, HlsVideoMode::H264, true],
                 [...$head, '-i', '/media/file.mkv',
                     '-map', '0:v:0?', '-map', '0:a:0?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23',
-                    '-pix_fmt', 'yuv420p', ...$gridKeyframes, '-enc_time_base:v', '1:90000', '-bsf:v', $setts,
+                    '-pix_fmt', 'yuv420p', ...$gridKeyframes, '-enc_time_base:v', '1:90000', '-fps_mode:v', 'passthrough', '-bsf:v', $setts,
                     '-bsf:a', 'noise=drop=lt(pts*tb\\,0.000000)', '-c:a', 'aac', '-b:a', '192k', '-ac', '2', '-sn',
                     '-copyts', '-muxdelay', '0', '-muxpreload', '0', '-af', 'aresample=async=1',
                     '-f', 'hls', '-hls_time', '0.01', '-hls_list_size', '0',
@@ -302,14 +317,29 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
             // The film's own track is played when a still picture comes before it.
             yield $label . ': the second video track when the first is a picture' => [$supported,
                 ['/media/film.mp4', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 0, null, HlsVideoMode::Copy, false, null, new HlsInput(false, 0.0, 0.0, 1)],
-                [...$head, '-i', '/media/film.mp4', '-map', '0:v:1?', ...array_slice($copyTail, 2), ...$segTemplate],
+                [...$head, '-discard:v:0', 'all', '-i', '/media/film.mp4', '-map', '0:v:1?', ...array_slice($copyTail, 2), ...$segTemplate],
             ];
 
+            // A restart after a still picture reads the start at full speed and seeks the output: a
+            // copy at the decode time of its keyframe, and an encode at its time.
+            $fast = static fn(string $until): array => $supported ? ['ffmpeg', '-nostdin', '-readrate', '8.0', '-readrate_initial_burst', $until] : ['ffmpeg', '-nostdin'];
             yield $label . ': a subtitle burned into the second video track' => [$supported,
                 ['/media/film.mp4', 0, '/hls/dir', '/hls/dir/playlist.m3u8', 2, 'full', 3, 12.0, HlsVideoMode::Copy, true, null, new HlsInput(false, 0.0, 0.0, 1)],
-                [...$head, '-ss', '12.000', '-i', '/media/film.mp4',
+                [...$fast('52.000'), '-discard:v:0', 'all', '-i', '/media/film.mp4', '-ss', '12.000000', '-output_ts_offset', '12.000000',
                     '-filter_complex', '[0:v:1][0:s:2]overlay[vsub]', ...$burnLayoutTail,
                     '-start_number', '3', ...$segTemplate],
+            ];
+
+            yield $label . ': a copied MP4 restart after a still picture' => [$supported,
+                ['/media/film.mp4', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 147, 590.595, HlsVideoMode::Copy, true, new HlsMp4Run(590.6, 590.595, '0.01', false, 0.0, 585.59), new HlsInput(false, 0.0, 0.0, 1)],
+                [...$fast('625.590'), '-discard:v:0', 'all', '-i', '/media/film.mp4', '-ss', '585.590000', '-output_ts_offset', '585.590000',
+                    '-map', '0:v:1?', ...self::trueTimes(array_slice(self::everyKeyframe($copyTail), 2), null, '590.595000'), '-start_number', '147', ...$segTemplate],
+            ];
+
+            yield $label . ': a copied restart after a still picture without a layout' => [$supported,
+                ['/media/film.mov', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 150, 590.595, HlsVideoMode::Copy, false, null, new HlsInput(false, 0.0, 0.0, 1)],
+                [...$fast('630.345'), '-discard:v:0', 'all', '-i', '/media/film.mov', '-ss', '590.345000', '-output_ts_offset', '590.345000',
+                    '-map', '0:v:1?', ...array_slice($copyTail, 2), '-start_number', '150', ...$segTemplate],
             ];
 
             // A file whose video tracks are all pictures plays its sound, with no picture filter.
@@ -340,7 +370,7 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
     {
         $at = (int) array_search('yuv420p', $tail, true) + 1;
 
-        return [...array_slice($tail, 0, $at), '-enc_time_base:v', '1:90000', '-bsf:v', $video, '-bsf:a', 'noise=drop=lt(pts*tb\\,0.000000)', ...array_slice($tail, $at)];
+        return [...array_slice($tail, 0, $at), '-enc_time_base:v', '1:90000', '-fps_mode:v', 'passthrough', '-bsf:v', $video, '-bsf:a', 'noise=drop=lt(pts*tb\\,0.000000)', ...array_slice($tail, $at)];
     }
 
     /**

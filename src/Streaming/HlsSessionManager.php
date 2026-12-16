@@ -161,7 +161,7 @@ final class HlsSessionManager
             $skeletonWritten = false;
             $source = $this->sourceProbe->read($realFilePath);
             @file_put_contents($hlsDir . DIRECTORY_SEPARATOR . self::SOURCE_FILE, $source->serialize());
-            $totalDuration = $subject->duration();
+            $totalDuration = $this->lengthOnTheClock($subject->duration(), $realFilePath, $source);
             if ($totalDuration !== null) {
                 @file_put_contents($durationPath, number_format($totalDuration, 6, '.', ''));
                 $sidParam = $this->buildHlsQuerySuffix($sessionId, $subtitleTrackIndex, $subtitleBurnProfile, $videoMode);
@@ -223,9 +223,10 @@ final class HlsSessionManager
      * frames leave the layout unknown.
      *
      * The layout's times are those of the clock the session plays, so a Matroska file's cues lose
-     * the shift of $source. Both lists are of the file's first video track, so a file that plays
-     * another, and an MP4 whose clock is shifted, whose edit list the times of its list follow,
-     * leave the layout unknown too.
+     * the shift of $source. An MP4 lists the keyframes of the video track that plays, which a still
+     * picture before the film is not, and one whose list has a single keyframe has none. A
+     * Matroska file's cues are of its first video track, so one that plays another, and an MP4 whose
+     * clock is shifted, whose list follows its edit list, leave the layout unknown too.
      */
     public function planSegmentLayout(string $realFilePath, float $totalDuration, ?int $subtitleTrackIndex, HlsVideoMode $videoMode, ?SourceFacts $source = null): ?HlsSegmentLayout
     {
@@ -233,7 +234,7 @@ final class HlsSessionManager
             return HlsSegmentLayout::grid($totalDuration);
         }
         $source ??= SourceFacts::unknown();
-        if ($source->videoTrack !== 0) {
+        if ($source->videoTrack === null) {
             return null;
         }
         $shift = $source->shift();
@@ -241,7 +242,10 @@ final class HlsSessionManager
         $index = $read->isSuccess() ? $read->getValue() : null;
 
         if ($index === null) {
-            return $read->isSuccess() && $shift === 0.0 ? $this->planMp4Layout($realFilePath, $totalDuration) : null;
+            return $read->isSuccess() && $shift === 0.0 ? $this->planMp4Layout($realFilePath, $totalDuration, $source->videoTrack) : null;
+        }
+        if ($source->videoTrack !== 0) {
+            return null;
         }
         $cues = array_map(static fn(float $cue): float => $cue - $shift, $index->cueSeconds());
         if ($this->cuesAreDenserThanKeyframes($cues)) {
@@ -254,12 +258,12 @@ final class HlsSessionManager
     }
 
     /** The layout of a stream-copied MP4, or null for a file that is none or that lists no keyframes. */
-    private function planMp4Layout(string $realFilePath, float $totalDuration): ?HlsSegmentLayout
+    private function planMp4Layout(string $realFilePath, float $totalDuration, int $videoTrack): ?HlsSegmentLayout
     {
-        $read = $this->mp4KeyframeIndex->videoKeyframes($realFilePath)->log($this->resultHandler, __METHOD__);
+        $read = $this->mp4KeyframeIndex->videoKeyframes($realFilePath, $videoTrack)->log($this->resultHandler, __METHOD__);
         $keyframes = $read->isSuccess() ? $read->getValue() : null;
 
-        return $keyframes === null ? null : HlsSegmentLayout::fromMp4($keyframes, $totalDuration);
+        return $keyframes === null || ($videoTrack > 0 && count($keyframes->times) < 2) ? null : HlsSegmentLayout::fromMp4($keyframes, $totalDuration);
     }
 
     /**
@@ -289,6 +293,28 @@ final class HlsSessionManager
         $cues = $read?->isSuccess() === true ? $read->getValue()?->cueSeconds() ?? [] : [];
 
         return new HlsInput($isMatroska, isset($cues[0]) ? $cues[0] - $source->shift() : 0.0, $source->shift(), $source->videoTrack);
+    }
+
+    /**
+     * How long a file plays on the clock the session plays, from the length its MediaInfo or its
+     * probe gives.
+     *
+     * A Matroska file's Duration counts from 0 of its own clock, so an MKV cut out of a longer
+     * recording, whose clock starts at 10 minutes, says 30 minutes for 20 of film, and its length
+     * is that less the shift. A muxer that wrote the length itself is told apart by its cues, whose
+     * last one then lies past the Duration. Every other container gives the time from its first
+     * picture or sound to its last.
+     */
+    private function lengthOnTheClock(?float $duration, string $realFilePath, SourceFacts $source): ?float
+    {
+        $shift = $source->shift();
+        if ($duration === null || $shift <= 0.0 || $duration <= $shift || !$this->keyframeIndex->isMatroska($realFilePath)) {
+            return $duration;
+        }
+        $read = $this->keyframeIndex->videoIndex($realFilePath);
+        $cues = $read->isSuccess() ? $read->getValue()?->cueSeconds() ?? [] : [];
+
+        return $cues !== [] && end($cues) > $duration ? $duration : $duration - $shift;
     }
 
     /**

@@ -43,8 +43,13 @@ final class Mp4KeyframeIndex
         private readonly LoggerInterface $logger,
     ) {}
 
-    /** @return Result<Mp4Keyframes|null> */
-    public function videoKeyframes(string $realFilePath): Result
+    /**
+     * The keyframes of the file's video track $videoTrack, counted among its video tracks from 0
+     * in the order of the file, as ffmpeg counts them.
+     *
+     * @return Result<Mp4Keyframes|null>
+     */
+    public function videoKeyframes(string $realFilePath, int $videoTrack = 0): Result
     {
         error_clear_last();
         $handle = @fopen(WindowsLongPath::forPhp($realFilePath), 'rb');
@@ -58,7 +63,7 @@ final class Mp4KeyframeIndex
             }
             stream_set_read_buffer($handle, 0);
             $reader = new Mp4BoxReader($handle, $stat['size']);
-            $keyframes = $this->read($handle, $reader, $stat['size']);
+            $keyframes = $this->read($handle, $reader, $stat['size'], $videoTrack);
             $result = $keyframes === null && $reader->failure() !== null
                 ? $reader->failure()
                 : Result::successWithNullableObject($keyframes, Mp4Keyframes::class);
@@ -75,7 +80,7 @@ final class Mp4KeyframeIndex
     }
 
     /** @param resource $handle */
-    private function read($handle, Mp4BoxReader $reader, int $fileBytes): ?Mp4Keyframes
+    private function read($handle, Mp4BoxReader $reader, int $fileBytes, int $videoTrack): ?Mp4Keyframes
     {
         // A file of another kind has no boxes, so its first bytes are never read as a size.
         if ($fileBytes < 8 || !in_array($reader->bytes(4, 4), self::FIRST_BOXES, true)) {
@@ -85,7 +90,7 @@ final class Mp4KeyframeIndex
             if ($box['type'] === 'moov') {
                 return self::mediaIsCutShort(new Mp4BoxReader($handle, $fileBytes), $box['start'] + $box['size'], $fileBytes)
                     ? null
-                    : $this->readMovie($reader, $box);
+                    : $this->readMovie($reader, $box, $videoTrack);
             }
         }
 
@@ -109,10 +114,11 @@ final class Mp4KeyframeIndex
     }
 
     /** @param array{type: string, start: int, size: int} $moov */
-    private function readMovie(Mp4BoxReader $reader, array $moov): ?Mp4Keyframes
+    private function readMovie(Mp4BoxReader $reader, array $moov, int $videoTrack): ?Mp4Keyframes
     {
         $movieTimescale = 0;
         $video = null;
+        $videosBefore = 0;
         foreach ($reader->boxes($moov['start'], $moov['start'] + $moov['size']) as $box) {
             if ($box['type'] === 'mvex') {
                 // A fragmented file names its keyframes in the fragments.
@@ -121,7 +127,10 @@ final class Mp4KeyframeIndex
             if ($box['type'] === 'mvhd') {
                 $movieTimescale = $this->timescale($reader, $box) ?? 0;
             } elseif ($box['type'] === 'trak' && $video === null) {
-                $video = $this->videoTrack($reader, $box);
+                $track = $this->videoTrack($reader, $box);
+                if ($track !== null && $videosBefore++ === $videoTrack) {
+                    $video = $track;
+                }
             }
         }
         if ($video === null || $reader->failure() !== null || $video['timescale'] < 1) {

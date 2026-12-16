@@ -94,8 +94,13 @@ final class HlsSegmentLayoutTest extends TestCase
         self::assertNotNull($layout);
         self::assertSame([0.0, 2.5, 22.0, 22.2], $layout->starts);
         self::assertEquals(new HlsMp4Run(null, 0.0, '0.01', true, 0.0), $layout->mp4Run(0));
-        self::assertEquals(new HlsMp4Run(22.1, 22.0, '0.01', false, 0.0), $layout->mp4Run(2));
+        // An output seek stops halfway back to the keyframe before, and a second back at most.
+        self::assertEquals(new HlsMp4Run(22.1, 22.0, '0.01', false, 0.0, 21.0), $layout->mp4Run(2));
+        self::assertEqualsWithDelta(22.1, $layout->mp4Run(3)?->decode, 1e-9);
         self::assertEquals($layout->mp4Run(3), $layout->mp4Run(99));
+        self::assertEquals($layout->mp4Run(2), HlsSegmentLayout::parse($layout->serialize())?->mp4Run(2));
+        // A layout a session kept before it knew of the stops reads as one without them.
+        self::assertNull(HlsSegmentLayout::parse(preg_replace('/^(\S+ \S+) \S+$/m', '$1', $layout->serialize()) ?? '')?->mp4Run(2)->decode);
     }
 
     /** Only a run from the start of the file holds the pictures before 0. */

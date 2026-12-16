@@ -24,6 +24,7 @@ use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Worker\MediaFileReferences;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
+use App\Streaming\SourceFacts;
 use App\Streaming\VideoCopyCheck;
 use App\Tasks\Execution\History\TrashCompanionLocator;
 use App\Tasks\Staging\StagedOutputLocator;
@@ -56,6 +57,7 @@ final class FileMediaInfoController
         'video_mime'         => null,
         'container_mime'     => null,
         'needs_video_encode' => false,
+        'starts_far_from_zero' => false,
         'text_tracks'        => [],
     ];
 
@@ -106,6 +108,7 @@ final class FileMediaInfoController
         $playback = [
             'container_mime' => self::containerMime($extension),
             'needs_video_encode' => $file !== null && $this->videoCopyCheck->needsEncode($file->filePath, $extension, self::videoFormat($record)),
+            'starts_far_from_zero' => self::startsFarFromZero($record),
         ];
         if ($record === null) {
             return ApiResponder::ok([
@@ -207,6 +210,22 @@ final class FileMediaInfoController
         return $this->mediainfoForPath($path, 'copy_id=' . $copyId);
     }
 
+    /**
+     * Whether the file's clock starts far from 0, which the earliest delay of its video and sound
+     * tracks says, as in an MKV cut out of a longer recording or an MP4 whose edit list starts late.
+     * A browser plays such a file from its serve URL on that clock, where its time bar and its
+     * subtitles would not count from 0, so the player streams it instead, which does.
+     */
+    public static function startsFarFromZero(?MediaInfoRecord $record): bool
+    {
+        $delays = array_filter(
+            [...array_map(static fn($track): ?float => $track->delay, $record->videoTracks ?? []), ...array_map(static fn($track): ?float => $track->delay, $record->audioTracks ?? [])],
+            static fn(?float $delay): bool => $delay !== null && is_finite($delay),
+        );
+
+        return $delays !== [] && abs(min($delays)) >= SourceFacts::FAR_SECONDS;
+    }
+
     /** The format of the file's first video track, or null when the record names none. */
     private static function videoFormat(?MediaInfoRecord $record): ?string
     {
@@ -229,6 +248,7 @@ final class FileMediaInfoController
         $playback = [
             'container_mime' => self::containerMime($extension),
             'needs_video_encode' => $this->videoCopyCheck->needsEncode($filePath, $extension, $probed->isFailure() ? null : self::videoFormat($probed->getValue())),
+            'starts_far_from_zero' => self::startsFarFromZero($probed->isFailure() ? null : $probed->getValue()),
         ];
         if ($probed->isFailure()) {
             return ApiResponder::ok(array_replace(self::EMPTY_MEDIAINFO, $playback));

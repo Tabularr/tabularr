@@ -24,7 +24,8 @@ use App\Core\Process\ToolPathResolver;
  */
 class FfmpegCapabilities
 {
-    private ?bool $readrateBurstSupported = null;
+    /** ffmpeg's long option listing, read once, or '' for an ffmpeg that could not be run. */
+    private ?string $longHelp = null;
 
     public function __construct(
         private readonly ToolPathResolver $toolPaths,
@@ -33,7 +34,6 @@ class FfmpegCapabilities
 
     /**
      * Whether the installed ffmpeg knows -readrate_initial_burst, added in ffmpeg 6.1.
-     * Probed once per instance through the long option listing.
      *
      * The memo describes the binary `tools.ffmpeg_path` points at, so pointing that key
      * somewhere else needs a restart to be re-probed. That is the contract of every
@@ -43,22 +43,42 @@ class FfmpegCapabilities
      */
     public function supportsReadrateInitialBurst(): bool
     {
-        if ($this->readrateBurstSupported === null) {
+        return str_contains($this->longHelp(), 'readrate_initial_burst');
+    }
+
+    /**
+     * Whether the installed ffmpeg knows -fps_mode, added in ffmpeg 5.1, where an older one
+     * knows the same choice as -vsync.
+     *
+     * @phpstan-impure
+     */
+    public function supportsFpsMode(): bool
+    {
+        return str_contains($this->longHelp(), 'fps_mode');
+    }
+
+    /**
+     * The long option listing, probed once per instance.
+     *
+     * The runner passes argv, so a configured `tools.ffmpeg_path` reaches CreateProcess as one
+     * argument whatever it contains, and it reads stdout and stderr while ffmpeg runs. Reading
+     * one to EOF before the other deadlocks once the unread one fills its pipe. An ffmpeg that
+     * cannot be run, or that exits non-zero, lists nothing, which reads as "does not support"
+     * every option, the answer that cannot break playback.
+     *
+     * @phpstan-impure
+     */
+    private function longHelp(): string
+    {
+        if ($this->longHelp === null) {
             $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
                 ->with('-hide_banner', '-h', 'long');
-
-            // The runner passes argv, so a configured `tools.ffmpeg_path` reaches
-            // CreateProcess as one argument whatever it contains, and it reads stdout and
-            // stderr while ffmpeg runs. Reading one to EOF before the other deadlocks once
-            // the unread one fills its pipe. An ffmpeg that cannot be run, or that exits
-            // non-zero, reads here as "does not support -readrate_initial_burst", which is
-            // the answer that cannot break playback.
             $result = $this->commands->run($command, logDebug: false, timeoutSeconds: SettingsRegistry::KEYFRAME_PROBE_TIMEOUT_SECONDS);
             $out = $this->commands->output();
             $this->commands->clearOutput();
-
-            $this->readrateBurstSupported = $result->isSuccess() && str_contains($out, 'readrate_initial_burst');
+            $this->longHelp = $result->isSuccess() ? $out : '';
         }
-        return $this->readrateBurstSupported;
+
+        return $this->longHelp;
     }
 }
