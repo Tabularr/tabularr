@@ -852,6 +852,9 @@ A folder format writes an empty tag, such as `{tmdb-}`, for a title whose ID at 
 the name the Naming Formats give, so a folder without the tag matches and one with it is offered the
 clean name.
 
+A media manager's descriptor names the version from which it writes plain letters in the clean titles
+of its file names in `plainCleanTitlesSince`, which is 5 for Sonarr, as FILENAME_TEMPLATE_TOKENS.md says.
+
 The app shows no other warning about folders without an ID. A title without one is found through the
 history when its import is recent, or costs a share of one catalog download per pass otherwise,
 and is found by its stored ID from then on, and the only remedy would be renaming the library. The no-match warning above is the one this case needs, because

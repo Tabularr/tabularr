@@ -74,6 +74,22 @@ title the failed part would have found looks the same as one the manager no long
 did not answer for, a detail read or a file read that failed, a source row it could not save, or an
 artist list Lidarr could not read. It is the same for Sonarr, Radarr, and Lidarr.
 
+An album whose artist a person deleted in Lidarr is let go by the second full sync in a row that finds
+neither the album nor the artist, because one list that leaves an artist out would otherwise empty
+every album of it. `LidarrArtistResolver::settleAlbumsOfDeletedArtists()` keeps the count:
+
+- The artist is gone when the artist list holds it neither by the ID the album was held under nor by its
+  MusicBrainz ID, and the album when Lidarr answers none for its release group.
+- The first full sync marks the album's folder in `runtime.mediamanager_artist_folders` with the artist
+  ID -1, which no read of that cache returns, and the second lets the album go as any other title. A
+  lost `runtime.db` only starts the count again.
+- A sync is full when it compares every title the connection holds and no request failed. A sync of some
+  libraries or titles, and one with a failed request, neither counts nor takes a count away. Until the
+  second full sync, the album stays held and gets no `mediamanager_title_absences` row.
+- A sync of any kind that finds the album again takes its mark away.
+- A list that leaves out the artist of every album the connection holds marks none, and the guard above
+  keeps them all and warns.
+
 `release()` first copies the connection, the quality profile, the monitoring, the series type, the
 genres, and the IDs into `mediamanager_released_titles`, so
 [Add Titles Back](#adding-a-title-back) can add the title the way it was. No other code reads that
@@ -419,7 +435,8 @@ matches nothing, so widening nomination can only add matches or waste one reques
   continue.
 - A folder gets a negative row, artist ID 0, only once every artist with files holds a probe
   within the TTL or was walked in the same pass. A negative after a partial probe would brand a
-  folder absent when its owner was simply not reached yet.
+  folder absent when its owner was simply not reached yet. A cached row that names an artist Lidarr no
+  longer lists owns nothing, so it does not keep the folder from such a row.
 - An album no tier placed and no probe ruled out is unplaced. It holds no
   `mediamanager_title_absences` row, so its owed read stays and a later scan asks about it again
   once the read is due. The scan's closing

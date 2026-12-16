@@ -359,6 +359,12 @@ All notable changes to this project are documented here. The format follows
   capitals or all in lowercase, such as `{EPISODE TITLE}`, changes accented, Greek, and Cyrillic
   letters too, so `Café` becomes `CAFÉ` and not `CAFé`. Files you named before get the new name the
   next time you rename them.
+- **Library — A clean title in a file name has plain letters, as Sonarr 5 and Radarr write it.**
+  `{Episode CleanTitle}`, `{Series CleanTitle}`, `{Movie CleanTitle}`, and every other token with "Clean"
+  in its name write `Cafe` for "Café" and `Strasse` for "Straße". Rename from Template kept such letters
+  before, so it would have given them back to files that Sonarr or Radarr had named without them. In a
+  library that Sonarr 4 manages, the clean titles keep the letters, because Sonarr 4 does. The other
+  title tokens keep them too.
 - **Connections — Add Titles Back to Media Manager gives a series the type it had.** A daily series
   came back to Sonarr as Standard, and an anime series came back as Anime only when its genres
   included Anime. A series now comes back as the Standard, Daily, or Anime series it was. Only a
@@ -439,6 +445,15 @@ All notable changes to this project are documented here. The format follows
   Folders no longer lists a folder only because the tag is not in its name. A folder that has an empty
   tag today is offered the name without it, and a folder gets the whole tag once Sonarr or Radarr knows
   the ID.
+- **Library — The options that shorten a title folder keep an ID tag in parentheses.** Shorten Long
+  Titles and Shorten the Title Folder took a tag such as `(tmdbid-603)` for a part of the title and could
+  cut it away. They now keep it whole, as they keep one in brackets or braces. Shorten the Title Folder
+  also shortens a folder whose name holds nothing but its title, which it left as it was before.
+- **Connections — The albums of an artist you deleted in Lidarr are no longer shown as held by Lidarr.**
+  They stayed held however often Tabularr synced. Now they are let go once two full syncs in a row find
+  neither the album nor its artist in Lidarr. A sync that Lidarr answered only in part, or a sync of some
+  libraries, does not count. Tabularr remembers what each album was held with, so Add Titles Back to
+  Media Manager can bring the artist back.
 - **Tasks — A task on a file and a task on its folder no longer change files at the same time.** A
   task started on one episode could run beside a task that was renaming the episode's whole series,
   so the file could move while the first task was about to work on it. The two now take turns, and
@@ -449,9 +464,10 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — A task on a whole library that waits for a long conversion no longer holds back the tasks
   after it.** While a rename of a library waited for a conversion in it, every task you started
   afterward on a file of that library waited for the rename, new imports and their subtitles included.
-  Once the conversion has run for 10 minutes, the later tasks go ahead. The waiting task still goes
-  before them while it only waits for short tasks, and it starts as soon as no running task holds its
-  files.
+  Once the conversion has run for 10 minutes, the later tasks go ahead, but a new Convert to MKV or
+  Convert to MP4 on the same files still waits, so a line of conversions cannot keep the waiting task
+  from starting. The waiting task goes before the later tasks while it only waits for short ones, and it
+  starts as soon as no running task holds its files.
 - **Tasks — Renaming a title folder waits for a file in it that another task is changing.** While a
   task worked through a whole library, a rename of a title folder could move the file it was
   converting. Rename Title Folders to Match Media Manager, Rename Title Folders from Template,

@@ -60,6 +60,8 @@ The scope only changes the lists. Every token works on every file, so `{Movie Ti
 | `{Movie Certification}` | Movie | The age rating, such as `PG-13` |
 | `{Movie Collection}` | Movie | The collection the movie is in, as the *Collection* column shows it, or nothing for a movie in none |
 | `{Movie CollectionThe}`, `{Movie CleanCollectionThe}` | Movie | The collection with a leading *The* moved to the end, as it is or cleaned |
+
+A clean title is written with plain letters, so "Café Straße" becomes `Cafe Strasse`, because Sonarr 5 and Radarr name files that way. Sonarr 4 keeps such letters, so the clean titles of the series it manages keep them too. Letters of other alphabets, such as Greek or Japanese ones, always stay, and so do all the letters of a title token without "Clean" in its name.
 | `{Artist Name}` | Music | The album's artist |
 | `{Album Title}` | Music | The album's title, which is the title |
 

@@ -485,8 +485,20 @@ overlaps its own, or a run on a whole library would wait for as long as imports 
 gives up its turn while a run at work it waits for started `QUEUE_TURN_YIELD_SECONDS`, ten minutes,
 ago or earlier, because every import of the library would otherwise wait for a conversion of hours
 together with it. The turn comes back once every run at work it waits for is younger than that, so
-short runs cannot keep it waiting, while long ones that overlap each other can. `QueuedJobGate::longSince()` is the cutoff
-for the queue and for the cards alike. The queue is read when a run ends, when one is launched, and at
+short runs cannot keep it waiting. `QueuedJobGate::longSince()` is the cutoff for the queue and for the
+cards alike.
+
+A run of a task that declares `neverGoesAhead` stays behind a waiting run on its files all the same.
+Convert to MKV and Convert to MP4 declare it, because each works for long and three of them run at
+once, so a line of them queued after a rename of the library would keep the rename waiting until the
+whole line is done. The rename now starts as soon as the conversions at work end, and the queued ones
+on its files start after it. A conversion that stays behind holds back no import and no other task on
+its file, only other conversions, and a conversion of files that nothing waits for starts as it
+always did. A conversion queued before the rename is ahead of it and keeps its place. Every other
+task may still overlap itself or another for longer than ten minutes at a time and keep a run
+waiting. `TaskNeverGoesAheadInventoryTest` lists the tasks that declare it.
+
+The queue is read when a run ends, when one is launched, and at
 each scheduling pass of the background runner, so a run that may go ahead starts within
 `SchedulingDuty::TICK_SECONDS`, 30 seconds, of the ten minutes when nothing else happens. A run
 that also waits for its task's own limit, for a conflicting task, or for a later start holds no

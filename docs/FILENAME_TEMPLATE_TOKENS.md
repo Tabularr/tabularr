@@ -280,6 +280,17 @@ a modifier outside the list above.
 | `{Track}` / `{track:00}` | `track` | `entry.number` | Padding via `:00`. |
 | `{Track Title}` | `tracktitle` | `entry.name` | Raw track name. |
 
+A clean title is the title with `&` written as "and" and without the punctuation Sonarr and Radarr
+drop, as `ArrNameFormatter::cleanTitle()` makes it. Its letters are the ones the title's media manager
+writes, which `CleanTitleLetters` knows, because the media manager would otherwise want to rename the
+file back. Sonarr 5 and Radarr write plain Latin letters, so `Café Straße` is `Cafe Strasse`, and they
+change the letters before a length such as `{Movie CleanTitle:50}` cuts the title. Sonarr 4 keeps the
+letters. The version of the connection that holds the title decides, from `connection_versions`, or of
+the one that manages its library while none holds it, and a title with neither, or with a version
+nobody has seen yet, gets plain letters. A letter of another alphabet always stays, and so do the
+letters of every other title token. Radarr keeps `Ð`, `ð`, and `þ`, which Sonarr 5 writes as `D`, `d`,
+and `th`. `tests/Fixtures/clean-title-letters.json` holds what both wrote for 4,280 letters in the lab.
+
 `{title.title}`, `{video.height}`, and `{release.source}` are `{group.field}` IDs from
 `MediaColumnReferenceCatalog`. They are not in this table. The engine looks them up
 after Sonarr tokens. `CatalogTemplateFieldValueSource` reads their values as the table cell

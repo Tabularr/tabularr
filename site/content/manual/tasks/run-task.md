@@ -186,7 +186,7 @@ A run starts at once unless something else has to finish first. It waits in the 
 - another run of the same task is going
 - {setting:tasks.max_parallel_workers} runs are already working. {task:344efb6d} is not counted, because it runs beside every other task.
 
-A run that waits for another one keeps its place, so a run you start after it on the same files waits behind it. When the run that holds it back has worked for 10 minutes, such as a long conversion, the later runs go ahead, so a new import does not wait for hours. The waiting run starts as soon as no run that is working holds its files.
+A run that waits for another one keeps its place, so a run you start after it on the same files waits behind it. When the run that holds it back has worked for 10 minutes, such as a long conversion, the later runs go ahead, so a new import does not wait for hours. {task:4c0462e8} and {task:e40c0c9c} are the exception: a conversion never goes ahead of a run that waits for the same files, because one conversion after another would keep that run waiting until the last of them is done. The waiting run starts as soon as no run that is working holds its files.
 
 A waiting run starts by itself when the way is clear. Starting the same task on the same files with the same options again, while the first run is still waiting, doesn't add a second run. A run that Tabularr queued by itself to start at a later time, which the {page:Tasks} shows with the time it starts, is the exception: the run you start is a run of its own and is not held until that time.
 
