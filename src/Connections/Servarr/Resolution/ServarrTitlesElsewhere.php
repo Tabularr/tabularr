@@ -9,6 +9,7 @@ use App\Connections\Servarr\Models\ServarrCatalog;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Core\Files\DiskOps;
 use App\Core\Files\UnreachableRootGuard;
+use App\Core\Platform\HostPlatform;
 use App\Core\Utils\Cast;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
@@ -32,19 +33,25 @@ use WeakMap;
  * Tabularr has, as the same film in a second library folder does, or to a folder Tabularr can see,
  * as after a person moved the folder in the manager before Tabularr scanned the new place. The
  * mapping is right there. Each look at the disk goes through {@see UnreachableRootGuard}, so a
- * share that stays silent holds no run.
+ * share that stays silent holds no run. On Windows a path rooted at `/`, as a Linux manager lists
+ * its folders, is no folder of this machine: Windows reads it on the drive the process runs from,
+ * where a library such as `C:\media` can hold a folder of that spelling, so the disk is not asked.
  */
 class ServarrTitlesElsewhere
 {
     /** @var WeakMap<ServarrCatalog, array<int, list<array{path: string, id: int}>>> each catalog's items, their paths and the manager's own IDs, by provider ID */
     private readonly WeakMap $indexes;
 
+    private readonly HostPlatform $platform;
+
     public function __construct(
         private readonly MediaIdentityRepository $identities,
         private readonly UnreachableRootGuard    $rootGuard,
         private readonly ResultHandler           $resultHandler,
+        ?HostPlatform $platform = null,
     ) {
         $this->indexes = new WeakMap();
+        $this->platform = $platform ?? HostPlatform::current();
     }
 
     /**
@@ -106,7 +113,7 @@ class ServarrTitlesElsewhere
         foreach ($heldAt as $items) {
             foreach ($items as $item) {
                 if (!$leadsToATitle($item['path'])) {
-                    array_push($folders, ...$locals[$item['path']]);
+                    array_push($folders, ...array_filter($locals[$item['path']], $this->namesAPlaceHere(...)));
                 }
             }
         }
@@ -133,6 +140,15 @@ class ServarrTitlesElsewhere
         }
 
         return $elsewhere;
+    }
+
+    /**
+     * Whether a local path names a place on this machine: on Windows a drive or a share, and
+     * anywhere else any path, which the mapper always gives rooted.
+     */
+    private function namesAPlaceHere(string $path): bool
+    {
+        return !$this->platform->isWindows() || preg_match('#^[A-Za-z]:/#', $path) === 1 || str_starts_with($path, '//');
     }
 
     /**

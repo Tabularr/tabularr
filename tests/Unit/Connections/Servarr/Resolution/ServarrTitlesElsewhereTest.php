@@ -9,7 +9,9 @@ use App\Connections\Servarr\Models\ServarrCatalog;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Models\ServarrTypeMeta;
 use App\Connections\Servarr\Resolution\ServarrTitlesElsewhere;
+use App\Core\Files\UnreachableRootGuard;
 use App\Core\Models\Result;
+use App\Core\Platform\HostPlatform;
 use App\Core\Utils\ResultHandler;
 use App\Library\Identity\MediaIdentityRepository;
 use PHPUnit\Framework\TestCase;
@@ -91,16 +93,34 @@ final class ServarrTitlesElsewhereTest extends TestCase
     }
 
     /**
+     * On Windows a path rooted at `/`, as a Linux Sonarr or Radarr lists its folders, names no
+     * folder of this machine without a path mapping: Windows reads it on the drive the process runs
+     * from, where a library such as C:\media can hold a folder of that spelling. So it is never
+     * taken for a folder the manager moved, and its titles are under another path. Off Windows the
+     * disk's answer stands.
+     */
+    public function testOnWindowsAPathRootedAtTheSlashIsNoFolderOnDisk(): void
+    {
+        $this->stored = [1 => ['tvdb' => null, 'tmdb' => 11]];
+        $catalog = self::catalog('tmdbId', [11 => '/media/Videos/Movies/Film']);
+        $everyFolderThere = self::createStub(UnreachableRootGuard::class);
+        $everyFolderThere->method('ask')->willReturnCallback(static fn(array $questions): array => array_fill(0, count($questions), true));
+
+        self::assertSame([1 => '/media/Videos/Movies/Film'], $this->find(self::context('radarr'), $catalog, [1 => 'C:/media/Videos/Movies/Film'], guard: $everyFolderThere, platform: HostPlatform::Windows));
+        self::assertSame([], $this->find(self::context('radarr'), $catalog, [1 => '/srv/Videos/Movies/Film'], guard: $everyFolderThere, platform: HostPlatform::Linux));
+    }
+
+    /**
      * @param array<int, string> $titles
      * @return array<int, string>|null
      */
-    private function find(ServarrContext $context, ServarrCatalog $catalog, array $titles, ?PathMapper $mapper = null): ?array
+    private function find(ServarrContext $context, ServarrCatalog $catalog, array $titles, ?PathMapper $mapper = null, ?UnreachableRootGuard $guard = null, ?HostPlatform $platform = null): ?array
     {
         $identities = self::createStub(MediaIdentityRepository::class);
         $identities->method('findProviderIdsOfTitles')->willReturnCallback(fn(): Result => $this->readFails ? Result::databaseFailure('locked') : Result::successWithArray($this->stored));
         $identities->method('findTitleIdentitiesByPaths')->willReturnCallback(fn(): Result => Result::successWithArray($this->titles));
 
-        $found = (new ServarrTitlesElsewhere($identities, ProbeGuardFactory::probesEverything(), new ResultHandler(new SpyLogger())))
+        $found = (new ServarrTitlesElsewhere($identities, $guard ?? ProbeGuardFactory::probesEverything(), new ResultHandler(new SpyLogger()), $platform))
             ->find($context, $mapper ?? new PathMapper([]), $catalog, $titles);
         foreach ($found ?? [] as $titleId => $item) {
             self::assertSame(self::$itemIds[$item['path']] ?? 0, $item['id'], 'The manager\'s own ID of the item comes with its path.');
