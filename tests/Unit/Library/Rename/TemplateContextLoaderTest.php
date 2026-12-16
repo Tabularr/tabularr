@@ -511,8 +511,11 @@ final class TemplateContextLoaderTest extends TestCase
     public static function namesOfSonarr(): iterable
     {
         $fixture = json_decode((string) file_get_contents(dirname(__DIR__, 3) . '/Fixtures/sonarr-episode-titles.json'), true, 512, JSON_THROW_ON_ERROR);
-        self::assertGreaterThan(100, count($fixture['cases']));
-        foreach ($fixture['cases'] as $index => $case) {
+        self::assertIsArray($fixture);
+        /** @var list<array{titles: list<string>, names: array<string, string>, context: array<string, string>}> $cases */
+        $cases = $fixture['cases'];
+        self::assertGreaterThan(100, count($cases));
+        foreach ($cases as $index => $case) {
             yield $index . ' ' . implode(' | ', $case['titles']) => [$case['titles'], $case['names'], $case['context']];
         }
     }

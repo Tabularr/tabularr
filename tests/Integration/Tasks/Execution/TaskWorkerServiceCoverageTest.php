@@ -237,13 +237,13 @@ final class TaskWorkerServiceCoverageTest extends TestCase
     public function testOnlyTheRunWithItsLogFileOffWritesNone(): void
     {
         $this->definition = (new TaskRegistry())->get(TaskKeys::of(FindMixedResolution::class));
-        $this->runOptions = new RunOptions([], ['formatting' => false]);
+        $options = $this->runOptions = new RunOptions([], ['formatting' => false]);
         $this->db->exec("UPDATE jobs SET options_json = '{\"write_log_file\":false}' WHERE id = 1");
         $this->buildWorker('success');
 
         self::assertTrue($this->worker->runJob(1)->isSuccess());
         self::assertSame([false], $this->loggedToFile);
-        self::assertTrue($this->runOptions->logsToFile(), 'The worker writes its own lines after the run.');
+        self::assertTrue($options->logsToFile(), 'The worker writes its own lines after the run.');
 
         $this->db->exec("UPDATE jobs SET options_json = '{}', status = 'starting', finished_at = NULL WHERE id = 1");
         self::assertTrue($this->worker->runJob(1)->isSuccess());

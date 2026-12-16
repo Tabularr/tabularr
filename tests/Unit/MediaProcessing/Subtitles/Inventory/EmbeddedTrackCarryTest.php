@@ -92,15 +92,26 @@ final class EmbeddedTrackCarryTest extends TestCase
         $french = new MediaInfoText(streamOrder: 3, uniqueId: '92', format: 'VobSub', codecId: 'S_VOBSUB', language: 'fr');
         $idx = [new EmbeddedSidecar('/tv/E02.en.idx', 'en', null, 'a', true), new EmbeddedSidecar('/tv/E02.en.idx', 'fr', null, 'a', true)];
         $text = new EmbeddedSidecar('/tv/E02.fr.srt', 'fr', null, 'b');
-        $carried = static fn(array $after, array $sidecars): array => array_map(
+
+        self::assertSame(['E02.en.idx', 'E02.en.idx', 'E02.fr.srt'], self::carried([$english, $french, self::track(4, 'fr', 'French', 7, '93')], [...$idx, $text]));
+        // With fewer tracks than files, the place says nothing and the language and kind decide.
+        self::assertSame(['E02.en.idx', 'E02.en.idx'], self::carried([$english, $french], [...$idx, $text]));
+        self::assertSame([''], self::carried([self::track(4, 'fr', 'French', 7, '93')], [$text, new EmbeddedSidecar('/tv/E02.fr.sdh.srt', 'fr', null, 'c')]), 'Neither of two files that could have become the track gives it a check.');
+    }
+
+    /**
+     * The file each new track takes its check from, or an empty name.
+     *
+     * @param list<MediaInfoText> $after
+     * @param list<EmbeddedSidecar> $sidecars
+     * @return list<string>
+     */
+    private static function carried(array $after, array $sidecars): array
+    {
+        return array_values(array_map(
             static fn(TrackCarryDecision $decision): string => basename($decision->sidecarPath),
             EmbeddedTrackCarry::decide([], $after, VideoChange::KeptTiming, sidecars: $sidecars),
-        );
-
-        self::assertSame(['E02.en.idx', 'E02.en.idx', 'E02.fr.srt'], $carried([$english, $french, self::track(4, 'fr', 'French', 7, '93')], [...$idx, $text]));
-        // With fewer tracks than files, the place says nothing and the language and kind decide.
-        self::assertSame(['E02.en.idx', 'E02.en.idx'], $carried([$english, $french], [...$idx, $text]));
-        self::assertSame([''], $carried([self::track(4, 'fr', 'French', 7, '93')], [$text, new EmbeddedSidecar('/tv/E02.fr.sdh.srt', 'fr', null, 'c')]), 'Neither of two files that could have become the track gives it a check.');
+        ));
     }
 
     public function testAnAddedTrackNoEmbeddedFileExplainsIsNew(): void

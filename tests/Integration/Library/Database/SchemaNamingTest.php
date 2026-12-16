@@ -110,6 +110,7 @@ final class SchemaNamingTest extends TestCase
         'main.connections.type',
         'main.library_paths.media_type',
         'main.mediamanager_titles.album_type',
+        'main.mediamanager_released_titles.series_type',
         'main.mediamanager_titles.series_type',
         'main.mediaserver_libraries.library_type',
         'main.mediaserver_titles.library_type',
