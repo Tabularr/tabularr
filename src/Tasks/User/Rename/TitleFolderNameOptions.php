@@ -6,9 +6,9 @@ namespace App\Tasks\User\Rename;
 
 use App\Core\Files\TitleCutRules;
 use App\Core\Files\TitleFolderCut;
-use App\Library\Rename\FilenameTemplateEngine;
 use App\Core\Utils\Cast;
 use App\Core\Utils\StringUtils;
+use App\Library\Rename\FilenameTemplateEngine;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
 use App\Tasks\Execution\TaskRunOptions;
 

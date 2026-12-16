@@ -6,14 +6,14 @@ namespace App\Library\Restore;
 
 use App\Core\Files\NfoWriteGate;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
-use App\Library\Models\MediaFile;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashFolder;
 use App\Library\Files\TrashCopyRepository;
+use App\Library\Models\MediaFile;
 use App\Library\Rename\SidecarFiles;
-use App\Core\Logging\LoggerInterface;
 
 /**
  * The NFO files a restore of a video puts back, which Move to Trash took to the trash with the

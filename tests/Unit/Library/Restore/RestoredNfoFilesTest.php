@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Library\Restore;
 
+use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashFolder;
@@ -14,7 +15,6 @@ use App\Library\Models\MediaFile;
 use App\Library\Restore\BackupCopyRestorer;
 use App\Library\Restore\RestoredNfoFiles;
 use PHPUnit\Framework\TestCase;
-use App\Core\Logging\LoggerInterface;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
