@@ -142,12 +142,10 @@ a film being played, whose title the end of the run rescans, because a title who
 deferred at admission forms no batch. See
 [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md#a-changed-file-a-media-manager-has-not-listed-is-read-again-and-under-all-changes-rescanned).
 
-Two more rescans follow the same setting. The rescan a trigger queues for a file Sonarr or Radarr
+One more rescan follows the same setting. The rescan a trigger queues for a file Sonarr or Radarr
 reported missing while it is on disk takes `MediaManagerRescanLauncher::runOptions()`, so its run
-holds a title in use the same way. A scan whose titles to ask pass the share for one rescan of the
-whole library sends none while the connection runs a move or one of those titles is in use, and
-queues the per-title runs instead, because a library rescan reaches every title and cannot be held
-for one. Both go through the same runs, so the same limit ends their holds.
+holds a title in use the same way. A scan asks every title it owes in those runs too, and never asks
+a media manager to rescan its whole library, so the same limit ends every hold.
 
 ## The probes
 

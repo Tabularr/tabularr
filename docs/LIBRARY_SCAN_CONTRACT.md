@@ -1922,27 +1922,17 @@ copy made it drop the rows of the 5 episodes of 12 not copied yet, which Get Rec
 restored after the move. [FILE_USE.md](FILE_USE.md#where-the-check-runs) describes the hold,
 which adds no work to the scan and ends 12 hours after the title was first held.
 
-When a connection's due titles pass both the cap and
-`MEDIAMANAGER_UNLISTED_LIBRARY_RESCAN_PERCENT` of the titles it holds, and the media manager has a
-library rescan, the scan sends one `ServarrLibraryRescan` instead of one command per title. The
-titles are marked rescanned and stay owed, so the next due scan reads them once. Sonarr, Radarr,
-and Lidarr each have a library rescan. Lidarr's is `RescanFolders` with no folders, which rescans
-every root folder it has. On the lab's 30 artists it took about a second and listed the renamed
-tracks of two artists.
-
-With `tasks.default_check_file_use` on, the scan sends no library rescan while the connection runs
-a move or a title to ask holds a file in use, and asks the titles in the chained runs instead,
-which hold each title in use. It reads the connection's command queue first, where an unfinished
-`MoveSeries`, `MoveMovie`, `MoveArtist`, or `BulkMove` command is a move, and an unread queue
-holds the library rescan back too. Only then does it walk the titles to ask with
-`MediaManagerRescanRequest::firstInUse()`, stopping at the first one in use. A library rescan
-reaches the title a move is copying whether or not that title is among those to ask. On the lab on
-2026-11-22, the library rescan a scan sent 12 s into Radarr's copy of a 3,150,202,004 byte film
-left Radarr recording 1,350,533,120 bytes after the move ended.
+The scan never asks a media manager to rescan its whole library, however many titles it owes and
+whatever share of the library they are, because Sonarr, Radarr, and Lidarr then rescan every title
+they hold where a few changed. On lab guest 1377 on 2026-12-16, Radarr's `RescanMovie` with no movie
+named rescanned all of its 1,048 movies, where one per title rescans only those asked. Only the
+Connections page's Rescan All button, whose name says it covers the whole library, sends that
+command. Every owed title goes to the chained runs, which hold a title whose file is in use, so the
+scan reads neither the command queue nor any title's files in use before it queues them.
 
 | Pass | Cost |
 |---|---|
-| Many unlisted titles of one connection | One library rescan command and one read of the titles on the next due scan, once they pass the cap and a quarter of the titles the connection holds. With `tasks.default_check_file_use` on, one read of the command queue first, then one walk of each title to ask until one is in use. The copy's 131 titles pass neither share (Sonarr 45 of 11,000, Radarr 22 of 36,000) and chain as before. A rename of 8,900 of Radarr's 36,000 titles sends one command rather than about 360 runs |
+| Many unlisted titles of one connection | One run of Ask Connections to Rescan for each `MEDIAMANAGER_UNLISTED_RESCAN_CAP` titles, chained, each sending one rescan command per title and one read of the titles it rescanned. A rename of 8,900 titles outside Tabularr sends 8,900 commands in about 360 runs, and each command rescans only its title |
 | One title's rescan command | About 1.06 s. Measured as one Sonarr `RescanSeries` command, posted to `/api/v3/command` and polled on `/api/v3/command/{id}`, against a test server of 18 series, for one series. A single sample on lab-sized media, not a load test; `LidarrFolderRescan` runs the same chained batching and was not timed separately, so this stands only as an order-of-magnitude figure for it too |
 
 The completed command is the signal, rather than a guessed delay, so the file gets its row
@@ -4403,7 +4393,7 @@ unplaceable on the previous run, and on the run before that.
 | `UnlistedFileRescansTest::testMoreTitlesThanTheCapAsksInChainedBatches` | bulk discovery is asked in batches of the cap, chained |
 | `UnlistedFileRescansTest::testOnlyAllChangesRequestsAnUnlistedFileRescanAndEverySettingKeepsTheReadOwed` | every Scan Requests setting reads again, and only All Changes sends a command |
 | `UnlistedFileRescansTest::testATitleIsAskedOncePerReadAndNeverAfterARescanFinished` | one command per read, none after a finished rescan |
-| `UnlistedFileRescansTest::testManyUnlistedTitlesOfOneConnectionAskForOneLibraryRescan` | past the cap and the share, one library rescan replaces the chain |
+| `UnlistedFileRescansTest::testManyUnlistedTitlesOfOneConnectionAreAskedTitleByTitleNeverAsTheWholeLibrary` | past the cap, even every title the connection holds, the titles are asked in chained runs and never as one library rescan |
 | `ScannedFilePipelineTest::testANewFilesTitleIsOwedAMediaManagerReadBeforeItsRowIsWritten` | the walk owes the read before the work it stands for |
 | `ServarrSyncPersistenceTest::testAnOwedReadWritesTheOwedTitleRetiresItsDebtAndLeavesANeighborAlone` | an owed read fills its title and retires only its own debt |
 | `ServarrSyncCoverageTest::testBulkOutageKeepsEveryOwedTitleDue` | an outage retires nothing |

@@ -163,7 +163,7 @@ If you would rather not raise it, open the path's menu on {page:Settings.Librari
 
 A scan that starts seconds after a file arrives often reads the media servers before they have seen the file. Tabularr reads that title again with {task:aaae34bd} 1, 5, and 15 minutes after the scan, until each server lists the new file. After that, {task:8f33f57a} finds the file in each server's list of recent changes once the server holds it, and the next *Library Scan* reads the title too. A server that does not watch its folders finds the file at its own next library scan.
 
-Sonarr, Radarr, and Lidarr find a file renamed outside them only when they rescan its title. Whatever a connection's *Scan Requests* says, {task:8f33f57a} reads such a title again an hour and a day after the scan, so the file shows up once the media manager finds it on its own. With *All Changes*, a scan that finds such a file also asks the media manager to rescan the title with {task:eb7dd9e5}. [Choose what it is told](../connections/sonarr-radarr-and-lidarr.md#choose-what-it-is-told) says how Tabularr asks, and when it asks for a rescan of the whole library instead.
+Sonarr, Radarr, and Lidarr find a file renamed outside them only when they rescan its title. Whatever a connection's *Scan Requests* says, {task:8f33f57a} reads such a title again an hour and a day after the scan, so the file shows up once the media manager finds it on its own. With *All Changes*, a scan that finds such a file also asks the media manager to rescan the title with {task:eb7dd9e5}. [Choose what it is told](../connections/sonarr-radarr-and-lidarr.md#choose-what-it-is-told) says how Tabularr asks.
 
 ---
 

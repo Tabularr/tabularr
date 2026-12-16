@@ -4779,15 +4779,6 @@ final class SettingsRegistry
     public const int MEDIAMANAGER_UNLISTED_RESCAN_CAP = 25;
 
     /**
-     * Percent of the titles a Sonarr or Radarr connection holds that, once more of them than one
-     * run's {@see MEDIAMANAGER_UNLISTED_RESCAN_CAP} are due a rescan for an unlisted file, asks
-     * for one rescan of the whole library instead of one per title. At a quarter of the library
-     * the per-title commands cost the media manager a quarter of a full rescan and the app one
-     * waiting run per cap.
-     */
-    public const int MEDIAMANAGER_UNLISTED_LIBRARY_RESCAN_PERCENT = 25;
-
-    /**
      * Hours an owed media manager read waits after each read that did not answer for the title,
      * one entry per read. The scan reads the title first, then once an hour later and once a
      * day after that. The read after the last wait settles the title as not listed by its

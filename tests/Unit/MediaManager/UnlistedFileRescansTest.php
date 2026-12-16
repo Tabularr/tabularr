@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaManager;
 
-use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
@@ -20,8 +19,6 @@ use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Identity\MediaIdentityRepository;
-use App\MediaManager\MediaManagerLibraryRescan;
-use App\MediaManager\MediaManagerLibraryRescans;
 use App\MediaManager\MediaManagerRescanRequest;
 use App\MediaManager\MediaManagerTitleRescan;
 use App\MediaManager\MediaManagerTitleRescans;
@@ -48,16 +45,7 @@ final class UnlistedFileRescansTest extends TestCase
     /** @var \ArrayObject<int, list<string>> */
     private \ArrayObject $queued;
 
-    /** @var \ArrayObject<int, string> */
-    private \ArrayObject $libraryRescans;
-
     private bool $queueFails = false;
-
-    /** The `tasks.default_check_file_use` setting. */
-    private bool $checkFileUse = false;
-
-    /** The move the media manager reports running, empty for none, or null when its queue cannot be read. */
-    private ?string $runningMove = '';
 
     /** @var list<string> Title paths the file use check finds in use. */
     private array $inUse = [];
@@ -70,7 +58,6 @@ final class UnlistedFileRescansTest extends TestCase
         $this->setUpSatelliteDatabase();
         $this->connection = $this->db();
         $this->queued = new \ArrayObject();
-        $this->libraryRescans = new \ArrayObject();
         $this->attachRuntime($this->connection);
         $this->connection->exec("INSERT INTO connections (id, config_key, name, type) VALUES
             (1, 'radarr_main', 'Radarr', 'radarr'), (2, 'sonarr_main', 'Sonarr', 'sonarr'),
@@ -211,11 +198,12 @@ final class UnlistedFileRescansTest extends TestCase
     }
 
     /**
-     * SF11: more titles to ask than one run, past the share of what the connection holds,
-     * sends one rescan of its library instead of a chain, and the titles are not asked again.
-     * Below the share the chain stands.
+     * Titles past one run, even every title the connection holds, are asked title by title in
+     * chained runs, and the connection is never asked on its own to rescan its whole library,
+     * because a whole-library rescan reads every title where a few changed. Only the Connections
+     * page's Rescan All button, whose name says so, rescans a whole library.
      */
-    public function testManyUnlistedTitlesOfOneConnectionAskForOneLibraryRescan(): void
+    public function testManyUnlistedTitlesOfOneConnectionAreAskedTitleByTitleNeverAsTheWholeLibrary(): void
     {
         $cap = SettingsRegistry::MEDIAMANAGER_UNLISTED_RESCAN_CAP;
         $changed = [];
@@ -223,84 +211,57 @@ final class UnlistedFileRescansTest extends TestCase
             $changed[] = $this->title(100 + $n, "/m/Movies/Movie {$n}", "Movie{$n}.mkv", connectionId: 1);
         }
 
-        self::assertSame($cap + 1, $this->service(libraryRescan: true)->request($changed, ['radarr']));
-        self::assertSame(['radarr_main'], $this->libraryRescans->getArrayCopy());
-        self::assertCount(0, $this->queued);
-        self::assertSame([], $this->owedReadRepository()->settleReads(range(101, 101 + $cap))->getValue()->dropped);
-        self::assertSame(0, $this->service(libraryRescan: true)->request([], ['radarr']), 'the library rescan counts as finished');
-        self::assertCount($cap + 1, $this->owedPaths(), 'the owed reads read the titles after it');
-
-        // The same titles in a library four times larger stay under the share and are chained.
-        $this->connection->exec('DELETE FROM runtime.mediamanager_owed_reads');
-        $this->libraryRescans->exchangeArray([]);
-        for ($n = 1; $n <= 3 * ($cap + 1); $n++) {
-            $this->connection->exec("INSERT INTO media_titles (id, title, title_path, created_at, updated_at) VALUES (" . (1000 + $n) . ", 'Held {$n}', '/m/Movies/Held {$n}', '2026-10-10', '2026-10-10')");
-            $this->connection->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, remote_id, created_at, updated_at) VALUES (" . (1000 + $n) . ", 1, 'radarr', '7', '2026-10-10', '2026-10-10')");
-        }
-        self::assertSame($cap + 1, $this->service(libraryRescan: true)->request($changed, ['radarr']));
-        self::assertSame([], $this->libraryRescans->getArrayCopy());
-        self::assertCount(2, $this->queued);
+        self::assertSame($cap + 1, $this->service()->request($changed, ['radarr']));
+        self::assertSame([$cap, 1], array_map(count(...), $this->queued->getArrayCopy()));
+        self::assertSame(0, $this->service()->request([], ['radarr']), 'each title is asked once per read');
     }
 
-    /** @return iterable<string, array{?string, list<string>, string}> */
-    public static function libraryRescanHolds(): iterable
+    /** @return iterable<string, array{list<string>, int, list<int>}> */
+    public static function chainedRuns(): iterable
     {
-        yield 'Radarr is moving a film' => ['MoveMovie', [], 'it is running MoveMovie'];
-        yield 'its command queue cannot be read' => [null, [], 'its command queue could not be read'];
-        yield 'a title to ask holds a file in use' => ['', ['/m/Movies/Movie 15'], '/m/Movies/Movie 15/Arriving.mkv is in use'];
+        $cap = SettingsRegistry::MEDIAMANAGER_UNLISTED_RESCAN_CAP;
+        yield 'a title to ask holds a file in use' => [['/m/Movies/Movie 15'], $cap + 1, [$cap, 1]];
+        yield 'exactly one run of titles' => [[], $cap, [$cap]];
+        yield 'three runs of titles' => [[], 2 * $cap + 1, [$cap, $cap, 1]];
     }
 
     /**
-     * A rescan of the whole library beside a move to another filesystem records the files the
-     * move is still copying, as the R32 lab measured on Radarr. With Skip Files in Use on, the
-     * titles are asked in the usual chained runs instead, which hold a title in use. The
-     * command queue is read before any title is walked.
+     * However many titles a scan owes, each is asked in the chained runs, which hold a title in
+     * use themselves, so the scan walks no title for a file in use before it queues them.
      *
      * @param list<string> $inUse
+     * @param list<int> $runs the number of titles in each run queued
      */
-    #[\PHPUnit\Framework\Attributes\DataProvider('libraryRescanHolds')]
-    public function testAMoveOrAFileInUseAsksEachTitleRatherThanTheWholeLibrary(?string $move, array $inUse, string $because): void
+    #[\PHPUnit\Framework\Attributes\DataProvider('chainedRuns')]
+    public function testEveryOwedTitleIsAskedInChainedRuns(array $inUse, int $titles, array $runs): void
     {
-        $this->checkFileUse = true;
-        $this->runningMove = $move;
         $this->inUse = $inUse;
-        $cap = SettingsRegistry::MEDIAMANAGER_UNLISTED_RESCAN_CAP;
         $changed = [];
-        for ($n = 1; $n <= $cap + 1; $n++) {
+        for ($n = 1; $n <= $titles; $n++) {
             $changed[] = $this->title(100 + $n, "/m/Movies/Movie {$n}", "Movie{$n}.mkv", connectionId: 1);
         }
-        $logger = new \Tests\Support\Logging\SpyLogger();
 
-        self::assertSame($cap + 1, $this->service(libraryRescan: true, logger: $logger)->request($changed, ['radarr']));
+        self::assertSame($titles, $this->service()->request($changed, ['radarr']));
 
-        self::assertSame([], $this->libraryRescans->getArrayCopy());
-        self::assertSame([$cap, 1], array_map(count(...), $this->queued->getArrayCopy()));
-        $walked = $move === '' ? array_slice($this->owedPaths(), 0, (int) array_search('/m/Movies/Movie 15', $this->owedPaths(), true) + 1) : [];
-        self::assertSame($walked, $this->checked, 'the queue is read before any title is walked, and the walk stops at the first title in use');
-        self::assertStringContainsString('rather than its whole library, because ' . $because . '.', implode("\n", $logger->messagesAt(\App\Core\Models\LogLevel::Verbose)));
+        self::assertSame($runs, array_map(count(...), $this->queued->getArrayCopy()));
+        self::assertSame([], $this->checked, 'no title is walked for a file in use before the runs are queued');
     }
 
-    /** With no move and nothing in use, or with Skip Files in Use off, the whole library is rescanned. */
-    public function testTheWholeLibraryIsRescannedWhenNothingIsMovingOrTheCheckIsOff(): void
+    /**
+     * Titles of two media managers past one run are asked together in the chained runs, and
+     * neither manager is asked to rescan its whole library.
+     */
+    public function testTitlesOfTwoMediaManagersAreAskedInChainedRunsNeverAsAWholeLibrary(): void
     {
         $cap = SettingsRegistry::MEDIAMANAGER_UNLISTED_RESCAN_CAP;
         $changed = [];
         for ($n = 1; $n <= $cap + 1; $n++) {
             $changed[] = $this->title(100 + $n, "/m/Movies/Movie {$n}", "Movie{$n}.mkv", connectionId: 1);
+            $changed[] = $this->title(300 + $n, "/m/TV/Show {$n}", "Show{$n} - S01E01.mkv", connectionId: 2);
         }
-        $this->checkFileUse = true;
-        self::assertSame($cap + 1, $this->service(libraryRescan: true)->request($changed, ['radarr']));
-        self::assertSame(['radarr_main'], $this->libraryRescans->getArrayCopy());
-        self::assertCount($cap + 1, $this->checked);
 
-        $this->connection->exec('DELETE FROM runtime.mediamanager_owed_reads');
-        $this->libraryRescans->exchangeArray([]);
-        $this->checked = [];
-        $this->checkFileUse = false;
-        $this->runningMove = 'MoveMovie';
-        self::assertSame($cap + 1, $this->service(libraryRescan: true)->request($changed, ['radarr']));
-        self::assertSame(['radarr_main'], $this->libraryRescans->getArrayCopy());
-        self::assertSame([], $this->checked);
+        self::assertSame(2 * ($cap + 1), $this->service()->request($changed, ['radarr', 'sonarr']));
+        self::assertSame([$cap, $cap, 2], array_map(count(...), $this->queued->getArrayCopy()));
     }
 
     /**
@@ -368,7 +329,7 @@ final class UnlistedFileRescansTest extends TestCase
         return $paths;
     }
 
-    private function service(\App\Connections\Registry\ScanRequests $choice = \App\Connections\Registry\ScanRequests::All, bool $libraryRescan = false, ?LoggerInterface $logger = null): UnlistedFileRescans
+    private function service(\App\Connections\Registry\ScanRequests $choice = \App\Connections\Registry\ScanRequests::All, ?LoggerInterface $logger = null): UnlistedFileRescans
     {
         $logger ??= self::createStub(LoggerInterface::class);
         $cache = self::createStub(VersionedCache::class);
@@ -390,8 +351,6 @@ final class UnlistedFileRescansTest extends TestCase
             'lidarr_main'  => new Connection('lidarr_main', 'Lidarr', 'lidarr', true, 'lidarr.lab', 8686, false, '', 'key', '', [], \App\Connections\Registry\ScanRequests::All),
             'radarr_quiet' => new Connection('radarr_quiet', 'Quiet Radarr', 'radarr', true, 'radarr2.lab', 7879, false, '', 'key', '', [], \App\Connections\Registry\ScanRequests::Off),
         ];
-        $config = self::createStub(Config::class);
-        $config->method('settingBool')->willReturnCallback(fn(string $key): bool => $key === 'tasks.default_check_file_use' && $this->checkFileUse);
         $registry = self::createStub(ConnectionRegistry::class);
         $registry->method('getConnection')->willReturnCallback(static fn(?string $id): ?Connection => $connections[$id ?? ''] ?? null);
 
@@ -420,27 +379,6 @@ final class UnlistedFileRescansTest extends TestCase
                 return Result::success('queued');
             }
         };
-        $library = new class ($this->libraryRescans, $this->runningMove) implements MediaManagerLibraryRescan {
-            /** @param \ArrayObject<int, string> $sent */
-            public function __construct(private readonly \ArrayObject $sent, private readonly ?string $move) {}
-
-            public function runningMove(Connection $connection): Result
-            {
-                return $this->move === null ? Result::commandFailure('the queue could not be read') : Result::successWithString($this->move);
-            }
-
-            public function types(): array
-            {
-                return ['sonarr', 'radarr'];
-            }
-
-            public function rescanLibrary(Connection $connection): Result
-            {
-                $this->sent[] = $connection->id;
-                return Result::successWithString('movies');
-            }
-        };
-
         $lidarrRescan = new class implements MediaManagerTitleRescan {
             public function types(): array
             {
@@ -471,11 +409,9 @@ final class UnlistedFileRescansTest extends TestCase
             new MediaManagerOwedReadRepository($main, $logger, new SqliteRunnerFactory()),
             $registry,
             $rescans,
-            new MediaManagerLibraryRescans($libraryRescan ? MediaManagerPorts::keyed($library) : []),
             $request,
             new ResultHandler($logger),
             $logger,
-            $config,
         );
     }
 }
