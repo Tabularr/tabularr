@@ -33,47 +33,26 @@ final class HeldConfigRemoval
      * rows do not read, which never reads as no hold, because a write of the libraries would then
      * make the removal the guard holds.
      *
-     * The sync writes the count of the files first and the live total after it, so a start stopped
-     * between the two leaves a count without its total. That record still holds the libraries, and
-     * it reads as a {@see HeldRecord} with no live total, so Settings, Status offers the same two
-     * answers for it as for a whole one.
+     * One read takes both counts, as the sync writes them together, so they are always of the same
+     * refusal. A record that holds the count of the files with no live total still holds the
+     * libraries, and it reads as a {@see HeldRecord} with no live total, so Settings, Status offers
+     * the same two answers for it as for a whole one.
      *
      * @return Result<HeldRecord|null>
      */
     public function record(): Result
     {
-        $affected = $this->readInt(self::KEY_AFFECTED);
-        if ($affected->isFailure()) {
-            return $affected;
+        $read = $this->settings->getByKeys([self::KEY_AFFECTED, self::KEY_LIVE_TOTAL])->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return $read;
         }
-        $liveTotal = $this->readInt(self::KEY_LIVE_TOTAL);
-        if ($liveTotal->isFailure()) {
-            return $liveTotal;
-        }
-        $affectedCount = $affected->getValue();
+        $stored = $read->getValue();
+        $affectedCount = Cast::toIntOrNull($stored[self::KEY_AFFECTED] ?? null);
         if ($affectedCount === null || $affectedCount <= 0) {
             return Result::successWithNullableObject(null, HeldRecord::class, 'No removal is held.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::successWithNullableObject(new HeldRecord($affectedCount, $liveTotal->getValue()), HeldRecord::class, 'A removal is held.', LogLevel::Debug)
-            ->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
-     * The stored counter, null when it is absent, or a failure when it does not read.
-     *
-     * @return Result<int|null>
-     */
-    private function readInt(string $key): Result
-    {
-        $result = $this->settings->getByKey($key)->log($this->resultHandler, __METHOD__);
-        if ($result->isFailure()) {
-            return $result;
-        }
-
-        $row = $result->getValue();
-
-        return Result::successWithNullableInt($row === [] ? null : Cast::toInt($row['value'] ?? 0), 'Read.', LogLevel::Debug)
+        return Result::successWithNullableObject(new HeldRecord($affectedCount, Cast::toIntOrNull($stored[self::KEY_LIVE_TOTAL] ?? null)), HeldRecord::class, 'A removal is held.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 }

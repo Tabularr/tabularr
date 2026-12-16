@@ -148,6 +148,7 @@ final class LibraryConfigSyncServiceTest extends TestCase
         $this->appSettingsRepository = $this->createMock(AppSettingsRepository::class);
         // Metadata writes succeed unless a test overrides one, and each is kept so a test can
         // read what a sync wrote.
+        $this->appSettingsRepository->method('upsertTogether')->willReturn(Result::success('', LogLevel::Debug));
         $this->appSettingsRepository->method('upsertRaw')->willReturnCallback(function (string $key, string $value): Result {
             $this->writtenSettings[$key] = $value;
 
@@ -616,6 +617,12 @@ final class LibraryConfigSyncServiceTest extends TestCase
                 $written[] = $key;
                 return Result::success('', LogLevel::Debug);
             });
+        $together = [];
+        $this->appSettingsRepository->method('upsertTogether')
+            ->willReturnCallback(function (array $values) use (&$together): Result {
+                $together[] = $values;
+                return Result::success('', LogLevel::Debug);
+            });
 
         $result = $this->serviceRemoving(['/media/tv'], affected: 136787, liveTotal: 136994)
             ->syncFromConfigIfNeeded();
@@ -623,8 +630,9 @@ final class LibraryConfigSyncServiceTest extends TestCase
         self::assertTrue($result->isNoOp());
         self::assertNotContains('config_sync.config_json_hash', $written, 'a refused sync is not a completed one');
         self::assertNotContains('config_sync.config_json_mtime', $written);
-        self::assertContains('config_sync.blocked_affected', $written, 'and the health check has nothing to read without this');
-        self::assertContains('config_sync.blocked_live_total', $written);
+        self::assertCount(1, $together, 'and the health check has nothing to read without this');
+        self::assertSame(['136787', '136994'], [$together[0]['config_sync.blocked_affected'] ?? null, $together[0]['config_sync.blocked_live_total'] ?? null]);
+        self::assertArrayHasKey('config_sync.blocked_at', $together[0]);
     }
 
     /**

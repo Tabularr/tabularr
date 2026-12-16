@@ -282,9 +282,52 @@ final class HeldRemovalSettlementTest extends HeldLibrariesTestCase
     }
 
     /**
-     * A start stopped between the two counts of the record leaves the count of the files without
-     * the live total. The libraries stay on hold, so Status offers the same two answers it offers
-     * for a whole record, and either one ends the hold and clears the record.
+     * A second refusal whose record cannot be written whole leaves the first one whole, so Status
+     * never shows the count of one refusal beside the total of another, which is a share nobody
+     * measured. The libraries stay as they are.
+     */
+    #[DataProvider('recordRows')]
+    public function testARefusalThatCannotWriteItsWholeRecordKeepsTheRecordBeforeIt(string $refusedRow): void
+    {
+        $this->holdTheRemoval();
+        $this->db->exec("UPDATE app_settings SET setting_value = CASE setting_key WHEN 'config_sync.blocked_affected' THEN '70' WHEN 'config_sync.blocked_live_total' THEN '100' ELSE 'before' END WHERE setting_key LIKE 'config_sync.blocked_%'");
+        $before = $this->recordRowsStored();
+        $this->db->exec("CREATE TEMP TRIGGER refuse_row BEFORE UPDATE ON main.app_settings WHEN NEW.setting_key = '" . $refusedRow . "' BEGIN SELECT RAISE(ABORT, 'stopped here'); END");
+
+        $synced = $this->sync()->syncFromConfigIfNeeded();
+
+        self::assertTrue($synced->isNoOp(), $synced->getMessage());
+        self::assertSame($before, $this->recordRowsStored());
+        self::assertStringContainsString('70 of 100 indexed files (70.0%)', $this->service(BulkDeletionGuardHealthCheck::class)->issues()[0]->message);
+        self::assertSame(2, $this->liveFiles());
+        self::assertSame(['Small library'], $this->activeLibraries('library'));
+
+        $this->db->exec('DROP TRIGGER refuse_row');
+        self::assertTrue($this->sync()->syncFromConfigIfNeeded()->isNoOp());
+        self::assertStringContainsString('2 of 2 indexed files (100.0%)', $this->service(BulkDeletionGuardHealthCheck::class)->issues()[0]->message);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function recordRows(): iterable
+    {
+        yield 'the count' => ['config_sync.blocked_affected'];
+        yield 'the total' => ['config_sync.blocked_live_total'];
+        yield 'the time' => ['config_sync.blocked_at'];
+    }
+
+    /** @return list<mixed> the count, the total, and the time as the table holds them */
+    private function recordRowsStored(): array
+    {
+        return array_map(
+            fn(string $key): mixed => $this->db->querySingle("SELECT setting_value FROM app_settings WHERE deleted_at IS NULL AND setting_key = '" . $key . "'"),
+            ['config_sync.blocked_affected', 'config_sync.blocked_live_total', 'config_sync.blocked_at'],
+        );
+    }
+
+    /**
+     * A record that holds the count of the files without the live total still holds the libraries,
+     * so Status offers the same two answers it offers for a whole record, and either one ends the
+     * hold and clears the record.
      */
     #[DataProvider('answersToARecordWithoutItsLiveTotal')]
     public function testStatusOffersBothAnswersForARecordWithoutItsLiveTotalAndEachEndsTheHold(HeldAnswer $answer, string $said, int $live, string $library): void

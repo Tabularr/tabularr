@@ -400,6 +400,7 @@ All notable changes to this project are documented here. The format follows
 - **Processing — Embed Subtitles no longer loses a track when it converts a video to MKV.** With
   Convert Video to MKV on, a MOV whose own text subtitles cannot be copied into an MKV was replaced
   by an MKV without them. The video now stays as it is, and the run says why and what to do next.
+  A VobSub subtitle file with several languages beside the video no longer hides the lost track.
 - **Tasks — A file beside a video that a task moves to the trash is recorded with its run.** Embed
   Subtitles moved each subtitle file it embedded to the trash without recording it, and Tabularr
   started Record Trash Moves afterward to do that. Each subtitle file is now listed with the run
@@ -705,6 +706,10 @@ All notable changes to this project are documented here. The format follows
 - **UI — The download box of the Updates section no longer touches the card's top edge.** While an
   update downloads and once it is downloaded, the box at the top of the Updates card sits as far
   from the card's top edge as from its sides.
+- **Library — Status never shows a wrong share of files for libraries on hold.** When Tabularr was
+  stopped while it recorded that config.json would remove most of the library, the Status page
+  could show the count of one start as a share of the total of another. Both are now recorded
+  together.
 
 ## [0.2.0-beta] - 2026-12-12
 

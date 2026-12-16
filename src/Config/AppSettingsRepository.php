@@ -105,6 +105,36 @@ class AppSettingsRepository
     }
 
     /**
+     * The stored settings among `$keys`, each by its key and cast to its type, without the ones no
+     * row holds. One statement reads them, so settings that {@see upsertTogether()} writes are all of
+     * the same write.
+     *
+     * @param list<string> $keys
+     * @return Result<array<string, mixed>>
+     */
+    public function getByKeys(array $keys): Result
+    {
+        $fetchResult = $this->sqliteStatementRunner->fetchAll(
+            'SELECT setting_key, setting_value FROM app_settings
+              WHERE deleted_at IS NULL AND setting_key IN (SELECT value FROM json_each(:keys))',
+            [':keys' => [Json::encodeValue($keys) ?? '[]', SQLITE3_TEXT]],
+            'getByKeys',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetchResult->isFailure()) {
+            return $fetchResult;
+        }
+
+        $settings = [];
+        foreach ($fetchResult->getValue() as $row) {
+            $key = RowCast::string($row['setting_key'] ?? null);
+            $settings[$key] = $this->castValue(RowCast::string($row['setting_value'] ?? null), SettingsRegistry::typeFor($key), $key);
+        }
+
+        return Result::successWithArray($settings, 'Loaded ' . count($settings) . ' setting(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Takes a time-boxed claim on $key atomically, for work exactly one process may do.
      *
      * One statement decides it. The row is written only when nobody holds the key or the
@@ -328,6 +358,41 @@ class AppSettingsRepository
         $this->versionedCache->bump(CacheNamespace::APP_SETTINGS)->log($this->resultHandler, __METHOD__);
 
         return Result::successWithBool(true, 'Saved setting key=' . $key, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Writes settings that only mean something together. One statement writes them, so a process
+     * that stops and a write that fails leave all the values that were stored or all the new ones.
+     *
+     * @param array<string, string> $values the values by their keys
+     * @return Result<null>
+     */
+    public function upsertTogether(array $values): Result
+    {
+        $encoded = Json::encodeValue((object) $values);
+        if ($encoded === null) {
+            return Result::invalidArgumentFailure('The settings ' . implode(', ', array_keys($values)) . ' hold a value that is not UTF-8 text.')->withCategory(LogCategory::forClass(self::class));
+        }
+        // SQLite needs the WHERE to tell ON CONFLICT from a join condition.
+        $stmt = $this->db->prepare(
+            'INSERT INTO app_settings (setting_key, setting_value, created_at, updated_at)
+             SELECT key, value, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM json_each(:values) WHERE true
+             ON CONFLICT(setting_key) DO UPDATE SET
+                 setting_value = excluded.setting_value,
+                 deleted_at = NULL,
+                 updated_at = CURRENT_TIMESTAMP',
+        );
+        if ($stmt === false) {
+            return Result::databaseFailure('Failed preparing upsert statement: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+        }
+        $stmt->bindValue(':values', $encoded, SQLITE3_TEXT);
+
+        if ($this->sqliteStatementRunner->executeWrite($stmt, 'AppSettingsRepository upsertTogether') === false) {
+            return Result::databaseFailure('Failed saving settings ' . implode(', ', array_keys($values)) . ': ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+        }
+        $this->versionedCache->bump(CacheNamespace::APP_SETTINGS)->log($this->resultHandler, __METHOD__);
+
+        return Result::success('Saved ' . count($values) . ' setting(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

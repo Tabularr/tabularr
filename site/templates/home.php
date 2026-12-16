@@ -245,7 +245,7 @@ $releases = $view->releases;
         <div class="row-split">
             <div class="copy">
                 <h3>Set the episode order in Plex</h3>
-                <p>Set Episode Order in Plex lists each episode file beside the episode Plex shows for it now and the one it will show in the order you choose, so you see what changes before Plex does. No file on your disks changes.</p>
+                <p>Set Episode Order in Media Servers lists each episode file beside the episode Plex shows for it now and the one it will show in the order you choose, so you see what changes before Plex does. No file on your disks changes.</p>
                 <ul>
                     <li>Open it from an order's name on a series' Episode Matching card</li>
                     <li>Each file says whether it stays right, becomes right, or becomes wrong</li>
@@ -253,7 +253,7 @@ $releases = $view->releases;
                     <li>Plex sets the order only once Allow Setting Episode Orders is on for its connection</li>
                 </ul>
             </div>
-            <?= $shots->frameHtml('set-episode-order', 'Set Episode Order in Plex for Slam Dunk, with each file beside the episode Plex shows now in TMDB\'s Netflix order and the one it will show in TMDB\'s Saga Española order, which makes 89 files right and none wrong') ?>
+            <?= $shots->frameHtml('set-episode-order', 'Set Episode Order in Media Servers for Slam Dunk, with each file beside the episode Plex shows now in TMDB\'s Netflix order and the one it will show in TMDB\'s Saga Española order, which makes 89 files right and none wrong') ?>
         </div>
         <div class="row-split flip wide-copy">
             <div class="copy">

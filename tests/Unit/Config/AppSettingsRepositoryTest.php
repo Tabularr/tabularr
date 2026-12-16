@@ -208,6 +208,34 @@ final class AppSettingsRepositoryTest extends TestCase
         self::assertFalse($this->didWrite($repo->upsertJson('ui.some_map', ['a' => 1])));
     }
 
+    /** Settings written together bring a retired row back, keep every other row, and invalidate once. */
+    public function testSettingsWrittenTogetherAreReadTogetherByTheirTypes(): void
+    {
+        $this->versionedCache->expects($this->exactly(2))
+            ->method('bump')
+            ->with(CacheNamespace::APP_SETTINGS)
+            ->willReturn(Result::successWithInt(1));
+        $repo = $this->createRepository();
+        $this->seed($repo, 'config_sync.blocked_live_total', '5');
+        $this->db->exec("UPDATE app_settings SET deleted_at = CURRENT_TIMESTAMP");
+        self::assertSame([], $repo->getByKeys(['config_sync.blocked_live_total'])->getValue());
+
+        self::assertTrue($repo->upsertTogether(['config_sync.blocked_affected' => '7', 'config_sync.blocked_live_total' => '9', 'config_sync.blocked_at' => 'now'])->isSuccess());
+
+        $read = $repo->getByKeys(['config_sync.blocked_affected', 'config_sync.blocked_live_total', 'not-stored'])->getValue();
+        ksort($read);
+        self::assertSame(['config_sync.blocked_affected' => 7, 'config_sync.blocked_live_total' => 9], $read);
+        self::assertSame('now', $this->storedValueFor('config_sync.blocked_at'));
+    }
+
+    /** A value that is not text a JSON document can hold is refused rather than saved as nothing. */
+    public function testSettingsThatCannotBeEncodedTogetherAreRefused(): void
+    {
+        $this->versionedCache->expects($this->never())->method('bump');
+
+        self::assertTrue($this->createRepository()->upsertTogether(['ui.rows' => "\xe9"])->isFailure());
+    }
+
     public function testSoftDeleteKeysRetiresOnlyNamedLiveSettingsAndBumpsOnce(): void
     {
         $this->versionedCache->expects($this->exactly(3))
