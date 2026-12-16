@@ -79,4 +79,25 @@ final class CompletenessInspectors
             . '[out#0/null @ 000001b4] Output file is empty, nothing was encoded',
         );
     }
+
+    /**
+     * An inspector whose file grows while its end is decoded, as a copy still arriving does: the
+     * end that is there decodes, and the file is longer once the decode is over.
+     */
+    public static function decodingWhileTheFileGrows(string $path): MediaCompletenessInspector
+    {
+        $executor = new class ($path) implements CommandExecutor {
+            public function __construct(private readonly string $path) {}
+
+            #[Override]
+            public function execute(string $command): array
+            {
+                file_put_contents($this->path, str_repeat('x', 4096), FILE_APPEND);
+
+                return ['output' => '[out#0/null @ 000002b2] video:10KiB audio:188KiB subtitle:0KiB', 'exitCode' => 0, 'seconds' => 0.6];
+            }
+        };
+
+        return new MediaCompletenessInspector($executor, ToolPaths::offPath(), new SpyLogger(), platform: HostPlatform::Linux);
+    }
 }

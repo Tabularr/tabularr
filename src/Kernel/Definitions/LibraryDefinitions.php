@@ -190,7 +190,8 @@ final class LibraryDefinitions
                 ->constructorParameter('embeddedTrackChecks', get(\App\MediaProcessing\Subtitles\Checks\EmbeddedTrackChecks::class))
                 ->constructorParameter('owedHandovers', get(\App\Library\Identity\OwedHandoverRepository::class))
                 ->constructorParameter('fileNameIndexPause', get(\App\Library\Scanner\FileNameIndexPause::class))
-                ->constructorParameter('renumberedAnswers', get(\App\MetadataProvider\EpisodeMap\RenumberedFileAnswers::class)),
+                ->constructorParameter('renumberedAnswers', get(\App\MetadataProvider\EpisodeMap\RenumberedFileAnswers::class))
+                ->constructorParameter('stillWritten', get(\App\Library\FileUse\FileStillWritten::class)),
             // The walk writes the library path it is in where the background runner reads it.
             \App\Library\Scanner\ScanWalkRecord::class => static fn(): \App\Library\Scanner\ScanWalkRecord => new \App\Library\Scanner\ScanWalkRecord(
                 AppDataRoot::runtimeDir() . '/' . \App\Library\Scanner\ScanWalkRecord::DIRECTORY,

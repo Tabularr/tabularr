@@ -331,7 +331,9 @@ rule to. R114 sets every kept check to wait again, because the rules that read a
 changed after many were settled, and takes away the checks of videos that are gone. R119 takes away
 the settled checks, and the speech profiles, of every video whose MediaInfo track delays say its clock
 starts half a second or more from 0, because they were read on that clock before the player counted
-from 0, and has the New Subtitles rows of those checks read again. It is safe to
+from 0, and has the New Subtitles rows of those checks read again. R120 does the same for every
+video whose MediaInfo gives no track delay, whose start the player and the speech reader take from
+ffprobe, which a step does not run. It is safe to
 empty, because a lost check is asked for again. SUBTITLE_MANAGER.md
 "Sync to Audio" describes it.
 

@@ -1237,6 +1237,28 @@ final class ScanOutcomeSentenceTest extends TestCase
         );
     }
 
+    /**
+     * A file still being written when the scan found it was left as it was, which is no failure,
+     * so the sentence says so with the scan that reads it.
+     */
+    public function testFilesStillBeingWrittenAreLeftToTheNextScanOfTheirFolders(): void
+    {
+        $one = new ScanStats();
+        $one->incrementStillWritten();
+        $two = new ScanStats();
+        $two->incrementStillWritten();
+        $two->incrementStillWritten();
+
+        $this->assertSame(
+            'Completed, but 1 file was still being written, so this scan left it as it was; the next scan of its folder reads it.',
+            ScanOutcomeSentence::forStats($one),
+        );
+        $this->assertSame(
+            'Completed, but 2 files were still being written, so this scan left them as they were; the next scan of their folders reads them.',
+            ScanOutcomeSentence::forStats($two),
+        );
+    }
+
     /** A file counted gone after the walk is not covered by it, so the next scan is named. */
     public function testAFileGoneAfterTheWalkLeavesItToTheNextScan(): void
     {

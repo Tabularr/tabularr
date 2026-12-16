@@ -142,7 +142,7 @@ final class PlayableFileLocatorTest extends TestCase
         );
     }
 
-    private function mediaFile(string $path, ?string $deletedAt = null, ?string $trashedPath = null): MediaFile
+    private function mediaFile(string $path, ?string $deletedAt = null, ?string $trashedPath = null, ?string $deletedReason = null): MediaFile
     {
         return new MediaFile(
             id: 1,
@@ -155,7 +155,7 @@ final class PlayableFileLocatorTest extends TestCase
             edgeHash: null,
             fileMtime: 0,
             deletedAt: $deletedAt,
-            deletedReason: null,
+            deletedReason: $deletedReason,
             createdAt: 'now',
             trashedPath: $trashedPath,
         );
@@ -551,5 +551,35 @@ final class PlayableFileLocatorTest extends TestCase
 
         self::assertInstanceOf(Response::class, $refusal);
         self::assertSame(404, $refusal->getStatusCode());
+    }
+
+    /**
+     * A library file whose row was retired while a player had it open never went to the trash, so
+     * the refusal says what happened to the file, and a copy a task trashed keeps its sentence.
+     *
+     * @return iterable<string, array{0: string, 1: string}>
+     */
+    public static function retiredLibraryFiles(): iterable
+    {
+        yield 'changed on disk' => [\App\Library\Files\DeleteReason::CHANGED, 'The file changed on disk after the player opened it. Open it again to play it as it is now.'];
+        yield 'renamed' => [\App\Library\Files\DeleteReason::RENAMED, 'The file was renamed after the player opened it. Open it again under its new name.'];
+        yield 'moved' => [\App\Library\Files\DeleteReason::MOVED, 'The file moved to another folder after the player opened it. Open it again in its new folder.'];
+        yield 'gone from disk' => [\App\Library\Files\DeleteReason::MISSING, 'The file is no longer on disk.'];
+        yield 'trashed by a task' => [\App\Library\Files\DeleteReason::TRASHED, 'The trashed copy is no longer available'];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('retiredLibraryFiles')]
+    public function testARetiredLibraryFileIsRefusedWithWhatHappenedToIt(string $reason, string $message): void
+    {
+        @unlink($this->trashedFile);
+        $this->mediaFileRepository->method('findFileById')->willReturn(
+            FileLookup::found($this->mediaFile($this->insideFile, '2026-01-01 00:00:00', null, $reason)),
+        );
+
+        $refusal = $this->locator()->locate(1, '[Test]');
+
+        self::assertInstanceOf(Response::class, $refusal);
+        self::assertSame(404, $refusal->getStatusCode());
+        self::assertSame($message, \App\Core\Utils\Json::decodeArrayOrEmpty($refusal->getBody())['error']['message'] ?? null);
     }
 }

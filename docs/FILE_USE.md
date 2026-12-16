@@ -63,6 +63,7 @@ busy never pays for an HTTP request.
 |---|---|---|---|
 | `BatchItemProcessor::checkItem()` | Admission of each file, before the task looks at it | The file is deferred, and the log says "Deferred" with the reason | Processing continues, and one warning per run says the check is incomplete |
 | `AbstractBatchProcessor::claimFileForMutation()` | The last step before a mutating task writes the file | `Result::fileInUseNoOp()`, and the file is deferred | Processing continues |
+| `FileStillWritten::check()`, from `ScannedFilePipeline` | A library scan found a new file or a file changed at its own path | Only the proof of a write, an end that will not decode or a file that grew while its end was read, leaves the file as it is for the scan after the write. Recency alone, a user, or an encoder's queue does not | The file is read |
 
 The write-time recheck closes the gap between admission and the write, which in a
 season-sized batch can be minutes. It inspects the file and every file that moves with it,
@@ -227,7 +228,8 @@ evidence cannot separate from an edit that finished seconds ago.
 | Verdict | Effect |
 |---|---|
 | `Incomplete` | The file is deferred with the cause `IncompleteTail`. |
-| `Complete` | The file is released. |
+| `Complete`, and the file kept its size and modified time while its end was decoded | The file is released. |
+| `Complete`, and the file grew while its end was decoded or within 2 seconds of its last write | The file is deferred with the cause `IncompleteTail`. |
 | `Unknown` | Recency decides. |
 
 ffmpeg reads the file as one of the formats `ToolInputFormats` lists, and the last 4 MB of what it
@@ -236,7 +238,14 @@ writes are kept.
 `Unknown` covers an extension outside `PROBEABLE_EXTENSIONS`, a missing ffmpeg, a timeout, an
 ffmpeg something else killed before the deadline, such as the OOM killer, and a spent budget of `FILE_USE_COMPLETENESS_PROBES_PER_RUN` checks. The inspector cannot see a
 live encode, whose container carries no duration yet and so decodes to whatever exists. The
-encoder probes cover that case.
+encoder probes cover that case. A copy of a container that names no duration, as a transport
+stream, decodes the same way, and the copy is told apart by its growth: the probe reads the file's
+size and modified time again once the decode is over, and a file last written less than
+`MtimeRecencyProbe::QUIET_SECONDS`, 2 seconds, before is read again once that much time has passed
+since its last write. A file that grew is still being written. The decode takes a fraction of a
+second on a local disk, less than the gap between two writes of a copy that comes slowly over a
+network, which the second look covers. A file quiet for longer costs no wait, and a writer that
+pauses for longer than the look, as a Samba client can, is not seen.
 
 ### Encoder output beside the file
 

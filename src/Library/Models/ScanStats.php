@@ -49,6 +49,11 @@ class ScanStats
      */
     private int $pathTooLongFiles = 0;
     /**
+     * The files new or changed on disk that were still being written, which the scan left as
+     * they were, with the row a changed one had, for the scan after the write to read.
+     */
+    private int $stillWritten = 0;
+    /**
      * Configured roots the pre-flight dropped because they are not on disk, such as an
      * offline mount or a path only another machine has.
      *
@@ -298,6 +303,16 @@ class ScanStats
     public function incrementUnownedFiles(): void
     {
         $this->unownedFiles++;
+    }
+
+    public function incrementStillWritten(): void
+    {
+        $this->stillWritten++;
+    }
+
+    public function getStillWritten(): int
+    {
+        return $this->stillWritten;
     }
 
     public function incrementUnreadableFiles(bool $pathTooLong = false): void
@@ -821,6 +836,7 @@ class ScanStats
         $this->unownedFiles += $delta->unownedFiles;
         $this->unreadableFiles += max(0, $delta->unreadableFiles - $unreadableCounted);
         $this->mediaInfoGone += $delta->mediaInfoGone;
+        $this->stillWritten += $delta->stillWritten;
         $this->pathTooLongFiles += $delta->pathTooLongFiles;
         $this->titlesEmptiedByMoves += $delta->titlesEmptiedByMoves;
         $this->titlesLeftWithoutFiles += $delta->titlesLeftWithoutFiles;

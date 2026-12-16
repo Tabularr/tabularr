@@ -327,13 +327,21 @@ final class HlsSessionManager
      * A Matroska file's Duration counts from 0 of its own clock, so an MKV cut out of a longer
      * recording, whose clock starts at 10 minutes, says 30 minutes for 20 of film, and its length
      * is that less the shift. A muxer that wrote the length itself is told apart by its cues, whose
-     * last one then lies past the Duration. Every other container gives the time from its first
-     * picture or sound to its last.
+     * last one then lies past the Duration. MediaInfo counts the Duration of an MP4 whose edit list
+     * starts late from 0 too, because the empty edit is part of the movie's length, so its length
+     * is that less the shift as well. Every other container, as a transport stream, gives the time
+     * from its first picture or sound to its last.
      */
     private function lengthOnTheClock(?float $duration, string $realFilePath, SourceFacts $source): ?float
     {
         $shift = $source->shift();
-        if ($duration === null || $shift <= 0.0 || $duration <= $shift || !$this->keyframeIndex->isMatroska($realFilePath)) {
+        if ($duration === null || $shift <= 0.0 || $duration <= $shift) {
+            return $duration;
+        }
+        if ($this->mp4KeyframeIndex->isMp4($realFilePath)) {
+            return $duration - $shift;
+        }
+        if (!$this->keyframeIndex->isMatroska($realFilePath)) {
             return $duration;
         }
         $read = $this->keyframeIndex->videoIndex($realFilePath);

@@ -422,6 +422,12 @@ after its last change. A file that gives no answer is taken for unchanged.
   and nothing asks for a segment again.
 - Shaka only jumps forward to a picture. When the time asked for is past the real end, the player
   moves back to the first picture before the end, and the note names the time.
+- A request past what has been copied of a file still being copied gets the newest part there is,
+  whose segment carries the header `X-Tabularr-Earlier-Segment` when its run ended more than 30
+  seconds before the time asked for. The player moves back to the first picture of that part and
+  keeps the stream open, and `watchStreamEnd()` tells the note so, which then says "This video is
+  still being copied, so it plays from 2:50, the last part copied so far." in place of the note about
+  the points a video can start at, whose reason it is not.
 - The guessed playlist ends with 100 spare segments of a millisecond each. A restart begins before
   the time it is asked for, so near the end it can write more segments than the guess has names for.
 
@@ -449,8 +455,9 @@ session's `.source` file for the restarts.
 - The speech profile that Sync to Audio and New Subtitles' check compare a subtitle with is read on
   the same clock, by the same rule. Runtime step 119 took away the profiles and the settled checks
   kept from before for every video whose MediaInfo track delays say its clock starts that far from
-  0, so each is read again on this clock the next time something asks for it. A check that still
-  waits kept its ask.
+  0, and runtime step 120 those of every video whose MediaInfo gives no track delay, whose start no
+  step can read, so each is read again on this clock the next time something asks for it. A check
+  that still waits kept its ask.
 - ffmpeg writes the subtitles it reads out of a file from the file's first time, but mkvextract
   writes the times an MKV holds. So the embedded text cache reads every track of an MKV whose clock
   starts far from 0 with ffmpeg, and Retime Embedded Subtitles moves such a track to the player's
@@ -460,12 +467,18 @@ session's `.source` file for the restarts.
 - An MKV cut from a longer recording keeps its layout, whose cues lose the start. Its Duration counts
   from 0 of its own clock, so it plays for its Duration less the start, unless its last cue lies past
   its Duration, which a muxer that wrote the length itself gives. An MP4's list follows its edit
-  list, so a shifted MP4 plays by the guess.
+  list, so a shifted MP4 plays by the guess. MediaInfo counts the Duration of an MP4 whose edit list
+  starts late from 0 as well, 610.146 seconds for an MP4 whose film of 600.125 seconds follows an
+  empty edit of 10 seconds, so it plays for its Duration less the start too.
 - A browser plays a file from its serve URL on the file's own clock: Chrome opened an MKV cut at
   10:00 at 10:00 of a 30:00 time bar, and an MP4 whose edit list starts at 10 seconds at 0:09.98. So
   `/ui/files/{id}/mediainfo` carries `starts_far_from_zero`, which the earliest delay of the file's
   video and sound tracks in its MediaInfo says, and `decideVideoPlayback()` streams such a file
-  rather than play it directly.
+  rather than play it directly. Where MediaInfo gives no track delay, `SourceProbe` answers, one
+  ffprobe of the file's header as a session starts with. A fast read of MediaInfo keeps no delays,
+  Detailed MediaInfo set to Fast Scan Only leaves every file so, and MediaInfo gives no delay to an
+  MP4 whose edit list starts late in either read, so this is the rule for such files. A file the
+  player cannot open is said to start at 0, and the stream that opens it then says why.
 
 The clock of a transport stream counts 2^33 ticks of 90 kHz and starts again at 0 after about 26.5
 hours, which a recording can cross in its middle. ffmpeg's reader carries the count on past that

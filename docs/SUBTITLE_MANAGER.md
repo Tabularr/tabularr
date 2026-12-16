@@ -609,7 +609,8 @@ another part's line comes after, and the offset and factor ranges above.
   recording whose own clock starts far from 0 is read from that start, as
   [VIDEO_PREVIEW_PLAYBACK.md](VIDEO_PREVIEW_PLAYBACK.md#a-file-whose-clock-starts-far-from-0) says.
   Runtime step 119 took away the profiles and the settled checks read before that rule of such a
-  file, so each is read again on this clock when asked for. Retime Embedded Subtitles retimes a
+  file, and step 120 those of a video whose MediaInfo gives no track delay, so each is read again on
+  this clock when asked for. Retime Embedded Subtitles retimes a
   track of an MKV whose clock starts far from 0 on the same clock and writes it back on the MKV's
   own, because mkvextract and mkvmerge work on the times the MKV holds.
 - `SpeechAligner` hands its answer over as such parts, one for each piece of the subtitle that

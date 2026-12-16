@@ -93,6 +93,55 @@ final class FileMediaInfoControllerTest extends TestCase
         self::assertFalse(FileMediaInfoController::startsFarFromZero(null));
     }
 
+    /**
+     * A file whose MediaInfo gives no track delays, as after a fast read, takes the start of its
+     * clock from ffprobe, so the player streams it from 0 when it starts far from 0 and plays it
+     * directly when it does not.
+     */
+    public function testAFileWhoseTracksGiveNoDelayTakesItsStartFromFfprobe(): void
+    {
+        $movie = $this->lib . DIRECTORY_SEPARATOR . 'movie.mp4';
+        file_put_contents($movie, 'x');
+        $this->libraryRepository->method('listPathStrings')->willReturn(Result::successWithArray([$this->lib]));
+        $this->mediaFileRepository->method('findFileById')->willReturn(FileLookup::found($this->file(5, $movie)));
+        $this->mediainfoRepository->method('findRecordByMediaFileId')->willReturn(Result::successWithObject(new MediaInfoRecord(
+            videoTracks: [new MediaInfoVideo(mediaFileId: 5, format: 'AVC')],
+            audioTracks: [new \App\MediaInfo\Models\MediaInfoAudio(mediaFileId: 5, format: 'AAC')],
+        )));
+        $answers = [];
+        foreach (['10.000000', '0.083000'] as $start) {
+            $this->sourceCommands = self::createConfiguredStub(CommandRunner::class, [
+                'run' => Result::success(),
+                'output' => '{"format":{"start_time":"' . $start . '"},"streams":[{"codec_type":"video","codec_name":"h264"}]}',
+            ]);
+            $data = $this->json($this->controller()->mediainfo($this->routeRequest(5)))['data'];
+            self::assertIsArray($data);
+            $answers[] = $data['starts_far_from_zero'] ?? null;
+        }
+
+        self::assertSame([true, false], $answers);
+    }
+
+    /** A file whose MediaInfo gives a track delay is judged by it, and ffprobe is not asked. */
+    public function testAFileWhoseTracksGiveADelayIsNotProbed(): void
+    {
+        $movie = $this->lib . DIRECTORY_SEPARATOR . 'movie.mp4';
+        file_put_contents($movie, 'x');
+        $this->libraryRepository->method('listPathStrings')->willReturn(Result::successWithArray([$this->lib]));
+        $commands = $this->createMock(CommandRunner::class);
+        $commands->expects(self::never())->method('run');
+        $this->sourceCommands = $commands;
+        $this->mediaFileRepository->method('findFileById')->willReturn(FileLookup::found($this->file(5, $movie)));
+        $this->mediainfoRepository->method('findRecordByMediaFileId')->willReturn(Result::successWithObject(new MediaInfoRecord(
+            videoTracks: [new MediaInfoVideo(mediaFileId: 5, format: 'AVC', delay: 0.0)],
+        )));
+
+        $data = $this->json($this->controller()->mediainfo($this->routeRequest(5)))['data'];
+
+        self::assertIsArray($data);
+        self::assertFalse($data['starts_far_from_zero'] ?? null);
+    }
+
     private MediaFileRepository&Stub $mediaFileRepository;
     private MediaIdentityRepository&Stub $mediaIdentityRepository;
     private LibraryRepository&Stub $libraryRepository;
@@ -103,6 +152,8 @@ final class FileMediaInfoControllerTest extends TestCase
     private CommandRunner&MockObject $execCommand;
     /** What answers the copy check of an AVI, or null for an ffprobe that says nothing. */
     private (CommandRunner&Stub)|null $copyCheckCommands = null;
+    /** What answers the read of where a file's clock starts, or null for an ffprobe that says nothing. */
+    private (CommandRunner&Stub)|(CommandRunner&MockObject)|null $sourceCommands = null;
 
     private string $lib;
     private string $outside;
@@ -179,6 +230,7 @@ final class FileMediaInfoControllerTest extends TestCase
             new \App\Tasks\Execution\History\TrashCompanionLocator($this->copies(), \Tests\Support\TrashLocationsFactory::forConfig($this->config), \Tests\Support\Files\ProbeGuardFactory::probesEverything()),
             self::createConfiguredStub(CliViewerTurn::class, ['take' => true]),
             new VideoCopyCheck($this->copyCheckCommands ?? self::createStub(CommandRunner::class), ToolPaths::offPath(), self::createStub(LoggerInterface::class)),
+            new \App\Streaming\SourceProbe(self::createStub(LoggerInterface::class), ToolPaths::offPath(), $this->sourceCommands ?? self::createStub(CommandRunner::class)),
         );
     }
 

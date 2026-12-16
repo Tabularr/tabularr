@@ -1417,6 +1417,7 @@ describe("the real end of a converted stream", () => {
 
         expect(media.currentTime).toBe(1184);
         expect(moved).toHaveBeenCalledTimes(1);
+        expect(moved).toHaveBeenCalledWith("end");
     });
 
     it("takes a seek past what has been copied back to the newest part, and keeps the stream open", () => {
@@ -1427,6 +1428,7 @@ describe("the real end of a converted stream", () => {
 
         expect(media.currentTime).toBe(160);
         expect(moved).toHaveBeenCalledTimes(1);
+        expect(moved).toHaveBeenCalledWith("copying");
         expect(newest.endTime).toBe(604);
         media.currentTime = 900;
         take({startTime: 900, endTime: 904}, [160, 500]);

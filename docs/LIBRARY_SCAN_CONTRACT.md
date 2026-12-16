@@ -3432,6 +3432,36 @@ rounds:
   its pass: the titles the sources answered last, the anchors they moved, and the searches.
 - The refresh and the owed pass never run as lanes. Neither reads what the scan's sources write.
 
+## A file still being written waits for the scan after the write
+
+A scan that finds a new file, or a file that changed at its own path, asks
+`FileStillWritten` whether the file is still being written before it gives the file a row. The
+question is the one a task asks before it touches a file, `MtimeRecencyProbe` under the File Use
+Checks settings, and only its proof of a write counts: a file modified in the last two minutes
+whose end will not decode, or whose size or modified time moved while its end was decoded or
+within 2 seconds of its last write, as [FILE_USE.md](FILE_USE.md#copy-completeness) says. A
+transport stream names no length in its header, so the end that has been copied decodes, and only
+the growth gives the copy away. The look costs a file whose last write was under 2 seconds before
+at most 3 seconds, and every other file nothing. A file merely modified in the last two minutes is read, because
+the folder watcher's scan follows the last write of a copy by its quiet period, 15 seconds, and a
+finished file left by that scan would wait for a scan that nothing starts.
+
+Such a file is left as it is. A file copied over a library file keeps its row, its MediaInfo, and
+its matches, so a player open on it plays on, and a new file gets no row yet. The path was counted
+as seen, so no row is marked missing, and the run's closing sentence counts the files it left and
+says the next scan of their folders reads them. `ScanStats::getStillWritten()` holds the count.
+
+Which scan reads the file once the write ends:
+
+| Setup | The scan after the write |
+|---|---|
+| Folder watcher on, and the write made on this machine or through its mount | The copy's last write is a `close_write` event, so the watcher scans the folder after its quiet period and reads the finished file. |
+| Folder watcher off, or a share written by another machine, which the watcher does not see | A page that shows a changed file has Check Files on Disk queue a Scan & Update of its folder while Auto-scan Folders with Changed Files is on, because the file changed after the last such scan started. A file no page shows waits for the next scan a schedule or a person starts. |
+
+A scan of the same folder made while the write goes on leaves the file again, so a page left open
+on a file copied in place for eight minutes queues a Scan & Update at each check of its rows, as
+before, and each one keeps the row where each one gave a new row before.
+
 ## A file without a title
 
 A picture or an nfo in a music library's artist folder has no title, as
