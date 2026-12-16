@@ -12,8 +12,8 @@ use RecursiveIteratorIterator;
 /**
  * A request Tabularr sends Sonarr, Radarr, or Lidarr on its own touches only the titles Tabularr
  * changed, once for each title, and a rescan of a whole library goes only where a person asked for
- * it by a name that says so: the Connections page's Rescan All button, and a run of Ask Connections
- * to Rescan whose scope a person set to a whole library folder. A command with no title named
+ * it by a name that says so: the Rescan All item of a connection's menu on the Connections page,
+ * and a run of Ask Connections to Rescan whose scope a person set to a whole library folder. A command with no title named
  * rescans every title the media manager holds, which on lab guest 1377 on 2026-12-16 was every one
  * of Radarr's 1,048 movies, so a scan that sent it for a few changed files read the whole library.
  * It stands beside {@see \Tests\Unit\MediaServer\Notify\ServerScanRequestsPassTheGuardTest}, which

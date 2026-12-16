@@ -37,7 +37,8 @@ use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
  *
  * A scan never asks a media manager to rescan its whole library, however many titles it owes,
  * because Sonarr, Radarr, and Lidarr then read every title they hold where a few changed. Only
- * the Connections page's Rescan All button, whose name says so, sends that.
+ * the Rescan All item of a connection's menu on the Connections page, whose name says so, sends
+ * that.
  */
 final class UnlistedFileRescans
 {

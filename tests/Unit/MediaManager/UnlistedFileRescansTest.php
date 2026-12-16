@@ -200,8 +200,9 @@ final class UnlistedFileRescansTest extends TestCase
     /**
      * Titles past one run, even every title the connection holds, are asked title by title in
      * chained runs, and the connection is never asked on its own to rescan its whole library,
-     * because a whole-library rescan reads every title where a few changed. Only the Connections
-     * page's Rescan All button, whose name says so, rescans a whole library.
+     * because a whole-library rescan reads every title where a few changed. Only the Rescan All
+     * item of a connection's menu on the Connections page, whose name says so, rescans a whole
+     * library.
      */
     public function testManyUnlistedTitlesOfOneConnectionAreAskedTitleByTitleNeverAsTheWholeLibrary(): void
     {

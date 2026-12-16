@@ -1926,8 +1926,8 @@ The scan never asks a media manager to rescan its whole library, however many ti
 whatever share of the library they are, because Sonarr, Radarr, and Lidarr then rescan every title
 they hold where a few changed. On lab guest 1377 on 2026-12-16, Radarr's `RescanMovie` with no movie
 named rescanned all of its 1,048 movies, where one per title rescans only those asked. Only the
-Connections page's Rescan All button, whose name says it covers the whole library, sends that
-command. Every owed title goes to the chained runs, which hold a title whose file is in use, so the
+Rescan All item of a connection's menu on the Connections page, whose name says it covers the
+whole library, sends that command. Every owed title goes to the chained runs, which hold a title whose file is in use, so the
 scan reads neither the command queue nor any title's files in use before it queues them.
 
 | Pass | Cost |
