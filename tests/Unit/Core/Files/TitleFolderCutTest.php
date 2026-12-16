@@ -125,6 +125,7 @@ final class TitleFolderCutTest extends TestCase
         self::assertSame(['', '1917', ' 2019'], TitleFolderCut::parts('1917 2019'));
         self::assertSame(['', 'Monster Musume', ' .2015'], TitleFolderCut::parts('Monster Musume .2015'), 'a dot replacement loses its last dot at the end of a name');
         self::assertSame(['', 'Akiba\'s Trip - The...', '2017'], TitleFolderCut::parts('Akiba\'s Trip - The...2017'), 'the dots of a cut stay with the title');
+        self::assertSame(['', 'Becoming an...', '1984.[tmdbid-335984]'], TitleFolderCut::parts('Becoming an...1984.[tmdbid-335984]'));
         self::assertSame('A Journey Through... 2024 {tvdb-442839}', TitleFolderCut::cut('A Journey Through Another World 2024 {tvdb-442839}', 10, 5));
         self::assertSame(['', '1917', ''], TitleFolderCut::parts('1917'), 'a name that is only a number is its title');
         self::assertSame(['', 'Gintama the Movie 2026...', ' {tvdbid=373124}'], TitleFolderCut::parts('Gintama the Movie 2026... {tvdbid=373124}'), 'a number a cut ended at is no year');

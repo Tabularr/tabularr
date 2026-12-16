@@ -48,9 +48,10 @@ final class TitleFolderCut
      * such as `_2024_`, `-2024-`, or `x2024x`, a text that holds no digit and no space; dots and a
      * year after a space, as ` .2024` at the end of a name, because Windows keeps no dot at the end
      * of a folder's name; or a year from 1800 to 2199 that stands alone, as a space or a blank
-     * replacement writes it.
+     * replacement writes it. A dot that the three dots of a cut stand before belongs to them, so it
+     * opens no year.
      */
-    private const string REPLACED_YEAR = '(?:([^\p{N}\s]+?)\d{4}\g{-1}|(?<=\s)\.+\d{4}(?![\p{N}.])|(?<![\p{L}\p{N}])(?:1[89]|2[01])\d{2}(?!\p{N}))';
+    private const string REPLACED_YEAR = '(?:(?!(?<=[^.]\.\.)\.)([^\p{N}\s]+?)\d{4}\g{-1}|(?<=\s)\.+\d{4}(?![\p{N}.])|(?<![\p{L}\p{N}])(?:1[89]|2[01])\d{2}(?!\p{N}))';
 
     /**
      * A title that ends in a year written with a replacement character, and the signs that part it
