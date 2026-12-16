@@ -11,6 +11,7 @@ use App\Core\Database\SqliteFileSwap;
 use App\Core\Lifecycle\LaunchId;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
 use App\Library\Libraries\ServedConnection;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Backup\RecordingConnectionServingSave;
@@ -168,7 +169,7 @@ final class PendingConfigRestoreTest extends TestCase
         $third = $this->restorer($dies)->applyIfPending();
         self::assertTrue($third->isSuccess());
         self::assertFalse($third->getValue());
-        self::assertSame('Removed ' . $path . ', because 2 starts stopped while applying it.', $third->getMessage());
+        self::assertSame('Removed ' . PathNormalizer::forDisplay($path) . ', because 2 starts stopped while applying it.', $third->getMessage());
         self::assertFileDoesNotExist($path);
         self::assertFileDoesNotExist($serving);
 

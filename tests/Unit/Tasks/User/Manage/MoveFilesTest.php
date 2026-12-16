@@ -352,7 +352,7 @@ final class MoveFilesTest extends TestCase
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         $this->assertNormalLog($logger, 'The destination already contains this file name, so the file is skipped.');
-        self::assertContains('Destination: ' . $destDir . '/a.mkv', $logger->messagesAt(LogLevel::Debug));
+        self::assertContains('Destination: ' . PathNormalizer::forDisplay($destDir . '/a.mkv'), $logger->messagesAt(LogLevel::Debug));
         self::assertTrue($outcome->isSkipped());
         self::assertFileExists($src); // not moved
         self::assertSame('existing', file_get_contents($destDir . '/a.mkv'));

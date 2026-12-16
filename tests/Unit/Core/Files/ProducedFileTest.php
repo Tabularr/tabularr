@@ -6,6 +6,7 @@ namespace Tests\Unit\Core\Files;
 
 use App\Core\Files\ProducedFile;
 use App\Core\Models\LogLevel;
+use App\Core\Utils\PathNormalizer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -46,7 +47,7 @@ final class ProducedFileTest extends TestCase
 
         self::assertTrue($deleted->isFailure());
         self::assertSame(LogLevel::Warning, $deleted->getLogLevel());
-        self::assertStringStartsWith("A temporary file could not be deleted\n" . $path . ': ', $deleted->getMessage());
+        self::assertStringStartsWith("A temporary file could not be deleted\n" . PathNormalizer::forDisplay($path) . ': ', $deleted->getMessage());
         self::assertStringNotContainsString('unlink(', $deleted->getMessage());
     }
 }

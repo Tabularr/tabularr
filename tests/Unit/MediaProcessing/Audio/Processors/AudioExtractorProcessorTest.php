@@ -8,6 +8,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Audio\Models\AudioFile;
 use App\MediaProcessing\Audio\Models\AudioTrack;
@@ -308,7 +309,7 @@ final class AudioExtractorProcessorTest extends TestCase
         }
         self::assertTrue($result->isCommandFailure());
         self::assertSame(
-            $outcome === 'missing' ? 'Failed to extract audio track: ' . $path : 'Extracted file is not an audio stream.',
+            $outcome === 'missing' ? 'Failed to extract audio track: ' . PathNormalizer::forDisplay($path) : 'Extracted file is not an audio stream.',
             $result->getMessage(),
         );
     }

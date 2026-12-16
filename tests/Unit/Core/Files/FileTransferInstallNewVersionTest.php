@@ -11,6 +11,7 @@ use App\Core\Files\NetworkShareLookup;
 use App\Core\Files\PermissionState;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\PathNormalizer;
 use FilesystemIterator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -434,7 +435,7 @@ final class FileTransferInstallNewVersionTest extends TestCase
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('could NOT be restored', $result->getMessage());
         self::assertStringContainsString(
-            $trash,
+            PathNormalizer::forDisplay($trash),
             $result->getMessage(),
             'the message must name the trash path, because that is the recovery',
         );
@@ -493,7 +494,7 @@ final class FileTransferInstallNewVersionTest extends TestCase
 
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('could NOT be restored', $result->getMessage());
-        self::assertStringContainsString($trash, $result->getMessage());
+        self::assertStringContainsString(PathNormalizer::forDisplay($trash), $result->getMessage());
         self::assertStringNotContainsString('The original is untouched.', $result->getMessage());
         self::assertStringNotContainsString('The original was restored.', $result->getMessage());
         self::assertStringContainsString(
@@ -556,7 +557,7 @@ final class FileTransferInstallNewVersionTest extends TestCase
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('destination already exists', $result->getMessage());
         self::assertStringContainsString(
-            $newVersion,
+            PathNormalizer::forDisplay($newVersion),
             $result->getMessage(),
             'the item\'s error text has to name the file in the way, or the fix is a guess',
         );

@@ -45,7 +45,7 @@ final class PathMessageTest extends TestCase
         $refused = Result::invalidArgumentFailure($message->text())->withPathMessage($message);
         $spell = static fn(string $path): string => str_replace('/srv', 'Z:', $path);
 
-        self::assertSame('The path "Z:/a" is missing.', ReaderMessage::of($refused, $spell));
+        self::assertSame('The path "Z:\\a" is missing.', ReaderMessage::of($refused, $spell));
         self::assertSame('The path "/srv/a" is missing.', ReaderMessage::of($refused));
         self::assertSame('The path "/srv/a" is missing.', $refused->getMessage());
     }
@@ -59,6 +59,6 @@ final class PathMessageTest extends TestCase
         $spell = static fn(string $path): string => str_replace('/srv', 'Z:', $path);
 
         self::assertSame(ReaderMessage::DATABASE_ERROR, ReaderMessage::of($raw, $spell));
-        self::assertSame('The path "Z:/a" is missing.', ReaderMessage::of($forReader, $spell));
+        self::assertSame('The path "Z:\\a" is missing.', ReaderMessage::of($forReader, $spell));
     }
 }

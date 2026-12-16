@@ -7,6 +7,7 @@ namespace Tests\Unit\MediaProcessing\Joining;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoRecord;
@@ -210,7 +211,7 @@ final class PartJoinerTest extends TestCase
     public function testAPartWhoseLengthCannotBeReadIsNotJoined(): void
     {
         unset($this->lengths['M - cd2.mkv']);
-        $this->assertFails("Could not read the length of a part\n" . $this->folder . '/M - cd2.mkv');
+        $this->assertFails("Could not read the length of a part\n" . PathNormalizer::forDisplay($this->folder . '/M - cd2.mkv'));
         self::assertSame([], $this->commands);
     }
 

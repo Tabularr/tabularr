@@ -25,9 +25,15 @@ use App\Core\Utils\MountMapResolver;
  * when the same text stands on both sides of its four digits and it stands where the naming puts
  * the year, after the title with nothing but tags after it. A number in the title that only looks
  * like a year, such as the 2049 of `Blade Runner 2049 _2017_` or of `Blade Runner 2049 2017`, stays
- * part of the title. A name whose naming writes no year cannot tell its title's last number from a
- * year, so `Blade Runner 2049 {tmdb-335984}` keeps 2049 as it keeps a year, which a cut never takes
- * away.
+ * part of the title.
+ *
+ * A digit as the replacement, or a blank one with no space before the year, joins the year to the
+ * title, as `Eighty Six2021` or `Eighty Six020210`, and a name whose naming writes no year holds a
+ * number that only looks like one, as `Wonder Woman 1984 {tmdb-464052}`. The name alone cannot tell
+ * these apart, so a caller that knows the title's year in the library passes it, and the cut then
+ * keeps that year, with the replacement on both sides of it, where it ends the title, and reads any
+ * other number as title text. Without a year from the library, a name whose naming writes no year
+ * keeps its title's last number as it keeps a year, which a cut never takes away.
  */
 final class TitleFolderCut
 {
@@ -71,10 +77,14 @@ final class TitleFolderCut
      * at its first brace, so `$managerTitles`, the title the media manager holds in each way a
      * folder's name can write it, says where it ends when the name starts with one of them.
      *
+     * `$years` are the title's years in the library. When the name holds no year in parentheses, a
+     * year of them that ends the title is the name's year, and no other number is.
+     *
      * @param list<string> $managerTitles
+     * @param list<int> $years
      * @return array{string, string, string}
      */
-    public static function parts(string $folderName, array $managerTitles = []): array
+    public static function parts(string $folderName, array $managerTitles = [], array $years = []): array
     {
         $start = preg_match('/^(?:\s*' . self::KEPT_PART . ')+\s*/u', $folderName, $opening) === 1 ? strlen($opening[0]) : 0;
         $known = self::managerTitleAt($folderName, $start, $managerTitles);
@@ -83,7 +93,9 @@ final class TitleFolderCut
         }
         $end = preg_match('/' . self::KEPT_PART . '/u', $folderName, $next, PREG_OFFSET_CAPTURE, $start) === 1 ? $next[0][1] : strlen($folderName);
         $title = rtrim(substr($folderName, $start, $end - $start));
-        if (self::hasReplacedYear($folderName) && preg_match(self::TITLE_WITH_REPLACED_YEAR, $title, $year) === 1 && trim($year[1]) !== '') {
+        if ($years !== [] && preg_match(self::YEAR_IN_PARENTHESES, $folderName) !== 1) {
+            $title = self::beforeKnownYear($title, $years) ?? $title;
+        } elseif (self::hasReplacedYear($folderName) && preg_match(self::TITLE_WITH_REPLACED_YEAR, $title, $year) === 1 && trim($year[1]) !== '') {
             $title = rtrim($year[1]);
         }
 
@@ -118,6 +130,75 @@ final class TitleFolderCut
         }
 
         return null;
+    }
+
+    /**
+     * The title without the year of `$years` that ends it, or null when none does. The year ends
+     * the title when nothing but signs follows its four digits, or when the text that follows them
+     * stands before them too, as the replacement of both parentheses does, digits and letters
+     * included, as `x2021x` or `020210`, with only signs after it, as the separator before the tags
+     * such as the `_` of `_x2021x_`, which then goes with the year when it stands before it too. A
+     * number the three dots of a cut follow is where a title was cut, and no year. A title the
+     * year would leave empty is only that number, so it stays the title.
+     *
+     * @param list<int> $years
+     */
+    private static function beforeKnownYear(string $title, array $years): ?string
+    {
+        $best = null;
+        foreach ($years as $year) {
+            if ($year < 1000 || $year > 9999) {
+                continue;
+            }
+            preg_match_all('/(?=' . $year . ')/', $title, $found, PREG_OFFSET_CAPTURE);
+            foreach (array_reverse(array_column($found[0], 1)) as $at) {
+                $before = self::beforeYearAt($title, $at);
+                if ($before === false) {
+                    continue;
+                }
+                if ($before !== null && ($best === null || strlen($before) > strlen($best))) {
+                    $best = $before;
+                }
+                break;
+            }
+        }
+
+        return $best;
+    }
+
+    /**
+     * The title before the year whose four digits stand at byte `$at`, null when the year would
+     * leave nothing before it, or false when no year stands there.
+     */
+    private static function beforeYearAt(string $title, int $at): string|false|null
+    {
+        $closing = substr($title, $at + 4);
+        if (str_starts_with($closing, '...')) {
+            return false;
+        }
+        $opening = null;
+        // The longest text after the digits that also stands before them, with only signs after it.
+        for ($length = strlen($closing); $length >= 1 && $opening === null; $length--) {
+            $replacement = substr($closing, 0, $length);
+            $separator = substr($closing, $length);
+            if (preg_match('/\s/u', $replacement) !== 1 && mb_check_encoding($replacement, 'UTF-8')
+                && preg_match('/^[^\p{L}\p{N}]*$/u', $separator) === 1
+                && $at >= $length && substr($title, $at - $length, $length) === $replacement) {
+                $opening = $at - $length;
+                if ($separator !== '' && $opening >= strlen($separator) && substr($title, $opening - strlen($separator), strlen($separator)) === $separator) {
+                    $opening -= strlen($separator);
+                }
+            }
+        }
+        if ($opening === null) {
+            if (preg_match('/^[^\p{L}\p{N}]*$/u', $closing) !== 1) {
+                return false;
+            }
+            $opening = $at;
+        }
+        $before = rtrim(substr($title, 0, $opening));
+
+        return trim($before) !== '' ? $before : null;
     }
 
     /**
@@ -166,11 +247,14 @@ final class TitleFolderCut
      * The folder's name with its title cut after the most whole words that make it at least
      * `$loss` UTF-16 units shorter, as Windows counts a path, while the title keeps at least
      * `$floor` characters, or null when no such cut exists. A name that ends in its title gets no
-     * three dots, as {@see toMostCharacters()} says.
+     * three dots, as {@see toMostCharacters()} says. `$years` are the title's years in the library,
+     * which {@see parts()} reads the name's year by.
+     *
+     * @param list<int> $years
      */
-    public static function cut(string $folderName, int $loss, int $floor): ?string
+    public static function cut(string $folderName, int $loss, int $floor, array $years = []): ?string
     {
-        [$before, $title, $after] = self::parts($folderName);
+        [$before, $title, $after] = self::parts($folderName, [], $years);
         if ($loss < 1 || $title === '') {
             return null;
         }

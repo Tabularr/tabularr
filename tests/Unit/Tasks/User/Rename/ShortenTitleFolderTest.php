@@ -84,6 +84,9 @@ final class ShortenTitleFolderTest extends TestCase
     /** Whether the run has a job, so it claims what it changes. */
     private bool $claims = false;
 
+    /** @var list<int> The title's years in the library. */
+    private array $libraryYears = [];
+
     /** @var list<string> What the run held when the media manager was asked to move the folder. */
     private array $heldAtMove = [];
 
@@ -148,6 +151,7 @@ final class ShortenTitleFolderTest extends TestCase
 
             return Result::successWithInt(1);
         });
+        $keeps->method('yearsOfTitleAt')->willReturnCallback(fn(): Result => Result::successWithArray($this->libraryYears));
         $keeps->method('findForTitlePath')->willReturnCallback(fn(): Result => Result::successWithNullableObject($this->choiceBefore, MediaTitleFolderChoice::class));
         $keeps->method('keep')->willReturnCallback(function (int $titleId, string $name, string $managerId, string $keptAt, string $reason): Result {
             $this->asked[] = 'restore ' . $titleId . ' ' . $name . ' ' . $managerId . ' ' . $keptAt . ' ' . $reason;
@@ -189,6 +193,7 @@ final class ShortenTitleFolderTest extends TestCase
             $fitter,
             $sidecarFiles,
             new ResultHandler($logger),
+            $keeps,
         );
         $this->task = new ShortenFilenames(
             $config,
@@ -464,6 +469,28 @@ final class ShortenTitleFolderTest extends TestCase
 
         self::assertTrue($batch->getOutcome($one)?->wouldChange, $this->text($batch, $one));
         self::assertSame(['move A Journey Through Another World - Raising Kids... (2024)'], $this->asked);
+    }
+
+    /**
+     * Replace Special Characters with a blank replacement joins the year to the title, and the
+     * title's year in the library says where the title ends, so the year stays; a number in a title
+     * whose naming writes no year is title text there, which the cut may take.
+     */
+    public function testTheTitlesYearInTheLibraryKeepsAYearJoinedToTheTitle(): void
+    {
+        [$one, , $batch] = $this->twoEpisodes('A Journey Through Another World - Raising Kids While Adventuring2024 {tvdb-442839}');
+        $this->libraryYears = [2024];
+
+        $this->runTask($batch, true, ['shorten_title_folder' => true]);
+
+        self::assertTrue($batch->getOutcome($one)?->wouldChange, $this->text($batch, $one));
+        self::assertSame(['move A Journey Through Another World...2024 {tvdb-442839}'], $this->asked);
+
+        [$one, , $batch] = $this->twoEpisodes('A Journey Through Another World - Raising Kids While 2049 {tvdb-442839}');
+        $this->asked = [];
+        $this->runTask($batch, true, ['shorten_title_folder' => true]);
+
+        self::assertSame(['move A Journey Through Another World - Raising... {tvdb-442839}'], $this->asked, 'a number that is not the title\'s year is title text');
     }
 
     /** It is cut also when its name holds nothing but its title, and then has no three dots at its end. */

@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\Execution\Support;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileEventRepository;
 use App\Library\Files\MediaFileRepository;
@@ -348,7 +349,7 @@ final class StaleTargetResolverTest extends TestCase
 
         $this->assertSame($missing, $resolver->resolve([$missing], TaskKeys::of(RemoveNonEnglishSubtitles::class), 42)[0]);
         $this->assertNormalLog($logger, 'Another running task holds the replacement file, so the original target is kept for skipping.');
-        self::assertContains('Replacement held: ' . $missing . ' to ' . $renamed . '.', $logger->messagesAt(LogLevel::Debug));
+        self::assertContains('Replacement held: ' . PathNormalizer::forDisplay($missing) . ' to ' . PathNormalizer::forDisplay($renamed) . '.', $logger->messagesAt(LogLevel::Debug));
     }
 
     public function testMultipleTargetsAndEmptyTargetsKeepTheirOrder(): void

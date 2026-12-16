@@ -224,7 +224,7 @@ final class UploadSubtitlesCoverageTest extends TestCase
         $task = $this->task();
         self::assertSame([], $task->provideFiles(self::createStub(BatchProgressListener::class), null));
         $result = $task->processItem(new TaskRunFile($this->target));
-        self::assertSame([true, ResultSubtype::LogicFailure, "The upload has no entry for this file\n" . $this->target], [$result->isFailure(), $result->getSubtype(), $result->getMessage()]);
+        self::assertSame([true, ResultSubtype::LogicFailure, "The upload has no entry for this file\n" . PathNormalizer::forDisplay($this->target)], [$result->isFailure(), $result->getSubtype(), $result->getMessage()]);
     }
 
     /**

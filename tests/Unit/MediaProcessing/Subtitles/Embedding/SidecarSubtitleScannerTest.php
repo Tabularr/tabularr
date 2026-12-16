@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaProcessing\Subtitles\Embedding;
 
 use App\Core\Models\ResultSubtype;
+use App\Core\Utils\PathNormalizer;
 use App\MediaProcessing\Subtitles\Embedding\SidecarSubtitleScanner;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\WindowsReadDeny;
@@ -381,7 +382,7 @@ final class SidecarSubtitleScannerTest extends TestCase
         $result = (new SidecarSubtitleScanner())->scan($video, ['srt']);
 
         self::assertTrue($result->isFailure());
-        self::assertStringStartsWith("The folder could not be listed\n" . dirname($video) . ': ', $result->getMessage());
+        self::assertStringStartsWith("The folder could not be listed\n" . PathNormalizer::forDisplay(dirname($video)) . ': ', $result->getMessage());
         self::assertStringNotContainsString('scandir', $result->getMessage());
         self::assertTrue($result->isSubtype(ResultSubtype::FileSystemFailure));
     }

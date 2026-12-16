@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Audio\Models\AudioFile;
 use App\MediaProcessing\Audio\Models\AudioTrack;
@@ -343,7 +344,7 @@ final class AudioProcessorDelayFixTest extends TestCase
         self::assertTrue($result->isFailure());
         // Which track failed, by path. One message covers every track in the file.
         self::assertSame(
-            'FFmpeg failed to process the audio track ' . $this->sourcePath . ': rc=1',
+            'FFmpeg failed to process the audio track ' . PathNormalizer::forDisplay($this->sourcePath) . ': rc=1',
             $result->getMessage(),
         );
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaManager\TitleFolders;
 
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqliteRetryPolicy;
@@ -169,6 +170,40 @@ class MediaTitleFolderChoiceRepository
         $found = $row->getValue();
 
         return Result::successWithNullableObject($found === null ? null : MediaTitleFolderChoice::fromRow($found), MediaTitleFolderChoice::class, 'Read the kept folder name.', LogLevel::Debug);
+    }
+
+    /**
+     * The years the library holds for the title at a folder: the title's own year and the year each
+     * media manager in use holds it with, which a folder format writes into the folder's name. A
+     * provider's year is left out, because the cut it serves sends a folder name to Sonarr or Radarr,
+     * which a year nobody confirmed must never decide. Shorten
+     * Long Paths for Windows reads by them where the year stands in a folder's name.
+     *
+     * @return Result<list<int>>
+     */
+    public function yearsOfTitleAt(string $titlePath): Result
+    {
+        $rows = $this->runner->fetchAll(
+            /* sql-identifier: the connection test is ConnectionInUseSql's code-built SQL, and the path is bound */
+            'SELECT mt.release_year AS year FROM media_titles mt
+              WHERE mt.title_path = :title_path AND mt.release_year IS NOT NULL
+             UNION
+             SELECT mm.year FROM media_titles mt
+               JOIN mediamanager_titles mm ON mm.media_title_id = mt.id
+              WHERE mt.title_path = :title_path AND mm.year IS NOT NULL AND ' . ConnectionInUseSql::predicate('mm.connection_id'),
+            [':title_path' => [PathNormalizer::normalize($titlePath), SQLITE3_TEXT]],
+            'yearsOfTitleAt',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+
+        return Result::successWithArray(
+            array_values(array_unique(array_map(static fn(array $row): int => RowCast::int($row['year'] ?? null), $rows->getValue()))),
+            'Read the years of the title.',
+            LogLevel::Debug,
+        );
     }
 
     /**

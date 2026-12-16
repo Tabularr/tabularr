@@ -13,6 +13,7 @@ use App\Core\Logging\BootErrorLog;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Net\AddressRedactor;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\PathNormalizer;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -105,7 +106,7 @@ final class SupportLogsExportSystemTaskTest extends TestCase
         } finally {
             restore_error_handler();
         }
-        $reason = 'Failed to create the support export folder: ' . $directory;
+        $reason = 'Failed to create the support export folder: ' . PathNormalizer::forDisplay($directory);
 
         self::assertTrue($result->isRuntimeFailure());
         self::assertSame([$reason, 'SupportLogsExportSystemTask'], [$result->getMessage(), $result->getCategory()]);

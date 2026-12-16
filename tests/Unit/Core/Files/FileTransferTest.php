@@ -16,6 +16,7 @@ use App\Core\Files\TransferVerification;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\PathNormalizer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\WithoutErrorHandler;
 use PHPUnit\Framework\TestCase;
@@ -1381,7 +1382,7 @@ final class FileTransferTest extends TestCase
 
         foreach ([$this->transfer(sameDevice: true)->rewriteInPlace($path, 'new', TransferOptions::labeled('clean-subtitle')), $this->transfer(sameDevice: true)->opensForRewrite($path, TransferOptions::labeled('clean-subtitle'))] as $result) {
             self::assertTrue($result->isFailure());
-            self::assertStringStartsWith("The file could not be written\n" . $path . ': ', $result->getMessage());
+            self::assertStringStartsWith("The file could not be written\n" . PathNormalizer::forDisplay($path) . ': ', $result->getMessage());
         }
         self::assertFileDoesNotExist($path);
     }

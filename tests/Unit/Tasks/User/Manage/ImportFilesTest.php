@@ -8,6 +8,7 @@ use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
 use App\Library\FileUse\FileUseInspector;
@@ -201,7 +202,7 @@ final class ImportFilesTest extends TestCase
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         $this->assertNormalLog($logger, 'The destination already contains this file name, so the file is skipped.');
-        self::assertContains('Destination: ' . $newPath, $logger->messagesAt(\App\Core\Models\LogLevel::Debug));
+        self::assertContains('Destination: ' . PathNormalizer::forDisplay($newPath), $logger->messagesAt(\App\Core\Models\LogLevel::Debug));
 
         self::assertTrue($outcome->isSkipped());
         self::assertSame('the file that was already there', file_get_contents($newPath));

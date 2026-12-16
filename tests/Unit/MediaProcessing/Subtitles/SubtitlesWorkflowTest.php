@@ -10,6 +10,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
@@ -987,7 +988,7 @@ final class SubtitlesWorkflowTest extends TestCase
         };
 
         $this->assertTrue($result->isFailure());
-        $this->assertStringStartsWith("The subtitle could not be read\n" . $gone . ': ', $result->getMessage());
+        $this->assertStringStartsWith("The subtitle could not be read\n" . PathNormalizer::forDisplay($gone) . ': ', $result->getMessage());
     }
 
     /** A sidecar that refuses the write stays as it is, and no copy of it goes to the trash. */

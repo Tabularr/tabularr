@@ -55,6 +55,7 @@ final class TitleOwnYearReadersTest extends TestCase
         'Library/Rename/TemplateContextLoader.php#date' => 'mtd.release_date AS title_release_date',
         'Nfo/Writing/NfoComposer.php#date' => "'release_date'",
         'Web/Api/V1/Queries/TitleRecord.php' => 'd.release_date',
+        'MediaManager/TitleFolders/MediaTitleFolderChoiceRepository.php' => 'SELECT mt.release_year AS year FROM media_titles mt',
     ];
 
     /** @return iterable<string, array{string, string}> */

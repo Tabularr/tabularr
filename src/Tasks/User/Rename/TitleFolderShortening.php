@@ -20,6 +20,7 @@ use App\Library\Rename\SidecarFiles;
 use App\Library\Rename\SidecarFolderListing;
 use App\MediaManager\MediaManagerPathContexts;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
+use App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository;
 use App\Tasks\User\Manage\MovedAlong;
 
 /**
@@ -29,7 +30,9 @@ use App\Tasks\User\Manage\MovedAlong;
  *
  * A title is planned once per run. Every video below its folder is measured, and the folder loses
  * the most characters any of them needs, cut by {@see TitleFolderCut}, so the year and the tags in
- * brackets or braces stay and no season folder, library root, or other folder changes. A title no
+ * brackets or braces stay and no season folder, library root, or other folder changes. The cut reads
+ * the year by the title's years in the library, so a year that Replace Special Characters joined to
+ * the title stays, and a number in a title whose naming writes no year is cut as title text. A title no
  * Sonarr or Radarr holds keeps its folder. {@see KeptTitleFolderMove} has the media manager move the
  * folder and keeps the shorter name on purpose, so Rename Title Folders to Match Media Manager never
  * gives the long name back.
@@ -53,6 +56,7 @@ class TitleFolderShortening
         private readonly RenamedNameFitter $fitter,
         private readonly SidecarFiles $sidecarFiles,
         private readonly ResultHandler $resultHandler,
+        private readonly MediaTitleFolderChoiceRepository $folderChoices,
     ) {}
 
     /** Forgets the plans and moves of the last run, because the task object outlives a run. */
@@ -173,7 +177,8 @@ class TitleFolderShortening
         if ($helped === []) {
             return TitleFolderPlan::kept($titlePath, 'a shorter folder does not help any of its files', $manager);
         }
-        $newName = TitleFolderCut::cut(basename($titlePath), $loss, $folderFloor);
+        $years = $this->folderChoices->yearsOfTitleAt($titlePath)->log($this->resultHandler, __METHOD__);
+        $newName = TitleFolderCut::cut(basename($titlePath), $loss, $folderFloor, $years->isSuccess() ? $years->getValue() : []);
         if ($newName === null) {
             return TitleFolderPlan::kept($titlePath, sprintf(
                 'its files need it to lose %s, and its title would then keep fewer characters than the %d of Fewest Characters Kept in the Folder\'s Title',

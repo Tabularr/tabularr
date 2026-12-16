@@ -582,7 +582,7 @@ final class ScannedFilePipelineTest extends TestCase
             $state->getPendingMediaInfoIds(), $state->drainNewRowIds(), $state->getChangedTitlePaths(), $state->takeGoneFolders()]);
         self::assertSame([], $logger->messagesAt(\App\Core\Models\LogLevel::Warning));
         self::assertContains(
-            $this->realFile . ' was replaced or removed after the walk listed it.',
+            PathNormalizer::forDisplay($this->realFile) . ' was replaced or removed after the walk listed it.',
             $logger->messagesAt(\App\Core\Models\LogLevel::Info),
         );
     }
@@ -866,7 +866,7 @@ final class ScannedFilePipelineTest extends TestCase
         self::assertSame([], $state->getChangedTitlePaths());
         self::assertCount(1, $warnings, 'A file that cannot be filed must say so once per file, at warning level.');
         self::assertStringContainsString('No configured library owns this path', $warnings[0]);
-        self::assertStringContainsString($this->realFile, $warnings[0]);
+        self::assertStringContainsString(PathNormalizer::forDisplay($this->realFile), $warnings[0]);
         // …and it has to be COUNTED, not only logged. The warnings above exist for
         // someone already reading the log; this is the number that carries the refusal
         // into the task's result counts and its closing sentence, so a run that indexed
@@ -3955,7 +3955,7 @@ final class ScannedFilePipelineTest extends TestCase
             $warnings,
         );
         self::assertContains(
-            'Cannot read file stats, skipping: ' . $locked . ': it may have been removed mid-scan, or this account cannot read it',
+            'Cannot read file stats, skipping: ' . PathNormalizer::forDisplay($locked) . ': it may have been removed mid-scan, or this account cannot read it',
             $warnings,
         );
         self::assertSame([], array_values(array_filter(

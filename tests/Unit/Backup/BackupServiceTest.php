@@ -48,6 +48,7 @@ use App\Core\Models\ResultSubtype;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\Cast;
 use App\Core\Utils\GzipFile;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SettingsPath;
@@ -863,7 +864,7 @@ final class BackupServiceTest extends TestCase
         $result = $service->createBackup('doomed');
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString($this->backupDir, $result->getMessage());
+        self::assertStringContainsString(PathNormalizer::forDisplay($this->backupDir), $result->getMessage());
         self::assertStringContainsString('Permission denied', $result->getMessage());
         self::assertStringContainsString(SettingsPath::Backups->value, $result->getMessage());
         self::assertSame(
@@ -1977,7 +1978,7 @@ final class BackupServiceTest extends TestCase
             'The backup was not made, because the disk that holds the database is too full for its copy: it needs '
             . (new \App\Core\Utils\ByteFormatter())->format($needed) . ' free on ' . self::diskNameOf($this->liveDir)
             . ', which has ' . (new \App\Core\Utils\ByteFormatter())->format(1000) . ' free. The copy is made in '
-            . $this->liveDir . '/.backup-working before it moves to the backup folder. Free up space on that disk and back up again.',
+            . PathNormalizer::forDisplay($this->liveDir . '/.backup-working') . ' before it moves to the backup folder. Free up space on that disk and back up again.',
             ReaderMessage::of($result),
         );
         self::assertSame([$this->liveDir], $asked);
@@ -3750,7 +3751,7 @@ final class BackupServiceTest extends TestCase
         $message = match ($problem) {
             'old' => 'The backup is at schema v80, and this version of Tabularr updates databases from schema v81 onward. Choose a backup taken at v81 or newer.',
             'new' => 'The backup was made by a newer version of Tabularr, at schema v9999, and this version reads schemas up to v' . SchemaMigrator::SCHEMA_VERSION . '. Update Tabularr before you restore it.',
-            default => 'Failed to decompress backup: ' . $archive,
+            default => 'Failed to decompress backup: ' . PathNormalizer::forDisplay($archive),
         };
         self::assertSame([true, $message, 'original', true, [], 1], [
             $result->isFailure(), $result->getMessage(), file_get_contents($livePath), is_file($archive),
@@ -3933,7 +3934,7 @@ final class BackupServiceTest extends TestCase
         if ($id > 0) {
             $path = $path === '' ? '' : $this->missingFile;
             $this->insertBackup('missing', $path);
-            $message .= $path;
+            $message .= PathNormalizer::forDisplay($path);
         }
         $result = $this->createServiceWithSettings(['backups.auto_backup_before_restore' => '1'], $this->backupDir)->restoreBackup($id)
             ->log(self::createStub(ResultHandler::class), 'test');
@@ -3990,7 +3991,7 @@ final class BackupServiceTest extends TestCase
         // The backup's own reason reaches the reader, between what happened and the way on.
         self::assertSame(
             'The backup before the restore failed, so nothing was restored. The backup folder cannot be written: '
-            . $this->backupDir . ': Disk full. No backup can be created until that is fixed. Check ownership and permissions on it, or set a '
+            . PathNormalizer::forDisplay($this->backupDir) . ': Disk full. No backup can be created until that is fixed. Check ownership and permissions on it, or set a '
             . 'different backup folder in ' . SettingsPath::Backups->value . '. To restore without that backup, turn off Backup Before Restore in ' . SettingsPath::Backups->value . '.',
             $result->getMessage(),
         );

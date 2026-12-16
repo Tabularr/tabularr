@@ -348,7 +348,7 @@ final class LibraryRepositoryTest extends TestCase
         self::assertStringContainsString('Bravo', $message);
         self::assertSame('The path "/media/shared" of the library "Alpha" holds "/media/shared/inside", which is already a path of the library "Bravo", and one library path cannot hold another.', $message);
         self::assertSame(
-            'The path "Z:/shared" of the library "Alpha" holds "Z:/shared/inside", which is already a path of the library "Bravo", and one library path cannot hold another.',
+            'The path "Z:\\shared" of the library "Alpha" holds "Z:\\shared\\inside", which is already a path of the library "Bravo", and one library path cannot hold another.',
             ReaderMessage::of($result, static fn(string $path): string => str_replace('/media', 'Z:', $path)),
             'the answer spells both paths itself',
         );

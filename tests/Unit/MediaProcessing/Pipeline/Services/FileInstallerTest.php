@@ -8,6 +8,7 @@ use App\Config\Cli\RunOptions;
 use App\Core\Files\FileTransfer;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashFailure;
 use App\Library\Cleanup\TrashPathProvider;
@@ -724,7 +725,7 @@ final class FileInstallerTest extends TestCase
 
         $kept = $this->tempDir . '/Episode.mp4';
         self::assertTrue($result->isFailure());
-        self::assertSame($refusal . ' The original stays at ' . $original . ', and the new file was kept beside it as ' . $kept . '.', $result->getMessage());
+        self::assertSame(PathNormalizer::forDisplay($refusal) . ' The original stays at ' . PathNormalizer::forDisplay($original) . ', and the new file was kept beside it as ' . PathNormalizer::forDisplay($kept) . '.', $result->getMessage());
         self::assertSame('original', file_get_contents($original));
         self::assertSame('converted', file_get_contents($kept));
         self::assertFileDoesNotExist($temp);
@@ -759,7 +760,7 @@ final class FileInstallerTest extends TestCase
         $result = $this->installer->installNewVersion($this->item($original), $temp);
 
         self::assertTrue($result->isFailure());
-        self::assertStringEndsWith('kept beside it as ' . $this->tempDir . '/Episode_1.mkv.', $result->getMessage());
+        self::assertStringEndsWith('kept beside it as ' . PathNormalizer::forDisplay($this->tempDir . '/Episode_1.mkv') . '.', $result->getMessage());
         self::assertSame('remuxed', file_get_contents($this->tempDir . '/Episode_1.mkv'));
         self::assertSame('original', file_get_contents($original));
     }
@@ -796,6 +797,6 @@ final class FileInstallerTest extends TestCase
 
         self::assertInstanceOf(Result::class, $checked);
         self::assertTrue($checked->isFailure());
-        self::assertStringStartsWith("The output could not be read\n" . $path . ': Read of ', $checked->getMessage());
+        self::assertStringStartsWith("The output could not be read\n" . PathNormalizer::forDisplay($path) . ': Read of ', $checked->getMessage());
     }
 }

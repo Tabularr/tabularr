@@ -20,6 +20,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DirectoryTools;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashLocations;
 use App\Library\Cleanup\TrashRootJudgment;
@@ -341,7 +342,7 @@ final class TrashRetentionSweeperTest extends TestCase
 
         $result = $this->sweeper(['tasks.trash.retention_days' => 30], logger: $logger)->run();
 
-        self::assertSame($expired ? ['Expired trashed media file: ' . $media, 'Expired backup copy: ' . $backup] : [], array_slice($debugMessages, 1));
+        self::assertSame($expired ? ['Expired trashed media file: ' . PathNormalizer::forDisplay($media), 'Expired backup copy: ' . PathNormalizer::forDisplay($backup)] : [], array_slice($debugMessages, 1));
 
         self::assertSame([true, $expired ? 2 : 0, !$expired, !$expired,
             $expired ? TrashRemovalReason::EXPIRED : null, $expired ? null : \App\Core\Utils\PathNormalizer::normalize($backup)], [

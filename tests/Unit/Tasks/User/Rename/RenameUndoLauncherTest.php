@@ -90,7 +90,7 @@ final class RenameUndoLauncherTest extends TestCase
         $result = $this->launcher($this->job(), self::MOVES, $this->unreadableMediaFiles($this->createTemporaryDirectory('undo-unread')), $handler)->launch(9);
 
         self::assertSame(
-            [true, 'Task #9 cannot be undone, because the database did not answer about D:/tv/a.mkv.'],
+            [true, 'Task #9 cannot be undone, because the database did not answer about D:\\tv\\a.mkv.'],
             [$result->isDatabaseFailure(), $result->getMessage()],
         );
     }

@@ -6,6 +6,7 @@ namespace Tests\Unit\MediaProcessing\Subtitles;
 
 use App\Config\SettingsRegistry;
 use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
 use App\MediaProcessing\Subtitles\SubtitleBytes;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -141,7 +142,7 @@ final class SubtitleBytesTest extends TestCase
     private function assertUnreadable(Result $result): void
     {
         self::assertTrue($result->isFailure());
-        self::assertStringStartsWith("The subtitle could not be read\n" . $this->path . ': ', $result->getMessage());
+        self::assertStringStartsWith("The subtitle could not be read\n" . PathNormalizer::forDisplay($this->path) . ': ', $result->getMessage());
         self::assertStringNotContainsString('gave no reason', $result->getMessage());
     }
 }

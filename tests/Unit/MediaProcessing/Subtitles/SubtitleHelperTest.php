@@ -6,6 +6,7 @@ namespace Tests\Unit\MediaProcessing\Subtitles;
 
 use App\Config\Cli\RunOptions;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\StringUtils;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Subtitles\SubtitleFile;
@@ -254,7 +255,7 @@ final class SubtitleHelperTest extends TestCase
         $result = $this->helper->writePlaceholderIfEmpty($path);
 
         self::assertTrue($result->isFailure());
-        self::assertStringStartsWith("The subtitle could not be read\n" . $path . ': ', $result->getMessage());
+        self::assertStringStartsWith("The subtitle could not be read\n" . PathNormalizer::forDisplay($path) . ': ', $result->getMessage());
         self::assertFileDoesNotExist($path);
     }
 
@@ -272,7 +273,7 @@ final class SubtitleHelperTest extends TestCase
         chmod($path, 0666);
 
         self::assertTrue($result->isFailure());
-        self::assertStringStartsWith("The subtitle could not be written\n" . $path . ': ', $result->getMessage());
+        self::assertStringStartsWith("The subtitle could not be written\n" . PathNormalizer::forDisplay($path) . ': ', $result->getMessage());
         self::assertSame('', $holds);
     }
 
@@ -303,7 +304,7 @@ final class SubtitleHelperTest extends TestCase
         self::assertFileDoesNotExist($after);
         self::assertCount(3, $warnings);
         foreach ([$idx, $folder . '/stuck.sub', $stuck] as $index => $path) {
-            self::assertStringStartsWith('A temporary file could not be deleted: ' . $path . ': ', $warnings[$index]);
+            self::assertStringStartsWith('A temporary file could not be deleted: ' . PathNormalizer::forDisplay($path) . ': ', $warnings[$index]);
         }
     }
 

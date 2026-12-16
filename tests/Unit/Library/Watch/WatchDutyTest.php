@@ -18,6 +18,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Exclusions\AppFolder;
 use App\Library\Exclusions\AppFolderPlace;
@@ -573,7 +574,7 @@ final class WatchDutyTest extends TestCase
             $warnings = $this->logLines(LogLevel::Warning, $locked);
             self::assertCount(1, $warnings, 'A folder that stays unreadable is one Events row.');
             self::assertSame(
-                'Not watching ' . $locked . ', because Tabularr cannot read it. It belongs to sonarr and group media.'
+                'Not watching ' . PathNormalizer::forDisplay($locked) . ', because Tabularr cannot read it. It belongs to sonarr and group media.'
                 . ' Run "sudo usermod -aG media tabularr" and then "sudo systemctl restart tabularr".'
                 . ' The watcher keeps watching any other library folders and adds this one when it can read it.',
                 $warnings[0],
@@ -1514,7 +1515,7 @@ final class WatchDutyTest extends TestCase
         $folder = $root . '/CHINESE/Second Time is a Charm (2019)';
 
         self::assertSame([$folder], $this->reachableScanTargets([$folder]));
-        self::assertSame([$folder . ' no longer exists — scanning it anyway so the files indexed under it are reconciled as deleted.'], $this->logLines(LogLevel::Verbose, 'no longer exists — scanning it anyway'));
+        self::assertSame([PathNormalizer::forDisplay($folder) . ' no longer exists — scanning it anyway so the files indexed under it are reconciled as deleted.'], $this->logLines(LogLevel::Verbose, 'no longer exists — scanning it anyway'));
     }
 
     /**
@@ -2474,7 +2475,7 @@ final class WatchDutyTest extends TestCase
         foreach ($this->logger->entries as $entry) {
             $message = $entry['message'];
             $text = is_string($message) ? $message : implode(' ', $message);
-            if ($entry['level'] === $level && (($entry['category'] ?? '') === $needle || str_contains($text, $needle))) {
+            if ($entry['level'] === $level && (($entry['category'] ?? '') === $needle || str_contains(str_replace('\\', '/', $text), str_replace('\\', '/', $needle)))) {
                 $lines[] = $text;
             }
         }
@@ -3077,7 +3078,7 @@ final class WatchDutyTest extends TestCase
 
         self::assertSame([[$folder], [$folder]], $launched);
         self::assertSame(
-            ['The files under ' . $folder . ' stayed unchanged after their rescan, so the watcher stops looking at them.'],
+            ['The files under ' . PathNormalizer::forDisplay($folder) . ' stayed unchanged after their rescan, so the watcher stops looking at them.'],
             $this->logLines(LogLevel::Debug, 'stayed unchanged after their rescan'),
         );
         self::assertSame($asked, count($this->poller->calls), 'an ended tail asks the poller nothing more');

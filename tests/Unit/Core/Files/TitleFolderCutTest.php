@@ -162,4 +162,95 @@ final class TitleFolderCutTest extends TestCase
         );
         self::assertSame('The Long Movie Title... (2019) - Bluray-1080p', TitleFolderCut::cut('The Long Movie Title Goes On (2019) - Bluray-1080p', 5, 5));
     }
+
+    /** @return iterable<string, array{non-empty-string, non-empty-string}> */
+    public static function joinedYears(): iterable
+    {
+        yield 'a blank replacement' => ['Eighty Six2021 {tvdb-378609}', '2021 {tvdb-378609}'];
+        yield 'a digit replacement' => ['Eighty Six020210 {tvdb-378609}', '020210 {tvdb-378609}'];
+        yield 'the digit of the year' => ['Eighty Six220212 {tvdb-378609}', '220212 {tvdb-378609}'];
+        yield 'a title that ends in a number' => ['Apollo 1300019950 {tmdb-568}', '019950 {tmdb-568}'];
+        yield 'a letter replacement' => ['Eighty Sixx2021x {tvdb-378609}', 'x2021x {tvdb-378609}'];
+        yield 'an underscore' => ['Eighty Six_2021_ {tvdb-378609}', '_2021_ {tvdb-378609}'];
+        yield 'a space' => ['Eighty Six 2021 {tvdb-378609}', ' 2021 {tvdb-378609}'];
+        yield 'at the end of the name' => ['Eighty Six2021', '2021'];
+        yield 'a letter replacement and a separator' => ['Eighty Six!_A2021A_{tvdb-378609}_(tmdbid-1)', '_A2021A_{tvdb-378609}_(tmdbid-1)'];
+        yield 'a digit replacement and a separator' => ['Eighty Six!_020210_{tvdb-378609}', '_020210_{tvdb-378609}'];
+        yield 'a sign replacement and a separator' => ['Eighty Six!!2021!_{tvdb-378609}', '!2021!_{tvdb-378609}'];
+        yield 'a doubled replacement' => ['Eighty Six__2021__{tvdb-378609}', '__2021__{tvdb-378609}'];
+    }
+
+    /**
+     * Replace Special Characters joins the year to the title when the replacement is a digit or a
+     * blank with no space before the year, so Shorten the Title Folder takes the title's year from
+     * the library and keeps that text where the naming puts the year, and a second cut reads the
+     * same year again.
+     *
+     * @param non-empty-string $name
+     * @param non-empty-string $kept
+     */
+    #[DataProvider('joinedYears')]
+    public function testAYearJoinedToTheTitleStaysWhenTheLibraryKnowsIt(string $name, string $kept): void
+    {
+        $years = [str_contains($name, 'Apollo') ? 1995 : 2021];
+        [, $title, $after] = TitleFolderCut::parts($name, [], $years);
+
+        self::assertSame($kept, $after);
+        $cut = (string) TitleFolderCut::cut($name, 1, 1, $years);
+        self::assertStringEndsWith($kept, $cut, 'the year is never cut with the title');
+        self::assertSame($after, TitleFolderCut::parts($cut, [], $years)[2], 'a second cut reads the same year');
+        self::assertNotSame('', $title);
+    }
+
+    /**
+     * A name whose naming writes no year holds only title text, so a number at the end of the
+     * title that is not the title's year in the library is cut as title text, and a title that is
+     * only its year's number stays the title.
+     */
+    public function testTheLibrarysYearSettlesANumberThatOnlyLooksLikeAYear(): void
+    {
+        self::assertSame(['', 'Wonder Woman 1984', ' {tmdb-464052}'], TitleFolderCut::parts('Wonder Woman 1984 {tmdb-464052}', [], [2020]));
+        self::assertSame('Wonder Woman... {tmdb-464052}', TitleFolderCut::cut('Wonder Woman 1984 {tmdb-464052}', 2, 5, [2020]));
+        self::assertSame(['', 'Blade Runner 2049', ' 2017 {tmdb-335984}'], TitleFolderCut::parts('Blade Runner 2049 2017 {tmdb-335984}', [], [2017]));
+        self::assertSame(['', '1917', '2019'], TitleFolderCut::parts('19172019', [], [2019]));
+        self::assertSame(['', '1984', ' {tmdb-1}'], TitleFolderCut::parts('1984 {tmdb-1}', [], [1984]), 'a title that is only its year is its title');
+        self::assertSame(['', '-- -- --', ' --2017--'], TitleFolderCut::parts('-- -- -- --2017--', [], [2017]), 'a title of signs keeps its year');
+        self::assertSame(['', 'In the Year 2525', ' {tmdb-1}'], TitleFolderCut::parts('In the Year 2525 {tmdb-1}', [], [1969]));
+        self::assertSame(['', 'Old Film', ' 1750 {tmdb-1}'], TitleFolderCut::parts('Old Film 1750 {tmdb-1}', [], [1750]), 'any year the library holds counts');
+        self::assertSame(['', 'Far Future', '_2250_'], TitleFolderCut::parts('Far Future_2250_', [], [2250]));
+        self::assertSame(['', 'Gintama the Movie 2026...', ' {tvdbid=373124}'], TitleFolderCut::parts('Gintama the Movie 2026... {tvdbid=373124}', [], [2026]), 'a number a cut ended at is no year');
+        self::assertSame(['', 'Eighty Six', ' (2021) {tvdb-1}'], TitleFolderCut::parts('Eighty Six (2021) {tvdb-1}', [], [2020]), 'a year in parentheses is the year');
+        self::assertSame(['', '2021 Something', ' {tvdb-1}'], TitleFolderCut::parts('2021 Something {tvdb-1}', [], [2021]), 'a year with words after it is title text');
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function namesOutsideAscii(): iterable
+    {
+        yield 'decomposed accents, as a Mac share writes them' => [(string) \Normalizer::normalize('Le Fabuleux Destin d\'Amélie Poulain et ses Éclats', \Normalizer::FORM_D)];
+        yield 'composed accents' => ['Le Fabuleux Destin d\'Amélie Poulain et ses Éclats'];
+        yield 'emoji outside the basic plane' => ['🎬 Movie Night 🍿 With Friends 🎉 And More 🎈 Again'];
+        yield 'Japanese words' => ['誰も 知らない 長い旅の 終わりに ついに 家に 帰って きた'];
+        yield 'Greek' => ['Η Μεγάλη Περιπέτεια του Οδυσσέα στη Θάλασσα'];
+    }
+
+    /**
+     * Windows counts a path in UTF-16 units, so a cut makes at least the room asked for in those
+     * units, keeps whole characters, and keeps the year and the tag, also where a name holds
+     * decomposed accents or characters outside the basic plane, and a second cut reads the same year.
+     */
+    #[DataProvider('namesOutsideAscii')]
+    public function testANameOutsideAsciiIsMeasuredAsWindowsCountsIt(string $title): void
+    {
+        $name = $title . ' (2001) {tmdb-194}';
+        $units = static fn(string $text): int => intdiv(strlen((string) mb_convert_encoding($text, 'UTF-16LE', 'UTF-8')), 2);
+        foreach ([1, 5, 9] as $loss) {
+            $cut = TitleFolderCut::cut($name, $loss, 3, [2001]);
+            self::assertNotNull($cut, "a cut of $loss");
+            self::assertGreaterThanOrEqual($loss, $units($name) - $units($cut));
+            self::assertStringEndsWith('... (2001) {tmdb-194}', $cut);
+            self::assertTrue(mb_check_encoding($cut, 'UTF-8'));
+            self::assertTrue(str_starts_with($title, substr($cut, 0, -strlen('... (2001) {tmdb-194}'))), 'no character of the title is lost or changed');
+            self::assertSame(' (2001) {tmdb-194}', TitleFolderCut::parts($cut, [], [2001])[2]);
+        }
+    }
 }

@@ -152,4 +152,19 @@ final class LogTextTest extends TestCase
         self::assertTrue(LogText::names('could not open /media/Movies/.tmp/a.mkv for writing', '/media/Movies/.tmp'));
         self::assertFalse(LogText::names('could not open ' . LogText::path('/media/source/a.mkv') . ' for reading', $staging));
     }
+
+    /**
+     * A Windows path is named with backslashes, as Settings shows it, also where Tabularr stores it
+     * with forward slashes, and a path on Linux or a Mac keeps every separator, because a backslash
+     * is a character a name there may hold.
+     */
+    public function testAWindowsPathIsNamedWithBackslashes(): void
+    {
+        self::assertSame('C:\\media\\Videos\\Movies', LogText::path('C:/media/Videos/Movies'));
+        self::assertSame('C:\\TV\\Show', LogText::path('C:\\TV/Show'));
+        self::assertSame("D:\\\u{2068}סדרות\u{2069}\\Show", LogText::path('D:/סדרות/Show'));
+        self::assertSame('/media/TV/a\\b', LogText::path('/media/TV/a\\b'));
+        self::assertSame('//nas/media/TV', LogText::path('//nas/media/TV'));
+        self::assertTrue(LogText::names('the titles in ' . LogText::path('C:/media/TV') . ' were kept', 'C:/media/TV'));
+    }
 }

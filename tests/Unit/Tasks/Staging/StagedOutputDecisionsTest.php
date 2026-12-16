@@ -8,6 +8,7 @@ use App\Core\Files\FileTransfer;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Files\TempDirectoryNames;
 use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashPathProvider;
 use App\Tasks\Batch\Results\FileReport;
@@ -429,7 +430,7 @@ final class StagedOutputDecisionsTest extends TestCase
 
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('Rejected 0 of 1', $result->getMessage());
-        self::assertStringContainsString($path, $result->getMessage());
+        self::assertStringContainsString(PathNormalizer::forDisplay($path), $result->getMessage());
         self::assertSame('part 40', file_get_contents($row->files[0]->tempPath));
         self::assertSame('original', file_get_contents($row->sourcePath));
         if ($kind === 'directory') {

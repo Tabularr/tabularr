@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Cues;
 
+use App\Core\Utils\PathNormalizer;
 use App\MediaProcessing\Subtitles\Cues\Cue;
 use App\MediaProcessing\Subtitles\Cues\CueList;
 use App\MediaProcessing\Subtitles\Cues\CueListLoader;
@@ -121,7 +122,7 @@ final class CueListLoaderTest extends TestCase
         $result = CueListLoaderFactory::real()->fromPath($path);
 
         self::assertTrue($result->isFailure());
-        self::assertSame('Cannot read ' . $path . '.', $result->getMessage());
+        self::assertSame('Cannot read ' . PathNormalizer::forDisplay($path) . '.', $result->getMessage());
     }
 
     public function testAFileWithAnUnreadableExtensionIsRefusedBeforeItIsRead(): void

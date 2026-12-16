@@ -79,6 +79,17 @@ class MediaManagerTitleRepository
         'DELETE FROM mediamanager_titles WHERE media_title_id = :media_title_id AND connection_id IN (%s)',
     ];
 
+    /**
+     * The deletes of {@see REBIND_DELETES} that take a title's file, episode, and season rows of a
+     * connection, which {@see adoptRemoteId()} runs where the title's ID changed.
+     */
+    private const array FILE_ID_DELETES = [
+        self::REBIND_DELETES[0],
+        self::REBIND_DELETES[1],
+        self::REBIND_DELETES[2],
+        self::REBIND_DELETES[3],
+    ];
+
     /** What {@see release()} keeps of a title's row for {@see MediaManagerSatelliteRepository::findAddFacts()}. */
     private const string KEPT_FACTS = 'service, quality_profile, monitored, series_type, genres_json, tvdb_id, tmdb_id, musicbrainz_artist_id, musicbrainz_release_group_id, artist_title';
 
@@ -356,6 +367,12 @@ class MediaManagerTitleRepository
      * is built anew, so a row written before then names another item, and a change sent by that ID
      * would reach it. A title with no row of the connection is left as it is.
      *
+     * Where the ID changed, the title's file, episode, and season rows of the connection go, as
+     * {@see release()} takes them, because their IDs come from the same database and may name
+     * another title's files there, which Release Info sends its edits by. The title row and its
+     * names stay, and the next sync that finds the title at its folder writes those rows again.
+     * The deletes run inside the caller's transaction.
+     *
      * @return Result<bool> whether the row changed
      */
     public function adoptRemoteId(int $mediaTitleId, int $connectionId, string $remoteId): Result
@@ -373,8 +390,24 @@ class MediaManagerTitleRepository
         if ($updated->isFailure()) {
             return $updated;
         }
+        $changed = (int) $updated->getValue() > 0;
+        if ($changed) {
+            $connections = SqlFragment::placeholders([$connectionId], new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            foreach (self::FILE_ID_DELETES as $sql) {
+                /* sql-identifier: FILE_ID_DELETES contains static SQL and the connection placeholders carry bound ids */
+                $deleted = $this->sqliteStatementRunner->execute(
+                    sprintf($sql, $connections->sql),
+                    [':media_title_id' => [$mediaTitleId, SQLITE3_INTEGER]] + $connections->bindings,
+                    'remove the file, episode, and season rows a manager wrote under an old ID of the title',
+                    LogCategory::forClass(self::class),
+                );
+                if ($deleted->isFailure()) {
+                    return $deleted;
+                }
+            }
+        }
 
-        return Result::successWithBool((int) $updated->getValue() > 0, 'The title names the item its manager holds it as.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithBool($changed, 'The title names the item its manager holds it as.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
