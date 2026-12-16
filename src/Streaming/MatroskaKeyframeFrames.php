@@ -79,10 +79,57 @@ final class MatroskaKeyframeFrames
         return $result;
     }
 
-    /** @return Result<MatroskaKeyframeList|null> */
-    private function walk(MediaFileWindow $window, int $fileBytes, MatroskaVideoIndex $index): Result
+    /**
+     * The time in ticks of the file's first video block, the first frame its first cluster that
+     * holds video shows, or null when no video block can be read. A file without Cues says where
+     * its video starts by this block alone, and the walk stops at it.
+     *
+     * @return Result<int|null>
+     */
+    public function firstVideoTicks(string $realFilePath, MatroskaVideoIndex $index): Result
+    {
+        error_clear_last();
+        $handle = @fopen(WindowsLongPath::forPhp($realFilePath), 'rb');
+        if ($handle === false) {
+            return Result::fileSystemFailure('Could not open the file: ' . PhpErrorMessage::last('it cannot be opened'));
+        }
+        $first = null;
+        try {
+            $stat = fstat($handle);
+            if ($stat === false) {
+                return Result::fileSystemFailure('Could not read the size of the file');
+            }
+            stream_set_read_buffer($handle, 0);
+            $walked = $this->walk(new MediaFileWindow($handle, self::READ_AHEAD_BYTES), $stat['size'], $index, static function (int $ticks) use (&$first): bool {
+                $first = $ticks;
+
+                return true;
+            });
+        } finally {
+            fclose($handle);
+        }
+        if ($walked->isFailure()) {
+            return $walked;
+        }
+
+        return Result::successWithNullableInt($first, '', LogLevel::Debug);
+    }
+
+    /**
+     * Walks the clusters and hands each video frame to `$sink`, which says whether the walk
+     * stops there. Without a sink the frames go to a collector of the keyframes.
+     *
+     * @param ?\Closure(int, int, bool): bool $sink
+     * @return Result<MatroskaKeyframeList|null>
+     */
+    private function walk(MediaFileWindow $window, int $fileBytes, MatroskaVideoIndex $index, ?\Closure $sink = null): Result
     {
         $collector = new MatroskaKeyframeCollector();
+        $sink ??= static function (int $ticks, int $bytes, bool $keyframe) use ($collector): bool {
+            $collector->add($ticks, $bytes, $keyframe);
+
+            return false;
+        };
         $maxClusterTicks = intdiv(PHP_INT_MAX, $index->timestampScale) - 0x8000;
         $end = min($index->segmentEnd, $fileBytes);
         $position = $index->firstClusterPosition ?? $end;
@@ -108,9 +155,13 @@ final class MatroskaKeyframeFrames
             }
             $elementEnd = $dataStart + $header['size'];
             if ($header['id'] === self::ID_CLUSTER) {
-                $walked = $this->walkCluster($window, $dataStart, $elementEnd, $fileBytes, $index->trackNumber, $maxClusterTicks, $collector, $elements);
+                $stopped = false;
+                $walked = $this->walkCluster($window, $dataStart, $elementEnd, $fileBytes, $index->trackNumber, $maxClusterTicks, $sink, $elements, $stopped);
                 if ($walked !== null) {
                     return $walked;
+                }
+                if ($stopped) {
+                    return self::unreadable();
                 }
             }
             if (++$elements > self::MAX_ELEMENTS) {
@@ -123,8 +174,10 @@ final class MatroskaKeyframeFrames
     }
 
     /**
-     * Feeds a cluster's video frames to the collector, null when the walk goes on.
+     * Feeds a cluster's video frames to the sink, null when the walk goes on. `$stopped` is set
+     * when the sink asked the walk to stop.
      *
+     * @param \Closure(int, int, bool): bool $sink
      * @return Result<MatroskaKeyframeList|null>|null
      */
     private function walkCluster(
@@ -134,8 +187,9 @@ final class MatroskaKeyframeFrames
         int $fileBytes,
         int $track,
         int $maxClusterTicks,
-        MatroskaKeyframeCollector $collector,
+        \Closure $sink,
         int &$elements,
+        bool &$stopped,
     ): ?Result {
         $clusterTicks = null;
         $position = $start;
@@ -184,7 +238,11 @@ final class MatroskaKeyframeFrames
                 if ($clusterTicks === null || ($block['flags'] & self::BLOCK_LACING) !== 0) {
                     return self::unreadable();
                 }
-                $collector->add($clusterTicks + $block['offset'], $block['bytes'], $block['keyframe']);
+                if ($sink($clusterTicks + $block['offset'], $block['bytes'], $block['keyframe'])) {
+                    $stopped = true;
+
+                    return null;
+                }
             }
             $position = $childEnd;
         }

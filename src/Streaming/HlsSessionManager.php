@@ -84,6 +84,7 @@ final class HlsSessionManager
         private readonly HlsProcessSupervisor    $processSupervisor,
         private readonly MatroskaKeyframeIndex   $keyframeIndex,
         private readonly Mp4KeyframeIndex        $mp4KeyframeIndex,
+        private readonly MatroskaKeyframeFrames  $keyframeFrames,
     ) {}
 
     /**
@@ -265,15 +266,22 @@ final class HlsSessionManager
     }
 
     /**
-     * The time the first keyframe of a Matroska file is shown, read from its Cues, or 0.0 when the
-     * file has none, which is where nearly every video starts.
+     * The time the first keyframe of a Matroska file is shown, read from its Cues. A file without
+     * Cues says it by the time of its first video block, and a file whose video cannot be read
+     * gives 0.0, which is where nearly every video starts.
      */
     private function firstMatroskaKeyframe(string $realFilePath): float
     {
         $read = $this->keyframeIndex->videoIndex($realFilePath);
         $cues = $read->isSuccess() ? $read->getValue()?->cueSeconds() ?? [] : [];
+        if ($cues !== []) {
+            return $cues[0];
+        }
+        $track = $this->keyframeIndex->videoTrack($realFilePath);
+        $index = $track->isSuccess() ? $track->getValue() : null;
+        $first = $index === null ? null : $this->keyframeFrames->firstVideoTicks($realFilePath, $index);
 
-        return $cues[0] ?? 0.0;
+        return $index !== null && $first !== null && $first->isSuccess() && $first->getValue() !== null ? $index->seconds($first->getValue()) : 0.0;
     }
 
     /**

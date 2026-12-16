@@ -215,6 +215,33 @@ final class MatroskaKeyframeFramesTest extends TestCase
         self::assertStringStartsWith('Could not open the file: ', $result->getMessage());
     }
 
+    /**
+     * A file without Cues says where its video starts by its first video block, which the walk
+     * finds past the audio before it and past a first cluster with no video.
+     */
+    public function testTheFirstVideoBlockGivesTheTimeTheVideoStarts(): void
+    {
+        $path = $this->write(MatroskaClusterFixture::bytes([
+            ['ticks' => 0, 'blocks' => [['track' => self::A, 'offset' => 0, 'bytes' => 30]]],
+            ['ticks' => 1000, 'blocks' => [['track' => self::A, 'offset' => 0, 'bytes' => 30], ['track' => self::V, 'offset' => 5, 'bytes' => 500, 'key' => true, 'cue' => false], ['track' => self::V, 'offset' => 47, 'bytes' => 80]]],
+        ]));
+
+        $first = (new MatroskaKeyframeFrames(self::createStub(LoggerInterface::class)))->firstVideoTicks($path, $this->trackOf($path));
+
+        self::assertTrue($first->isSuccess(), $first->getMessage());
+        self::assertSame(1005, $first->getValue());
+    }
+
+    public function testAFileWithNoVideoBlockHasNoFirstVideoTime(): void
+    {
+        $path = $this->write(MatroskaClusterFixture::bytes([['ticks' => 0, 'blocks' => [['track' => self::A, 'offset' => 0, 'bytes' => 30]]]]));
+
+        $first = (new MatroskaKeyframeFrames(self::createStub(LoggerInterface::class)))->firstVideoTicks($path, $this->trackOf($path));
+
+        self::assertTrue($first->isSuccess(), $first->getMessage());
+        self::assertNull($first->getValue());
+    }
+
     /** @return array{ticks: int, blocks: list<array{track: int, offset: int, bytes: int, key?: bool, cue?: bool}>} */
     private function openGopCluster(int $ticks, bool $keyframeCued = true): array
     {
