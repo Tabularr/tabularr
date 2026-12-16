@@ -856,7 +856,10 @@ All notable changes to this project are documented here. The format follows
   closing line now says how many titles each connection does not have, such as "3 titles are not in
   Sonarr", which it never said of Lidarr, and the log names them. The run still finishes with errors when
   a connection did not answer or Tabularr could not save what it read. When a connection has none of the
-  titles it was asked about, the line says so and where to check its path mappings. A connection that
+  titles it was asked about, or none of the titles in a library folder of at least ten, the line and a
+  warning on the Events page say so and where to check its path mappings. A series or movie that Sonarr
+  or Radarr does not have but finds by the ID in its folder name is no longer shown as managed by it, and
+  Add Titles Back to Media Manager still adds it back the way it was. A connection that
   could not be asked in the run no longer counts as having been asked about the whole library.
 - **Library — A renamed file moves to the episode its new name gives.** Rename in Sonarr could leave a
   file on the episode of its old name, so a file renamed from S01E02 to S01E03 still counted under

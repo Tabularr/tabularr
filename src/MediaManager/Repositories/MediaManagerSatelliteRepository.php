@@ -345,8 +345,10 @@ class MediaManagerSatelliteRepository
 
     /**
      * What a media manager last held each title with, for adding the title back: its winning
-     * `mediamanager_titles` row, or, when that row holds no quality profile or there is none, what
-     * {@see MediaManagerTitleRepository::release()} kept as the manager let the title go. A title
+     * `mediamanager_titles` row, or, when there is none, what
+     * {@see MediaManagerTitleRepository::release()} kept as the manager let the title go. A row
+     * without a quality profile, which an earlier version wrote for a title the manager only looked
+     * up, gives way to one with a profile. A title
      * no media manager held has no entry. A connection that is off or deleted counts, because it is
      * the one that last held the title, and adding to it is refused with a reason that names it.
      *

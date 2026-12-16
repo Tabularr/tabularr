@@ -1296,7 +1296,9 @@ while another step shows, so Back keeps its scroll and every check and choice.
   index does not know is looked at on disk, and `FilesGoneFromDisk` says whether its file is gone, by the rule a
   library scan marks a file missing by. A path in a library folder is gone only while that library folder lists
   something, because a drive or share that is not mounted leaves an empty folder behind, and never under a share
-  that is away or does not answer. A path in no library folder is gone only where its own folder is on disk. Every
+  that is away or does not answer. A path in no library folder is gone only where its own folder is on disk. A path that names a file of the
+  series in another Unicode form, as a server on a Mac may list it, or in another letter case on a server on
+  Windows, names a file that is there. Every
   other path says nothing, as on a connection that lacks a path mapping, so its episode counts as before and the
   series' own files are not read for it.
 - Plex can show an episode under an older GUID than its service lists. `ServerEpisode::isSameAs()`
