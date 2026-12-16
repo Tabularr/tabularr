@@ -573,3 +573,158 @@ describe('queueAutoScanForPath()', () => {
         expect(postedPaths()).toEqual(['/media/library-c']);
     });
 });
+
+describe('a live update of the row the panel shows', () => {
+    /**
+     * Says that a burst of live updates drew these rows again, as app/row-mutation does.
+     *
+     * @param {number[]} ids
+     * @param {Array<[number, number]>} [replaced]
+     */
+    function redrawn(ids, replaced = []) {
+        document.dispatchEvent(new CustomEvent('media-rows-redrawn', {detail: {ids: new Set(ids), replacedBy: new Map(replaced)}}));
+    }
+
+    /** @param {string} html @param {number} [status] */
+    const page = (html, status = 200) => ({ok: status === 200, status, text: async () => html});
+
+    /** Opens file 304 in the panel and waits for it. */
+    async function openFile(fetchMock) {
+        document.body.innerHTML = '<section id="media-detail-panel"></section>';
+        fetchMock.mockImplementation(async () => page('<div class="media-detail"><h2>Arrival</h2><div class="pane"><button type="button">Links</button><p>Radarr</p></div></div>'));
+        openDetailForFile(304);
+        const panel = document.getElementById('media-detail-panel');
+        await vi.waitFor(() => expect(panel.querySelector('h2')).not.toBeNull());
+        panel.hidden = false;
+        fetchMock.mockClear();
+        return panel;
+    }
+
+    afterEach(() => {
+        closeDetailPanel();
+        grid = null;
+        document.body.innerHTML = '';
+        vi.unstubAllGlobals();
+    });
+
+    it('patches the open file in place, so a node the update leaves the same keeps its place and the focus', async () => {
+        const fetchMock = vi.fn();
+        vi.stubGlobal('fetch', fetchMock);
+        const panel = await openFile(fetchMock);
+        const heading = panel.querySelector('h2');
+        const button = panel.querySelector('button');
+        button.focus();
+        fetchMock.mockImplementation(async () => page('<div class="media-detail"><h2>Arrival</h2><div class="pane"><button type="button">Links</button><p>Not in Radarr</p></div></div>'));
+
+        redrawn([1, 304, 9]);
+
+        await vi.waitFor(() => expect(panel.textContent).toContain('Not in Radarr'));
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(fetchMock).toHaveBeenCalledWith('/media/304/detail', expect.objectContaining({method: 'GET'}));
+        expect(panel.querySelector('h2')).toBe(heading);
+        expect(document.activeElement).toBe(button);
+        expect(panel.classList.contains('is-loading')).toBe(false);
+    });
+
+    it('asks nothing for rows the panel does not show', async () => {
+        const fetchMock = vi.fn();
+        vi.stubGlobal('fetch', fetchMock);
+        await openFile(fetchMock);
+
+        redrawn([303, 305]);
+        await Promise.resolve();
+
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('asks once at a time, and once more after it for every update that came while it ran', async () => {
+        const fetchMock = vi.fn();
+        vi.stubGlobal('fetch', fetchMock);
+        await openFile(fetchMock);
+        /** @type {Array<(value: unknown) => void>} */
+        const answers = [];
+        fetchMock.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+
+        for (let burst = 0; burst < 5; burst++) {
+            redrawn([304]);
+        }
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        answers[0](page('<p>Second</p>'));
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+        answers[1](page('<p>Third</p>'));
+        const panel = document.getElementById('media-detail-panel');
+        await vi.waitFor(() => expect(panel.textContent).toContain('Third'));
+
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('follows the file that replaced the one it shows', async () => {
+        const fetchMock = vi.fn();
+        vi.stubGlobal('fetch', fetchMock);
+        const panel = await openFile(fetchMock);
+        fetchMock.mockImplementation(async () => page('<p>Arrival.mkv</p>'));
+
+        redrawn([304, 305], [[304, 305]]);
+
+        await vi.waitFor(() => expect(panel.textContent).toContain('Arrival.mkv'));
+        expect(fetchMock).toHaveBeenCalledWith('/media/305/detail', expect.objectContaining({method: 'GET'}));
+        expect(appState.activeDetailRowId).toBe(305);
+    });
+
+    it('closes when the file is no longer in the library, and keeps what it shows when the request fails', async () => {
+        const fetchMock = vi.fn();
+        vi.stubGlobal('fetch', fetchMock);
+        const panel = await openFile(fetchMock);
+        fetchMock.mockImplementation(async () => page('Busy', 503));
+        redrawn([304]);
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(panel.textContent).toContain('Radarr');
+
+        fetchMock.mockImplementation(async () => page('<p role="alert">File not found.</p>', 404));
+        redrawn([304]);
+
+        await vi.waitFor(() => expect(panel.innerHTML).toBe(''));
+        expect(appState.activeDetailRowId).toBeNull();
+    });
+
+    it('takes no answer for a row the person left while it was asked', async () => {
+        const fetchMock = vi.fn();
+        vi.stubGlobal('fetch', fetchMock);
+        const panel = await openFile(fetchMock);
+        /** @type {Array<(value: unknown) => void>} */
+        const answers = [];
+        fetchMock.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+        redrawn([304]);
+        openDetailForFile(410);
+        answers[1](page('<p>The row clicked</p>'));
+        await vi.waitFor(() => expect(panel.textContent).toContain('The row clicked'));
+
+        answers[0](page('<p>The row left</p>'));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(panel.textContent).toContain('The row clicked');
+    });
+
+    it('refreshes a title for a row of that title the grid drew again, and not for another title', async () => {
+        grid = {
+            indexOfId: (/** @type {number} */ id) => [7, 8].indexOf(id),
+            rowAt: (/** @type {number} */ index) => [{id: 7, attrs: {title_id: 42}}, {id: 8, attrs: {title_id: 43}}][index] ?? null,
+        };
+        document.body.innerHTML = '<section id="media-detail-panel"></section>';
+        const fetchMock = vi.fn(async () => page('<p>Title 42</p>'));
+        vi.stubGlobal('fetch', fetchMock);
+        loadTitleInDetailShell(42);
+        const panel = document.getElementById('media-detail-panel');
+        await vi.waitFor(() => expect(panel.textContent).toContain('Title 42'));
+        panel.hidden = false;
+        fetchMock.mockClear();
+
+        redrawn([8, 99]);
+        await Promise.resolve();
+        expect(fetchMock).not.toHaveBeenCalled();
+
+        redrawn([8, 7]);
+        expect(fetchMock).toHaveBeenCalledWith('/title/42/detail', expect.objectContaining({method: 'GET'}));
+    });
+});

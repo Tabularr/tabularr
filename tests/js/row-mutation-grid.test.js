@@ -329,3 +329,47 @@ describe("live updates on a list grid", () => {
         expect(grid.reload).toHaveBeenCalledTimes(1);
     });
 });
+
+describe("the rows a burst drew again, for the media panel", () => {
+    /** @returns {{heard: any[], stop: () => void}} */
+    function listen() {
+        /** @type {any[]} */
+        const heard = [];
+        const listener = (/** @type {Event} */ event) => heard.push(/** @type {CustomEvent} */ (event).detail);
+        document.addEventListener("media-rows-redrawn", listener);
+        return {heard, stop: () => document.removeEventListener("media-rows-redrawn", listener)};
+    }
+
+    it("names every row a burst changed, once for the burst, however many rows it holds", async () => {
+        grid = fakeGrid(4000, 30);
+        const {heard, stop} = listen();
+        handleRowMutation({action: "replace", media_file_id: 1003, media_file_ids: [], old_media_file_id: null});
+        handleRowMutation({action: "replace_many", media_file_id: 0, media_file_ids: Array.from({length: 3000}, (_, index) => 1000 + index), old_media_file_id: null});
+        handleRowMutation({action: "remove", media_file_id: 9000, media_file_ids: [], old_media_file_id: null});
+        expect(heard).toEqual([]);
+        await vi.advanceTimersByTimeAsync(150);
+        stop();
+
+        expect(heard).toHaveLength(1);
+        expect(heard[0].ids.size).toBe(3001);
+        expect(heard[0].ids.has(1003)).toBe(true);
+        expect(heard[0].ids.has(9000)).toBe(true);
+        expect(heard[0].replacedBy.size).toBe(0);
+    });
+
+    it("names the file that replaced another, on the canvas grid and on a list grid", async () => {
+        grid = fakeGrid(100, 20);
+        const {heard, stop} = listen();
+        handleRowMutation({action: "add_remove", media_file_id: 5000, media_file_ids: [], old_media_file_id: 1005});
+        await vi.advanceTimersByTimeAsync(150);
+        grid = {...fakeGrid(100, 20), listMode: true};
+        handleRowMutation({action: "add_remove_many", media_file_id: 0, media_file_ids: [6000, 6001], old_media_file_id: 1006});
+        await vi.advanceTimersByTimeAsync(150);
+        stop();
+
+        expect(heard).toHaveLength(2);
+        expect(heard[0].replacedBy.get(1005)).toBe(5000);
+        expect(heard[0].ids.has(1005)).toBe(true);
+        expect(heard[1].replacedBy.get(1006)).toBe(6000);
+    });
+});

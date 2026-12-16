@@ -8,7 +8,8 @@
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vitest";
 import {installActionDelegation} from "app/actions";
 import {postForm} from "app/csrf";
-import {closeSheet, initMediaPanelSheet, openDrawerSheet, restoreSheet} from "app/media-panel-sheet";
+import {carrySheetState, closeSheet, FILLED_PART, initMediaPanelSheet, openDrawerSheet, refreshFilledParts, restoreSheet} from "app/media-panel-sheet";
+import {morphChildren} from "app/dom-morph";
 import {openTitleTagDialog} from "app/title-tag-panel";
 
 vi.mock("app/csrf", () => ({
@@ -850,5 +851,67 @@ describe("the comparison panes", () => {
 
             expect(tagGroups()).toHaveLength(1);
         });
+    });
+});
+
+describe("a live update of the panel", () => {
+    /** Patches the panel to a fresh render of the band, as app/detail-panel does for a live update. */
+    function patchDetail() {
+        const panel = document.getElementById("media-detail-panel");
+        const template = document.createElement("template");
+        template.innerHTML = DETAIL.replace("Ambient", "Ambient Pop");
+        carrySheetState(panel, template.content);
+        morphChildren(panel, template.content, {opaque: FILLED_PART});
+        initMediaPanelSheet(panel, {reload: true});
+        return panel;
+    }
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("keeps the open tab and what a part of it holds, and patches that part from a fetch of its own", async () => {
+        window.htmx.ajax = vi.fn((method, url, {target}) => {
+            target.innerHTML = '<ul><li id="cast-1">Ann</li><li>Bo</li></ul>';
+            return Promise.resolve();
+        });
+        tabButton("cast").click();
+        await Promise.resolve();
+        const part = pane("cast").querySelector("[data-pane-src]");
+        const ann = document.getElementById("cast-1");
+        vi.stubGlobal("fetch", vi.fn(async () => ({ok: true, text: async () => '<ul><li id="cast-1">Ann</li><li>Cy</li></ul>'})));
+
+        patchDetail();
+
+        expect(shell().dataset.sheet).toBe("open");
+        expect(tabButton("cast").getAttribute("aria-selected")).toBe("true");
+        expect(pane("cast").hidden).toBe(false);
+        expect(pane("cast").querySelector("[data-pane-src]")).toBe(part);
+        expect(part.textContent).toContain("Bo");
+        expect(document.getElementById("genres").textContent).toContain("Ambient Pop");
+
+        await refreshFilledParts(document.getElementById("media-detail-panel"));
+
+        expect(fetch).toHaveBeenCalledWith("/partials/title/12/cast", expect.objectContaining({method: "GET"}));
+        expect(part.textContent).toContain("Cy");
+        expect(document.getElementById("cast-1")).toBe(ann);
+        expect(window.htmx.ajax).toHaveBeenCalledTimes(1);
+    });
+
+    it("lets a part of a closed tab fetch again on its next open, and keeps a part whose fetch failed", async () => {
+        window.htmx.ajax = vi.fn((method, url, {target}) => {
+            target.innerHTML = "<p>Tags of before</p>";
+            return Promise.resolve();
+        });
+        tabButton("tags").click();
+        await Promise.resolve();
+        tabButton("cast").click();
+        await Promise.resolve();
+        vi.stubGlobal("fetch", vi.fn(async () => ({ok: false, status: 503, text: async () => "Busy"})));
+
+        patchDetail();
+        await refreshFilledParts(document.getElementById("media-detail-panel"));
+
+        expect(pane("cast").textContent).not.toContain("Busy");
+        tabButton("tags").click();
+        expect(window.htmx.ajax).toHaveBeenCalledTimes(3);
     });
 });
