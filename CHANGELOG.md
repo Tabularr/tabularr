@@ -437,6 +437,10 @@ All notable changes to this project are documented here. The format follows
   case.** On a disk that tells upper and lower case apart, as most Linux disks do, a task that renames
   title folders took such a folder for the title's own. Sonarr or Radarr would then have moved the
   files into it and replaced files of the same name. The folder now keeps its name, with the reason.
+- **UI — A button no longer does the work of the button whose place it took.** When a page updates
+  while you watch it, one button can take the place of another. The new button then also sent the
+  request of the old one, and did not ask first. In a Task Monitor, Open Task could so ask a second
+  time to run a dry run for real or to retry a task. Each button now does only what its label says.
 - **UI — The preview plays an AVI whose video it could not copy.** An AVI with HEVC or H.264 video
   and B-frames, as most encoders write it, showed "Cannot read properties of null" in place of the
   video, because an AVI does not store when each picture is shown. The preview now asks to convert
