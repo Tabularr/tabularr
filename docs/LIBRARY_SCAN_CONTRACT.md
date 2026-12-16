@@ -3458,8 +3458,13 @@ Which scan reads the file once the write ends:
 
 | Setup | The scan after the write |
 |---|---|
-| Folder watcher on, and the write made on this machine or through its mount | The copy's last write is a `close_write` event, so the watcher scans the folder after its quiet period and reads the finished file. |
-| Folder watcher off, or a share written by another machine, which the watcher does not see | A page that shows a changed file has Check Files on Disk queue a Scan & Update of its folder while Auto-scan Folders with Changed Files is on, because the file changed after the last such scan started. A file no page shows waits for the next scan a schedule or a person starts. |
+| Any | The scan that left the file queues one plain scan of its folder, through `StillWrittenScanLauncher`, for the end of the file-use check's hot window, two minutes later. A scan that leaves the file again launches the same scan again, which moves its start later rather than adding another, so it reads the folder once the copy has ended. |
+| Folder watcher on, and the write made on this machine or through its mount | The copy's last write is a `close_write` event, so the watcher scans the folder after its quiet period and reads the finished file first. |
+| A page that shows the file, while Auto-scan Folders with Changed Files is on | Check Files on Disk queues a Scan & Update of the folder, because the file changed after the last such scan started, and it may read the file first. |
+
+The queued scan is the one that holds for a share written by another machine, which the watcher
+does not see, a library with the watcher off, and a file no page shows. A scan that another reason
+started first leaves it a walk of a folder whose files are read already.
 
 A scan of the same folder made while the write goes on leaves the file again, so a page left open
 on a file copied in place for eight minutes queues a Scan & Update at each check of its rows, as

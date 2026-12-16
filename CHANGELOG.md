@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Before You Update
 
+- **Security — You sign in to Tabularr once more after the update.** Each installation now names its
+  sign-in cookie by a key of its own, so two Tabularr servers that you open in one browser under one
+  address, such as two containers on one NAS, keep a sign-in each. The old cookie no longer counts,
+  so every browser shows the sign-in page once. An installation that asks for no sign-in shows its
+  pages as before.
 - **API — `tasks.queued` in the system summary no longer counts a task set to start later.** A run
   that waits for a start time set on it, such as a scheduled task that starts at midnight, is
   counted in `tasks.queued` of `GET /api/v1/system/summary` only once that time comes, so a Homarr,
@@ -472,11 +477,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Security — Two Tabularr servers opened in one browser keep a sign-in each.** Every installation
+  of the Linux package, and every container that keeps its data in `/config`, gave its sign-in
+  cookie the same name, so two of them opened in one browser under one address, at different ports,
+  took each other's sign-in. Their pages then had requests refused, and a video playing in one had
+  each of its parts refused once before it played. Each installation now names its cookies by a key
+  of its own.
 - **Library — A file copied over a library file keeps its row until the copy ends.** While a file
   was being copied over one in the library, every check of a page that showed it started a Scan &
   Update that gave the file a new row, ten rows for one copy of eight minutes, and a player open on
   the file stopped. A scan now leaves a file that is still being written as it was, as a task leaves
-  one, and the scan after the copy reads it. A new file still being copied into a library is listed
+  one, and queues a scan of its folder that reads it two minutes after the copy ends, unless the
+  folder watcher or a page reads it first. A new file still being copied into a library is listed
   once its copy ends. When a file changes under an open player, the player says what happened to
   it, as in "The file changed on disk after the player opened it. Open it again to play it as it is
   now.", where it went blank or said that a trashed copy was no longer available.

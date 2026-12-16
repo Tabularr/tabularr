@@ -821,6 +821,7 @@ final class ScannedFilePipelineTest extends TestCase
 
         self::assertSame(0, $state->stats()->getChanged());
         self::assertSame(1, $state->stats()->getStillWritten());
+        self::assertSame([$this->realFile], $state->stats()->getStillWrittenPaths());
         self::assertSame([], $state->getPendingMediaInfoIds());
     }
 

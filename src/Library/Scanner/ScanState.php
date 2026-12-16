@@ -228,9 +228,9 @@ final class ScanState
     }
 
     /** Counts a new or changed file the scan left because it is still being written. */
-    public function incrementStillWritten(): void
+    public function incrementStillWritten(string $path): void
     {
-        $this->stats->incrementStillWritten();
+        $this->stats->incrementStillWritten($path);
     }
 
     /**

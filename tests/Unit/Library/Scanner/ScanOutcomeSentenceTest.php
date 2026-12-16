@@ -1244,10 +1244,10 @@ final class ScanOutcomeSentenceTest extends TestCase
     public function testFilesStillBeingWrittenAreLeftToTheNextScanOfTheirFolders(): void
     {
         $one = new ScanStats();
-        $one->incrementStillWritten();
+        $one->incrementStillWritten('/a/a.ts');
         $two = new ScanStats();
-        $two->incrementStillWritten();
-        $two->incrementStillWritten();
+        $two->incrementStillWritten('/a/a.ts');
+        $two->incrementStillWritten('/b/b.ts');
 
         $this->assertSame(
             'Completed, but 1 file was still being written, so this scan left it as it was; the next scan of its folder reads it.',

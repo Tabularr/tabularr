@@ -38,7 +38,7 @@ final class R120SpeechOfVideosWithoutTrackDelays implements RuntimeMigrationStep
      * whose start step 119 judged. A delay that is not a finite number says nothing, as the
      * player's rule leaves it out.
      */
-    private const string WITH_A_DELAY = 'SELECT media_file_id FROM "main"."mediainfo_video_tracks" WHERE delay IS NOT NULL AND abs(delay) <= 1.7976931348623157e308
+    private const string VIDEOS_THAT_NAME_THEIR_START = 'SELECT media_file_id FROM "main"."mediainfo_video_tracks" WHERE delay IS NOT NULL AND abs(delay) <= 1.7976931348623157e308
             UNION
             SELECT media_file_id FROM "main"."mediainfo_audio_tracks" WHERE delay IS NOT NULL AND abs(delay) <= 1.7976931348623157e308';
 
@@ -101,10 +101,10 @@ final class R120SpeechOfVideosWithoutTrackDelays implements RuntimeMigrationStep
         $hasChecks = $ddl->columnExists($main, 'cache_speech_checks', 'checked_at');
         if ($hasChecks && $ddl->columnExists($main, 'cache_new_subtitle_alerts', 'new_subtitle_id')) {
             $reread = $runner->execute(
-                /* sql-identifier: WITH_A_DELAY is this class's literal SQL */
+                /* sql-identifier: VIDEOS_THAT_NAME_THEIR_START is this class's literal SQL */
                 'DELETE FROM "runtime"."cache_new_subtitle_alerts" WHERE new_subtitle_id IN
                    (SELECT new_subtitle_id FROM "runtime"."cache_speech_checks"
-                     WHERE checked_at IS NOT NULL AND new_subtitle_id IS NOT NULL AND media_file_id NOT IN (' . self::WITH_A_DELAY . '))',
+                     WHERE checked_at IS NOT NULL AND new_subtitle_id IS NOT NULL AND media_file_id NOT IN (' . self::VIDEOS_THAT_NAME_THEIR_START . '))',
                 [],
                 'Have the New Subtitles rows of checks against the speech of videos without track delays read again',
                 $category,
@@ -115,8 +115,8 @@ final class R120SpeechOfVideosWithoutTrackDelays implements RuntimeMigrationStep
         }
         if ($hasChecks) {
             $checks = $runner->execute(
-                /* sql-identifier: WITH_A_DELAY is this class's literal SQL */
-                'DELETE FROM "runtime"."cache_speech_checks" WHERE checked_at IS NOT NULL AND media_file_id NOT IN (' . self::WITH_A_DELAY . ')',
+                /* sql-identifier: VIDEOS_THAT_NAME_THEIR_START is this class's literal SQL */
+                'DELETE FROM "runtime"."cache_speech_checks" WHERE checked_at IS NOT NULL AND media_file_id NOT IN (' . self::VIDEOS_THAT_NAME_THEIR_START . ')',
                 [],
                 'Take away the checks against the speech of videos without track delays',
                 $category,
@@ -127,8 +127,8 @@ final class R120SpeechOfVideosWithoutTrackDelays implements RuntimeMigrationStep
         }
 
         return $runner->execute(
-            /* sql-identifier: WITH_A_DELAY is this class's literal SQL */
-            'DELETE FROM "runtime"."cache_speech_profiles" WHERE media_file_id NOT IN (' . self::WITH_A_DELAY . ')',
+            /* sql-identifier: VIDEOS_THAT_NAME_THEIR_START is this class's literal SQL */
+            'DELETE FROM "runtime"."cache_speech_profiles" WHERE media_file_id NOT IN (' . self::VIDEOS_THAT_NAME_THEIR_START . ')',
             [],
             'Take away the speech profiles of videos without track delays',
             $category,

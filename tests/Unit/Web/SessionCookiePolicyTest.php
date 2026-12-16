@@ -85,6 +85,45 @@ final class SessionCookiePolicyTest extends TestCase
     }
 
     /**
+     * Two installations whose data roots have one path keep a session each: every Docker container
+     * with its data in `/config`, and two machines with a package's `/var/lib/tabularr` that one
+     * browser reaches through one host name. Under one name each one's answer replaced the other's
+     * cookie, and its next request was refused for a token from no session it knew. The name comes
+     * from the key each installation's provisioning makes for itself, which it does not reveal, and
+     * it stays the same across restarts.
+     */
+    public function testInstallationsWithDataRootsOfOnePathKeepASessionEach(): void
+    {
+        $previous = getenv(\App\Config\AppDataRoot::ENV_VAR);
+        $root = sys_get_temp_dir() . '/cookie-key-' . uniqid();
+        mkdir($root);
+        $nameWith = static function (string $key) use ($root): array {
+            file_put_contents($root . '/config.json', "\xEF\xBB\xBF" . json_encode(['global_config' => ['mercure_subscriber_jwt_key' => $key]]));
+            \App\Config\AppDataRoot::resetForTests();
+            $first = [WebKernel::sessionCookieName(), \App\Config\Deployment\MercureHubIdentity::cookieName()];
+            \App\Config\AppDataRoot::resetForTests();
+
+            return [$first, [WebKernel::sessionCookieName(), \App\Config\Deployment\MercureHubIdentity::cookieName()]];
+        };
+        try {
+            putenv(\App\Config\AppDataRoot::ENV_VAR . '=' . $root);
+            [$one, $oneAgain] = $nameWith('key-of-the-first-machine');
+            [$two] = $nameWith('key-of-the-second-machine');
+
+            self::assertSame($one, $oneAgain, 'An installation keeps its names.');
+            self::assertNotSame($one[0], $two[0]);
+            self::assertNotSame($one[1], $two[1]);
+            self::assertSame(substr($one[0], -8), substr($one[1], -8), 'The hub and the app name the live updates cookie alike.');
+            self::assertStringNotContainsString(substr(hash('xxh3', 'key-of-the-first-machine'), 0, 8), $one[0]);
+        } finally {
+            putenv($previous === false ? \App\Config\AppDataRoot::ENV_VAR : \App\Config\AppDataRoot::ENV_VAR . '=' . $previous);
+            \App\Config\AppDataRoot::resetForTests();
+            @unlink($root . '/config.json');
+            @rmdir($root);
+        }
+    }
+
+    /**
      * `use_strict_mode` makes PHP refuse a session id it never issued.
      *
      * Without it a page on any service in the shared cookie jar can plant an id of its

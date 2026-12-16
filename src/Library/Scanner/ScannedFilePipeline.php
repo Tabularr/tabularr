@@ -1068,7 +1068,7 @@ class ScannedFilePipeline
         if ($verdict === null) {
             return false;
         }
-        $state->incrementStillWritten();
+        $state->incrementStillWritten($filePath);
         $this->logger->info('Left as it is until it is written, because it is ' . $verdict->describe() . ': ' . LogText::path($filePath), LogChannel::LIBRARY_SCAN);
 
         return true;
