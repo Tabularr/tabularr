@@ -163,7 +163,7 @@ class SameShowCheck
             $same->isFailure()          => $label . ' shows this series under a new ID, and Tabularr could not check whether it is still the same show: ' . SentenceEnd::of(ReaderMessage::of($same)),
             $same->getValue() === true  => $label . ' gave this series a new ID of the same show. The next sync of ' . $label . ' takes the new ID, and then the order can be set.',
             $same->getValue() === false => EpisodeOrderPlanner::movedAway($label, $server->connection->type),
-            default                     => $label . ' shows this series under a new ID, and Tabularr could not check whether it is still the same show, because it knows the episode IDs of too few episodes of the series.',
+            default                     => EpisodeOrderPlanner::tooFewToCheck($label),
         };
     }
 

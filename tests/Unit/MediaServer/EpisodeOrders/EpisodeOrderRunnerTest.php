@@ -119,6 +119,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
      */
     public function testAnItemMatchedToAnotherShowSinceTheLastReadIsLeftAndKeepsNoChange(): void
     {
+        $this->knowsEnoughEpisodes();
         $this->orders->guid = 'plex://show/aaaa0874705e7a001e6ddd99';
 
         $report = $this->setOrder('order:tvdbDvd');
@@ -154,6 +155,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
      */
     public function testAPlexGuidOfTheSameAgentThatChangedSaysTheItemMovedWhateverItsIds(): void
     {
+        $this->knowsEnoughEpisodes();
         $this->exec("UPDATE mediaserver_titles SET tmdb_id = 10, tvdb_id = 20 WHERE remote_id = '900'");
         $this->orders->ids = ['tmdb' => '10', 'tvdb' => '20'];
         $this->orders->guid = 'plex://show/bbbb0874705e7a001e6ddd99';
@@ -212,6 +214,7 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
      */
     public function testAReasonNamesTheConnectionByItsOwnName(): void
     {
+        $this->knowsEnoughEpisodes();
         $this->connectionName = 'Lab Plex';
         $this->orders->guid = 'plex://show/aaaa0874705e7a001e6ddd99';
 

@@ -46,7 +46,8 @@ final class EpisodeOrderPlanner
      * show than the one its last read stored is refused, so no order is set on another show. Plex gives
      * the same show a new GUID too, so a series whose item has one is said to match another show only
      * where a sync checked that GUID and found so, see {@see SameShowCheck}, and else only to have a
-     * new ID, which the next sync checks.
+     * new ID, which the next sync checks, or which no sync can check where Tabularr knows too few
+     * episodes of the series.
      *
      * @return Result<non-empty-list<ServerShow>>
      */
@@ -68,9 +69,11 @@ final class EpisodeOrderPlanner
         // order, and the change would be kept under that show, where no Undo of this series finds it.
         $moved = array_find($shows, static fn(ServerShow $show): bool => !$target->stillHolds($show));
         if ($moved !== null) {
-            return self::refused($target->heldBack($moved) && !$this->foundAnother($server, $moved)
-                ? $label . ' shows this series under a new ID. The next sync of ' . $label . ' checks whether it is still the same show.'
-                : self::movedAway($label, $server->connection->type));
+            return self::refused(match (true) {
+                !$target->heldBack($moved) || $this->foundAnother($server, $moved) => self::movedAway($label, $server->connection->type),
+                $this->knowsTooFewEpisodes($target)                                => self::tooFewToCheck($label),
+                default                                                            => $label . ' shows this series under a new ID. The next sync of ' . $label . ' checks whether it is still the same show.',
+            });
         }
         // A list that is not kept only leaves Metadata Matches as it was, so reading goes on.
         $this->targets->storeOffered($server->connection, $shows)->log($this->resultHandler, __METHOD__);
@@ -607,6 +610,20 @@ final class EpisodeOrderPlanner
         }
 
         return $compared ? false : null;
+    }
+
+    /** Whether no sync can check a new GUID of the series, because Tabularr knows too few of its episodes, {@see tellsAShow()}. */
+    private function knowsTooFewEpisodes(OrderTarget $target): bool
+    {
+        $ids = $this->held->seriesIds($target->titleId)->log($this->resultHandler, __METHOD__);
+
+        return $ids->isSuccess() && !self::tellsAShow($ids->getValue());
+    }
+
+    /** What the card, the dialog, and a run say of a series under a new GUID that no sync can check. */
+    public static function tooFewToCheck(string $label): string
+    {
+        return $label . ' shows this series under a new ID, and Tabularr could not check whether it is still the same show, because it knows the episode IDs of too few episodes of the series. Look at the series in ' . $label . ' to see which show it is.';
     }
 
     /** Whether a sync checked the GUID the server gives this item now and found that it names another show. */

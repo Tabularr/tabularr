@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace App\Core\Database\Migration\Steps;
 
+use App\Config\Model\MediaKind;
+use App\Core\Database\Migration\LeavesRefreshOwed;
 use App\Core\Database\Migration\MigrationStep;
+use App\Core\Database\Migration\OwedRefresh;
+use App\Core\Database\Migration\OwedRefreshCost;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LogCategory;
@@ -20,9 +24,10 @@ use App\Core\Models\Result;
  *
  * Every existing row reads NULL until the next Get Latest from Media Managers reads the series'
  * episodes again, which it does for every series on every run, and until then a file is placed
- * by its file name as before. Nothing a person made changes.
+ * by its file name as before. The step leaves that run owed, because a person who schedules none
+ * would keep those files where they are. Nothing a person made changes.
  */
-final class V335SonarrEpisodeFileRecords implements MigrationStep
+final class V335SonarrEpisodeFileRecords implements MigrationStep, LeavesRefreshOwed
 {
     public function targetVersion(): int
     {
@@ -32,6 +37,21 @@ final class V335SonarrEpisodeFileRecords implements MigrationStep
     public function describe(): string
     {
         return 'Keeping which file Sonarr has on each episode';
+    }
+
+    /** @return list<OwedRefresh> */
+    public function owedRefreshes(): array
+    {
+        return [
+            new OwedRefresh(
+                key       : 'sonarr_episode_files',
+                preset    : 'force-populate-servarr',
+                mediaKinds: [MediaKind::Series],
+                title     : 'The episode Sonarr has each file on',
+                benefit   : 'Puts each file on the episode Sonarr has it on, whatever its file name says, so the media table, the renames, and the NFO files agree with Sonarr.',
+                cost      : OwedRefreshCost::Heavy,
+            ),
+        ];
     }
 
     /** @return Result<null> */

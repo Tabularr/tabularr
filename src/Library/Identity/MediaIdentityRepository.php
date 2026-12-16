@@ -1525,8 +1525,7 @@ class MediaIdentityRepository
         }
         /* sql-identifier: the two ways to name the files are literal SQL over bound values */
         $rows = $this->sqliteStatementRunner->fetchAll(
-            /* bulk-read-allow: the videos of one folder that start with one name */
-            'SELECT mf.file_path, mf.media_item_id FROM ' . $from . '
+            'SELECT /* bulk-read-allow: the videos of one folder whose names start alike */ mf.file_path, mf.media_item_id FROM ' . $from . '
                JOIN media_items mi ON mi.id = mf.media_item_id AND mi.media_title_id = :title_id
               WHERE ' . $where . ' AND mf.deleted_at IS NULL AND lower(mf.file_extension) IN (SELECT value FROM json_each(:extensions))
                 AND EXISTS (SELECT 1 FROM media_entry_items mei WHERE mei.media_item_id = mi.id)',
