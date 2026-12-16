@@ -157,7 +157,7 @@ The first scan after you connect finds each title's series, movie, or artist. A 
 
 A title that Sonarr, Radarr, or Lidarr imported in the last day, such as a new series whose folder name carries no ID or a new album, is found through that program's history first, because the record of the import names the series, movie, or artist it went into. That saves the scan from listing every series, movie, or artist Sonarr, Radarr, or Lidarr holds, which takes from a few seconds to two minutes in a large library. A title the history does not name is found by its path, as above.
 
-A scan that reaches a connection and matches none of its titles writes a warning to {page:Settings.Events}, because a missing or wrong path mapping is the usual cause.
+A scan that reaches a connection and matches none of its titles writes a warning to {page:Settings.Events}, because a missing or wrong path mapping is the usual cause. The closing line of {task:0a44d5f0} says it too.
 
 ### When Sonarr gets its series from TMDB
 
