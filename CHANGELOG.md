@@ -716,8 +716,8 @@ All notable changes to this project are documented here. The format follows
   whole library right, and **Settings → Libraries** offers to run it.
 - **Library — A daily episode named by its air date is on its episode when Sonarr has it.** Tabularr
   reads no episode number in such a file name, so the file was on no episode. It is now on the episode
-  Sonarr has it on. A file that Tabularr finds before Sonarr has it moves there within about an hour of
-  Sonarr listing it, or a day at the latest. The dialogs of the *In Plex*, *In Emby*, and *In Jellyfin*
+  Sonarr has it on. For a file that it finds before Sonarr has it, Tabularr asks Sonarr again an hour
+  and a day later. The dialogs of the *In Plex*, *In Emby*, and *In Jellyfin*
   columns of an Episode Matching card give its air date in place of S01E00.
 - **Connections — Set Episode Order says only what Tabularr checked of a new Plex ID.** A run said that
   Plex now matches a series to another show when Plex had only given the series a new ID, which it also
