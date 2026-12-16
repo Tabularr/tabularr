@@ -96,6 +96,13 @@ has a default, so no call site can push an update the user did not choose.
 | A file or a folder below a title, renamed, moved, or changed in place | `ServarrProcessor::rescan()` of the new location. When the path belongs to a title Tabularr holds, the rescan is waited for and that title is read again through `ServarrSyncService::syncChangedTitles()`, so Release Info shows the new file ID and quality at once. |
 | A copy | A rescan of the destination. The source is untouched. |
 
+Each title is rescanned once for each call, at its own folder, however many of its files or folders
+changed, because Sonarr and Radarr rescan a whole series or movie for each `RescanSeries` or
+`RescanMovie` they are sent, and Lidarr each folder it is named. `ServarrProcessor::rescanScope()`
+names the title folder that holds a path, the folder moves are handled first, and a title whose
+folder move already rescanned it is not asked again for the files that moved with it. A path no
+title holds is rescanned on its own, once for each folder.
+
 A plain rescan cannot follow a title folder move, because Servarr looks only inside the
 folder it knows and would call every file missing. `ServarrContextProcessor::extractExternalId()`
 reads the tvdb or tmdb ID anywhere in a path, so a rescan of a file below a title finds its
