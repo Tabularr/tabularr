@@ -13,6 +13,7 @@ use App\Core\Utils\LanguageUtils;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaInfo\LateClockLength;
 use App\MediaInfo\Models\MediaInfoRecordBuilder;
 use App\MediaInfo\Models\MediaInfoText;
 use App\MediaInfo\Models\MediaInfoVideo;
@@ -216,6 +217,7 @@ final class FfprobeJsonParser
             CountFormatter::format($counts['Image']),
             $music !== null ? 'yes' : 'no',
         ), LogCategory::forClass(self::class));
+        LateClockLength::apply($builder);
 
         return $builder->build();
     }

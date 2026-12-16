@@ -1,0 +1,93 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaInfo;
+
+use App\MediaInfo\Models\MediaInfoAudio;
+use App\MediaInfo\Models\MediaInfoRecordBuilder;
+use App\MediaInfo\Models\MediaInfoText;
+use App\MediaInfo\Models\MediaInfoVideo;
+use App\Streaming\SourceFacts;
+
+/**
+ * Takes the start of a file's clock off the lengths that count from 0 of that clock, so a file
+ * whose clock starts far from 0 keeps the length it plays for.
+ *
+ * Every player shows a file's time from 0, as {@see SourceFacts} says. An MKV cut out of a longer
+ * recording by ffmpeg starts at 10 minutes and holds 9 minutes 35 seconds of film, and MediaInfo
+ * gives its length as 19:35, because ffmpeg writes the end of the film on the file's own clock as
+ * the file's length, and the length of each subtitle track the same way. MediaInfo reads the
+ * length of each video and audio track from the file's blocks, so those say 9:35 and give each
+ * track's start as its delay. mkvmerge writes the length of the same film as 9:35, so a length
+ * counts from 0 only when it holds the start and the longest video or audio track after it.
+ *
+ * The start is the earliest delay of the video and audio tracks, as the player's rule reads it,
+ * and it counts at {@see SourceFacts::FAR_SECONDS} or later. A length counts from 0 when it is at
+ * least the start and the longest of those tracks less {@see SPAN_MARGIN_SECONDS}, which is half
+ * of that line. A length that already counts from the start meets that only when a subtitle track
+ * runs on past the last picture and sound by the start less that margin or more. A file whose
+ * tracks give no delay, or no length, keeps what MediaInfo gave.
+ */
+final class LateClockLength
+{
+    /** How far below the start and the longest track a length that counts from 0 may come. */
+    public const float SPAN_MARGIN_SECONDS = SourceFacts::FAR_SECONDS / 2;
+
+    /** Takes the start off the file's length and its subtitle tracks' lengths when they count from 0 of its clock. */
+    public static function apply(MediaInfoRecordBuilder $record): void
+    {
+        $general = $record->general;
+        $start = self::start($record->videoTracks, $record->audioTracks);
+        $span = self::longest($record->videoTracks, $record->audioTracks);
+        if ($general === null || $general->duration === null || $start === null || $span === null
+            || $general->duration < $start + $span - self::SPAN_MARGIN_SECONDS) {
+            return;
+        }
+
+        $record->setGeneral($general->withDuration($general->duration - $start));
+        $record->setTextTracks(array_map(
+            static fn(MediaInfoText $track): MediaInfoText => $track->duration !== null && $track->duration > $start
+                ? $track->withDuration($track->duration - $start)
+                : $track,
+            $record->textTracks,
+        ));
+    }
+
+    /**
+     * The earliest finite delay of the video and audio tracks, when it is
+     * {@see SourceFacts::FAR_SECONDS} or later, or null.
+     *
+     * @param array<int, MediaInfoVideo> $video
+     * @param array<int, MediaInfoAudio> $audio
+     */
+    private static function start(array $video, array $audio): ?float
+    {
+        $delays = array_filter(
+            [...array_map(static fn(MediaInfoVideo $track): ?float => $track->delay, $video), ...array_map(static fn(MediaInfoAudio $track): ?float => $track->delay, $audio)],
+            static fn(?float $delay): bool => $delay !== null && is_finite($delay),
+        );
+        if ($delays === []) {
+            return null;
+        }
+        $start = min($delays);
+
+        return $start >= SourceFacts::FAR_SECONDS ? $start : null;
+    }
+
+    /**
+     * The longest finite length of the video and audio tracks, or null when none gives one.
+     *
+     * @param array<int, MediaInfoVideo> $video
+     * @param array<int, MediaInfoAudio> $audio
+     */
+    private static function longest(array $video, array $audio): ?float
+    {
+        $lengths = array_filter(
+            [...array_map(static fn(MediaInfoVideo $track): ?float => $track->duration, $video), ...array_map(static fn(MediaInfoAudio $track): ?float => $track->duration, $audio)],
+            static fn(?float $length): bool => $length !== null && is_finite($length) && $length > 0,
+        );
+
+        return $lengths === [] ? null : max($lengths);
+    }
+}
