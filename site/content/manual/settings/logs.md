@@ -47,7 +47,7 @@ It shows the current files first, and the filter above it switches to the *Archi
 
 | File | Holds |
 |---|---|
-| `app.log` | The lines of every process except task runs, each naming the process that wrote it. A task run only sends its warnings and errors here, because its own log has the rest. |
+| `app.log` | The lines of every process except task runs, each naming the process that wrote it. A task run only sends its warnings and errors here, because its own log has the rest. A run with *Write to Log File* off sends nothing to any log file. |
 | `index.log` | The web server's requests. |
 | `background-runner.log` | The process that fires schedules and watches folders. |
 | `migrate.log` | Database upgrades. |
