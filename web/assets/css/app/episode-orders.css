@@ -155,6 +155,17 @@
     white-space: nowrap;
 }
 
+/* A copy's row is a line of parts, its number, its Copy tag, and its file name, where the number
+   and the tag keep their width and only the file name is cut, and the line's gap stands for the
+   number's own margin. */
+.eo-copy > :not(:last-child) {
+    flex-shrink: 0;
+}
+
+.eo-copy .eo-number {
+    margin-inline-end: 0;
+}
+
 .eo-note {
     white-space: nowrap;
 }
