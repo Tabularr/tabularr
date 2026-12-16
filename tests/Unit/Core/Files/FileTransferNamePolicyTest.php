@@ -58,6 +58,7 @@ final class FileTransferNamePolicyTest extends TestCase
     private const array EXEMPT_RESTORE = [
         'App\Library\Artwork\ArtworkExporter::putBack' => 'Returns trashed images to their exact original paths after a failed install.',
         'App\Library\Cleanup\TrashFileMover::putBack' => 'Restores the exact original name after exactNameRefusal checks 255 bytes.',
+        'App\Library\Restore\RestoredNfoFiles::putBackWith' => 'Puts an NFO file back at its recorded name after exactNameRefusal checks 255 bytes, only where no file stands.',
         'App\Library\Restore\BackupCopyRestorer::restore' => 'Restores a recorded name or a planned sidecar name after exactNameRefusal checks 255 bytes, and displaces an occupant into the internal trash.',
         'App\Library\Restore\FileRestoreService::restoreVersion' => 'Restores the exact recorded name after exactNameRefusal checks 255 bytes.',
         'App\Library\Restore\FileRestoreService::undoDisplacement' => 'Rolls a failed restore back to the displaced original path.',

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Restore;
 
 use App\Core\Files\FileTransfer;
+use App\Core\Files\LongNamePolicy;
 use App\Core\Files\NfoWriteGate;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\LogCategory;
@@ -53,7 +54,7 @@ class RestoredNfoFiles
         $restored = [];
         foreach ($found->getValue() as $copy) {
             $path = $copy->originalPath ?? '';
-            if (!NfoWriteGate::names($path)) {
+            if (!NfoWriteGate::names($path) || LongNamePolicy::exactNameRefusal($path) !== '') {
                 continue;
             }
             if (file_exists(WindowsLongPath::forPhp($path))) {
