@@ -10,6 +10,7 @@ use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolPathResolver;
 use App\Core\Process\UnreadInput;
+use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Subtitles\SubtitleHelper;
@@ -104,12 +105,12 @@ class SubtitleExtractorUsingMkvMerge
         $copied = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
         $copied = $copied->isFailure() ? $copied : UnreadInput::failure($this->execCommand->output()) ?? $copied;
         if ($copied->isFailure()) {
-            @unlink($moved);
+            @unlink(WindowsLongPath::forPhp($moved));
 
             return Result::commandFailure('mkvmerge could not move the subtitle tracks to the start of the clock: ' . $copied->getMessage())->withCause($copied);
         }
         $extracted = $this->extractUsingMkvExtract($moved, $tracks, array_flip($ids));
-        @unlink($moved);
+        @unlink(WindowsLongPath::forPhp($moved));
 
         return $extracted;
     }
