@@ -465,10 +465,12 @@ All notable changes to this project are documented here. The format follows
   the joined titles, as in `Pilot + The Second Ti...`, so Tabularr and Sonarr gave the file different
   names. Where a Naming Format names the file, it now keeps the first and the last title around `...`
   when both fit, else the first title before `...`, else a cut of the first title, as Sonarr does. The
-  room it keeps for the names of subtitle files stays as it was. A title that itself holds ` + ` or
-  ` and `, as a clean title such as `Pride and Prejudice` does, leaves the name unable to say where one
-  title ends, so such joined titles are cut at their end, and a title that starts with a number range,
-  such as `1-800-Collect`, is not read as several episodes.
+  room it keeps for the names of subtitle files stays as it was. Rename from Template, and its preview,
+  hands Long Name Handling the titles it wrote, so a name whose titles themselves hold ` + ` or ` and `,
+  as a clean title such as `Pride and Prejudice` does, is cut where the first title ends, as Sonarr
+  cuts it. A name whose titles Tabularr did not write cannot say where one title ends, so such joined
+  titles are cut at their end, and a title that starts with a number range, such as `1-800-Collect`,
+  is not read as several episodes.
 - **UI — Restoring a file on the Trash page keeps the list.** A Restore button in the list of Settings,
   Trash put the restore's answer, a line of raw data, in place of the whole list until the page was
   loaded again. The list now stays, and the row says it is restored once the restore ends.
@@ -481,16 +483,22 @@ All notable changes to this project are documented here. The format follows
   files, its episodes' NFO files, a film's `movie.nfo`, and an album's `album.nfo`, and from a folder
   that holds another title's files only the NFO files named for a file it deleted. Both do so whether
   Allow Tabularr to Write NFO Files is on or off. Restoring a file, or every file of a title, puts its
-  NFO files back, and an NFO file whose path another file took since stays in the trash.
+  NFO files back, and an NFO file whose path another file took since stays in the trash. Where the
+  library does not list NFO files as files of their own, such an NFO file says "Trashed with" and the
+  name of its video on Settings, Trash, its tooltip says that restoring that file puts it back, and a
+  restore right after the task ended puts it back too.
 - **Processing — Keep Every Line no longer shows the lines it holds at the start all at once.** Lines
-  a sync would move to before the start of the video, such as the signs of a cold open, were each held
-  at 0:00 for their own length, so several showed at the same time. They now show one after another, in
-  their order, before the first line that stays, and share the time before that line when they do not
-  fit. The Keep button of such a line in Sync to Audio says so.
+  a sync would move to before the start of the video were each held at 0:00 for their own length, so
+  several showed at the same time, and the signs of a cold open, which the check reads as lines of a
+  scene the video lacks, showed over the first lines of dialogue. Every such line is now held at the
+  start, one after another in their order, before the first line that stays, and each shows for at
+  least 1 second, or its own length when that is shorter, so the lines that do not fit before the
+  first line that stays show over it. The Keep button of such a line in Sync to Audio says so.
 - **Processing — A subtitle track whose text Tabularr failed to read says so.** Its Not all checked
   tooltip in New Subtitles said that Tabularr reads the text when it checks the track against the audio,
-  as if no read had been tried. It now says that the read failed, and that the Review button opens the
-  track in Edit Subtitles, which reads it again once 5 minutes have passed since the failure.
+  and the row said *Not read yet*, as if no read had been tried. The row now says *Read failed*, and
+  that New Subtitles reads the track again once 5 minutes have passed since the read failed, both for a
+  track whose length MediaInfo knows and for one whose length it does not.
 - **UI — An MKV without Cues whose video starts late shows the right first picture.** With ffmpeg 5.1,
   which Debian 12 ships, the first picture of such a video carried a wrong time in the player. Tabularr
   now reads where the video starts from its first video block, as it reads it from the Cues of other
@@ -509,7 +517,10 @@ All notable changes to this project are documented here. The format follows
   *Closest* tooltips, and the line under a card's title in each of its forms, such as "2 episodes
   are to review in TMDB Aired" and "No order has every episode at the same episode number. In the
   closest, TVDB Aired, 5 episodes are at another number, 2 are to review, and 1 is not in this
-  order." *Compare Episodes* lists each further copy of an episode in a row of its own under the
+  order." The tooltips of *Wrong Order*, *No Perfect Match*, and *Matched*, the *Episode Matching*
+  lines of the *Metadata Matches* overview, such as "10,273 of 10,748 series have every episode at the
+  same episode number in Tabularr.", and the sentence of a provider's panel on a card count episodes
+  too. *Compare Episodes* lists each further copy of an episode in a row of its own under the
   episode's file, tagged *Copy*, with the episode title its file name gives and the whole file name in
   the tooltip. A copy whose file name gives another episode's title, or numbers another episode, makes
   its episode one to review in every order, so the order no longer reads "8 of 8" and the server's cell

@@ -7,6 +7,7 @@ namespace App\Web\Controllers;
 use App\Config\AppSettingsRepository;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
+use App\Core\Files\EpisodeTitles;
 use App\Core\Files\LongNameMode;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Http\RequestJson;
@@ -375,7 +376,9 @@ final class FileDialogController
      *
      * The names a rename writes for the preview's new names, fitted through the
      * {@see RenamedNameFitter} the run uses, so a shortened or refused row shows before
-     * Apply. `names` holds `[{id, name}]` as JSON, and each answer keeps the order asked.
+     * Apply. `names` holds `[{id, name}]` as JSON, and each answer keeps the order asked. A
+     * preview of a template sends `template`, so each name is cut by the titles of its file's
+     * episodes, as the run cuts a name its template wrote.
      */
     public function bulkRenameFittedNames(Request $request): Response
     {
@@ -385,6 +388,17 @@ final class FileDialogController
         if (!is_array($decoded)) {
             $this->logger->notice('bulkRenameFittedNames could not read the names: ' . ($jsonError ?? 'not a list'), LogCategory::forClass(self::class));
             return Response::json(['ok' => false, 'error' => 'The new names could not be read.'], 400);
+        }
+        $titles = [];
+        if ($request->getBoolInput('template', false)) {
+            $ids = array_values(array_unique(array_filter(array_map(static fn(mixed $item): int => is_array($item) ? Cast::toInt($item['id'] ?? 0) : 0, $decoded), static fn(int $id): bool => $id > 0)));
+            $loaded = $ids === [] ? Result::successWithArray([]) : $this->templateContextSource->load($ids, [])->log($this->resultHandler, __METHOD__);
+            if ($loaded->isFailure()) {
+                return Response::json(['ok' => false, 'error' => ReaderMessage::of($loaded)], 503);
+            }
+            foreach ($loaded->getValue() as $id => $context) {
+                $titles[$id] = $context->episodeTitles;
+            }
         }
 
         $paths = [];
@@ -407,7 +421,7 @@ final class FileDialogController
             if ($paths[$id] === '') {
                 continue;
             }
-            $fitted = $this->renamedNameFitter->fit($paths[$id], dirname($paths[$id]) . '/' . $name, $renameSidecars, $override, $listing);
+            $fitted = $this->renamedNameFitter->fit($paths[$id], dirname($paths[$id]) . '/' . $name, $renameSidecars, $override, $listing, episodeTitles: $titles[$id] ?? null);
             $names[] = $fitted->isFailure()
                 ? ['id' => $id, 'name' => $name, 'fitted' => '', 'refusal' => ReaderMessage::of($fitted)]
                 : ['id' => $id, 'name' => $name, 'fitted' => basename($fitted->getValue()), 'refusal' => ''];
@@ -467,7 +481,7 @@ final class FileDialogController
      * The optimistic names as the run writes them, fitted under the dialog's Long Name Handling
      * choice. A name the choice refuses is left out, because the run skips that file.
      *
-     * @param list<array{fileId: int, newFilename: string}> $renamed
+     * @param list<array{fileId: int, newFilename: string, episodeTitles?: EpisodeTitles|null}> $renamed
      * @param list<array{id: int, path: string, filename: string, dir: string, modified: int, valid: bool}> $files
      * @return list<array{fileId: int, newFilename: string}>
      */
@@ -481,7 +495,7 @@ final class FileDialogController
             if ($path === '') {
                 continue;
             }
-            $fit = $this->renamedNameFitter->fit($path, dirname($path) . '/' . $item['newFilename'], $renameSidecars, $override, $listing);
+            $fit = $this->renamedNameFitter->fit($path, dirname($path) . '/' . $item['newFilename'], $renameSidecars, $override, $listing, episodeTitles: $item['episodeTitles'] ?? null);
             if ($fit->isSuccess()) {
                 $fitted[] = ['fileId' => $item['fileId'], 'newFilename' => basename($fit->getValue())];
             }
@@ -1034,7 +1048,7 @@ final class FileDialogController
 
     /**
      * @param list<array{media_file_id: int, path: string}> $entries
-     * @return list<array{fileId: int, newFilename: string}>
+     * @return list<array{fileId: int, newFilename: string, episodeTitles: EpisodeTitles|null}>
      */
     private function optimisticTemplateNames(array $entries, string $template, RenameRules $rules, bool $preserveSubtitleTags): array
     {
@@ -1067,7 +1081,7 @@ final class FileDialogController
                 $newName = $this->subtitleRenamePolicy->computeName($newName, $rules, $index, $preserveSubtitleTags);
             }
             if (self::isOptimisticRename($newName, $filename)) {
-                $renamed[] = ['fileId' => $entry['media_file_id'], 'newFilename' => $newName];
+                $renamed[] = ['fileId' => $entry['media_file_id'], 'newFilename' => $newName, 'episodeTitles' => $context->episodeTitles];
             }
         }
 

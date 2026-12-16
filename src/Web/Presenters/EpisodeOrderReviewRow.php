@@ -380,10 +380,10 @@ final readonly class EpisodeOrderReviewRow
             $this->group === EpisodeOrderGroup::NotFetched => $this->fetchFailure !== '' ? 'The last fetch of its episodes failed' : '',
             $best?->score === null => 'Not counted yet',
             $best->total() === 0 => 'Only specials on disk',
-            $this->group === EpisodeOrderGroup::Switch => $fitting === null || !$fitting->fitsEvery() ? '' : OrderNamedText::of(OrderNamedText::name($fitting->name()), ' matches every file'),
+            $this->group === EpisodeOrderGroup::Switch => $fitting === null || !$fitting->fitsEvery() ? '' : OrderNamedText::of(OrderNamedText::name($fitting->name()), ' matches every episode'),
             $this->group !== EpisodeOrderGroup::Needs => '',
             !$this->ordersFetched => 'The next scan fetches the other episode orders',
-            $best->waitsForAPerson() => OrderNamedText::of(OrderNamedText::name($best->name()), ' matches every file once ' . (self::toCheck($best) === 1 ? 'one file is checked' : CountFormatter::format(self::toCheck($best)) . ' files are checked')),
+            $best->waitsForAPerson() => OrderNamedText::of(OrderNamedText::name($best->name()), ' matches every episode once ' . (self::toCheck($best) === 1 ? 'one episode is checked' : CountFormatter::format(self::toCheck($best)) . ' episodes are checked')),
             default => '',
         });
     }

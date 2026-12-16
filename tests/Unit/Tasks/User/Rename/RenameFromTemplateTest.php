@@ -8,6 +8,7 @@ use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Config\Model\MediaKind;
 use App\Config\Model\SonarrSeriesType;
+use App\Core\Files\EpisodeTitles;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
@@ -349,6 +350,28 @@ final class RenameFromTemplateTest extends TestCase
         self::assertTrue($shortened->changed);
         self::assertStringEndsWith('....mkv', $shortened->outputs[0]->path);
         self::assertFileExists($shortened->outputs[0]->path);
+    }
+
+    /**
+     * A template that writes the titles of two episodes, the first holding " and ", is cut where the
+     * first title ends, as Sonarr cuts it, because the run knows the titles it wrote.
+     */
+    public function testAJoinedTitleHoldingTheJoinerIsCutWhereTheFirstTitleEnds(): void
+    {
+        $first = 'Pride and Prejudice ' . str_repeat('a', 100);
+        $second = 'Second ' . str_repeat('b', 120);
+        $context = [13 => TemplateContext::fromArray(
+            ['seriestitle' => 'Show', 'season' => 1, 'episode' => 1, 'lastepisode' => 2, 'episodecleantitle' => $first . ' and ' . $second],
+            MediaKind::Series,
+            new EpisodeTitles([], [$first, $second]),
+        )];
+        $src = $this->makeFile('old.mkv');
+        $item = $this->taskRunFile($src, 13);
+
+        $outcome = $this->prepared(['template' => '{Series Title} - {Episode CleanTitle}', 'long_names' => 'fit_file_names'], $context, [$item])->processItem($item)->getValue();
+
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertSame('Show - ' . $first . '....mkv', basename($outcome->outputs[0]->path));
     }
 
     public function testACollisionSkipsThatFile(): void

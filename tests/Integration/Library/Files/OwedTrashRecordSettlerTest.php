@@ -149,6 +149,37 @@ final class OwedTrashRecordSettlerTest extends LibraryMutationDatabaseTest
         self::assertFileExists($copy);
     }
 
+    /** An NFO file that went to the trash with its video keeps that role, so the Trash page says which file it went with. */
+    public function testAnNfoFileTrashedWithAVideoKeepsItsRole(): void
+    {
+        $nfo = $this->library . '/Show/Season 01/e1.nfo';
+        $copy = $this->trash . '/MoveToTrash/Show/Season 01/e1.nfo.trashed';
+        file_put_contents($copy, 'nfo');
+        $this->owe($copy, $nfo, $this->library . '/Show/Season 01/e1.mkv', new TrashRecordHint(role: TrashCopyRole::TRASHED_WITH, mediaFileId: 1, originalPath: $nfo));
+
+        self::assertSame(OwedTrashSettlement::RecordedCopy, $this->settle());
+
+        self::assertSame(
+            [['media_file_id' => 1, 'role' => TrashCopyRole::TRASHED_WITH, 'original_path' => $nfo]],
+            $this->rows('SELECT media_file_id, role, original_path FROM task_trash_copies'),
+        );
+    }
+
+    /** An NFO file whose move stopped before it left its place is an unfinished move, as any other file's. */
+    public function testAnNfoFileThatStayedInPlaceIsAnUnfinishedMove(): void
+    {
+        $nfo = $this->library . '/Show/Season 01/e1.nfo';
+        $copy = $this->trash . '/MoveToTrash/Show/Season 01/e1.nfo.trashed';
+        file_put_contents($copy, 'nfo');
+        file_put_contents($nfo, 'nfo');
+        $this->owe($copy, $nfo, $this->library . '/Show/Season 01/e1.mkv', new TrashRecordHint(role: TrashCopyRole::TRASHED_WITH, mediaFileId: 1, originalPath: $nfo));
+
+        self::assertSame(OwedTrashSettlement::RecordedCopy, $this->settle());
+
+        self::assertSame([['role' => TrashCopyRole::UNFINISHED]], $this->rows('SELECT role FROM task_trash_copies'));
+        self::assertFileExists($nfo);
+    }
+
     public function testABackupOfATrackKeepsTheRoleItsMarkerNamed(): void
     {
         $copy = $this->trash . '/MoveToTrash/Show/Season 01/e1.eng.ORIGINAL.srt.trashed';

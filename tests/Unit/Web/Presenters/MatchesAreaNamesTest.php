@@ -80,6 +80,6 @@ final class MatchesAreaNamesTest extends TestCase
     /** Episode Matching compares the orders of both providers, so the sentence under its heading names both. */
     public function testEpisodeMatchingsPurposeNamesTheOrdersOfBothProviders(): void
     {
-        self::assertStringContainsString('checks which episode order of TMDB or TVDB has the files of each series at the same episode number.', MatchesArea::Episodes->purposeHtml());
+        self::assertStringContainsString('checks which episode order of TMDB or TVDB has the episodes of each series at the same episode number.', MatchesArea::Episodes->purposeHtml());
     }
 }

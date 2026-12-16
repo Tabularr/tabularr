@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Rename;
 
+use App\Core\Files\EpisodeTitles;
 use App\Core\Files\LongNameMode;
 use App\Core\Files\LongNamePolicy;
 use App\Core\Files\TitleCutRules;
@@ -36,6 +37,9 @@ class RenamedNameFitter
      * A `$listing` lists each folder once across a run or a preview. A task whose own option
      * chose the mode passes it as `$override`. A name that carries a conflict counter passes its
      * end from the counter on as `$keptEnd`, such as `2.mkv`, so the title is cut and the counter stays.
+     * A rename that wrote the titles of the file's episodes into the name passes them as
+     * `$episodeTitles`, so a name whose titles hold their joiner is cut where one title ends, as
+     * Sonarr cuts it.
      *
      * @return Result<string>
      */
@@ -46,6 +50,7 @@ class RenamedNameFitter
         ?LongNameMode $override = null,
         ?SidecarFolderListing $listing = null,
         ?string $keptEnd = null,
+        ?EpisodeTitles $episodeTitles = null,
     ): Result {
         $newName = basename($newPath);
         if ($newName === basename($currentPath)) {
@@ -57,7 +62,7 @@ class RenamedNameFitter
             $suffixes = $withSidecars ? $this->sidecarSuffixes($currentPath, $listing) : [];
         }
 
-        return $this->longNamePolicy->fit($newPath, $suffixes, self::isSubtitle($newName), $override, $keptEnd);
+        return $this->longNamePolicy->fit($newPath, $suffixes, self::isSubtitle($newName), $override, $keptEnd, $episodeTitles);
     }
 
     /**

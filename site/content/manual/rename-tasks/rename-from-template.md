@@ -77,7 +77,7 @@ Leave both empty to name each file with the [Naming Formats](/manual/settings/fi
 
 ### Long Name Handling
 
-*File Naming Setting* follows {setting:library.long_names}. *Refuse* skips a file whose new name is too long, and the other two choices shorten the title part of the name until it fits, never a tag or the episode number.
+*File Naming Setting* follows {setting:library.long_names}. *Refuse* skips a file whose new name is too long, and the other two choices shorten the title part of the name until it fits, never a tag or the episode number. The titles of a file that holds two or more episodes are shortened as Sonarr shortens them, where the first title ends, also when a title holds the word that joins them, such as the "and" of `Pride and Prejudice`, because the task knows the titles it wrote.
 
 ### Rename Title Folders
 

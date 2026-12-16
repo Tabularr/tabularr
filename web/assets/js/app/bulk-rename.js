@@ -660,7 +660,8 @@ function fitState(root) {
     const form = getForm(root);
     const choice = longNamesChoice(root);
     const sidecars = /** @type {HTMLInputElement|null} */ (root.querySelector("#br-rename-sidecars"))?.checked ?? false;
-    const signature = choice + "|" + (sidecars ? "1" : "0");
+    // A template's names are cut by the titles of each file's episodes, so its answers are its own.
+    const signature = choice + "|" + (sidecars ? "1" : "0") + "|" + (currentMode(root) === "template" ? "template" : "");
     let state = fitStateByForm.get(form);
     if (!state || state.signature !== signature) {
         if (state?.timer) {
@@ -738,7 +739,7 @@ async function requestFittedNames(root, state) {
     const choice = longNamesChoice(root);
     const sidecars = /** @type {HTMLInputElement|null} */ (root.querySelector("#br-rename-sidecars"))?.checked ?? false;
     const response = await requestJson(FITTED_NAMES_URL, {
-        form: new URLSearchParams({long_names: choice, rename_sidecars: sidecars ? "1" : "0", names: JSON.stringify(names)}),
+        form: new URLSearchParams({long_names: choice, rename_sidecars: sidecars ? "1" : "0", template: currentMode(root) === "template" ? "1" : "0", names: JSON.stringify(names)}),
         headers: {"HX-Request": "true"},
     });
     const data = response.ok ? /** @type {{data?: {names?: Array<{id: number, name: string, fitted: string, refusal: string}>, reason?: string}}} */ (response.data).data : undefined;
