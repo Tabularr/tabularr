@@ -40,12 +40,14 @@ final readonly class SonarrFilePlacement
      *        where it is another than the entry's own.
      * @param array<int, non-empty-list<SonarrEpisode>> $misplaced The episodes Sonarr has each file on whose media
      *        item holds other ones, or none, by the file's id.
+     * @param array<int, true> $own The entries that hold a file Sonarr has on the entry's own episode.
      */
     private function __construct(
         private array $byFile,
         private array $pairs,
         private array $elsewhere,
         private array $misplaced,
+        private array $own = [],
     ) {}
 
     /**
@@ -108,6 +110,17 @@ final readonly class SonarrFilePlacement
         }
 
         return $copies;
+    }
+
+    /**
+     * Whether a file that no Sonarr episode row names stands on an entry beside the file Sonarr has on
+     * the entry's own episode, as a copy whose record Sonarr keeps on no episode does after Sonarr's
+     * rescan imported it onto an episode whose file was gone. Sonarr has only the other file on the
+     * episode, so this one is judged by its own name, as a file Sonarr keeps no record of is.
+     */
+    public function besideTheEpisodesFile(int $fileId, int $entryId): bool
+    {
+        return !isset($this->byFile[$fileId]) && isset($this->own[$entryId]);
     }
 
     /** Whether Sonarr has the file of another entry on this entry's episode. */
@@ -217,7 +230,7 @@ final readonly class SonarrFilePlacement
         // another of its files is on, because what is read of an entry is read of that file too, as of one
         // that holds the file Sonarr has on it beside a copy whose release name numbers this episode.
         return Result::successWithObject(
-            new self($byFile, $pairs, array_diff_key($elsewhere, $own), $misplaced),
+            new self($byFile, $pairs, array_diff_key($elsewhere, $own), $misplaced, $own),
             'Episodes Sonarr has the files on read.',
             LogLevel::Debug,
         );

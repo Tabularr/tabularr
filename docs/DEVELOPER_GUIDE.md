@@ -438,6 +438,22 @@ enforces.
   run's row so a person can stop it. No PHPStan rule can see what a page shows at run time, so
   `ActiveNowCardsTest`, `TaskPartialsControllerTest`, and `TopbarCountsTest` guard each place.
   ([TASK_ENGINE.md](TASK_ENGINE.md#a-run-that-waits-for-its-start-time))
+- The Episode Matching card keeps its law, which no change reopens, because each
+  time a change let a panel act for another order than the one a person clicked, the card set an
+  order nobody chose. A series' order changes on a card in two steps: a click on the order's name
+  in the season table, then an action in a panel below it. Every panel is about the clicked order
+  alone, Set Episode Order only changes an order, the table's cells and the warning's server lines
+  open a dialog of what is wrong that changes nothing, and a click changes only that order's row
+  and the panels below the table, so everything above the table stays as it was. The click takes
+  the panels of the order drawn before away at once, so no press acts for an order the highlight
+  no longer shows while the card is drawn again. `EpisodeOrderCardRulesTest` checks what each panel
+  of each order of many series says, `EpisodeOrderCardDrawnTest` draws the card open on each order
+  and checks what each of its buttons sends and that a click changes only the clicked row,
+  `EpisodeMatchingCardWordsTest` reads the words of the card's code and docs, and
+  `tests/js/review-matches-seasons.test.js` and `tests/js/review-matches-card-order-click.test.js`
+  check the click. No PHPStan rule can read a drawn card,
+  so these tests stand in its place.
+  ([METADATA_PROVIDERS.md](METADATA_PROVIDERS.md#the-rules-of-an-episode-matching-card))
 - A CSS class belongs to one stylesheet listed in `tools/css-ownership.json`. A feature class is
   used only by its feature, a shared class lives in a component file under a name without a
   feature word, and a UI pattern that has a component is used through that component and its size

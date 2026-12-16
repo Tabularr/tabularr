@@ -279,6 +279,23 @@ time, a test that guards it. The guide's "Load-bearing invariants" states each i
   until that time, while a run that waits behind a concurrency limit or another run keeps its
   card. `StartTimeWait` decides it, `ActiveNowCardsTest` and `TaskPartialsControllerTest` guard
   it, and `docs/TASK_ENGINE.md` "A run that waits for its start time" holds it in full.
+- The Episode Matching card keeps its law, which no change reopens. An order changes on a card in
+  two steps and no other way: a click on the order's name, then an action in a panel below the
+  season table. Every panel below the table is about the clicked order alone, so it never names
+  another order, never offers a button that sets or writes another order, never repeats what the
+  table or a warning above it shows, counts included, and offers no button for an order a server
+  already shows, where it says that order is set. Set Episode Order changes an order and does
+  nothing else, so nothing opens it to show what is wrong. What is wrong on a server is shown by the
+  table's wrong, missing, not matched, and not known cells and by the server's line in the warning,
+  and each opens a dialog of what is wrong, which changes no order. A click on an order changes only
+  that order's row and the panels below the table, so the label, the title and its line, the
+  warning, and Compare Episodes and Choose Episodes, which open on no order, stay the same whichever
+  order is clicked. METADATA_PROVIDERS.md "The rules of an Episode Matching card" holds the law in
+  full. `EpisodeOrderCardRulesTest`, `EpisodeOrderCardDrawnTest`,
+  `EpisodeMatchingCardWordsTest`, `tests/js/review-matches-seasons.test.js`, and
+  `tests/js/review-matches-card-order-click.test.js` guard it in place of a PHPStan rule, because
+  the law is about the card a view draws and what its buttons send, which only a test that draws
+  the card reads.
 - Developer-facing surfaces are gated on `development_mode`, read with
   `Config::fileSettingBool()`. A new developer-only surface gets the same gate.
 - A task's knobs are declared options that resolve through one precedence chain, and a tier

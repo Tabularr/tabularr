@@ -974,6 +974,10 @@ class ShownEpisodeRepository
         foreach ($rows as $index => $row) {
             [$titleId, $connectionId, $fileId, $entryId] = array_map(static fn(string $column): int => RowCast::int($row[$column] ?? null), ['media_title_id', 'connection_id', 'file_id', 'entry_id']);
             $special = self::isShownInTheSpecials($row);
+            // A file Sonarr keeps a record of on no episode, beside the file Sonarr has on the episode, is judged by its own name, as the dialog judges it.
+            if ($placement?->besideTheEpisodesFile($fileId, $entryId) === true) {
+                $row['managed'] = 0;
+            }
             $mark = $special
                 ? (RowCast::nullableString($row['shown_episode'] ?? null) === ShownEpisodeKind::Another->value ? self::FILE_SPECIAL : '')
                 : self::markOf($row, $shown->getValue()[$index], $placement?->fileElsewhere($fileId, $entryId)->title ?? RowCast::nullableString($row['sonarr_title'] ?? null));

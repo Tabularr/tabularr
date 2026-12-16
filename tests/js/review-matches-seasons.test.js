@@ -7,7 +7,7 @@
 
 import {beforeEach, describe, expect, it} from "vitest";
 
-const {BLANK_PAIR, choosePair, currentPair, forgetPair, marksText, markSeasons, seasonDiffers, showDone, washCardOrder} = await import("app/review-matches-seasons");
+const {BLANK_PAIR, choosePair, currentPair, forgetPair, marksText, markSeasons, seasonDiffers, showDone, chooseCardOrder} = await import("app/review-matches-seasons");
 const {registeredActionNames, installActionDelegation} = await import("app/actions");
 const {getComboboxFromElement, initComboboxAuto} = await import("app/combobox");
 
@@ -279,29 +279,37 @@ describe("A season table that scrolls sideways", () => {
 describe("A click on an order's name in an Episode Matching card", () => {
     beforeEach(() => {
         document.body.innerHTML = `
-            <table><tbody>
+            <article data-match-target hx-vals='{"card_order":"","view_group":"needs"}'><table><tbody>
                 <tr data-season-row="disk"><th>On Disk</th></tr>
-                <tr data-season-row="best"><th><button type="button" id="seasons" data-action="review-matches.card-order">TMDB Seasons</button></th></tr>
-                <tr data-season-row="tmdb"><th><button type="button" id="aired" data-action="review-matches.card-order">TMDB Aired</button></th></tr>
-            </tbody></table>`;
+                <tr data-season-row="best"><th><button type="button" id="seasons" data-card-order-pick="themoviedb|alternate:g1" aria-pressed="false">TMDB Seasons</button></th></tr>
+                <tr data-season-row="tmdb"><th><button type="button" id="aired" data-card-order-pick="themoviedb|aired:" aria-pressed="false">TMDB Aired</button></th></tr>
+            </tbody></table></article>`;
     });
 
     /** @returns {string[]} */
     const washed = () => Array.from(document.querySelectorAll("tr.is-card-order")).map((row) => /** @type {HTMLElement} */ (row).dataset.seasonRow ?? "");
 
-    it("is registered as an action", () => {
-        expect(registeredActionNames()).toContain("review-matches.card-order");
-    });
+    /** @param {string} id */
+    const sends = (id) => JSON.parse(document.getElementById(id)?.getAttribute("hx-vals") ?? "{}").card_order;
 
-    it("washes the clicked order's row at once, moves the wash to another order, and takes it away on a second click", () => {
+    it("washes the clicked order's row at once, moves the wash to another order, and takes it away on a second click, sending what the wash shows", () => {
         const seasons = /** @type {HTMLElement} */ (document.getElementById("seasons"));
         const aired = /** @type {HTMLElement} */ (document.getElementById("aired"));
-        washCardOrder(seasons);
+        expect(chooseCardOrder(seasons)).toBe("themoviedb|alternate:g1");
         expect(washed()).toEqual(["best"]);
-        washCardOrder(aired);
+        expect(sends("seasons")).toBe("themoviedb|alternate:g1");
+        expect(chooseCardOrder(aired)).toBe("themoviedb|aired:");
         expect(washed()).toEqual(["tmdb"], "One row is washed.");
-        washCardOrder(aired);
+        expect(chooseCardOrder(aired)).toBe("");
         expect(washed()).toEqual([], "A second click closes the card.");
+        expect(sends("aired")).toBe("");
+        expect(JSON.parse(document.querySelector("article")?.getAttribute("hx-vals") ?? "{}")).toEqual({card_order: "", view_group: "needs"}, "The card keeps the group of its view.");
+    });
+
+    it("runs on a click before htmx reads the button", () => {
+        /** @type {HTMLElement} */ (document.getElementById("aired")).click();
+        expect(washed()).toEqual(["tmdb"]);
+        expect(document.getElementById("aired")?.getAttribute("aria-pressed")).toBe("true");
     });
 });
 

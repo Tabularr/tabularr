@@ -316,7 +316,7 @@ final class SetEpisodeOrderController
      * no read is kept, or it holds no episode of the series, the answer is empty with code 204, so
      * the cell keeps what it shows. A card is a preview, which asks a server nothing, so a connection
      * without an address or a key still counts, as a sync's count does, and only one that is turned
-     * off counts nothing. With `opens=1` a count opens that server's Set Episode Order, as a card's does.
+     * off counts nothing. With `opens=1` a count opens the dialog of the files that server shows wrong, as a card's does.
      */
     public function showsNow(Request $request): Response
     {
