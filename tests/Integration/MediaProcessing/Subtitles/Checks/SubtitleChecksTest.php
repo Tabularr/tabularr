@@ -1085,7 +1085,9 @@ final class SubtitleChecksTest extends TestCase
 
     /**
      * A row from before the page named every language gets them from the file, while its check and
-     * its ignoring stay. A file that cannot be read, as on a drive that is away, is read later.
+     * its ignoring stay. A file that cannot be read, as on a drive that is away, keeps the language
+     * of its name, is counted as unread, and starts no run by itself, and a run that another subtitle
+     * or a person started reads it once it is back.
      */
     public function testARowOfAVobSubFileListedEarlierGetsTheLanguagesOfItsFile(): void
     {
@@ -1103,14 +1105,16 @@ final class SubtitleChecksTest extends TestCase
         $goesOn = static fn(): bool => true;
 
         self::assertTrue(self::assertSucceeded($this->checks()->owesLanguages()));
-        self::assertSame([], self::assertSucceeded($this->checks()->readOwedLanguages(static fn(): bool => false)), 'A run that has to stop reads nothing.');
-        self::assertSame([$ids['checked'], $ids['ignored'], $ids['one']], self::assertSucceeded($this->checks()->readOwedLanguages($goesOn)));
+        self::assertSame(['read' => [], 'unread' => 0], self::assertSucceeded($this->checks()->readOwedLanguages(static fn(): bool => false)), 'A run that has to stop reads nothing.');
+        self::assertSame(['read' => [$ids['checked'], $ids['ignored'], $ids['one']], 'unread' => 1], self::assertSucceeded($this->checks()->readOwedLanguages($goesOn)));
         self::assertSame(['EN,FR', 'FR,EN', 'EN', 'EN'], $this->languagesShown());
         self::assertSame([NewSubtitleStatus::Checked, NewSubtitleStatus::Ignored], [$this->statusOf($ids['checked']), $this->statusOf($ids['ignored'])]);
-        self::assertTrue(self::assertSucceeded($this->checks()->owesLanguages()), 'The file that is away is still owed.');
+        self::assertFalse(self::assertSucceeded($this->checks()->owesLanguages()), 'The file that is away starts no run after run.');
+        self::assertSame(['read' => [], 'unread' => 1], self::assertSucceeded($this->checks()->readOwedLanguages($goesOn)), 'A run that starts for another reason looks for it again.');
 
         rename($this->tempDir . '/away', $this->tempDir . '/Show - S01E01 away.en.idx');
-        self::assertSame([$ids['away']], self::assertSucceeded($this->checks()->readOwedLanguages($goesOn)));
+        self::assertSame(['read' => [$ids['away']], 'unread' => 0], self::assertSucceeded($this->checks()->readOwedLanguages($goesOn)));
+        self::assertSame(['read' => [], 'unread' => 0], self::assertSucceeded($this->checks()->readOwedLanguages($goesOn)));
         self::assertFalse(self::assertSucceeded($this->checks()->owesLanguages()));
         self::assertSame(['EN,FR', 'FR,EN', 'EN,FR,DE', 'EN'], $this->languagesShown());
     }

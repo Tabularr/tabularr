@@ -12,6 +12,8 @@ use App\Library\EpisodeGuard\HeldEpisodeRepository;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\EpisodeGuard\ShownEpisodeSeries;
+use App\Library\Libraries\Location\MediaLocationMoveRepository;
+use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\TitleTags\State\TitleTagChange;
 use App\Library\TitleTags\State\TitleTagChanges;
 use App\Library\TitleTags\State\TitleTagSends;
@@ -150,6 +152,25 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(MediaServerTitleRepository::class)->itemsOfTitle(7)->isSuccess());
 
         self::assertStringContainsString('USING INDEX idx_mediaserver_titles_media_title (media_title_id=?)', $this->naming($plans, 'mediaserver_titles'));
+    }
+
+    /**
+     * CLEAN-TITLES-QUEUE-ALBUMS: before a title follows its folder to a new place, the files, titles,
+     * and library paths that stand there are counted, and the files Shorten Long Paths for Windows
+     * named are read by their path, each through the index of the path and never by reading every file.
+     */
+    public function testWhatStandsAtAFolderATitleFollowsToIsFoundByPath(): void
+    {
+        $moves = $this->service(MediaLocationMoveRepository::class);
+        $shortened = $this->service(ShortenedFileNameRepository::class);
+
+        $plans = $this->plansOfWhatRuns(static fn(): bool => $moves->conflictsUnder('/tv/Some Show')->isSuccess()
+            && $shortened->shortenedAmong(['/tv/Some Show/a.mkv'])->isSuccess());
+
+        self::assertStringContainsString('idx_media_files_sort_file_path', $this->naming($plans, 'media_files'));
+        self::assertStringContainsString('idx_media_titles_title_path', $this->naming($plans, 'media_titles'));
+        self::assertStringContainsString('(file_path=?)', $this->naming($plans, 'media_file_shortened_names'));
+        self::assertStringNotContainsString('SCAN media_', $this->naming($plans, 'media_files') . $this->naming($plans, 'media_titles') . $this->naming($plans, 'media_file_shortened_names'));
     }
 
     /**

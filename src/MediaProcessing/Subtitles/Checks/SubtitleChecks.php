@@ -322,7 +322,8 @@ class SubtitleChecks
 
     /**
      * Whether a VobSub file listed before New Subtitles named every language of one is still to be
-     * read for its languages.
+     * read for its languages. A file a run could not read no longer counts, so a drive that stays
+     * away starts no run after run.
      *
      * @return Result<bool>
      */
@@ -334,28 +335,32 @@ class SubtitleChecks
     }
 
     /**
-     * Reads the languages of the VobSub files {@see owesLanguages()} asks about. A file that cannot
-     * be read, as on a drive that is away, keeps its mark, so the next call reads it.
+     * Reads the languages of the VobSub files {@see owesLanguages()} asks about, and of those an
+     * earlier call could not read. A file that cannot be read, as on a drive that is away, keeps the
+     * language of its name and is asked for again by the next call.
      *
      * @param callable(): bool $goesOn whether to read the next file
-     * @return Result<list<int>> the ids of the rows whose file was read
+     * @return Result<array{read: list<int>, unread: int}> the ids of the rows whose file was read, and how many files could not be
      */
     public function readOwedLanguages(callable $goesOn): Result
     {
         $read = [];
+        $unread = 0;
         $after = 0;
         do {
-            $page = $this->repository->rowsOwingLanguages($after, self::MARK_CHUNK);
+            $page = $this->repository->rowsOwingLanguages($after, self::MARK_CHUNK, alsoUnread: true);
             if ($page->isFailure()) {
                 return $page;
             }
             foreach ($page->getValue() as $row) {
                 if (!$goesOn()) {
-                    return Result::successWithArray($read, 'Stopped reading the languages of VobSub subtitles.', LogLevel::Debug);
+                    return Result::successWithArray(['read' => $read, 'unread' => $unread], 'Stopped reading the languages of VobSub subtitles.', LogLevel::Debug);
                 }
                 $after = $row['id'];
                 $held = $this->vobSubLanguages->of($row['filePath'])->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
                 if ($held->isFailure()) {
+                    $unread++;
+                    $this->repository->keepLanguagesUnread($row['id'])->log($this->resultHandler, __METHOD__);
                     continue;
                 }
                 $saved = $this->repository->saveOwedLanguages($row['id'], SubtitleLanguageList::of($held->getValue()));
@@ -366,7 +371,7 @@ class SubtitleChecks
             }
         } while (count($page->getValue()) === self::MARK_CHUNK);
 
-        return Result::successWithArray($read, sprintf('Read the languages of %d VobSub subtitle(s).', count($read)), LogLevel::Debug);
+        return Result::successWithArray(['read' => $read, 'unread' => $unread], sprintf('Read the languages of %d VobSub subtitle(s), and %d could not be read.', count($read), $unread), LogLevel::Debug);
     }
 
     /**

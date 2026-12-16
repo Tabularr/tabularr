@@ -175,13 +175,11 @@ class TitleFolderShortening
         }
         $newName = TitleFolderCut::cut(basename($titlePath), $loss, $folderFloor);
         if ($newName === null) {
-            return TitleFolderPlan::kept($titlePath, TitleFolderCut::split(basename($titlePath))[1] === ''
-                ? 'its name has no year or tag after its title, so a cut would end the name in a dot, which Windows keeps in no folder name'
-                : sprintf(
-                    'its files need it to lose %s, and its title would then keep fewer characters than the %d of Fewest Characters Kept in the Folder\'s Title',
-                    CountFormatter::withNoun($loss, 'character', 'characters'),
-                    $folderFloor,
-                ), $manager);
+            return TitleFolderPlan::kept($titlePath, sprintf(
+                'its files need it to lose %s, and its title would then keep fewer characters than the %d of Fewest Characters Kept in the Folder\'s Title',
+                CountFormatter::withNoun($loss, 'character', 'characters'),
+                $folderFloor,
+            ), $manager);
         }
         if ($context === null || $this->folderMove->renamerFor($titlePath) === null) {
             return TitleFolderPlan::kept($titlePath, 'no Sonarr or Radarr holds its title');

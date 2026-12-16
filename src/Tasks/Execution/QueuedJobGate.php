@@ -47,8 +47,11 @@ use App\Tasks\Jobs\WholeLibraryFolders;
  * its own. A rename of a whole library would otherwise wait for as long as small runs keep arriving
  * on its files. It gives up that turn while a run at work it waits for started
  * {@see SettingsRegistry::QUEUE_TURN_YIELD_SECONDS} ago or earlier, because a conversion of hours
- * would otherwise hold back every later run together with it. Each run waits only for runs at work
- * and for runs queued before it, so no two runs ever wait for each other.
+ * would otherwise hold back every later run together with it. A run of a task that declares
+ * `neverGoesAhead`, such as a conversion, stays behind it all the same, because a line of them that
+ * overlap would keep the waiting run from starting for as long as the line takes, and it holds back
+ * nothing but runs of such tasks while it does. Each run waits only for runs at work and for runs
+ * queued before it, so no two runs ever wait for each other.
  *
  * The claim is an atomic `UPDATE ... WHERE status = 'queued'`, so two workers cannot claim
  * the same job, and it checks the task itself among its conflicts when the task allows one run
@@ -113,6 +116,9 @@ class QueuedJobGate
         $held = null;
         $heldForLong = null;
         $waiting = new PathHolds();
+        // The paths of the earlier runs that wait and gave up their turn, behind which only the
+        // runs of a task that never goes ahead stay.
+        $gaveUpTurn = new PathHolds();
         $libraries = null;
         $remainingTaskKeys = array_values($taskKeys);
         $afterId = 0;
@@ -162,15 +168,15 @@ class QueuedJobGate
                         return null;
                     }
                     $waitsForWork = $held->holderOf($job->targetPaths, $reach) !== null;
-                    if ($waitsForWork || $waiting->holderOf($job->targetPaths, $reach) !== null) {
+                    $staysBehind = $definition->neverGoesAhead() && $gaveUpTurn->holderOf($job->targetPaths, $reach) !== null;
+                    if ($waitsForWork || $staysBehind || $waiting->holderOf($job->targetPaths, $reach) !== null) {
                         // When the long runs cannot be read, the run keeps its turn, as it does
                         // while there are none.
                         if ($waitsForWork) {
                             $heldForLong ??= $this->heldPaths($libraries, self::longSince()) ?? new PathHolds();
                         }
-                        if (!$waitsForWork || $heldForLong->holderOf($job->targetPaths, $reach) === null) {
-                            $waiting->hold($job->id, $job->targetPaths, $reach);
-                        }
+                        $keepsTurn = !$staysBehind && (!$waitsForWork || $heldForLong->holderOf($job->targetPaths, $reach) === null);
+                        ($keepsTurn ? $waiting : $gaveUpTurn)->hold($job->id, $job->targetPaths, $reach);
                         continue;
                     }
                 }

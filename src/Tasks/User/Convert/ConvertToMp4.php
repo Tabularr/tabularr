@@ -90,6 +90,7 @@ use App\Tasks\Facts\LiveFileQuery;
     ],
     allowDuplicateWhileRunning: true,
     parallelLimit             : 3,
+    neverGoesAhead            : true,
     mutatesFiles              : true,
     leavesDiscTreesWhole      : true,
     // The conversion is FfmpegProcessor, on every file and with no fallback, and MediaInfo

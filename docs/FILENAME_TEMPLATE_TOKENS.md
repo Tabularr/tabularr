@@ -199,7 +199,7 @@ The modifiers a row may carry are the ones both engines implement:
 | Modifier | What the builder writes |
 |---|---|
 | `wrap` | `{[Token]}`, `{(Token)}`, `{ - Token}`, `{-Token}`, or `{.Token}`, so a blank value drops the wrap with it. |
-| `truncate` | `{Token:30}` from the end, `{Token:-30}` from the start. `{Episode Title}` and `{Episode CleanTitle}` of a file of several episodes keep the first and the last title around an ellipsis when all of them pass the length, the first title before one when those two pass it as well, and otherwise as much of the first title as fits. Their length counts bytes of UTF-8, as in Sonarr, and a negative one cuts nothing. |
+| `truncate` | `{Token:30}` from the end, `{Token:-30}` from the start. As in Sonarr and Radarr, a text of more characters than the length is cut, counted as UTF-16 does, and it then keeps the whole characters that fit in that many bytes of UTF-8 with the three dots, so a title in Greek or Japanese keeps fewer of them. `{Episode Title}` and `{Episode CleanTitle}` of a file of several episodes keep the first and the last title around an ellipsis when all of them pass the length, the first title before one when those two pass it as well, and otherwise as much of the first title as fits. The length of these two tokens counts bytes of UTF-8 for a file of one episode as well, as in Sonarr, and a negative one cuts nothing. |
 | `name` | `{Custom Format:Name}`, one named format. |
 | `edition` | `{edition-{Edition Tags}}`, which prints the braces Radarr writes. |
 | `imdb`, `tmdb`, `tvdb` | `{imdb-{ImdbId}}`, `{tmdb-{TmdbId}}`, or `{tvdb-{TvdbId}}`, the same form, offered on its own ID. |
@@ -216,13 +216,13 @@ a modifier outside the list above.
 | `{Series Title}` | `seriestitle` | `title.title` | Raw title. |
 | `{Series CleanTitle}` | `seriescleantitle` | `title.title` | Sonarr CleanTitle. |
 | `{Series TitleYear}` | `seriestitleyear` | `title.title`, `title.release_year` | Title (Year). |
-| `{Series CleanTitleYear}` | `seriescleantitleyear` | `title.title`, `title.release_year` | CleanTitle (Year). |
+| `{Series CleanTitleYear}` | `seriescleantitleyear` | `title.title`, `title.release_year` | CleanTitle and the year, without parentheses. |
 | `{Series TitleWithoutYear}` | `seriestitlewithoutyear` | `title.title` | Trailing (Year) stripped. |
 | `{Series CleanTitleWithoutYear}` | `seriescleantitlewithoutyear` | `title.title` | CleanTitle without year. |
 | `{Series TitleThe}` | `seriestitlethe` | `title.title` | The X becomes X, The. |
 | `{Series CleanTitleThe}` | `seriescleantitlethe` | `title.title` | CleanTitle plus The. |
 | `{Series TitleTheYear}` | `seriestitletheyear` | `title.title`, `title.release_year` | TitleThe (Year). |
-| `{Series CleanTitleTheYear}` | `seriescleantitletheyear` | `title.title`, `title.release_year` | CleanTitleThe Year. |
+| `{Series CleanTitleTheYear}` | `seriescleantitletheyear` | `title.title`, `title.release_year` | CleanTitleThe and the year, without parentheses. |
 | `{Series TitleTheWithoutYear}` | `seriestitlethewithoutyear` | `title.title` | TitleThe without year. |
 | `{Series CleanTitleTheWithoutYear}` | `seriescleantitlethewithoutyear` | `title.title` | CleanTitleThe without year. |
 | `{Series TitleFirstCharacter}` | `seriestitlefirstcharacter` | `title.title` | First alphanumeric. |
@@ -279,6 +279,17 @@ a modifier outside the list above.
 | `{Medium}` / `{medium:00}` | `medium` | `volume.number` | Padding via `:00`. |
 | `{Track}` / `{track:00}` | `track` | `entry.number` | Padding via `:00`. |
 | `{Track Title}` | `tracktitle` | `entry.name` | Raw track name. |
+
+A clean title is the title with `&` written as "and" and without the punctuation Sonarr and Radarr
+drop, as `ArrNameFormatter::cleanTitle()` makes it. Its letters are the ones the title's media manager
+writes, which `CleanTitleLetters` knows, because the media manager would otherwise want to rename the
+file back. Sonarr 5 and Radarr write plain Latin letters, so `Café Straße` is `Cafe Strasse`, and they
+change the letters before a length such as `{Movie CleanTitle:50}` cuts the title. Sonarr 4 keeps the
+letters. The version of the connection that holds the title decides, from `connection_versions`, or of
+the one that manages its library while none holds it, and a title with neither, or with a version
+nobody has seen yet, gets plain letters. A letter of another alphabet always stays, and so do the
+letters of every other title token. Radarr keeps `Ð`, `ð`, and `þ`, which Sonarr 5 writes as `D`, `d`,
+and `th`. `tests/Fixtures/clean-title-letters.json` holds what both wrote for 4,280 letters in the lab.
 
 `{title.title}`, `{video.height}`, and `{release.source}` are `{group.field}` IDs from
 `MediaColumnReferenceCatalog`. They are not in this table. The engine looks them up

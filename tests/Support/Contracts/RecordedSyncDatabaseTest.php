@@ -168,6 +168,7 @@ abstract class RecordedSyncDatabaseTest extends TestCase
         };
         $http = self::createStub(HttpClient::class);
         $http->method('get')->willReturnCallback($response);
+        $http->method('getConcurrent')->willReturnCallback(static fn(array $urls): array => array_map(static fn(mixed $url): array => $response(Cast::toString($url)), $urls));
         $http->method('request')->willReturnCallback(static fn(string $method, string $url): array => $response($url));
         $http->method('getToStream')->willReturnCallback(static function (string $url, $sink) use ($response): array {
             if (!is_resource($sink)) {

@@ -29,6 +29,24 @@ final class EmptyIdTagTest extends TestCase
         yield 'a name with no tag keeps its ending' => ['S.W.A.T.', 'S.W.A.T.'];
         yield 'another tag' => ['Show (2020) {edition-} [1080p]', 'Show (2020) {edition-} [1080p]'];
         yield 'a tag that closes as another opens' => ['Show {tmdb-]', 'Show {tmdb-]'];
+        yield 'the dash before a tag that ends the name' => ['Show (2020) - {tmdb-}', 'Show (2020)'];
+        yield 'one dash stays between what stands around the tag' => ['Show (2020) - {tmdb-} - {tvdb-1}', 'Show (2020) - {tvdb-1}'];
+        yield 'dots between the parts of the name' => ['Show.2020.{tmdb-}.{tvdb-1}', 'Show.2020.{tvdb-1}'];
+        yield 'underscores between the parts of the name' => ['Show_(2020)_{tmdb-}_{tvdb-1}_{imdb-}', 'Show_(2020)_{tvdb-1}'];
+        yield 'a hyphen without spaces' => ['Show-{tmdb-}', 'Show'];
+        yield 'a hyphen after a title that ends in a dot' => ['Sherlock Jr.-[imdbid=]', 'Sherlock Jr'];
+        yield 'a comma' => ['Show (2020), {tmdb-}', 'Show (2020)'];
+        yield 'a tag beside another keeps the space before the two' => ['Show (2020) {tmdb-}{tvdb-1}', 'Show (2020) {tvdb-1}'];
+        yield 'a tag with no space around it' => ['Show (2020){tmdb-}{tvdb-1}', 'Show (2020){tvdb-1}'];
+        yield 'two spaces after the tag' => ['Show (2020) {tmdb-}  {tvdb-1}', 'Show (2020) {tvdb-1}'];
+        yield 'a dash after a tag that opens the name' => ['{tmdb-} - Show (2020)', 'Show (2020)'];
+        yield 'two empty tags with a dash between them' => ['Show (2020) {tmdb-} - {imdb-} - 1080p', 'Show (2020) - 1080p'];
+        yield 'a tag in brackets of its own' => ['Show (2020) [{tmdb-}] ({imdb-})', 'Show (2020)'];
+        yield 'a dash that is part of the title' => ['Alchemists of the Dusk Sky- {tmdb-} (2014)', 'Alchemists of the Dusk Sky- (2014)'];
+        yield 'a dash that opens the next part' => ['{tmdb-} -Alchemists- (2014)', '-Alchemists- (2014)'];
+        yield 'the three dots of a cut title' => ['A Journey Through Another... {tmdb-} (2024)', 'A Journey Through Another... (2024)'];
+        yield 'the three dots right before the tag' => ['A Journey Through Another...{tmdb-} (2024)', 'A Journey Through Another... (2024)'];
+        yield 'text that only looks like a tag' => ['The MAL- Files (TMDB) [imdb] {mal-content} (2020)', 'The MAL- Files (TMDB) [imdb] {mal-content} (2020)'];
     }
 
     #[DataProvider('names')]

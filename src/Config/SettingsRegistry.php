@@ -5931,7 +5931,8 @@ final class SettingsRegistry
      * How long a run has been at work, in seconds, when the runs that wait for it give up their
      * turn. Until then no later run starts on the files of a waiting run, so it is not passed by
      * one import after another. After it, waiting longer would hold every later run back for as long
-     * as a conversion takes, which can be hours.
+     * as a conversion takes, which can be hours. A conversion itself never goes ahead of a waiting
+     * run on its files.
      */
     public const int QUEUE_TURN_YIELD_SECONDS = 600;
 

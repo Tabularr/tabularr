@@ -93,10 +93,9 @@ final readonly class ReadNewSubtitlesSystemTask implements ExecutableTask
         $this->alerts->forgetStale($rulesKey)->log($this->resultHandler, __METHOD__);
         // First the languages, because they decide which rows the page lists.
         $languages = $this->checks->readOwedLanguages(fn(): bool => $this->stopReason($reporter) === '')->log($this->resultHandler, __METHOD__);
-        $namedLanguages = $languages->isSuccess() ? count($languages->getValue()) : 0;
-        if ($languages->isSuccess()) {
-            $this->notifier->subtitlesRead($languages->getValue());
-        }
+        ['read' => $named, 'unread' => $unreadFiles] = $languages->isSuccess() ? $languages->getValue() : ['read' => [], 'unread' => 0];
+        $namedLanguages = count($named);
+        $this->notifier->subtitlesRead($named);
         $settings = $this->checks->settings();
         $owedCount = $this->alerts->owedCount($settings, $rulesKey)->log($this->resultHandler, __METHOD__);
         $total = $owedCount->isSuccess() ? $owedCount->getValue() : 0;
@@ -144,6 +143,9 @@ final readonly class ReadNewSubtitlesSystemTask implements ExecutableTask
         $message = $stopped === 'scan'
             ? 'Paused for a library scan after ' . $counts . '. The next run goes on after the scan.'
             : ($read === 0 ? ($namedLanguages === 0 ? 'Every new subtitle was read already.' : 'Read the languages of ' . CountFormatter::withNoun($namedLanguages, 'VobSub subtitle', 'VobSub subtitles') . '.') : 'Read ' . $counts . '. ' . ($read === 1 ? 'Its alerts show' : 'Their alerts show') . ' on the New Subtitles page.');
+        if ($unreadFiles > 0) {
+            $message = ($read === 0 && $namedLanguages === 0 && $stopped === '' ? '' : $message . ' ') . 'Tabularr could not open ' . CountFormatter::withNoun($unreadFiles, 'VobSub file', 'VobSub files') . ' to read ' . ($unreadFiles === 1 ? 'its' : 'their') . ' languages, so New Subtitles shows the language in the file name.';
+        }
 
         return Result::successWithObject(new SystemTaskOutcome($message), $message)->withCategory(LogCategory::forClass(self::class));
     }

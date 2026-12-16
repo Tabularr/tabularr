@@ -21,6 +21,7 @@ use App\Library\Files\MediaWriteTransaction;
 use App\Library\Identity\FilmExtraKeyFollower;
 use App\Library\Identity\LooseSideFileTitles;
 use App\Library\Identity\MediaItemIdentityResolver;
+use App\Library\Identity\MovedTitleClaims;
 use App\Library\Identity\TitleMakingFileRule;
 use App\Library\Identity\UntitledFileAdopter;
 use App\Library\Release\MediaFileReleaseRepository;
@@ -69,6 +70,7 @@ class LiveFileRegistrar
         private readonly UntitledFileAdopter        $untitledFileAdopter,
         private readonly ?MediaFileReleaseRepository $mediaFileReleaseRepository = null,
         private readonly ?LooseSideFileTitles        $looseSideFileTitles = null,
+        private readonly ?MovedTitleClaims           $movedTitleClaims = null,
     ) {}
 
     /**
@@ -322,7 +324,8 @@ class LiveFileRegistrar
      * Returns the database identity row for $filePath, registering it when it is not tracked
      * yet. $titlePath is the authoritative title directory, which the caller derives through
      * TitlePathResolver. An empty $titlePath means the file is outside every library, and it is
-     * refused before anything is read or written.
+     * refused before anything is read or written. A title that moved to $titlePath with its folder
+     * follows first, through {@see MovedTitleClaims::follow()}.
      *
      * $onInserted receives the new id after the commit and is not called for a tracked file.
      *
@@ -345,6 +348,15 @@ class LiveFileRegistrar
         $row = $read->getValue();
         if ($row !== null) {
             return $row;
+        }
+
+        // A title whose folder its media manager moved here follows with its files, before this file
+        // would make a second title. The check can ask the media manager, so it runs outside the write.
+        if ($this->movedTitleClaims?->follow($titlePath, $filePath, DbClock::now()) === true) {
+            $followed = $this->mediaFileRepository->findLiveFileByPath($filePath)->log($this->resultHandler, __METHOD__);
+            if ($followed->isFailure() || $followed->getValue() !== null) {
+                return $followed->isFailure() ? null : $followed->getValue();
+            }
         }
 
         $this->logger->verbose('Auto-registering untracked file: ' . LogText::path($filePath), LogCategory::forClass(self::class));

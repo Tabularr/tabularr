@@ -67,6 +67,25 @@ final class FilenameTemplateEngineTest extends TestCase
         }
     }
 
+    /**
+     * A length in a token cuts a title where Sonarr and Radarr cut it: a title of more characters is
+     * cut to as many bytes, its three dots included, and an episode title of more bytes is.
+     */
+    public function testALengthCutsATitleWhereSonarrAndRadarrCutIt(): void
+    {
+        /** @var list<array{app: string, token: string, key: string, value: string, written: string}> $cases */
+        $cases = json_decode((string) file_get_contents(dirname(__DIR__, 3) . '/Fixtures/title-token-cuts.json'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertGreaterThan(100, count($cases));
+        $wrong = [];
+        foreach ($cases as $case) {
+            $written = FilenameTemplateEngine::render('x[' . $case['token'] . ']x', new TemplateContext([$case['key'] => $case['value']]))->stem;
+            if ($written !== 'x[' . $case['written'] . ']x') {
+                $wrong[] = $case['app'] . ' ' . $case['token'] . ' ' . $case['value'] . ' => ' . $written . ' and not ' . $case['written'];
+            }
+        }
+        self::assertSame([], $wrong);
+    }
+
     /** Rendered tokens honor Unicode lengths and remove invalid filename characters. */
     public function testMetadataTokensRespectFormattingAndFilenameCleanup(): void
     {
@@ -76,7 +95,7 @@ final class FilenameTemplateEngineTest extends TestCase
             ['{Series Title:3}', 'abcdef', '...'],
             ['{Series Title:4}', 'abcdef', 'a...'],
             ['{Series Title:-4}', 'abcdef', '...f'],
-            ['{Series Title:5}', 'éà中好文名', 'éà...'],
+            ['{Series Title:5}', 'éà中好文名', 'é...'],
             ['{Series Title:3}', 'éà中', 'éà中'],
             ['{Series Title:x0}', 'abcdef', 'abcdef'],
             ['{Series Title:0x}', 'abcdef', 'abcdef'],

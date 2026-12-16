@@ -28,6 +28,7 @@ use App\Library\Identity\MediaItemKind;
 use App\Library\Scanner\FilmFileRole;
 use App\Library\Scanner\FilmFileRoleParser;
 use App\Library\Scanner\MediaPartParser;
+use App\MediaManager\MediaManagerLibraryBindingSql;
 use App\MediaManager\MediaManagerTitleKinds;
 use App\MediaManager\MediaManagerWinningRow;
 use App\MediaManager\Repositories\MediaManagerFileCustomFormatSql;
@@ -156,9 +157,10 @@ final class TemplateContextLoader implements TemplateContextSource
     {
         $in = SqlBoundValues::of($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
+        $identitySql = $this->identitySql($in);
         $identity = $this->runner->fetchAll(
-            $this->identitySql($in)->sql,
-            $in->bindings,
+            $identitySql->sql,
+            $identitySql->bindings,
             'TemplateContextLoader identity',
             LogCategory::forClass(self::class),
         );
@@ -253,9 +255,14 @@ final class TemplateContextLoader implements TemplateContextSource
             ORDER BY mf.id, mei.position, me.number', $in->bindings);
     }
 
-    /** The identity row of each file in `$in`. */
+    /**
+     * The identity row of each file in `$in`, with the type and the version of the media manager that
+     * holds its title, or of the one that manages its library while none holds it.
+     */
     private function identitySql(SqlBoundValues $in): SqlFragment
     {
+        $library = MediaManagerLibraryBindingSql::forTitlePath('mt.title_path');
+
         return new SqlFragment('SELECT
                 mf.id AS media_file_id, mmf.id AS mediamanager_file_id,
                 mf.filename, mf.file_extension, mf.file_size, mf.file_mtime, mf.created_at, mf.library_id, mf.file_path,
@@ -278,6 +285,7 @@ final class TemplateContextLoader implements TemplateContextSource
                 mfr.notes AS mfr_notes, mfr.revision_real AS mfr_revision_real,
                 mmt.tvdb_id AS mmt_tvdb_id, mmt.tmdb_id AS mmt_tmdb_id, mmt.imdb_id AS mmt_imdb_id, mmt.tvmaze_id AS mmt_tvmaze_id,
                 mmt.original_title AS mmt_original_title, mmt.year AS mmt_year, mmt.certification AS mmt_certification,
+                manager.type AS manager_type, manager_version.version AS manager_version,
                 mme.title AS mme_title, mme.release_date AS mme_release_date, mme.absolute_number AS mme_absolute_number,
                 mg.format AS general_format, mg.duration AS general_duration, mg.file_extension AS general_file_extension,
                 mi.kind AS item_kind,
@@ -301,8 +309,10 @@ final class TemplateContextLoader implements TemplateContextSource
             LEFT JOIN media_file_releases mfr ON mfr.media_file_id = mf.id
             LEFT JOIN mediainfo_general_tracks mg ON mg.media_file_id = mf.id
             LEFT JOIN mediamanager_titles mmt ON mmt.id = ' . MediaManagerWinningRow::titleWinningIdSubquery('mt.id') . '
+            LEFT JOIN connections manager ON manager.id = COALESCE(mmt.connection_id, ' . $library->sql . ')
+            LEFT JOIN connection_versions manager_version ON manager_version.connection_config_key = manager.config_key
             LEFT JOIN mediamanager_entries mme ON mme.id = ' . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . '
-            WHERE mf.id IN (' . $in->sql . ')', $in->bindings);
+            WHERE mf.id IN (' . $in->sql . ')', $in->bindings + $library->bindings);
     }
 
     /**
@@ -464,28 +474,30 @@ final class TemplateContextLoader implements TemplateContextSource
         $cert = RowCast::nullableString($row['title_certification'] ?? null)
             ?? RowCast::nullableString($row['mmt_certification'] ?? null);
         $originalTitle = RowCast::nullableString($row['mmt_original_title'] ?? null);
+        // A clean title has the letters its media manager writes, which Sonarr 4 keeps as they are.
+        $letters = CleanTitleLetters::of($scope, RowCast::string($row['manager_type'] ?? null), RowCast::string($row['manager_version'] ?? null));
         $names = count($entries) > 1 ? self::entryNames($entries) : [];
         $episodeTitles = ArrNameFormatter::episodeTitles($names);
-        $episodeCleanTitles = array_map(ArrNameFormatter::cleanTitle(...), $episodeTitles);
+        $episodeCleanTitles = array_map(static fn(string $episodeTitle): string => ArrNameFormatter::cleanTitle($episodeTitle, $letters), $episodeTitles);
         $episodeName = is_string($values['entry.name']) ? ArrNameFormatter::episodeTitle(trim($values['entry.name'])) : null;
         $airDate = self::airDateSpaces(is_string($values['entry.release_date'] ?? null) ? $values['entry.release_date'] : null);
 
         $values['seriestitle'] = $title === '' ? null : $title;
         $values['movietitle'] = $values['seriestitle'];
-        $values['seriescleantitle'] = $title === '' ? null : ArrNameFormatter::cleanTitle($title);
+        $values['seriescleantitle'] = $title === '' ? null : ArrNameFormatter::cleanTitle($title, $letters);
         $values['moviecleantitle'] = $values['seriescleantitle'];
         $values['seriestitleyear'] = $title === '' ? null : ArrNameFormatter::titleYear($title, $year);
-        $values['seriescleantitleyear'] = $title === '' ? null : ArrNameFormatter::titleYear(ArrNameFormatter::cleanTitle($title), $year);
+        $values['seriescleantitleyear'] = $title === '' ? null : ArrNameFormatter::cleanTitle(ArrNameFormatter::titleYear($title, $year), $letters);
         $values['seriestitlewithoutyear'] = $title === '' ? null : ArrNameFormatter::titleWithoutYear($title);
-        $values['seriescleantitlewithoutyear'] = $title === '' ? null : ArrNameFormatter::cleanTitle(ArrNameFormatter::titleWithoutYear($title));
+        $values['seriescleantitlewithoutyear'] = $title === '' ? null : ArrNameFormatter::cleanTitle(ArrNameFormatter::titleWithoutYear($title), $letters);
         $values['seriestitlethe'] = $title === '' ? null : ArrNameFormatter::titleThe($title);
-        $values['seriescleantitlethe'] = $title === '' ? null : ArrNameFormatter::cleanTitleThe($title);
+        $values['seriescleantitlethe'] = $title === '' ? null : ArrNameFormatter::cleanTitleThe($title, $letters);
         $values['movietitlethe'] = $values['seriestitlethe'];
         $values['moviecleantitlethe'] = $values['seriescleantitlethe'];
         $values['seriestitletheyear'] = $title === '' ? null : ArrNameFormatter::titleYear(ArrNameFormatter::titleThe($title), $year);
-        $values['seriescleantitletheyear'] = $title === '' ? null : ArrNameFormatter::titleYear(ArrNameFormatter::cleanTitleThe($title), $year);
+        $values['seriescleantitletheyear'] = $title === '' ? null : ArrNameFormatter::cleanTitleThe(ArrNameFormatter::titleYear($title, $year), $letters);
         $values['seriestitlethewithoutyear'] = $title === '' ? null : ArrNameFormatter::titleWithoutYear(ArrNameFormatter::titleThe($title));
-        $values['seriescleantitlethewithoutyear'] = $title === '' ? null : ArrNameFormatter::cleanTitleThe(ArrNameFormatter::titleWithoutYear($title));
+        $values['seriescleantitlethewithoutyear'] = $title === '' ? null : ArrNameFormatter::cleanTitleThe(ArrNameFormatter::titleWithoutYear($title), $letters);
         $values['seriestitlefirstcharacter'] = $title === '' ? null : ArrNameFormatter::titleFirstCharacter(ArrNameFormatter::titleThe($title));
         $values['movietitlefirstcharacter'] = $values['seriestitlefirstcharacter'];
         $values['seriesyear'] = $year;
@@ -500,7 +512,7 @@ final class TemplateContextLoader implements TemplateContextSource
         $values['episodetitle'] = $episodeTitles === [] ? $episodeName : implode(' + ', $episodeTitles);
         $values['episodecleantitle'] = match (true) {
             $episodeCleanTitles !== [] => implode(' and ', $episodeCleanTitles),
-            $episodeName !== null      => ArrNameFormatter::cleanTitle($episodeName),
+            $episodeName !== null      => ArrNameFormatter::cleanTitle($episodeName, $letters),
             default                    => null,
         };
         if ($episodeTitles !== []) {
@@ -530,9 +542,9 @@ final class TemplateContextLoader implements TemplateContextSource
         $collection = $collection === null || trim($collection) === '' ? null : $collection;
         $values['moviecollection'] = $collection;
         $values['moviecollectionthe'] = $collection === null ? null : ArrNameFormatter::titleThe($collection);
-        $values['moviecleancollectionthe'] = $collection === null ? null : ArrNameFormatter::cleanTitleThe($collection);
+        $values['moviecleancollectionthe'] = $collection === null ? null : ArrNameFormatter::cleanTitleThe($collection, $letters);
         $values['movieoriginaltitle'] = $originalTitle;
-        $values['moviecleanoriginaltitle'] = $originalTitle === null ? null : ArrNameFormatter::cleanTitle($originalTitle);
+        $values['moviecleanoriginaltitle'] = $originalTitle === null ? null : ArrNameFormatter::cleanTitle($originalTitle, $letters);
         $values['mediamanager_title.original_title'] = $originalTitle;
         $values['mediamanager_title.tvdb_id'] = RowCast::nullableInt($row['mmt_tvdb_id'] ?? null);
         $values['mediamanager_title.tmdb_id'] = RowCast::nullableInt($row['mmt_tmdb_id'] ?? null);

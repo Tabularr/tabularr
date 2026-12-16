@@ -18,13 +18,17 @@ final class ArrNameFormatter
     private const string SCENIFY_REPLACE = '/[\/]/u';
     private const string SCENIFY_REMOVE = '/(?<=\s)(,|<|>|\/|\\\\|;|:|\'|"|\||`|’|~|!|\?|@|$|%|^|\*|-|_|=)(?=\s)|(\'|`|’|:|\?|,)(?=(?:(?:s|m|t|ve|ll|d|re)\s)|\s|$)|(\(|\)|\[|\]|\{|\})/u';
 
-    public static function cleanTitle(string $title): string
+    /**
+     * The title as a clean title token writes it: `&` written as "and", without the punctuation Sonarr
+     * and Radarr drop, and with the letters of the title's media manager, which they change last.
+     */
+    public static function cleanTitle(string $title, CleanTitleLetters $letters = CleanTitleLetters::Sonarr5): string
     {
         $title = str_replace('&', 'and', $title);
         $title = preg_replace(self::SCENIFY_REPLACE, ' ', $title) ?? $title;
         $title = preg_replace(self::SCENIFY_REMOVE, '', $title) ?? $title;
 
-        return $title;
+        return $letters->write($title);
     }
 
     /**
@@ -67,13 +71,13 @@ final class ArrNameFormatter
         return preg_replace(self::TITLE_PREFIX, '$2, $1$3', $title) ?? $title;
     }
 
-    public static function cleanTitleThe(string $title): string
+    public static function cleanTitleThe(string $title, CleanTitleLetters $letters = CleanTitleLetters::Sonarr5): string
     {
         if (preg_match(self::TITLE_PREFIX, $title, $match) !== 1) {
-            return self::cleanTitle($title);
+            return self::cleanTitle($title, $letters);
         }
 
-        return trim(self::cleanTitle($match[2])) . ', ' . $match[1] . self::cleanTitle($match[3]);
+        return trim(self::cleanTitle($match[2], $letters)) . ', ' . $match[1] . self::cleanTitle($match[3], $letters);
     }
 
     public static function titleYear(string $title, ?int $year): string

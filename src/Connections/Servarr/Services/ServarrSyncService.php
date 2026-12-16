@@ -780,6 +780,7 @@ class ServarrSyncService implements MediaManagerScanSync
     ): MediaManagerSyncStats {
         $catalogFence ??= ScanFence::everyLibrary();
         $stats = new MediaManagerSyncStats();
+        $handedTitleIds = array_fill_keys(array_column($titles, 'id'), true);
         /** @var array<int, true> $skipSet */
         $skipSet = array_fill_keys($skipTitleIds, true);
         /** @var array<int, ServarrContext> $contextsByTitleId */
@@ -1350,6 +1351,24 @@ class ServarrSyncService implements MediaManagerScanSync
                 heldElsewhereTitleIds: $heldElsewhereTitleIds,
                 timing: $timing,
             );
+            // An album whose artist is gone from Lidarr is let go by the second full sync in a row
+            // that finds neither. A walk with a failed fetch says nothing about it.
+            if ($this->fetchFailures->count() === $bucketFailuresBefore) {
+                $departed = $this->lidarrArtistResolver->settleAlbumsOfDeletedArtists(
+                    $bucket['context'],
+                    fn(): ServarrCatalog => $this->servarrBulkClient->getAllItemsByPath($bucket['context']),
+                    array_column($bucketTitles, 'id'),
+                    $syncedTitleIds,
+                    $forceCompare && $outsideCatalog === []
+                        ? fn(int $titleId, string $titlePath): bool => isset($handedTitleIds[$titleId]) || $this->servarrContextProcessor->create($titlePath)?->getDbId() !== $bucket['context']->getDbId()
+                        : null,
+                );
+                $letGo = $departed['letGo'] ?? [];
+                $kept = $departed['kept'] ?? [];
+                $unmatchedTitleIds = [...array_diff($unmatchedTitleIds, $kept, $letGo), ...$letGo];
+                $unplacedTitleIds = [...array_diff($unplacedTitleIds, $letGo), ...$kept];
+                $stats->forgetUnplacedTitles($letGo);
+            }
             $albumFolders = array_column($bucketTitles, 'title_path', 'id');
             foreach (array_slice($unmatchedTitleIds, $unmatchedBefore) as $albumTitleId) {
                 $stats->noteNotListed(basename((string) ($albumFolders[$albumTitleId] ?? '')), self::connectionLabel($bucket['context']), leavesLibraryOpen: false);
@@ -1369,6 +1388,7 @@ class ServarrSyncService implements MediaManagerScanSync
             }
         }
         foreach ($lidarrBuckets as $bucket) {
+            $this->lidarrArtistResolver->restartCountOfFoundAlbums($bucket['context'], $syncedTitleIds);
             $titleVerdicts[$bucket['context']->getDbId() ?? 0] = self::albumVerdicts($bucket, $unmatchedTitleIds, $syncedTitleIds + $heldElsewhereTitleIds, $unansweredTitleIds, $libraryFolders);
         }
         unset($bucket, $lidarrBuckets);
@@ -3137,6 +3157,7 @@ class ServarrSyncService implements MediaManagerScanSync
         // A bulk artist map keyed by Lidarr's path, because ServarrBulkClient keys any item by
         // the service path key of its `path`. A walk of the artists already known needs none.
         $artistMap = ServarrCatalog::fromItems([]);
+        $resolveFailuresBefore = $this->fetchFailures->count();
         if ($knownArtists === null) {
             $listStarted = $timing?->mark() ?? 0.0;
             $artistMap = $this->servarrBulkClient->getAllItemsByPath($context);
@@ -3145,6 +3166,7 @@ class ServarrSyncService implements MediaManagerScanSync
         if ($knownArtists === null) {
             $this->logger->verbose(sprintf('Artist map loaded: %s artist(s).', CountFormatter::format(count($artistMap))), LogCategory::forClass(self::class));
         }
+        $artistListWasRead = $this->fetchFailures->count() === $resolveFailuresBefore;
 
         // Nominate the artists each album title might belong to. It is a candidate set rather
         // than a winner, because the album-to-title join below is exact path equality, so a
@@ -3157,11 +3179,10 @@ class ServarrSyncService implements MediaManagerScanSync
         // pass bypasses the cache and probes up to the cap. See
         // docs/LIBRARY_SCAN_CONTRACT.md "Tier T3 of the Lidarr artist resolver".
         //
-        // The resolution is bracketed, because it touches the network and an album left
-        // unresolved because Lidarr did not answer must not be recorded as an album Lidarr
-        // does not have.
+        // The resolution is bracketed, the artist list included, because it touches the network
+        // and an album left unresolved because Lidarr did not answer must not be recorded as an
+        // album Lidarr does not have.
         $pathMapper = $this->pathMapperFor($context);
-        $resolveFailuresBefore = $this->fetchFailures->count();
         $resolution = $knownArtists !== null
             ? ['byArtist' => $knownArtists, 'unresolvedTitleIds' => [], 'unansweredTitleIds' => []]
             : $this->lidarrArtistResolver->resolve(
@@ -3524,7 +3545,8 @@ class ServarrSyncService implements MediaManagerScanSync
         $progress->advance($processed, $total, 'finished Lidarr artists');
 
         // The unplaced titles no walk wrote. Every artist the walk read has recorded its
-        // folders, so the resolver can now say which of them Lidarr holds no file for.
+        // folders, so the resolver can now say which of them Lidarr holds no file for. An artist
+        // list that could not be read is empty, which would answer that no artist has them.
         /** @var array<int, MediaTitleRow> $unsettled */
         $unsettled = [];
         foreach ($titles as $titleRow) {
@@ -3533,7 +3555,7 @@ class ServarrSyncService implements MediaManagerScanSync
                 $unsettled[$titleId] = $titleRow;
             }
         }
-        if ($unsettled !== []) {
+        if ($unsettled !== [] && $artistListWasRead) {
             $settled = $this->lidarrArtistResolver->settleUnanswered($context, $artistMap, array_values($unsettled), $walkedArtistIds);
             foreach ($settled as $titleId) {
                 unset($unansweredUnplaced[$titleId]);

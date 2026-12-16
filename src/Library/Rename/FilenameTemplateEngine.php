@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Rename;
 
+use App\Core\Utils\MountMapResolver;
 use App\Library\Scanner\FilmFileRole;
 
 /**
@@ -44,6 +45,9 @@ final class FilenameTemplateEngine
 
     /** Set when Sonarr gives every episode of the file an absolute number, which the anime format needs. */
     public const string ABSOLUTE_NUMBERS_KEY = 'file.absolute_numbers';
+
+    /** The tokens whose length counts the bytes of the title, because Sonarr shortens an episode title apart from every other text. */
+    private const array EPISODE_TITLE_KEYS = ['episodetitle', 'episodecleantitle'];
 
     /**
      * Sonarr wrapping, the tags `{edition-{…}}`, `{imdb-{…}}`, `{tmdb-{…}}` and `{tvdb-{…}}`,
@@ -422,7 +426,11 @@ final class FilenameTemplateEngine
         if ($formatter !== '' && preg_match('/^-?\d+$/', $formatter) === 1 && preg_match('/^0+$/', $formatter) !== 1) {
             $first = $context->print($key . ':first');
 
-            return $first === '' ? self::truncate($text, (int) $formatter) : self::truncateTitles($text, $first, $context->print($key . ':last'), (int) $formatter);
+            return match (true) {
+                $first !== ''                                 => self::truncateTitles($text, $first, $context->print($key . ':last'), (int) $formatter),
+                in_array($key, self::EPISODE_TITLE_KEYS, true) => self::truncateTitles($text, $text, $text, (int) $formatter),
+                default                                       => self::truncate($text, (int) $formatter),
+            };
         }
 
         return $text;
@@ -487,35 +495,35 @@ final class FilenameTemplateEngine
         ));
     }
 
+    /**
+     * The text cut to the length a token names, from its end, or from its start for a negative length.
+     *
+     * Sonarr and Radarr cut a text only when it has more characters than the length, counted as
+     * UTF-16 does, and then keep as many whole characters as fit in that many bytes of UTF-8 with the
+     * three dots. A text of two-byte or three-byte letters so keeps fewer of them.
+     */
     private static function truncate(string $input, int $maxLength): string
     {
-        if ($input === '' || $maxLength === 0) {
+        if ($input === '' || $maxLength === 0 || MountMapResolver::utf16Length($input) <= abs($maxLength)) {
             return $input;
         }
-        $length = mb_strlen($input);
-        if ($length <= abs($maxLength)) {
-            return $input;
+        $keep = max(0, abs($maxLength) - strlen('...'));
+        if ($maxLength > 0) {
+            return rtrim(mb_strcut($input, 0, $keep, 'UTF-8'), ' .') . '{ellipsis}';
         }
-        if ($maxLength < 0) {
-            $keep = abs($maxLength) - 3;
-            if ($keep < 1) {
-                return '{ellipsis}';
-            }
-
-            return '{ellipsis}' . ltrim(mb_substr($input, -$keep), ' .');
-        }
-        $keep = $maxLength - 3;
-        if ($keep < 1) {
-            return '{ellipsis}';
+        $start = max(0, strlen($input) - $keep);
+        while ($start < strlen($input) && (ord($input[$start]) & 0xC0) === 0x80) {
+            $start++;
         }
 
-        return rtrim(mb_substr($input, 0, $keep), ' .') . '{ellipsis}';
+        return '{ellipsis}' . ltrim(substr($input, $start), ' .');
     }
 
     /**
-     * The joined titles of a file of two or more episodes in at most `$maxLength` bytes, as Sonarr
-     * shortens them: the first and the last title around an ellipsis, else the first title before
-     * one, else as much of the first title as fits. Sonarr reads no negative length here.
+     * The joined titles of a file of two or more episodes, or the title of one, in at most
+     * `$maxLength` bytes, as Sonarr shortens them: the first and the last title around an ellipsis,
+     * else the first title before one, else as much of the first title as fits. Sonarr reads no
+     * negative length here.
      */
     private static function truncateTitles(string $joined, string $first, string $last, int $maxLength): string
     {

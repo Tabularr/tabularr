@@ -104,6 +104,17 @@ class MediaManagerSyncStats
         }
     }
 
+    /**
+     * Takes back {@see recordUnplacedTitle()} for titles the pass let go after all, which no later pass
+     * looks for.
+     *
+     * @param list<int> $mediaTitleIds
+     */
+    public function forgetUnplacedTitles(array $mediaTitleIds): void
+    {
+        $this->unplacedTitleIds = array_diff_key($this->unplacedTitleIds, array_fill_keys($mediaTitleIds, true));
+    }
+
     /** @return list<int> */
     public function getUnplacedTitleIds(): array
     {

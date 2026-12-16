@@ -173,6 +173,8 @@ Lidarr is matched album by album. An album folder outside the artist folder Lida
 
 A scan asks the media managers about the titles whose videos or audio changed. An NFO file or an image another program wrote beside them changes nothing a media manager tracks, so it asks nothing. {task:0a44d5f0} asks Sonarr, Radarr, and Lidarr about every title you run it on again, which suits a fix on their side, such as a movie you matched again in Radarr. It is in *Run Task*, and under *Get Latest Data* in a path's menu on {page:Settings.Libraries}.
 
+When you delete an artist in Lidarr and keep its files, Tabularr goes on showing its albums as Lidarr's until it has read all of Lidarr twice and found neither the album nor the artist. Run {task:0a44d5f0} on the whole music library twice to see it at once.
+
 {task:eb7dd9e5} asks the connections that cover a title to rescan it, and reads the title again once its media manager's rescan ends. The connection's own menu also offers a rescan of its whole library, which Sonarr, Radarr, and Lidarr run without Tabularr waiting.
 
 ## Rename to the names Sonarr and Radarr choose

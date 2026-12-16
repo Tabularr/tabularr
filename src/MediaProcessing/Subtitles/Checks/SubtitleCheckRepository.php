@@ -42,6 +42,9 @@ class SubtitleCheckRepository
     private const string NEW_SUBTITLE_COLUMNS = 'n.id, n.media_item_id, n.media_file_id, n.track_number, n.subtitle_hash, n.source_kind,
            n.reason_kind, n.listed_at, n.checked_at, n.media_subtitle_check_id, n.language, n.ignored_at, mf.file_path, mf.deleted_at AS file_deleted_at';
 
+    /** What `owes_languages` holds for a VobSub file that could not be read, where 1 says that no run has tried yet. */
+    private const int LANGUAGES_UNREAD = 2;
+
     /**
      * What MediaInfo read of a track row's track, from the first text track of its video at the
      * row's stream order, which a subtitle file's row has none of.
@@ -1005,16 +1008,17 @@ class SubtitleCheckRepository
 
     /**
      * The next rows after `$afterId` whose live VobSub file is still to be read for its languages,
-     * in id order, as schema step V339 marked them.
+     * in id order, as schema step V339 marked them. `$alsoUnread` adds the rows whose file an
+     * earlier run could not read, as {@see keepLanguagesUnread()} marks them.
      *
      * @return Result<list<array{id: int, filePath: string}>>
      */
-    public function rowsOwingLanguages(int $afterId, int $limit): Result
+    public function rowsOwingLanguages(int $afterId, int $limit, bool $alsoUnread = false): Result
     {
         $rows = $this->runner->fetchAll(
             'SELECT n.id, mf.file_path FROM media_new_subtitles n
                JOIN media_files mf ON mf.id = n.media_file_id AND mf.deleted_at IS NULL
-              WHERE n.owes_languages = 1 AND n.id > :after ORDER BY n.id LIMIT :limit',
+              WHERE ' . ($alsoUnread ? 'n.owes_languages IN (1, ' . self::LANGUAGES_UNREAD . ')' : 'n.owes_languages = 1') . ' AND n.id > :after ORDER BY n.id LIMIT :limit',
             [':after' => [$afterId, SQLITE3_INTEGER], ':limit' => [$limit, SQLITE3_INTEGER]],
             'Read the VobSub subtitles whose languages are still to be read',
             self::category(),
@@ -1027,6 +1031,22 @@ class SubtitleCheckRepository
             static fn(array $row): array => ['id' => RowCast::int($row['id'] ?? null), 'filePath' => RowCast::string($row['file_path'] ?? null)],
             $rows->getValue(),
         ));
+    }
+
+    /**
+     * Marks a row whose VobSub file could not be read, as on a drive that is away, so it no longer
+     * starts a run and the next run still looks for the file.
+     *
+     * @return Result<int>
+     */
+    public function keepLanguagesUnread(int $id): Result
+    {
+        return $this->runner->execute(
+            'UPDATE media_new_subtitles SET owes_languages = ' . self::LANGUAGES_UNREAD . ' WHERE id = :id AND owes_languages = 1',
+            [':id' => [$id, SQLITE3_INTEGER]],
+            'Keep a VobSub subtitle whose file could not be read',
+            self::category(),
+        );
     }
 
     /**

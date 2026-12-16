@@ -205,9 +205,10 @@ template and a person never chose how far they may be cut.
 ### Title folder cuts for Shorten the Title Folder
 
 `TitleFolderCut` cuts the title part of a title folder's name, the part before a year in
-parentheses and the tags in brackets or braces at its end, such as `{tvdb-349109}`, at whole
-words with `...`, and keeps that tail whole. A name with no such tail is not cut, because the
-three dots would end the name and Windows keeps no folder name that ends in a dot. The title keeps
+parentheses and the tags at its end, at whole words with `...`, and keeps that tail whole. A tag is
+anything in brackets or braces, such as `{tvdb-349109}`, and an ID tag in parentheses, such as
+`(tmdbid-603)`, which Jellyfin 12 reads. A name with no such tail is cut without the three dots,
+because they would end the name and Windows keeps no folder name that ends in a dot. The title keeps
 at least Fewest Characters Kept in the Folder's Title, by the rule of the file name floors.
 
 Shorten Long Titles uses the same parts of the name through `TitleFolderNameOptions` and cuts the
@@ -239,8 +240,8 @@ waits for the move and moves every stored path under the old folder to the new o
 transaction, so the title and its files keep their IDs, their history, and the kept mark. It does
 that before it tells the media servers, because a media server's answer about a folder the library
 does not hold yet would add a second title there. A run stopped between the move and that write
-leaves the rows at the old folder, and the next library scan moves the title and its shortened
-file names to the folder its media manager lists, as MEDIA_IDENTITY.md "A title folder moved
+leaves the rows at the old folder, and the next library scan, or the next task that works on a file in
+the new folder, moves the title and its shortened file names to the folder its media manager lists, as MEDIA_IDENTITY.md "A title folder moved
 outside the app keeps its title" describes. When the media manager took the request and its
 command could not be read to the end, the run looks at the folder itself, and a folder this host
 sees at its new path is followed as a finished move, because a move the media manager made

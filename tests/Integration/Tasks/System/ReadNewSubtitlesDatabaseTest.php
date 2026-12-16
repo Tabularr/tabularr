@@ -96,6 +96,25 @@ final class ReadNewSubtitlesDatabaseTest extends ControllerDatabaseTest
         self::assertSame([NewSubtitleAlertKind::AudioNotChecked, NewSubtitleAlertKind::VideoChanged], $this->keptKinds()[self::ENGLISH]);
     }
 
+    /** A VobSub file on a drive that is away is named by the run that could not open it, which makes no claim that every subtitle was read. */
+    public function testAVobSubFileThatCannotBeOpenedIsNamedByTheRun(): void
+    {
+        $this->seedFile(6, 1, $this->libraryPath . '/Example/away.en.idx');
+        $this->insert('media_new_subtitles', [
+            'id' => 60, 'media_item_id' => 10, 'media_file_id' => 6, 'subtitle_hash' => 'away', 'source_kind' => 'scan', 'reason_kind' => 'new',
+            'listed_at' => '2026-12-07 10:00:00', 'checked_at' => '2026-12-07 10:00:00', 'language' => 'EN', 'owes_languages' => 1,
+        ]);
+        $unread = 'Tabularr could not open 1 VobSub file to read its languages, so New Subtitles shows the language in the file name.';
+
+        self::assertSame('Read 3 new subtitles. Their alerts show on the New Subtitles page. ' . $unread, $this->runTheTask());
+        self::assertSame($unread, $this->runTheTask());
+
+        file_put_contents($this->libraryPath . '/Example/away.en.idx', "id: en, index: 0\ntimestamp: 00:00:01:000, filepos: 0\nid: fr, index: 1\ntimestamp: 00:00:01:000, filepos: 0\n");
+        self::assertSame('Read the languages of 1 VobSub subtitle.', $this->runTheTask());
+        self::assertSame('EN,FR', $this->db->querySingle('SELECT language FROM media_new_subtitles WHERE id = 60'));
+        self::assertSame('Every new subtitle was read already.', $this->runTheTask());
+    }
+
     /** A library scan that runs or waits keeps the run from reading, and the rows wait for the next run. */
     public function testARunReadsNothingWhileALibraryScanRuns(): void
     {

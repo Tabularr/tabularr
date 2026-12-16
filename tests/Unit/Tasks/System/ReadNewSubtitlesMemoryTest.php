@@ -168,7 +168,7 @@ final class ListsEachRow extends SubtitleChecks
     #[\Override]
     public function readOwedLanguages(callable $goesOn): Result
     {
-        return Result::successWithArray([]);
+        return Result::successWithArray(['read' => [], 'unread' => 0]);
     }
 
     #[\Override]

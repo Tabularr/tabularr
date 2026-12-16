@@ -876,7 +876,10 @@ language. Its row stays one row with one check, and `language` holds the codes j
 as `EN,FR`. `SubtitleLanguageList` reads and compares that text, so the settings, the filter, and
 its counts find the row by any of its languages. An `.idx` with one language goes by its name. Rows
 listed before step 339 are marked in `owes_languages`, and Read New Subtitles reads their files and
-clears the marks, because a schema step must not wait for a disk that may be away. Step 264 writes again the language of each file
+clears the marks, because a schema step must not wait for a disk that may be away. A file that cannot
+be opened gets another mark, 2, which starts no run by itself, so a drive that stays away does not
+start one run after another. Every later run tries such a file again, and its closing sentence says
+how many it could not open. Until then the row shows the language of the file name. Step 264 writes again the language of each file
 row whose name reads differently behind a label, such as `Movie.en.commentary.srt`, and no other
 row. The settings keep a row on the page when one of its languages is in
 Languages to List, or it has none while List Subtitles with No Language is on.

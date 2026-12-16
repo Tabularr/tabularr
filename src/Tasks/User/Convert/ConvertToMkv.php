@@ -76,6 +76,7 @@ use App\Tasks\Facts\LiveFileQuery;
     ],
     allowDuplicateWhileRunning: true,
     parallelLimit             : 3,
+    neverGoesAhead            : true,
     mutatesFiles              : true,
     leavesDiscTreesWhole      : true,
     // Every file goes through MkvMergeProcessor. No branch produces an MKV without it, so

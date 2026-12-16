@@ -71,8 +71,8 @@ final class V339VobSubLanguagesOwedTest extends TestCase
         self::assertSame($before, $this->rows('id, language, checked_at, ignored_at, subtitle_hash'));
 
         $this->exec('UPDATE media_new_subtitles SET owes_languages = 0');
-        self::assertTrue($this->apply($step), 'A second run marks nothing.');
-        self::assertSame([[10, 0], [11, 0], [12, 0], [13, 0]], $this->rows('id, owes_languages'));
+        self::assertTrue($this->apply($step));
+        self::assertSame([[10, 1], [11, 1], [12, 0], [13, 0]], $this->rows('id, owes_languages'), 'A step stopped after it added the column marks the files when it runs again.');
     }
 
     /** @return list<list<mixed>> */

@@ -10,6 +10,8 @@ use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
+use App\Library\Libraries\Location\MediaLocationMove;
+use App\Library\Libraries\Location\MediaLocationMoveRepository;
 use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\Scanner\TitleMetadataParser;
 use App\Library\ValueObjects\TitleMetadata;
@@ -45,6 +47,7 @@ class MovedTitleClaims
         private readonly LoggerInterface           $logger,
         private readonly TitleFolderName           $folderName,
         private readonly ShortenedFileNameRepository $shortenedNames,
+        private readonly MediaLocationMoveRepository $storedPaths,
     ) {}
 
     /**
@@ -55,6 +58,51 @@ class MovedTitleClaims
      * @return array<string, int>
      */
     public function claim(array $folderFiles, string $now): array
+    {
+        $moved = [];
+        foreach ($this->claimedBy($folderFiles) as $folder => $title) {
+            if ($this->move($title['id'], $title['path'], $folder, $now)) {
+                $moved[$folder] = $title['id'];
+            }
+        }
+
+        return $moved;
+    }
+
+    /**
+     * Has a title and every stored path in its old folder follow to `$folder`, by the rules of
+     * {@see claim()}, and says whether one did.
+     *
+     * A task calls it through {@see \App\Library\Services\LiveFileRegistrar} before it adds a file
+     * of a folder no scan has read, such as the folder of a rename that was stopped after Sonarr or
+     * Radarr had moved it. The task would otherwise make a second title there, without the tags and
+     * the history of the first. A scan only moves the title, because it finds each file again by its
+     * content. Nothing follows to a folder that already holds a file or a title of the library, because
+     * a path can have only one live row.
+     */
+    public function follow(string $folder, string $filePath, string $now): bool
+    {
+        $title = $this->claimedBy([$folder => $filePath])[$folder] ?? null;
+        $location = $title === null ? null : MediaLocationMove::fromInput($title['path'], $folder)->log($this->resultHandler, __METHOD__);
+        if ($title === null || $location === null || $location->isFailure()) {
+            return false;
+        }
+        $standing = $this->storedPaths->conflictsUnder($folder)->log($this->resultHandler, __METHOD__);
+        if ($standing->isFailure() || array_sum($standing->getValue()) > 0) {
+            return false;
+        }
+        $rewritten = $this->writeTransaction->run(fn(): Result => $this->storedPaths->rewrite($location->getValue()));
+
+        return $this->movedOrLogged($rewritten, $title['id'], $title['path'], $folder);
+    }
+
+    /**
+     * The one title each folder claims, with the folder it had.
+     *
+     * @param array<string, string> $folderFiles
+     * @return array<string, array{id: int, path: string}>
+     */
+    private function claimedBy(array $folderFiles): array
     {
         $known = $this->repository->findTitleIdentitiesByPaths(array_map(strval(...), array_keys($folderFiles)));
         $this->resultHandler->log($known, __METHOD__);
@@ -93,7 +141,7 @@ class MovedTitleClaims
             }
         }
 
-        $moved = [];
+        $claimed = [];
         foreach ($titlesByFolder as $folder => $titleIds) {
             $titleId = $titleIds[0];
             if (count($titleIds) !== 1) {
@@ -113,12 +161,10 @@ class MovedTitleClaims
                 ), LogCategory::forClass(self::class));
                 continue;
             }
-            if ($this->move($titleId, $oldPaths[$titleId], $folder, $now)) {
-                $moved[$folder] = $titleId;
-            }
+            $claimed[$folder] = ['id' => $titleId, 'path' => $oldPaths[$titleId]];
         }
 
-        return $moved;
+        return $claimed;
     }
 
     /**
@@ -195,6 +241,13 @@ class MovedTitleClaims
 
             return $title->isFailure() ? $title : $this->shortenedNames->moveFolder($oldPath, $folder);
         });
+
+        return $this->movedOrLogged($moved, $titleId, $oldPath, $folder);
+    }
+
+    /** Whether the write that moved the title committed, logged either way. */
+    private function movedOrLogged(mixed $moved, int $titleId, string $oldPath, string $folder): bool
+    {
         if (!$moved instanceof Result || $moved->isFailure()) {
             $this->logger->error(sprintf(
                 'Title %d was not moved to "%s": %s',

@@ -26,9 +26,10 @@ use App\Tasks\Jobs\WholeLibraryFolders;
  * while a run of a task it conflicts with is starting, running, or stopping, while an earlier run
  * of its own task is active when the task runs one at a time, and, when its task changes files, while
  * a run at work or an earlier waiting run holds one of its paths, as {@see PathHolds} and
- * {@see RunReach} say. An earlier waiting run holds nothing while a run at work it waits for
- * started by {@see QueuedJobGate::longSince()}. A run that waits for a later start, or
- * for nothing these rules name, keeps the line it stored.
+ * {@see RunReach} say. An earlier waiting run holds back only the runs of a task that never goes
+ * ahead, such as a conversion, while a run at work it waits for started by
+ * {@see QueuedJobGate::longSince()}. A run that waits for a later start, or for nothing these rules
+ * name, keeps the line it stored.
  */
 final readonly class QueuedRunWaits
 {
@@ -64,6 +65,7 @@ final readonly class QueuedRunWaits
             }
         }
         $waiting = new PathHolds();
+        $gaveUpTurn = new PathHolds();
         foreach ($byId as $queued) {
             if ($queued->status !== JobLifecycle::Queued->value || self::waitsForLaterStart($queued, $now)) {
                 continue;
@@ -92,12 +94,12 @@ final readonly class QueuedRunWaits
             }
             if ($holders === [] && $definition->mutatesFiles()) {
                 $reach = RunReach::of($definition, $queued->options, $libraries);
-                $holderId = $held->holderOf($queued->targetPaths, $reach) ?? $waiting->holderOf($queued->targetPaths, $reach);
+                $staysBehind = $definition->neverGoesAhead() ? $gaveUpTurn->holderOf($queued->targetPaths, $reach) : null;
+                $holderId = $held->holderOf($queued->targetPaths, $reach) ?? $waiting->holderOf($queued->targetPaths, $reach) ?? $staysBehind;
                 if ($holderId !== null) {
                     $holders = [$jobs[$holderId]];
-                    if ($heldForLong->holderOf($queued->targetPaths, $reach) === null) {
-                        $waiting->hold($queued->id, $queued->targetPaths, $reach);
-                    }
+                    $keepsTurn = $staysBehind === null && $heldForLong->holderOf($queued->targetPaths, $reach) === null;
+                    ($keepsTurn ? $waiting : $gaveUpTurn)->hold($queued->id, $queued->targetPaths, $reach);
                 }
             }
             if ($holders === []) {

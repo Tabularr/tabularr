@@ -53,6 +53,7 @@ final class TitleFolderNameOptionsTest extends TestCase
         yield 'a title that is only a symbol is never a name of dots, which is the folder above' => [[...self::REPLACE, 'replacement_character' => '.'], '★★', '★★', ''];
         yield 'a name of tags alone does not end in a space' => [[...self::REPLACE, 'replacement_character' => ' ', 'extra_characters' => [')']], '[REC] (2019)', '[REC] (2019', $characters];
         yield 'an ID tag survives every extra character' => [[...self::REPLACE, 'extra_characters' => ['{}[]-tvdb4=', 'i']], 'Wild-Life (2020) {tvdb-442839} [tmdbid=41]', 'W_l__L_fe (2020) {tvdb-442839} [tmdbid=41]', $characters];
+        yield 'an ID tag in parentheses survives too, and a title in parentheses is cleaned' => [[...self::REPLACE, 'extra_characters' => ['-()', '4']], 'Wild-Life (Mal-4) (tvdbid-442) (imdb=tt0411)', 'Wild_Life _Mal___ (tvdbid-442) (imdb=tt0411)', $characters];
         yield 'an ID tag that opens the name survives too' => [[...self::REPLACE, 'extra_characters' => ['{-']], '{imdb-tt0111161} Wild-Life', '{imdb-tt0111161} Wild_Life', $characters];
         yield 'a cleaned name does not end in a dot' => [self::REPLACE, 'To Be Continued…', 'To Be Continued', $characters];
         yield 'a name with nothing to replace keeps its ending' => [self::REPLACE, 'S.W.A.T. (2017)', 'S.W.A.T. (2017)', ''];
@@ -62,6 +63,7 @@ final class TitleFolderNameOptionsTest extends TestCase
         yield 'a title of exactly the most characters stays' => [[...self::SHORTEN, 'most_title_characters' => 12], 'Twelve Chars (2020)', 'Twelve Chars (2020)', ''];
         yield 'a title one character longer is cut' => [[...self::SHORTEN, 'most_title_characters' => 11], 'Twelve Chars (2020)', 'Twelve... (2020)', $length];
         yield 'the year and the tags do not count' => [[...self::SHORTEN, 'most_title_characters' => 10], 'Short Name (2020) [1080p] {edition-Extended Cut} {tmdb-1}', 'Short Name (2020) [1080p] {edition-Extended Cut} {tmdb-1}', ''];
+        yield 'an ID tag in parentheses is never cut' => [[...self::SHORTEN, 'most_title_characters' => 16], 'Alpha Beta Gamma Delta (tvdbid-442839)', 'Alpha Beta... (tvdbid-442839)', $length];
         yield 'what follows the year stays whole' => [[...self::SHORTEN, 'most_title_characters' => 20], 'The Long Movie Title Goes On (2019) - Bluray-1080p', 'The Long Movie... (2019) - Bluray-1080p', $length];
         yield 'a tag that opens the name stays' => [[...self::SHORTEN, 'most_title_characters' => 10], '[Group] Alpha Beta Gamma Delta (2020)', '[Group] Alpha... (2020)', $length];
         yield 'a title without spaces is cut after a whole character' => [[...self::SHORTEN, 'most_title_characters' => 10], '進撃の巨人という名前のとても長い作品 (2013)', '進撃の巨人とい... (2013)', $length];

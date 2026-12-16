@@ -3252,6 +3252,30 @@ final class ServarrSyncServiceTest extends TestCase
     }
 
     /**
+     * A Lidarr that did not answer for its artist list lists no artist, which says nothing about any
+     * album, so none is asked about or recorded as one Lidarr lacks, and the next scan looks again.
+     */
+    public function testAnArtistListThatCouldNotBeReadRecordsNoAlbumAsMissing(): void
+    {
+        $probeRepository = $this->createMock(MediaManagerTitleAbsenceRepository::class);
+        $probeRepository->method('forget')->willReturn(Result::success());
+        $probeRepository->expects(self::never())->method('recordUnmatched');
+
+        $settledWith = [];
+        $this->runLidarrFirstFill(
+            byArtist: [],
+            unanswered: [100, 200],
+            filesByTitle: [],
+            settledWith: $settledWith,
+            settles: [100, 200],
+            probeRepository: $probeRepository,
+            artistListFails: true,
+        );
+
+        self::assertSame([], $settledWith);
+    }
+
+    /**
      * An unplaced title no walk wrote is handed to the resolver after the walk, with the
      * artists the walk read. A title it answers is recorded as one Lidarr holds no file for.
      */
@@ -3314,6 +3338,7 @@ final class ServarrSyncServiceTest extends TestCase
         array                             $settles = [],
         int                               $failingArtistId = 0,
         ?MediaManagerTitleAbsenceRepository $probeRepository = null,
+        bool                              $artistListFails = false,
     ): MediaManagerSyncStats {
         $musicRoot = '/media/Music';
         $meta = ServarrTypeMeta::forType('lidarr');
@@ -3412,11 +3437,20 @@ final class ServarrSyncServiceTest extends TestCase
         $filesClient->method('getFiles')->willReturn([]);
         $logger = self::createStub(LoggerInterface::class);
 
+        $bulkClient = self::createStub(ServarrBulkClient::class);
+        $bulkClient->method('getAllItemsByPath')->willReturnCallback(static function () use ($artistListFails, $fetchFailures): ServarrCatalog {
+            if ($artistListFails) {
+                $fetchFailures->recordFailure();
+            }
+
+            return new ServarrCatalog();
+        });
+
         $this->owedReads = $this->owedReadsDue(array_map(static fn(array $row): string => Cast::toString($row['title_path'] ?? ''), array_values($titlesById)));
         $service = new ServarrSyncService(
             $logger,
             $contextProcessor,
-            self::emptyBulkClient(),
+            $bulkClient,
             self::createStub(ServarrItemClient::class),
             self::createStub(ServarrLookupClient::class),
             $tagClient,

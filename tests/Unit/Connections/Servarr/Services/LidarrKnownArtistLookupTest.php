@@ -48,7 +48,8 @@ use Tests\Support\Contracts\RecordedSyncDatabaseTest;
 use Tests\Support\Logging\SpyLogger;
 
 /**
- * Verifies that a scan pass walks an album under the artist already known for it, the artist an
+ * Verifies that the albums of an artist a person deleted in Lidarr are let go by the second full sync
+ * in a row that finds neither, and that a scan pass walks an album under the artist already known for it, the artist an
  * earlier read stored for the album or the artist the import in Lidarr's history names, without
  * Lidarr's whole artist list, and that every album those artists do not settle goes to the full
  * walk, over a fake Lidarr built from recorded answers and SQLite.
@@ -79,6 +80,16 @@ final class LidarrKnownArtistLookupTest extends RecordedSyncDatabaseTest
 
     /** @var list<array<string, mixed>> The history records Lidarr answers */
     private array $history = [];
+
+    /** @var list<int> The artists a person deleted in Lidarr, with their albums. */
+    private array $deletedArtists = [];
+
+    /** @var array<int, int> The ID Lidarr gives an artist a person added again, by its first one. */
+    private array $addedAgainAs = [];
+
+    private bool $artistListFails = false;
+
+    private bool $albumLookupFails = false;
 
     /** The request from which Lidarr answers nothing but 503, counted from 1, or 0 for never. */
     private int $unansweredFrom = 0;
@@ -430,6 +441,188 @@ final class LidarrKnownArtistLookupTest extends RecordedSyncDatabaseTest
     }
 
     /**
+     * An artist a person deleted in Lidarr keeps its album for one full sync and loses it in the
+     * second, with what the album was held with kept for Add Titles Back, while the other artist's
+     * album stays and the identity of both does.
+     */
+    public function testTheAlbumOfADeletedArtistIsLetGoByTheSecondFullSync(): void
+    {
+        $service = $this->fullySynced();
+        $this->deletedArtists = [1];
+
+        $first = $service->syncForce(preferBulkPathLookup: true);
+        self::assertSame([1, 2], $this->heldTitles(), 'One answer lets nothing go.');
+        self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences'), 'An album that is still held is no answered no match.');
+        self::assertNotContains(1, $first->getSyncedTitleIds());
+
+        $second = $service->syncForce(preferBulkPathLookup: true);
+        self::assertSame([2], $this->heldTitles());
+        self::assertSame('1|artist-1|album-1', $this->db->querySingle('SELECT media_title_id || \'|\' || musicbrainz_artist_id || \'|\' || musicbrainz_release_group_id FROM mediamanager_released_titles'));
+        self::assertSame('1', $this->db->querySingle('SELECT group_concat(media_title_id) FROM mediamanager_title_absences'));
+        self::assertSame([], $second->getUnplacedTitleIds());
+        self::assertSame(2, $this->db->querySingle('SELECT count(*) FROM media_titles'));
+
+        $service->syncForce(preferBulkPathLookup: true);
+        self::assertSame([2], $this->heldTitles());
+        self::assertSame(0, $this->marks());
+    }
+
+    /** It is the same when every sync goes by the folders of the libraries, as Get Latest from Media Managers does over all of them. */
+    public function testASyncOfEveryLibraryFolderCountsAsAFullOne(): void
+    {
+        $service = $this->fullySynced();
+        $this->deletedArtists = [1];
+
+        $service->syncForceForDirectories('lidarr', [self::MUSIC]);
+        self::assertSame([1, 2], $this->heldTitles());
+        $service->syncForceForDirectories('lidarr', [self::MUSIC]);
+        self::assertSame([2], $this->heldTitles());
+    }
+
+    /** An artist that comes back starts the count again, also when Lidarr gives it another ID. */
+    public function testAnArtistThatComesBackStartsTheCountAgain(): void
+    {
+        $service = $this->fullySynced();
+        $this->deletedArtists = [1];
+        $service->syncForce(preferBulkPathLookup: true);
+
+        $this->deletedArtists = [];
+        $this->addedAgainAs = [1 => 71];
+        $service->syncForce(preferBulkPathLookup: true);
+        self::assertSame('71', $this->db->querySingle('SELECT artist_remote_id FROM mediamanager_titles WHERE media_title_id = 1'));
+
+        $this->deletedArtists = [1];
+        $service->syncForce(preferBulkPathLookup: true);
+        self::assertSame([1, 2], $this->heldTitles(), 'The sync before found the artist, so this is the first of two.');
+        $service->syncForce(preferBulkPathLookup: true);
+        self::assertSame([2], $this->heldTitles());
+    }
+
+    /** A sync of only some albums that finds the artist again starts the count again too. */
+    public function testAPartialSyncThatFindsTheAlbumStartsTheCountAgain(): void
+    {
+        $service = $this->fullySynced();
+        $this->deletedArtists = [1];
+        $service->syncForce(preferBulkPathLookup: true);
+        self::assertSame(1, $this->marks());
+
+        $this->deletedArtists = [];
+        $service->syncChangedTitles('lidarr', [self::ALBUMS[1]['folder']]);
+        $this->deletedArtists = [1];
+        $service->syncForce(preferBulkPathLookup: true);
+        self::assertSame([1, 2], $this->heldTitles());
+    }
+
+    /** An answer that failed, at whichever request, and a sync of only some albums count for nothing: they let nothing go and take no count away. */
+    public function testAFailedAnswerAndASyncOfSomeAlbumsCountForNothing(): void
+    {
+        $service = $this->fullySynced();
+        $this->deletedArtists = [1];
+
+        $this->artistListFails = true;
+        $service->syncForce(preferBulkPathLookup: true);
+        $service->syncForce(preferBulkPathLookup: true);
+        $this->artistListFails = false;
+        $this->albumLookupFails = true;
+        $service->syncForce(preferBulkPathLookup: true);
+        $service->syncForce(preferBulkPathLookup: true);
+        $this->albumLookupFails = false;
+        $service->syncForceForDirectories('lidarr', [self::ALBUMS[1]['folder']]);
+        $service->syncForceForDirectories('lidarr', [self::ALBUMS[1]['folder']]);
+        $service->syncChangedTitles('lidarr', [self::ALBUMS[1]['folder']]);
+        self::assertSame([1, 2], $this->heldTitles());
+        self::assertSame(0, $this->marks(), 'None of them is the first of two.');
+
+        $service->syncForce(preferBulkPathLookup: true);
+        $this->albumLookupFails = true;
+        $service->syncForce(preferBulkPathLookup: true);
+        $this->albumLookupFails = false;
+        $service->syncForceForDirectories('lidarr', [self::ALBUMS[1]['folder']]);
+        self::assertSame([1, 2], $this->heldTitles());
+        self::assertSame(1, $this->marks(), 'The first of two still counts.');
+
+        $service->syncForce(preferBulkPathLookup: true);
+        self::assertSame([2], $this->heldTitles());
+    }
+
+    /** A Lidarr whose list is empty lets no album go, however many syncs run, because a wrong path mapping or a new database answers that way too. */
+    public function testAnEmptyArtistListLetsNothingGo(): void
+    {
+        $service = $this->fullySynced();
+        $this->deletedArtists = [1, 2];
+
+        for ($sync = 0; $sync < 3; $sync++) {
+            $service->syncForce(preferBulkPathLookup: true);
+        }
+        self::assertSame([1, 2], $this->heldTitles());
+        self::assertSame(0, $this->marks());
+        self::assertStringContainsString('Tabularr kept all of them as managed by Music', implode("\n", $this->spy->messagesAt(LogLevel::Warning)));
+
+        $this->deletedArtists = [1];
+        $service->syncForce(preferBulkPathLookup: true);
+        self::assertSame([1, 2], $this->heldTitles(), 'The empty lists were not the first of two.');
+    }
+
+    /** An album a scan just found and Lidarr does not know yet has no row to let go and no count. */
+    public function testANewAlbumLidarrDoesNotKnowIsNotCounted(): void
+    {
+        $service = $this->fullySynced();
+        $this->seedTrackedFile(3, self::MUSIC . '/Gamma/Third Album (2026)/01.flac', 'Third Album', 'album');
+
+        $service->syncForce(preferBulkPathLookup: true);
+        $service->syncForce(preferBulkPathLookup: true);
+
+        self::assertSame(0, $this->marks());
+        self::assertSame([1, 2], $this->heldTitles());
+    }
+
+    /** The sync with the marks of its count in place, after one full sync that found both albums. */
+    private function fullySynced(): ServarrSyncService
+    {
+        $service = $this->service(owedReads: true);
+        $this->db->exec('CREATE TABLE IF NOT EXISTS runtime.mediamanager_artist_folders (connection_id INTEGER NOT NULL, folder_path TEXT NOT NULL, remote_artist_id INTEGER NOT NULL, checked_at TEXT NOT NULL, PRIMARY KEY (connection_id, folder_path, remote_artist_id)) WITHOUT ROWID');
+        $service->syncForce(preferBulkPathLookup: true);
+        self::assertSame([1, 2], $this->heldTitles());
+
+        return $service;
+    }
+
+    /** @return list<int> */
+    private function heldTitles(): array
+    {
+        return array_values(array_map(intval(...), array_filter(explode(',', Cast::toString($this->db->querySingle('SELECT group_concat(media_title_id) FROM (SELECT media_title_id FROM mediamanager_titles ORDER BY 1)'))))));
+    }
+
+    private function marks(): int
+    {
+        return Cast::toInt($this->db->querySingle('SELECT count(*) FROM runtime.mediamanager_artist_folders WHERE remote_artist_id < 0'));
+    }
+
+    /** @return list<int> The artists Lidarr holds now, by the ID it gave each at first. */
+    private function listedArtists(): array
+    {
+        return array_values(array_diff(array_keys(self::ARTISTS), $this->deletedArtists));
+    }
+
+    /** The first ID of the artist Lidarr holds under this ID now, or 0 when it holds none. */
+    private function artistUnder(int $id): int
+    {
+        foreach ($this->listedArtists() as $artistId) {
+            if (($this->addedAgainAs[$artistId] ?? $artistId) === $id) {
+                return $artistId;
+            }
+        }
+
+        return 0;
+    }
+
+    /** @return array<array-key, mixed> The artist as Lidarr holds it now. */
+    private function artistNow(int $artistId): array
+    {
+        return ['id' => $this->addedAgainAs[$artistId] ?? $artistId] + self::artist($artistId);
+    }
+
+    /**
      * Writes the Lidarr row an earlier read leaves for the album title, with this artist id, as a
      * row whose read is complete. A null artist id leaves the row as a read that stored none.
      */
@@ -607,14 +800,18 @@ final class LidarrKnownArtistLookupTest extends RecordedSyncDatabaseTest
                 return [503, ''];
             }
             if ($url === self::ARTIST_LIST_URL) {
-                return [200, json_encode(array_map(self::artist(...), array_keys(self::ARTISTS)), JSON_THROW_ON_ERROR)];
+                return $this->artistListFails ? [503, ''] : [200, json_encode(array_map($this->artistNow(...), $this->listedArtists()), JSON_THROW_ON_ERROR)];
             }
             if (preg_match('#^' . preg_quote($api, '#') . '/artist/(\d+)$#', $url, $match) === 1) {
-                $id = (int) $match[1];
-                return isset(self::ARTISTS[$id]) ? [200, json_encode(self::artist($id), JSON_THROW_ON_ERROR)] : [404, ''];
+                $id = $this->artistUnder((int) $match[1]);
+                return $id > 0 ? [200, json_encode($this->artistNow($id), JSON_THROW_ON_ERROR)] : [404, ''];
             }
             if (preg_match('#/trackfile\?artistId=(\d+)$#', $url, $match) === 1) {
-                return [200, json_encode(self::trackFiles((int) $match[1]), JSON_THROW_ON_ERROR)];
+                return [200, json_encode(self::trackFiles($this->artistUnder((int) $match[1])), JSON_THROW_ON_ERROR)];
+            }
+            if (preg_match('#/album\?foreignAlbumId=album-(\d+)$#', $url, $match) === 1) {
+                $listed = in_array(self::ALBUMS[(int) $match[1]]['artist'], $this->listedArtists(), true);
+                return $this->albumLookupFails ? [503, ''] : [200, $listed ? json_encode([self::album(self::ALBUMS[(int) $match[1]]['album'])], JSON_THROW_ON_ERROR) : '[]'];
             }
             if (str_contains($url, '/album?albumIds=')) {
                 preg_match_all('#albumIds=(\d+)#', $url, $matches);

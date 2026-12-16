@@ -49,17 +49,20 @@ The scope only changes the lists. Every token works on every file, so `{Movie Ti
 | `{Series Title}`, `{Movie Title}` | Series, Movie | The title as the library has it |
 | `{Series CleanTitle}`, `{Movie CleanTitle}` | Series, Movie | The title with its punctuation dropped and `&` written as `and` |
 | `{Series TitleYear}` | Series | The title and its year, as `The Castle of Cagliostro (1979)` |
-| `{Series CleanTitleYear}` | Series | The clean title and its year in parentheses |
+| `{Series CleanTitleYear}` | Series | The clean title and its year, as `The Castle of Cagliostro 1979` |
 | `{Series TitleWithoutYear}`, `{Series CleanTitleWithoutYear}` | Series | The title, or the clean title, without a year in parentheses at its end |
 | `{Series TitleThe}`, `{Movie TitleThe}` | Series, Movie | The title with a leading The, A, or An moved to its end, as `Castle of Cagliostro, The` |
 | `{Series CleanTitleThe}`, `{Movie CleanTitleThe}` | Series, Movie | The clean title with its article moved to its end |
-| `{Series TitleTheYear}`, `{Series CleanTitleTheYear}` | Series | The title, or the clean title, with its article moved and its year in parentheses |
+| `{Series TitleTheYear}` | Series | The title with its article moved and its year in parentheses |
+| `{Series CleanTitleTheYear}` | Series | The clean title with its article moved and its year, without parentheses |
 | `{Series TitleTheWithoutYear}`, `{Series CleanTitleTheWithoutYear}` | Series | The title, or the clean title, with its article moved and no year |
 | `{Series TitleFirstCharacter}`, `{Movie TitleFirstCharacter}` | Series, Movie | The first letter or digit of the title once its article is moved, as `C` |
 | `{Movie OriginalTitle}`, `{Movie CleanOriginalTitle}` | Movie | The title in its original language, from Sonarr or Radarr |
 | `{Movie Certification}` | Movie | The age rating, such as `PG-13` |
 | `{Movie Collection}` | Movie | The collection the movie is in, as the *Collection* column shows it, or nothing for a movie in none |
 | `{Movie CollectionThe}`, `{Movie CleanCollectionThe}` | Movie | The collection with a leading *The* moved to the end, as it is or cleaned |
+
+A clean title is written with plain letters, so "Café Straße" becomes `Cafe Strasse`, because Sonarr 5 and Radarr name files that way. Sonarr 4 keeps such letters, so the clean titles of the series it manages keep them too. Letters of other alphabets, such as Greek or Japanese ones, always stay, and so do all the letters of a title token without "Clean" in its name.
 | `{Artist Name}` | Music | The album's artist |
 | `{Album Title}` | Music | The album's title, which is the title |
 
