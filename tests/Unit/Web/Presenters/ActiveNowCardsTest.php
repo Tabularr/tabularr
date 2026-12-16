@@ -155,7 +155,7 @@ final class ActiveNowCardsTest extends TestCase
     }
 
     /**
-     * The owner's rule of 2026-12-16: a run that waits for a start time set on it, such as a
+     * The rule: a run that waits for a start time set on it, such as a
      * schedule queued for 12:55 AM, is not supposed to run yet, so it has no card and is not
      * counted until that time, when its card shows by itself.
      */

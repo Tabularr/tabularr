@@ -444,8 +444,7 @@ It is not supposed to run yet, so nothing that shows what is running or about to
 has no card in the Task Dashboard's Active Now and is not in Active Now's count, the top bar's
 task count leaves it out, and so do the sidebar's Task Activity, the task chips of the Media Table,
 and the scan button. A schedule that runs at midnight must never sit on every page all day as a
-queued run, which is the owner's rule of 2026-12-16, and which the owner had to give more than
-once before it was written down.
+queued run.
 
 A run that waits only because of a concurrency limit, a conflicting task, or another run, a queue
 reason other than `not_before` in the table above, is really waiting to run, so it keeps its card

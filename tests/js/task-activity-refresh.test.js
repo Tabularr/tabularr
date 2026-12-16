@@ -391,7 +391,7 @@ describe('updateTaskActivityProgress()', () => {
         expect(window.htmx.trigger).toHaveBeenCalledWith(activeResults, 'refresh');
     });
 
-    // The owner's rule of 2026-12-16: a run that waits for its start time has its card drawn
+    // The rule: a run that waits for its start time has its card drawn
     // hidden, so its start, or a change that brings it forward, reads Active Now again, which
     // shows the card at once.
     it('reads Active Now again for an event of a run that waits for its start time', () => {

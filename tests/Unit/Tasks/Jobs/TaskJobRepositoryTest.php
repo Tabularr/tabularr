@@ -289,7 +289,7 @@ final class TaskJobRepositoryTest extends TestCase
     }
 
     /**
-     * The owner's rule of 2026-12-16: the top bar's count leaves out a queued run that waits for
+     * The rule: the top bar's count leaves out a queued run that waits for
      * its start time and names when the first one starts, and counts a run that waits behind
      * another run, one whose start has come, and one whose start the clock left farther ahead
      * than any launch waits. What the duties read to avoid queueing a second run is unchanged:

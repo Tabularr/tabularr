@@ -64,7 +64,7 @@ final class TopbarCountsTest extends TestCase
     }
 
     /**
-     * The owner's rule of 2026-12-16: the count leaves out a run that waits for its start time,
+     * The rule: the count leaves out a run that waits for its start time,
      * because it is not supposed to run yet, and says when the first such run starts. Every
      * unfinished run, which countActiveJobs() still counts, is not what the bar shows.
      */

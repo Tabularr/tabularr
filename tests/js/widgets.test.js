@@ -138,7 +138,7 @@ describe('task chip terminal statuses', () => {
 });
 
 /**
- * The owner's rule of 2026-12-16: a run that waits for its start time has no chip. The server
+ * The rule: a run that waits for its start time has no chip. The server
  * leaves it out of the chips and says when the first one starts, and the chips are read again
  * then, and a run that goes back to the queue may wait for one, which only the server can tell.
  */

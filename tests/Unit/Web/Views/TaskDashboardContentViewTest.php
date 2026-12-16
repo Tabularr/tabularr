@@ -1445,7 +1445,7 @@ final class TaskDashboardContentViewTest extends TestCase
     }
 
     /**
-     * The owner's rule of 2026-12-16: a run that waits for its start time, such as a schedule
+     * The rule: a run that waits for its start time, such as a schedule
      * queued for 12:55 AM, has no card in Active Now and is not counted, while a run that waits
      * behind another run shows its card and is counted. The waiting run's card is drawn hidden and
      * marked, so its events read the region again, and the region is read again at its start.

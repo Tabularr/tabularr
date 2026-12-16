@@ -510,7 +510,7 @@ final class TaskPartialsControllerTest extends TestCase
     }
 
     /**
-     * The owner's rule of 2026-12-16: a run that waits for a start time set on it is not supposed
+     * The rule: a run that waits for a start time set on it is not supposed
      * to run yet, so the top bar's count leaves it out and is read again when it starts.
      */
     public function testTheTopBarCountLeavesOutARunThatWaitsForItsStartTime(): void
