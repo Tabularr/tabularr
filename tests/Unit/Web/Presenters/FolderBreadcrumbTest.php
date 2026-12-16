@@ -24,8 +24,9 @@ use PHPUnit\Framework\TestCase;
 final class FolderBreadcrumbTest extends TestCase
 {
     /**
-     * Each path draws its text as the server stores it, and the parts inside the library are
-     * clickable with the path a click opens.
+     * Each path draws its text as Settings shows it, a share stored as `//host/share` with
+     * backslashes on Windows alone, and the parts inside the library are clickable with the path a
+     * click opens, as the server stores it.
      *
      * @param list<string> $libraryPaths
      * @param array<string, string> $clickable Each clickable part's label and its data-path, in order.
@@ -45,7 +46,7 @@ final class FolderBreadcrumbTest extends TestCase
         yield 'a share path' => [
             '//host/share/Movies/Some Film',
             ['//host/share/Movies'],
-            '//host/share/Movies/Some Film',
+            \App\Core\Utils\PathNormalizer::forDisplay('//host/share/Movies/Some Film'),
             ['Movies' => '//host/share/Movies', 'Some Film' => '//host/share/Movies/Some Film'],
         ];
         yield 'a share path spelled with backslashes' => [
@@ -57,8 +58,8 @@ final class FolderBreadcrumbTest extends TestCase
         yield 'a library at the root of a share' => [
             '//host/share/Some Film',
             ['//host/share'],
-            '//host/share/Some Film',
-            ['//host/share' => '//host/share', 'Some Film' => '//host/share/Some Film'],
+            \App\Core\Utils\PathNormalizer::forDisplay('//host/share/Some Film'),
+            [\App\Core\Utils\PathNormalizer::forDisplay('//host/share') => '//host/share', 'Some Film' => '//host/share/Some Film'],
         ];
         yield 'a drive path' => [
             'D:/Media/Movies/Some Film',
