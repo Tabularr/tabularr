@@ -2597,6 +2597,9 @@ class ServarrSyncService implements MediaManagerScanSync
         }
 
         $fileWrites = $this->withoutRecordsOfOtherFiles($context, $fileWrites);
+        if ($fileWrites === null) {
+            return null;
+        }
         $listed = ['files' => array_values(array_unique(array_column($fileWrites, 'id'))), 'records' => $records, 'whole' => $whole];
         if ($customFormatsToUpsert === [] && $fileWrites === []) {
             return $listed;
@@ -2655,15 +2658,19 @@ class ServarrSyncService implements MediaManagerScanSync
     /**
      * Leaves out the files whose path Sonarr still lists for the file that was there before a rename
      * outside Sonarr, see {@see SonarrFilePlacer::withAnotherFilesRecord()}, so nothing takes that
-     * record for theirs until Sonarr has read the folder again.
+     * record for theirs until Sonarr has read the folder again. Null when the database did not say which
+     * files those are, so no file is put on an episode by a record that may be another file's.
      *
      * @param list<array{id: int, size: int, title_id: int, data: array<string, mixed>}> $fileWrites
-     * @return list<array{id: int, size: int, title_id: int, data: array<string, mixed>}>
+     * @return list<array{id: int, size: int, title_id: int, data: array<string, mixed>}>|null
      */
-    private function withoutRecordsOfOtherFiles(ServarrContext $context, array $fileWrites): array
+    private function withoutRecordsOfOtherFiles(ServarrContext $context, array $fileWrites): ?array
     {
         $others = $context->isSonarr() ? $this->filePlacer->withAnotherFilesRecord(array_column($fileWrites, 'size', 'id'))->log($this->resultHandler, __METHOD__) : null;
-        if ($others === null || $others->isFailure() || $others->getValue() === []) {
+        if ($others?->isFailure() === true) {
+            return null;
+        }
+        if ($others === null || $others->getValue() === []) {
             return $fileWrites;
         }
         $this->logger->verbose(sprintf(

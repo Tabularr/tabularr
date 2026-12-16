@@ -6,6 +6,7 @@ namespace App\MediaServer\EpisodeOrders;
 
 use App\Core\Utils\EpisodeCode;
 use App\Library\EpisodeGuard\ShownEpisode;
+use App\Library\Scanner\AirDateName;
 use App\MetadataProvider\EpisodeMap\EpisodeName;
 
 /** One episode as a media server shows it, or as its metadata service lists it in an order. */
@@ -267,8 +268,7 @@ final readonly class ServerEpisode
         if (preg_match('/(?<![a-z\d])s(\d{1,4})e(\d{1,4})(?!\d)/i', $name, $match) === 1) {
             return EpisodeCode::episode((int) $match[1], (int) $match[2]);
         }
-        $dated = preg_match('/(?<!\d)([12]\d{3})[-._ ](\d{2})[-._ ](\d{2})(?!\d)/', $name, $match) === 1;
 
-        return $dated && checkdate((int) $match[2], (int) $match[3], (int) $match[1]) ? $match[1] . '-' . $match[2] . '-' . $match[3] : '';
+        return AirDateName::of($name);
     }
 }
