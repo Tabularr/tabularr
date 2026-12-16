@@ -62,7 +62,7 @@ Select the rows you want to act on in the report, then use the buttons above the
 - *Keep Names* marks the selected folders' names as kept on purpose. A later run lists a kept folder only when its ID is wrong or the media manager holds another ID for it, unless *Include Kept Folder Names* is on, so a name you shortened stops coming back.
 - *Stop Keeping* removes the mark, and a later run lists those folders for every difference again.
 
-A folder that {task:180674e4} shortened with *Shorten the Title Folder* is marked as kept by that task. Its skip says that the task shortened the folder, and with *Include Kept Folder Names* on, its Kept column reads `Kept, Shortened for Windows`, where a name you kept reads `Kept`. *Stop Keeping* removes that mark too.
+A folder that {task:180674e4} shortened with *Shorten the Title Folder* is marked as kept by that task. Its skip says that the task shortened the folder, and with *Include Kept Folder Names* on, its Kept column reads `Kept, Shortened for Windows`, where a name you kept reads `Kept`. *Stop Keeping* removes that mark too. A folder name that *Replace Special Characters* or *Shorten Long Titles* of {task:79c42c09} or {task:dc7f9e6d} gave is kept the same way, and its Kept column names the option, as in `Kept, Long Title Shortened`.
 
 A mark belongs to the exact folder name you kept, so it stops applying once the folder is renamed. The report's rows show what the run recorded, so run the report again to see the marks take effect.
 

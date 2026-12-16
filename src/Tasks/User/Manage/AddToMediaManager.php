@@ -6,6 +6,7 @@ namespace App\Tasks\User\Manage;
 
 use App\Config\Config;
 use App\Config\Model\MediaKind;
+use App\Config\Model\SonarrSeriesType;
 use App\Connections\Registry\ConnectionRole;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -431,9 +432,19 @@ class AddToMediaManager extends AbstractBatchProcessor implements SettlesLibrary
             $search,
             tvdbId: $tvdbId,
             tmdbId: $tmdbId,
-            anime: $title->kind === MediaKind::Series && in_array('anime', array_map(strtolower(...), $facts->genres), true),
+            seriesType: $title->kind === MediaKind::Series ? self::seriesTypeOf($facts) : null,
             seasonFolders: $this->nestedFiles[$title->id] ?? false,
         );
+    }
+
+    /**
+     * The type Sonarr gave the series when it last held it. A series whose type Tabularr never read
+     * comes back as Anime when its genres say so, and otherwise as Sonarr adds one by itself.
+     */
+    private static function seriesTypeOf(MediaManagerTitleAddFacts $facts): ?SonarrSeriesType
+    {
+        return $facts->seriesType
+            ?? (in_array('anime', array_map(strtolower(...), $facts->genres), true) ? SonarrSeriesType::Anime : null);
     }
 
     /** @return array{outcome: ProcessOutcome, manager: string} */

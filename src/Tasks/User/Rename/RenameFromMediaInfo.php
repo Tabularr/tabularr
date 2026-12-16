@@ -370,7 +370,7 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
         $beforeVersionTag = $new_file;
         $new_file = $this->versionTagEditor->normalizeExistingTag(
             $new_file,
-            $this->versionTagStyleFactory->fromConfig(),
+            $this->versionTagStyleFactory->fromConfig($new_file),
         );
         $versionTagNormalized = $new_file !== $beforeVersionTag;
         $override = LongNamesTaskOption::override($this->taskRunOptions);

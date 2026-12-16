@@ -984,6 +984,8 @@ final class UploadListener implements BatchProgressListener
 
     public function onFilesDiscovered(array $files, int $total, int $scopeFileCount): void {}
 
+    public function onRunPreparing(string $line): void {}
+
     public function onFileProgress(string $filePath, int $current, int $total): void {}
 
     public function onResultCounts(TaskRunSummary $counts): void {}

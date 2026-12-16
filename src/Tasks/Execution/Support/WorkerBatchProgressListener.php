@@ -118,6 +118,11 @@ final class WorkerBatchProgressListener implements BatchProgressListener
         $this->mercurePublisher->publishTaskEvent($this->jobId, $event)->log($this->resultHandler, __METHOD__);
     }
 
+    public function onRunPreparing(string $line): void
+    {
+        $this->reporter->emit('running', $this->lastJobPercent, $line);
+    }
+
     public function onFileProgress(string $filePath, int $current, int $total): void
     {
         $pct = $total > 0 ? min(90, max(5, (int) round(($current / $total) * 85 + 5))) : 5;

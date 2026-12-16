@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Connections\Servarr\Updates;
 
 use App\Config\Model\PathMapper;
+use App\Config\Model\SonarrSeriesType;
 use App\Connections\Registry\ConnectionRunWatch;
 use App\Connections\Servarr\Clients\ServarrFilesClient;
 use App\Connections\Servarr\Clients\ServarrLanguageClient;
@@ -13,6 +14,7 @@ use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Models\ServarrLanguageMapper;
 use App\Connections\Servarr\Models\ServarrQualityProfile;
 use App\Connections\Servarr\Models\ServarrTitleRef;
+use App\Connections\Servarr\Models\SonarrSeriesFields;
 use App\Connections\Servarr\Resolution\ServarrTitleHolder;
 use App\Connections\Servarr\Resolution\ServarrTitleResolver;
 use App\Connections\Servarr\Services\ServarrContextProcessor;
@@ -600,6 +602,32 @@ class ServarrProcessor
         }
 
         return $this->servarrFolderRenameProcessor->suggestFolder($context, $found->getValue());
+    }
+
+    /**
+     * The type Sonarr gives the series at a title folder. A series Sonarr does not hold there is a
+     * no-op, and so is one no Sonarr covers.
+     *
+     * @return Result<SonarrSeriesType>
+     */
+    public function seriesType(string $titlePath): Result
+    {
+        $context = $this->resolveContext($titlePath, __FUNCTION__);
+        if ($context === null) {
+            return Result::noOp('No media manager covers this title', LogLevel::Debug);
+        }
+        $found = $this->resolveIn($context, $titlePath, __METHOD__, sendOwedFolder: false);
+        if ($found->isNoOp() || $found->isInvalidArgumentFailure()) {
+            return Result::noOp($found->getMessage(), LogLevel::Debug);
+        }
+        if (!$found->isSuccess()) {
+            return Result::dependencyFailure($found->getMessage(), $this->failureLevel($context, $titlePath));
+        }
+        $type = SonarrSeriesFields::seriesType($found->getValue());
+
+        return $type === null
+            ? Result::dependencyFailure(LogText::name($context->label()) . ' answered no series type.', LogLevel::Warning)
+            : Result::successWithObject($type, 'Read the type of the series.', LogLevel::Debug);
     }
 
     /**

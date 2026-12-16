@@ -66,8 +66,8 @@ final class MediaTitleFolderChoiceRepositoryTest extends TestCase
         self::assertSucceeded($this->repository->keep(2, 'Other', 'tvdb-2', '2026-12-05 09:00:00'));
         $this->db->exec("UPDATE media_titles SET title_path = '/media/Series/Oth... (2024)' WHERE id = 2");
 
-        self::assertSucceeded($this->repository->keepShortened('/media/Series/Oth... (2024)', 'Oth... (2024)', 'tvdb-2', '2026-12-05 10:00:00'));
-        self::assertSucceeded($this->repository->keepShortened('/media/Series/Nowhere (2024)', 'Nowhere (2024)', 'tvdb-9', '2026-12-05 10:00:00'));
+        self::assertSucceeded($this->repository->keepGivenName('/media/Series/Oth... (2024)', 'Oth... (2024)', 'tvdb-2', MediaTitleFolderChoice::REASON_SHORTENED, '2026-12-05 10:00:00'));
+        self::assertSucceeded($this->repository->keepGivenName('/media/Series/Nowhere (2024)', 'Nowhere (2024)', 'tvdb-9', MediaTitleFolderChoice::REASON_SHORTENED, '2026-12-05 10:00:00'));
 
         $keep = self::assertSucceeded($this->repository->findForTitlePath('/media/Series/Oth... (2024)'));
         self::assertEquals(new MediaTitleFolderChoice(2, 'Oth... (2024)', 'tvdb-2', '2026-12-05 10:00:00', MediaTitleFolderChoice::REASON_SHORTENED), $keep);
@@ -82,14 +82,31 @@ final class MediaTitleFolderChoiceRepositoryTest extends TestCase
     public function testForgettingAShortenedNameRemovesOnlyThatMark(): void
     {
         $this->db->exec("UPDATE media_titles SET title_path = '/media/Series/Other (2024)' WHERE id = 2");
-        self::assertSucceeded($this->repository->keepShortened('/media/Series/Other (2024)', 'Oth... (2024)', '', '2026-12-05 10:00:00'));
+        self::assertSucceeded($this->repository->keepGivenName('/media/Series/Other (2024)', 'Oth... (2024)', '', MediaTitleFolderChoice::REASON_SHORTENED, '2026-12-05 10:00:00'));
         self::assertSucceeded($this->repository->keep(1, 'A', 'tvdb-1', '2026-11-13 10:00:00'));
 
-        self::assertSame(1, self::assertSucceeded($this->repository->forgetShortened('/media/Series/Other (2024)', 'Oth... (2024)')));
+        self::assertSame(1, self::assertSucceeded($this->repository->forgetGivenName('/media/Series/Other (2024)', 'Oth... (2024)', MediaTitleFolderChoice::REASON_SHORTENED)));
         self::assertSame(1, $this->db->querySingle('SELECT media_title_id FROM media_title_folder_choices'), 'the other title keeps its mark');
 
         self::assertSucceeded($this->repository->keep(2, 'Other (2024)', 'tvdb-2', '2026-12-05 11:00:00'));
-        self::assertSame(0, self::assertSucceeded($this->repository->forgetShortened('/media/Series/Other (2024)', 'Oth... (2024)')), 'a name a person kept since stays');
+        self::assertSame(0, self::assertSucceeded($this->repository->forgetGivenName('/media/Series/Other (2024)', 'Oth... (2024)', MediaTitleFolderChoice::REASON_SHORTENED)), 'a name a person kept since stays');
+    }
+
+    /** A name an option gave says which option, and taking one option's name back leaves a name another gave. */
+    public function testANameAnOptionGaveSaysWhichOption(): void
+    {
+        foreach ([
+            MediaTitleFolderChoice::REASON_CHARACTERS            => 'Replace Special Characters',
+            MediaTitleFolderChoice::REASON_TITLE_LENGTH          => 'Shorten Long Titles',
+            MediaTitleFolderChoice::REASON_CHARACTERS_AND_LENGTH => 'Replace Special Characters and Shorten Long Titles',
+        ] as $reason => $options) {
+            self::assertSucceeded($this->repository->keepGivenName('/media/Series/Other', 'Other', 'tvdb-2', $reason, '2026-12-15 10:00:00'));
+            $keep = self::assertSucceeded($this->repository->findForTitlePath('/media/Series/Other'));
+            self::assertSame($options, $keep?->givenByOptions());
+            self::assertFalse($keep->isShortened());
+        }
+        self::assertSame(0, self::assertSucceeded($this->repository->forgetGivenName('/media/Series/Other', 'Other', MediaTitleFolderChoice::REASON_CHARACTERS)));
+        self::assertSame(1, self::assertSucceeded($this->repository->forgetGivenName('/media/Series/Other', 'Other', MediaTitleFolderChoice::REASON_CHARACTERS_AND_LENGTH)));
     }
 
     public function testStopKeepingRemovesOnlyThatTitlesMark(): void

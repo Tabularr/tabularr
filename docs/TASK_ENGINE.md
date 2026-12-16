@@ -1052,9 +1052,13 @@ which `LaunchOptionSanitizer::valueShapes()` gives. A list option takes a JSON l
 comma shorthand `en,eng`. A text option takes the value as written, so JSON such as
 `upgrades_json` stays text. A checkbox or number takes a JSON scalar.
 
-An explicit CLI flag beats all five through `cliOverrides`. `RunOptions::beginRun()`
-rebuilds the whole stack at every job boundary, so nothing survives from one job into the
-next.
+An explicit CLI flag beats all five through `cliOverrides`, for the run the command line started and
+for no other. `bin/run.php` takes the runs that wait in the queue after a system task it ran, and
+`RunOptions::beginRun()` rebuilds the whole stack at every job boundary, so such a run keeps its own
+folders, files, and options. Only the options that describe the process reach it, which
+`OptionSpec::$ofProcess` marks: `silent`, `debug`, `errors-only`, `show-progress`, and `formatting`
+say what the console shows, and `defines` names the database file. What a program in `bin/` sets for
+itself at its start, as `bin/task-worker.php` sets `write-log-file`, holds for every run it takes.
 
 `App\Config\Cli\RunOptions` owns tiers 1 to 5 and the `cliOverrides` that outrank them. It
 is the object to inject when a task or service needs to read a master option, and it is read

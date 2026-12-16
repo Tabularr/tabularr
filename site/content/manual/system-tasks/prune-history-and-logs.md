@@ -23,7 +23,7 @@ Task history, events, and logs keep growing until something trims them, and the 
 
 <!-- task:summary 748b6b6d -->
 
-Each step runs even when an earlier one fails, and the task then ends as failed and names the step and why it failed. A Sonarr or Radarr connection that does not answer in step 15 is no failure of the task: the run ends Completed with errors, and its closing line names the connections first, with why they did not answer, and then says what the run pruned. A connection the connection monitor already found unavailable is not asked.
+Each step runs even when an earlier one fails, and the task then ends as failed and names the step and why it failed. A Sonarr or Radarr connection that does not answer in step 16 or 17 is no failure of the task: the run ends Completed with errors, and its closing line names the connections first, with why they did not answer, and then says what the run pruned. A connection the connection monitor already found unavailable is not asked.
 
 1. It deletes old per-run task history, as {setting:tasks.prune.enabled} and {setting:tasks.prune.age_days} say. It also drops the values a track edit stored once a later version has replaced the file that edit made, because *Restore* can no longer write them back. It also forgets how an {task:c89a360c} schedule or trigger left a file's tracks when no run has found a file with those tracks for that long, so the next run of the same presets that finds them changes the file once more, as [A schedule or a trigger changes a file only once](../edit-tasks/edit-tracks.md#a-schedule-or-a-trigger-changes-a-file-only-once-when-its-presets-would-change-it-at-every-run) describes.
 2. It deletes event history older than {setting:events.retention_days}.
@@ -41,7 +41,8 @@ Each step runs even when an earlier one fails, and the task then ends as failed 
 14. It deletes what it stored from NFO files that no library path reads any more, or that have been gone for 30 days. Its record of the files Tabularr wrote itself stays. A title such a file described takes its values from its other sources.
 15. It deletes summaries and encoder settings that no title, season, episode, or video track uses any more. Each one is stored only once, however many records share it.
 16. For each naming format on {page:Settings.FileNaming} whose *Automatic* box is checked, it copies the format again from the first Sonarr or Radarr connection that answers, so a change made there reaches Tabularr.
-17. It rebuilds the statistics the database uses to plan its lookups.
+17. It asks each Sonarr for the *Series Type* of its series when Tabularr has not read it yet for one or more of them, such as after the update that added it, so each episode takes the format of its series. Once every type is known, it asks nothing.
+18. It rebuilds the statistics the database uses to plan its lookups.
 
 ### Undo
 

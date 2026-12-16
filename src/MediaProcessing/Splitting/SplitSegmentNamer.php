@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Splitting;
 use App\Core\Utils\Cast;
 use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\PathNormalizer;
+use App\Library\Rename\ArrNameFormatter;
 use App\Library\Rename\FilenameTemplateEngine;
 
 /**
@@ -145,14 +146,17 @@ final class SplitSegmentNamer
             return [$titles, ''];
         }
         $named = $titles[$last];
-        $stored = FilenameTemplateEngine::cleanFileName(trim($storedTitles[$last] ?? ''));
-        if ($stored !== '') {
+        $storedTitle = trim($storedTitles[$last] ?? '');
+        // A name holds the title as Sonarr ends it, or with its last marks as an older name has it.
+        $spellings = array_filter([self::cleaned($storedTitle), FilenameTemplateEngine::cleanFileName($storedTitle)], static fn(string $title): bool => $title !== '');
+        foreach ($spellings as $stored) {
             $tail = substr($named, strlen($stored));
-            if (strncasecmp($named, $stored, strlen($stored)) !== 0 || preg_match('/^\s+-\s+\S/', $tail) !== 1) {
-                return [$titles, ''];
+            if (strncasecmp($named, $stored, strlen($stored)) === 0 && preg_match('/^\s+-\s+\S/', $tail) === 1) {
+                return [[...array_slice($titles, 0, $last), substr($named, 0, strlen($stored))], ' - ' . ltrim(ltrim($tail), '- ')];
             }
-
-            return [[...array_slice($titles, 0, $last), substr($named, 0, strlen($stored))], ' - ' . ltrim(ltrim($tail), '- ')];
+        }
+        if ($spellings !== []) {
+            return [$titles, ''];
         }
         if (preg_match(self::RE_VERSION_TAIL, $named, $match) !== 1) {
             return [$titles, ''];
@@ -163,9 +167,15 @@ final class SplitSegmentNamer
     /** The stored title, cleaned for a file name, or the file name's title when none is stored. */
     private function titleFor(string $stored, string $fromFileName): string
     {
-        $cleaned = FilenameTemplateEngine::cleanFileName(trim($stored));
+        $cleaned = self::cleaned($stored);
 
         return $cleaned !== '' ? $cleaned : $fromFileName;
+    }
+
+    /** A stored title as a template writes it into a file name, so a rename leaves the segment's name alone. */
+    private static function cleaned(string $stored): string
+    {
+        return FilenameTemplateEngine::cleanFileName(ArrNameFormatter::episodeTitle(trim($stored)));
     }
 
     /**

@@ -25,6 +25,7 @@ use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\Models\LongNamesTaskOption;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Logging\BatchLogPresenter;
+use App\Tasks\User\Rename\SpecialCharacterOptions;
 use App\Tasks\User\Rename\StripSpecialCharacters;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLongNameConfig;
@@ -412,7 +413,7 @@ final class StripSpecialCharactersTest extends TestCase
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
             $sidecarFiles ?? FileTransferFactory::sidecarFiles(),
-            $stringUtils,
+            new SpecialCharacterOptions($taskOptions, $stringUtils, self::createStub(LoggerInterface::class)),
             $this->presenter(),
             $this->temporaryTransfer(FileTransferFactory::sameDevice()),
             $taskOptions,
@@ -480,7 +481,7 @@ final class StripSpecialCharactersTest extends TestCase
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
             FileTransferFactory::sidecarFiles(),
-            $stringUtils,
+            new SpecialCharacterOptions($runOptions, $stringUtils, self::createStub(LoggerInterface::class)),
             $this->presenter(),
             $this->temporaryTransfer(FileTransferFactory::sameDevice()),
             $runOptions,

@@ -7,6 +7,9 @@ namespace App\MediaProcessing\Metadata;
 /**
  * The install's version-tag style, handed to {@see VersionTagEditor} as a plain value
  * object, so the editor never imports Tasks or Servarr.
+ *
+ * `$fileLayout` is the layout of the one file the style was made for, when the library knows its
+ * series, and the editor then reads it instead of telling an episode from a movie by the name.
  */
 final readonly class VersionTagStyle
 {
@@ -17,6 +20,7 @@ final readonly class VersionTagStyle
         public VersionTagPlacement  $placement,
         public string               $episodeLayout,
         public string               $movieLayout,
+        public ?string              $fileLayout = null,
     ) {}
 
     public function token(int $n): string

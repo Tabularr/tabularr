@@ -12,7 +12,11 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\RowCast;
+use App\Library\Files\MediaFileRepository;
+use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ReportUnit;
@@ -30,6 +34,7 @@ use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
+use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Execution\TaskRunOptions;
 
 /**
@@ -39,7 +44,8 @@ use App\Tasks\Execution\TaskRunOptions;
  *
  * It is the twin of {@see SyncTitleFolderName}, which has Sonarr or Radarr rename the folders of
  * the titles they manage, and it keeps that task's rules where they fit: a folder name kept on
- * purpose or shortened for Windows stays unless Rename Kept Folder Names is on, a title row carries
+ * purpose or shortened for Windows stays unless Rename Kept Folder Names is on, the
+ * {@see TitleFolderNameOptions} change the name the format gives, a title row carries
  * the folder's new name, and the files of a moved folder each say they moved with it. It offers no
  * undo, as that task offers none. Every file of the title is checked for use before the folder
  * moves, so a title with a file in use waits, whole, for a retry.
@@ -52,13 +58,14 @@ use App\Tasks\Execution\TaskRunOptions;
     schedulable: Schedulable::Yes,
     triggerable: Triggerable::Yes,
     renamesOnly: true,
-    description: 'Series and movie folders that Sonarr or Radarr does not manage are renamed with the folder formats in the Naming Formats on the File Naming settings page.',
+    description: 'Series and movie folders that Sonarr or Radarr does not manage are renamed with the folder formats in the Naming Formats on the File Naming settings page. Two options replace special characters in the folder name and shorten a long title in it.',
     changeVerb: 'renamed',
     resultWords: ['noun' => 'title folder', 'nouns' => 'title folders'],
     icon: 'fa-folder-open',
     category: 'rename',
-    defaults: ['skip_processed' => false, self::OPTION_RENAME_SEASONS => false, self::OPTION_RENAME_KEPT => false],
+    defaults: ['skip_processed' => false, ...TitleFolderNameOptions::DEFAULTS, self::OPTION_RENAME_SEASONS => false, self::OPTION_RENAME_KEPT => false],
     optionsSchema: [
+        ...TitleFolderNameOptions::FIELDS,
         [
             'key'         => self::OPTION_RENAME_SEASONS,
             'type'        => 'checkbox',
@@ -70,7 +77,7 @@ use App\Tasks\Execution\TaskRunOptions;
             'key'         => self::OPTION_RENAME_KEPT,
             'type'        => 'checkbox',
             'label'       => 'Rename Kept Folder Names',
-            'description' => 'Folders whose names you kept on purpose in Find Renamed Title Folders, and folders that Shorten Long Paths for Windows shortened, are renamed too.',
+            'description' => 'Folders whose folder names you kept on purpose in Find Renamed Title Folders are renamed too, and so are folders whose folder names Shorten Long Paths for Windows, Replace Special Characters, or Shorten Long Titles gave them.',
             'folded'      => true,
         ],
     ],
@@ -87,7 +94,7 @@ use App\Tasks\Execution\TaskRunOptions;
     connectionKinds: [MediaKind::Series, MediaKind::Movie],
     reportUnit: ReportUnit::Title,
 )]
-class RenameTitleFoldersFromTemplate extends AbstractBatchProcessor
+class RenameTitleFoldersFromTemplate extends AbstractBatchProcessor implements RunStartProcessorInterface
 {
     use SkipsSearchMatchedTitles;
 
@@ -103,6 +110,15 @@ class RenameTitleFoldersFromTemplate extends AbstractBatchProcessor
 
     #[SkipReason(when: 'The folder still has the shorter name *Shorten Long Paths for Windows* gave it so that its files fit a Windows path, and *Rename Kept Folder Names* is off.')]
     private const string SHORTENED = 'Shorten Long Paths for Windows shortened the folder name, which is kept on purpose';
+
+    #[SkipReason(when: 'The folder still has the folder name that *Replace Special Characters* or *Shorten Long Titles* gave it in an earlier run, and this run has that option and *Rename Kept Folder Names* off.')]
+    private const string GIVEN_BY_OPTION = '{option} gave the folder name, which is kept on purpose';
+
+    #[SkipReason(when: '*Replace Special Characters* or *Shorten Long Titles* would give two titles of the run the same folder name in one folder, so both keep their own. The details name the other title\'s folder.', blocked: true)]
+    private const string SAME_NEW_NAME = 'Another title of this run would get the same folder name';
+
+    #[SkipReason(when: '*Shorten Long Titles* would cut the title, and the new folder name holds no ID tag that each media server showing the library reads, so a media server could match the shorter folder name to another series or movie. The folder keeps its name, and the details say how to add the ID.', blocked: true)]
+    private const string NO_ID_TO_SHORTEN = 'The title is not shortened, because the folder name holds no ID a media server reads';
 
     #[SkipReason(when: 'The file sits directly in a library root, or outside every library, so it has no title folder to rename.', blocked: true)]
     private const string NO_TITLE_FOLDER = 'The file is not inside a title folder';
@@ -122,14 +138,82 @@ class RenameTitleFoldersFromTemplate extends AbstractBatchProcessor
     #[SkipReason(when: 'The title folder and its season folders already have the names the formats give.')]
     private const string ALREADY_NAMED = 'The folder already has the name of its folder format';
 
+    /** The titles of the run that would share a new name, worked out before the first rename while an option changes names. */
+    private SharedFolderNames $sharedNames;
+
     public function __construct(
         Config $config,
         LoggerInterface $logger,
         ResultHandler $resultHandler,
         private readonly TitleFolderTemplateRename $folders,
         private readonly TaskRunOptions $taskRunOptions,
+        private readonly TitleFolderNameOptions $nameOptions,
+        private readonly MediaFileRepository $mediaFiles,
+        private readonly TaskDeadline $deadline,
     ) {
         parent::__construct($config, $logger, $resultHandler);
+        $this->sharedNames = SharedFolderNames::none();
+    }
+
+    /**
+     * Works out the name of every title of the run before the first folder is renamed, while an
+     * option changes names, because two titles that would get the same name both keep their own.
+     */
+    #[\Override]
+    public function beforeRun(array $files, ?\Closure $report = null): void
+    {
+        $this->sharedNames = SharedFolderNames::none();
+        if (!$this->nameOptions->any()) {
+            return;
+        }
+        $filesByTitle = [];
+        foreach ($files as $file) {
+            $titlePath = $this->folders->titlePathOf($file);
+            if ($titlePath !== '') {
+                $filesByTitle[$titlePath][] = $file;
+            }
+        }
+        $newPaths = [];
+        $planned = 0;
+        foreach ($filesByTitle as $titlePath => $titleFiles) {
+            if ($this->deadline->stopAsked() || $this->deadline->runLimitReached()) {
+                return;
+            }
+            if ($report !== null) {
+                $report(sprintf('Working out the new folder name of title %s of %s…', CountFormatter::format(++$planned), CountFormatter::format(count($filesByTitle))));
+            }
+            $plan = $this->planOf((string) $titlePath, $this->fileIdsOf($titleFiles));
+            if ($plan->state === TitleFolderTemplateState::Changes && $plan->renamesTitleFolder()) {
+                $newPaths[$plan->titlePath] = $plan->newTitlePath();
+            }
+        }
+        $this->sharedNames = SharedFolderNames::among($newPaths);
+    }
+
+    /**
+     * The library ID of the first of these files that has one, which is all a plan of the title
+     * folder reads.
+     *
+     * @param non-empty-list<string> $paths
+     * @return list<int>
+     */
+    private function fileIdsOf(array $paths): array
+    {
+        foreach ($paths as $path) {
+            $row = $this->mediaFiles->findLiveFileByPath($path)->log($this->resultHandler, __METHOD__);
+            $id = $row->isSuccess() ? RowCast::int($row->getValue()['media_file_id'] ?? null) : 0;
+            if ($id > 0) {
+                return [$id];
+            }
+        }
+
+        return [];
+    }
+
+    /** @param list<int> $mediaFileIds */
+    private function planOf(string $titlePath, array $mediaFileIds): TitleFolderTemplatePlan
+    {
+        return $this->folders->plan($titlePath, $mediaFileIds, $this->option(self::OPTION_RENAME_KEPT), $this->option(self::OPTION_RENAME_SEASONS), $this->nameOptions);
     }
 
     #[\Override]
@@ -164,16 +248,20 @@ class RenameTitleFoldersFromTemplate extends AbstractBatchProcessor
             return;
         }
 
-        $plan = $this->folders->plan(
-            $titlePath,
-            array_values(array_map(static fn($file): int => $file->getMediaFileId() ?? 0, $files)),
-            $this->option(self::OPTION_RENAME_KEPT),
-            $this->option(self::OPTION_RENAME_SEASONS),
-        );
+        $plan = $this->planOf($titlePath, array_values(array_map(static fn($file): int => $file->getMediaFileId() ?? 0, $files)));
         $this->logger->debug('beforeBatch: ' . LogText::path($titlePath) . ' is ' . $plan->state->value, LogCategory::forClass(self::class));
         $kept = $this->keptOutcome($plan);
         if ($kept !== null) {
+            if ($plan->state === TitleFolderTemplateState::AlreadyNamed && $this->nameOptions->any() && !$this->runOptions->isDryRun()) {
+                $this->folders->keepName($plan)->log($this->resultHandler, __METHOD__);
+            }
             $this->setOutcomes($batch, $kept, $titlePath);
+            return;
+        }
+        $other = $this->sharedNames->otherThan($titlePath);
+        if ($other !== null && $plan->renamesTitleFolder()) {
+            $this->setOutcomes($batch, ProcessOutcome::skipped()->withReport(TaskSkip::of(self::SAME_NEW_NAME)
+                ->withDetail(FileReportDetail::text(sprintf('This folder and the folder %s would both be named %s.', $other, $plan->newName ?? '')))), $titlePath);
             return;
         }
         if ($this->runOptions->isCheckFileUse() && $this->folders->holdIfInUse($plan) && $plan->inUsePath !== null && $plan->inUseVerdict !== null) {
@@ -204,12 +292,14 @@ class RenameTitleFoldersFromTemplate extends AbstractBatchProcessor
             TitleFolderTemplateState::Managed           => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::MANAGED, manager: $plan->manager)),
             TitleFolderTemplateState::Kept              => ProcessOutcome::unchanged(TaskSkip::of(self::KEPT)),
             TitleFolderTemplateState::Shortened         => ProcessOutcome::unchanged(TaskSkip::of(self::SHORTENED)),
+            TitleFolderTemplateState::GivenByOption     => ProcessOutcome::unchanged(TaskSkip::of(self::GIVEN_BY_OPTION, option: $plan->detail)),
             TitleFolderTemplateState::NoTitleFolder     => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_TITLE_FOLDER)),
             TitleFolderTemplateState::NotInLibrary      => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NOT_IN_LIBRARY)),
             TitleFolderTemplateState::MatchNotConfirmed => ProcessOutcome::skipped()->withReport($this->searchMatchSkipFor($plan->detail)),
             TitleFolderTemplateState::NoFormat          => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_FORMAT)),
             TitleFolderTemplateState::FormatGivesNoName => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_NAME)->withDetail(FileReportDetail::text($plan->detail))),
             TitleFolderTemplateState::DropsId           => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::DROPS_ID)->withDetail(FileReportDetail::text($plan->detail))),
+            TitleFolderTemplateState::NoIdToShorten     => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_ID_TO_SHORTEN)->withDetail(FileReportDetail::text($plan->detail))),
             TitleFolderTemplateState::AlreadyNamed      => ProcessOutcome::unchanged(TaskSkip::of(self::ALREADY_NAMED)),
             TitleFolderTemplateState::TargetExists      => ProcessOutcome::failed()->withReport(FileReport::summary('The new folder name is taken')->withDetail(FileReportDetail::text($plan->detail))),
             TitleFolderTemplateState::LibraryUnread     => ProcessOutcome::failed()->withReport(FileReport::summary('The library could not be read')->withDetail(FileReportDetail::text($plan->detail))),

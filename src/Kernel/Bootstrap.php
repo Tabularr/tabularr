@@ -513,7 +513,7 @@ class Bootstrap
 
         $container->set(Config::class, function () use ($cliArguments, $customConfig, $configJsonPath) {
             // A null path lets Config resolve the active config.json through AppDataRoot.
-            return new Config(array_merge($cliArguments, $customConfig), $configJsonPath);
+            return new Config($cliArguments, $configJsonPath, programArguments: $customConfig);
         });
         $config = $this->resolve($container, Config::class);
 

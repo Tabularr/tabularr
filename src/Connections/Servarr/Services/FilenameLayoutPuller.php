@@ -54,7 +54,7 @@ class FilenameLayoutPuller implements MediaManagerFilenameLayoutSource
      * Read every naming format of the first usable connection, with its Standard format as the
      * layout. Does not persist.
      *
-     * @return Result<array{layout: string, connectionName: string, warning: string, formats: array<string, string>}>
+     * @return Result<array{layout: string, connectionName: string, formats: array<string, string>}>
      */
     public function fetch(string $type): Result
     {
@@ -86,7 +86,6 @@ class FilenameLayoutPuller implements MediaManagerFilenameLayoutSource
             [
                 'layout'         => $naming->standardLayout(),
                 'connectionName' => $naming->connectionName,
-                'warning'        => $naming->episodeFormatDisagreement() ?? '',
                 'formats'        => $naming->formats(),
             ],
             'Fetched ' . $type . ' layout from ' . LogText::name($naming->connectionName) . '.',
@@ -108,7 +107,7 @@ class FilenameLayoutPuller implements MediaManagerFilenameLayoutSource
      * Maintenance and connection save. Overwrites each format of the type whose source is still
      * Automatic, and leaves a format a person typed alone.
      *
-     * @return Result<array{layout: string, connectionName: string, warning: string, formats: array<string, string>}|null>
+     * @return Result<array{layout: string, connectionName: string, formats: array<string, string>}|null>
      */
     public function pullIfAutomatic(string $type): Result
     {
@@ -127,7 +126,7 @@ class FilenameLayoutPuller implements MediaManagerFilenameLayoutSource
             return $fetched;
         }
 
-        /** @var array{layout: string, connectionName: string, warning: string, formats: array<string, string>} $payload */
+        /** @var array{layout: string, connectionName: string, formats: array<string, string>} $payload */
         $payload = $fetched->getValue();
         foreach ($automatic as $format) {
             $saved = $this->appSettingsRepository->upsertRaw($format->key(), $payload['formats'][$format->apiField()] ?? '')

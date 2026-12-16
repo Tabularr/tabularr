@@ -71,6 +71,7 @@ use App\Core\Files\InheritedPermissions;
 use App\Core\Files\LongNamePolicy;
 use App\Core\Files\MacMountListing;
 use App\Core\Files\MountTable;
+use App\Core\Files\NamingFormatOfFile;
 use App\Core\Files\NativeFilePermissions;
 use App\Core\Files\NativeHeldFileProbe;
 use App\Core\Files\OrphanedOutputTempSweeper;
@@ -120,6 +121,7 @@ use App\Core\Utils\SystemMonotonicClock;
 use App\Library\Access\LibraryRootPresenceDuty;
 use App\Library\Access\RefusedLibraryRecheckDuty;
 use App\Library\Artwork\CachedTitleArtwork;
+use App\Library\Rename\SeriesNamingFormat;
 use App\Library\Scanner\AwayStorage;
 use App\Library\Scanner\UnreadableLibraryPathHealthCheck;
 use App\Library\Watch\ChildProcessWatchScopeCounter;
@@ -304,6 +306,8 @@ final class CoreDefinitions
             FileTransfer::class     => autowire(),
             // The `library.long_names` setting applied to a name a task writes.
             LongNamePolicy::class   => autowire(),
+            // Only the library knows the series of a file, whose type decides its naming format.
+            NamingFormatOfFile::class => get(SeriesNamingFormat::class),
             // The permissions what the app writes outside the data root takes from its
             // folder, and the advice naming a folder's owner and the commands that join its
             // group.

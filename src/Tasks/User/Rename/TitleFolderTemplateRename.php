@@ -14,6 +14,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
@@ -24,10 +25,12 @@ use App\Library\Paths\TitlePathResolver;
 use App\Library\Rename\FilenameTemplate;
 use App\Library\Rename\FilenameTemplateEngine;
 use App\Library\Rename\NamingFormats;
+use App\Library\Rename\RepeatedYear;
 use App\Library\Rename\TemplateContext;
 use App\Library\Rename\TemplateContextSource;
 use App\Library\Scanner\FolderIdParser;
 use App\MediaManager\MediaManagerPathContexts;
+use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository;
 use App\MediaServer\MediaServerFolderIds;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
@@ -42,8 +45,10 @@ use App\MetadataProvider\SearchMatchHolds;
  *
  * A title a Sonarr or Radarr root folder holds keeps its folder, because that media manager would
  * lose the title, and Rename Title Folders to Match Media Manager renames it through the media
- * manager. A folder that still has a name kept on purpose, or the shorter name Shorten Long Paths for
- * Windows gave it, keeps it unless the run renames kept names. A new name that loses an ID tag a
+ * manager. A folder that still has a name kept on purpose, or a name that Shorten Long Paths for
+ * Windows or one of the {@see TitleFolderNameOptions} gave it, keeps it unless the run renames kept
+ * names or works an option's name out again. A year that stands twice in the new name is kept once,
+ * as {@see RepeatedYear} says. A new name that loses an ID tag a
  * media server matches the folder by is refused, because the server would match the folder by its
  * name and could match another work, while a folder that had no ID tag loses nothing by a better
  * name. A folder or file already at the new name fails the title, and a `Specials` folder keeps
@@ -67,6 +72,7 @@ class TitleFolderTemplateRename
         private readonly NamingFormats $namingFormats,
         private readonly TemplateContextSource $contexts,
         private readonly MediaServerFolderIds $folderIds,
+        private readonly ShorterFolderNameId $shorterNameId,
         private readonly FileTransfer $fileTransfer,
         private readonly TitleFolderFileUse $fileUse,
         private readonly MediaLocationMoveRepository $storedPaths,
@@ -85,11 +91,13 @@ class TitleFolderTemplateRename
 
     /**
      * What the title folder at `$titlePath` needs, with the library records of `$mediaFileIds`, its
-     * files in the run, filling the format in. Nothing changes on the disk.
+     * files in the run, filling the format in. `$nameOptions` are the options of the run that
+     * change the name the format gives, or null for a task that has none. Nothing changes on the
+     * disk.
      *
      * @param list<int> $mediaFileIds
      */
-    public function plan(string $titlePath, array $mediaFileIds, bool $renameKept, bool $renameSeasons): TitleFolderTemplatePlan
+    public function plan(string $titlePath, array $mediaFileIds, bool $renameKept, bool $renameSeasons, ?TitleFolderNameOptions $nameOptions = null): TitleFolderTemplatePlan
     {
         if ($titlePath === '') {
             return TitleFolderTemplatePlan::keeps('', TitleFolderTemplateState::NoTitleFolder);
@@ -102,8 +110,14 @@ class TitleFolderTemplateRename
         if (!$renameKept) {
             $found = $this->folderChoices->findForTitlePath($titlePath)->log($this->resultHandler, __METHOD__);
             $keep = $found->isSuccess() ? $found->getValue() : null;
-            if ($keep !== null && $keep->folderName === basename($titlePath)) {
-                return TitleFolderTemplatePlan::keeps($titlePath, $keep->isShortened() ? TitleFolderTemplateState::Shortened : TitleFolderTemplateState::Kept);
+            if ($keep !== null && $keep->folderName === basename($titlePath) && $nameOptions?->workOutAgain($keep) !== true) {
+                $option = $keep->givenByOptions();
+
+                return match (true) {
+                    $option !== null     => TitleFolderTemplatePlan::keeps($titlePath, TitleFolderTemplateState::GivenByOption, $option),
+                    $keep->isShortened() => TitleFolderTemplatePlan::keeps($titlePath, TitleFolderTemplateState::Shortened),
+                    default              => TitleFolderTemplatePlan::keeps($titlePath, TitleFolderTemplateState::Kept),
+                };
             }
         }
 
@@ -128,6 +142,9 @@ class TitleFolderTemplateRename
         if ($newName['name'] === null) {
             return TitleFolderTemplatePlan::keeps($titlePath, TitleFolderTemplateState::FormatGivesNoName, $titleFormat->label() . ': ' . $newName['reason']);
         }
+        $given = RepeatedYear::keptOnce($newName['name']);
+        $name = $nameOptions === null ? $given : $nameOptions->nameFor($given);
+        $reason = $nameOptions === null ? '' : $nameOptions->reasonFor($given);
         $seasons = [];
         if ($renameSeasons && $context->scope === MediaKind::Series) {
             $seasons = $this->seasonRenames($titlePath, $context);
@@ -135,18 +152,27 @@ class TitleFolderTemplateRename
                 return $seasons;
             }
         }
-        $plan = new TitleFolderTemplatePlan($titlePath, TitleFolderTemplateState::Changes, $newName['name'], $seasons);
+        $plan = new TitleFolderTemplatePlan($titlePath, TitleFolderTemplateState::Changes, $name, $seasons, keepReason: $reason);
         if (!$plan->renamesTitleFolder() && $seasons === []) {
-            return TitleFolderTemplatePlan::keeps($titlePath, TitleFolderTemplateState::AlreadyNamed);
+            return new TitleFolderTemplatePlan($titlePath, TitleFolderTemplateState::AlreadyNamed, keepReason: $reason);
         }
         if ($plan->renamesTitleFolder()) {
             $newTitlePath = $plan->newTitlePath();
-            if (!FileTransfer::isCaseOnlyRename($titlePath, $newTitlePath) && file_exists(WindowsLongPath::forPhp($newTitlePath))) {
+            if (FileTransfer::isTakenByAnother($titlePath, $newTitlePath)) {
                 return TitleFolderTemplatePlan::keeps($titlePath, TitleFolderTemplateState::TargetExists, 'A folder or file named ' . LogText::name($plan->newName ?? '') . ' is already beside the title folder.');
             }
             $standing = $this->libraryHoldsAt($titlePath, $newTitlePath, 'title folder');
             if ($standing !== null) {
                 return $standing;
+            }
+            $noId = MediaTitleFolderChoice::cutsTheTitle($reason) ? $this->shorterNameId->missing($newTitlePath, $context->scope) : null;
+            if ($noId !== null) {
+                return TitleFolderTemplatePlan::keeps($titlePath, TitleFolderTemplateState::NoIdToShorten, sprintf(
+                    'The title folder keeps its name, because %s. The %s on the File Naming settings page writes the ID, such as %s, once the library knows it.',
+                    $noId,
+                    $titleFormat->label(),
+                    self::idExample($context->scope),
+                ));
             }
             $dropped = $this->droppedId($titlePath, $newTitlePath, $context->scope, $titleFormat);
             if ($dropped !== null) {
@@ -179,6 +205,41 @@ class TitleFolderTemplateRename
     }
 
     /**
+     * Keeps the name the folder has or is about to get on purpose, when an option gave it, so a
+     * later run that has the option off does not give the format's name back, and takes such a mark
+     * off a folder whose name no option changes any more. It writes to the library, so a dry run
+     * never calls it.
+     *
+     * @return Result<int>
+     */
+    public function keepName(TitleFolderTemplatePlan $plan): Result
+    {
+        $name = $plan->newName ?? basename($plan->titlePath);
+        if ($plan->keepReason !== '') {
+            return $this->folderChoices->keepGivenName($plan->titlePath, $name, '', $plan->keepReason, DbClock::now());
+        }
+        $found = $this->folderChoices->findForTitlePath($plan->titlePath)->log($this->resultHandler, __METHOD__);
+        $keep = $found->isSuccess() ? $found->getValue() : null;
+        if ($keep === null || $keep->givenByOptions() === null || $keep->folderName !== $name) {
+            return Result::successWithInt(0, 'No option gave the folder its name.', LogLevel::Debug);
+        }
+
+        return $this->folderChoices->forgetGivenName($plan->titlePath, $name, $keep->reason);
+    }
+
+    /** Gives the title back the mark it had before {@see keepName()}, or none, once its folder did not move. */
+    private function giveBackChoice(TitleFolderTemplatePlan $plan, ?MediaTitleFolderChoice $before): void
+    {
+        if ($plan->keepReason === '' || $plan->newName === null) {
+            return;
+        }
+        $restored = $before === null
+            ? $this->folderChoices->forgetGivenName($plan->titlePath, $plan->newName, $plan->keepReason)
+            : $this->folderChoices->keep($before->mediaTitleId, $before->folderName, $before->managerId, $before->keptAt, $before->reason);
+        $restored->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
      * Renames the planned folders on the disk: the title folder first, then each season folder in
      * it, and moves the stored paths after each, then asks the media servers about the new title
      * folder when `$askMediaServers` says so. A move that fails leaves the folders that already
@@ -193,9 +254,18 @@ class TitleFolderTemplateRename
         }
         $titlePath = $plan->titlePath;
         $newTitlePath = $plan->newTitlePath();
+        // An option's name is kept before the folder moves, so a run stopped in between leaves the
+        // folder with a mark that matches no folder, or moved with its name kept.
+        $before = $this->folderChoices->findForTitlePath($titlePath)->log($this->resultHandler, __METHOD__);
+        $kept = $before->isFailure() ? $before : $this->keepName($plan)->log($this->resultHandler, __METHOD__);
+        if ($plan->keepReason !== '' && $kept->isFailure()) {
+            return Result::databaseFailure('The new folder name could not be recorded as one kept on purpose.')->withCause($kept)->withCategory(LogCategory::forClass(self::class));
+        }
         if ($plan->renamesTitleFolder()) {
             $renamed = $this->fileTransfer->renameFolder($titlePath, $newTitlePath)->log($this->resultHandler, __METHOD__);
             if ($renamed->isFailure()) {
+                $this->giveBackChoice($plan, $before->isSuccess() ? $before->getValue() : null);
+
                 return Result::fileSystemFailure('The title folder ' . LogText::path($titlePath) . ' was not renamed.')->withCause($renamed)->withCategory(LogCategory::forClass(self::class));
             }
             $plan->moved = true;
@@ -244,7 +314,7 @@ class TitleFolderTemplateRename
             if ($name === $entry) {
                 continue;
             }
-            $taken = isset($names[$name]) || (!FileTransfer::isCaseOnlyRename($titlePath . '/' . $entry, $titlePath . '/' . $name) && file_exists(WindowsLongPath::forPhp($titlePath . '/' . $name)));
+            $taken = isset($names[$name]) || FileTransfer::isTakenByAnother($titlePath . '/' . $entry, $titlePath . '/' . $name);
             if ($taken) {
                 return TitleFolderTemplatePlan::keeps($titlePath, TitleFolderTemplateState::TargetExists, 'The season folder ' . LogText::name($entry) . ' would take the name ' . LogText::name($name) . ', which a folder or file in the title folder already has.');
             }
@@ -328,7 +398,7 @@ class TitleFolderTemplateRename
         $before = array_column($this->folderIds->serversWithoutAnId($titlePath, $kind), 'tags', 'name');
         $after = array_column($this->folderIds->serversWithoutAnId($newTitlePath, $kind), 'tags', 'name');
         $lost = array_values(array_diff(array_keys($after), array_keys($before)));
-        $example = $kind === MediaKind::Series ? '{tvdb-{TvdbId}}' : '{imdb-{ImdbId}}';
+        $example = self::idExample($kind);
         if ($lost !== []) {
             return sprintf(
                 'The new folder name holds no ID that %s %s, and the folder name now holds one, so %s could match the new folder name to another work. Add the ID to the %s on the File Naming settings page, such as %s.',
@@ -348,6 +418,12 @@ class TitleFolderTemplateRename
         }
 
         return null;
+    }
+
+    /** An ID tag a folder format can hold, as the format writes it. */
+    private static function idExample(?MediaKind $kind): string
+    {
+        return $kind === MediaKind::Series ? '{tvdb-{TvdbId}}' : '{imdb-{ImdbId}}';
     }
 
     /**

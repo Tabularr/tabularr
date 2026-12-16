@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\Plans;
 
 use App\Config\Model\MediaKind;
+use App\Library\Rename\FilenameTemplateEngine;
+use App\Library\Rename\TemplateContext;
 use App\Tasks\Plans\RenameEntry;
 use App\Tasks\Plans\RenamePlan;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -112,26 +114,41 @@ final class RenamePlanTest extends TestCase
         yield 'a way out' => ['/tv/Show/../Other', 4, null];
     }
 
-    /** A plan of the Naming Formats names each kind with its own format and has none for another kind. */
-    public function testATemplatePlanOfTheNamingFormatsNamesEachKindWithItsFormat(): void
+    /** A plan of the Naming Formats names each episode by the type of its series, a movie with its own format, and no other kind. */
+    public function testATemplatePlanOfTheNamingFormatsNamesEachFileWithItsFormat(): void
     {
         $plan = RenamePlan::fromArray([
             'version' => 1,
             'mode' => RenamePlan::MODE_TEMPLATE,
             'naming_formats' => [
-                'series' => ['template' => '{Series Title} - S{season:00}E{episode:00}', 'label' => 'Standard Episode Format'],
-                'movie'  => ['template' => '{Movie Title}', 'label' => 'Standard Movie Format'],
-                'other'  => ['template' => '{Title}', 'label' => 'Not a kind'],
+                'standard_episode' => ['template' => '{Series Title} - S{season:00}E{episode:00}', 'label' => 'Standard Episode Format'],
+                'daily_episode'    => ['template' => '{Series Title} - {Air-Date}', 'label' => 'Daily Episode Format'],
+                'anime_episode'    => ['template' => '{Series Title} - {absolute:000}', 'label' => 'Anime Episode Format'],
+                'standard_movie'   => ['template' => '{Movie Title}', 'label' => 'Standard Movie Format'],
+                'other'            => ['template' => '{Title}', 'label' => 'Not a format'],
             ],
-            'entries' => [['media_file_id' => 1, 'path' => '/tv/a.mkv']],
+            'entries' => [
+                ['media_file_id' => 1, 'path' => '/tv/a.mkv'],
+                ['media_file_id' => 2, 'path' => '/tv/b.mkv', 'series_type' => 'daily'],
+                ['media_file_id' => 3, 'path' => '/tv/c.mkv', 'series_type' => 'anime'],
+            ],
         ])->getValue();
 
         self::assertInstanceOf(RenamePlan::class, $plan);
-        self::assertSame(['template' => '{Movie Title}', 'label' => 'Standard Movie Format'], $plan->templateFor(MediaKind::Movie));
-        self::assertSame('Standard Episode Format', $plan->templateFor(MediaKind::Series)['label'] ?? null);
-        self::assertNull($plan->templateFor(MediaKind::Music));
-        self::assertNull($plan->templateFor(null));
-        self::assertSame('{Series Title} - S{season:00}E{episode:00} {Movie Title}', $plan->templatesText());
+        [$standard, $daily, $anime] = $plan->entries();
+        $label = static fn(RenameEntry $entry, ?MediaKind $kind, int $season = 1, bool $absolute = true): ?string => $plan->templateFor(
+            $entry,
+            TemplateContext::fromArray(['season' => $season, ...($absolute ? [FilenameTemplateEngine::ABSOLUTE_NUMBERS_KEY => true] : [])], $kind),
+        )['label'] ?? null;
+        self::assertSame('Standard Episode Format', $label($standard, MediaKind::Series));
+        self::assertSame('Daily Episode Format', $label($daily, MediaKind::Series));
+        self::assertSame('Standard Episode Format', $label($daily, MediaKind::Series, season: 0));
+        self::assertSame('Anime Episode Format', $label($anime, MediaKind::Series));
+        self::assertSame('Standard Episode Format', $label($anime, MediaKind::Series, absolute: false));
+        self::assertSame('Standard Movie Format', $label($daily, MediaKind::Movie));
+        self::assertNull($label($standard, MediaKind::Music));
+        self::assertNull($label($standard, null));
+        self::assertSame('{Series Title} - S{season:00}E{episode:00} {Series Title} - {Air-Date} {Series Title} - {absolute:000} {Movie Title}', $plan->templatesText());
     }
 
     public function testExplicitRejectsMissingNewName(): void

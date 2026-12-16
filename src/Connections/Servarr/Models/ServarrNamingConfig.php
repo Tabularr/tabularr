@@ -10,8 +10,7 @@ use App\Config\Model\NamingFormat;
 /**
  * The naming formats returned by `GET /api/v3/config/naming`.
  *
- * Stamping uses Standard only, and a pull warns when Daily and Anime place Custom Formats
- * differently. `$folderFormats` holds the folder formats by their field in the answer, such as
+ * `$folderFormats` holds the folder formats by their field in the answer, such as
  * `seriesFolderFormat`, which the File Naming page's Naming Formats copy with the file formats.
  */
 final readonly class ServarrNamingConfig
@@ -56,47 +55,5 @@ final readonly class ServarrNamingConfig
     public function standardLayout(): string
     {
         return $this->type === 'radarr' ? $this->standardMovieFormat : $this->standardEpisodeFormat;
-    }
-
-    /**
-     * Null when Daily and Anime agree with Standard, or are empty. Otherwise the warning
-     * sentence shown on Pull and on connection save.
-     */
-    public function episodeFormatDisagreement(): ?string
-    {
-        if ($this->type !== 'sonarr') {
-            return null;
-        }
-
-        $standard = self::customFormatsSlot($this->standardEpisodeFormat);
-        foreach ([$this->dailyEpisodeFormat, $this->animeEpisodeFormat] as $other) {
-            if (trim($other) === '') {
-                continue;
-            }
-            if (self::customFormatsSlot($other) !== $standard) {
-                return 'Stamps on Daily/Anime episode files may land in a different slot because those '
-                    . 'formats place Custom Formats differently than Standard. Tabularr uses '
-                    . 'the Standard format\'s position.';
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Comparable slot: absent, before quality, or after quality.
-     */
-    public static function customFormatsSlot(string $layout): string
-    {
-        $cf = stripos($layout, 'Custom Formats');
-        if ($cf === false) {
-            return 'absent';
-        }
-        $quality = stripos($layout, 'Quality');
-        if ($quality === false) {
-            return 'present';
-        }
-
-        return $cf < $quality ? 'before_quality' : 'after_quality';
     }
 }

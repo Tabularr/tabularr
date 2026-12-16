@@ -25,7 +25,7 @@ no row here.
 | Surface | Use |
 |---|---|
 | Bulk Rename dialog, Template mode | `BulkRenameMode::Template` beside Current name, Name list, and Edit. The dialog remembers the last applied mode in `ui.bulk_rename_last_mode`. Rename presets record their mode, and the four TRaSH layouts, Standard, Daily, Anime, and Movie, are seeded as Template presets. |
-| [Rename from Template](../site/content/manual/rename-tasks/rename-from-template.md) | A user task that takes a Template preset, a raw template, or with neither the Naming Formats of the File Naming page, one for each media kind, for a run, a schedule, the CLI, or the API. Its Rename Title Folders option and [Rename Title Folders from Template](../site/content/manual/rename-tasks/rename-title-folders-from-template.md) render the folder formats with the same engine. |
+| [Rename from Template](../site/content/manual/rename-tasks/rename-from-template.md) | A user task that takes a Template preset, a raw template, or with neither the Naming Formats of the File Naming page, the one the file's kind and its series' type in Sonarr give it, for a run, a schedule, the CLI, or the API. Its Rename Title Folders option and [Rename Title Folders from Template](../site/content/manual/rename-tasks/rename-title-folders-from-template.md) render the folder formats with the same engine. |
 
 Both go through `RenameFiles` in the template plan mode, so a render and its accounting have
 one path. `TemplateContextLoader` builds the contexts for a batch of `media_file_id`s in a
@@ -63,7 +63,11 @@ the value is empty. `{season:00}` pads, and so do
 kind names. A file whose template names `{season}` or `{episode}` skips when that number
 is missing, whatever its scope, because `FilenameTemplateTokenTable::NEEDED_NUMBER_KEYS`
 lists them. A film or a file in a work folder therefore skips rather than renders `SE`. No
-other missing number skips a movie or a music file. Year is never required.
+other missing number skips a movie or a music file. Year is never required. A template that names
+the air date and prints neither an episode nor an absolute number, such as Sonarr's Daily Episode
+Format, tells the episodes apart by the date alone. A file with no air date then skips with "Air date
+is missing.", and a file of two or more episodes skips too, because its name would hold the first
+date alone and Sonarr would count the other episodes as missing. A season is no episode number.
 
 A render in which every token came back empty is a skip, not a name. The literals
 between the tokens would otherwise be the whole filename: the TRaSH Standard layout
@@ -227,8 +231,8 @@ a modifier outside the list above.
 | `{Episode}` / `{episode:00}` | `episode` | `entry.number` | Padding via `:00`. |
 | `{Absolute}` / `{absolute:000}` | `absolute` | `entry.absolute_number` | Padding via `:000`. |
 | `{Air Date}` / `{Air-Date}` | `airdate` | `entry.release_date` | Spaces, separator rewrites. |
-| `{Episode Title}` | `episodetitle` | `entry.name` | Raw episode name. |
-| `{Episode CleanTitle}` | `episodecleantitle` | `entry.name` | Sonarr CleanTitle. |
+| `{Episode Title}` | `episodetitle` | `entry.name` | The episode title without the dots, question marks, and spaces at its end, as Sonarr writes it. A file of several episodes joins their titles with "and", each ended that way first. |
+| `{Episode CleanTitle}` | `episodecleantitle` | `entry.name` | Sonarr CleanTitle of the same text. |
 | `{Original Title}` | `originaltitle` | | Empty. Scene name is not stored. |
 | `{Original Filename}` | `originalfilename` | | Empty. Scene filename is not stored. |
 | `{Release Group}` | `releasegroup` | `mediamanager_file.release_group`, `release.release_group` | Servarr then release. |

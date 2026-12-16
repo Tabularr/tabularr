@@ -105,7 +105,7 @@ class TaskWorkerService
             $visited[$currentJobId] = true;
             // Each run's peak is its own, because the worker may have run a scan before it.
             memory_reset_peak_usage();
-            $result = $this->runSingleJob($currentJobId)->log($this->resultHandler, __METHOD__);
+            $result = $this->runSingleJob($currentJobId, $currentJobId === $jobId)->log($this->resultHandler, __METHOD__);
             if ($firstResult === null) {
                 $firstResult = $result;
             }
@@ -227,9 +227,12 @@ class TaskWorkerService
         return $job->isSuccess() && $this->taskRegistry->isScript($job->getValue()->taskKey);
     }
 
-    /** @return Result<null> */
-
-    private function runSingleJob(int $jobId): Result
+    /**
+     * @param bool $ofCommandLine Whether the process was started for this run, so what its command
+     *                            line says is meant for it. A run taken from the queue has its own.
+     * @return Result<null>
+     */
+    private function runSingleJob(int $jobId, bool $ofCommandLine): Result
     {
         $this->logger->debug('Running task run #' . $jobId, LogCategory::forClass(self::class));
 
@@ -268,9 +271,10 @@ class TaskWorkerService
         // The same boundary for the same reason. RunOptions is a singleton and
         // setScriptDefaults() writes only the keys it is handed, so without this the flags,
         // task options and target paths of the previous job survive into any job that does
-        // not name them. It rebuilds the per-run state from the process's own CLI flags and
-        // config.json's defaults, and each task layers its own options on top below.
-        $this->runOptions->beginRun();
+        // not name them. It rebuilds the per-run state from config.json's defaults, and from the
+        // command line only for the run this process was started for, and each task layers its own
+        // options on top below.
+        $this->runOptions->beginRun(ofCommandLine: $ofCommandLine);
 
         $jobResult = $this->taskJobRepository->getById($jobId)->log($this->resultHandler, __METHOD__);
         if ($jobResult->isFailure()) {

@@ -98,7 +98,7 @@ class FileInstaller
         $originalPath = $taskRunFile->getEffectivePath();
         $requestedPath = $this->versionTagEditor->getNewVersionPath(
             $namedAfter ?? $originalPath,
-            $this->versionTagStyleFactory->fromConfig(),
+            $this->versionTagStyleFactory->fromConfig($namedAfter ?? $originalPath),
         );
         if ($forcedExtension !== null) {
             $requestedPath = preg_replace('/\.[^.]+$/', '.' . $forcedExtension, $requestedPath) ?? $requestedPath;

@@ -26,7 +26,7 @@ A template is text with tokens in braces, such as `{Series Title} - S{season:00}
 - `{{` writes `{` and `}}` writes `}`.
 - A token with no value for the file prints nothing, and neither does the text around its name inside the braces, such as the brackets in `{[Quality Full]}`.
 
-Each value is cleaned up the way Sonarr cleans a name. A colon becomes a dash, so `Missing: Dead or Alive?` prints `Missing - Dead or Alive!`. A question mark becomes an exclamation mark, an asterisk a dash, and a slash or a backslash a plus sign, and `<`, `>`, `|`, and `"` are removed. Then:
+Each value is cleaned up the way Sonarr cleans a name. A colon becomes a dash, so `Missing: Dead or Alive?` prints `Missing - Dead or Alive!`. A question mark becomes an exclamation mark, an asterisk a dash, and a slash or a backslash a plus sign, and `<`, `>`, `|`, and `"` are removed. An episode's title loses the question marks, dots, and spaces at its end before that, so `Who?` prints `Who`. Then:
 
 1. Empty brackets are removed.
 2. A separator doubled up by an empty token becomes one.
@@ -75,13 +75,13 @@ The scope only changes the lists. Every token works on every file, so `{Movie Ti
 | `{medium:0}`, `{medium:00}` | Music | The disc number, which is the season number |
 | `{track:0}`, `{track:00}` | Music | The track number, which is the episode number |
 
-When a template uses a season or an episode number, every file needs one, so a film, or a file in a work folder with no numbers, is skipped with "Season is missing" rather than named `SE`. [A double episode needs a letter before its number](../rename-tasks/rename-from-template.md#a-double-episode-needs-a-letter-before-its-number) explains the range.
+When a template uses a season or an episode number, every file needs one, so a film, or a file in a work folder with no numbers, is skipped with "Season is missing" rather than named `SE`. A template with `{Air-Date}` and no episode number, such as Sonarr's Daily format, needs the air date the same way, and skips a file without one with "Air date is missing". [A double episode needs a letter before its number](../rename-tasks/rename-from-template.md#a-double-episode-needs-a-letter-before-its-number) explains the range.
 
 ## Episode and track titles
 
 | Token | Scope | Prints |
 |---|---|---|
-| `{Episode Title}` | Series | The episode's title. The titles of a file that holds two or more episodes are joined with "and" |
+| `{Episode Title}` | Series | The episode's title without the dots, question marks, and spaces at its end, as Sonarr writes it, so `Let it R.I.P.` prints `Let it R.I.P`. The titles of a file that holds two or more episodes are joined with "and" |
 | `{Episode CleanTitle}` | Series | The episode's title with its punctuation dropped |
 | `{Track Title}` | Music | The track's title, which is the episode's title |
 

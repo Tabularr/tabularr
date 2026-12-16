@@ -278,7 +278,7 @@ class VersionTagEditor
 
     private function layoutFor(string $stem, VersionTagStyle $style): string
     {
-        return preg_match(self::EPISODE, $stem) === 1 ? $style->episodeLayout : $style->movieLayout;
+        return $style->fileLayout ?? (preg_match(self::EPISODE, $stem) === 1 ? $style->episodeLayout : $style->movieLayout);
     }
 
     /**

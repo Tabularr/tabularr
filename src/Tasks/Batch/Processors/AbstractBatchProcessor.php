@@ -349,9 +349,15 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         $this->currentBatch = null;
     }
 
-    /** Resolves a file the run limit left unreached, and records that the limit applied. */
+    /**
+     * Resolves a file the run limit left unreached, and records that the limit applied. A file whose
+     * result beforeBatch() set keeps it, because its title folder, for one, is renamed already.
+     */
     private function skipNotReached(TaskRunFile $taskRunFile, BatchContext $batch, TaskDeadline $deadline): void
     {
+        if (self::isSettled($batch->getOutcome($taskRunFile))) {
+            return;
+        }
         $deadline->markRunLimitApplied();
         $batch->setOutcome($taskRunFile, ProcessOutcome::skipped()->withReport(FileReport::summary(FileReport::REASON_RUN_TIME_LIMIT)));
     }
@@ -1039,6 +1045,15 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     }
 
     /**
+     * Whether beforeBatch() already gave the file its result, which carries a resolution, an effect
+     * or a report beyond the bare evaluated default, so nothing after it overwrites it.
+     */
+    private static function isSettled(?ProcessOutcome $outcome): bool
+    {
+        return $outcome !== null && (!$outcome->isEvaluated() || $outcome->hasEffect() || $outcome->needsUpdate || $outcome->report !== null);
+    }
+
+    /**
      * Store the processing outcome on the BatchContext: the ProcessOutcome payload from a
      * successful Result, or a neutral evaluated outcome when the Result carries none. A
      * task that changes something must return an explicit `ProcessOutcome::changed()`. An
@@ -1048,10 +1063,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
      */
     private function storeItemOutcome(TaskRunFile $taskRunFile, BatchContext $batch, Result $processResult): void
     {
-        // Do not overwrite an outcome already set by beforeBatch(), which carries a
-        // resolution, an effect or a report beyond the bare evaluated default.
-        $existing = $batch->getOutcome($taskRunFile);
-        if ($existing !== null && (!$existing->isEvaluated() || $existing->hasEffect() || $existing->needsUpdate || $existing->report !== null)) {
+        if (self::isSettled($batch->getOutcome($taskRunFile))) {
             return;
         }
         if ($processResult->isSuccess()) {

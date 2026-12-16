@@ -136,11 +136,14 @@ class Config
      *                                     refused. Only the restore offer passes it, to find the
      *                                     database and the backup folders that document names,
      *                                     and nothing it builds writes the document.
+     * @param array<string, mixed> $programArguments the options a program in bin/ gives its own
+     *                                     start, see {@see RunOptions::__construct()}
      */
     public function __construct(
         array   $cliArguments = [],
         ?string $configJsonPath = null,
         bool    $readsNewerSchema = false,
+        array   $programArguments = [],
     ) {
         $configJsonPath ??= AppDataRoot::configJsonPath();
 
@@ -184,7 +187,7 @@ class Config
         // This runs before applyGlobalRuntimeSettings(), which pushes `skip_hidden` into
         // it. Tier 1 of the precedence chain is RunOptions' own baseline. A document's
         // retired `defaults` section is ignored.
-        $this->runOptions = new RunOptions($cliArguments);
+        $this->runOptions = new RunOptions($cliArguments, $programArguments);
 
         $this->applyGlobalRuntimeSettings($globalConfig);
         $this->applyMountMap($this->jsonConfig);

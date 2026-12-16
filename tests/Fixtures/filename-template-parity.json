@@ -457,6 +457,132 @@
       "skip": "Episode is missing."
     },
     {
+      "name": "an episode with no air date skips a template that has the date and no number",
+      "template": "{Series Title} - {Air-Date} - {Episode Title}",
+      "scope": "series",
+      "context": {
+        "seriestitle": "Late Show",
+        "episodetitle": "Guest"
+      },
+      "expected": null,
+      "skip": "Air date is missing."
+    },
+    {
+      "name": "a file of two episodes skips a template that has the date and no number",
+      "template": "{Series Title} - {Air-Date} - {Episode Title}",
+      "scope": "series",
+      "context": {
+        "seriestitle": "Show",
+        "season": 1,
+        "episode": 7,
+        "lastepisode": 8,
+        "entry.count": 2,
+        "airdate": "2016 03 28",
+        "episodetitle": "One and Two"
+      },
+      "expected": null,
+      "skip": "The file holds more than one episode, and this template would name it by the first air date alone."
+    },
+    {
+      "name": "a season does not number an episode beside the date",
+      "template": "{Series Title} - S{season:00} - {Air-Date}",
+      "scope": "series",
+      "context": {
+        "seriestitle": "Show",
+        "season": 1,
+        "episode": 7,
+        "lastepisode": 8,
+        "entry.count": 2,
+        "airdate": "2016 03 28",
+        "episodetitle": "One and Two"
+      },
+      "expected": null,
+      "skip": "The file holds more than one episode, and this template would name it by the first air date alone."
+    },
+    {
+      "name": "a file of two episodes with no absolute number skips a template of the date and that number",
+      "template": "{Series Title} - {Air-Date} {absolute:000}",
+      "scope": "series",
+      "context": {
+        "seriestitle": "Show",
+        "season": 1,
+        "episode": 7,
+        "lastepisode": 8,
+        "entry.count": 2,
+        "airdate": "2016 03 28",
+        "episodetitle": "One and Two"
+      },
+      "expected": null,
+      "skip": "The file holds more than one episode, and this template would name it by the first air date alone."
+    },
+    {
+      "name": "a file of two episodes takes the date beside its numbers",
+      "template": "{Series Title} - S{season:00}E{episode:00} - {Air-Date}",
+      "scope": "series",
+      "context": {
+        "seriestitle": "Show",
+        "season": 1,
+        "episode": 7,
+        "lastepisode": 8,
+        "entry.count": 2,
+        "airdate": "2016 03 28",
+        "episodetitle": "One and Two"
+      },
+      "expected": "Show - S01E07-E08 - 2016-03-28",
+      "skip": null
+    },
+    {
+      "name": "a file of one episode is named by its date alone",
+      "template": "{Series Title} - {Air-Date}",
+      "scope": "series",
+      "context": {
+        "seriestitle": "Show",
+        "season": 1,
+        "episode": 7,
+        "entry.count": 1,
+        "airdate": "2016 03 28"
+      },
+      "expected": "Show - 2016-03-28",
+      "skip": null
+    },
+    {
+      "name": "a season does not stand for a missing air date",
+      "template": "{Series Title} - S{season:00} - {Air-Date}",
+      "scope": "series",
+      "context": {
+        "seriestitle": "Show",
+        "season": 1,
+        "episode": 7
+      },
+      "expected": null,
+      "skip": "Air date is missing."
+    },
+    {
+      "name": "an episode with no air date drops the date beside its number",
+      "template": "{Series Title} - S{season:00}E{episode:00} - {Air-Date} - {Episode Title}",
+      "scope": "series",
+      "context": {
+        "seriestitle": "Late Show",
+        "season": 1,
+        "episode": 2,
+        "episodetitle": "Guest"
+      },
+      "expected": "Late Show - S01E02 - Guest",
+      "skip": null
+    },
+    {
+      "name": "an anime episode with no air date drops the date beside its absolute number",
+      "template": "{Series Title} - {absolute:000} - {Air-Date} - {Episode Title}",
+      "scope": "series",
+      "context": {
+        "seriestitle": "Show",
+        "absolute": 12,
+        "episodetitle": "Guest"
+      },
+      "expected": "Show - 012 - Guest",
+      "skip": null
+    },
+    {
       "name": "a film with no season skips a template that names one",
       "template": "{Movie Title}{season:00}",
       "scope": "movie",

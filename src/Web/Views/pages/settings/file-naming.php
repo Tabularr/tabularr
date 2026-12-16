@@ -67,7 +67,7 @@ $showAdvancedSettings = (bool) ($showAdvancedSettings ?? false);
 $shellSections = [
     'long-names'     => ['title' => 'Long Name Handling', 'icon' => 'fa-ruler-horizontal', 'description' => 'What a task does with a name too long for the file system.'],
     'version-tag'    => ['title' => 'Version Tag', 'icon' => Icon::VersionTag->glyph(), 'description' => 'The version tag a task writes into the name of a file it changes.'],
-    'naming-formats' => ['title' => 'Naming Formats', 'icon' => Icon::FileNamingPage->glyph(), 'description' => 'The Sonarr and Radarr formats that Rename from Template and Rename Title Folders from Template name files and folders with. The Standard formats also say where the version tag goes and help Long Name Handling find the title in a name.'],
+    'naming-formats' => ['title' => 'Naming Formats', 'icon' => Icon::FileNamingPage->glyph(), 'description' => 'The Sonarr and Radarr formats that Rename from Template and Rename Title Folders from Template name files and folders with. The format of a file also says where the version tag goes and helps Long Name Handling find the title in its name.'],
     'custom-formats' => ['title' => 'Custom Formats', 'icon' => 'fa-rectangle-list', 'description' => 'Custom formats that keep the stamped tag through a Sonarr or Radarr rename, where their naming format holds ' . OptionName::html('Custom Formats') . '.', 'tag' => 'Advanced', 'advanced' => true],
 ];
 require __DIR__ . '/../../partials/settings/_shell.php';

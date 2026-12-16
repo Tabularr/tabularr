@@ -243,8 +243,8 @@ final readonly class ServarrTitleAdder implements MediaManagerTitleAdder
         if ($context->isSonarr()) {
             $record['monitored'] = $addition->monitored;
             $record['seasonFolder'] = $addition->seasonFolders;
-            if ($addition->anime) {
-                $record['seriesType'] = 'anime';
+            if ($addition->seriesType !== null) {
+                $record['seriesType'] = $addition->seriesType->value;
             }
             $record['addOptions'] = [
                 'monitor'                      => $addition->monitored ? 'all' : 'none',

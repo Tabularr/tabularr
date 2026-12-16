@@ -212,7 +212,10 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
     #[SkipReason(when: 'The template uses the absolute number, and the file holds two or more episodes whose absolute numbers have a gap or a blank, so the name would give one number for them all.', blocked: true)]
     private const string ABSOLUTE_NOT_IN_A_ROW = 'The file\'s absolute numbers are not in a row';
 
-    #[SkipReason(when: 'The template uses the season or episode number, or another value the media kind requires, and the library has none for the file, as for a film or a file in a work folder.', blocked: true)]
+    #[SkipReason(when: 'The file holds two or more episodes, and the template has the air date and prints no episode number, as the Daily Episode Format does. Sonarr would read the new name as the first episode alone and count the others as missing.', blocked: true)]
+    private const string FIRST_AIR_DATE_ALONE = 'The file holds more than one episode, and this template would name it by the first air date alone';
+
+    #[SkipReason(when: 'The template uses the season or episode number, or another value the media kind requires, and the library has none for the file, as for a film or a file in a work folder. A template with the air date and no number needs the date, because it tells the episodes apart by it.', blocked: true)]
     private const string MISSING_VALUE = '{field} is missing';
 
     #[SkipReason(when: 'Every token of the template renders empty for the file.', blocked: true)]
@@ -1144,7 +1147,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
             return ['name' => null, 'skip' => TaskSkip::of(self::NO_LIBRARY_RECORD), 'error' => null];
         }
 
-        $template = $plan->templateFor($context->scope);
+        $template = $plan->templateFor($entry, $context);
         if ($template === null) {
             return ['name' => null, 'skip' => TaskSkip::of(self::NO_NAMING_FORMAT), 'error' => null];
         }
@@ -1173,7 +1176,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
     private static function templateSkip(string $reason): TaskSkip
     {
         $sentence = rtrim($reason, '.');
-        if (preg_match('/^(\w+) is missing$/', $sentence, $missing) === 1) {
+        if (preg_match('/^(\w+(?: \w+)?) is missing$/', $sentence, $missing) === 1) {
             return TaskSkip::of(self::MISSING_VALUE, field: $missing[1]);
         }
 
@@ -1189,6 +1192,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
                 ->withDetail(FileReportDetail::text('Put E or x right before {episode}, as in S{season:00}E{episode:00}.')),
             "The file's episodes are not numbered in a row" => TaskSkip::of(self::EPISODES_NOT_IN_A_ROW),
             "The file's absolute numbers are not in a row"  => TaskSkip::of(self::ABSOLUTE_NOT_IN_A_ROW),
+            self::FIRST_AIR_DATE_ALONE                      => TaskSkip::of(self::FIRST_AIR_DATE_ALONE),
             'No metadata resolved for this file'            => TaskSkip::of(self::NO_METADATA),
             'The template renders an empty name'            => TaskSkip::of(self::EMPTY_RENDER),
             default                                         => TaskSkip::of(self::TEMPLATE_GIVES_NO_NAME)->withDetail(FileReportDetail::text($reason)),

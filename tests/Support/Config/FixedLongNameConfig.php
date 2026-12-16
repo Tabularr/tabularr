@@ -7,6 +7,7 @@ namespace Tests\Support\Config;
 use App\Config\Automatic\AutomaticSettings;
 use App\Config\Config;
 use App\Config\Model\MountMap;
+use App\Config\Model\NamingFormat;
 use App\Core\Files\FileNameShortener;
 use App\Core\Files\LongNamePolicy;
 use App\Core\Files\WholeWordShortener;
@@ -37,13 +38,17 @@ final class FixedLongNameConfig extends Config
         return self::policyOver(new self(['library.long_names' => $mode], $windowsPathLimit), HostPlatform::Linux, $logger);
     }
 
-    /** A policy over this config on the given host, for a test that changes a setting between calls. */
-    public static function policyOver(self $config, HostPlatform $platform, ?LoggerInterface $logger = null): LongNamePolicy
+    /**
+     * A policy over this config on the given host, for a test that changes a setting between calls.
+     * `$format` is the naming format the library gives every file, or null for files of no series.
+     */
+    public static function policyOver(self $config, HostPlatform $platform, ?LoggerInterface $logger = null, ?NamingFormat $format = null): LongNamePolicy
     {
         return new LongNamePolicy(
             $config,
             new AutomaticSettings(platform: $platform),
             new MountMapResolver($config, $logger ?? new SpyLogger(), $platform),
+            new FixedNamingFormat($format),
             new FileNameShortener($platform),
             new WholeWordShortener($platform),
         );

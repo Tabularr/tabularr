@@ -244,7 +244,7 @@ class BatchProcessor
             $itemProcessor->clearPriorResults();
 
             if ($this->processorInterface instanceof RunStartProcessorInterface) {
-                $this->processorInterface->beforeRun(array_values(array_map(strval(...), $files)));
+                $this->processorInterface->beforeRun(array_values(array_map(strval(...), $files)), $this->progressListener->onRunPreparing(...));
             }
 
             // The run-end flush of deferred resolutions lands in the `finally` so it runs on

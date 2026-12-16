@@ -78,25 +78,19 @@ final class VersionTagSettingsControllerTest extends TestCase
     /** @return iterable<string, array{bool, string, string}> */
     public static function layouts(): iterable
     {
-        yield 'success' => [true, '', 'success'];
-        yield 'warning' => [true, 'Layouts differ.', 'warning'];
+        yield 'success' => [true, 'Pulled from TV.', 'success'];
         yield 'failure' => [false, 'Connection refused.', 'danger'];
     }
 
     #[DataProvider('layouts')]
-    public function testLayoutPullReturnsFeedbackWithoutSaving(bool $ok, string $warning, string $tone): void
+    public function testLayoutPullReturnsFeedbackWithoutSaving(bool $ok, string $message, string $tone): void
     {
         $puller = $this->createMock(FilenameLayoutPuller::class);
         $puller->expects(self::once())->method('fetch')->with('sonarr')->willReturn($ok
-            ? Result::successWithArray(['layout' => '{Series}', 'connectionName' => 'TV', 'warning' => $warning, 'formats' => ['standardEpisodeFormat' => '{Series}']])
-            : Result::commandFailure($warning));
+            ? Result::successWithArray(['layout' => '{Series}', 'connectionName' => 'TV', 'formats' => ['standardEpisodeFormat' => '{Series}']])
+            : Result::commandFailure($message));
         $puller->expects(self::never())->method('pullIfAutomatic');
-        $message = $ok ? 'Pulled from TV.' . ($warning === '' ? '' : ' ' . $warning) : $warning;
-        $icon = match ($tone) {
-            'success' => Icon::StatusSuccess,
-            'warning' => Icon::StatusWarning,
-            default => Icon::StatusError,
-        };
+        $icon = $ok ? Icon::StatusSuccess : Icon::StatusError;
         $expected = [
             'ok' => $ok,
             'message' => $message,
@@ -104,7 +98,7 @@ final class VersionTagSettingsControllerTest extends TestCase
                 . $icon->html() . '<span>' . $message . '</span></div>',
         ];
         if ($ok) {
-            $expected += ['layout' => '{Series}', 'connectionName' => 'TV', 'warning' => $warning, 'formats' => ['standardEpisodeFormat' => '{Series}']];
+            $expected += ['layout' => '{Series}', 'connectionName' => 'TV', 'formats' => ['standardEpisodeFormat' => '{Series}']];
         }
         $response = $this->controller(puller: $puller)->pullLayout(new Request('POST', '/pull', body: ['type' => 'SONARR']));
         self::assertSame([200, $expected], [$response->getStatusCode(), json_decode($response->getBody(), true)]);

@@ -93,6 +93,8 @@ final class TaskWorkerServiceTest extends TestCase
  * @var list<string>
  */
     private array $callOrder = [];
+    /** @var list<bool> Whether each run began as the one the process was started for. */
+    private array $runsOfTheCommandLine = [];
 
     /**
  * The router the service redirects the process log through, kept so a test can
@@ -265,6 +267,7 @@ final class TaskWorkerServiceTest extends TestCase
         $this->emittedMessages = [];
         $this->capturedCounts = null;
         $this->callOrder = [];
+        $this->runsOfTheCommandLine = [];
         $this->handoverDuringExecute = null;
         $this->handoverRegistry = new WriterHandoverRegistry();
         $this->recordedEvents = [];
@@ -420,8 +423,9 @@ final class TaskWorkerServiceTest extends TestCase
         $runOptions = self::createStub(RunOptions::class);
         $config->method('runOptions')->willReturn($runOptions);
         $runOptions->method('beginRun')->willReturnCallback(
-            function (): void {
+            function (array $overrides = [], bool $ofCommandLine = false): void {
                 $this->callOrder[] = 'beginRun';
+                $this->runsOfTheCommandLine[] = $ofCommandLine;
             },
         );
 
@@ -600,6 +604,19 @@ final class TaskWorkerServiceTest extends TestCase
         self::assertSucceeded($this->runWithExecuteResult(Result::success('', LogLevel::Debug), queuedJobGate: $gate, taskHandler: $handler));
 
         self::assertSame(2, count(array_keys($this->callOrder, 'execute', true)));
+    }
+
+    /**
+     * What a person wrote on the command line is meant for the run it started. The run the same
+     * process takes from the queue afterwards has folders, files, and options of its own.
+     */
+    public function testOnlyTheRunTheProcessWasStartedForObeysItsCommandLine(): void
+    {
+        [$gate, $handler] = $this->nextJobAndHandler(TaskKeys::of(RemoveNonEnglishSubtitles::class), 0);
+
+        self::assertSucceeded($this->runWithExecuteResult(Result::success('', LogLevel::Debug), queuedJobGate: $gate, taskHandler: $handler));
+
+        self::assertSame([true, false], $this->runsOfTheCommandLine);
     }
 
     /**
