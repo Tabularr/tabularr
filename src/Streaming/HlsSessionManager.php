@@ -27,9 +27,9 @@ use App\Core\Utils\ResultHandler;
  *
  * Those four are injected into FileStreamController directly as well, which uses most
  * of them without going through this class. The manager is not a facade over them and
- * does not grow into one. MatroskaKeyframeIndex, which lists a Matroska file's keyframes
- * for {@see planSegmentLayout()}, is not injected into FileStreamController. Two check tasks
- * read it too.
+ * does not grow into one. MatroskaKeyframeIndex and Mp4KeyframeIndex, which list a file's
+ * keyframes for {@see planSegmentLayout()}, are not injected into FileStreamController. Two
+ * check tasks read the first one too.
  */
 final class HlsSessionManager
 {
@@ -61,6 +61,7 @@ final class HlsSessionManager
         private readonly HlsFfmpegCommandBuilder $ffmpegCommandBuilder,
         private readonly HlsProcessSupervisor    $processSupervisor,
         private readonly MatroskaKeyframeIndex   $keyframeIndex,
+        private readonly Mp4KeyframeIndex        $mp4KeyframeIndex,
     ) {}
 
     /**
@@ -153,6 +154,7 @@ final class HlsSessionManager
                 null,
                 $videoMode,
                 $layout !== null,
+                $layout?->mp4Run(0),
             );
 
             $this->logger->debug('prepareHlsSession() launching ffmpeg'
@@ -180,8 +182,9 @@ final class HlsSessionManager
      * Decides where every segment of a new session starts, or null when that is unknown.
      *
      * A re-encode forces its keyframes onto the grid. A stream copy cuts at the source's
-     * keyframes, which only a Matroska index lists without reading the whole file. An index
-     * that cannot be read, or whose cues sit on most frames, leaves the layout unknown.
+     * keyframes, which a Matroska index and an MP4's moov box list without reading the whole
+     * file. A file of another kind, a list that cannot be read, or Matroska cues that sit on most
+     * frames leave the layout unknown.
      */
     public function planSegmentLayout(string $realFilePath, float $totalDuration, ?int $subtitleTrackIndex, HlsVideoMode $videoMode): ?HlsSegmentLayout
     {
@@ -192,7 +195,7 @@ final class HlsSessionManager
         $index = $read->isSuccess() ? $read->getValue() : null;
 
         if ($index === null) {
-            return null;
+            return $read->isSuccess() ? $this->planMp4Layout($realFilePath, $totalDuration) : null;
         }
         $cues = $index->cueSeconds();
         if ($this->cuesAreDenserThanKeyframes($cues)) {
@@ -202,6 +205,15 @@ final class HlsSessionManager
         }
 
         return HlsSegmentLayout::fromKeyframes($cues, $totalDuration);
+    }
+
+    /** The layout of a stream-copied MP4, or null for a file that is none or that lists no keyframes. */
+    private function planMp4Layout(string $realFilePath, float $totalDuration): ?HlsSegmentLayout
+    {
+        $read = $this->mp4KeyframeIndex->videoKeyframes($realFilePath)->log($this->resultHandler, __METHOD__);
+        $keyframes = $read->isSuccess() ? $read->getValue() : null;
+
+        return $keyframes === null ? null : HlsSegmentLayout::fromMp4($keyframes, $totalDuration);
     }
 
     /**

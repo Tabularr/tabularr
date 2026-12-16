@@ -9,6 +9,7 @@ covers:
   - src/Web/Views/partials/ctx-dialog-release-info.php
   - src/Web/Views/partials/title-edit-dialog.php
   - web/assets/js/app/preview-modals.js
+  - web/assets/js/app/player-seek-note.js
   - src/Web/Views/pages/media-table.php
   - src/Web/Views/partials/media-detail-panel.php
   - src/Web/Views/partials/media-detail/band.php
@@ -209,6 +210,8 @@ A video streams from the server as it plays. The *Audio* and *Subs* lists at the
 When the browser can't play the video, such as HEVC in some browsers, the preview asks before the server converts it to H.264. It also asks for some AVI files, whose video a browser cannot play from an AVI whatever it can decode. The server encodes it live for as long as the preview is open, and stops when you close it. When the browser goes away without closing it, as when the browser crashes or the computer sleeps, the server stops the conversion five minutes later, and a paused preview that stays open keeps its conversion. The size list sets the largest picture size, *Convert and Play* starts it, and *Do Not Convert* leaves the player empty. *Remember My Answer and Stop Asking* saves the answer as {setting:ui.player_video_transcode} on {page:Settings.MediaTable}.
 
 No browser can play DTS, AC-3, or TrueHD audio, so the server converts a video's audio track or an audio file in one of them to AAC while it plays, and a note above the player says so. The conversion stops when you close the preview. A converted audio file shows a thin time line, which still seeks, in place of its waveform. An audio file with more than one audio track, such as a Matroska file with a DTS and an AC-3 track, has an *Audio* list above the player. A browser plays only a file's first audio track, so another track plays converted too.
+
+When only the sound is converted, the picture can start only at certain points of the file. Tabularr reads where they are from an MKV, a WebM, an MP4, an M4V, or a MOV, so the video plays from the moment you choose. Some files hold no list of them, such as a TS or an FLV, and the video may then go on from a later or an earlier moment. The player says so for a few seconds, as in "This video can only start at certain points, so it plays from 1:46 instead of 1:21."
 
 ## Band options
 
