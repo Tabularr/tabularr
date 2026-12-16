@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaManager\TitleFolders;
 
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlBoundValues;
 use App\Core\Database\SqliteRetryPolicy;
@@ -174,8 +175,8 @@ class MediaTitleFolderChoiceRepository
 
     /**
      * The years the library holds for the title at a folder: the year the title shows, its own or
-     * a provider's, and the year each media manager holds it with, which a folder format writes
-     * into the folder's name. Shorten
+     * a provider's, and the year each media manager in use holds it with, which a folder format
+     * writes into the folder's name. Shorten
      * Long Paths for Windows reads by them where the year stands in a folder's name.
      *
      * @return Result<list<int>>
@@ -183,13 +184,13 @@ class MediaTitleFolderChoiceRepository
     public function yearsOfTitleAt(string $titlePath): Result
     {
         $rows = $this->runner->fetchAll(
-            /* sql-identifier: the year is ShownTitleIdentity's code-built SQL, and the path is bound */
+            /* sql-identifier: the year is ShownTitleIdentity's code-built SQL, the connection test ConnectionInUseSql's, and the path is bound */
             'SELECT year FROM (SELECT ' . ShownTitleIdentity::titleYearSql('mt') . ' AS year FROM media_titles mt
               WHERE mt.title_path = :title_path) WHERE year IS NOT NULL
              UNION
              SELECT mm.year FROM media_titles mt
                JOIN mediamanager_titles mm ON mm.media_title_id = mt.id
-              WHERE mt.title_path = :title_path AND mm.year IS NOT NULL',
+              WHERE mt.title_path = :title_path AND mm.year IS NOT NULL AND ' . ConnectionInUseSql::predicate('mm.connection_id'),
             [':title_path' => [PathNormalizer::normalize($titlePath), SQLITE3_TEXT]],
             'yearsOfTitleAt',
             LogCategory::forClass(self::class),

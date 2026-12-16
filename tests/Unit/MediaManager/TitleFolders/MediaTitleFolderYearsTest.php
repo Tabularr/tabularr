@@ -43,15 +43,16 @@ final class MediaTitleFolderYearsTest extends TestCase
         new SchemaMigrator(new SystemMonotonicClock(), $main, self::createStub(LoggerInterface::class), $taskDb, $cacheDb, MigrationStates::temporary(), MigrationStates::temporaryLock())->migrate();
         $db = $main->getDb();
         $now = '2026-12-16 00:00:00';
-        $db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr-1', 'Sonarr', 'sonarr'), (2, 'sonarr-2', 'Sonarr 4K', 'sonarr')");
+        $db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr-1', 'Sonarr', 'sonarr'), (2, 'sonarr-2', 'Sonarr 4K', 'sonarr'), (3, 'sonarr-3', 'Sonarr Off', 'sonarr')");
+        $db->exec('UPDATE connections SET enabled = CASE id WHEN 3 THEN 0 ELSE 1 END');
         $db->exec("INSERT INTO media_titles (id, title_path, release_year, created_at, updated_at) VALUES (1, '/media/Series/Eighty Six2021 {tvdb-1}', 2021, '{$now}', '{$now}'), (2, '/media/Series/Other', NULL, '{$now}', '{$now}')");
-        $db->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, year, created_at, updated_at) VALUES (1, 1, 'sonarr', 2021, '{$now}', '{$now}'), (1, 2, 'sonarr', 2020, '{$now}', '{$now}'), (2, 1, 'sonarr', NULL, '{$now}', '{$now}')");
+        $db->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, year, created_at, updated_at) VALUES (1, 1, 'sonarr', 2021, '{$now}', '{$now}'), (1, 2, 'sonarr', 2020, '{$now}', '{$now}'), (1, 3, 'sonarr', 1999, '{$now}', '{$now}'), (2, 1, 'sonarr', NULL, '{$now}', '{$now}')");
         $repository = new MediaTitleFolderChoiceRepository($main, self::createStub(LoggerInterface::class), new SqliteRunnerFactory());
 
         $years = self::assertSucceeded($repository->yearsOfTitleAt('/media/Series/Eighty Six2021 {tvdb-1}'));
         sort($years);
 
-        self::assertSame([2020, 2021], $years);
+        self::assertSame([2020, 2021], $years, 'a manager that is off gives no year');
         self::assertSame([], self::assertSucceeded($repository->yearsOfTitleAt('/media/Series/Other')), 'a title with no year anywhere has none');
         self::assertSame([], self::assertSucceeded($repository->yearsOfTitleAt('/media/Series/Nowhere')), 'a folder no title holds has none');
     }
