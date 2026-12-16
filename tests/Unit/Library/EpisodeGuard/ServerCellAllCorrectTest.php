@@ -280,6 +280,23 @@ final class ServerCellAllCorrectTest extends LibraryMutationDatabaseTest
         self::assertSame(4, $this->counted()['files']);
     }
 
+    /**
+     * Sonarr has a file on a special while its name numbers a regular episode, and a server numbers it by its
+     * name, so the server shows it outside the specials. The dialog lists it there, so the cell counts it (lab
+     * guest 1346, 2026-12-15, Foster's on Emby: 15 not known in the cell and 16 in the dialog).
+     */
+    public function testASpecialTheServerShowsAsARegularEpisodeCounts(): void
+    {
+        $this->showEveryFileRight();
+        $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (10, 1, 0, '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec('UPDATE media_entries SET media_volume_id = 10 WHERE id = 104');
+        $this->exec("UPDATE mediaserver_entries SET guid = 'plex://episode/9', title = 'Some.Show.S01E04', tmdb_id = NULL, originally_available_at = NULL, volume_number = 1, entry_number = 4 WHERE media_entry_id = 104");
+        self::assertSame(['1 not known'], $this->cell());
+
+        $this->exec('UPDATE mediaserver_entries SET volume_number = 0 WHERE media_entry_id = 104');
+        self::assertSame([EpisodeOrderReviewRow::ALL_CORRECT], $this->cell(), 'A special the server shows in the specials counts nowhere.');
+    }
+
     /** Plex shows a file of two episodes as two items and names the file on the first, and the cell counts the file once. */
     public function testAFileOfTwoEpisodesPlexShowsAsTwoCountsOnceByTheWorst(): void
     {

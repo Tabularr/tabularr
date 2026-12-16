@@ -777,7 +777,7 @@ class ShownEpisodeRepository
                 'key'          => RowCast::string($row['config_key'] ?? null),
                 'name'         => RowCast::string($row['name'] ?? null),
                 'service'      => RowCast::string($row['type'] ?? null),
-                'files'        => $files,
+                'files'        => max($files, ($counts[self::FILE_ANOTHER] ?? 0) + ($counts[self::FILE_UNMATCHED] ?? 0) + ($counts[self::FILE_UNKNOWN] ?? 0) + $held),
                 'another'      => $counts[self::FILE_ANOTHER] ?? 0,
                 'unmatched'    => $counts[self::FILE_UNMATCHED] ?? 0,
                 'specials'     => $counts[self::FILE_SPECIAL] ?? 0,
@@ -973,7 +973,7 @@ class ShownEpisodeRepository
         $shownEntries = [];
         foreach ($rows as $index => $row) {
             [$titleId, $connectionId, $fileId, $entryId] = array_map(static fn(string $column): int => RowCast::int($row[$column] ?? null), ['media_title_id', 'connection_id', 'file_id', 'entry_id']);
-            $special = RowCast::int($row['season'] ?? null) === 0;
+            $special = self::isShownInTheSpecials($row);
             $mark = $special
                 ? (RowCast::nullableString($row['shown_episode'] ?? null) === ShownEpisodeKind::Another->value ? self::FILE_SPECIAL : '')
                 : self::markOf($row, $shown->getValue()[$index], $placement?->fileElsewhere($fileId, $entryId)->title ?? RowCast::nullableString($row['sonarr_title'] ?? null));
@@ -1054,6 +1054,22 @@ class ShownEpisodeRepository
             $episodes,
             $rows,
         ), 'Episodes media servers show read.', LogLevel::Debug);
+    }
+
+    /**
+     * Whether a server shows the file of a row in the specials, by the rule of the dialog,
+     * {@see \App\MediaServer\EpisodeOrders\PlannedEpisode::isSpecial()}. A file Sonarr has on a special
+     * whose name numbers a regular episode is shown as that one, so it counts with the regular files. A row
+     * with no season of the server's own goes by where Tabularr has the file.
+     *
+     * @param array<string, mixed> $row A row of {@see notRight()}.
+     */
+    private static function isShownInTheSpecials(array $row): bool
+    {
+        $held = RowCast::int($row['season'] ?? null) === 0;
+        $shown = RowCast::nullableInt($row['volume_number'] ?? null);
+
+        return $shown === null ? $held : $shown === 0 && ($held || RowCast::int($row['entry_number'] ?? null) !== 0);
     }
 
     /**
