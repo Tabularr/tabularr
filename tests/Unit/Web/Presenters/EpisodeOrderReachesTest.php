@@ -52,12 +52,12 @@ final class EpisodeOrderReachesTest extends TestCase
             (string) self::row([self::tvdb(new EpisodeOrderScore(9, 0, 0, 1, null))])->reason(),
         );
         self::assertSame(
-            '4 files are to review in TVDB Aired, which has every other file at its number.',
+            '4 episodes are to review in TVDB Aired, which has every other episode at its number.',
             (string) self::row([self::tvdb(new EpisodeOrderScore(8, 0, 2, 0, null, 2))])->reason(),
             'A file to review at its own number is one to review too.',
         );
         self::assertSame(
-            '1 file is to review in TVDB Aired, which has every other file at its number.',
+            '1 episode is to review in TVDB Aired, which has every other episode at its number.',
             (string) self::row([self::tvdb(new EpisodeOrderScore(9, 0, 1, 0, null))])->reason(),
         );
     }
@@ -86,7 +86,7 @@ final class EpisodeOrderReachesTest extends TestCase
         $row = self::row([self::tvdb(new EpisodeOrderScore(10, 0, 0, 0, null, 10))], randomized: true);
 
         self::assertSame(
-            'TVDB lists this series in a random order, so Tabularr is not sure of the episode of a file in TVDB\'s orders when only its episode number matches. All 10 files are to review in TVDB Aired.',
+            'TVDB lists this series in a random order, so Tabularr is not sure of the episode of a file in TVDB\'s orders when only its episode number matches. All 10 episodes are to review in TVDB Aired.',
             (string) $row->reason(),
         );
         $counted = self::row([self::tvdb(new EpisodeOrderScore(10, 0, 0, 0, null, 10))], servers: [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex', unknown: 10)], randomized: true);
@@ -109,7 +109,7 @@ final class EpisodeOrderReachesTest extends TestCase
 
         self::assertSame(['', false, ''], [$row->orderDoubt(), $row->randomOrderWaits(), (string) self::row([self::tvdb()], randomized: true, byNumberAlone: 0)->reason()]);
         self::assertStringNotContainsString('random order', (string) $row->reason());
-        self::assertSame('2 files are to review in TVDB Aired, which has every other file at its number.', (string) $row->reason(), 'The count stays while files wait for another reason.');
+        self::assertSame('2 episodes are to review in TVDB Aired, which has every other episode at its number.', (string) $row->reason(), 'The count stays while files wait for another reason.');
         self::assertTrue($row->noteSaysFilesWait($line), 'The note counts the files to review.');
     }
 

@@ -744,6 +744,52 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         self::assertSame(0, RowCast::int($this->rows('SELECT episodes_to_review FROM metadataprovider_titles')[0]['episodes_to_review']));
     }
 
+    /**
+     * 681 6 A-COPY-WITH-NO-TITLE-TO-COMPARE-IS-NOT-JUDGED: where neither Sonarr nor the episode's file
+     * gives the episode a title, only the placeholder "TBA", a copy is compared with the provider's title
+     * of the episode in the order Tabularr numbers the series by, as the card's notice for a series no
+     * media manager manages compares a file, so a copy named for another episode sends its episode to
+     * review and a copy named as the provider names the episode does not (lab guest 1356, Uncoupling).
+     */
+    public function testACopyOfAnEpisodeWithNoTitleIsComparedWithTheProvidersTitleInTabularrsOrder(): void
+    {
+        $this->provider(3, 'themoviedb', $this->oneSeason());
+        $this->exec('UPDATE metadataprovider_titles SET tmdb_id = 10');
+        $this->exec("UPDATE mediamanager_entries SET title = 'TBA' WHERE media_entry_id = 103");
+        $this->exec("UPDATE media_files SET filename = 'Some Show - S01E03 - TBA.mkv' WHERE id = 103");
+        $this->copy(1103, 103, 'Some Show - S01E03 - Paper Lanterns.mkv');
+        $this->merge();
+
+        self::assertSame('review', $this->stored('themoviedb')[103]['state'], 'TMDB names S01E03 A Quiet Harbor, and the copy is named for S01E05.');
+
+        $this->exec("UPDATE media_files SET filename = 'Some Show - S01E03 - A Quiet Harbor.mkv' WHERE id = 1103");
+        $this->rebuild();
+        self::assertSame('sure', $this->stored('themoviedb')[103]['state'], 'A copy named as the provider names the episode is no doubt.');
+    }
+
+    /**
+     * A copy is a further video file of an episode held in one file. A second file beside one part of an
+     * episode split in parts, or beside a file of two episodes, is no copy of the episode, so it has no row
+     * of its own and sends nothing to review, whatever its name says.
+     */
+    public function testAFileBesideOnePartOrBesideAFileOfTwoEpisodesIsNoCopy(): void
+    {
+        $this->provider(3, 'themoviedb', $this->oneSeason());
+        $this->exec("INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES (2020, 1, 2, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (202, 2020, 1, 1, '" . self::NOW . "')");
+        $this->copy(2020, 2020, 'Some Show - S02E02 - Paper Lanterns - part2.mkv');
+        $this->copy(1202, 202, 'Some Show - S02E02 - Landfall - part1.mkv');
+        $this->exec('DELETE FROM media_entry_items WHERE media_item_id = 203');
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (203, 201, 1, 2, '" . self::NOW . "')");
+        $this->exec("UPDATE media_files SET filename = 'S02E01E02.mkv' WHERE id = 201");
+        $this->copy(1201, 201, 'Some Show - S02E01 - Landfall.mkv');
+        $this->merge();
+
+        $read = (new EpisodeMapRepository($this->main, $this->logger, $this->factory))->filesAndCopies(1)->getValue();
+        self::assertSame([], $read->copies);
+        self::assertSame(0, RowCast::int($this->rows('SELECT episodes_to_review FROM metadataprovider_titles')[0]['episodes_to_review']));
+    }
+
     /** A further video file on the item of an entry, as a second copy of its episode. */
     private function copy(int $id, int $itemId, string $fileName, string $extension = 'mkv'): void
     {

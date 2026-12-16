@@ -29,7 +29,7 @@ final readonly class EpisodeOrderReviewRow
 
     public const string NOT_READ = 'Not read yet';
 
-    public const string CLOSEST_TOOLTIP = 'The order of TMDB or TVDB with the most files at the same episode number. Of orders with as many, Closest is the one Tabularr or the media manager already uses, and then one that every media server holding the series can show.';
+    public const string CLOSEST_TOOLTIP = 'The order of TMDB or TVDB with the most episodes at the same episode number. Of orders with as many, Closest is the one Tabularr or the media manager already uses, and then one that every media server holding the series can show.';
 
     /**
      * @param array<int, int> $onDisk The episodes with a file, by season.
@@ -969,8 +969,8 @@ final readonly class EpisodeOrderReviewRow
         $review = $fitting->score?->toReview() ?? 0;
         if ($review > 0) {
             return $review === $fitting->total()
-                ? OrderNamedText::of(($review === 1 ? 'The one file is' : 'All ' . CountFormatter::format($review) . ' files are') . ' to review in ', OrderNamedText::name($fitting->name()), '.')
-                : OrderNamedText::of(CountFormatter::withNoun($review, 'file is', 'files are') . ' to review in ', OrderNamedText::name($fitting->name()), ', which has every other file at its number.');
+                ? OrderNamedText::of(($review === 1 ? 'The one episode is' : 'All ' . CountFormatter::format($review) . ' episodes are') . ' to review in ', OrderNamedText::name($fitting->name()), '.')
+                : OrderNamedText::of(CountFormatter::withNoun($review, 'episode is', 'episodes are') . ' to review in ', OrderNamedText::name($fitting->name()), ', which has every other episode at its number.');
         }
 
         return OrderNamedText::of('');

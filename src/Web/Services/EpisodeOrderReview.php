@@ -900,7 +900,7 @@ class EpisodeOrderReview
             ], 'No order is chosen to compare yet.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $members = $this->members($titleId, $line->service, $line->value);
-        $files = $this->map->filesAndCopies($titleId);
+        $files = $this->map->filesAndCopies($titleId, $this->service(ExternalIdScheme::Tmdb), $this->service(ExternalIdScheme::Tvdb));
         $matches = $this->map->matches($titleId, $line->service);
         if ($members->isFailure() || $files->isFailure() || $matches->isFailure()) {
             return Result::databaseFailure('The episodes could not be read.')->withCategory(LogCategory::forClass(self::class));

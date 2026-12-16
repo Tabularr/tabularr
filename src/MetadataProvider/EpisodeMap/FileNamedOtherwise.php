@@ -51,46 +51,42 @@ final readonly class FileNamedOtherwise
     }
 
     /**
-     * Whether a copy of an episode's file, {@see EpisodeCopy}, is named for another episode, by the two
-     * comparisons above. It is where its name numbers an episode its item does not hold, as
-     * {@see numbersOther()} reads the numbers of the episodes Sonarr has the file on, else of the
-     * entries the item is on. A copy whose title agrees with the title in the name of the file the
-     * episode's match rests on names the same episode, so two copies named alike are no doubt, even
-     * where Sonarr gives the episode another title since. Two file titles are compared both ways, so
-     * that either may be the one cut short. Otherwise the copy's title is compared with the title
-     * Sonarr gives each episode, where Sonarr gives one, because Sonarr's placement is the check,
-     * and else it differs from the file's title. A copy whose name gives no title, only a placeholder
-     * such as "Episode 7", or a title cut short is no doubt, because it names no other episode.
+     * Whether a copy of an episode's file, {@see EpisodeCopy}, is named for another episode, by the rule
+     * the episode's own file is judged by: its name numbers another episode than the one Sonarr has its
+     * episode at, {@see numbersOther()}, or gives another title than the episode's, {@see namesOther()}.
+     * The episode's title is Sonarr's, and where Sonarr gives none or only a placeholder, such as "TBA",
+     * the provider's title of the episode in the order Tabularr numbers the series by, as the card's
+     * notice for a series no media manager manages compares a file. A copy whose title agrees with the
+     * title in the episode's own file name names what that file names, so two copies named alike are
+     * no doubt, even where Sonarr has renamed the episode since, and the two file titles are compared
+     * both ways, so that either may be the one cut short. A copy whose name gives no title, or only a
+     * placeholder such as "Episode 7", names no other episode, so it is no doubt either.
      *
-     * @param string $fileName The name of the file the episode's match rests on.
-     * @param list<FileEpisode> $on The entries the copy's media item is on, in their order.
+     * @param string $fileName The name of the episode's own file, the one its match rests on.
+     * @param FileEpisode $episode The episode the copy's media item holds.
+     * @param string $providerTitle The provider's title of the episode in the order Tabularr numbers the series by, '' for none.
      */
-    public static function copyNamesOther(string $copyName, string $fileName, array $on): bool
+    public static function copyNamesOther(string $copyName, string $fileName, FileEpisode $episode, string $providerTitle = ''): bool
     {
-        $numbers = [];
-        foreach ($on as $episode) {
-            if ($episode->sonarrSeason() !== null) {
-                $numbers[] = $episode->sonarrSeason() . ':' . $episode->sonarrNumber();
-            }
-        }
-        if (self::numbersOtherThan($copyName, $numbers)) {
+        if ($episode->sonarrSeason() !== null && self::numbersOtherThan($copyName, [$episode->sonarrSeason() . ':' . $episode->sonarrNumber()])) {
             return true;
         }
         $copyTitle = EpisodeMatchRun::titleText($copyName);
-        if (EpisodeTitleAgreement::placeholder($copyTitle)) {
+        if (!self::tellsTitle($copyTitle)) {
             return false;
         }
         $fileTitle = EpisodeMatchRun::titleText($fileName);
-        $fileTold = $fileTitle !== '' && !EpisodeTitleAgreement::placeholder($fileTitle);
-        if ($fileTold && !(EpisodeTitleAgreement::differs($copyTitle, [$fileTitle]) && EpisodeTitleAgreement::differs($fileTitle, [$copyTitle]))) {
+        if (self::tellsTitle($fileTitle) && !(EpisodeTitleAgreement::differs($copyTitle, [$fileTitle]) && EpisodeTitleAgreement::differs($fileTitle, [$copyTitle]))) {
             return false;
         }
-        $sonarrs = array_map(static fn(FileEpisode $episode): string => $episode->name, $on);
-        if (!in_array('', $sonarrs, true)) {
-            return self::namesOther($copyName, $sonarrs);
-        }
 
-        return $fileTold && EpisodeTitleAgreement::differs($copyTitle, [$fileTitle]);
+        return self::namesOther($copyName, [self::tellsTitle($episode->name) ? $episode->name : $providerTitle]);
+    }
+
+    /** Whether a title says something of an episode: it is not empty and no placeholder such as "TBA" or "Episode 5". */
+    public static function tellsTitle(string $title): bool
+    {
+        return trim($title) !== '' && !EpisodeTitleAgreement::placeholder($title);
     }
 
     /**

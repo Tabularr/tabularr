@@ -31,6 +31,7 @@ use App\MediaManager\SonarrFilePlacement;
 use App\MediaServer\Support\MediaServerWinningRow;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\Models\MetadataProviderEpisode;
+use App\MetadataProvider\Support\MetadataProviderNumberingRow;
 use App\MetadataProvider\Support\MetadataProviderWinningRow;
 
 /**
@@ -166,15 +167,22 @@ class EpisodeMapRepository
     }
 
     /**
-     * {@see files()} with the copies of each entry's files: each further video file of a media item
-     * beside the one its entry's match rests on, which a scan keeps on the same item, with whether
-     * its name names another episode, {@see FileNamedOtherwise::copyNamesOther()}. A subtitle beside
-     * the video is no copy, and neither is a part of an episode split in parts or a file of two
-     * episodes, because each of those is an item of its own.
+     * {@see files()} with the copies of each episode's file: each further video file of the one media
+     * item that holds an episode alone, beside the file the episode's match rests on, which a scan keeps
+     * on the same item, with whether its name names another episode, {@see FileNamedOtherwise::copyNamesOther()}.
+     * A subtitle beside the video is no copy, and neither is a file beside one part of an episode split
+     * in parts or beside a file of two episodes, because such an item holds no whole episode alone.
      *
+     * A copy is compared with Sonarr's title of its episode, and where Sonarr gives none or only a
+     * placeholder, with the provider's title of the episode its entry is matched to in the order
+     * Tabularr numbers the series by, {@see MetadataProviderNumberingRow}, which needs the connection
+     * types of TMDB and TheTVDB. With neither, as {@see files()} reads, nothing is compared with that title.
+     *
+     * @param string $tmdb TMDB's connection type, '' where it is unknown.
+     * @param string $tvdb TheTVDB's connection type, '' where it is unknown.
      * @return Result<EpisodeFiles>
      */
-    public function filesAndCopies(int $titleId): Result
+    public function filesAndCopies(int $titleId, string $tmdb = '', string $tvdb = ''): Result
     {
         $bindings = [':media_title_id' => [$titleId, SQLITE3_INTEGER]];
         /* sql-identifier: the winning subquery is a static title correlation */
@@ -278,7 +286,66 @@ class EpisodeMapRepository
             );
         }, $entries->getValue());
 
-        return Result::successWithObject(new EpisodeFiles($files, self::copies($files, $videos, $main, $itemEntries, $placement)), 'Entries read.', LogLevel::Debug);
+        $copies = self::copies($files, $videos, $main, $itemEntries, $placement);
+        if ($copies === []) {
+            return Result::successWithObject(new EpisodeFiles($files), 'Entries read.', LogLevel::Debug);
+        }
+        $byEntry = [];
+        foreach ($files as $file) {
+            $byEntry[$file->entryId] = $file;
+        }
+        // The provider's title is read only where a copy's episode has no title of Sonarr's to compare with.
+        $untold = array_filter(array_keys($copies), static fn(int $entryId): bool => !FileNamedOtherwise::tellsTitle($byEntry[$entryId]->name));
+        $titles = $untold === [] || ($tmdb === '' && $tvdb === '') ? Result::successWithArray([]) : $this->numberingTitles($titleId, $tmdb, $tvdb);
+        if ($titles->isFailure()) {
+            return $titles;
+        }
+        $judged = [];
+        foreach ($copies as $entryId => $entryCopies) {
+            foreach ($entryCopies as [$fileId, $copyName, $ownName]) {
+                $judged[$entryId][] = new EpisodeCopy($fileId, $copyName, FileNamedOtherwise::copyNamesOther($copyName, $ownName, $byEntry[$entryId], $titles->getValue()[$entryId] ?? ''));
+            }
+        }
+        // A copy waits for the provider's title where the numbering order has no match of the series yet, as before its first build.
+        $waits = $untold !== [] && ($tmdb !== '' || $tvdb !== '') && $titles->getValue() === [];
+
+        return Result::successWithObject(new EpisodeFiles($files, $judged, $waits), 'Entries read.', LogLevel::Debug);
+    }
+
+    /**
+     * The provider's title of the episode each entry of a series is matched to in the order Tabularr
+     * numbers the series by, {@see MetadataProviderNumberingRow}, by entry, an entry with no match on it
+     * left out. The match a review keeps names the episode it was matched to before, so a copy's doubt
+     * does not take away the title it was compared with.
+     *
+     * @return Result<array<int, string>>
+     */
+    private function numberingTitles(int $titleId, string $tmdb, string $tvdb): Result
+    {
+        $numbered = 'CASE WHEN ' . MetadataProviderNumberingRow::byTvdbSql('p', 'v') . ' THEN v.%1$s ELSE p.%1$s END';
+        /* sql-identifier: the winning rows and the numbering rule are literal SQL over literal aliases */
+        $rows = $this->runner->fetchAll(
+            'SELECT m.media_entry_id, e.name
+               FROM media_titles mt
+               LEFT JOIN metadataprovider_titles p ON p.id = ' . MetadataProviderWinningRow::episodesFirstRowIdSql('mt.id', ':tmdb') . '
+               LEFT JOIN metadataprovider_titles v ON v.id = ' . MetadataProviderWinningRow::episodesFirstRowIdSql('mt.id', ':tvdb') . '
+              CROSS JOIN media_entries me ON me.media_title_id = mt.id
+               JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.service = ' . sprintf($numbered, 'service') . ' AND m.provider_id IS NOT NULL
+               JOIN metadataprovider_entries e ON e.media_title_id = mt.id AND e.connection_id = ' . sprintf($numbered, 'connection_id') . ' AND e.service = m.service AND e.provider_id = m.provider_id
+              WHERE mt.id = :media_title_id',
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':tmdb' => [$tmdb, SQLITE3_TEXT], ':tvdb' => [$tvdb, SQLITE3_TEXT]],
+            'provider titles of a series in the order Tabularr numbers it by',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $titles = [];
+        foreach ($rows->getValue() as $row) {
+            $titles[RowCast::int($row['media_entry_id'] ?? null)] ??= RowCast::string($row['name'] ?? null);
+        }
+
+        return Result::successWithArray($titles, 'Provider titles in the numbering order read.', LogLevel::Debug);
     }
 
     /**
@@ -298,43 +365,37 @@ class EpisodeMapRepository
     }
 
     /**
-     * The copies of each entry's files: every video file of an item beside the item's own file,
-     * under each entry the item is on. A file Sonarr has on another episode than the item's holds
-     * no copy of them, because {@see \App\MediaManager\SonarrFilePlacer} puts it on Sonarr's episode.
+     * The copies of each episode's file, unjudged: every video file of an item beside the item's own
+     * file, where the item holds one episode alone and that episode has no other item, each with its
+     * file's id, its file name, and the name of the item's own file. An item of two episodes and the
+     * items of an episode split in parts hold no copy, because no one of their files is the whole
+     * episode. A file Sonarr has on another episode than the item's holds no copy of it either,
+     * because {@see \App\MediaManager\SonarrFilePlacer} puts it on Sonarr's episode.
      *
      * @param list<FileEpisode> $files
      * @param array<int, array<int, array{id: int, name: string, seconds: float|null, listed: bool}>> $videos
      * @param array<int, array{id: int, name: string, seconds: float|null, listed: bool}> $main
      * @param array<int, array<int, int>> $itemEntries
-     * @return array<int, list<EpisodeCopy>>
+     * @return array<int, list<array{0: int, 1: string, 2: string}>> By entry.
      */
     private static function copies(array $files, array $videos, array $main, array $itemEntries, SonarrFilePlacement $placement): array
     {
-        $byEntry = [];
+        $alone = [];
         foreach ($files as $file) {
-            $byEntry[$file->entryId] = $file;
+            $withVideo = array_values(array_filter($file->itemIds, static fn(int $itemId): bool => isset($videos[$itemId])));
+            if (count($withVideo) === 1 && count($itemEntries[$withVideo[0]] ?? []) === 1) {
+                $alone[$withVideo[0]] = $file->entryId;
+            }
         }
         $copies = [];
-        foreach ($videos as $itemId => $itemFiles) {
-            if (count($itemFiles) < 2) {
-                continue;
-            }
-            $places = $itemEntries[$itemId] ?? [];
-            asort($places);
-            $on = array_values(array_filter(array_map(static fn(int $entryId): ?FileEpisode => $byEntry[$entryId] ?? null, array_keys($places))));
-            if ($on === []) {
-                continue;
-            }
+        foreach ($alone as $itemId => $entryId) {
             $own = $main[$itemId];
-            foreach ($itemFiles as $fileId => $file) {
+            foreach ($videos[$itemId] as $fileId => $file) {
                 $sonarrs = $placement->ofFile($fileId);
-                if ($fileId === $own['id'] || ($sonarrs !== [] && !array_any($sonarrs, static fn(SonarrEpisode $episode): bool => isset($places[$episode->entryId])))) {
+                if ($fileId === $own['id'] || ($sonarrs !== [] && !array_any($sonarrs, static fn(SonarrEpisode $episode): bool => $episode->entryId === $entryId))) {
                     continue;
                 }
-                $copy = new EpisodeCopy($fileId, $file['name'], FileNamedOtherwise::copyNamesOther($file['name'], $own['name'], $on));
-                foreach ($on as $entry) {
-                    $copies[$entry->entryId][] = $copy;
-                }
+                $copies[$entryId][] = [$fileId, $file['name'], $own['name']];
             }
         }
 

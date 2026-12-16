@@ -97,7 +97,7 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                 <th scope="col" class="pm-seasons__name">Episodes in Each Season</th>
                 <?php if ($columns): ?>
                     <?php if ($usersColumn): ?><th scope="col" class="pm-seasons__users">Used By</th><?php endif; ?>
-                    <th scope="col" class="pm-seasons__fit" data-tooltip="How many files on disk have the same season and episode number in this order">Matches on Disk</th>
+                    <th scope="col" class="pm-seasons__fit" data-tooltip="How many episodes on disk have the same season and episode number in this order">Matches on Disk</th>
                     <?php if ($plexColumn): ?><th scope="col" class="pm-seasons__plex">In Plex</th><?php endif; ?>
                     <?php foreach ($displayColumns as $displayColumn): ?><th scope="col" class="pm-seasons__plex" data-tooltip="<?= ViewEscape::escape($displayColumn['tip']) ?>"><?= ViewEscape::escape($displayColumn['label']) ?></th><?php endforeach; ?>
                 <?php endif; ?>
@@ -133,7 +133,7 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                                     data-tooltip="<?= ViewEscape::escape(($isCard ? 'Closes what ' : 'Shows what ') . $line['label'] . ' would do') ?>"><span class="pm-seasons__pick-name"><?= $mark ?><?php if (($line['provider'] ?? '') !== ''): ?><?= ViewEscape::escape($line['provider'] ?? '') ?> <?php endif; ?><?= ViewEscape::name($line['own'] ?? $line['label']) ?></span></button>
                         <?php else: ?>
                             <span class="pm-seasons__label"<?= mb_strlen($line['label']) > 30 ? ' data-tooltip="' . ViewEscape::escape($line['label']) . '"' : '' ?>><?= $mark ?><?= ViewEscape::name($line['label']) ?></span>
-                        <?php endif; ?><?php if ($line['best']): ?> <small data-tooltip="<?= ViewEscape::escape(isset($line['provider']) ? EpisodeOrderReviewRow::CLOSEST_TOOLTIP : 'The TMDB order with the most files at the same episode number') ?>">Closest</small><?php endif; ?> <small class="pm-seasons__tag" data-season-tag></small></span>
+                        <?php endif; ?><?php if ($line['best']): ?> <small data-tooltip="<?= ViewEscape::escape(isset($line['provider']) ? EpisodeOrderReviewRow::CLOSEST_TOOLTIP : 'The TMDB order with the most episodes at the same episode number') ?>">Closest</small><?php endif; ?> <small class="pm-seasons__tag" data-season-tag></small></span>
                     </th>
                     <?php if ($columns): ?>
                         <?php if ($usersColumn): ?>

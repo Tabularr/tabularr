@@ -37,7 +37,8 @@ use App\Web\Presenters\ViewEscape;
  * has proofs, and reads them only when they ask.
  *
  * Each further copy of an episode's file, such as a 720p version beside a 1080p one, has a row of its
- * own right under the episode's row, with a Copy tag and its own file name, and the episode's match,
+ * own right under the episode's row, with a Copy tag and the title its file name gives, its whole file
+ * name in the cell's tooltip, and the episode's match,
  * so the list may hold more rows than the series has episodes, and each filter counts the rows it
  * shows. A copy's episode is text in Choose Episodes too, because the episode's own row chooses.
  *
@@ -165,12 +166,13 @@ $freeEpisodes = [
     <tbody>
     <?php foreach ($compared['rows'] as $row): ?>
         <tr data-fit="<?= ViewEscape::escape($row->filter()->value ?? '') ?>"<?= $row->namedOtherwise ? ' data-named' : '' ?><?= $row->note() !== '' ? ' class="is-warning"' : '' ?><?= $inFilter($row) ? '' : ' hidden' ?>>
-            <?php $fileTitle = ValueTitle::attribute(trim($row->number . ' ' . LogText::name($row->name))); ?>
+            <?php // A copy's tooltip holds its whole file name, because the title it goes by does not tell it from the episode's own file.?>
+            <?php $fileTitle = ValueTitle::attribute($row->copy ? LogText::name($row->fileName) : trim($row->number . ' ' . LogText::name($row->name))); ?>
             <?php if ($row->play !== null && PreviewableMedia::isPreviewable($row->play['extension'])): ?>
                 <?php // The Play button has a tooltip of its own, so the whole name's tooltip moves from the cell to the name beside it.?>
                 <td class="data-table__main eo-name"><span class="eo-playable"><button type="button" class="btn btn--xs btn--icon btn--ghost eo-play" data-action="preview.open" data-file-id="<?= (int) $row->play['fileId'] ?>" data-ext="<?= ViewEscape::escape($row->play['extension']) ?>" data-label="<?= ViewEscape::escape($row->play['fileName']) ?>" data-tooltip="<?= ViewEscape::escape('Play ' . $row->number) ?>" aria-label="<?= ViewEscape::escape('Play ' . $row->number) ?>"><?= Icon::StagedPlay->html() ?></button><span class="eo-clip"<?= $fileTitle ?>><span class="eo-number"><?= ViewEscape::escape($row->number) ?></span> <?= ViewEscape::name($row->name) ?></span></span></td>
             <?php elseif ($row->copy): ?>
-                <?php // A further copy of the episode's file stands under the episode's row with its own file name, after a Copy tag that tells it from the episode's own file, as the parts of one line whose file name is cut with an ellipsis.?>
+                <?php // A further copy of the episode's file stands under the episode's row with the title its file name gives, after a Copy tag that tells it from the episode's own file, as the parts of one line whose title is cut with an ellipsis.?>
                 <td class="data-table__main eo-name"<?= $fileTitle ?>><span class="parts parts--cut eo-copy"><?= LineParts::htmlOf(['<span class="eo-number">' . ViewEscape::escape($row->number) . '</span>', Badge::html('Copy', BadgeTone::Muted, small: true), ViewEscape::name($row->name)]) ?></span></td>
             <?php else: ?>
                 <td class="data-table__main eo-name"<?= $fileTitle ?>><span class="eo-clip"><span class="eo-number"><?= ViewEscape::escape($row->number) ?></span> <?= ViewEscape::name($row->name) ?></span></td>

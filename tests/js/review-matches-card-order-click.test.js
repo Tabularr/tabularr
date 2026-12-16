@@ -19,19 +19,20 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
  * TMDB Aired, whose Set in Tabularr posts that order.
  *
  * @param {string} open The order the card is drawn open on, as `service|value`, or '' for none.
+ * @param {number} [title] The series of the card.
  * @returns {string}
  */
-function card(open) {
+function card(open, title = 1) {
     const row = (pick, name) => {
         const washed = pick === open;
         return `<tr${washed ? ' class="is-card-order"' : ""} data-season-name="${name}"><th><button type="button" class="pm-seasons__pick pm-seasons__pick--card" aria-pressed="${washed}"`
-            + ` hx-get="/partials/title/1/episode-order-card" hx-vals='${JSON.stringify({card_order: washed ? "" : pick})}' data-card-order-pick="${pick}"`
+            + ` hx-get="/partials/title/${title}/episode-order-card" hx-vals='${JSON.stringify({card_order: washed ? "" : pick})}' data-card-order-pick="${pick}"`
             + ` hx-target="closest [data-match-target]" hx-swap="outerHTML" hx-sync="closest [data-match-target]:replace" data-action="review-matches.card-order">${name}</button></th></tr>`;
     };
     const [service, value] = open.split("|");
     const panels = open === "" ? "" : `<h3 class="pm-section-head">What ${open} Would Do</h3><ul class="pm-reach" data-card-panels><li class="pm-reach__panel" data-reach="tabularr">`
-        + `<button type="button" data-row-action="use-order" hx-post="/ui/title/1/episode-orders/use" hx-vals='${JSON.stringify({service, order: value})}' hx-target="closest [data-match-target]" hx-swap="outerHTML">Set in Tabularr</button></li></ul>`;
-    return `<article id="episode-card-1" data-match-target data-episode-card data-match-title="1" hx-vals='${JSON.stringify({card_order: open, view_group: "needs"})}'>`
+        + `<button type="button" data-row-action="use-order" hx-post="/ui/title/${title}/episode-orders/use" hx-vals='${JSON.stringify({service, order: value})}' hx-target="closest [data-match-target]" hx-swap="outerHTML">Set in Tabularr</button></li></ul>`;
+    return `<article id="episode-card-${title}" data-match-target data-episode-card data-match-title="${title}" hx-vals='${JSON.stringify({card_order: open, view_group: "needs"})}'>`
         + `<table><tbody>${row("themoviedb|aired:", "TMDB Aired")}${row("themoviedb|dvd:", "TMDB DVD")}${row("thetvdb|aired:", "TVDB Aired")}</tbody></table>${panels}</article>`;
 }
 
@@ -138,6 +139,27 @@ describe("A click on an order's name while the card is drawn again", () => {
         waiting.forEach((request) => request.answer(card(cardOrderOf(request) ?? "")));
         await settle();
         expect(washed()).toEqual(["TMDB DVD"]);
+    });
+
+    it("keeps two cards on one page apart when an order is clicked on each in turn", async () => {
+        document.body.innerHTML = card("themoviedb|aired:", 1) + card("themoviedb|aired:", 2);
+        window.htmx.process(document.body);
+        const pickIn = (title, name) => /** @type {HTMLElement} */ (Array.from(document.querySelectorAll(`#episode-card-${title} .pm-seasons__pick--card`)).find((button) => button.textContent === name));
+        const washedIn = (title) => Array.from(document.querySelectorAll(`#episode-card-${title} tr.is-card-order`)).map((row) => /** @type {HTMLElement} */ (row).dataset.seasonName ?? "");
+
+        pickIn(1, "TMDB DVD").click();
+        pickIn(2, "TVDB Aired").click();
+        await settle();
+
+        expect([washedIn(1), washedIn(2)]).toEqual([["TMDB DVD"], ["TVDB Aired"]]);
+        const waiting = unanswered("GET");
+        expect(waiting.map((request) => [request.url.split("?")[0], cardOrderOf(request)])).toEqual([
+            ["/partials/title/1/episode-order-card", "themoviedb|dvd:"],
+            ["/partials/title/2/episode-order-card", "thetvdb|aired:"],
+        ], "Each card's click asks for its own order, and neither replaces the other's.");
+        waiting.forEach((request) => request.answer(card(cardOrderOf(request) ?? "", Number(request.url.split("/")[3]))));
+        await settle();
+        expect([washedIn(1), washedIn(2)]).toEqual([["TMDB DVD"], ["TVDB Aired"]]);
     });
 
     it("has a redraw a task's end asked for before the answer comes ask for the clicked order", async () => {

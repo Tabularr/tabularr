@@ -12,12 +12,15 @@ final readonly class EpisodeFiles
 {
     /**
      * @param list<FileEpisode> $files
-     * @param array<int, list<EpisodeCopy>> $copies By entry, an entry with no copy left out. A copy
-     *        of a file of two episodes is under both entries.
+     * @param array<int, list<EpisodeCopy>> $copies By entry, an entry with no copy left out.
+     * @param bool $waits Whether a copy has no title to be compared with yet, because Sonarr gives its
+     *        episode none and the order Tabularr numbers the series by holds no match of the series
+     *        until its map is first built, so the map is built once more after that.
      */
     public function __construct(
         public array $files,
         public array $copies = [],
+        public bool $waits = false,
     ) {}
 
     /**

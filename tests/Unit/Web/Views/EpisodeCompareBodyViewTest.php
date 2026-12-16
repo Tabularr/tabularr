@@ -297,7 +297,7 @@ final class EpisodeCompareBodyViewTest extends TestCase
     }
 
     /**
-     * A copy of an episode's file has a row of its own with a Copy tag before its own file name, each
+     * A copy of an episode's file has a row of its own with a Copy tag before the title its file name gives, each
      * filter counts the rows it shows, so All counts the copy too, and in Choose Episodes only the
      * episode's own row has a list.
      */
@@ -311,7 +311,8 @@ final class EpisodeCompareBodyViewTest extends TestCase
         self::assertMatchesRegularExpression('~data-fit="review">Needs Review<span class="segmented-control__count">2</span>~', $compare);
         self::assertMatchesRegularExpression('~data-fit="named">Named Otherwise<span class="segmented-control__count">1</span>~', $compare);
         self::assertSame(2, substr_count($compare, '<tr data-fit="review"'));
-        self::assertMatchesRegularExpression('~<tr data-fit="review" data-named class="is-warning">\s*<td class="data-table__main eo-name" title="S01E03 Goedam \(2020\) - S01E03 - Red Shoes -LAB.mkv" data-title-value><span class="parts parts--cut eo-copy"><span><span class="eo-number">S01E03</span></span> <span><span class="badge[^"]*"[^>]*>Copy</span></span> <span><bdi>Goedam \(2020\) - S01E03 - Red Shoes -LAB.mkv</bdi></span></span></td>~', $compare);
+        // Decision 681 1 B: the copy goes by the title its file name gives, as every other row does, and the cell's tooltip holds its whole file name.
+        self::assertMatchesRegularExpression('~<tr data-fit="review" data-named class="is-warning">\s*<td class="data-table__main eo-name" title="Goedam \(2020\) - S01E03 - Red Shoes -LAB.mkv" data-title-value><span class="parts parts--cut eo-copy"><span><span class="eo-number">S01E03</span></span> <span><span class="badge[^"]*"[^>]*>Copy</span></span> <span><bdi>Red Shoes</bdi></span></span></td>~', $compare);
         self::assertSame(1, substr_count($compare, '>Copy</span>'));
 
         $choose = $this->render(array_slice($rows, 0, 2));

@@ -13,6 +13,7 @@ use App\MetadataProvider\EpisodeOrders\EpisodeOrderMembers;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderUpkeep;
 use App\MetadataProvider\Models\EpisodeOrder;
+use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\Models\MetadataProviderEpisode;
 
 /**
@@ -65,10 +66,12 @@ class EpisodeMapBuilder
         $changed = 0;
         foreach (array_chunk($titleIds, SettingsRegistry::EPISODE_MAP_TITLE_CHUNK) as $chunk) {
             $left = array_values($chunk);
+            // The series built once more because a copy waited for the first build's matches, each once.
+            $waited = [];
             for ($attempt = 1; $left !== []; $attempt++) {
                 $done = $attempt > self::ATTEMPTS
                     ? Result::databaseFailure('Other merges kept writing the episode map of the same titles.')->withCategory(LogCategory::forClass(self::class))
-                    : $this->rebuildChunk($left);
+                    : $this->rebuildChunk($left, $waited);
                 if ($done->isFailure()) {
                     return Result::databaseFailure($done->getMessage())->withCategory(LogCategory::forClass(self::class));
                 }
@@ -82,9 +85,11 @@ class EpisodeMapBuilder
 
     /**
      * @param non-empty-list<int> $titleIds
-     * @return Result<array{0: int, 1: list<int>}> The matches written or deleted, and the titles another merge wrote meanwhile.
+     * @param array<int, true> $waited The series already built once more for a copy that waited, which this adds to.
+     * @return Result<array{0: int, 1: list<int>}> The matches written or deleted, and the titles to build again:
+     *         those another merge wrote meanwhile, and those whose copy waited for the matches this build wrote.
      */
-    private function rebuildChunk(array $titleIds): Result
+    private function rebuildChunk(array $titleIds, array &$waited): Result
     {
         $titles = $this->repository->titles($titleIds);
         if ($titles->isFailure()) {
@@ -98,19 +103,31 @@ class EpisodeMapBuilder
         if ($forgotten->isFailure()) {
             return $forgotten;
         }
+        // A copy is compared with the provider's title in the order Tabularr numbers the series by, which needs the types of TMDB and TheTVDB.
+        $types = [];
+        foreach ($titles->getValue() as $title) {
+            if ($title->scheme !== null) {
+                $types[$title->mediaTitleId][$title->scheme->value] = $title->service;
+            }
+        }
         $writes = [];
+        $again = [];
         $files = null;
         $serverIds = null;
         $filesOf = 0;
         foreach ($titles->getValue() as $title) {
             if ($files === null || $serverIds === null || $filesOf !== $title->mediaTitleId) {
-                $files = $this->repository->filesAndCopies($title->mediaTitleId);
+                $files = $this->repository->filesAndCopies($title->mediaTitleId, $types[$title->mediaTitleId][ExternalIdScheme::Tmdb->value] ?? '', $types[$title->mediaTitleId][ExternalIdScheme::Tvdb->value] ?? '');
                 $serverIds = $this->repository->serverIds($title->mediaTitleId);
                 $filesOf = $title->mediaTitleId;
             }
             $episodes = $this->repository->episodes($title->mediaTitleId, $title->connectionId);
             if ($files->isFailure() || $serverIds->isFailure() || $episodes->isFailure()) {
                 return Result::databaseFailure('The episode map could not read its titles.')->withCategory(LogCategory::forClass(self::class));
+            }
+            if ($files->getValue()->waits && !isset($waited[$title->mediaTitleId])) {
+                $waited[$title->mediaTitleId] = true;
+                $again[$title->mediaTitleId] = true;
             }
             $write = $this->build($title, $files->getValue(), $serverIds->getValue(), $episodes->getValue());
             if ($write instanceof Result) {
@@ -130,7 +147,7 @@ class EpisodeMapBuilder
         }
 
         return Result::successWithArray(
-            [$saved->getValue()['written'] + $forgotten->getValue(), $saved->getValue()['stale']],
+            [$saved->getValue()['written'] + $forgotten->getValue(), array_values(array_unique([...$saved->getValue()['stale'], ...array_keys($again)]))],
             'Episode map chunk built.',
             LogLevel::Debug,
         );

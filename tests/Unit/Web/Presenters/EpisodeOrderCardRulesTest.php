@@ -31,6 +31,8 @@ use Tests\Support\Web\CheckedViewRenderer;
  *
  * It draws the panels of every order of many cards, with Tabularr, Sonarr, Plex, Jellyfin, and Emby
  * each on one order or another, servers that show files wrong, not matched, missing, and not known,
+ * a copy of a file named for another episode, which every order counts to review and every server
+ * counts as not known,
  * a Plex that has not listed TMDB's orders yet, a Sonarr that names files otherwise, a rename the task
  * would stop, and orders of TMDB and TheTVDB, and checks each panel and each drawn button against its
  * card. The counts are chosen apart from each other, so a count a panel says is one the table shows
@@ -38,13 +40,6 @@ use Tests\Support\Web\CheckedViewRenderer;
  */
 final class EpisodeOrderCardRulesTest extends TestCase
 {
-    /**
-     * The step between the cards the drawn-card tests draw, every seventh of the cards, because
-     * drawing and reading each card on each order is the slow part. Seven shares no factor with
-     * the counts of the choices `cards()` combines, so the cards drawn still mix every choice.
-     */
-    private const int DRAWN_STEP = 7;
-
     /** A date the panel of a TVDB order Plex uses names, which holds digits that count nothing. */
     private const string DATE = '~\b(?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4}\b~';
 
@@ -52,6 +47,7 @@ final class EpisodeOrderCardRulesTest extends TestCase
     {
         $dates = new DateFormatter();
         $checked = 0;
+        $notKnownForACopy = 0;
         $seen = [];
         foreach (self::cards() as $label => $row) {
             $shown = self::countsShown($row);
@@ -68,11 +64,15 @@ final class EpisodeOrderCardRulesTest extends TestCase
                     $seen[$panel->action->value ?? ''] = true;
                     $repeated = array_values(array_intersect(self::countsIn($words), $shown));
                     self::assertSame([], $repeated, $where . ' repeats a count the card shows: "' . $words . '"');
+                    if (str_starts_with($label, 'copies') && $panel->state === EpisodeOrderReach::NOT_KNOWN) {
+                        $notKnownForACopy++;
+                    }
                     $checked++;
                 }
             }
         }
         self::assertGreaterThan(500, $checked);
+        self::assertGreaterThan(0, $notKnownForACopy, 'No panel of a card with a copy says Not known, so the guard never checks one.');
         foreach (EpisodeOrderPanelAction::cases() as $action) {
             self::assertArrayHasKey($action->value, $seen, 'No card of the guard offers ' . $action->value . ', so the guard never checks it.');
         }
@@ -123,7 +123,7 @@ final class EpisodeOrderCardRulesTest extends TestCase
         $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $dates = new DateFormatter();
         $pressed = [];
-        foreach (self::drawnCards() as $label => $row) {
+        foreach (self::cards() as $label => $row) {
             foreach (array_keys($row->lines) as $card) {
                 $line = $row->lines[$card];
                 $where = $line->name() . ' of ' . $label;
@@ -175,31 +175,26 @@ final class EpisodeOrderCardRulesTest extends TestCase
     {
         $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $compared = 0;
-        foreach (self::drawnCards() as $label => $row) {
+        $opens = [];
+        foreach (self::cards() as $label => $row) {
             $closed = self::withoutRowAndPanels(self::drawn($renderer, $row, ''), null);
             foreach (array_keys($row->lines) as $card) {
                 $where = $row->lines[$card]->name() . ' of ' . $label;
-                $open = self::withoutRowAndPanels(self::drawn($renderer, $row, $row->cardOrderOf($card)), $row->lines[$card]->name());
+                $document = self::drawn($renderer, $row, $row->cardOrderOf($card));
+                // Compare Episodes and Choose Episodes open on no order, so neither names one, and the card's own order, which a press inherits, is no order of theirs.
+                foreach ($document->querySelectorAll('[data-row-action="compare"], [data-row-action="choose"]') as $button) {
+                    self::assertSame([], array_intersect_key(self::query($button->getAttribute('hx-get') ?? '') + self::vals($button), ['pick' => true, 'service' => true, 'order' => true]), $where . ': ' . $button->outerHTML);
+                    $opens[$button->getAttribute('data-row-action')] = ($opens[$button->getAttribute('data-row-action')] ?? 0) + 1;
+                }
+                self::assertSame([], array_diff(array_keys(self::vals($document->querySelector('article') ?? $document->createElement('article'))), ['card_order', 'view_group']), $where . ': a press inherits nothing that names an order but the card\'s own.');
+                $open = self::withoutRowAndPanels($document, $row->lines[$card]->name());
                 self::assertSame($closed, $open, 'The card drawn open on ' . $where . ' differs from the closed card elsewhere than in the clicked row and the panels.');
                 $compared++;
             }
         }
         self::assertGreaterThan(500, $compared);
-    }
-
-    /**
-     * Every seventh card of `cards()`.
-     *
-     * @return iterable<string, EpisodeOrderReviewRow>
-     */
-    private static function drawnCards(): iterable
-    {
-        $index = 0;
-        foreach (self::cards() as $label => $row) {
-            if ($index++ % self::DRAWN_STEP === 0) {
-                yield $label => $row;
-            }
-        }
+        self::assertGreaterThan(1000, $opens['compare'] ?? 0);
+        self::assertGreaterThan(1000, $opens['choose'] ?? 0, 'Choose Episodes is checked on the cards of series that files wait on.');
     }
 
     /** The card drawn open on `$cardOrder`, '' for a closed card, as a document. */
@@ -389,11 +384,21 @@ final class EpisodeOrderCardRulesTest extends TestCase
             new EpisodeOrderLine('thetvdb', 'TVDB', 'DVD', 'dvd:', [1 => 29], new EpisodeOrderScore(29, 0, 0, 1, null), true),
             new EpisodeOrderLine('themoviedb', 'TMDB', 'Absolute', 'absolute:', [1 => 30], null, false),
         ];
+        // A copy of one episode's file named for another episode sends that episode to review on every
+        // order, and each media server counts the copy as not known, as a series with copies shows them.
+        $copyLines = [
+            new EpisodeOrderLine('themoviedb', 'TMDB', 'DVD', 'dvd:5eb730', [1 => 30], new EpisodeOrderScore(29, 0, 1, 0, null), false, best: true),
+            new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 30], new EpisodeOrderScore(22, 4, 3, 1, null), false),
+            new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 30], new EpisodeOrderScore(18, 7, 1, 4, null), true),
+            new EpisodeOrderLine('thetvdb', 'TVDB', 'DVD', 'dvd:', [1 => 29], new EpisodeOrderScore(28, 0, 1, 1, null), true),
+            new EpisodeOrderLine('themoviedb', 'TMDB', 'Absolute', 'absolute:', [1 => 30], null, false),
+        ];
         $wishes = [0 => 'order:dvd', 1 => 'order:aired', 4 => 'order:absolute'];
         $servers = [
             'right'   => [new EpisodeServerShows(2, 'Plex Main', 'plex', 30, 0, 0, true, 'Plex'), new EpisodeServerShows(7, 'Den', 'jellyfin', 30, 0, 0, false, 'Jellyfin'), new EpisodeServerShows(8, 'Attic', 'emby', 30, 0, 0, false, 'Emby')],
             'wrong'   => [new EpisodeServerShows(2, 'Plex Main', 'plex', 30, 6, 3, true, 'Plex', notHeld: 5), new EpisodeServerShows(7, 'Den', 'jellyfin', 30, 0, 0, false, 'Jellyfin', unknown: 11), new EpisodeServerShows(8, 'Attic', 'emby', 30, 13, 0, false, 'Emby', specials: 17)],
             'unread'  => [],
+            'copies'  => [new EpisodeServerShows(2, 'Plex Main', 'plex', 31, 0, 0, true, 'Plex', unknown: 1), new EpisodeServerShows(7, 'Den', 'jellyfin', 31, 0, 0, false, 'Jellyfin', unknown: 1), new EpisodeServerShows(8, 'Attic', 'emby', 31, 0, 0, false, 'Emby', unknown: 1)],
         ];
         foreach ($servers as $shows => $held) {
             foreach ([0, 1, 2, 4] as $tabularr) {
@@ -416,7 +421,7 @@ final class EpisodeOrderCardRulesTest extends TestCase
                                     'ended',
                                     EpisodeOrderGroup::Needs,
                                     [1 => 30],
-                                    $lines,
+                                    $shows === 'copies' ? $copyLines : $lines,
                                     '',
                                     '',
                                     '',
@@ -430,6 +435,7 @@ final class EpisodeOrderCardRulesTest extends TestCase
                                     usedBy: $users,
                                     toRename: $managedBy === 'Sonarr' ? $toRename : 0,
                                     renameStop: $managedBy === 'stop' ? 'Two files would both be S01E09 in this order.' : '',
+                                    toChoose: $managedBy === '' ? [5, 6] : [],
                                 );
                             }
                         }

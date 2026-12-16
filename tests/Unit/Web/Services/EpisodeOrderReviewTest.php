@@ -1384,7 +1384,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
 
     /**
      * 678 2 A-SECOND-COPY-HIDES-BEHIND-THE-FIRST-ON-A-CARD: each further copy of an episode's file has
-     * a row of its own right under the episode's row, with its own file name and the episode's match,
+     * a row of its own right under the episode's row, with the title its own file name gives and the episode's match,
      * and chooses nothing. A copy named for another episode is under Named Otherwise and sends the
      * episode to review, and a subtitle beside the file is no copy.
      */
@@ -1403,13 +1403,14 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertSame(
             [
                 ['S01E01', 'The Amber Gate', false, false, EpisodeMatchState::Review],
-                ['S01E01', 'Series 1 - S01E01 - Salt and Copper.mkv', true, true, EpisodeMatchState::Review],
-                ['S01E01', 'Series 1 - S01E01 - The Amber Gate.mp4', true, false, EpisodeMatchState::Review],
+                ['S01E01', 'Salt and Copper', true, true, EpisodeMatchState::Review],
+                ['S01E01', 'The Amber Gate', true, false, EpisodeMatchState::Review],
                 ['S02E01', 'Salt and Copper', false, false, EpisodeMatchState::Sure],
                 ['S02E02', 'S2E2.mkv', false, false, EpisodeMatchState::None],
             ],
             array_map(static fn(EpisodeCompareRow $row): array => [$row->number, $row->name, $row->copy, $row->namedOtherwise, $row->state], $rows),
         );
+        self::assertSame(['Series 1 - S01E01 - Salt and Copper.mkv', 'Series 1 - S01E01 - The Amber Gate.mp4'], [$rows[1]->fileName, $rows[2]->fileName], 'Decision 681 1 B: a copy goes by the title its file name gives, and its whole file name is kept for the tooltip.');
         self::assertSame([EpisodeOrderFit::Review, EpisodeOrderFit::Review], [$rows[1]->filter(), $rows[2]->filter()], 'A copy is under its episode\'s filter.');
         self::assertSame([], $rows[1]->options, 'The episode\'s own row chooses for every file of it.');
 
