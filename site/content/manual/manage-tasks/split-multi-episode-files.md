@@ -180,7 +180,7 @@ A file whose episodes have no stored title, such as in a library no connected ap
 |---|---|---|
 | `Barnyard Pup (2023) - S01E11-E12 - [DSNP][WEBDL-1080p][EAC3 5.1][x265] - Adventures in Mud Racing and Dogs and Boots -TEAM.mkv` | Adventures in Mud Racing and Dogs | Boots |
 
-When Sonarr shortened the list of titles with `...`, the last parts get only their episode number. Rename them after *Accept*, or let Sonarr rename them.
+When Sonarr or {setting:library.long_names} shortened the list of titles with `...`, the last parts get only their episode number. Rename them after *Accept*, or let Sonarr rename them.
 
 ### A trailing part of the name goes on every part
 
