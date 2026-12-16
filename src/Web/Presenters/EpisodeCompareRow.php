@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\MetadataProvider\EpisodeMap\EpisodeMatchRun;
 use App\MetadataProvider\EpisodeMap\EpisodeMatchState;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFit;
 
@@ -25,7 +26,10 @@ final readonly class EpisodeCompareRow
      * @param bool $namedOtherwise Whether the file's own name gives another episode title than Sonarr gives the
      *                             episode, which Compare Episodes' Named Otherwise filter lists: for a file
      *                             Sonarr manages an out-of-date name, which Rename in Sonarr puts right, and
-     *                             for any other file one that is {@see $named}.
+     *                             for any other file one that is {@see $named}, and a copy named for another episode.
+     * @param bool $copy Whether the row is a further copy of the episode's file, such as another version,
+     *                   listed under the episode's own row with the title its file name gives and the episode's match.
+     * @param string $fileName The whole file name of a copy, which its cell's tooltip holds, '' for any other row.
      */
     public function __construct(
         public int $entryId,
@@ -45,12 +49,46 @@ final readonly class EpisodeCompareRow
         public ?array $play = null,
         public bool $managed = false,
         public bool $namedOtherwise = false,
+        public bool $copy = false,
+        public string $fileName = '',
     ) {}
 
-    /** Whether a person may add another episode to the file's answer, which holds one already. */
+    /**
+     * The row of a further copy of this row's file: the title the copy's file name gives, as a file
+     * Sonarr does not manage goes by, else this row's title, with its whole file name for the cell's
+     * tooltip, the episode's match, and nothing to choose, play, or add, because an answer is the
+     * episode's and the episode's own row gives it. Two good copies read alike, and a copy named for
+     * another episode shows that episode's title.
+     */
+    public function asCopy(string $fileName, bool $namedOtherwise): self
+    {
+        $title = EpisodeMatchRun::titleText($fileName);
+
+        return new self(
+            $this->entryId,
+            $this->number,
+            $title !== '' ? $title : $this->name,
+            $this->date,
+            $this->orderNumber,
+            $this->orderName,
+            $this->orderDate,
+            $this->state,
+            $this->proofs,
+            $this->fit,
+            [],
+            $this->chosen,
+            $this->further,
+            managed: $this->managed,
+            namedOtherwise: $namedOtherwise,
+            copy: true,
+            fileName: $fileName,
+        );
+    }
+
+    /** Whether a person may add another episode to the file's answer, which holds one already, on the episode's own row. */
     public function canAdd(): bool
     {
-        return $this->state === EpisodeMatchState::Person && $this->chosen !== 'none';
+        return !$this->copy && $this->state === EpisodeMatchState::Person && $this->chosen !== 'none';
     }
 
     public function stateLabel(): string

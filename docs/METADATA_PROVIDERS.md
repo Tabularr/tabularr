@@ -1363,6 +1363,58 @@ manages takes no answer, as "A file Sonarr manages" below says.
   episodes. An earlier connection of the provider that holds the series' episodes is the one the
   answers were given against, so they stay when a later one moves.
 
+### Copies of an episode's file
+
+A scan keeps a second video file of an episode, such as a 720p version beside a 1080p one, on the
+same media item as the first. `EpisodeMapRepository::filesAndCopies()` reads every video file of
+each item. Where an item holds several, the entry's file is the one whose record Sonarr's row of one
+of the item's episodes names, else one Sonarr keeps a record of, else the first, because the first
+file in the database need not be Sonarr's, and Sonarr's rescan keeps the record of a file it imported
+onto an episode whose file was gone, on no episode, once the episode's own file is imported again.
+Each other video file of the item is an `EpisodeCopy` of its entry, but only where the item holds
+that one episode alone and the episode has no other item, because only then is each file the whole
+episode. A subtitle beside the file is no copy, and neither is a file beside one part of an episode
+split in parts or beside a file of two episodes, nor a file Sonarr has on another episode, which
+`SonarrFilePlacer` puts on that episode.
+
+- The match rests on the entry's file alone, so a copy changes no match by itself. A copy is judged
+  by the rule the entry's own file is judged by, `FileNamedOtherwise::copyNamesOther()`: its name
+  numbers another episode than the one Sonarr has the entry at, `numbersOther()`, or gives another
+  title than the episode's, `namesOther()`. Such a copy makes its episode a review with the
+  `Conflict` proof on every order, `EpisodeMapBuilder::copyDoubts()`, so the order no longer holds
+  every file, `episodes_to_review` counts it, and a media server's cell counts the copy, and each
+  file of the episode Sonarr does not manage, as not known, because the match no longer proves the
+  episode. `CopyNamedOtherwiseTest` holds the copy's rule against the card's warning on a file Sonarr
+  manages, `FileNamedOtherwise::ofRows()`, for every name it combines.
+- The episode's title is Sonarr's, because Sonarr's placement is the check. Where Sonarr gives none,
+  or only a placeholder such as "TBA", it is the provider's title of the episode the entry is matched
+  to in the order Tabularr numbers the series by, `MetadataProviderNumberingRow`, as the card's notice
+  for a series no media manager manages compares a file. That match is the one stored from the map's
+  last build, so a series whose numbering order holds no match yet, as at its first build, has
+  `EpisodeFiles::$waits` set, and `EpisodeMapBuilder::rebuild()` builds it once more after the build
+  that wrote the matches.
+- Two exceptions name no other episode. A copy whose title agrees with the title in the entry's
+  file's name names what that file names, so two copies named alike are no doubt, even where the name
+  is out of date and Sonarr gives the episode another title since, as on Ted Lasso S04E10 of a library
+  of 11,000 series, and the two file titles are compared both ways, so either may be cut short. A
+  copy whose name gives no title, or a placeholder such as "Episode 7", is no doubt either.
+- A person's answer stands, so a person who chose the episode in Choose Episodes is not asked
+  again. A file Sonarr manages takes no answer, so such an episode stays a review until the copy is
+  renamed or deleted.
+- The copies are part of the map's key only where a series has one, so the map of every other
+  series keeps its key. Schema step V340 clears the key of each series a media item of which holds
+  two live video files, so Rebuild Episode Matches builds those series alone again after the update
+  and a copy from before it is judged then.
+- Compare Episodes lists each copy in a row of its own under its episode's row, with the episode
+  title the copy's file name gives, as a file Sonarr does not manage goes by, its whole file name in
+  the cell's tooltip, and the episode's match, and its CSV file names the copy by its whole file
+  name. Named Otherwise lists a copy named for another episode until a person answers for the
+  episode.
+- A media server's cell and the dialog of what a server shows wrong judge a file Sonarr keeps a
+  record of on no episode, beside the file Sonarr has on the episode, by its own name, as they judge
+  a file Sonarr keeps no record of, `SonarrFilePlacement::besideTheEpisodesFile()`, because Sonarr has
+  only the other file on the episode.
+
 ### A file Sonarr manages
 
 A file Sonarr manages is on the episode Sonarr has it on. Sonarr numbers its episodes by TheTVDB's
@@ -1649,16 +1701,17 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
 - `EpisodeOrderGroup` lists the groups in the order a person works through them, which is not the
   order of the rules: the two halves of Episode: No Match come first.
 - An Episode Matching card holds one order at a time, the card's order, which nothing remembers. A
-  card opens with none, and `EpisodeOrderReviewRow::finding()` says in one sentence which order has
-  every file at the same episode number, or that none has and which comes closest, and whether the
-  series already shows right in Tabularr and on every media server. Clicking an order's name in the
+  card opens with none, and its info callout says only what the season table cannot show, from
+  `EpisodeOrderReviewRow::reason()`, `noteText()`, and `wrongOnServers()`, the same whichever order
+  the card is open on. Clicking an order's name in the
   season table draws the card again open on that order through `GET
   /partials/title/{id}/episode-order-card` with `card_order`, the order's `service|value`, and
   clicking it again draws it closed. The article carries `card_order` in its `hx-vals`, which htmx
   adds to every request sent from inside the card, so every action on the card answers with the
   card open on the same order, and `EpisodeOrderController::card()` draws it. The open card's row of
   that order takes the `is-card-order` wash, a mix of `--accent-highlight`, which
-  `washCardOrder()` in `app/review-matches-seasons` moves the moment the name is clicked.
+  `chooseCardOrder()` in `app/review-matches-seasons` moves the moment the name is clicked, as
+  [The rules of an Episode Matching card](#the-rules-of-an-episode-matching-card) says.
 - Under the table, the open card shows what its order would do in each place it reaches, which
   `EpisodeOrderReaches::of()` builds from the row alone as `EpisodeOrderReach` panels, in this
   order: Tabularr, each Plex server, each Jellyfin and Emby server, `.plexmatch` files when a Plex
@@ -1667,7 +1720,8 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   Refresh in the server with its reason, names no other order, and offers a button for the card's order alone,
   and a panel with a button says what pressing it would do, from the score of the order's
   `EpisodeOrderLine`. No panel repeats what the season table shows: how many files a media server
-  shows as the wrong episode is the server's cell, which opens its Set Episode Order, and a Plex
+  shows as the wrong episode is the server's cell, which opens the dialog of the files that server
+  shows wrong and never Set Episode Order, and a Plex
   panel warns when the order would show fewer files right than Plex shows now, or may where only
   the files Tabularr cannot check could make it fewer (`EpisodeOrderReaches::fewer()`), as Files
   on Disk does before Rename Files to Episode Order. A server that shows
@@ -1877,15 +1931,30 @@ rules. They are the law of the card, and none is reopened.
   files the server shows wrong right, which names only those files, worked out from the server's
   own list of the order. It reads that one series on that one server when a person opens it, changes
   nothing, and has no button but Close. `SetEpisodeOrderController::serverShowsWrong()` draws it.
+- A click on an order's name changes only that order's row in the season table and the panels
+  below the table. Nothing above the table changes: the line over the title, the title and the
+  line under it, the info callout and the warnings, and Compare Episodes and Choose Episodes, which
+  open on no order whichever order is clicked. The other rows of the table and what stands between
+  the table and the panels stay the same too. The click washes the row of the order it opens the
+  card on at once, takes the panels of the order drawn before away, and sends the order its wash
+  shows, so while the card is drawn again no panel stands under another order's wash and no press
+  acts for an order the wash does not show. `chooseCardOrder()` in `app/review-matches-seasons`
+  does all three.
 - The panels are the actions of one order, not remedies to try, so nothing in the card's area or
   in Set Episode Order ranks a panel as the best or names a panel's action after a way or a fix. A
   panel of the clicked order and its action, `EpisodeOrderPanelAction`, are named for what they
   are. `EpisodeMatchingCardWordsTest` reads the card's and the dialog's code, styles, scripts,
   tests, this doc, and the manual pages on episode orders, and fails on a word of the old model.
-- `EpisodeOrderCardRulesTest` draws the panels of every order of many cards, and the cards
-  themselves, and fails when a panel names another order, carries a button for another order or for
-  the order its server already shows, repeats a count the card shows, or when a panel, a cell, or a
-  line of the warning opens Set Episode Order on the order a server already shows.
+- `EpisodeOrderCardRulesTest` reads the panels of every order of the cards of
+  `Tests\Support\Web\EpisodeOrderCards`, cards with a copy named for another episode among them,
+  and fails when a panel names another order, carries a button for another order or for the order
+  its server already shows, repeats a count the card shows, or when a panel, a cell, or a line of
+  the warning opens Set Episode Order on the order a server already shows.
+  `EpisodeOrderCardDrawnTest` draws each of those cards open on each of its orders and fails when a
+  drawn button sends another order than the clicked one, when anything but the clicked order's row
+  and the panels differs from the closed card, or when Compare Episodes or Choose Episodes names an
+  order. It is a class of its own because it draws the card about 15,000 times, so the merge gate
+  runs it in a process of its own.
 - A server's cell says All correct only when the server shows every file on disk as the right
   episode and a match proves the episode of each, or Sonarr's title agrees for a file Sonarr manages
   that the server shows under IDs Tabularr cannot link, and what Tabularr cannot tell is Not known,

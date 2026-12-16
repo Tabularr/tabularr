@@ -69,10 +69,10 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringContainsString('<li class="pm-users-elsewhere__item"><a class="pm-users__app pm-users__app--link" href="http://jellyfin.lab.invalid:8096/web/#/details?id=a1&amp;serverId=b2" target="_blank" rel="noreferrer noopener" data-tooltip="Click to open this series in Jellyfin."><span class="pm-users__logo" role="img" aria-label="Click to open this series in Jellyfin."><span class="logo" data-logo="jellyfin" aria-hidden="true"></span></span></a><span>Jellyfin shows this series in its Story Arc order, the display order the series sets, which this table has no row for.</span></li>', $body);
         self::assertStringNotContainsString('Used in Tabularr', $body);
         self::assertStringContainsString('<td class="pm-seasons__fit is-all">2 of 2</td>', $body);
-        // OWNER-MATCHES-ON-DISK: the column says it counts the files on disk an order matches, its tooltip says what a match is, and On Disk's cell says how many files there are.
-        self::assertStringContainsString('<th scope="col" class="pm-seasons__fit" data-tooltip="How many files on disk have the same season and episode number in this order">Matches on Disk</th>', $body);
+        // OWNER-MATCHES-ON-DISK: the column says it counts the files on disk an order matches, its tooltip says what a match is, and On Disk's cell says how many episodes are on disk.
+        self::assertStringContainsString('<th scope="col" class="pm-seasons__fit" data-tooltip="How many episodes on disk have the same season and episode number in this order">Matches on Disk</th>', $body);
         self::assertStringNotContainsString('Same Number', $body);
-        self::assertMatchesRegularExpression('~<bdi>On Disk</bdi></span>.*?</th>\s*<td class="pm-seasons__users"><span class="pm-users"></span></td>\s*<td class="pm-seasons__fit">2 files</td>~s', $body, 'On Disk shows no icon.');
+        self::assertMatchesRegularExpression('~<bdi>On Disk</bdi></span>.*?</th>\s*<td class="pm-seasons__users"><span class="pm-users"></span></td>\s*<td class="pm-seasons__fit">2 episodes</td>~s', $body, 'On Disk shows no icon.');
         self::assertStringNotContainsString('At the Same Episode Number', $body);
         self::assertStringNotContainsString('(Current)', $body, 'The Plex icon says which order Plex shows, so In Plex says only Offered.');
         self::assertStringContainsString('Plex shows the wrong episode for 2 files.', $body);
@@ -417,6 +417,22 @@ final class EpisodeOrderControllerTest extends TestCase
     }
 
     /**
+     * Compare Episodes and Choose Episodes on a card open on no order, whichever order the card is open
+     * on: a press inherits the card's `card_order` from its `hx-vals`, and neither dialog reads it, so
+     * both wait for the person to choose an order.
+     */
+    public function testCompareEpisodesAndChooseEpisodesOpenOnNoOrderWhicheverOrderTheCardIsOpenOn(): void
+    {
+        $orders = $this->createMock(EpisodeOrderReview::class);
+        $orders->expects(self::exactly(4))->method('compare')->with(1, '', '')->willReturn(Result::successWithArray(self::compared()));
+
+        foreach (['themoviedb|aired:', 'thetvdb|dvd:'] as $cardOrder) {
+            self::assertSame(200, $this->controller($orders)->compare($this->get(['card_order' => $cardOrder, 'view_group' => 'needs']))->getStatusCode());
+            self::assertSame(200, $this->controller($orders)->choose($this->get(['card_order' => $cardOrder, 'view_group' => 'needs', 'entries' => '5']))->getStatusCode());
+        }
+    }
+
+    /**
      * Choose Episodes, which the dialog of the files a media server shows wrong opens, offers a list
      * for each file, and Compare Episodes, on the same order, offers none, because it compares only.
      */
@@ -730,6 +746,24 @@ final class EpisodeOrderControllerTest extends TestCase
         $lines = explode("\n", trim(str_replace(["\r", "\u{FEFF}"], '', $this->controller($orders)->exportCompare($this->get(['service' => 'themoviedb', 'order' => 'aired:']))->getBody())));
 
         self::assertSame('Series 1,S01E01,The Amber Gate,2024-01-01,S01E01,The Amber Gate,2024-01-02,Sure,,Same Episode Number', $lines[1] ?? '');
+    }
+
+    /**
+     * A copy's row in the CSV file names the copy by its whole file name, because a CSV file has no
+     * tooltip and the title the copy goes by on the page does not tell it from the episode's own file.
+     */
+    public function testTheSideBySideListNamesACopyByItsWholeFileName(): void
+    {
+        $compared = self::compared();
+        $episode = new EpisodeCompareRow(5, 'S01E01', 'The Amber Gate', '', 'S01E01', 'The Amber Gate', '', EpisodeMatchState::Sure, [], EpisodeOrderFit::Same, [], 'auto');
+        $compared['rows'] = [$episode, $episode->asCopy('Series 1 - S01E01 - The Amber Gate [720p].mkv', false)];
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('compare')->willReturn(Result::successWithArray($compared));
+
+        $lines = explode("\n", trim(str_replace(["\r", "\u{FEFF}"], '', $this->controller($orders)->exportCompare($this->get(['service' => 'themoviedb', 'order' => 'aired:']))->getBody())));
+
+        self::assertSame('Series 1,S01E01,The Amber Gate,,S01E01,The Amber Gate,,Sure,,Same Episode Number', $lines[1] ?? '');
+        self::assertSame('Series 1,S01E01,Series 1 - S01E01 - The Amber Gate [720p].mkv,,S01E01,The Amber Gate,,Sure,,Same Episode Number', $lines[2] ?? '');
     }
 
     /**

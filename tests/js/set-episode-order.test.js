@@ -326,9 +326,9 @@ describe("set-episode-order", () => {
     });
 
     /**
-     * 467-REVIEW: each media server's panel on a card opens that server's Set Episode Order, so a
-     * run on one server put its spinner into every other server's button of the series too, as if
-     * those servers were being set.
+     * 467-REVIEW: the Set in Plex, Set in Jellyfin, or Set in Emby of each media server's panel on a
+     * card opens Set Episode Order on that server for the clicked order, so a run on one server put
+     * its spinner into every other server's button of the series too, as if those servers were being set.
      */
     it("marks only the buttons of the server its run sets, and those that name no server", async () => {
         const card = `<div id="review-matches"><article data-match-title="1">`

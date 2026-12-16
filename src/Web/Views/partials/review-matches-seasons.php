@@ -49,8 +49,9 @@ use App\Web\Presenters\ViewEscape;
  * Each media server's column says what that server shows of the series on the row of the order it
  * uses, in place of whether it offers that order: how many files it shows as the wrong episode and
  * as none, each on a line of its own so a number never wraps apart from its word, All correct, or Not
- * read yet. On a card, a cell with wrong files is a button that opens that server's Set Episode
- * Order over the page on the order it shows now, as the note's line for a server does.
+ * read yet. On a card, a cell with wrong files is a button that opens the dialog of the files that
+ * server shows wrong over the page, as the note's line for a server does, and never Set Episode
+ * Order, which only changes an order.
  *
  * @var array{seasons: list<int>, rows: list<array{label: string, provider?: string, own?: string, keys: list<string>, best: bool, cells: list<int>, fit?: string, fits?: bool, inPlex?: string, plexNow?: string, inDisplay?: list<string>, plexShows?: array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool, applying?: bool, tip?: string}|null, displayShows?: list<array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool, applying?: bool, tip?: string}|null>, usedBy?: list<EpisodeOrderUser>, tvdb?: bool, inUse?: bool, service?: string, value?: string}>, elsewhere?: list<EpisodeOrderUser>, plexColumn?: bool, displayServers?: list<array{label: string, name: string, tip: string}>} $seasonTable
  * @var int $seasonTitleId The series the orders belong to, which a card's order names and server cells ask for.
@@ -81,7 +82,7 @@ $displayColumns = $columns ? array_filter(
 $usersIcons = max([0, ...array_map(static fn(array $line): int => count($line['usedBy'] ?? []), $seasonTable['rows'])]);
 $usersColumn = $columns && $usersIcons > 0;
 $elsewhere = $columns ? $seasonTable['elsewhere'] ?? [] : [];
-// Only a card's server cells open Set Episode Order, through review-matches-server-cell.php.
+// Only a card's server cells open the dialog of the files a server shows wrong, through review-matches-server-cell.php.
 $serverOpens = $picks;
 $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter ? $dateFormatter : new DateFormatter();
 ?>
@@ -96,7 +97,7 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                 <th scope="col" class="pm-seasons__name">Episodes in Each Season</th>
                 <?php if ($columns): ?>
                     <?php if ($usersColumn): ?><th scope="col" class="pm-seasons__users">Used By</th><?php endif; ?>
-                    <th scope="col" class="pm-seasons__fit" data-tooltip="How many files on disk have the same season and episode number in this order">Matches on Disk</th>
+                    <th scope="col" class="pm-seasons__fit" data-tooltip="How many episodes on disk have the same season and episode number in this order">Matches on Disk</th>
                     <?php if ($plexColumn): ?><th scope="col" class="pm-seasons__plex">In Plex</th><?php endif; ?>
                     <?php foreach ($displayColumns as $displayColumn): ?><th scope="col" class="pm-seasons__plex" data-tooltip="<?= ViewEscape::escape($displayColumn['tip']) ?>"><?= ViewEscape::escape($displayColumn['label']) ?></th><?php endforeach; ?>
                 <?php endif; ?>
@@ -125,14 +126,14 @@ $seasonDates = isset($dateFormatter) && $dateFormatter instanceof DateFormatter 
                 ?>
                 <tr<?= $isCard ? ' class="is-card-order"' : ($rowIndex === 0 ? ' class="pm-seasons__disk"' : '') ?> data-season-row="<?= ViewEscape::escape(implode(' ', $line['keys'])) ?>" data-season-name="<?= ViewEscape::escape($line['label']) ?>">
                     <th scope="row" class="pm-seasons__name">
-                        <?php // The name and its tags share one line, where a long name ends in an ellipsis and the tags stay whole.?>
+                        <?php // The name and its tags share one line, where a long name ends in an ellipsis and the tags stay whole. A click sends the order its wash shows, which app/review-matches-seasons chooses from data-card-order-pick, the row's own order.?>
                         <span class="pm-seasons__name-line"><?php if ($pick !== ''): ?>
                             <button type="button" class="pm-seasons__label pm-seasons__pick pm-seasons__pick--card" aria-pressed="<?= $isCard ? 'true' : 'false' ?>" hx-get="/partials/title/<?= (int) $seasonTitleId ?>/episode-order-card" hx-vals="<?= ViewEscape::escape(Json::encodeValue(['card_order' => $isCard ? '' : $pick]) ?? '{}') ?>"
-                                    hx-target="closest [data-match-target]" hx-swap="outerHTML" hx-sync="closest [data-match-target]:replace" data-action="review-matches.card-order"
+                                    hx-target="closest [data-match-target]" hx-swap="outerHTML" hx-sync="closest [data-match-target]:replace" data-card-order-pick="<?= ViewEscape::escape($pick) ?>"
                                     data-tooltip="<?= ViewEscape::escape(($isCard ? 'Closes what ' : 'Shows what ') . $line['label'] . ' would do') ?>"><span class="pm-seasons__pick-name"><?= $mark ?><?php if (($line['provider'] ?? '') !== ''): ?><?= ViewEscape::escape($line['provider'] ?? '') ?> <?php endif; ?><?= ViewEscape::name($line['own'] ?? $line['label']) ?></span></button>
                         <?php else: ?>
                             <span class="pm-seasons__label"<?= mb_strlen($line['label']) > 30 ? ' data-tooltip="' . ViewEscape::escape($line['label']) . '"' : '' ?>><?= $mark ?><?= ViewEscape::name($line['label']) ?></span>
-                        <?php endif; ?><?php if ($line['best']): ?> <small data-tooltip="<?= ViewEscape::escape(isset($line['provider']) ? EpisodeOrderReviewRow::CLOSEST_TOOLTIP : 'The TMDB order with the most files at the same episode number') ?>">Closest</small><?php endif; ?> <small class="pm-seasons__tag" data-season-tag></small></span>
+                        <?php endif; ?><?php if ($line['best']): ?> <small data-tooltip="<?= ViewEscape::escape(isset($line['provider']) ? EpisodeOrderReviewRow::CLOSEST_TOOLTIP : 'The TMDB order with the most episodes at the same episode number') ?>">Closest</small><?php endif; ?> <small class="pm-seasons__tag" data-season-tag></small></span>
                     </th>
                     <?php if ($columns): ?>
                         <?php if ($usersColumn): ?>

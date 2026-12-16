@@ -5,31 +5,31 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Presenters;
 
 use App\Core\Utils\DateFormatter;
-use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
-use App\MetadataProvider\Models\ExternalIdScheme;
-use App\Web\Presenters\EpisodeOrderGroup;
-use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\EpisodeOrderPanelAction;
 use App\Web\Presenters\EpisodeOrderReach;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeOrderUser;
-use App\Web\Presenters\EpisodeServerShows;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
+use Tests\Support\Web\EpisodeOrderCards;
 
 /**
- * The guard of the rules for the panels under an Episode Matching card's season table,
- * which METADATA_PROVIDERS.md "The rules of an Episode Matching card" states: a panel is about its
- * card's order only, so it never names another order and never carries a button that sets or writes
- * another order, and it never repeats a count the season table or the warning above it shows. Set
- * Episode Order opens only to change an order, so no panel, cell, or line of a warning opens it on
- * the order a server already shows, and a server's count opens the dialog of the files it shows wrong instead.
+ * The guard of the law of the Episode Matching card, which METADATA_PROVIDERS.md "The rules of an
+ * Episode Matching card" states: a panel is about the clicked order only, so it never names another
+ * order and never carries a button that sets or writes another order or the order a server already
+ * shows, and it never repeats a count the season table or the warning above it shows. Set Episode
+ * Order opens only to change an order, so no panel, cell, or line of a warning opens it on the order
+ * a server already shows, and a server's count opens the dialog of the files it shows wrong instead.
+ * `EpisodeOrderCardDrawnTest` checks what each drawn button sends and that a click changes only the
+ * clicked order's row and the panels below the table.
  *
- * It draws the panels of every order of many cards, with Tabularr, Sonarr, Plex, Jellyfin, and Emby
- * each on one order or another, servers that show files wrong, not matched, missing, and not known, a Sonarr that
- * names files otherwise, a rename the task would stop, and orders of TMDB and TheTVDB, and checks each panel against its card. The
- * counts are chosen apart from each other, so a count a panel says is one the table shows only when
- * the panel repeats it.
+ * It reads the panels of every order of the cards of {@see EpisodeOrderCards::cards()}, with
+ * Tabularr, Sonarr, Plex, Jellyfin, and Emby each on one order or another, servers that show files
+ * wrong, not matched, missing, and not known, a copy of a file named for another episode, which every
+ * order counts to review and every server counts as not known, a Plex that has not listed TMDB's
+ * orders yet, a Sonarr that names files otherwise, a rename the task would stop, and orders of TMDB
+ * and TheTVDB, and checks each panel against its card. The counts are chosen apart from each other,
+ * so a count a panel says is one the table shows only when the panel repeats it.
  */
 final class EpisodeOrderCardRulesTest extends TestCase
 {
@@ -40,7 +40,9 @@ final class EpisodeOrderCardRulesTest extends TestCase
     {
         $dates = new DateFormatter();
         $checked = 0;
-        foreach (self::cards() as $label => $row) {
+        $notKnownForACopy = 0;
+        $seen = [];
+        foreach (EpisodeOrderCards::cards() as $label => $row) {
             $shown = self::countsShown($row);
             foreach (array_keys($row->lines) as $card) {
                 foreach ($row->reaches($card, $dates) as $panel) {
@@ -51,14 +53,22 @@ final class EpisodeOrderCardRulesTest extends TestCase
                             self::assertStringNotContainsString($line->name(), $words, $where . ' names another order.');
                         }
                     }
-                    self::assertTrue(self::actsOnTheCardsOrder($row, $card, $panel), $where . ' carries a button for another order: ' . ($panel->action->value ?? '') . ' ' . $panel->wish);
+                    self::assertTrue(EpisodeOrderCards::actsOnTheCardsOrder($row, $card, $panel), $where . ' carries a button for another order or for the order it already shows: ' . ($panel->action->value ?? '') . ' ' . $panel->wish . $panel->url);
+                    $seen[$panel->action->value ?? ''] = true;
                     $repeated = array_values(array_intersect(self::countsIn($words), $shown));
                     self::assertSame([], $repeated, $where . ' repeats a count the card shows: "' . $words . '"');
+                    if (str_starts_with($label, 'copies') && $panel->state === EpisodeOrderReach::NOT_KNOWN) {
+                        $notKnownForACopy++;
+                    }
                     $checked++;
                 }
             }
         }
         self::assertGreaterThan(500, $checked);
+        self::assertGreaterThan(0, $notKnownForACopy, 'No panel of a card with a copy says Not known, so the guard never checks one.');
+        foreach (EpisodeOrderPanelAction::cases() as $action) {
+            self::assertArrayHasKey($action->value, $seen, 'No card of the guard offers ' . $action->value . ', so the guard never checks it.');
+        }
     }
 
     /**
@@ -71,7 +81,7 @@ final class EpisodeOrderCardRulesTest extends TestCase
     {
         $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $shownWrong = 0;
-        foreach (self::cards() as $label => $row) {
+        foreach (EpisodeOrderCards::cards() as $label => $row) {
             if (!str_starts_with($label, 'wrong') || $row->managedBy === 'Sonarr') {
                 continue;
             }
@@ -90,30 +100,6 @@ final class EpisodeOrderCardRulesTest extends TestCase
             }
         }
         self::assertGreaterThan(100, $shownWrong, 'A count of a server that shows files wrong opens the dialog of those files.');
-    }
-
-    /**
-     * Whether the panel's button acts on the card's order alone: a Set opens on the card's own order
-     * for a server that does not show it yet, the rename and Open in Sonarr
-     * stand only under the order Tabularr or Sonarr numbers the series by, and the hints are written
-     * only where every Plex server shows the card's order.
-     */
-    private static function actsOnTheCardsOrder(EpisodeOrderReviewRow $row, int $card, EpisodeOrderReach $panel): bool
-    {
-        $line = $row->lines[$card];
-        $server = array_find($row->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind !== '' && $user->connectionKey !== '' && $user->connectionKey === $panel->connection);
-        $tabularr = array_find($row->usedBy, static fn(EpisodeOrderUser $user): bool => $user->logo === EpisodeOrderUser::TABULARR);
-        $manager = array_find($row->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind === '' && $user->logo !== EpisodeOrderUser::TABULARR);
-        $plex = array_filter($row->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind === EpisodeOrderUser::SHOW_ORDER);
-
-        return match ($panel->action) {
-            EpisodeOrderPanelAction::SetInPlex => $server?->line !== $card
-                && in_array($panel->wish, array_filter([$line->plexWish($row->isTvdb($line) ? ExternalIdScheme::Tvdb : ExternalIdScheme::Tmdb), $server->wishes[$card] ?? '']), true),
-            EpisodeOrderPanelAction::Rename          => $panel->off !== '' || $tabularr?->line === $card,
-            EpisodeOrderPanelAction::OpenInManager   => $manager?->line === $card,
-            EpisodeOrderPanelAction::WritePlexmatch  => $panel->off !== '' || ($plex !== [] && array_all($plex, static fn(EpisodeOrderUser $user): bool => $user->line === $card)),
-            default                                => true,
-        };
     }
 
     /**
@@ -154,67 +140,4 @@ final class EpisodeOrderCardRulesTest extends TestCase
         return str_replace("\u{a0}", ' ', implode(' ', [$panel->why, $panel->warn, $panel->off, $panel->instruction, $panel->stateWords(), $panel->linkLabel]));
     }
 
-    /**
-     * Cards of one series with each app on one order or another.
-     *
-     * @return iterable<string, EpisodeOrderReviewRow>
-     */
-    private static function cards(): iterable
-    {
-        $lines = [
-            new EpisodeOrderLine('themoviedb', 'TMDB', 'DVD', 'dvd:5eb730', [1 => 30], new EpisodeOrderScore(30, 0, 0, 0, null), false, best: true),
-            new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 30], new EpisodeOrderScore(23, 4, 2, 1, null), false),
-            new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 30], new EpisodeOrderScore(19, 7, 0, 4, null), true),
-            new EpisodeOrderLine('thetvdb', 'TVDB', 'DVD', 'dvd:', [1 => 29], new EpisodeOrderScore(29, 0, 0, 1, null), true),
-            new EpisodeOrderLine('themoviedb', 'TMDB', 'Absolute', 'absolute:', [1 => 30], null, false),
-        ];
-        $wishes = [0 => 'order:dvd', 1 => 'order:aired', 4 => 'order:absolute'];
-        $servers = [
-            'right'   => [new EpisodeServerShows(2, 'Plex Main', 'plex', 30, 0, 0, true, 'Plex'), new EpisodeServerShows(7, 'Den', 'jellyfin', 30, 0, 0, false, 'Jellyfin'), new EpisodeServerShows(8, 'Attic', 'emby', 30, 0, 0, false, 'Emby')],
-            'wrong'   => [new EpisodeServerShows(2, 'Plex Main', 'plex', 30, 6, 3, true, 'Plex', notHeld: 5), new EpisodeServerShows(7, 'Den', 'jellyfin', 30, 0, 0, false, 'Jellyfin', unknown: 11), new EpisodeServerShows(8, 'Attic', 'emby', 30, 13, 0, false, 'Emby', specials: 17)],
-            'unread'  => [],
-        ];
-        foreach ($servers as $shows => $held) {
-            foreach ([0, 1, 2, 4] as $tabularr) {
-                foreach ([0, 1, 2, 3, null] as $plex) {
-                    foreach ([0, 1, 3] as $display) {
-                        foreach ([0, 12] as $toRename) {
-                            $users = [
-                                new EpisodeOrderUser(EpisodeOrderUser::TABULARR, 'Tabularr', 'Tabularr numbers this series by it.', $tabularr),
-                                new EpisodeOrderUser('sonarr', 'Sonarr', 'Sonarr numbers the files.', 2, typeLabel: 'Sonarr', url: 'http://sonarr.local/series/dark', opens: 'Sonarr', connectionName: 'Sonarr 4K'),
-                                (new EpisodeOrderUser('plex', 'Plex Main', 'Plex Main shows this series.', $plex))->asServer(EpisodeOrderUser::SHOW_ORDER, 2, 'Plex', [0, 1, 2, 3, 4], true, connectionKey: 'plex_main'),
-                                (new EpisodeOrderUser('jellyfin', 'Den', 'Den shows this series.', $display))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 7, 'Jellyfin', [0, 1, 4], true, wishes: $wishes, connectionKey: 'jellyfin_den'),
-                                (new EpisodeOrderUser('emby', 'Attic', 'Attic shows this series.', $display))->asServer(EpisodeOrderUser::DISPLAY_ORDER, 8, 'Emby', [0, 1, 4], true, wishes: $wishes, connectionKey: 'emby_attic'),
-                            ];
-                            foreach (['', 'Sonarr', 'stop'] as $managedBy) {
-                                yield "{$shows}, Tabularr {$tabularr}, Plex " . ($plex ?? 'on no listed order') . ", Jellyfin and Emby {$display}, {$toRename} named otherwise, managed by '{$managedBy}'" => new EpisodeOrderReviewRow(
-                                    1,
-                                    'Dark',
-                                    2017,
-                                    '/tv/Dark',
-                                    'ended',
-                                    EpisodeOrderGroup::Needs,
-                                    [1 => 30],
-                                    $lines,
-                                    '',
-                                    '',
-                                    '',
-                                    true,
-                                    tmdbService: 'themoviedb',
-                                    tmdbId: '1396',
-                                    servers: $held,
-                                    managedBy: $managedBy === 'stop' ? '' : $managedBy,
-                                    tvdbUrl: 'https://thetvdb.com/series/dark',
-                                    tvdbId: '121361',
-                                    usedBy: $users,
-                                    toRename: $managedBy === 'Sonarr' ? $toRename : 0,
-                                    renameStop: $managedBy === 'stop' ? 'Two files would both be S01E09 in this order.' : '',
-                                );
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
