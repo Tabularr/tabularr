@@ -580,6 +580,8 @@ final class PlayableFileLocatorTest extends TestCase
 
         self::assertInstanceOf(Response::class, $refusal);
         self::assertSame(404, $refusal->getStatusCode());
-        self::assertSame($message, \App\Core\Utils\Json::decodeArrayOrEmpty($refusal->getBody())['error']['message'] ?? null);
+        $error = \App\Core\Utils\Json::decodeArrayOrEmpty($refusal->getBody())['error'] ?? null;
+        self::assertIsArray($error);
+        self::assertSame($message, $error['message'] ?? null);
     }
 }
