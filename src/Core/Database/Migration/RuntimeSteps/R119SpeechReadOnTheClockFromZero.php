@@ -44,8 +44,7 @@ final class R119SpeechReadOnTheClockFromZero implements RuntimeMigrationStep
      * The videos whose clock starts far from 0, by the earliest delay MediaInfo gives their video
      * and audio tracks. A delay that is not a finite number says nothing, as the player's rule
      * leaves it out. The line is {@see FAR_SECONDS}, written into the SQL by
-     * {@see farFromZero()}, because a bound number reaches SQLite as text, which compares above
-     * every number.
+     * {@see farFromZero()}.
      */
     private const string FAR_FROM_ZERO = 'SELECT media_file_id FROM (
             SELECT media_file_id, delay FROM "main"."mediainfo_video_tracks" WHERE delay IS NOT NULL AND abs(delay) <= 1.7976931348623157e308

@@ -515,16 +515,12 @@ class FilterConditionBuilder
             $scaleName = $alloc->next();
             [$points, $scale] = self::percentPoints(Cast::toString($rule['percent']));
             $type = is_int($points) ? SQLITE3_INTEGER : SQLITE3_FLOAT;
-            // A float binds as text, and nothing here gives it a column's affinity.
-            [$pointsValue, $scaleValue] = $type === SQLITE3_INTEGER
-                ? [$pointsName, $scaleName]
-                : ["CAST({$pointsName} AS REAL)", "CAST({$scaleName} AS REAL)"];
             // Both sides are multiplied out rather than divided, so a boundary such as 110
             // against 100 at 10% compares integers, where 1.0 + 10 / 100.0 has no exact double.
             $predicate = match ($operator) {
-                'percent_above_gte' => "{$left} * {$scaleValue} >= {$reference} * ({$scaleValue} + {$pointsValue})",
-                'percent_below_gte' => "{$left} * {$scaleValue} <= {$reference} * ({$scaleValue} - {$pointsValue})",
-                default => "ABS({$left} - {$reference}) * {$scaleValue} > {$reference} * {$pointsValue}",
+                'percent_above_gte' => "{$left} * {$scaleName} >= {$reference} * ({$scaleName} + {$pointsName})",
+                'percent_below_gte' => "{$left} * {$scaleName} <= {$reference} * ({$scaleName} - {$pointsName})",
+                default => "ABS({$left} - {$reference}) * {$scaleName} > {$reference} * {$pointsName}",
             };
             // The unary plus keeps the test that the left value is not negative off the left
             // column's index. SQLite reads `file_size >= 0` as a range on the File Size sort
