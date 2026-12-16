@@ -164,7 +164,7 @@ final class SubtitleRetimer
         foreach ($timings as $at => [, $match]) {
             $number = $at + 1;
             $part = $change->partIndexOf($number);
-            if ($part === null && !$change->isPlaced($number)) {
+            if ($change->takesOut($number)) {
                 $takenOut[] = $number;
                 continue;
             }
@@ -457,7 +457,7 @@ final class SubtitleRetimer
         foreach ($events as $at => $event) {
             $number = $at + 1;
             $part = $change->partIndexOf($number);
-            if ($part === null && !$change->isPlaced($number)) {
+            if ($change->takesOut($number)) {
                 $takenOut[] = $number;
                 continue;
             }

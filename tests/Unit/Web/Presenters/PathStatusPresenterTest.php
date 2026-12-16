@@ -165,6 +165,16 @@ final class PathStatusPresenterTest extends TestCase
         self::assertStringContainsString('//nas/media', $html);
     }
 
+    /** A path is shown as Settings shows a library path, and the script matches it by its stored form. */
+    public function testAWindowsPathIsShownWithBackslashesAndKeepsItsStoredForm(): void
+    {
+        $html = PathStatusPresenter::libraryReachability(['C:/media/TV' => ''], []);
+
+        self::assertStringContainsString('data-stored-path="C:/media/TV"', $html);
+        self::assertStringContainsString('C:\\media\\TV', strip_tags($html));
+        self::assertStringNotContainsString('C:/media/TV', strip_tags($html));
+    }
+
     public function testASinglePathIsWordedInTheSingular(): void
     {
         $html = PathStatusPresenter::libraryReachability(['Z:\Videos' => ''], []);

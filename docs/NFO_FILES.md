@@ -622,9 +622,10 @@ asks nothing itself, so no request holds it.
   A show's refresh reads its episodes' files too. Where Plex holds no item of the title in such a library, a
   forced scan of the folder adds it. A library on any other agent is not asked.
 - A forced scan refreshes the metadata of every item in its folder. So the folder of a movie without a folder of
-  its own, which other movies share, and a folder at or above a library's own folder are scanned without force,
-  as Plex scans for new files. `NfoReadTitle::$ownFolder` says which, and `PlexSectionIndex::sectionKeysAbove()`
-  keeps a library's own folder out, as `PlexNotifyClient` does.
+  its own, which other movies share, is scanned without force, as Plex scans for new files, and
+  `NfoReadTitle::$ownFolder` says which. A folder at or above a library's own folder is not scanned at all,
+  because `PlexFolderRefresh` leaves out every request that would read a whole library, as MEDIA_SERVERS.md
+  "No request reads a whole library" says.
 - Jellyfin and Emby are told the folders of the written files in one `/Library/Media/Updated` request, as of
   any changed file. Each reads it about a minute later. Both read a file only where its modification time is
   later than their last save of the item, so a file written while they refresh that title is read at its next

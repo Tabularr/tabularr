@@ -28,6 +28,7 @@ vi.mock("app/media-grid", () => ({
 vi.mock("app/selection-summary", () => ({
     getSelectionSummarySnapshot: vi.fn(),
     refreshSelectionSummary: vi.fn(),
+    rereadSelectionSummary: vi.fn(() => Promise.resolve(false)),
     selectionFilterParams: vi.fn(() => new URLSearchParams("library_ids=3")),
 }));
 
@@ -77,6 +78,8 @@ beforeEach(() => {
     state.selectAllMatching = false;
     csrf.postJson.mockReset();
     csrf.postJson.mockResolvedValue({text: () => Promise.resolve("<p>files</p>")});
+    summary.rereadSelectionSummary.mockReset();
+    summary.rereadSelectionSummary.mockResolvedValue(false);
     snapshot({});
 });
 
@@ -367,6 +370,100 @@ describe("a live update of a checked file", () => {
         const files = document.querySelector('[data-pane-view="files"]');
         expect(files.textContent).toBe("Could not load the selected files.");
         expect(files.hasAttribute("data-pane-loaded")).toBe(false);
+    });
+
+    /**
+     * The size line and the open pane are read again for the same change and drawn at once, so
+     * the line never shows another size than the pane below it.
+     */
+    it("reads the size line again with the open pane and draws both at once", async () => {
+        snapshot({key: "sized", size: "1.19 GB"});
+        layout("selection");
+        await settle();
+        let answerPane = () => {};
+        csrf.postJson.mockImplementationOnce(() => new Promise((resolve) => {
+            answerPane = () => resolve({text: () => Promise.resolve("<p>S01E01 1.00 GB</p>")});
+        }));
+        let answerSummary = () => {};
+        summary.rereadSelectionSummary.mockImplementationOnce(() => new Promise((resolve) => {
+            answerSummary = () => {
+                snapshot({key: "sized", size: "1.84 GB"});
+                resolve(true);
+            };
+        }));
+        const size = document.getElementById("selection-size");
+
+        redrawn([7]);
+        answerSummary();
+        await settle();
+        expect(size.textContent).toBe("1.19 GB");
+        expect(document.querySelector('[data-pane-view="files"]').innerHTML).toBe("<p>files</p>");
+        answerPane();
+        await settle();
+
+        expect(size.textContent).toBe("1.84 GB");
+        expect(document.querySelector('[data-pane-view="files"]').innerHTML).toBe("<p>S01E01 1.00 GB</p>");
+        expect(summary.rereadSelectionSummary).toHaveBeenCalledTimes(1);
+    });
+
+    it("reads the summary once more after the running read for every burst meanwhile", async () => {
+        snapshot({key: "sized-burst"});
+        layout("selection");
+        await settle();
+        let answer = () => {};
+        summary.rereadSelectionSummary.mockImplementationOnce(() => new Promise((resolve) => {
+            answer = () => resolve(true);
+        }));
+
+        redrawn([7]);
+        redrawn([8]);
+        redrawn([7, 8]);
+        expect(summary.rereadSelectionSummary).toHaveBeenCalledTimes(1);
+        answer();
+        await settle();
+
+        expect(summary.rereadSelectionSummary).toHaveBeenCalledTimes(2);
+    });
+
+    it("reads the size line again with no pane open, and keeps it when the read fails", async () => {
+        snapshot({key: "no-pane", size: "1.19 GB"});
+        layout("selection");
+        await settle();
+        document.querySelector('[data-pane="selection-files"]').hidden = true;
+        csrf.postJson.mockClear();
+        summary.rereadSelectionSummary.mockRejectedValueOnce(new Error("offline"));
+
+        redrawn([7]);
+        await settle();
+        expect(document.getElementById("selection-size").textContent).toBe("1.19 GB");
+
+        summary.rereadSelectionSummary.mockImplementationOnce(() => {
+            snapshot({key: "no-pane", size: "2.00 GB"});
+            return Promise.resolve(true);
+        });
+        redrawn([7]);
+        await settle();
+
+        expect(document.getElementById("selection-size").textContent).toBe("2.00 GB");
+        expect(csrf.postJson).not.toHaveBeenCalled();
+    });
+
+    it("draws no size for a selection that changed while the summary was read", async () => {
+        snapshot({key: "sized-was", size: "1.19 GB"});
+        layout("selection");
+        await settle();
+        let answer = () => {};
+        summary.rereadSelectionSummary.mockImplementationOnce(() => new Promise((resolve) => {
+            answer = () => resolve(true);
+        }));
+
+        redrawn([7]);
+        snapshot({key: "sized-now", size: "3.00 GB", detailed: false});
+        document.dispatchEvent(new CustomEvent("media-panel:selection"));
+        answer();
+        await settle();
+
+        expect(document.getElementById("selection-size").textContent).toBe("1.19 GB");
     });
 
     it("keeps what the pane shows when the fetch fails", async () => {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Connections\Plex\Notify;
 
 use App\Connections\Plex\Clients\PlexApiClient;
+use App\Connections\Plex\Services\PlexFolderRefresh;
 use App\Connections\Plex\Services\PlexSectionIndex;
 use App\Connections\Registry\Connection;
 use App\Core\Logging\LogCategory;
@@ -14,6 +15,7 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\Notify\MediaServerNotifyClient;
 use App\MediaServer\Notify\MediaServerRequests;
+use App\MediaServer\Notify\MediaServerSender;
 
 /**
  * Tells Plex that directories changed, with one section refresh per changed directory and
@@ -34,7 +36,8 @@ use App\MediaServer\Notify\MediaServerRequests;
  *
  * The sections come from {@see PlexSectionIndex}, a read that is kept for minutes and is not
  * paced. A path no section contains is skipped with a warning, and so is a section that is gone
- * when its request leaves, which can be hours after the request was built.
+ * when its request leaves, which can be hours after the request was built. Each refresh of a folder
+ * leaves through {@see PlexFolderRefresh}, which keeps out one that would read a whole library.
  *
  * @phpstan-import-type MediaServerUpdate from MediaServerNotifyClient
  */
@@ -46,6 +49,7 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
     public function __construct(
         private PlexApiClient    $plexApiClient,
         private PlexSectionIndex $plexSectionIndex,
+        private PlexFolderRefresh $folderRefresh,
         private LoggerInterface  $logger,
         private ResultHandler    $resultHandler,
     ) {}
@@ -60,7 +64,7 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
         return true;
     }
 
-    public function requests(Connection $connection, string $baseUrl, array $updates): MediaServerRequests
+    public function requests(Connection $connection, string $baseUrl, array $updates, MediaServerSender $sender): MediaServerRequests
     {
         $sections = $this->plexSectionIndex->sections($connection, $baseUrl, self::paths($updates));
         $answered = $this->plexSectionIndex->wasAnswered($connection);
@@ -132,15 +136,16 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
 
         $requests = [];
         foreach ($refreshes as $refresh) {
-            if (array_any($covered[$refresh['sectionKey']] ?? [], static fn(string $path): bool => PathNormalizer::isUnderRemoteRoot(PathNormalizer::normalize($refresh['path']), PathNormalizer::normalize($path)))) {
+            if (array_any($covered[$refresh['sectionKey']] ?? [], static fn(string $path): bool => PathNormalizer::isUnderRemoteRoot(PathNormalizer::normalize($refresh['path']), PathNormalizer::normalize($path)))
+                || $this->folderRefresh->leavesOut($connection, $sections, $refresh['path'], $refresh['force'], $sender)) {
                 continue;
             }
-            $requests[self::refreshKey($refresh['sectionKey'], $refresh['path'])] = function () use ($baseUrl, $connection, $refresh, $method): void {
+            $requests[self::refreshKey($refresh['sectionKey'], $refresh['path'])] = function () use ($baseUrl, $connection, $refresh, $method, $sender): void {
                 if (!$this->stillHolds($connection, $baseUrl, $refresh['sectionKey'])) {
                     return;
                 }
-                $this->plexApiClient
-                    ->refreshSectionPath($baseUrl, $connection->apiKey, $refresh['sectionKey'], $refresh['path'], $refresh['force'])
+                $this->folderRefresh
+                    ->refresh($connection, $baseUrl, $refresh['sectionKey'], $refresh['path'], $refresh['force'], $sender)
                     ->log($this->resultHandler, $method);
             };
         }

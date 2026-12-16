@@ -289,9 +289,10 @@ final class SubtitleSyncChangeTest extends TestCase
 
     /**
      * Keep Every Line holds the lines a sync would end before the start of the video one after
-     * another before the first line that stays, in the order of the file, rather than all at once
-     * at the start: a cold open of signs that fits keeps each sign's own length, and one that does
-     * not shares the time before the first line that stays.
+     * another from the start, in the order of the file, rather than all at once at the start: a
+     * cold open of signs that fits before the first line that stays keeps each sign's own length,
+     * and one that does not keeps at least 1 s of each, or its own length when shorter, so the
+     * signs that do not fit show over the first lines that stay.
      *
      * @return iterable<string, array{int, list<array{int, int}>}>
      */
@@ -299,7 +300,7 @@ final class SubtitleSyncChangeTest extends TestCase
     {
         // Six signs of 0.9 s a second apart, which a part moved 8 s earlier ends before the start,
         // and the first line that stays, at 9 s before the change and so at 1 s after it.
-        yield 'six signs share the second before the first line that stays' => [9_000, [[0, 167], [167, 333], [333, 500], [500, 667], [667, 833], [833, 1_000]]];
+        yield 'six signs of 0.9 s keep their own lengths past the line at 1 s' => [9_000, [[0, 900], [900, 1_800], [1_800, 2_700], [2_700, 3_600], [3_600, 4_500], [4_500, 5_400]]];
         // The same signs with the first line that stays at 14 s, so at 6 s, where all 5.4 s fit.
         yield 'six signs that fit keep their own lengths' => [14_000, [[0, 900], [900, 1_800], [1_800, 2_700], [2_700, 3_600], [3_600, 4_500], [4_500, 5_400]]];
         // The first line that stays starts at the start of the video, so nothing fits before it.
@@ -326,6 +327,65 @@ final class SubtitleSyncChangeTest extends TestCase
         }
         self::assertSame($slots, $times);
         self::assertSame([$stayingStartMs - 8_000, $stayingStartMs - 6_500], $kept->cueTimes($spans[7][0], $spans[7][1], 7), 'The line that stays keeps its place.');
+    }
+
+    /**
+     * Held lines longer than a second share the time before the first line that stays in
+     * proportion to their lengths, but each keeps at least 1 s, so three signs of 3 s before a line
+     * at 2 s show 1 s each and the third shows over that line.
+     */
+    public function testAHeldLineKeepsAtLeastOneSecond(): void
+    {
+        $change = self::inParts([SubtitleSyncPart::everyLine(1.0, -20_000)]);
+        $spans = [1 => [1_000, 4_000], 2 => [5_000, 8_000], 3 => [9_000, 12_000], 4 => [22_000, 24_000]];
+
+        $kept = $change->keeping([1, 2, 3], $spans);
+
+        self::assertSame([0, 1_000], $kept->cueTimes(1_000, 4_000, 1));
+        self::assertSame([1_000, 2_000], $kept->cueTimes(5_000, 8_000, 2));
+        self::assertSame([2_000, 3_000], $kept->cueTimes(9_000, 12_000, 3));
+        self::assertSame([2_000, 4_000], $kept->cueTimes(22_000, 24_000, 4));
+    }
+
+    /**
+     * A cold open of signs that the speech check reads as lines whose scene the video lacks, so no
+     * part covers them, is held at the start one after another when the part of the line after them
+     * would move them before the start, as 691 found in a subtitle 15 s late: six signs of 0.9 s
+     * from 0.1 s, and the first line that stays at 36.7 s, which moves to 21.67 s.
+     */
+    public function testSignsInNoPartThatTheSyncWouldMoveBeforeTheStartAreHeldThere(): void
+    {
+        $change = self::inParts([SubtitleSyncPart::range(7, null, 1.0, -15_030)]);
+        $spans = [];
+        for ($line = 1; $line <= 6; $line++) {
+            $spans[$line] = [100 + ($line - 1) * 900, 1_000 + ($line - 1) * 900];
+        }
+        $spans[7] = [36_700, 39_540];
+        $spans[8] = [39_670, 41_210];
+
+        $kept = $change->keeping([1, 2, 3, 4, 5, 6], $spans);
+
+        $times = [];
+        for ($line = 1; $line <= 6; $line++) {
+            self::assertTrue($kept->isHeldAtStart($line), 'Sign ' . $line . ' is held at the start.');
+            self::assertFalse($kept->isPlaced($line), 'Sign ' . $line . ' is no line placed after the line before it.');
+            $times[] = $kept->cueTimes($spans[$line][0], $spans[$line][1], $line);
+        }
+        self::assertSame([[0, 900], [900, 1_800], [1_800, 2_700], [2_700, 3_600], [3_600, 4_500], [4_500, 5_400]], $times);
+        self::assertSame([21_670, 24_510], $kept->cueTimes(36_700, 39_540, 7));
+        self::assertSame([], $kept->takenOutOf($spans));
+    }
+
+    /** A line in no part that the part after it moves past the start still has no place and is placed, as before. */
+    public function testALineInNoPartThatLandsAfterTheStartIsStillPlaced(): void
+    {
+        $change = self::inParts([SubtitleSyncPart::range(1, 1, 1.0, 0), SubtitleSyncPart::range(3, null, 1.0, -10_000)]);
+        $spans = [1 => [20_000, 22_000], 2 => [40_000, 42_000], 3 => [30_000, 32_000]];
+
+        $kept = $change->keeping([2], $spans);
+
+        self::assertFalse($kept->isHeldAtStart(2));
+        self::assertTrue($kept->isPlaced(2));
     }
 
     /**

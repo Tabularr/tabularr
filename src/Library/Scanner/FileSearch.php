@@ -270,7 +270,7 @@ class FileSearch
         $this->holdsIndexedFiles = $holdsIndexedFiles;
         [$requestedDirectories, $requestedFiles] = $this->resolveConfiguredScope();
         $this->logger->debug(
-            'Searching folders: ' . implode(', ', $requestedDirectories) . '; explicit files: ' . count($requestedFiles),
+            'Searching folders: ' . implode(', ', array_map(LogText::path(...), $requestedDirectories)) . '; explicit files: ' . count($requestedFiles),
             origin: __METHOD__,
         );
 
@@ -307,7 +307,7 @@ class FileSearch
         $this->callerReportsUnreadable = $callerReportsUnreadable;
         $this->holdsIndexedFiles = $holdsIndexedFiles;
         $this->logger->debug(
-            'Searching folders: ' . implode(', ', $directories) . '; explicit files: ' . count($files),
+            'Searching folders: ' . implode(', ', array_map(LogText::path(...), $directories)) . '; explicit files: ' . count($files),
             origin: __METHOD__,
         );
         $this->walk(
@@ -976,8 +976,8 @@ class FileSearch
         if ($parent !== false && PathNormalizer::isAncestorOrEqualOnDisk($target, PathNormalizer::normalize($parent))) {
             $this->logger->notice(sprintf(
                 'Not entering "%s", because it links to "%s", a folder that holds it.',
-                $directory,
-                $target,
+                LogText::path($directory),
+                LogText::path($target),
             ), LogChannel::LIBRARY_SCAN);
 
             return false;
@@ -987,8 +987,8 @@ class FileSearch
         if ($indexedAs !== null) {
             $this->logger->notice(sprintf(
                 'Not entering "%s", because it links to a folder inside a library, whose files are indexed under "%s".',
-                $directory,
-                $indexedAs,
+                LogText::path($directory),
+                LogText::path($indexedAs),
             ), LogChannel::LIBRARY_SCAN);
 
             return false;
@@ -999,10 +999,10 @@ class FileSearch
         if ($first !== null) {
             $this->logger->warning(sprintf(
                 'Not entering "%s", because it links to "%s", the folder "%s" links to, so its files are indexed once, under "%s".',
-                $directory,
-                $target,
-                $first,
-                $first,
+                LogText::path($directory),
+                LogText::path($target),
+                LogText::path($first),
+                LogText::path($first),
             ), LogChannel::LIBRARY_SCAN);
 
             return false;
@@ -1207,14 +1207,14 @@ class FileSearch
     private function reportUnreadableDirectory(string $directory): void
     {
         if (FilesystemLink::isLink($directory)) {
-            $this->logger->notice('Not walking ' . $directory . ', because the folder it links to is gone or cannot be read.', LogChannel::LIBRARY_SCAN);
+            $this->logger->notice('Not walking ' . LogText::path($directory) . ', because the folder it links to is gone or cannot be read.', LogChannel::LIBRARY_SCAN);
             return;
         }
         if ($this->callerReportsUnreadable) {
-            $this->logger->debug('Cannot read folder, skipping its contents: ' . $directory, LogChannel::LIBRARY_SCAN);
+            $this->logger->debug('Cannot read folder, skipping its contents: ' . LogText::path($directory), LogChannel::LIBRARY_SCAN);
             return;
         }
-        $this->logger->warning("Cannot read folder, skipping its contents: $directory");
+        $this->logger->warning('Cannot read folder, skipping its contents: ' . LogText::path($directory));
     }
 
     /** @param (callable(int): void)|null $onProgress */

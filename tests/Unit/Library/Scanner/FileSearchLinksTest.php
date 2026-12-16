@@ -82,7 +82,7 @@ final class FileSearchLinksTest extends TestCase
         self::assertSame([$this->base . '/library/Real Show (2019)/Season 01/Real.mkv'], $search->getFiles());
         self::assertSame([], $search->getFollowedLinks());
         self::assertCount(1, $this->notices);
-        self::assertStringContainsString('indexed under "' . $this->base . '/other/Other Show (2021)"', $this->notices[0]);
+        self::assertStringContainsString('indexed under "' . PathNormalizer::forDisplay($this->base . '/other/Other Show (2021)') . '"', $this->notices[0]);
     }
 
     /** @return iterable<string, array{string, string}> */
@@ -141,7 +141,7 @@ final class FileSearchLinksTest extends TestCase
         self::assertSame([$link], $search->getUnreadableDirectories());
         self::assertSame([], $search->getFollowedLinks());
         self::assertSame([], $this->warnings);
-        self::assertSame(['Not walking ' . $link . ', because the folder it links to is gone or cannot be read.'], $this->notices);
+        self::assertSame(['Not walking ' . PathNormalizer::forDisplay($link) . ', because the folder it links to is gone or cannot be read.'], $this->notices);
     }
 
     /**
@@ -203,7 +203,7 @@ final class FileSearchLinksTest extends TestCase
         ], $search->getFiles());
         $skipped = $entered[0] === $links[0] ? $links[1] : $links[0];
         self::assertCount(1, $this->warnings);
-        self::assertStringStartsWith('Not entering "' . $skipped . '"', $this->warnings[0]);
+        self::assertStringStartsWith('Not entering "' . PathNormalizer::forDisplay($skipped) . '"', $this->warnings[0]);
     }
 
     /** A configured root that is itself a link is walked under its configured path, and is not a followed link. */

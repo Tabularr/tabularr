@@ -20,6 +20,7 @@ use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Staging\StagedOutputRepository;
+use App\Tasks\System\OwedTrashMovesOfFileRecorder;
 use App\Tasks\System\OwedTrashRecordDuty;
 use App\Tasks\System\OwedTrashRecordOwners;
 use App\Tasks\System\RecordTrashMovesSystemTask;
@@ -161,6 +162,42 @@ final class RecordTrashMovesTest extends TestCase
     }
 
     /** A Staged Files table that names no trash path. */
+    /**
+     * A restore records the owed moves of the file it restores as the task would: each move of
+     * that file whose run ended, and none whose run still goes, so a restore in the seconds before
+     * the task runs finds the NFO files that went with the video.
+     */
+    public function testARestoreRecordsTheEndedMovesOfItsFileOnly(): void
+    {
+        $records = [self::record(1, jobId: 5, status: 'completed', task: 'cb0081ea'), self::record(2, jobId: 7, status: 'running', task: 'cb0081ea')];
+        $asked = [];
+        $stub = self::createStub(OwedTrashRecords::class);
+        $stub->method('ofFile')->willReturnCallback(static function (int $file) use (&$asked, $records): Result {
+            $asked[] = $file;
+
+            return Result::successWithArray($records);
+        });
+        $settled = [];
+        $settler = self::createStub(OwedTrashRecordSettler::class);
+        $settler->method('settle')->willReturnCallback(static function (OwedTrashRecord $record, string $task) use (&$settled): Result {
+            $settled[] = [$record->id, $task];
+
+            return Result::successWithObject(OwedTrashSettlement::RecordedCopy);
+        });
+        $recorder = new OwedTrashMovesOfFileRecorder(
+            $stub,
+            new OwedTrashRecordOwners(static fn(int $pid): bool => true, static fn(int $pid): string => 'linux:mine'),
+            $settler,
+            self::noStagedRows(),
+            new ResultHandler(self::createStub(LoggerInterface::class)),
+        );
+
+        $recorder->record(42);
+
+        self::assertSame([42], $asked);
+        self::assertSame([[1, 'cb0081ea']], $settled);
+    }
+
     private static function noStagedRows(): StagedOutputRepository
     {
         $staged = self::createStub(StagedOutputRepository::class);

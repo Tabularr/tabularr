@@ -312,7 +312,7 @@ final readonly class SubtitleSpeechSyncStep
                 !isset($out[$line]) => '',
                 $written?->isPlaced($line) === true && !$row['removed'] => 'placed',
                 !$row['removed'] => $keepEvery ? 'every' : 'kept',
-                $checked->partOf($line) !== null => 'can_hold',
+                $checked->partOf($line) !== null, $checked->keeping([$line], $spans)->isHeldAtStart($line) => 'can_hold',
                 $checked->keeping([$line], $spans)->isPlaced($line) => 'can_place',
                 default => 'can_keep',
             };

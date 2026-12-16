@@ -13,6 +13,7 @@ use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatement;
+use App\Core\Files\EpisodeTitles;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Kernel\Definitions\ConnectionsDefinitions;
@@ -459,6 +460,11 @@ final class TemplateContextLoaderTest extends TestCase
         self::assertSame('Episode Title 1 + Episode Title 2 + Episode Title 3', $ctx->print('episodetitle'));
         self::assertSame('Episode Title 1 and Episode Title 2 and Episode Title 3', $ctx->print('episodecleantitle'));
         self::assertSame('Episode Title 1', $ctx->print('entry.name'));
+        self::assertEquals(
+            new EpisodeTitles(['Episode Title 1', 'Episode Title 2', 'Episode Title 3'], ['Episode Title 1', 'Episode Title 2', 'Episode Title 3']),
+            $ctx->episodeTitles,
+            'A rename hands the titles to Long Name Handling with the name it writes.',
+        );
     }
 
     /**

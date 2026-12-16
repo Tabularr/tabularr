@@ -190,7 +190,7 @@ $halfTips = [];
     $switchHalf = $half;
     $pageSentence = match (true) {
         $wrong => 'Each series listed here has files that a media server shows as the wrong episode, or as no episode.',
-        $half !== null => 'Each series listed here has some files at another episode number in the order Tabularr numbers it by, of TMDB or of TVDB.',
+        $half !== null => 'Each series listed here has some episodes at another episode number in the order Tabularr numbers it by, of TMDB or of TVDB.',
         default => $orderGroup->description(),
     };
     // Media Server: No Match says one fact and where its kinds turn on, and how its cards work goes to the sentence's tooltip.

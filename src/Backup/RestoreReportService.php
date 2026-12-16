@@ -91,7 +91,7 @@ class RestoreReportService
         $directory = dirname($this->reportPath);
         if (!is_dir($directory) && !@mkdir($directory, 0775, true) && !is_dir($directory)) {
             return Result::fileSystemFailure(
-                'Could not create ' . $directory . ' for the restore report.',
+                'Could not create ' . LogText::path($directory) . ' for the restore report.',
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }

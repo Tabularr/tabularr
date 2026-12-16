@@ -95,7 +95,7 @@ class OrphanedOutputTempSweeper
             $verdict = $this->writePolicy->verdictFor($directory);
             if ($verdict->isRefused()) {
                 $this->logger->notice(
-                    'Left ' . $directory . ' alone: ' . $verdict->message,
+                    'Left ' . LogText::path($directory) . ' alone: ' . $verdict->message,
                     LogCategory::forClass(self::class),
                 );
                 continue;

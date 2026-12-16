@@ -10,6 +10,7 @@ use App\Core\Files\FilesystemLink;
 use App\Core\Files\FolderListing;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Files\LiveFileSnapshotRepository;
@@ -133,7 +134,7 @@ final class ScanSlicePlanner
         }
 
         if (self::isLinkTheWalkMustDecide($directory, $linkTargets)) {
-            $this->logger->verbose($directory . ' is a linked folder. Keeping it in one slice.', LogCategory::forClass(self::class));
+            $this->logger->verbose(LogText::path($directory) . ' is a linked folder. Keeping it in one slice.', LogCategory::forClass(self::class));
             return [ScanSlice::forDirectory($directory, $liveCount)];
         }
 
@@ -209,7 +210,7 @@ final class ScanSlicePlanner
             SettingsRegistry::SCAN_SLICE_MAX_DIRECT_FILES,
         );
         if ($live['truncated']) {
-            $this->logger->verbose('Live child probe incomplete for ' . $directory . ': keeping it in one slice.', LogCategory::forClass(self::class));
+            $this->logger->verbose('Live child probe incomplete for ' . LogText::path($directory) . ': keeping it in one slice.', LogCategory::forClass(self::class));
             return null;
         }
 
@@ -221,7 +222,7 @@ final class ScanSlicePlanner
         if (count($files) > SettingsRegistry::SCAN_SLICE_MAX_DIRECT_FILES) {
             $this->logger->verbose(sprintf(
                 '%s holds %s loose file(s), above the %d cap. Keeping it in one slice.',
-                $directory,
+                LogText::path($directory),
                 CountFormatter::format(count($files)),
                 SettingsRegistry::SCAN_SLICE_MAX_DIRECT_FILES,
             ), LogCategory::forClass(self::class));
@@ -251,7 +252,7 @@ final class ScanSlicePlanner
 
         $entries = @FolderListing::scan($directory);
         if ($entries === false) {
-            $this->logger->warning('Could not read folder while planning slices: ' . $directory, LogCategory::forClass(self::class));
+            $this->logger->warning('Could not read folder while planning slices: ' . LogText::path($directory), LogCategory::forClass(self::class));
             return $empty;
         }
 

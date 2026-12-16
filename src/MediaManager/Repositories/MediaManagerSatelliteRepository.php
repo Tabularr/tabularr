@@ -2490,7 +2490,7 @@ class MediaManagerSatelliteRepository
         if ($rows === [] && $directoryPrefix !== null) {
             $this->logger->debug(sprintf(
                 'queryTitles returned 0 rows. prefix="%s"',
-                PathNormalizer::normalize($directoryPrefix),
+                LogText::path(PathNormalizer::normalize($directoryPrefix)),
             ), LogCategory::forClass(self::class));
         }
 

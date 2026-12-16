@@ -165,7 +165,7 @@ class UpdateInstaller
         $directory = $this->stagingDirectory();
         if (!is_dir($directory) && !@mkdir($directory, 0o755, true) && !is_dir($directory)) {
             return Result::fileSystemFailure(
-                'Could not create the update staging folder at ' . $directory,
+                'Could not create the update staging folder at ' . LogText::path($directory),
             )->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -355,7 +355,7 @@ class UpdateInstaller
             if (!$alive) {
                 return Result::commandFailure(
                     'Setup ended without installing the update and gave no reason. Its log is '
-                    . $this->stagingDirectory() . DIRECTORY_SEPARATOR . self::LOG_FILE,
+                    . LogText::path($this->stagingDirectory() . '/' . self::LOG_FILE),
                     LogLevel::Warning,
                 )->withCategory(LogCategory::forClass(self::class));
             }

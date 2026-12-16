@@ -107,6 +107,8 @@ Plex keeps what you watched by the episode, and a file that moves to another num
 
 The option is on by default and sits in the *Advanced* section. With it off, Plex reads the file at its next scan, and some episodes wait for a refresh until then.
 
+A series whose folder is a Plex library's own folder is not refreshed, even with the option on, because the refresh would read the whole library again. Plex reads its file at its next scan, as with the option off.
+
 ## What it skips
 
 <!-- task:skips 1708a5da -->

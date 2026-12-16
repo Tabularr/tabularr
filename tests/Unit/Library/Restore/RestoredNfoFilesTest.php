@@ -8,6 +8,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashLocations;
+use App\Library\Files\OwedTrashMovesOfFile;
 use App\Library\Files\TrashCopy;
 use App\Library\Files\TrashCopyRepository;
 use App\Library\Files\TrashCopyRole;
@@ -27,7 +28,7 @@ final class RestoredNfoFilesTest extends TestCase
 
     private static function copy(int $id, string $originalPath, string $trashPath): TrashCopy
     {
-        return new TrashCopy($id, 7, $originalPath, null, 3, 'cb0081ea', TrashCopyRole::TRASHED, $trashPath, $originalPath, null, null, 10, '2026-12-16 10:00:00');
+        return new TrashCopy($id, 7, $originalPath, null, 3, 'cb0081ea', TrashCopyRole::TRASHED_WITH, $trashPath, $originalPath, null, null, 10, '2026-12-16 10:00:00');
     }
 
     private static function video(int $id, string $path): MediaFile
@@ -36,7 +37,7 @@ final class RestoredNfoFilesTest extends TestCase
     }
 
     /** @param list<TrashCopy> $copies */
-    private function nfoFiles(array $copies, ?TrashCopyRepository $repository = null): RestoredNfoFiles
+    private function nfoFiles(array $copies, ?TrashCopyRepository $repository = null, ?OwedTrashMovesOfFile $owed = null): RestoredNfoFiles
     {
         if ($repository === null) {
             $repository = self::createStub(TrashCopyRepository::class);
@@ -47,7 +48,7 @@ final class RestoredNfoFilesTest extends TestCase
         $locations->method('resolveEntry')->willReturnCallback(static fn(string $entry): ?string => is_file($entry) ? $entry : null);
         $logger = self::createStub(LoggerInterface::class);
 
-        return new RestoredNfoFiles($repository, $locations, FileTransferFactory::sameDevice(), new ResultHandler($logger), $logger);
+        return new RestoredNfoFiles($repository, $locations, FileTransferFactory::sameDevice(), new ResultHandler($logger), $logger, $owed ?? self::createStub(OwedTrashMovesOfFile::class));
     }
 
     public function testTheNfoFilesTrashedWithAVideoComeBackWhereNothingStands(): void
@@ -84,6 +85,37 @@ final class RestoredNfoFilesTest extends TestCase
         $nfoFiles = $this->nfoFiles([self::copy(1, $folder . '/album/album.nfo', $folder . '/trash/album.nfo.trashed')]);
 
         self::assertSame([$folder . '/album/album.nfo'], $nfoFiles->putBackWith(self::video(7, $folder . '/album/01 - Track.flac')));
+    }
+
+    /**
+     * A restore made in the seconds before Record Trash Moves records the NFO files that went with
+     * the video records the owed moves of that video first, so the NFO files come back with it.
+     */
+    public function testARestoreRecordsTheOwedMovesOfItsFileBeforeItLooksForItsNfoFiles(): void
+    {
+        $folder = $this->createTemporaryDirectory('restored-owed-nfo');
+        mkdir($folder . '/film');
+        mkdir($folder . '/trash');
+        file_put_contents($folder . '/trash/movie.nfo.trashed', 'trashed');
+        $owed = new class implements OwedTrashMovesOfFile {
+            /** @var list<int> */
+            public array $recorded = [];
+
+            #[\Override]
+            public function record(int $mediaFileId): void
+            {
+                $this->recorded[] = $mediaFileId;
+            }
+        };
+        $copy = self::copy(1, $folder . '/film/movie.nfo', $folder . '/trash/movie.nfo.trashed');
+        $repository = self::createStub(TrashCopyRepository::class);
+        $repository->method('trashedWith')->willReturnCallback(static fn(): Result => Result::successWithArray($owed->recorded === [] ? [] : [$copy]));
+        $repository->method('delete')->willReturn(Result::successWithInt(1));
+
+        $back = $this->nfoFiles([], $repository, $owed)->putBackWith(self::video(7, $folder . '/film/Sintel (2010).mkv'));
+
+        self::assertSame([7], $owed->recorded);
+        self::assertSame([$folder . '/film/movie.nfo'], $back);
     }
 
     public function testASubtitleTakesNoNfoFileBack(): void

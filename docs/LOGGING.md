@@ -90,6 +90,11 @@ name between its separators and writes a Windows path with backslashes through
 `PathNormalizer::forDisplay()`, as Settings shows it. Those two marks are kept while
 every other direction character in the name is escaped, so a name written right to left reads in
 its own direction without turning the words around it, in a log file and on the Events page.
+On a Tabularr that runs on Windows a share stored as `//nas/media` is written `\\nas\media` too,
+while on Linux and a Mac a `//` path is a path of its own and keeps its slashes. A message that
+names two paths writes both through `LogText::path()`, so both show the same slashes, and the
+PHPStan rule `LoggedPathMustUseLogTextRule` finds a path that a log line or a `Result` message
+writes plainly.
 A run's sentence takes the direction characters alone through `LogText::directionSafe()` where it
 is stored, shown, and sent in a Mercure message, because a name that holds a right-to-left
 override would otherwise turn around the rest of the sentence on the Task Dashboard row, in Run

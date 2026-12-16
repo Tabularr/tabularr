@@ -88,7 +88,7 @@ final class FileTransferInstallNewVersionTest extends TestCase
             '%s: the name %s is ' . FittedFileName::measure(256, new NetworkShareLookup()->nameLengthUnit($this->tempDir)) . ', past the 255 a file name can hold, so nothing was written to %s.',
             TransferOptions::INSTALL_LABEL,
             basename($overlong),
-            $this->tempDir,
+            PathNormalizer::forDisplay($this->tempDir),
         );
         self::assertTrue($output->isInvalidArgumentFailure());
         self::assertTrue($trash->isInvalidArgumentFailure());

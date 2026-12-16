@@ -337,7 +337,7 @@ final class EpisodeOrderControllerTest extends TestCase
         $orders = self::createStub(EpisodeOrderReview::class);
         $orders->method('serverGroups')->willReturn(Result::successWithArray([]));
         $orders->method('rowFor')->willReturn(Result::successWithNullableObject($row, EpisodeOrderReviewRow::class, ''));
-        self::assertStringContainsString('<p class="eo-detail">' . $name . ' matches every file</p>', $this->controller($orders)->tab($this->get())->getBody());
+        self::assertStringContainsString('<p class="eo-detail">' . $name . ' matches every episode</p>', $this->controller($orders)->tab($this->get())->getBody());
     }
 
     /**

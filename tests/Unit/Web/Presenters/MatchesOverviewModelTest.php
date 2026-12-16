@@ -146,14 +146,14 @@ final class MatchesOverviewModelTest extends TestCase
         self::assertSame('46,521 of 46,605 titles have every match they need.', $model->step(MatchesArea::Titles)->progressText);
         self::assertSame('Choose a match for the 28 titles that Tabularr could not match by itself.', $model->step(MatchesArea::Titles)->suggestion);
         self::assertSame([
-            ['133 series have an order with every file at the same episode number that Tabularr does not number them by yet.', 'wait'],
-            ['318 series have some files at another episode number in every order of TMDB and TVDB.', 'wait'],
-            ['10,273 series have every file at the same episode number in the order Tabularr numbers them by.', ''],
+            ['133 series have an order with every episode at the same episode number that Tabularr does not number them by yet.', 'wait'],
+            ['318 series have some episodes at another episode number in every order of TMDB and TVDB.', 'wait'],
+            ['10,273 series have every episode at the same episode number in the order Tabularr numbers them by.', ''],
             ['23 series wait for their match under Title Matching.', ''],
             ['1 series has no episodes yet on the provider it is matched on.', ''],
         ], self::lines($model->step(MatchesArea::Episodes)));
-        self::assertSame('10,273 of 10,748 series have every file at the same episode number in Tabularr.', $model->step(MatchesArea::Episodes)->progressText);
-        self::assertSame('Set the order that has every file at the same episode number in Tabularr for the 133 series that have one.', $model->step(MatchesArea::Episodes)->suggestion);
+        self::assertSame('10,273 of 10,748 series have every episode at the same episode number in Tabularr.', $model->step(MatchesArea::Episodes)->progressText);
+        self::assertSame('Set the order that has every episode at the same episode number in Tabularr for the 133 series that have one.', $model->step(MatchesArea::Episodes)->suggestion);
         self::assertSame([
             ['40 series are shown by a media server in an order that does not match every file, while the server offers one that does.', 'wait'],
             ['20 series have files a media server shows as the wrong episode, and no other order the server offers matches every file.', 'wait'],
@@ -227,7 +227,7 @@ final class MatchesOverviewModelTest extends TestCase
         self::assertSame([MatchesNote::TmdbOff], $model->step(MatchesArea::Titles)->notes);
         self::assertSame([MatchesNote::EpisodesNeedTmdb], $model->step(MatchesArea::Episodes)->notes);
         self::assertSame([], $model->step(MatchesArea::Episodes)->counts);
-        self::assertSame('Episode Matching shows which order of TMDB or TVDB has the files of your series at the same episode number once one of them is on.', $model->step(MatchesArea::Episodes)->progressText);
+        self::assertSame('Episode Matching shows which order of TMDB or TVDB has the episodes of your series at the same episode number once one of them is on.', $model->step(MatchesArea::Episodes)->progressText);
         self::assertSame([['8 series have files a media server shows as the wrong episode, and no other order the server offers matches every file.', 'wait']], self::lines($model->step(MatchesArea::Servers)));
     }
 

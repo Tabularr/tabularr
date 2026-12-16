@@ -595,6 +595,25 @@ describe('refreshPreview() — long names', () => {
         expect(readRules(root)).not.toHaveProperty('long_names');
     });
 
+    it('asks a template preview to cut by the titles of each file\'s episodes, and a list preview not', async () => {
+        fitServer((name) => ({fitted: name, refusal: ''}));
+        const root = buildDialog([{original: 'old.mkv', dir: '/d'}], {}, {
+            contexts: {'1': {scope: 'movie', values: {movietitle: 'New Movie'}}},
+        });
+        initBulkRenameDialog(root);
+        switchMode(root, 'template');
+        const editor = root.querySelector('#br-tpl-editor .template-input-editor');
+        const paste = new Event('paste', {bubbles: true, cancelable: true});
+        paste.clipboardData = {getData: () => '{Movie Title}'};
+        editor.dispatchEvent(paste);
+        await vi.runAllTimersAsync();
+        await renameTo(root, 'New Movie.mkv');
+
+        expect(global.fetch).toHaveBeenCalledTimes(2);
+        expect(new URLSearchParams(global.fetch.mock.calls[0][1].body).get('template')).toBe('1');
+        expect(new URLSearchParams(global.fetch.mock.calls[1][1].body).get('template')).toBe('0');
+    });
+
     it('asks for each name once, however often the preview repaints', async () => {
         fitServer((name) => ({fitted: name, refusal: ''}));
         const root = buildDialog([{original: 'old.mkv', dir: '/d'}]);

@@ -37,6 +37,12 @@ final class TrashCopyRole
     /** A file a task moved to the trash that the library did not list, recorded after the task ended. */
     public const string TRASHED = 'trashed';
 
+    /**
+     * A file with no row of its own, such as an NFO file, that a task moved to the trash with the
+     * video or audio file it belongs to, whose restore puts it back.
+     */
+    public const string TRASHED_WITH = 'trashed_with';
+
     /** A copy a move into the trash left when its task ended first, while the file stayed in place. */
     public const string UNFINISHED = 'unfinished';
 

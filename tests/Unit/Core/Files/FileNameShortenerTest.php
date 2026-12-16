@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Files;
 
+use App\Core\Files\EpisodeTitles;
 use App\Core\Files\FileNameShortener;
 use App\Core\Files\LongNameMode;
 use App\Core\Files\MountTable;
@@ -234,6 +235,95 @@ final class FileNameShortenerTest extends TestCase
 
         self::assertSame($expected, $fit->name);
         self::assertTrue($fit->shortened);
+    }
+
+    /**
+     * Names Sonarr 5.0.0.2742 wrote for files of two and three episodes whose titles hold " and ",
+     * as a rename that wrote the name knows them, with no room kept for subtitles, as Sonarr keeps none.
+     * Each expected name is the name Sonarr wrote, byte for byte (private verify/review-seven-picks-2026-12-16).
+     *
+     * @return iterable<string, array{string, list<string>, string, string}>
+     */
+    public static function namesSonarrWrote(): iterable
+    {
+        $format = '{Series TitleYear} - S{season:00}E{episode:00} - {[Custom Formats]}{[Quality Full]}{[MediaInfo VideoDynamicRangeType]}'
+            . '{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoCodec]} - {Episode CleanTitle} {-Release Group}';
+        $first = 'Pride and Prejudice of the Very Long First Episode Title That Goes On and On Without Any End in Sight at All';
+        yield 'two titles, the first holding and' => [
+            $format,
+            [$first, 'The Second Episode Title Which Is Also Rather Long and Wordy So That the Two Together Do Not Fit'],
+            '56 Days (2026) - S01E01-E02 - [AMZN][WEBDL-1080p][EAC3 Atmos 5.1][x265] - %s -FLUX.mkv',
+            '56 Days (2026) - S01E01-E02 - [AMZN][WEBDL-1080p][EAC3 Atmos 5.1][x265] - ' . $first . '... -FLUX.mkv',
+        ];
+        $first = 'The First Episode Title Which Is Rather Long and Goes On for Quite a While Before It Stops Here';
+        yield 'two titles, both holding and' => [
+            $format,
+            [$first, 'The Second Episode Title Which Is Also Very Long and Wordy So the Joined Titles Do Not Fit At All'],
+            '9-1-1 - Nashville (2025) - S01E01-E02 - [DSNP][WEBDL-1080p][EAC3 5.1][x265] - %s -NTb.mkv',
+            '9-1-1 - Nashville (2025) - S01E01-E02 - [DSNP][WEBDL-1080p][EAC3 5.1][x265] - ' . $first . '... -NTb.mkv',
+        ];
+        $titles = ['Alpha the Beginning of the Long Story', 'Beta the Middle Part of the Story That Is Very Long Indeed and Has Many Words in It to Be Long Enough for the Cut', 'Gamma the End'];
+        yield 'three titles that fit' => [
+            $format,
+            $titles,
+            '19-2 (2014) - S01E01-E03 - [AMZN CMv1][WEBDL-1080p][EAC3 5.1][x265] - %s -AJP69.mkv',
+            '19-2 (2014) - S01E01-E03 - [AMZN CMv1][WEBDL-1080p][EAC3 5.1][x265] - ' . implode(' and ', $titles) . ' -AJP69.mkv',
+        ];
+        yield 'three titles in Japanese' => [
+            $format,
+            ['進撃の巨人という名前のとても長い作品の第一話です', '二番目の話はとても長い題名を持っていて、全体の名前の長さを超えるためにさらに長くなっています。さらに長くなっています。', '最終回の題名'],
+            '7th Heaven (1996) - S01E01-E03 - [CMv2][SDTV][HE-AAC 2.0][x265] - %s.mkv',
+            '7th Heaven (1996) - S01E01-E03 - [CMv2][SDTV][HE-AAC 2.0][x265] - 進撃の巨人という名前のとても長い作品の第一話です...最終回の題名.mkv',
+        ];
+        yield 'one title too long alone' => [
+            $format,
+            ['A First Title So Long That It Alone Does Not Fit in the Name of the File Because It Has So Many Words in It That Sonarr Must Cut It Somewhere in the Middle of All of These Words Here', 'Second'],
+            '2 Broke Girls (2011) - S01E01-E02 - [CMv1][HDTV-1080p][AC3 5.1][x265] - %s.mkv',
+            '2 Broke Girls (2011) - S01E01-E02 - [CMv1][HDTV-1080p][AC3 5.1][x265] - A First Title So Long That It Alone Does Not Fit in the Name of the File Because It Has So Many Words in It That Sonarr Must Cut It Somewhere in the Middle of All of These Word....mkv',
+        ];
+        yield 'three titles, the first and the second holding and' => [
+            $format,
+            ['Law and Order ' . str_repeat('a', 60), 'Salt and Pepper ' . str_repeat('b', 120), 'Rock and Roll'],
+            'Series (2020) - S01E01-E03 - [HDTV-720p] - %s -GRP.mkv',
+            'Series (2020) - S01E01-E03 - [HDTV-720p] - Law and Order ' . str_repeat('a', 60) . '...Rock and Roll -GRP.mkv',
+        ];
+        yield 'two titles holding a plus, written by a template of its own' => [
+            '',
+            ['Love + Hate ' . str_repeat('a', 100), 'War + Peace ' . str_repeat('b', 120)],
+            'Show S01E01E02 %s.mkv',
+            'Show S01E01E02 Love + Hate ' . str_repeat('a', 100) . '....mkv',
+        ];
+    }
+
+    /**
+     * A name of several episodes whose titles hold the joiner is cut as Sonarr cuts it when the
+     * rename that writes it knows the titles, and a name with no titles known is cut at its end as before.
+     *
+     * @param list<string> $titles
+     */
+    #[DataProvider('namesSonarrWrote')]
+    public function testANameOfSeveralEpisodesIsCutByTheTitlesTheRenameKnows(string $format, array $titles, string $layout, string $expected): void
+    {
+        $joiner = str_contains($layout, 'Show S01') ? ' + ' : ' and ';
+        $name = sprintf($layout, implode($joiner, $titles));
+        $known = $joiner === ' + ' ? new EpisodeTitles($titles, []) : new EpisodeTitles([], $titles);
+
+        $fit = self::assertSucceeded((new FileNameShortener(HostPlatform::Linux))->fit('/tv/Series/Season 01', $name, LongNameMode::FitFileNames, $this->reference(), namingFormat: $format, episodeTitles: $known));
+
+        self::assertSame($expected, $fit->name);
+    }
+
+    /** A name holding the titles of other episodes than the rename knows is cut as if it knew none. */
+    public function testTitlesTheNameDoesNotHoldAreNotUsed(): void
+    {
+        $format = '{Series Title} - S{season:00}E{episode:00} - {Episode CleanTitle} [{Quality Full}]';
+        $name = 'Series - S01E01E02 - Pride and Prejudice ' . str_repeat('a', 100) . ' and Second ' . str_repeat('b', 120) . ' [HDTV-720p].mkv';
+        $shortener = new FileNameShortener(HostPlatform::Linux);
+
+        $without = self::assertSucceeded($shortener->fit('/tv', $name, LongNameMode::FitFileNames, $this->reference(), namingFormat: $format));
+        $other = self::assertSucceeded($shortener->fit('/tv', $name, LongNameMode::FitFileNames, $this->reference(), namingFormat: $format, episodeTitles: new EpisodeTitles([], ['Other', 'Titles'])));
+
+        self::assertSame($without->name, $other->name);
     }
 
     public function testAMovieLayoutCanLocateTheTitleAfterTheYear(): void

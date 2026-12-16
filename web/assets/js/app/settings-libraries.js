@@ -2232,8 +2232,9 @@ function filterLibraries() {
  * unopenable.
  *
  * The probe answers into `.library-reachability` after the list has painted, as a callout
- * listing each path in a `<code>`. The detail rows carry the same path in `data-path-path`,
- * so the two are matched on the stored spelling. The unchecked list is excluded, because a
+ * listing each path in a `<code>` that carries its stored spelling in `data-stored-path`. The
+ * detail rows carry the same path in `data-path-path`, so the two are matched on the stored
+ * spelling, whichever separators the callout shows. The unchecked list is excluded, because a
  * path the probe skipped was never observed to be unopenable.
  */
 function markUnreachableLibraries() {
@@ -2243,7 +2244,7 @@ function markUnreachableLibraries() {
     }
     const unreachable = new Set(
         [...listEl.querySelectorAll(".library-reachability-list:not(.library-reachability-list--unchecked) code")]
-            .map((code) => (code.textContent || "").trim()),
+            .map((code) => (/** @type {HTMLElement} */ (code).dataset.storedPath ?? code.textContent ?? "").trim()),
     );
     listEl.querySelectorAll(".settings-master-item").forEach((element) => {
         const item = /** @type {HTMLElement} */ (element);

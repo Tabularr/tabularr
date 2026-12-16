@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Services;
 
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleReason;
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
 use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
 use App\MediaProcessing\Subtitles\Facts\SubtitleTimingKind;
 use App\Web\Presenters\NewSubtitleAlert;
@@ -36,15 +37,36 @@ final class NewSubtitleRowsTrackFactsTest extends TestCase
         self::assertSame(NewSubtitleRows::TRACK_NOT_CLEANED, $alerts->alerts[0]->sentence);
     }
 
-    /** A track whose read failed says so in its Not all checked tooltip, and what the person can do, rather than that its text waits for the check against the audio. */
-    public function testATrackWhoseReadFailedSaysSoAndWhatToDo(): void
+    /**
+     * A track whose read failed says so in its Not all checked tooltip, and when New Subtitles reads
+     * it again, rather than that its text waits for the check against the audio, and the count of
+     * its lines beside it says that the read failed too, rather than that the lines are not counted yet.
+     */
+    public function testATrackWhoseReadFailedSaysSoAndWhenItIsReadAgain(): void
     {
-        $facts = SubtitleRowFacts::describe(NewSubtitleRows::trackFacts(5_750_000, 812, readFailed: true), self::VIDEO_MS, 23.976);
+        $facts = SubtitleRowFacts::describe(NewSubtitleRows::trackFacts(2_750_000, 812, readFailed: true), self::VIDEO_MS, 23.976, comparison: SubtitleComparison::uncounted(), readFailed: NewSubtitleRows::TRACK_READ_FAILED_AGAIN);
 
         $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, $facts, SpeechCheckExamples::late(40));
-        self::assertSame(['Not all checked'], array_map(static fn(NewSubtitleAlert $alert): string => $alert->label, $alerts->alerts));
-        self::assertSame(NewSubtitleRows::TRACK_READ_FAILED, $alerts->alerts[0]->sentence);
-        self::assertStringNotContainsString('checks the track against the audio', $alerts->alerts[0]->sentence);
+        $labels = array_map(static fn(NewSubtitleAlert $alert): string => $alert->label, $alerts->alerts);
+        self::assertNotContains(SubtitleRowFacts::NOT_READ_LABEL, $labels);
+        self::assertContains(SubtitleRowFacts::READ_FAILED_LABEL, $labels);
+        self::assertContains('Not all checked', $labels);
+        $sentences = array_map(static fn(NewSubtitleAlert $alert): string => $alert->sentence, $alerts->alerts);
+        self::assertContains(NewSubtitleRows::TRACK_READ_FAILED, $sentences);
+        self::assertContains(NewSubtitleRows::TRACK_READ_FAILED_AGAIN, $sentences);
+        self::assertSame(
+            'Tabularr could not read the text of this track from the video, so the cleaner, the checks for long lines and text errors, and the language check have not run on it. New Subtitles reads it again once 5 minutes have passed since the read failed.',
+            NewSubtitleRows::TRACK_READ_FAILED,
+        );
+        self::assertSame('Tabularr could not read this track from the video. New Subtitles reads it again once 5 minutes have passed since the read failed.', NewSubtitleRows::TRACK_READ_FAILED_AGAIN);
+    }
+
+    /** A track whose length MediaInfo does not know says that its read failed and when it is read again, rather than Not read yet. */
+    public function testATrackWithNoLengthWhoseReadFailedSaysSo(): void
+    {
+        $facts = SubtitleRowFacts::describe(NewSubtitleRows::trackFacts(null, null, readFailed: true), self::VIDEO_MS, 23.976, readFailed: NewSubtitleRows::TRACK_READ_FAILED_AGAIN);
+
+        self::assertSame([[SubtitleRowFacts::READ_FAILED_LABEL, NewSubtitleRows::TRACK_READ_FAILED_AGAIN]], array_map(static fn(array $fact): array => [$fact['label'], $fact['sentence']], $facts->facts()));
     }
 
     public function testATrackThatStopsEarlySaysWhere(): void

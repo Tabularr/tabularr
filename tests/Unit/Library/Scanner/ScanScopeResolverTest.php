@@ -492,7 +492,7 @@ final class ScanScopeResolverTest extends TestCase
         self::assertSame([], $scope->vanishedDirectories);
         self::assertSame([$file, $library, $library . '/Gone (1999)'], UnreachableDirectory::paths($scope->unavailableDirectories));
         foreach ($scope->unavailableDirectories as $refused) {
-            self::assertStringStartsWith('The share mounted on demand at ' . $point . ' did not mount', $refused->reason);
+            self::assertStringStartsWith('The share mounted on demand at ' . PathNormalizer::forDisplay($point) . ' did not mount', $refused->reason);
         }
     }
 

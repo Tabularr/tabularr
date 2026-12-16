@@ -1889,7 +1889,7 @@ final class LibraryControllerEndpointsTest extends TestCase
         $this->assertStringNotContainsString('data-folder-exists', $body);
         $this->assertStringNotContainsString('data-path-allow-unreachable', $body);
         $this->assertSame(
-            ['The process that asks whether //nas/media/Movies answers did not start within 3 s, so the library path field shows it as not checked yet.'],
+            ['The process that asks whether ' . \App\Core\Utils\PathNormalizer::forDisplay('//nas/media/Movies') . ' answers did not start within 3 s, so the library path field shows it as not checked yet.'],
             $this->logger->messagesAt(LogLevel::Notice),
         );
     }

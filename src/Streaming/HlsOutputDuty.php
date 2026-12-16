@@ -10,6 +10,7 @@ use App\Core\Background\BackgroundDuty;
 use App\Core\Files\FolderListing;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
@@ -119,6 +120,6 @@ final class HlsOutputDuty implements BackgroundDuty
             return;
         }
         $this->processSupervisor->cancelSession($directory);
-        $this->logger->warning('Stopped a video preview, because ' . $reason . ': ' . $directory, LogCategory::forClass(self::class));
+        $this->logger->warning('Stopped a video preview, because ' . $reason . ': ' . LogText::path($directory), LogCategory::forClass(self::class));
     }
 }

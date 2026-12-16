@@ -8,7 +8,7 @@ import {getMediaGrid} from "app/media-grid";
 import {clearSelection} from "app/row-selection";
 import {getSelectionPayload, isPathWithin} from "app/selection-model";
 import {appState} from "app/state";
-import {getSelectionSummarySnapshot, refreshSelectionSummary, selectionFilterParams} from "app/selection-summary";
+import {getSelectionSummarySnapshot, refreshSelectionSummary, rereadSelectionSummary, selectionFilterParams} from "app/selection-summary";
 import {selectionReadoutText} from "app/selection-count-text";
 import {renderPinnedTasksStrip} from "app/task-picker";
 
@@ -20,7 +20,8 @@ import {renderPinnedTasksStrip} from "app/task-picker";
  * clears the selection from its button or with Escape. Its sheet's Files pane compares the selected files and its Totals pane counts
  * what they hold, both fetched for the selection as it stands when the pane opens. A live update
  * that draws a checked file's row again, as after a sync changed its size or its title, has the
- * open pane fetched again and patched in place, see onRowsRedrawn().
+ * band's count and size read again and the open pane fetched again, and both are drawn at once,
+ * the pane patched in place, so the size line and the pane always agree, see onRowsRedrawn().
  *
  * app/panel-layout shows and hides the band and announces each layout, and the band reads the
  * shared selection summary of app/selection-summary, so the count it shows is the one the
@@ -152,23 +153,25 @@ function showPaneFailed(target) {
     target.textContent = "Could not load the selected files.";
 }
 
-/** The live refresh of the open pane: whether one runs, and whether another was asked meanwhile. */
+/** The live refresh of the band: whether one runs, and whether another was asked meanwhile. */
 const liveRefresh = {running: false, again: false};
 
 /**
- * Draws the open pane again when a live update draws again the row of a checked file.
+ * Reads the band's count and size again, and draws the open pane again, when a live update draws
+ * again the row of a checked file.
  *
  * Only a burst that names a checked file asks: a file checked by itself, a file inside a checked
  * folder, or any file while every matching file is checked. One refresh runs at a time, and the
- * bursts that name a checked file while it runs ask for one more after it, so the pane is asked
- * for once at most for each change and never in a burst, as the detail panel of one row is.
+ * bursts that name a checked file while it runs ask for one more after it, so the summary and the
+ * pane are each asked for once at most for each change and never in a burst, as the detail panel
+ * of one row is.
  *
  * @param {Event} event the `media-rows-redrawn` event of app/row-mutation
  */
 function onRowsRedrawn(event) {
     const {ids} = /** @type {CustomEvent<{ids: Set<number>}>} */ (event).detail;
     if (band() && namesACheckedFile(ids)) {
-        refreshOpenPane();
+        refreshLive();
     }
 }
 
@@ -202,18 +205,21 @@ function namesACheckedFile(ids) {
 }
 
 /**
- * Fetches the open pane again for the selection as it stands and patches it in place.
+ * Reads the summary of the selection as it stands again, with the request the selection itself
+ * makes, and fetches the open pane again, then draws both at once: the count and the size line
+ * from the summary, and the pane patched in place.
  *
  * The patch keeps every node the answer leaves the same, so the pane keeps its scroll position
  * and the focus and shows no loading line. A pane that a newer fetch took over, as a change of
- * the selection or a tab switch makes, takes no answer. A fetch that fails keeps what the pane
- * shows, because the next live update asks again, but one that took over a pane still on its
- * loading line says that the pane could not load, as that pane's own fetch would have.
+ * the selection or a tab switch makes, takes no answer, and neither does the band for a selection
+ * that changed meanwhile. A fetch that fails keeps what the pane or the size line shows, because
+ * the next live update asks again, but one that took over a pane still on its loading line says
+ * that the pane could not load, as that pane's own fetch would have. With no pane open, the
+ * summary alone is read again.
  */
-function refreshOpenPane() {
+function refreshLive() {
     const host = band();
-    const target = /** @type {HTMLElement|null} */ (host?.querySelector("[data-pane]:not([hidden]) [data-pane-loader][data-pane-loaded]") ?? null);
-    if (!host || !target) {
+    if (!host) {
         return;
     }
     if (liveRefresh.running) {
@@ -221,18 +227,30 @@ function refreshOpenPane() {
         return;
     }
     liveRefresh.running = true;
-    const request = ++paneRequest;
-    paneRequests.set(target, request);
+    const target = /** @type {HTMLElement|null} */ (host.querySelector("[data-pane]:not([hidden]) [data-pane-loader][data-pane-loaded]"));
     const key = paneKey;
-    const params = selectionFilterParams();
-    if (target.dataset.paneView === "totals") {
-        params.set("view", "totals");
+    const request = target ? ++paneRequest : 0;
+    /** @type {Promise<string|null>} */
+    let pane = Promise.resolve(null);
+    if (target) {
+        paneRequests.set(target, request);
+        const params = selectionFilterParams();
+        if (target.dataset.paneView === "totals") {
+            params.set("view", "totals");
+        }
+        pane = postJson(`${PANE_URL}?${params.toString()}`, getSelectionPayload())
+            .then((response) => response.text())
+            .catch(() => "");
     }
-    void postJson(`${PANE_URL}?${params.toString()}`, getSelectionPayload())
-        .then((response) => response.text())
-        .catch(() => "")
-        .then((html) => {
-            if (paneRequests.get(target) !== request || paneKey !== key || !target.isConnected) {
+    void Promise.all([pane, rereadSelectionSummary().catch(() => false)])
+        .then(([html, reread]) => {
+            if (paneKey !== key) {
+                return;
+            }
+            if (reread) {
+                render();
+            }
+            if (!target || html === null || paneRequests.get(target) !== request || !target.isConnected) {
                 return;
             }
             const wasLoading = loading.has(target);
@@ -249,7 +267,7 @@ function refreshOpenPane() {
             liveRefresh.running = false;
             if (liveRefresh.again) {
                 liveRefresh.again = false;
-                refreshOpenPane();
+                refreshLive();
             }
         });
 }

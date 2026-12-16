@@ -64,6 +64,7 @@ use App\Core\Lifecycle\LaunchLatch;
 use App\Core\Logging\ErrorVisibility;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Logging\SystemTimezone;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -969,7 +970,7 @@ class Bootstrap
         $this->resolve($this->container, LoggerInterface::class)->warning(sprintf(
             'The migration state said a newer version of Tabularr wrote the database, but this version reads it at schema v%d, so the state was cleared and Tabularr serves it: %s',
             $schema,
-            $mainPath,
+            LogText::path($mainPath),
         ), LogCategory::forClass(self::class));
         if (!$this->databaseRefused && $schema === SchemaMigrator::SCHEMA_VERSION) {
             return false;

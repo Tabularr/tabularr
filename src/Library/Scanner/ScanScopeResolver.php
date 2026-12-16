@@ -633,7 +633,7 @@ final class ScanScopeResolver
         $result = $this->mediaFileScopeRepository->hasLiveFilesUnderPath($directory);
         if ($result->isFailure()) {
             $this->logger->error(
-                'Could not check indexed files under ' . $directory . ': ' . $result->getMessage()
+                'Could not check indexed files under ' . LogText::path($directory) . ': ' . $result->getMessage()
                 . '. Skipping the folder rather than reconciling it.',
                 LogCategory::forClass(self::class),
             );
@@ -745,7 +745,7 @@ final class ScanScopeResolver
     /** The reason for an entry beneath an automount point whose share did not mount when asked. */
     private static function automountFailedReason(string $mountPoint): string
     {
-        return 'The share mounted on demand at ' . $mountPoint . ' did not mount when the scan asked for it,'
+        return 'The share mounted on demand at ' . LogText::path($mountPoint) . ' did not mount when the scan asked for it,'
             . ' so nothing indexed there was treated as deleted. Check that its server is up, then scan again.';
     }
 

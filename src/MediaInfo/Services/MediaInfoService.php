@@ -1945,7 +1945,7 @@ class MediaInfoService
         return Result::fileSystemFailure(sprintf(
             'MediaInfo cannot read the files in %s, because this account is not allowed to open that folder. '
             . 'Check its ownership and permissions, and which account Tabularr runs as. The first is %s.',
-            PathNormalizer::forDisplay($folder),
+            LogText::path($folder),
             LogText::path($filePath),
         ), LogLevel::Warning)->withCategory(LogCategory::forClass(self::LOG_CATEGORY));
     }

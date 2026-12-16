@@ -24,6 +24,7 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\UniquePathBuilder;
 use App\Library\Cleanup\TrashFileMover;
+use App\Library\Files\TrashCopyRole;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaManager\MediaManagerTitleRemovers;
@@ -504,16 +505,16 @@ final class DeleteTitleTest extends TestCase
         $nfo = [];
         foreach ($this->trashMoves->owed as $owed) {
             if (str_ends_with($owed['source'], '.nfo')) {
-                $nfo[basename($owed['source'])] = [$owed['hint']?->originalPath === $owed['source'], $owed['hint']?->heldTitlePath];
+                $nfo[basename($owed['source'])] = [$owed['hint']?->originalPath === $owed['source'], $owed['hint']?->heldTitlePath, $owed['hint']?->role];
             }
         }
         ksort($nfo);
         self::assertSame([
-            'Show (2020) - S01E01.nfo' => [true, null],
-            'Show (2020) - S01E02.nfo' => [true, null],
-            'season.nfo'               => [true, null],
-            'tvshow.nfo'               => [true, null],
-        ], $nfo, 'Each NFO file is a copy recorded with its path, so a restore puts it back.');
+            'Show (2020) - S01E01.nfo' => [true, null, TrashCopyRole::TRASHED_WITH],
+            'Show (2020) - S01E02.nfo' => [true, null, TrashCopyRole::TRASHED_WITH],
+            'season.nfo'               => [true, null, TrashCopyRole::TRASHED_WITH],
+            'tvshow.nfo'               => [true, null, TrashCopyRole::TRASHED_WITH],
+        ], $nfo, 'Each NFO file is a copy recorded with its path as trashed with its video, so a restore of the video puts it back.');
         self::assertFileDoesNotExist($paths[0]);
     }
 

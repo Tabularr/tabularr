@@ -79,16 +79,23 @@ final class LongNamePolicy
      * then not read.
      * An extracted track passes `$compoundExtension`, such as `track3.en.mka`, so its language
      * and track number are kept whole. A name with a conflict counter passes the counter and
-     * what follows it, such as `2.mkv`, so the counter is kept too.
+     * what follows it, such as `2.mkv`, so the counter is kept too. A rename that wrote the titles
+     * of the file's episodes into the name passes them as `$episodeTitles`.
      *
      * @param list<string>|null $sidecarSuffixes Null for a file that has no sidecars.
      * @return Result<string>
      */
-    public function fit(string $path, ?array $sidecarSuffixes = null, bool $pairedSidecar = false, ?LongNameMode $override = null, ?string $compoundExtension = null): Result
-    {
+    public function fit(
+        string $path,
+        ?array $sidecarSuffixes = null,
+        bool $pairedSidecar = false,
+        ?LongNameMode $override = null,
+        ?string $compoundExtension = null,
+        ?EpisodeTitles $episodeTitles = null,
+    ): Result {
         $mode = $override ?? $this->mode();
 
-        return $this->fitUnder($path, $sidecarSuffixes, $pairedSidecar, $mode, $this->windowsPathLimit(), self::reference($override), $compoundExtension);
+        return $this->fitUnder($path, $sidecarSuffixes, $pairedSidecar, $mode, $this->windowsPathLimit(), self::reference($override), $compoundExtension, $episodeTitles);
     }
 
     /**
@@ -128,6 +135,7 @@ final class LongNamePolicy
         int $pathLimit,
         string $reference,
         ?string $compoundExtension,
+        ?EpisodeTitles $episodeTitles,
     ): Result {
         $name = basename($path);
         $folder = substr($path, 0, strlen($path) - strlen($name));
@@ -144,6 +152,7 @@ final class LongNamePolicy
             $this->namingFormat($path),
             $pairedSidecar,
             $compoundExtension,
+            $episodeTitles,
         );
         if ($fitted->isFailure()) {
             return Result::fileSystemFailure('The name ' . LogText::name($name) . ' cannot be written. ' . $fitted->getMessage())

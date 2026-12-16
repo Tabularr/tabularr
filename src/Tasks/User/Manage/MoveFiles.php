@@ -656,7 +656,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             }
             $folder = $this->fileTransfer->createDirectory(dirname($newLink))->log($this->resultHandler, __METHOD__);
             if ($folder->isFailure()) {
-                return Result::fileSystemFailure("Could not create the destination folder\n" . dirname($newLink))
+                return Result::fileSystemFailure("Could not create the destination folder\n" . LogText::path(dirname($newLink)))
                     ->withCause($folder)->withCategory(LogCategory::forClass(self::class));
             }
             $renamed = $this->fileTransfer->moveLink($link, $newLink)->log($this->resultHandler, __METHOD__);

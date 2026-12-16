@@ -77,6 +77,8 @@ With *Keep Watch History* on, a server that does not answer leaves the file as i
 
 The task empties the file, and Plex reads the empty file at its next scan. Only a run with *Refresh Series in Plex* on sees Plex read it, so only such a run deletes the file. Until then the file stays empty, and a run with the option off skips the series with the reason "Its .plexmatch is empty and waits for a run that refreshes Plex".
 
+A series whose folder is a Plex library's own folder is not refreshed either, even with the option on, because the refresh would read the whole library again, so its file stays empty as it does with the option off.
+
 ### Another task on the same series
 
 A series that {task:79e7bc1a} or {task:3b3ffe32} is working on is skipped, and so is one whose watch history is being put back. The result names the task. Run this one again when that has ended.
