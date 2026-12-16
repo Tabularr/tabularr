@@ -95,6 +95,14 @@ final class MatroskaKeyframeIndex
         return $this->scanFile($realFilePath, false);
     }
 
+    /** Whether the file begins as a Matroska file does, which an MKV, an MKA, and a WebM are. */
+    public function isMatroska(string $realFilePath): bool
+    {
+        $head = @file_get_contents(WindowsLongPath::forPhp($realFilePath), length: 4);
+
+        return is_string($head) && strlen($head) === 4 && EbmlReader::unsignedInt($head) === self::ID_EBML;
+    }
+
     /** @return Result<MatroskaVideoIndex|null> */
     private function scanFile(string $realFilePath, bool $withCues): Result
     {

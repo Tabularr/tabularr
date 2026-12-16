@@ -154,18 +154,20 @@ class HlsProcessSupervisor
 
         @rewind($lockHandle);
         $process = self::parseProcess((string) stream_get_contents($lockHandle));
-        $stopped = false;
         // Only the recorded ffmpeg is signaled. A pid another program has since, or one whose
         // start cannot be confirmed, is left alone.
-        if ($process !== null && $this->presenceOf($process, true) === ProcessPresence::Running) {
-            $this->stopPid($process->pid);
-            $stopped = true;
-        }
+        $stopped = $process !== null && $this->presenceOf($process, true) === ProcessPresence::Running;
 
+        // The stop is written down before the signal. ffmpeg closes its list of segments as it
+        // ends, so a request that read the lock in between would take it for one that had read its
+        // file to the end.
         @ftruncate($lockHandle, 0);
         @rewind($lockHandle);
         @fwrite($lockHandle, self::STOPPED . time());
         @fflush($lockHandle);
+        if ($process !== null && $stopped) {
+            $this->stopPid($process->pid);
+        }
         if ($ownsLock) {
             $this->releaseSessionLock($lockHandle);
         }
@@ -203,6 +205,18 @@ class HlsProcessSupervisor
         return $process === null
             ? str_starts_with($text, self::STOPPED)
             : $this->presenceOf($process, false) === ProcessPresence::Gone;
+    }
+
+    /**
+     * Whether the ffmpeg of the session ended and nobody here stopped it, which is how one ends
+     * that has read its whole file. One that failed, or that another program ended, ends this way
+     * too.
+     */
+    public function endedByItself(string $lockPath): bool
+    {
+        $process = self::parseProcess((string) @file_get_contents($lockPath));
+
+        return $process !== null && $this->presenceOf($process, false) === ProcessPresence::Gone;
     }
 
     /** The process that has `$pid` now, with its start mark. A seam, as {@see spawnDetached()} is. */

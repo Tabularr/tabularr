@@ -211,7 +211,7 @@ When the browser can't play the video, such as HEVC in some browsers, the previe
 
 No browser can play DTS, AC-3, or TrueHD audio, so the server converts a video's audio track or an audio file in one of them to AAC while it plays, and a note above the player says so. The conversion stops when you close the preview. A converted audio file shows a thin time line, which still seeks, in place of its waveform. An audio file with more than one audio track, such as a Matroska file with a DTS and an AC-3 track, has an *Audio* list above the player. A browser plays only a file's first audio track, so another track plays converted too.
 
-When only the sound is converted, the picture can start only at certain points of the file. Tabularr reads where they are from an MKV, a WebM, an MP4, an M4V, or a MOV, so the video plays from the moment you choose. Some files hold no list of them, such as a TS or an FLV, and the video may then go on from a later or an earlier moment. The player says so for a few seconds, as in "This video can only start at certain points, so it plays from 1:46 instead of 1:21."
+When only the sound is converted, the picture can start only at certain points of the file. Tabularr reads where they are from an MKV, a WebM, an MP4, an M4V, or a MOV, so the video plays from the moment you choose. Some files hold no list of them, such as a TS or an FLV. The video then usually plays from the moment you choose as well. When it cannot, or when you choose a moment past its end, it goes on from another moment, and the player says so for a few seconds, as in "This video can only start at certain points, so it plays from 1:46 instead of 1:21."
 
 ## Band options
 

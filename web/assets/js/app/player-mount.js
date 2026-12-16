@@ -657,13 +657,17 @@ export function mountVideoPlayer(host, options) {
     let activeBurnProfile = null;
     let bitmapError = "";
     /**
-     * What was asked of the player while a stream loads, which the load would undo, because
-     * shaka starts the video at a position of its own once it knows the stream. It is done when
-     * the first picture is there.
+     * What a load puts back at its first picture, or null while no stream loads: where the video
+     * was, where a person asked to go since, and whether it plays. Shaka starts the video at a
+     * position of its own once it knows the stream, so none of them would last through the load.
      *
-     * @type {{seek: number|null, play: boolean}|null}
+     * @type {{from: number|null, seek: number|null, play: boolean}|null}
      */
-    let whileLoading = {seek: null, play: false};
+    let whileLoading = {from: startSeconds > 0 ? startSeconds : null, seek: null, play: false};
+    /** The number of the last load, which an older one still under way compares with its own. */
+    let lastLoad = 0;
+    /** @type {{audio: number, burn: number|null, profile: string|null}|null} the conversion the last load started */
+    let openSession = null;
     /** @type {Map<string, {track: *, native: TextTrack | null}>} */
     const shakaTextTracks = new Map();
     /** @type {Set<(time: number) => void>} */
@@ -767,9 +771,32 @@ export function mountVideoPlayer(host, options) {
         seekNote?.ask(time);
     };
 
-    /** Notes that a stream loads from now on, and keeps what was asked of one still loading. */
-    const startLoading = () => {
-        whileLoading ??= {seek: null, play: false};
+    /**
+     * Begins a load and returns its number. It is called before the stream on screen is taken away,
+     * because the video forgets its position with it. A load that replaces one still under way
+     * takes over where the video was and what was asked of that one.
+     *
+     * @returns {number}
+     */
+    const beginLoad = () => {
+        whileLoading ??= {
+            from: videoEl.currentTime > 0.5 ? videoEl.currentTime : null,
+            seek: null,
+            play: !videoEl.paused && !videoEl.ended,
+        };
+        lastLoad += 1;
+
+        return lastLoad;
+    };
+    /** @param {number} load */
+    const isReplaced = (load) => destroyed || load !== lastLoad;
+
+    /** Takes the stream on screen away for a load, and says whether that load is still wanted. @param {number} load */
+    const unloadFor = async (load) => {
+        await player.unload().catch(() => {
+        });
+
+        return !isReplaced(load);
     };
 
     /** Does what was asked while the stream loaded, at its first picture. */
@@ -789,18 +816,28 @@ export function mountVideoPlayer(host, options) {
 
     videoEl.addEventListener("loadeddata", finishLoading);
 
-    /** @type {(audioIdx: number, startTime?: number|null, burnTrack?: number|null, burnProfile?: string|null, skipSubtitles?: boolean) => Promise<void>} */
-    let loadForAudio = async () => {
+    // Shaka's time bar can be used as soon as the new stream's length is known, before its first
+    // picture, and moves the video with no word to the page. Shaka then takes the video to the
+    // start of its load again for as long as it finds it at exactly the place the bar left it, so
+    // the seek that follows goes a thousandth of a second past it.
+    shakaHost.addEventListener("input", (event) => {
+        const bar = event.target;
+        if (whileLoading && bar instanceof HTMLInputElement && bar.matches(".shaka-seek-bar") && Number(bar.max) > 0) {
+            whileLoading.seek = Number(bar.value) + 0.001;
+        }
+    }, true);
+
+    /** @type {(load: number, audioIdx: number, burnTrack?: number|null, burnProfile?: string|null, skipSubtitles?: boolean) => Promise<void>} */
+    let loadStream = async () => {
     };
 
     /** Reloads the stream at the playhead with the burn-in the sources ask for. */
     const reloadForBurn = async () => {
         const wanted = wantedBurn();
-        const resumeTime = videoEl.currentTime > 0.5 ? videoEl.currentTime : null;
-        await player.unload().catch(() => {
-        });
-        hlsSessions.stop(audioIndex, activeBurnTrack, activeBurnProfile);
-        await loadForAudio(audioIndex, resumeTime, wanted.track, wanted.profile, true);
+        const load = beginLoad();
+        if (await unloadFor(load)) {
+            await loadStream(load, audioIndex, wanted.track, wanted.profile, true);
+        }
     };
 
     /**
@@ -915,21 +952,30 @@ export function mountVideoPlayer(host, options) {
             seekNote = note;
             configureShaka(shakaPlayer);
             watchStreamingErrors(shakaPlayer, videoEl, () => player === shakaPlayer && !destroyed);
-            watchStalls(shakaPlayer, videoEl, () => player === shakaPlayer && !destroyed, async (stuckAt) => {
-                await shakaPlayer.unload().catch(() => {
-                });
-                await loadForAudio(audioIndex, stuckAt, activeBurnTrack, activeBurnProfile, false);
+            watchStalls(shakaPlayer, videoEl, () => player === shakaPlayer && !destroyed, async () => {
+                const load = beginLoad();
+                if (await unloadFor(load)) {
+                    await loadStream(load, audioIndex, activeBurnTrack, activeBurnProfile, false);
+                }
             }, note.nudge);
             shakaPlayer.addEventListener("gapjumped", note.nudge);
+            watchStreamEnd(shakaPlayer, videoEl, note.nudge);
             shakaUi = mountShakaControls(shaka, shakaPlayer, shakaHost, videoEl);
 
-            loadForAudio = async (audioIdx, startTime = null, burnTrack = null, burnProfile = null, skipSubtitles = false) => {
-                if (sessionAbort.signal.aborted) {
+            loadStream = async (load, audioIdx, burnTrack = null, burnProfile = null, skipSubtitles = false) => {
+                if (isReplaced(load)) {
                     return;
                 }
+                const startTime = whileLoading?.from ?? null;
                 const useHls = !(canDirectPlay && burnTrack === null);
-                startLoading();
                 note.begin(useHls, startTime);
+                if (openSession !== null) {
+                    hlsSessions.stop(openSession.audio, openSession.burn, openSession.profile);
+                }
+                openSession = useHls ? {audio: audioIdx, burn: burnTrack, profile: burnProfile} : null;
+                // Said before the stream is there, so a choice made while it loads is compared with it.
+                activeBurnTrack = burnTrack;
+                activeBurnProfile = burnTrack === null ? null : String(burnProfile || "full");
                 const sessionId = useHls ? hlsSessions.track(audioIdx, burnTrack, burnProfile) : null;
                 // Read after the probe, which renews a stale token.
                 const srcUrl = () => buildSrcUrl(audioIdx, burnTrack, sessionId)
@@ -943,20 +989,27 @@ export function mountVideoPlayer(host, options) {
                             + videoCodecParam,
                         transcodesVideo: videoCodecParam !== "",
                         burnsSubtitle: burnTrack !== null,
+                    }).catch((error) => {
+                        // A newer load stops this one's conversion, which the server then refuses.
+                        if (isReplaced(load)) {
+                            return false;
+                        }
+                        throw error;
                     });
-                    if (!probed) {
+                    if (!probed || isReplaced(load)) {
                         return;
                     }
-                    const loaded = await loadWithRetries(shakaPlayer, srcUrl(), startTime, sessionAbort.signal);
+                    const loaded = await loadWithRetries(shakaPlayer, srcUrl(), startTime, sessionAbort.signal, () => !isReplaced(load));
                     if (!loaded) {
                         return;
                     }
                 } else {
                     await shakaPlayer.load(srcUrl(), startTime ?? 0, undefined);
                 }
+                if (isReplaced(load)) {
+                    return;
+                }
                 shakaTextTracks.clear();
-                activeBurnTrack = burnTrack;
-                activeBurnProfile = burnTrack === null ? null : String(burnProfile || "full");
                 bitmapError = "";
                 if (burnTrack === null) {
                     if (!skipSubtitles) {
@@ -968,7 +1021,7 @@ export function mountVideoPlayer(host, options) {
             };
 
             const initialBurn = wantedBurn();
-            await loadForAudio(audioIndex, startSeconds > 0 ? startSeconds : null, initialBurn.track, initialBurn.profile, false);
+            await loadStream(beginLoad(), audioIndex, initialBurn.track, initialBurn.profile, false);
             if (initialBurn.track !== null && !destroyed) {
                 await applySubtitles();
             }
@@ -1000,30 +1053,23 @@ export function mountVideoPlayer(host, options) {
         ready,
 
         /**
-         * Switches the audio stream, resuming at the playhead.
+         * Switches the audio stream, and goes on at the playhead, playing or paused as it was.
          * @param {number} index
          */
         async setAudio(index) {
+            audioIndex = Number(index) || 0;
             if (!player || destroyed) {
-                audioIndex = Number(index) || 0;
                 return;
             }
-            const previous = audioIndex;
-            const idx = Number(index) || 0;
             const wanted = wantedBurn();
-            const resumeTime = videoEl.currentTime > 0.5 ? videoEl.currentTime : null;
-            startLoading();
-            await player.unload().catch(() => {
-            });
-            if (previous !== idx || activeBurnTrack !== wanted.track || activeBurnProfile !== wanted.profile) {
-                hlsSessions.stop(previous, activeBurnTrack, activeBurnProfile);
+            const load = beginLoad();
+            if (!await unloadFor(load)) {
+                return;
             }
-            audioIndex = idx;
-            await loadForAudio(idx, resumeTime, wanted.track, wanted.profile, true);
-            if (wanted.track === null) {
+            await loadStream(load, audioIndex, wanted.track, wanted.profile, true);
+            if (wanted.track === null && !isReplaced(load)) {
                 await applySubtitles();
             }
-            playSafely(videoEl);
         },
 
         /**
@@ -1200,6 +1246,59 @@ export function configureShaka(player) {
     });
 }
 
+/** The header of the last segment, which is FileStreamController::LAST_SEGMENT_HEADER in lower case. */
+const LAST_SEGMENT_HEADER = "x-tabularr-last-segment";
+
+/**
+ * Ends a converted stream where the video really ends, and watches the segments of one player for
+ * the last one.
+ *
+ * The playlist of a file whose keyframes Tabularr cannot list, such as a transport stream, is a
+ * guess, and it can name more segments than the file has. The server marks the last segment there
+ * is, and shaka is then told that the stream goes no further, so it asks for nothing more, the
+ * video plays to its end, and the time bar shows its real length.
+ *
+ * A seek past the real end finds no picture, and shaka only ever jumps forward to one. So once the
+ * last segment is there, such a seek goes back to the first picture before the end.
+ *
+ * @param {*} player the `shaka.Player`
+ * @param {HTMLMediaElement} media
+ * @param {() => void} [moved] told after the media was moved back, which no person asked for
+ */
+export function watchStreamEnd(player, media, moved = () => undefined) {
+    /** @type {Map<{startTime: number, endTime: number}, number>} the end each had in the playlist */
+    const last = new Map();
+
+    player.getNetworkingEngine()?.registerResponseFilter((/** @type {*} */ _type, /** @type {*} */ response, /** @type {*} */ context) => {
+        const segment = context?.segment;
+        if (!segment) {
+            return;
+        }
+        if (response.headers?.[LAST_SEGMENT_HEADER]) {
+            last.set(segment, last.get(segment) ?? segment.endTime);
+        } else if (last.has(segment)) {
+            // After another seek, the same name holds another part of the video, with more to come.
+            segment.endTime = last.get(segment);
+            last.delete(segment);
+        }
+    });
+
+    player.addEventListener("segmentappended", (/** @type {*} */ event) => {
+        const segment = [...last.keys()].find((entry) => entry.startTime === event.start);
+        if (!segment) {
+            return;
+        }
+        // Shaka ends the stream when the last segment it took reaches the end of the playlist.
+        segment.endTime = Number.POSITIVE_INFINITY;
+        const buffered = media.buffered;
+        const at = buffered.length - 1;
+        if (at >= 0 && media.currentTime >= buffered.end(at)) {
+            media.currentTime = buffered.start(at);
+            moved();
+        }
+    });
+}
+
 /**
  * Resumes streaming after a critical network error, a few times.
  *
@@ -1254,7 +1353,7 @@ function watchStreamingErrors(player, videoEl, isCurrent) {
  * @param {*} player
  * @param {HTMLVideoElement} videoEl
  * @param {() => boolean} isCurrent
- * @param {(stuckAt: number) => Promise<void>} reload
+ * @param {() => Promise<void>} reload loads the stream again where the video stands
  * @param {() => void} nudged told after the playhead was nudged, which no person asked for
  */
 function watchStalls(player, videoEl, isCurrent, reload, nudged) {
@@ -1308,7 +1407,7 @@ function watchStalls(player, videoEl, isCurrent, reload, nudged) {
         recovering = true;
         void (async () => {
             try {
-                await reload(t);
+                await reload();
                 playSafely(videoEl);
             } catch (e) {
                 console.warn("[player] stall-recovery reload failed:", e);
@@ -1378,18 +1477,23 @@ async function probeStream(shakaHost, signal, probe) {
  * @param {string} srcUrl
  * @param {number|null} startTime
  * @param {AbortSignal} signal
- * @returns {Promise<boolean>} false when the player was torn down meanwhile
+ * @param {() => boolean} [isWanted] whether no newer load replaced this one, which ends this one
+ *     with an error. Another try would then take the newer stream away again.
+ * @returns {Promise<boolean>} false when the player was torn down meanwhile, or a newer load came
  */
-export async function loadWithRetries(player, srcUrl, startTime, signal) {
+export async function loadWithRetries(player, srcUrl, startTime, signal, isWanted = () => true) {
     let lastErr = null;
     for (let attempt = 0; attempt < 3; attempt++) {
-        if (signal.aborted) {
+        if (signal.aborted || !isWanted()) {
             return false;
         }
         try {
             await player.load(srcUrl, startTime ?? 0, "application/vnd.apple.mpegurl");
             return true;
         } catch (e) {
+            if (!isWanted()) {
+                return false;
+            }
             lastErr = e;
             await player.unload().catch(() => {
             });

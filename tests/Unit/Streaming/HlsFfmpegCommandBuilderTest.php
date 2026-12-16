@@ -49,7 +49,7 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
      * -readrate_initial_burst needs ffmpeg >= 6.1. Capturing current output locally
      * would freeze whichever half that machine produces.
      *
-     * @param array{0: string, 1: int, 2: string, 3: string, 4: ?int, 5: string, 6?: int, 7?: ?float, 8?: HlsVideoMode, 9?: bool} $args
+     * @param array{0: string, 1: int, 2: string, 3: string, 4: ?int, 5: string, 6?: int, 7?: ?float, 8?: HlsVideoMode, 9?: bool, 10?: ?HlsMp4Run, 11?: bool, 12?: float} $args
      * @param list<string> $expected
      */
     #[DataProvider('ffmpegCommandCases')]
@@ -75,7 +75,7 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
         self::assertSame(DIRECTORY_SEPARATOR === '\\' ? '\\\\?\\UNC\\nas\\media\\' . str_repeat('a', 130) . '\\' . str_repeat('b', 130) . '\\Movie.mkv' : $source, $input);
     }
 
-    /** @return iterable<string, array{bool, array{0: string, 1: int, 2: string, 3: string, 4: ?int, 5: string, 6?: int, 7?: ?float, 8?: HlsVideoMode, 9?: bool, 10?: HlsMp4Run}, list<string>}> */
+    /** @return iterable<string, array{bool, array{0: string, 1: int, 2: string, 3: string, 4: ?int, 5: string, 6?: int, 7?: ?float, 8?: HlsVideoMode, 9?: bool, 10?: ?HlsMp4Run, 11?: bool, 12?: float}, list<string>}> */
     public static function ffmpegCommandCases(): iterable
     {
         // The segment template joins with DIRECTORY_SEPARATOR, so it is built the same
@@ -150,8 +150,53 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
             // precede -ss. Both are position-sensitive to ffmpeg.
             yield $label . ': seek-restart on the copy path' => [$supported,
                 ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 12, 10.5],
-                [...$head, '-noaccurate_seek', '-ss', '10.500', '-i', '/media/file.mkv',
+                [...$head, '-noaccurate_seek', '-seek_timestamp', '1', '-ss', '10.500', '-i', '/media/file.mkv',
                     ...$copyTail, '-start_number', '12', ...$segTemplate],
+            ];
+
+            // The first run of an MKV or a WebM gives its pictures and its sound the times in the
+            // file, with a layout and without one.
+            yield $label . ': Matroska from the start, without a layout' => [$supported,
+                ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 0, null, HlsVideoMode::Copy, false, null, true],
+                [...$head, '-i', '/media/file.mkv', ...self::trueTimes($copyTail, $setts, '0.000000'), ...$segTemplate],
+            ];
+
+            yield $label . ': Matroska layout from the start' => [$supported,
+                ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 0, null, HlsVideoMode::Copy, true, null, true],
+                [...$head, '-i', '/media/file.mkv', ...self::trueTimes(self::everyKeyframe($copyTail), $setts, '0.000000'), ...$segTemplate],
+            ];
+
+            // A picture shown at a fifth of a second can be decoded before 0 as well.
+            yield $label . ': Matroska layout seek-restart close to the start' => [$supported,
+                ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 1, 0.2, HlsVideoMode::Copy, true, null, true],
+                [...$head, '-noaccurate_seek', '-seek_timestamp', '1', '-ss', '0.331', '-i', '/media/file.mkv',
+                    ...self::trueTimes(self::everyKeyframe($copyTail), $setts, '0.000000'), '-start_number', '1', ...$segTemplate],
+            ];
+
+            // A picture shown at half a second is decoded after 0, and ffmpeg 5.1 would give it a
+            // wrong time with the filter, so it gets none.
+            yield $label . ': Matroska layout seek-restart at half a second' => [$supported,
+                ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 1, 0.5, HlsVideoMode::Copy, true, null, true],
+                [...$head, '-noaccurate_seek', '-seek_timestamp', '1', '-ss', '0.631', '-i', '/media/file.mkv',
+                    ...self::everyKeyframe($copyTail), '-start_number', '1', ...$segTemplate],
+            ];
+
+            yield $label . ': Matroska from the start, whose video begins at a second' => [$supported,
+                ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 0, null, HlsVideoMode::Copy, true, null, true, 1.005],
+                [...$head, '-i', '/media/file.mkv', ...self::everyKeyframe($copyTail), ...$segTemplate],
+            ];
+
+            yield $label . ': Matroska seek-restart without a layout' => [$supported,
+                ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 12, 10.5, HlsVideoMode::Copy, false, null, true],
+                [...$head, '-noaccurate_seek', '-seek_timestamp', '1', '-ss', '10.631', '-i', '/media/file.mkv',
+                    ...$copyTail, '-start_number', '12', ...$segTemplate],
+            ];
+
+            yield $label . ': a converted Matroska file takes neither filter nor step' => [$supported,
+                ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', 2, 'full', 3, 12.0, HlsVideoMode::Copy, true, null, true],
+                [...$head, '-ss', '12.000', '-i', '/media/file.mkv',
+                    '-filter_complex', '[0:v:0][0:s:2]overlay[vsub]', ...$burnLayoutTail,
+                    '-start_number', '3', ...$segTemplate],
             ];
 
             yield $label . ': seek-restart while burning subtitles keeps accurate seek' => [$supported,
@@ -162,10 +207,11 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
             ];
 
             // ffmpeg seeks 3/23 s before -ss for video with B-frames, so a stream-copy
-            // restart names a point just past the layout keyframe it starts at.
+            // restart names a point just past the layout keyframe it starts at, counted from 0
+            // rather than from the first time in the file, which a step this small cannot miss by.
             yield $label . ': layout seek-restart on the copy path' => [$supported,
-                ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 12, 10.5, HlsVideoMode::Copy, true],
-                [...$head, '-noaccurate_seek', '-ss', '10.631', '-i', '/media/file.mkv',
+                ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 12, 10.5, HlsVideoMode::Copy, true, null, true],
+                [...$head, '-noaccurate_seek', '-seek_timestamp', '1', '-ss', '10.631', '-i', '/media/file.mkv',
                     ...self::everyKeyframe($copyTail), '-start_number', '12', ...$segTemplate],
             ];
 
@@ -225,7 +271,7 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
     }
 
     /**
-     * The same tail with the filters that keep an MP4's times, right after the copied video.
+     * The same tail with the filters that keep the file's own times, right after the copied video.
      *
      * @param list<string> $tail
      * @return list<string>

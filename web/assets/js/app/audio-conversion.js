@@ -1,6 +1,6 @@
 import {requestJson} from "app/json-request";
 import {ensurePlayerRuntime} from "app/player-runtime";
-import {configureShaka, createHlsSessionTracker, loadWithRetries, playbackTokenParam} from "app/player-mount";
+import {configureShaka, createHlsSessionTracker, loadWithRetries, playbackTokenParam, watchStreamEnd} from "app/player-mount";
 
 /**
  * Plays an audio file the browser cannot decode, such as DTS, AC-3, or TrueHD, converted to
@@ -77,6 +77,7 @@ export function convertAudioInto(media, {fileBase, audioIndex}) {
         player = new shaka.Player();
         await player.attach(media);
         configureShaka(player);
+        watchStreamEnd(player, media);
 
         return await loadWithRetries(player, fileBase + "/hls/" + audioIndex + "/playlist.m3u8" + query, null, abort.signal);
     })().catch((error) => {
