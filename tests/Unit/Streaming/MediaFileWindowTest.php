@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace Tests\Unit\Streaming;
 
 use App\Core\Files\PhpErrorMessage;
-use App\Streaming\MatroskaFileWindow;
+use App\Streaming\MediaFileWindow;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * MatroskaFileWindow serves reads from one read-ahead buffer.
+ * MediaFileWindow serves reads from one read-ahead buffer.
  */
-final class MatroskaFileWindowTest extends TestCase
+final class MediaFileWindowTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
@@ -32,7 +32,7 @@ final class MatroskaFileWindowTest extends TestCase
 
     public function testReadsInsideTheBufferComeFromIt(): void
     {
-        $window = new MatroskaFileWindow($this->open('0123456789abcdef'), 8);
+        $window = new MediaFileWindow($this->open('0123456789abcdef'), 8);
 
         self::assertSame('23', $window->read(2, 2));
         // The file changes under the window, which only a read outside the buffer sees.
@@ -44,7 +44,7 @@ final class MatroskaFileWindowTest extends TestCase
 
     public function testAReadPastTheEndOfTheFileComesBackShort(): void
     {
-        $window = new MatroskaFileWindow($this->open('0123456789'), 4);
+        $window = new MediaFileWindow($this->open('0123456789'), 4);
 
         self::assertSame('89', $window->read(8, 4));
         self::assertSame('', $window->read(20, 4));
@@ -52,7 +52,7 @@ final class MatroskaFileWindowTest extends TestCase
 
     public function testAReadLongerThanTheReadAheadIsServedWhole(): void
     {
-        $window = new MatroskaFileWindow($this->open('0123456789'), 2);
+        $window = new MediaFileWindow($this->open('0123456789'), 2);
 
         self::assertSame('123456', $window->read(1, 6));
     }
@@ -66,7 +66,7 @@ final class MatroskaFileWindowTest extends TestCase
         self::assertNotFalse($handle);
         $this->handles[] = $handle;
 
-        self::assertNull((new MatroskaFileWindow($handle, 4))->read(0, 4));
+        self::assertNull((new MediaFileWindow($handle, 4))->read(0, 4));
         self::assertStringContainsString('Bad file descriptor', PhpErrorMessage::last(''));
     }
 

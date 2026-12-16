@@ -253,6 +253,8 @@ final class TunableConstOwnershipTest extends TestCase
              . 'stop noticing its own container limits.',
         'MediaInfo/Worker/MediaFileReferences.php::SEARCH_CHUNK_BYTES'
             => 'STAY: how much of a fixed stretch is read at once, which changes no answer.',
+        'Streaming/Mp4BoxReader.php::TABLE_CHUNK_BYTES'
+            => 'STAY: how much of a table is read at once, which changes no answer.',
         'Streaming/HlsOutputDuty.php::LIMIT_FILE'
             => 'STAY: the name of the session file that holds a limit, not the limit itself.',
         'Streaming/MatroskaKeyframeIndex.php::DEFAULT_TIMESTAMP_SCALE'

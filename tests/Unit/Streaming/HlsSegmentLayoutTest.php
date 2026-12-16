@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Streaming;
 
+use App\Streaming\HlsMp4Run;
 use App\Streaming\HlsSegmentLayout;
+use App\Streaming\Mp4Keyframes;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class HlsSegmentLayoutTest extends TestCase
@@ -84,6 +87,99 @@ final class HlsSegmentLayoutTest extends TestCase
         self::assertSame($layout->duration, $parsed->duration);
     }
 
+    public function testAnMp4IsCutAtEachOfItsKeyframes(): void
+    {
+        $layout = HlsSegmentLayout::fromMp4(new Mp4Keyframes([0.0, 2.5, 22.0, 22.2, 61.0], [0.05, 2.6, 22.1, 22.3, 61.1], 0.0, null, 24000), 60.0);
+
+        self::assertNotNull($layout);
+        self::assertSame([0.0, 2.5, 22.0, 22.2], $layout->starts);
+        self::assertEquals(new HlsMp4Run(null, 0.0, '0.01', true, 0.0), $layout->mp4Run(0));
+        self::assertEquals(new HlsMp4Run(22.1, 22.0, '0.01', false, 0.0), $layout->mp4Run(2));
+        self::assertEquals($layout->mp4Run(3), $layout->mp4Run(99));
+    }
+
+    /** Only a run from the start of the file holds the pictures before 0. */
+    public function testAFirstKeyframeBelowZeroIsTheLeadInOfTheFirstRun(): void
+    {
+        $layout = HlsSegmentLayout::fromMp4(new Mp4Keyframes([-3.879, 2.0, 14.0], [-3.8, 2.1, 14.1], 0.0, null, 24000), 60.0);
+
+        self::assertNotNull($layout);
+        self::assertSame([0.0, 2.0, 14.0], $layout->starts);
+        self::assertSame(3.879, $layout->mp4Run(0)?->leadIn);
+        self::assertSame(0.0, $layout->mp4Run(1)?->leadIn);
+    }
+
+    /**
+     * A video of keyframes alone is cut in whole frames of at least 4 seconds. At 23.976 frames a
+     * second that is 96 frames, whose 4.004 s is a whole number of microseconds.
+     */
+    public function testEvenKeyframesLessThanASecondApartAreCutInGroups(): void
+    {
+        $times = array_map(static fn(int $frame): float => $frame * 1001 / 24000, range(0, 479));
+        $layout = HlsSegmentLayout::fromMp4(new Mp4Keyframes($times, $times, 0.0, 1001, 24000), 20.02);
+
+        self::assertNotNull($layout);
+        self::assertEqualsWithDelta([0.0, 4.004, 8.008, 12.012, 16.016], $layout->starts, 1e-9);
+        self::assertSame('4.004000', $layout->mp4Run(1)?->cutSeconds);
+    }
+
+    /** A cut that is no whole number of microseconds drifts away from the keyframes it names. */
+    public function testEvenKeyframesWithNoWholeCutHaveNoLayout(): void
+    {
+        $times = array_map(static fn(int $frame): float => $frame * 1001 / 30001, range(0, 479));
+
+        self::assertNull(HlsSegmentLayout::fromMp4(new Mp4Keyframes($times, $times, 0.0, 1001, 30001), 16.0));
+    }
+
+    /** The muxer counts its cuts from the first packet, which is sound at 0 when the video starts later. */
+    public function testEvenKeyframesThatDoNotStartAtZeroAreNotCutInGroups(): void
+    {
+        $dense = [0.1, 0.2, 0.3, 0.4];
+        $close = [0.1, 0.8, 1.5, 2.2];
+
+        self::assertNull(HlsSegmentLayout::fromMp4(new Mp4Keyframes($dense, $dense, 0.0, 100, 1000), 16.0));
+        self::assertSame([0.0, 0.8, 1.5, 2.2], HlsSegmentLayout::fromMp4(new Mp4Keyframes($close, $close, 0.0, 700, 1000), 16.0)?->starts);
+    }
+
+    /** @return iterable<string, array{list<float>, bool}> */
+    public static function unevenKeyframes(): iterable
+    {
+        yield 'half a second apart on average' => [[0.0, 0.2, 1.0], true];
+        yield 'closer than that' => [[0.0, 0.2, 0.9], false];
+        yield 'a single one' => [[0.0], true];
+    }
+
+    /** @param non-empty-list<float> $times */
+    #[DataProvider('unevenKeyframes')]
+    public function testUnevenKeyframesHaveALayoutUnlessTheyAreDense(array $times, bool $hasLayout): void
+    {
+        $layout = HlsSegmentLayout::fromMp4(new Mp4Keyframes($times, $times, 0.0, null, 24000), 60.0);
+
+        self::assertSame($hasLayout ? $times : null, $layout?->starts);
+    }
+
+    public function testAnMp4WithoutALengthHasNoLayout(): void
+    {
+        self::assertNull(HlsSegmentLayout::fromMp4(new Mp4Keyframes([0.0, 4.0], [0.0, 4.0], 0.0, null, 24000), 0.0));
+    }
+
+    /** A slow video can have a second keyframe decoded before 0, and its run needs the first filter too. */
+    public function testEveryStartDecodedBeforeZeroSaysSo(): void
+    {
+        $layout = HlsSegmentLayout::fromMp4(new Mp4Keyframes([0.0, 1.0, 3.0], [0.1, 1.1, 3.1], 1.0, null, 24000), 60.0);
+
+        self::assertSame([true, true, false], array_map(static fn(int $index): ?bool => $layout?->mp4Run($index)?->startsEarly, [0, 1, 2]));
+    }
+
+    public function testParseReadsWhatSerializeWroteForAnMp4(): void
+    {
+        $layout = HlsSegmentLayout::fromMp4(new Mp4Keyframes([-1.5, 2.5, 22.0], [-1.4, 2.6, 22.1], 2.5, null, 24000), 60.0);
+        self::assertNotNull($layout);
+
+        self::assertEquals($layout, HlsSegmentLayout::parse($layout->serialize()));
+        self::assertNull(HlsSegmentLayout::fromKeyframes([0.0, 2.5], 60.0)?->mp4Run(1));
+    }
+
     /** A layout file the session did not write must not steer a restart. */
     public function testParseRefusesTextItDidNotWrite(): void
     {
@@ -94,5 +190,11 @@ final class HlsSegmentLayoutTest extends TestCase
         self::assertNull(HlsSegmentLayout::parse("30.0\n0.0\n31.0\n"));
         self::assertNull(HlsSegmentLayout::parse("30.0\n0.0\nabc\n"));
         self::assertNull(HlsSegmentLayout::parse("#EXTM3U\n0.0\n"));
+        self::assertNull(HlsSegmentLayout::parse("30.0\nmp4 0.01 0.0 0.0\n"));
+        self::assertNull(HlsSegmentLayout::parse("30.0\nmp4 0.01 0.0\n0.0 0.1\n"));
+        self::assertNull(HlsSegmentLayout::parse("30.0\nmp4 x 0.0 0.0\n0.0 0.1\n"));
+        self::assertNull(HlsSegmentLayout::parse("30.0\nmp4 0.01 0.0 0.0\n0.0\n"));
+        self::assertNull(HlsSegmentLayout::parse("30.0\nmp4 0.01 0.0 0.0\n0.0 x\n"));
+        self::assertNull(HlsSegmentLayout::parse("30.0\n0.0 0.1\n"));
     }
 }

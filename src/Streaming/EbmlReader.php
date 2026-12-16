@@ -8,7 +8,7 @@ namespace App\Streaming;
  * Decodes EBML, the element format Matroska files are built from.
  *
  * Every element is an ID and a size, both variable-length integers, followed by its payload.
- * Every method reads a buffer in memory, which {@see MatroskaFileWindow} fills from the file.
+ * Every method reads a buffer in memory, which {@see MediaFileWindow} fills from the file.
  */
 final class EbmlReader
 {

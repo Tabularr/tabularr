@@ -783,6 +783,8 @@ role offers gets a component token in `tokens.css`, never a mix in its own style
 - `--state-dot-live-ring` is the halo around the live state dot.
 - `--video-frame-top` and `--video-frame-shadow` draw the subtitle style preview's video
   frame and the subtitle's drop shadow. They stand for a picture, so they ignore the theme.
+- `--video-note-bg` is the ground of a note over a player's picture, such as the one about a seek
+  that landed elsewhere, with `--white` text on it in either theme.
 
 ### Task scope
 

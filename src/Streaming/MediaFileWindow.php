@@ -11,7 +11,7 @@ namespace App\Streaming;
  * costs one seek and one read of the read-ahead size, and the headers that follow it are
  * then served from memory.
  */
-final class MatroskaFileWindow
+final class MediaFileWindow
 {
     private string $bytes = '';
 
