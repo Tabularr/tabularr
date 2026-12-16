@@ -601,6 +601,10 @@ without knowing its length. The parts keep the order of the stretches of the vid
 order, a line in two parts, more than one part through the end or one through the end that
 another part's line comes after, and the offset and factor ranges above.
 
+- The speech profile is read on the clock the player shows the video on, which counts from 0, so a
+  recording whose own clock starts far from 0 is read from that start, as
+  [VIDEO_PREVIEW_PLAYBACK.md](VIDEO_PREVIEW_PLAYBACK.md#a-file-whose-clock-starts-far-from-0) says. A
+  profile read before that rule of such a file is on the file's own clock.
 - `SpeechAligner` hands its answer over as such parts, one for each piece of the subtitle that
   moves alike, through `SpeechAlignment::change()`, which Sync to Audio and the method Against the
   Audio of both sync tasks write.

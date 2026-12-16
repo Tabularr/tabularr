@@ -322,6 +322,16 @@ describe('decideVideoPlayback()', () => {
         expect(twoStreams).toMatchObject({ canDirectPlay: false, audioIndex: 2 });
     });
 
+    it('streams a file whose clock starts far from 0, which a browser would play on that clock', async () => {
+        const info = { audio_tracks: [{ index: 1 }], needs_transcode: false, video_mime: null };
+
+        const late = await decideVideoPlayback(host(), new AbortController(), { ...info, starts_far_from_zero: true });
+        const near = await decideVideoPlayback(host(), new AbortController(), { ...info, starts_far_from_zero: false });
+
+        expect(late).toMatchObject({ outcome: 'play', canDirectPlay: false, videoCodecParam: '' });
+        expect(near.canDirectPlay).toBe(true);
+    });
+
     it('streams over HLS when the browser cannot open the container, as Safari with Matroska', async () => {
         const canPlayType = vi.spyOn(HTMLMediaElement.prototype, 'canPlayType')
             .mockImplementation((type) => (type === 'video/x-matroska' ? '' : 'maybe'));

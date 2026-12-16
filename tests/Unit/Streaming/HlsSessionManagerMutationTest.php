@@ -26,6 +26,7 @@ use Tests\Support\ToolPaths;
 /** Holds preparation guards, skeleton writes, and lock release through a fake supervisor. */
 final class HlsSessionManagerMutationTest extends TestCase
 {
+    use \Tests\Support\Streaming\AnswersSourceProbes;
     use CreatesTemporaryDirectories;
 
     /** @return iterable<string, array{string, ?float, bool}> */
@@ -90,6 +91,7 @@ final class HlsSessionManagerMutationTest extends TestCase
             $supervisor,
             new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)),
             new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
+            self::sourceProbe(),
             new MatroskaKeyframeFrames(self::createStub(LoggerInterface::class)),
         );
 
@@ -114,7 +116,7 @@ final class HlsSessionManagerMutationTest extends TestCase
         $supervisor->expects(self::once())->method('acquireSessionLock')->willReturn(false);
         $supervisor->expects(self::never())->method('launchDetached');
         $supervisor->expects(self::never())->method('releaseSessionLock');
-        $manager = new HlsSessionManager(self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class), new HlsPlaylistBuilder(), new HlsFfmpegCommandBuilder(self::createStub(FfmpegCapabilities::class), ToolPaths::offPath()), $supervisor, new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)), new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)), new MatroskaKeyframeFrames(self::createStub(LoggerInterface::class)));
+        $manager = new HlsSessionManager(self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class), new HlsPlaylistBuilder(), new HlsFfmpegCommandBuilder(self::createStub(FfmpegCapabilities::class), ToolPaths::offPath()), $supervisor, new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)), new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)), self::sourceProbe(), new MatroskaKeyframeFrames(self::createStub(LoggerInterface::class)));
         self::assertFalse($manager->prepareHlsSession(HlsSubject::mediaFile(7, $root . '/source', static fn(): float => 10.0), 0, 'session', $root, $root . '/playlist', $root . '/lock', null, 'full'));
     }
 }

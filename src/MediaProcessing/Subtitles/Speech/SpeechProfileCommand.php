@@ -19,7 +19,9 @@ use App\Core\Process\CommandLine;
  *
  * The profile keeps the container's timeline: `-copyts` keeps the times the file holds, and the
  * first resample pads the track with silence from time 0 and fills any gap in it, so value n is
- * hundredth n of the subtitle's own clock however late the track starts. FFmpeg decodes on one
+ * hundredth n of the subtitle's own clock however late the track starts. A file whose own clock
+ * starts far from 0, as a recording of a broadcast's does, is played from 0, so its profile counts
+ * from that start too, which `-start_at_zero` takes off every time as the player does. FFmpeg decodes on one
  * thread, which is how the read was measured, at about two and a half cores for the filters.
  */
 final class SpeechProfileCommand
@@ -39,13 +41,15 @@ final class SpeechProfileCommand
 
     /**
      * The command that reads this track of this file, from FFmpeg's command line with nothing
-     * after its program.
+     * after its program. $shift is {@see \App\Streaming\SourceFacts::shift()} of the file.
      */
-    public static function build(CommandLine $ffmpeg, string $path, SpeechAudioTrack $track): CommandLine
+    public static function build(CommandLine $ffmpeg, string $path, SpeechAudioTrack $track, float $shift = 0.0): CommandLine
     {
         return $ffmpeg
             ->with('-nostdin', '-hide_banner', '-loglevel', 'error')
-            ->with('-threads', '1', '-copyts', '-i', $path)
+            ->with('-threads', '1', '-copyts')
+            ->withWhen($shift !== 0.0, '-start_at_zero')
+            ->with('-i', $path)
             ->with('-map', '0:a:' . $track->index)
             ->with('-af', self::filterChain($track->channel()))
             ->with('-f', 'f32le', 'pipe:1');
