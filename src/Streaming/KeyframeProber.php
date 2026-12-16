@@ -23,6 +23,14 @@ use App\Core\Utils\Json;
  */
 final class KeyframeProber
 {
+    /**
+     * How far before the target each look goes, in seconds. Most files have a keyframe within the
+     * first. A video with keyframes minutes apart, or a target past the end of the video, needs a
+     * longer one, and each look reads only the part the one before it did not. The longest ones are
+     * for a file that is cut short, where there is nothing to read until the part that exists.
+     */
+    private const array WINDOWS_SECONDS = [15.0, 60.0, 240.0, 960.0, 3840.0, 15360.0];
+
     public function __construct(
         private readonly LoggerInterface $logger,
         private readonly ToolPathResolver $toolPaths,
@@ -31,7 +39,7 @@ final class KeyframeProber
 
     /**
      * Finds the real video keyframe at or before $targetTime by asking ffprobe to decode
-     * only the keyframes in a window leading up to it.
+     * only the keyframes in a window leading up to it, and in longer ones when it holds none.
      *
      * -c:v copy can only start output at an actual keyframe, and it cannot trim mid-GOP.
      * Real GOP boundaries rarely land on the app's 4-second segment grid, so a seek
@@ -47,48 +55,92 @@ final class KeyframeProber
             return 0.0;
         }
 
-        $windowSeconds = 15.0;
-        $windowStart = max(0.0, $targetTime - $windowSeconds);
+        $windowEnd = $targetTime;
+        foreach (self::WINDOWS_SECONDS as $windowSeconds) {
+            $windowStart = max(0.0, $targetTime - $windowSeconds);
+            $found = $this->lastKeyframeIn($realFilePath, $windowStart, $windowEnd, $targetTime);
+            if ($found !== null || $windowStart <= 0.0) {
+                return $found === false ? null : $found;
+            }
+            $windowEnd = $windowStart;
+        }
+
+        return null;
+    }
+
+    /**
+     * The last keyframe at or before $targetTime that ffprobe shows between two times, null when it
+     * shows none, and false when it failed or took too long, after which a longer look is no use.
+     */
+    private function lastKeyframeIn(string $realFilePath, float $windowStart, float $windowEnd, float $targetTime): float|false|null
+    {
         // ffprobe's "start%end" read_intervals syntax. As an argv element the literal
         // `%` needs no quoting. Through a Windows shell, escapeshellarg() replaces it
         // with a space, which leaves ffprobe two numbers it cannot parse as an
         // interval.
-        $interval = number_format($windowStart, 3, '.', '') . '%' . number_format($targetTime, 3, '.', '');
+        $interval = number_format($windowStart, 3, '.', '') . '%' . number_format($windowEnd, 3, '.', '');
 
         // pkt_pts_time was renamed to pts_time in ffmpeg 5.0. Both names are requested,
         // because ffprobe ignores an unknown entry, and this works on either side of the
         // rename. With only the old name a modern ffprobe returns frames carrying no
         // timestamp field, every lookup answers not_found, and every seek degrades to
         // the naive grid.
+        //
+        // It keeps its complaints to itself, because the runner returns them in the middle of
+        // the JSON, which then cannot be read. A file that is cut short has many.
         $cmd = $this->toolPaths->commandLine(ExternalTool::Ffprobe)
-            ->with('-v', 'error', '-select_streams', 'v:0', '-skip_frame', 'nokey')
+            ->with('-v', 'quiet', '-select_streams', 'v:0', '-skip_frame', 'nokey')
             ->with('-show_entries', 'frame=pts_time,pkt_pts_time,key_frame')
             ->with('-read_intervals', $interval)
             ->with('-print_format', 'json')
             ->with(WindowsLongPath::forToolArgument($realFilePath));
 
         // An argv command rather than shell_exec(), which takes a string and always runs
-        // it through a shell. ffprobe writes its JSON on stdout and its complaints on
-        // stderr, and the runner returns both.
-        $output = $this->capture($cmd);
+        // it through a shell.
+        [$output, $answered] = $this->capture($cmd);
         $keyframeTime = $this->parseLastKeyframeAtOrBefore($output, $targetTime);
 
         $this->logger->debug('findPrecedingKeyframeTime()'
-            . ' target=' . $targetTime . ' window_start=' . $windowStart
+            . ' target=' . $targetTime . ' window_start=' . $windowStart . ' window_end=' . $windowEnd
             . ' result=' . ($keyframeTime !== null ? $keyframeTime : 'not_found'), LogChannel::HLS);
 
-        return $keyframeTime;
+        return $keyframeTime ?? ($answered ? null : false);
     }
 
     /**
-     * Run a probe and return its combined stdout and stderr, whatever its exit code.
+     * The time of the last packet in a segment ffmpeg wrote, or null for one without packets. The
+     * segment keeps the times of the file it was cut from, so this is where the next one goes on.
+     */
+    public function lastPacketTime(string $segmentPath): ?float
+    {
+        [$output] = $this->capture($this->toolPaths->commandLine(ExternalTool::Ffprobe)
+            ->with('-v', 'quiet', '-show_entries', 'packet=pts_time', '-print_format', 'json')
+            ->with(WindowsLongPath::forToolArgument($segmentPath)));
+        $data = Json::decodeValue($output, $jsonError);
+        $packets = is_array($data) && is_array($data['packets'] ?? null) ? $data['packets'] : [];
+        $times = [];
+        foreach ($packets as $packet) {
+            $time = is_array($packet) ? $packet['pts_time'] ?? null : null;
+            if (is_numeric($time)) {
+                $times[] = (float) $time;
+            }
+        }
+
+        return $times === [] ? null : max($times);
+    }
+
+    /**
+     * Run a probe and return its combined stdout and stderr, whatever its exit code, and whether
+     * it succeeded.
      *
      * The lookup is best effort. Its caller reads output it cannot parse as "fall back to
      * the naive grid estimate", so a failure is a debug line rather than a Result. The
      * runner reads both streams while ffprobe runs, which a damaged file needs, because it
      * makes ffprobe fill stderr with an error per bad packet before stdout closes.
+     *
+     * @return array{string, bool}
      */
-    private function capture(CommandLine $cmd): string
+    private function capture(CommandLine $cmd): array
     {
         $result = $this->commands->run($cmd, logDebug: false, timeoutSeconds: SettingsRegistry::KEYFRAME_PROBE_TIMEOUT_SECONDS);
         $output = $this->commands->output();
@@ -97,7 +149,7 @@ final class KeyframeProber
             $this->logger->debug('Keyframe probe failed: ' . $result->getMessage(), LogChannel::HLS);
         }
 
-        return $output;
+        return [$output, $result->isSuccess()];
     }
 
     /** Parses ffprobe JSON frame output, returning the latest keyframe pts at or before $targetTime. */

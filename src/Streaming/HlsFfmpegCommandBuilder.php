@@ -30,6 +30,9 @@ final class HlsFfmpegCommandBuilder
     public const string BITMAP_BURN_FULL = 'full';
     public const string BITMAP_BURN_PREVIEW = 'preview';
 
+    /** How many seconds of the file a run writes at full speed before it slows down to its paced rate. */
+    public const int UNPACED_SECONDS = 40;
+
     /**
      * The height {@see self::BITMAP_BURN_PREVIEW} caps its output at.
      *
@@ -40,12 +43,23 @@ final class HlsFfmpegCommandBuilder
     private const int BURN_PREVIEW_MAX_HEIGHT = 480;
 
     /**
-     * How far past a layout keyframe a stream-copy restart puts `-ss`.
+     * How far past a keyframe a stream-copy restart of a Matroska file puts `-ss`.
      *
      * ffmpeg seeks 3/23 s before `-ss` when the video has B-frames, which lands on the
      * keyframe before the one the restart names and shifts every segment number by one.
      */
-    private const float LAYOUT_SEEK_MARGIN = 0.131;
+    private const float MATROSKA_SEEK_MARGIN = 0.131;
+
+    /**
+     * A run of a Matroska file whose first keyframe is shown before this many seconds can hold a
+     * picture that is decoded before 0, because B-frames move decoding ahead of showing by a few
+     * frames. A run that starts later gets no `setts` filter, because ffmpeg 5.1 gives the first
+     * picture of such a run a wrong time when the filter is there.
+     */
+    public const float EARLY_START_SECONDS = 0.25;
+
+    /** The least decode time the {@see trueTimeOptions()} filter gives a packet, in ticks. */
+    private const string LEAST_DECODE_TICKS = 'N*ceil(1/(90000*TB))';
 
     /** How long the pictures of a lead-in take, as a part of the time they span. */
     private const float LEAD_IN_SHARE = 0.005;
@@ -71,9 +85,12 @@ final class HlsFfmpegCommandBuilder
      * is burned into the video, whether it is bitmap or text.
      *
      * With $followsLayout the session serves a {@see HlsSegmentLayout}. The encode cuts
-     * at every keyframe, a re-encode places its keyframes on the layout's grid, and a
-     * stream-copy restart's $seekTime names the layout keyframe it starts at. An MP4's session
-     * gives its {@see HlsMp4Run} as well, which says where to seek and where to cut.
+     * at every keyframe, and a re-encode places its keyframes on the layout's grid. A
+     * stream-copy restart's $seekTime names the keyframe it starts at, as a time in the file. An
+     * MP4's session gives its {@see HlsMp4Run} as well, which says where to seek and where to cut.
+     * $isMatroska says that the source is an MKV or a WebM, with a layout or without one, whose
+     * copied video takes a step past its keyframe in a restart and keeps its true times from 0.
+     * $firstKeyframe is the time its first keyframe is shown, which a first run starts at.
      */
     public function build(
         string $realFilePath,
@@ -87,6 +104,8 @@ final class HlsFfmpegCommandBuilder
         HlsVideoMode $videoMode = HlsVideoMode::Copy,
         bool $followsLayout = false,
         ?HlsMp4Run $mp4Run = null,
+        bool $isMatroska = false,
+        float $firstKeyframe = 0.0,
     ): CommandLine {
         $reencodes = $subtitleTrackIndex !== null || $videoMode->reencodes();
         $parts = ['-nostdin'];
@@ -105,7 +124,7 @@ final class HlsFfmpegCommandBuilder
             // per segment after a seek, longer than the player and the segment-wait
             // loop tolerate.
             $parts[] = '-readrate_initial_burst';
-            $parts[] = '40';
+            $parts[] = (string) self::UNPACED_SECONDS;
         }
         if ($seekTime !== null && $seekTime > 0) {
             if (!$reencodes) {
@@ -120,18 +139,19 @@ final class HlsFfmpegCommandBuilder
                 // for a burned-in subtitle or for a codec the browser cannot decode,
                 // accurate seek already trims both streams to the same timestamp.
                 $parts[] = '-noaccurate_seek';
-            }
-            if ($mp4Run?->seek !== null && !$reencodes) {
                 // -ss counts from the first time in the file unless this option makes it a time
-                // of the file, and an MP4 whose video or sound starts late has a first time past 0.
+                // of the file. A keyframe's time is one, and a file's first time can be above 0,
+                // as in a transport stream, or just below it, as the sound of many an MKV is.
                 $parts[] = '-seek_timestamp';
                 $parts[] = '1';
-                $parts[] = '-ss';
-                $parts[] = number_format($mp4Run->seek, 6, '.', '');
-            } else {
-                $parts[] = '-ss';
-                $parts[] = number_format($followsLayout && !$reencodes ? $seekTime + self::LAYOUT_SEEK_MARGIN : $seekTime, 3, '.', '');
             }
+            $parts[] = '-ss';
+            $parts[] = match (true) {
+                $reencodes            => number_format($seekTime, 3, '.', ''),
+                $mp4Run?->seek !== null => number_format($mp4Run->seek, 6, '.', ''),
+                $isMatroska           => number_format($seekTime + self::MATROSKA_SEEK_MARGIN, 3, '.', ''),
+                default               => number_format($seekTime, 3, '.', ''),
+            };
         }
         $parts[] = '-i';
         $parts[] = WindowsLongPath::forToolArgument($realFilePath);
@@ -214,7 +234,9 @@ final class HlsFfmpegCommandBuilder
                 $parts[] = '-c:v';
                 $parts[] = 'copy';
                 if ($mp4Run !== null) {
-                    array_push($parts, ...self::trueTimeOptions($mp4Run));
+                    array_push($parts, ...self::trueTimeOptions($mp4Run->startsEarly, $mp4Run->leadIn, $mp4Run->start));
+                } elseif ($isMatroska && ($seekTime ?? $firstKeyframe) < self::EARLY_START_SECONDS) {
+                    array_push($parts, ...self::trueTimeOptions(true, 0.0, 0.0));
                 }
             }
             $parts[] = '-c:a';
@@ -279,7 +301,7 @@ final class HlsFfmpegCommandBuilder
     }
 
     /**
-     * The filters that keep the copied segments of an MP4 at the times its layout names.
+     * The filters that keep copied segments at the times the file gives their pictures and sound.
      *
      * A muxer takes no time below 0, so ffmpeg moves the whole run later when it meets one, which
      * a run from the start of the file always does: the first picture of a video with B-frames is
@@ -292,27 +314,31 @@ final class HlsFfmpegCommandBuilder
      * order and share a moment at the start, which {@see LEAD_IN_SHARE} and
      * {@see LEAD_IN_LEAST_SECONDS} set, and the picture that belongs at 0 comes right after them.
      *
-     * Only a run whose first picture is decoded before 0 gets the first filter, and the filter
-     * keeps the clock of the file. ffmpeg 5.1 can change the clock of the stream after the first
-     * packet, which the filter holds back, and it takes the filter's `time_base` option for the
-     * packets and not for the muxer. Either puts pictures at wrong times.
+     * Only a run whose first picture can be decoded before 0 gets the first filter, and the filter
+     * keeps the clock of the file. ffmpeg 5.1 can change the clock of an MP4's stream after the
+     * first packet, which the filter holds back, and it takes the filter's `time_base` option for
+     * the packets and not for the muxer. Either puts pictures at wrong times. An AVI never gets the
+     * filter, because its packets carry no display time for it to keep.
      *
+     * @param bool $startsEarly whether the run's first picture can be decoded before 0
+     * @param float $leadIn how long before 0 the first picture is, which an MP4's edit list hides
+     * @param float $start the time of the run's first segment, before which no sound is kept
      * @return list<string>
      */
-    private static function trueTimeOptions(HlsMp4Run $run): array
+    private static function trueTimeOptions(bool $startsEarly, float $leadIn, float $start): array
     {
-        $least = 'N*ceil(1/(90000*TB))';
+        $least = self::LEAST_DECODE_TICKS;
         $time = 'PTS';
-        if ($run->leadIn > 0.0) {
-            $share = max(self::LEAD_IN_LEAST_SECONDS, self::LEAD_IN_SHARE * $run->leadIn);
+        if ($leadIn > 0.0) {
+            $share = max(self::LEAD_IN_LEAST_SECONDS, self::LEAD_IN_SHARE * $leadIn);
             // A tenth of the moment stays free for the order the pictures are decoded in.
-            $time = sprintf('if(lt(PTS\,0)\,(0.1*%1$.6f+(PTS-STARTPTS)*TB*%2$.6f)/TB\,max(PTS\,%1$.6f/TB))', $share, 0.9 * $share / $run->leadIn);
+            $time = sprintf('if(lt(PTS\,0)\,(0.1*%1$.6f+(PTS-STARTPTS)*TB*%2$.6f)/TB\,max(PTS\,%1$.6f/TB))', $share, 0.9 * $share / $leadIn);
         }
 
         return [
-            ...($run->startsEarly ? ['-bsf:v', 'setts=pts=max(' . $time . '\,' . $least . '):dts=max(DTS\,' . $least . ')'] : []),
+            ...($startsEarly ? ['-bsf:v', 'setts=pts=max(' . $time . '\,' . $least . '):dts=max(DTS\,' . $least . ')'] : []),
             '-bsf:a',
-            'noise=drop=lt(pts*tb\,' . sprintf('%.6f', $run->start) . ')',
+            'noise=drop=lt(pts*tb\,' . sprintf('%.6f', $start) . ')',
         ];
     }
 

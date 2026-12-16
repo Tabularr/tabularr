@@ -14,6 +14,9 @@ covers:
   - src/Streaming/HlsSessionManager.php
   - src/Streaming/HlsSegmentLayout.php
   - src/Streaming/HlsMp4Run.php
+  - src/Streaming/HlsEncodeRun.php
+  - src/Streaming/HlsPlaylistBuilder.php
+  - src/Streaming/KeyframeProber.php
   - src/Streaming/MatroskaKeyframeIndex.php
   - src/Streaming/Mp4KeyframeIndex.php
   - src/Streaming/Mp4SampleTimes.php
@@ -300,7 +303,19 @@ for the whole session, and a copied video can only be cut at a keyframe. So
 keyframes, and keeps it in the session's `.segment_layout` for the restarts that seeks cause.
 
 A seek made while the stream still loads is kept in the player and made at its first picture,
-because the load starts the video at a position of its own.
+because the load starts the video at a position of its own. That holds for every load: the first
+one, a change of the sound track, a subtitle that is burned in or taken out, and the recovery from a
+stall. `mountVideoPlayer()` notes where the video was and whether it played before it takes the old
+stream away, and a load that replaces one still under way takes both over, so the video goes on from
+the same place, playing or paused as it was. A place picked on the time bar counts as a seek too.
+
+A copied video is opened at a time of the file with `-seek_timestamp`. Without that option ffmpeg
+counts from the first time in the file, which is just below 0 in an MKV whose sound was made by
+ffmpeg as AC-3, E-AC-3, or Opus, and a restart then began one keyframe early.
+
+A seek stops the ffmpeg that runs and starts another. The segment the old one was writing is deleted,
+because it ends where ffmpeg was stopped and not where the playlist says, and a player that played
+on into it would skip the rest.
 
 | File | Where its segments start |
 |---|---|
@@ -324,8 +339,13 @@ the segments ffmpeg 5.1, 7.1, and 9.1 cut:
 - ffmpeg moves a whole run later when it begins below 0, which the decode times of a video with
   B-frames do. The first run of an MP4 then stood 0.08 s late, or as long as two frames where
   frames are slow. `HlsFfmpegCommandBuilder` raises those decode times with the `setts` filter and
-  drops the sound before the run with `noise`, so the segments keep the times in the file. A
-  Matroska file's first run is still 0.08 s late.
+  drops the sound before the run with `noise`, so the segments keep the times in the file. The
+  first run of an MKV or a WebM gets the same two filters, with Cues and without them, and so does a
+  restart at a keyframe shown in the first quarter of a second. A run that starts later gets no
+  `setts` filter, because nothing in it is decoded before 0, and ffmpeg 5.1 gives the first picture
+  of such a run a wrong time when the filter is there. A converted
+  video and one with burned-in subtitles are still 0.08 s late until the first seek that starts
+  ffmpeg again.
 - An edit list that starts inside a group of pictures, as `ffmpeg -ss … -c copy` writes it, keeps
   the pictures before the start for the decoder. They share the first 20 ms of the stream, or
   half a percent of the time they span when that is longer.
@@ -335,8 +355,9 @@ the segments ffmpeg 5.1, 7.1, and 9.1 cut:
   video of keyframes alone one frame early, which still holds the moment asked for.
 
 These files have no list: a fragmented MP4, whose keyframes are spread over the file, an MP4
-whose edit list joins several parts of the video, and one whose keyframes are unevenly spaced
-less than half a second apart on average. The sizes and the counts in the file are not trusted.
+whose edit list joins several parts of the video, one whose keyframes are unevenly spaced
+less than half a second apart on average, and one that is cut short or still being copied, whose
+moov can name keyframes the file does not hold. The sizes and the counts in the file are not trusted.
 A table is read 64 KB at a time, a count is checked against its box, and a file with a table of
 more than 3 million entries, or with more than 500,000 keyframes, has no list. Reading the
 tables of a two-hour film of 172,000 frames whose moov is at its end takes about 45 ms from a
@@ -345,9 +366,18 @@ local disk.
 ### A file without a list
 
 A transport stream, an FLV, an H.264 or HEVC AVI without B-frames, an MKV or a WebM without Cues,
-and the MP4 files above play by the guess. A seek there can fetch a segment whose video starts
-seconds or minutes away, and shaka jumps to its first picture.
+and the MP4 files above play by the guess. The player seeks on the times of the playlist it read,
+so the session keeps that playlist in `.served.m3u8` and reads the player's times from it.
 
+A seek to a segment that ffmpeg has not written starts a restart. `KeyframeProber` finds the
+keyframe before the time the player means, and the restart writes the requested segment first, from
+that keyframe on, so the video plays from the time that was asked for. The number of such a segment
+says nothing about where it stands in the file, so the restart deletes the later segments of an
+earlier run. The segment after one that exists goes on from where that one ends, because a player
+that plays on asks for it.
+
+A segment ffmpeg has already written is served as it is, and its video can start seconds or minutes
+away from the time the guess gives it. Shaka then jumps to its first picture.
 `app/player-seek-note` then says so over the picture for a few seconds, as in "This video can only
 start at certain points, so it plays from 1:46 instead of 1:21." It compares where the seek landed
 with where it was asked to, and shows past a difference of one second, so it needs no list of such
@@ -355,6 +385,31 @@ files. It stands between the subtitles at the top and at the bottom, in a live r
 reader follows, and it goes at the next seek. It never shows for a file that plays directly, for a
 seek to the start, or for a move the player made itself, such as out of a stall or after a change
 of the sound track.
+
+### The end of a file without a list
+
+The guess can name more segments than the file has, and a file that is cut short has fewer than its
+length says. `HlsSessionManager::lastRun()` reads from ffmpeg's own list what its last run wrote. The
+run has reached the end of the file when ffmpeg ended by itself and closed that list. An end well
+short of the file's length counts only for a restart that wrote little, because ffmpeg closes its
+list as well when something else ends it, such as a restart of Tabularr's service.
+
+- A request for a later segment, for a time at or after the start of the last one, is answered with
+  the last one there is. A segment that is slow, a canceled session, and a run that failed are
+  answered as any missing segment is.
+- The last segment carries the header `X-Tabularr-Last-Segment`, and `watchStreamEnd()` in `app/player-mount` then
+  ends the stream in shaka. So the video plays to its real end, the time bar shows its real length,
+  and nothing asks for a segment again.
+- Shaka only jumps forward to a picture. When the time asked for is past the real end, the player
+  moves back to the first picture before the end, and the note names the time.
+- The guessed playlist ends with 100 spare segments of a millisecond each. A restart begins before
+  the time it is asked for, so near the end it can write more segments than the guess has names for.
+
+A click in the last minutes of a film of 20 minutes shows its picture within 0.4 to 1.8 seconds, as
+measured with a TS, a fragmented MP4, and an MKV without Cues on a local disk.
+
+A transport stream whose own clock does not start near 0, as in most recordings of a broadcast, does
+not play, because its segments carry times far past the end of the playlist.
 
 ## How much a preview may write
 

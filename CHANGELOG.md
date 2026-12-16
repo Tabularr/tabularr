@@ -447,8 +447,22 @@ All notable changes to this project are documented here. The format follows
   M4V, or a MOV, a click on a subtitle's line or on the time bar could then play the video from
   seconds or minutes away, or not at all near its end. It now plays from the moment you chose, as an
   MKV does. A file that holds no list of the points its picture can start at, such as a TS or an FLV,
-  can still go on from another moment, and the player then says so for a few seconds, as in "This
-  video can only start at certain points, so it plays from 1:46 instead of 1:21."
+  now usually does too, and its time bar shows its real length. When it goes on from another moment,
+  the player says so for a few seconds, as in "This video can only start at certain points, so it
+  plays from 1:46 instead of 1:21." A click in the last minutes of such a file, or past its end,
+  plays the end of the video, where it showed nothing before.
+- **UI — An MKV plays at its true times from the first second.** While Tabularr converted only the
+  sound of an MKV or a WebM, its picture and sound ran 0.08 seconds late against its subtitles until
+  the first time you moved to another moment. They now match the file from the start.
+- **UI — The video player keeps your place when its stream changes.** When you burned a subtitle in,
+  a click made at that moment was lost and a playing video stopped, and changing the sound track
+  twice in a row sent the video back to its start. The player now goes to the last moment you chose,
+  and goes on playing or stays paused as it was.
+- **UI — A converted video no longer skips a part when you come back to it.** When you moved to
+  another moment and later came back, the video could jump over the part that was being converted
+  when you left, which could be half a minute.
+- **UI — On Windows, moving through a converted video leaves no conversions running.** Each time you
+  moved to another moment, the conversion before it went on to the end of the film in the background.
 - **Library — A title folder gets no empty ID tag.** Sonarr and Radarr write an empty tag, such as
   `{tmdb-}`, into the folder name of a title whose ID they do not know, and Rename Title Folders to
   Match Media Manager gave the folder that name. The tag is now left out, and Find Renamed Title

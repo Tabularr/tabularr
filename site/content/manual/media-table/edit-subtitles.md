@@ -100,7 +100,7 @@ When fewer than four cues would fit, the video starts *Hidden* until you choose 
 
 A video with more than one audio track has an *Audio* menu under the player, here and in the preview panel beside the list, which names each track by its language, format, and channels, as the player of the {page:MediaTable} does. It starts on the audio in the subtitle's language, because you check the timing of a subtitle against the speech it writes down, and on the video's default audio when no track has that language. In the *Sync to Audio* step it starts on the track the check listened to instead, so you hear the speech the lines were compared with. Choosing another track keeps playing from the same moment. The track you choose stays chosen for that video while the dialog is open, in every step and for every subtitle of the video, and a new dialog starts over.
 
-Double-clicking a cue plays the video from the start of that cue. Some files, such as a TS or an FLV, hold no list of the points their picture can start at, so the video may go on from a later or an earlier moment, and the player then names both times for a few seconds. [File Preview](the-detail-panel.md) says which files those are.
+Double-clicking a cue plays the video from the start of that cue. Some files, such as a TS or an FLV, hold no list of the points their picture can start at. The video then usually plays from the cue as well. When it cannot, it goes on from a later or an earlier moment, and the player names both times for a few seconds. [File Preview](the-detail-panel.md) says which files those are.
 
 With one subtitle selected, or in a narrow window, the list on the left starts folded to a narrow strip. The arrow on the strip opens it.
 

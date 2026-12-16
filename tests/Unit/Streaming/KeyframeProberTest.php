@@ -228,7 +228,7 @@ final class KeyframeProberTest extends TestCase
         $commands = $this->createMock(CommandRunner::class);
         $commands->expects(self::once())->method('run')
             ->with(self::callback(static fn(CommandLine $command): bool => $command->argv() === [
-                'ffprobe', '-v', 'error', '-select_streams', 'v:0', '-skip_frame', 'nokey',
+                'ffprobe', '-v', 'quiet', '-select_streams', 'v:0', '-skip_frame', 'nokey',
                 '-show_entries', 'frame=pts_time,pkt_pts_time,key_frame', '-read_intervals', $interval,
                 '-print_format', 'json', $path,
             ]), null, false)->willReturn(Result::success());
@@ -236,6 +236,54 @@ final class KeyframeProberTest extends TestCase
         $commands->expects(self::once())->method('clearOutput');
         $prober = new KeyframeProber(self::createStub(LoggerInterface::class), ToolPaths::offPath(), $commands);
         self::assertSame(4.0, $prober->findPrecedingKeyframeTime($path, $target));
+    }
+
+    /**
+     * A late click can ask for a time minutes after the last keyframe, or past the end of the
+     * video, where the first look finds none. Each longer one reads only what is new to it.
+     */
+    public function testALongerLookFollowsAWindowWithoutAKeyframe(): void
+    {
+        $intervals = [];
+        $commands = self::createStub(CommandRunner::class);
+        $commands->method('run')->willReturnCallback(static function (CommandLine $command) use (&$intervals): Result {
+            $argv = $command->argv();
+            $intervals[] = $argv[array_search('-read_intervals', $argv, true) + 1];
+
+            return Result::success();
+        });
+        $commands->method('output')->willReturnCallback(static function () use (&$intervals): string {
+            return count($intervals) < 3 ? '{"frames":[]}' : '{"frames":[{"key_frame":1,"pts_time":"1001.5"}]}';
+        });
+        $prober = new KeyframeProber(self::createStub(LoggerInterface::class), ToolPaths::offPath(), $commands);
+
+        self::assertSame(1001.5, $prober->findPrecedingKeyframeTime('/media/film.ts', 1216.0));
+        self::assertSame(['1201.000%1216.000', '1156.000%1201.000', '976.000%1156.000'], $intervals);
+    }
+
+    /** A probe that failed or took too long would do so again, and the click waits meanwhile. */
+    public function testAFailedProbeIsNotFollowedByALongerOne(): void
+    {
+        $commands = $this->createMock(CommandRunner::class);
+        $commands->expects(self::once())->method('run')->willReturn(Result::commandFailure('Timed out'));
+        $commands->method('output')->willReturn('');
+        $prober = new KeyframeProber(self::createStub(LoggerInterface::class), ToolPaths::offPath(), $commands);
+
+        self::assertNull($prober->findPrecedingKeyframeTime('/media/film.ts', 1216.0));
+    }
+
+    /** The next segment goes on after the last picture or sound of this one, whichever is later. */
+    public function testTheLastPacketOfASegmentIsTheLatestOne(): void
+    {
+        $answers = ['{"packets":[{"pts_time":"10.5"},{"pts_time":"12.25"},{"pts_time":"N/A"},{"pts_time":"11.0"},{}]}', '{"packets":[]}', 'not json'];
+        $commands = self::createStub(CommandRunner::class);
+        $commands->method('run')->willReturn(Result::success());
+        $commands->method('output')->willReturnOnConsecutiveCalls(...$answers);
+        $prober = new KeyframeProber(self::createStub(LoggerInterface::class), ToolPaths::offPath(), $commands);
+
+        self::assertSame(12.25, $prober->lastPacketTime('/hls/seg_00004.ts'));
+        self::assertNull($prober->lastPacketTime('/hls/seg_00004.ts'));
+        self::assertNull($prober->lastPacketTime('/hls/seg_00004.ts'));
     }
 
     public function testUnorderedKeyframesAndModernTimestampPrecedence(): void

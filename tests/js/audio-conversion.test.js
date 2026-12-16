@@ -39,6 +39,13 @@ function installFakeShaka() {
                 return Promise.resolve();
             }
 
+            getNetworkingEngine() {
+                return {registerResponseFilter: () => undefined};
+            }
+
+            addEventListener() {
+            }
+
             configure() {
             }
 

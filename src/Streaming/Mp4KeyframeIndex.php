@@ -32,6 +32,8 @@ final class Mp4KeyframeIndex
     /** The most frames of a video that is read, which is a day at 230 frames a second. */
     private const int MAX_SAMPLES = 20000000;
 
+    private const string MEDIA_BOX = 'mdat';
+
     private const string VIDEO_HANDLER = 'vide';
 
     /** The sample group whose frames ffmpeg takes for keyframes besides those stss lists. */
@@ -56,7 +58,7 @@ final class Mp4KeyframeIndex
             }
             stream_set_read_buffer($handle, 0);
             $reader = new Mp4BoxReader($handle, $stat['size']);
-            $keyframes = $this->read($reader, $stat['size']);
+            $keyframes = $this->read($handle, $reader, $stat['size']);
             $result = $keyframes === null && $reader->failure() !== null
                 ? $reader->failure()
                 : Result::successWithNullableObject($keyframes, Mp4Keyframes::class);
@@ -72,7 +74,8 @@ final class Mp4KeyframeIndex
         return $result;
     }
 
-    private function read(Mp4BoxReader $reader, int $fileBytes): ?Mp4Keyframes
+    /** @param resource $handle */
+    private function read($handle, Mp4BoxReader $reader, int $fileBytes): ?Mp4Keyframes
     {
         // A file of another kind has no boxes, so its first bytes are never read as a size.
         if ($fileBytes < 8 || !in_array($reader->bytes(4, 4), self::FIRST_BOXES, true)) {
@@ -80,11 +83,29 @@ final class Mp4KeyframeIndex
         }
         foreach ($reader->boxes(0, $fileBytes) as $box) {
             if ($box['type'] === 'moov') {
-                return $this->readMovie($reader, $box);
+                return self::mediaIsCutShort(new Mp4BoxReader($handle, $fileBytes), $box['start'] + $box['size'], $fileBytes)
+                    ? null
+                    : $this->readMovie($reader, $box);
             }
         }
 
         return null;
+    }
+
+    /**
+     * Whether the media after the moov box is longer than the file. A moov that stands first is
+     * whole while the rest of the file is still being copied, or was never copied, and it lists
+     * keyframes the file does not hold.
+     */
+    private static function mediaIsCutShort(Mp4BoxReader $reader, int $position, int $fileBytes): bool
+    {
+        foreach ($reader->boxes($position, $fileBytes) as $box) {
+            if ($box['type'] === 'moof') {
+                break;
+            }
+        }
+
+        return $reader->cutShort() === self::MEDIA_BOX;
     }
 
     /** @param array{type: string, start: int, size: int} $moov */
