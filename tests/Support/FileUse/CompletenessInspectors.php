@@ -100,6 +100,6 @@ final class CompletenessInspectors
             }
         };
 
-        return new MediaCompletenessInspector($executor, ToolPaths::offPath(), new SpyLogger(), platform: HostPlatform::Linux);
+        return new MediaCompletenessInspector($executor, ToolPaths::offPath(), new SpyLogger(), new MatroskaKeyframeIndex(new SpyLogger()), HostPlatform::Linux);
     }
 }
