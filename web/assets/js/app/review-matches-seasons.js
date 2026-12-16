@@ -14,7 +14,8 @@
  * swapped in later draws with the same pair even where the browser refuses storage.
  *
  * In an Episode Matching card a click on an order's name opens the card on that order, and
- * `washCardOrder()` washes its row at once while the card is drawn again. After Set in Tabularr or
+ * `chooseCardOrder()` washes its row at once while the card is drawn again, takes the panels of the
+ * order drawn before away, and has the click send the order its wash shows. After Set in Tabularr or
  * its Undo the card is drawn again with the button that now stands where the pressed one did
  * carrying what it did, which `showDone()` shows as a toast beside it before it gives that button
  * the focus.
@@ -360,24 +361,72 @@ document.addEventListener("scroll", (event) => {
 }, {capture: true, passive: true});
 
 /**
- * Washes the row of the order whose name was clicked at once, or takes the wash away when it was
- * on that row, while htmx draws the card again open on that order or closed, so the wash follows
- * the click before the card comes back.
+ * Chooses the order a click on an order's name opens the card on, from the wash the card shows now
+ * rather than from the card the server drew, because a second click can come before the answer to
+ * the first: a click on the washed name closes the card, and a click on another name opens it on that
+ * order. It washes that row at once, takes the panels of the order drawn before and their heading
+ * away, so no press acts for an order the wash no longer shows while the card is drawn again, and has
+ * the button and the card send the chosen order, so the click and every other request sent from the
+ * card, such as the redraw when a task ends, ask for it. It runs before htmx reads the button's
+ * `hx-vals`, from the click's capture phase.
  *
- * @param {HTMLElement} button the order's name
+ * @param {HTMLElement} button the order's name, whose `data-card-order-pick` is its order as `service|value`
+ * @returns {string} The order the card opens on, or '' for a closed card.
  */
-export function washCardOrder(button) {
+export function chooseCardOrder(button) {
     const row = button.closest("tr");
     const table = row?.closest("table");
     if (!(row instanceof HTMLElement) || !(table instanceof HTMLElement)) {
-        return;
+        return "";
     }
     const open = row.classList.contains("is-card-order");
     for (const each of table.querySelectorAll("tr.is-card-order")) {
         each.classList.remove("is-card-order");
     }
     row.classList.toggle("is-card-order", !open);
+    for (const pick of table.querySelectorAll("[data-card-order-pick]")) {
+        pick.setAttribute("aria-pressed", String(pick === button && !open));
+    }
+    const chosen = open ? "" : button.dataset.cardOrderPick || "";
+    button.setAttribute("hx-vals", JSON.stringify({card_order: chosen}));
+    const card = button.closest("[data-match-target]");
+    if (card instanceof HTMLElement) {
+        sendFromCard(card, chosen);
+        const panels = card.querySelector("[data-card-panels]");
+        const heading = panels?.previousElementSibling;
+        if (heading instanceof HTMLElement && heading.classList.contains("pm-section-head")) {
+            heading.remove();
+        }
+        panels?.remove();
+    }
+    return chosen;
 }
+
+/**
+ * Puts the order in the card's `hx-vals`, which every request sent from inside the card inherits.
+ *
+ * @param {HTMLElement} card
+ * @param {string} order
+ */
+function sendFromCard(card, order) {
+    /** @type {Record<string, unknown>} */
+    let vals = {};
+    try {
+        const parsed = JSON.parse(card.getAttribute("hx-vals") || "{}");
+        vals = parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+        // A card whose hx-vals cannot be read gets the order alone.
+    }
+    card.setAttribute("hx-vals", JSON.stringify({...vals, card_order: order}));
+}
+
+// The capture phase runs before htmx's own listener on the button, which reads its hx-vals.
+document.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest("[data-card-order-pick]") : null;
+    if (button instanceof HTMLElement) {
+        chooseCardOrder(button);
+    }
+}, {capture: true});
 
 /**
  * Shows what Set in Tabularr or its Undo did as a toast beside the button that now stands where
@@ -428,7 +477,6 @@ function dismissOutdated() {
 
 registerActions({
     "review-matches.done-toast": (element) => showDone(element),
-    "review-matches.card-order": (button) => washCardOrder(button),
     "review-matches.season-picker-mount": (picker) => showPair(picker, currentPair()),
     "review-matches.season-pick": (select) => {
         const picker = select.closest("[data-season-picker]");

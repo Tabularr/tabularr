@@ -841,9 +841,9 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
     }
 
     /**
-     * Compare Episodes opens Set Episode Order in Media Servers for every server and no longer sets
-     * Plex in one press, so the path that did, its decision, and the script that followed its run are
-     * gone, and nothing can reach a Set that skips the dialog.
+     * Set Episode Order in Media Servers is the one way to set an order on a server, and Compare
+     * Episodes sets nothing, so the path that set Plex in one press, its decision, and the script that
+     * followed its run are gone, and nothing can reach a Set that skips the dialog.
      */
     public function testNoPathSetsAnOrderWithoutTheDialog(): void
     {

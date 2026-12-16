@@ -463,8 +463,9 @@ final class EpisodeOrderController
         $rows = [['Series', 'File', "File's Name", 'Aired', $compared['provider'] . ' Number', $compared['provider'] . ' Name', $compared['provider'] . ' Aired', 'State', 'Proofs', 'Episode Number in This Order']];
         // The Aired columns are days, written as the CSV file of Media Server writes its days.
         $dates = $this->dates->create();
+        // A CSV file has no tooltip, so a copy's row names it by its whole file name, which tells it from the episode's own file.
         foreach ($compared['rows'] as $row) {
-            $rows[] = [$compared['title'], $row->number, $row->name, $dates->isoDay($row->date), $row->orderNumber, $row->orderName, $dates->isoDay($row->orderDate), $row->stateLabel(), implode(', ', $row->proofs), $row->fit?->label() ?? ''];
+            $rows[] = [$compared['title'], $row->number, $row->copy ? $row->fileName : $row->name, $dates->isoDay($row->date), $row->orderNumber, $row->orderName, $dates->isoDay($row->orderDate), $row->stateLabel(), implode(', ', $row->proofs), $row->fit?->label() ?? ''];
         }
 
         // Named after the series and the order it compares, so two exports in a row keep apart.

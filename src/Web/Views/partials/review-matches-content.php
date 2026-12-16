@@ -194,7 +194,7 @@ $halfTips = [];
         default => $orderGroup->description(),
     };
     // Media Server: No Match says one fact and where its kinds turn on, and how its cards work goes to the sentence's tooltip.
-    $wrongTip = 'The column of each media server on a card counts them, and a click on the count opens Set Episode Order with those files marked. ' . $viewText . ' ' . $viewTip;
+    $wrongTip = 'The column of each media server on a card counts them, and a click on a count shows the files that server shows wrong. ' . $viewText . ' ' . $viewTip;
     $halfTips = $wrong
         ? [EpisodeOrderGroup::Switch->value => 'Each series here is shown by a media server in an order that does not match every file, and the server offers another order that matches every file.', EpisodeOrderGroup::Needs->value => 'Each series here is shown in an order that matches every file already, no other order the server offers matches every file, or only specials are shown wrong.']
         : [EpisodeOrderGroup::Switch->value => EpisodeOrderGroup::Switch->description(), EpisodeOrderGroup::Needs->value => EpisodeOrderGroup::Needs->description()];

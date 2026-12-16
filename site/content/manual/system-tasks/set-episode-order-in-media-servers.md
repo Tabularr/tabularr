@@ -37,7 +37,7 @@ It sets the episode order of a series on one of your media servers, for one seri
 
 | Dialog | Where it opens | What it asks of each series |
 |---|---|---|
-| *Set Episode Order* | *Set Episode Order…* on {page:ReviewMatches}, on the *Wrong Order* half of *Episode: No Match*, and *Set in Plex…*, *Set in Jellyfin…*, or *Set in Emby…* in the panel of that server, for an order whose name you click on a series' card under *Episode Matching*, and the count of wrong files in a server's column of the card's season table, such as "20 wrong". *Set Episode Order in Media Servers…* under *Edit* in the right-click menu of several series in the media table. One series has *Open in Episode Matching* there and in its ⋯ menu instead, which opens its card | The order you choose |
+| *Set Episode Order* | *Set Episode Order…* on {page:ReviewMatches}, on the *Wrong Order* half of *Episode: No Match*, and *Set in Plex…*, *Set in Jellyfin…*, or *Set in Emby…* in the panel of that server, for an order whose name you click on a series' card under *Episode Matching*. *Set Episode Order in Media Servers…* under *Edit* in the right-click menu of several series in the media table. One series has *Open in Episode Matching* there and in its ⋯ menu instead, which opens its card | The order you choose |
 | *Pin to TVDB* | *Pin to TVDB…* under *Edit* in the right-click menu of several series | The TVDB order it follows through its library today, set on the series itself |
 | *Undo Episode Order* | *Undo…* and *Undo All…* under *Episode: Set in Media Servers* | The order from before |
 
@@ -144,7 +144,7 @@ A Plex server only answers in the order a series follows now. Which episodes ano
 | Option | What it does |
 |---|---|
 | *New Order* | The orders Plex offers for this series, and *Library Default* |
-| *Closest Order of Each Series* | The order with the most files at the same episode number, of TMDB or of TVDB, whichever the media server reads the series from, where the server offers it |
+| *Closest Order of Each Series* | The order with the most episodes at the same episode number, of TMDB or of TVDB, whichever the media server reads the series from, where the server offers it |
 | *TVDB as Now* | What *Pin to TVDB* does |
 | *Preserve Watch History for This Series* | Saves every account's marks on the series before the change and puts back what the change moved. It shows only when the change can move watch history, and with several series it covers only those whose change can |
 | *Choose Several* | Shows a box before each series of the list, so *Review* moves to the second step for every checked series rather than for the one whose page is open |

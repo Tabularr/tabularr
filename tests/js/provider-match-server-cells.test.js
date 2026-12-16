@@ -9,7 +9,7 @@ import {afterEach, describe, expect, it} from "vitest";
  *
  * Every cell of a server column, In Plex, In Jellyfin, and In Emby, lines up its text as the
  * column does, at the end. A cell with files the server shows as the wrong episode is a link button
- * that opens Set Episode Order, and a link button that stands in a sentence lines up at the start,
+ * that opens the dialog of the files it shows wrong, and a link button that stands in a sentence lines up at the start,
  * so a cell of two lines in that button stood at the left of its column. The rule that lines the
  * button up with its cell holds inside the season table alone, so every rule that names the cell's
  * button starts at the table.
@@ -51,7 +51,7 @@ function alignments() {
 }
 
 describe("Episode Matching server cells", () => {
-    it("line up the text of a cell that opens Set Episode Order as the column does", () => {
+    it("line up the text of a cell that opens the dialog of the files a server shows wrong as the column does", () => {
         const {cell, inCell} = alignments();
 
         expect(cell).toBe("end");

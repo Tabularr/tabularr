@@ -253,6 +253,7 @@ final class CompareProvidersViewTest extends TestCase
         self::assertMatchesRegularExpression('~<th scope="col">Specials</th>\s*<th scope="col">1</th>\s*<th scope="col">2</th>\s*<th scope="col">3</th>~', $body);
         self::assertStringContainsString('<tr data-season-row="tmdb best used" data-season-name="TMDB Aired">', $body);
         self::assertStringContainsString('<td data-season="3" data-count="31">31</td>', $body);
+        self::assertStringContainsString('<small data-tooltip="The TMDB order with the most episodes at the same episode number">Closest</small>', $body, 'Closest counts episodes, as the On Disk cell of a card does.');
         self::assertStringContainsString('<tr data-season-row="tvdb" data-season-name="TVDB Aired">', $body);
         self::assertStringContainsString('href="https://www.themoviedb.org/tv/64441/edit?active_nav_item=episode_groups"', $body);
         self::assertStringContainsString('href="https://thetvdb.com/dereferrer/series/312964#seasons-official"', $body);

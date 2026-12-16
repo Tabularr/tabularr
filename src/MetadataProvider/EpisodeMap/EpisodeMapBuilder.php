@@ -13,6 +13,7 @@ use App\MetadataProvider\EpisodeOrders\EpisodeOrderMembers;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderUpkeep;
 use App\MetadataProvider\Models\EpisodeOrder;
+use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\Models\MetadataProviderEpisode;
 
 /**
@@ -65,10 +66,12 @@ class EpisodeMapBuilder
         $changed = 0;
         foreach (array_chunk($titleIds, SettingsRegistry::EPISODE_MAP_TITLE_CHUNK) as $chunk) {
             $left = array_values($chunk);
+            // The series built once more because a copy waited for the first build's matches, each once.
+            $waited = [];
             for ($attempt = 1; $left !== []; $attempt++) {
                 $done = $attempt > self::ATTEMPTS
                     ? Result::databaseFailure('Other merges kept writing the episode map of the same titles.')->withCategory(LogCategory::forClass(self::class))
-                    : $this->rebuildChunk($left);
+                    : $this->rebuildChunk($left, $waited);
                 if ($done->isFailure()) {
                     return Result::databaseFailure($done->getMessage())->withCategory(LogCategory::forClass(self::class));
                 }
@@ -82,9 +85,11 @@ class EpisodeMapBuilder
 
     /**
      * @param non-empty-list<int> $titleIds
-     * @return Result<array{0: int, 1: list<int>}> The matches written or deleted, and the titles another merge wrote meanwhile.
+     * @param array<int, true> $waited The series already built once more for a copy that waited, which this adds to.
+     * @return Result<array{0: int, 1: list<int>}> The matches written or deleted, and the titles to build again:
+     *         those another merge wrote meanwhile, and those whose copy waited for the matches this build wrote.
      */
-    private function rebuildChunk(array $titleIds): Result
+    private function rebuildChunk(array $titleIds, array &$waited): Result
     {
         $titles = $this->repository->titles($titleIds);
         if ($titles->isFailure()) {
@@ -98,19 +103,31 @@ class EpisodeMapBuilder
         if ($forgotten->isFailure()) {
             return $forgotten;
         }
+        // A copy is compared with the provider's title in the order Tabularr numbers the series by, which needs the types of TMDB and TheTVDB.
+        $types = [];
+        foreach ($titles->getValue() as $title) {
+            if ($title->scheme !== null) {
+                $types[$title->mediaTitleId][$title->scheme->value] = $title->service;
+            }
+        }
         $writes = [];
+        $again = [];
         $files = null;
         $serverIds = null;
         $filesOf = 0;
         foreach ($titles->getValue() as $title) {
             if ($files === null || $serverIds === null || $filesOf !== $title->mediaTitleId) {
-                $files = $this->repository->files($title->mediaTitleId);
+                $files = $this->repository->filesAndCopies($title->mediaTitleId, $types[$title->mediaTitleId][ExternalIdScheme::Tmdb->value] ?? '', $types[$title->mediaTitleId][ExternalIdScheme::Tvdb->value] ?? '');
                 $serverIds = $this->repository->serverIds($title->mediaTitleId);
                 $filesOf = $title->mediaTitleId;
             }
             $episodes = $this->repository->episodes($title->mediaTitleId, $title->connectionId);
             if ($files->isFailure() || $serverIds->isFailure() || $episodes->isFailure()) {
                 return Result::databaseFailure('The episode map could not read its titles.')->withCategory(LogCategory::forClass(self::class));
+            }
+            if ($files->getValue()->waits && !isset($waited[$title->mediaTitleId])) {
+                $waited[$title->mediaTitleId] = true;
+                $again[$title->mediaTitleId] = true;
             }
             $write = $this->build($title, $files->getValue(), $serverIds->getValue(), $episodes->getValue());
             if ($write instanceof Result) {
@@ -130,7 +147,7 @@ class EpisodeMapBuilder
         }
 
         return Result::successWithArray(
-            [$saved->getValue()['written'] + $forgotten->getValue(), $saved->getValue()['stale']],
+            [$saved->getValue()['written'] + $forgotten->getValue(), array_values(array_unique([...$saved->getValue()['stale'], ...array_keys($again)]))],
             'Episode map chunk built.',
             LogLevel::Debug,
         );
@@ -139,13 +156,13 @@ class EpisodeMapBuilder
     /**
      * One series' map for one provider, or null when nothing it compares has changed.
      *
-     * @param list<FileEpisode> $files
      * @param array<string, array<int, list<string>>> $serverIds By scheme, then entry id.
      * @param list<MetadataProviderEpisode> $episodes
      * @return EpisodeMapWrite|Result<never>|null
      */
-    private function build(EpisodeMapTitle $title, array $files, array $serverIds, array $episodes): EpisodeMapWrite|Result|null
+    private function build(EpisodeMapTitle $title, EpisodeFiles $read, array $serverIds, array $episodes): EpisodeMapWrite|Result|null
     {
+        $files = $read->files;
         $stored = $this->repository->matches($title->mediaTitleId, $title->service);
         if ($stored->isFailure()) {
             return Result::databaseFailure($stored->getMessage())->withCategory(LogCategory::forClass(self::class));
@@ -188,13 +205,23 @@ class EpisodeMapBuilder
             $serverIds[$title->scheme->value ?? ''][$file->entryId] ?? [],
             $conversions->getValue()[$file->entryId] ?? '',
         ), $files);
-        // The doubted order is added only where it is set, so every other title keeps the key it has.
-        // Its words name the rule that doubts it, so a series built by an earlier rule is matched again.
-        $key = $this->keyMark() . hash('xxh128', serialize([$this->version, $title->absolute, $title->sonarrOrder, $title->names, $files, $episodes, $answers, $setAside, ...($title->orderDoubted ? ['order doubted, numbers only'] : [])]));
+        // The doubted order and the copies are added only where there are any, so every other title
+        // keeps the key it has. The doubt's words name the rule that doubts it, so a series built by an
+        // earlier rule is matched again.
+        $key = $this->keyMark() . hash('xxh128', serialize([
+            $this->version, $title->absolute, $title->sonarrOrder, $title->names, $files, $episodes, $answers, $setAside,
+            ...($title->orderDoubted ? ['order doubted, numbers only'] : []),
+            ...($read->copies === [] ? [] : ['copies', $read->copies]),
+        ]));
         if ($key === $title->mapKey && $title->counted && count($stored->getValue()) === count($files)) {
             return null;
         }
         $matches = (new EpisodeMatchRun($files, $episodes, $title->names, $title->absolute, $answers, $title->sonarrOrder))->run();
+        foreach (array_keys($read->doubted()) as $entryId) {
+            if (isset($matches[$entryId])) {
+                $matches[$entryId] = self::copyDoubts($matches[$entryId]);
+            }
+        }
         if ($title->orderDoubted) {
             $matches = array_map(self::doubted(...), $matches);
         }
@@ -224,6 +251,20 @@ class EpisodeMapBuilder
             $score->specials,
             $setAside,
         );
+    }
+
+    /**
+     * The match of an episode a copy of whose file is named for another episode, {@see EpisodeFiles::doubted()}:
+     * a sure match or a review becomes a review the copy's name contradicts, so it is counted to
+     * review on every order rather than at its own number, and a person's answer stands. A file
+     * Sonarr manages keeps the Sonarr proof, because Sonarr has that file on the episode, and only
+     * the copy beside it is in doubt.
+     */
+    private static function copyDoubts(EpisodeMatch $match): EpisodeMatch
+    {
+        return $match->state === EpisodeMatchState::Sure || $match->state === EpisodeMatchState::Review
+            ? new EpisodeMatch(EpisodeMatchState::Review, $match->providerIds, $match->proofs | EpisodeProof::Conflict->value)
+            : $match;
     }
 
     /**
