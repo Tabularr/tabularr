@@ -225,7 +225,7 @@ function paintChip(chip, hidden) {
         return;
     }
     chip.classList.toggle("is-filtered", hidden);
-    chip.dataset.shownTitle ??= chip.title;
+    chip.dataset.shownTitle ??= chip.dataset.tooltip ?? "";
     const title = chip.dataset.shownTitle;
     chip.dataset.tooltip = hidden ? `${title === "" ? "" : title + "\n"}Hidden by the filters. Click to show it.` : title;
     if (chip.classList.contains("menu-item")) {

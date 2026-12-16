@@ -146,6 +146,15 @@ describe('the Edit Subtitles filters', () => {
             expect(row('1-a').hidden).toBe(true);
         });
 
+        it('gives a chip its tooltip back once the filter shows its subtitle again', () => {
+            mountModal();
+            chip('1-a').dataset.tooltip = 'English, French, .idx';
+            pickLanguage('fr');
+            expect(chip('1-a').dataset.tooltip).toBe('English, French, .idx\nHidden by the filters. Click to show it.');
+            pickLanguage('');
+            expect(chip('1-a').dataset.tooltip).toBe('English, French, .idx');
+        });
+
         it('escapes the search text it repeats', () => {
             mountModal();
             searchFor('<img src=x>');

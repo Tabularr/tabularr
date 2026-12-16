@@ -515,6 +515,9 @@ All notable changes to this project are documented here. The format follows
   when one of its languages is in the list, and the language filters of both find it by any of them.
   Tabularr reads the languages of the files New Subtitles already lists by itself after the update,
   and a subtitle you checked or ignored stays as it was.
+- **UI — A language chip in Edit Subtitles says its subtitle again after a filter hid it.** The tooltip
+  of a chip beside a video names its subtitle, and it was empty once a filter had hidden the subtitle
+  and shown it again.
 - **Tasks — Write to Log File decides for a run you start in the browser.** The option did nothing for
   a run started in the browser, by a schedule, or by a trigger, which always wrote a log file. A run
   with it off now writes none, and its warnings and errors stay out of Tabularr's log, while the Task
