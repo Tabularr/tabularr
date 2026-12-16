@@ -629,7 +629,10 @@ folder to a name the app chose, through `MediaManagerFolderRenamer::moveTitleFol
 `moveFiles` path update. Rename Title Folders to Match Media Manager goes through the same method when
 Replace Special Characters or Shorten Long Titles changed the name the media manager gives, and marks
 the folder name as kept in `media_title_folder_choices` as Shorten the Title Folder does, through the
-`KeptTitleFolderMove` both share. Neither Sonarr 4 nor Radarr 6 gives such a folder its format's name
+`KeptTitleFolderMove` both share. Shorten Long Titles finds where the title ends in the name by the
+title the media manager holds, which `MediaManagerFolderSuggestion::$managerTitle` carries, so a title
+that holds braces is cut and the tags after it stay, as NAME_AND_PATH_LIMITS.md "Title folder cuts for
+Shorten the Title Folder" says. Neither Sonarr 4 nor Radarr 6 gives such a folder its format's name
 back by itself: a refresh, a rescan, and a rename of the files leave the path, and Radarr's
 `autoRenameFolders` is a stored setting that nothing in its core reads. A person who moves the title
 to another root folder in their editor gives it the format's name again. Rename Title

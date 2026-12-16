@@ -70,6 +70,8 @@ This option starts off. Turned on, the task replaces the special characters in t
 
 This option starts off. Turned on, the task cuts a title that is longer than *Most Characters in the Title*, which starts at 50 and counts the three dots the cut ends in. The cut comes after a whole word, or after a whole character in a title written without spaces, such as a Japanese one. The year, the ID tag, and any other tag are never cut and do not count.
 
+A title can hold braces or brackets itself, such as the series title `Lord El-Melloi II's Case Files {Rail Zeppelin} Grace note`. The task asks Sonarr or Radarr where the title ends, so it cuts such a title as any other, and a cut never ends inside the braces or the brackets.
+
 When a folder name holds no ID, a media server matches the folder by its name, so it could match the shorter name to another series or movie: in a test, Plex matched a folder named `Garden... (2019)` to the series Hatton Garden. [Shorten the Title Folder](/manual/rename-tasks/shorten-long-paths-for-windows#shorten-the-title-folder) lists the tags each media server reads.
 
 ### The name an option gave stays

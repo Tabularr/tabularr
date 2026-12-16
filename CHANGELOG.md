@@ -182,7 +182,9 @@ All notable changes to this project are documented here. The format follows
   Special Characters replaces the symbols in the new folder name, as Replace Special Characters in
   Filenames does in a file name. Shorten Long Titles cuts a title longer than Most Characters in the
   Title, 50 at first, after a whole word, with three dots. The year and the tags, such as
-  `{tvdb-371980}`, are never cut, and an ID tag never changes. When a folder name holds no ID, a media
+  `{tvdb-371980}`, are never cut, and an ID tag never changes. A title that holds braces itself, such
+  as `Lord El-Melloi II's Case Files {Rail Zeppelin} Grace note`, is cut where Sonarr or Radarr says
+  the title ends, and a cut never ends inside the braces. When a folder name holds no ID, a media
   server could match the shorter name to another series or movie. Sonarr or Radarr moves the folder of
   a title it manages, so it holds the new name too. The folder keeps the name an option gave it in
   later runs, schedules, and Find Renamed Title Folders, which say which option gave it, and Rename
@@ -441,6 +443,34 @@ All notable changes to this project are documented here. The format follows
   is named Middle English in the run's results when its file name or track says `enm`.
 
 ### Fixed
+
+- **Library — Long Name Handling cuts the titles of a file of several episodes as Sonarr does.** When
+  the name of a file that holds two or more episodes was too long, Long Name Handling cut the end of
+  the joined titles, as in `Pilot + The Second Ti...`, so Tabularr and Sonarr gave the file different
+  names. Where a Naming Format names the file, it now keeps the first and the last title around `...`
+  when both fit, else the first title before `...`, else a cut of the first title, as Sonarr does. The
+  room it keeps for the names of subtitle files stays as it was.
+- **Library — Move to Trash takes a video's NFO files with it.** Move to Trash of a film's video left
+  its `movie.nfo` in the title folder. A video now takes along the NFO file named for it, and the
+  folder's `movie.nfo` when no other video stays in the folder, and restoring the video puts them back.
+  An NFO file beside a video that stays, and a `tvshow.nfo` or `season.nfo`, stay where they are.
+- **Processing — Keep Every Line no longer shows the lines it holds at the start all at once.** Lines
+  a sync would move to before the start of the video, such as the signs of a cold open, were each held
+  at 0:00 for their own length, so several showed at the same time. They now show one after another, in
+  their order, before the first line that stays, and share the time before that line when they do not
+  fit. The Keep button of such a line in Sync to Audio says so.
+- **Processing — A subtitle track whose text Tabularr failed to read says so.** Its Not all checked
+  tooltip in New Subtitles said that Tabularr reads the text when it checks the track against the audio,
+  which a failed read does not do again by itself. It now says that the read failed, and that Review
+  opens the subtitle in Edit Subtitles, where Try Again reads the text again.
+- **UI — An MKV without Cues whose video starts late shows the right first picture.** With ffmpeg 5.1,
+  which Debian 12 ships, the first picture of such a video carried a wrong time in the player. Tabularr
+  now reads where the video starts from its first video block, as it reads it from the Cues of other
+  files.
+- **Connections — The Episode Matching card counts a slow server's files within a minute.** After you
+  set an order on a media server that moved no file in the first minute and then moved them all, the
+  card showed the counts of before the change until the read 5 minutes after it. Tabularr now reads the
+  series again 2, 3, and 4 minutes after the change too, each read asking for that one series.
 
 - **Tasks — A run that waits for its start time is no longer shown as active all day.** A run set to
   start later, such as a scheduled task that says "Starts at 12:55 AM", had a card in Active Now on

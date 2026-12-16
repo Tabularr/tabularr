@@ -343,7 +343,10 @@ the segments ffmpeg 5.1, 7.1, and 9.1 cut:
   first run of an MKV or a WebM gets the same two filters, with Cues and without them, and so does a
   restart at a keyframe shown in the first quarter of a second. A run that starts later gets no
   `setts` filter, because nothing in it is decoded before 0, and ffmpeg 5.1 gives the first picture
-  of such a run a wrong time when the filter is there. A converted
+  of such a run a wrong time when the filter is there. A first run starts where the first keyframe
+  is shown, which the Cues name, and a file without Cues names it by the time of its first video
+  block, which `MatroskaKeyframeFrames::firstVideoTicks()` reads from the first cluster that holds
+  video and stops there, so an MKV without Cues whose video starts late gets no filter either. A converted
   video and one with burned-in subtitles are still 0.08 s late until the first seek that starts
   ffmpeg again.
 - An edit list that starts inside a group of pictures, as `ffmpeg -ss … -c copy` writes it, keeps
