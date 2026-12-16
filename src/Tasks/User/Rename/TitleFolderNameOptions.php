@@ -23,8 +23,7 @@ use App\Tasks\Execution\TaskRunOptions;
  * manager or the folder format gives.
  *
  * A name an option changed is kept on purpose with the reason {@see reasonFor()} gives, so a later
- * run that has the option off does not give the old name back. The tasks ask
- * {@see ShorterFolderNameId} before they give a name whose title is cut.
+ * run that has the option off does not give the old name back.
  */
 final readonly class TitleFolderNameOptions
 {
@@ -86,7 +85,7 @@ final readonly class TitleFolderNameOptions
             'key'         => self::SHORTEN_TITLES,
             'type'        => 'checkbox',
             'label'       => 'Shorten Long Titles',
-            'description' => 'A long title in the new folder name is cut after a whole word and ends with three dots. The year and the tags in brackets or braces, such as {tvdb-442839}, are never cut. A folder is skipped when its new name would hold no ID that its media servers read. The folder keeps this name in later runs that have the option off.',
+            'description' => 'A long title in the new folder name is cut after a whole word and ends with three dots. The year and the tags in brackets or braces, such as {tvdb-442839}, are never cut. When a folder name holds no ID, a media server could match the shorter name to another series or movie. The folder keeps this name in later runs that have the option off.',
         ],
         [
             'key'         => self::MOST_CHARACTERS,

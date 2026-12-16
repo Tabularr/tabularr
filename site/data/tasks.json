@@ -2400,7 +2400,7 @@
                     "key": "shorten_title_folder",
                     "label": "Shorten the Title Folder",
                     "type": "checkbox",
-                    "description": "The title folder of a file that still cannot fit, once its file name is cut to its fewest characters, gets a shorter title too, cut after a whole word with three dots, by the most that any file of the title needs. The year and the tags in brackets or braces, such as {tvdb-442839}, are never cut, and no season folder, library folder, or other folder changes. Sonarr or Radarr moves the folder, so it holds the new path, and the media servers are told. A title that no Sonarr or Radarr holds keeps its folder, and so does a folder whose folder name holds no ID tag that each media server showing its library reads, such as {tmdb-603} for Plex or [tmdbid-603] for Jellyfin, because a media server matches a folder without one by its folder name and could match the shorter folder name to another work. Their files fail as they do when this is off, and the result says how to add the ID through the folder format in Sonarr or Radarr. The shorter folder name is kept on purpose, so Rename Title Folders to Match Media Manager does not give the folder its long folder name back.",
+                    "description": "The title folder of a file that still cannot fit, once its file name is cut to its fewest characters, gets a shorter title too, cut after a whole word with three dots, by the most that any file of the title needs. The year and the tags in brackets or braces, such as {tvdb-442839}, are never cut, and no season folder, library folder, or other folder changes. Sonarr or Radarr moves the folder, so it holds the new path, and the media servers are told. A title that no Sonarr or Radarr holds keeps its folder, and its files fail as they do when this is off. When a folder name holds no ID, a media server could match the shorter name to another series or movie. The shorter folder name is kept on purpose, so Rename Title Folders to Match Media Manager does not give the folder its long folder name back.",
                     "default": false,
                     "warning": "Sonarr or Radarr moves the whole title folder, with the files outside this run."
                 },
@@ -11546,7 +11546,7 @@
                     "key": "shorten_long_titles",
                     "label": "Shorten Long Titles",
                     "type": "checkbox",
-                    "description": "A long title in the new folder name is cut after a whole word and ends with three dots. The year and the tags in brackets or braces, such as {tvdb-442839}, are never cut. A folder is skipped when its new name would hold no ID that its media servers read. The folder keeps this name in later runs that have the option off.",
+                    "description": "A long title in the new folder name is cut after a whole word and ends with three dots. The year and the tags in brackets or braces, such as {tvdb-442839}, are never cut. When a folder name holds no ID, a media server could match the shorter name to another series or movie. The folder keeps this name in later runs that have the option off.",
                     "default": false
                 },
                 {
@@ -11629,10 +11629,6 @@
                 {
                     "reason": "Another title of this run would get the same folder name",
                     "when": "*Replace Special Characters* or *Shorten Long Titles* would give two titles of the run the same folder name in one folder, so both keep their own. The details name the other title's folder."
-                },
-                {
-                    "reason": "The title is not shortened, because the folder name holds no ID a media server reads",
-                    "when": "*Shorten Long Titles* would cut the title, and the new folder name holds no ID tag that each media server showing the library reads, so a media server could match the shorter folder name to another series or movie. The folder keeps its name, and the details say how to add the ID."
                 },
                 {
                     "reason": "The file is not inside a title folder",
@@ -17623,7 +17619,7 @@
                     "key": "shorten_long_titles",
                     "label": "Shorten Long Titles",
                     "type": "checkbox",
-                    "description": "A long title in the new folder name is cut after a whole word and ends with three dots. The year and the tags in brackets or braces, such as {tvdb-442839}, are never cut. A folder is skipped when its new name would hold no ID that its media servers read. The folder keeps this name in later runs that have the option off.",
+                    "description": "A long title in the new folder name is cut after a whole word and ends with three dots. The year and the tags in brackets or braces, such as {tvdb-442839}, are never cut. When a folder name holds no ID, a media server could match the shorter name to another series or movie. The folder keeps this name in later runs that have the option off.",
                     "default": false
                 },
                 {
@@ -17715,10 +17711,6 @@
                 {
                     "reason": "Another title of this run would get the same folder name",
                     "when": "*Replace Special Characters* or *Shorten Long Titles* would give two titles of the run the same folder name in one folder, so both keep their own. The details name the other title's folder."
-                },
-                {
-                    "reason": "The title is not shortened, because the folder name holds no ID a media server reads",
-                    "when": "*Shorten Long Titles* would cut the title, and the new folder name holds no ID tag that each media server showing the library reads, so a media server could match the shorter folder name to another series or movie. The folder keeps its name, and the details say how to add the ID."
                 },
                 {
                     "reason": "The file is not inside a title folder",

@@ -49,13 +49,21 @@ final class BlockedReasons
         "Allow Writing Watch History is off in Tabularr's {server} connection" => '{server} does not let Tabularr write watch history',
     ];
 
+    /**
+     * The blocked reasons no task gives any more. A run keeps the text it stored, so a file it left
+     * for one of them still reads as blocked.
+     */
+    private const array NO_LONGER_GIVEN = [
+        'The title is not shortened, because the folder name holds no ID a media server reads',
+    ];
+
     /** @var array<string, array{pattern: string, globs: list<string>, neutral: list<string>}> each task's blocked reasons and its other texts */
     private static array $declared = [];
 
     /** @param string $taskClass the run's task class, or empty for a task the registry no longer holds */
     public static function contain(string $taskClass, string $reason): bool
     {
-        if (\in_array($reason, self::ENGINE, true) || array_any(self::withEarlier(self::ENGINE_STARTS), static fn(string $start): bool => str_starts_with($reason, $start))) {
+        if (\in_array($reason, [...self::ENGINE, ...self::NO_LONGER_GIVEN], true) || array_any(self::withEarlier(self::ENGINE_STARTS), static fn(string $start): bool => str_starts_with($reason, $start))) {
             return true;
         }
         $declared = self::$declared[$taskClass] ??= self::declared($taskClass);
@@ -74,7 +82,7 @@ final class BlockedReasons
         $declared = self::$declared[$taskClass] ??= self::declared($taskClass);
         $engine = SqlFragment::merge(
             ' OR ',
-            SqlFragment::inList($column, self::ENGINE, $allocator),
+            SqlFragment::inList($column, [...self::ENGINE, ...self::NO_LONGER_GIVEN], $allocator),
             self::anyGlob($column, array_map(static fn(string $start): string => self::globText($start) . '*', self::withEarlier(self::ENGINE_STARTS)), $allocator),
         );
         if ($declared['globs'] === []) {

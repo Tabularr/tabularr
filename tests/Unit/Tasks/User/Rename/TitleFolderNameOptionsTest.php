@@ -68,6 +68,12 @@ final class TitleFolderNameOptionsTest extends TestCase
         yield 'a first word longer than the most characters is cut inside it' => [[...self::SHORTEN, 'most_title_characters' => 10], 'Supercalifragilistic Songs (1964)', 'Superca... (1964)', $length];
         yield 'a title that ends the name is cut without dots' => [[...self::SHORTEN, 'most_title_characters' => 20], 'Alpha Beta Gamma Delta Epsilon', 'Alpha Beta Gamma', $length];
 
+        // Sonarr cuts a title to 50 characters itself and then writes its colon as " - ", so its name has 51.
+        yield 'a title Sonarr cut is cut again without doubling its dots' => [self::SHORTEN, 'Atelier Ryza - Ever Darkness & the Secret Hideou... (2023) {tvdb-427868}', 'Atelier Ryza - Ever Darkness & the Secret... (2023) {tvdb-427868}', $length];
+        yield 'no sign of a dropped word is left before the dots' => [self::SHORTEN, 'Osamake - Romcom Where the Childhood Friend Won\'... (2021) {tvdb-394145}', 'Osamake - Romcom Where the Childhood Friend... (2021) {tvdb-394145}', $length];
+        yield 'a title that ends in a sign is cut before it' => [self::SHORTEN, 'Atelier Escha & Logy - -Alchemists of The Dusk Sky- (2014)', 'Atelier Escha & Logy - -Alchemists of The Dusk... (2014)', $length];
+        yield 'signs between two words are dropped with the second word' => [[...self::SHORTEN, 'most_title_characters' => 25], 'Atelier Escha & Logy - -Alchemists of The Dusk Sky- (2014)', 'Atelier Escha & Logy... (2014)', $length];
+
         $both = MediaTitleFolderChoice::REASON_CHARACTERS_AND_LENGTH;
         yield 'the characters come before the length' => [[...self::REPLACE, ...self::SHORTEN, 'replacement_character' => '', 'most_title_characters' => 16], 'Alpha ★ ★ Beta Gamma Delta (2020)', 'Alpha Beta... (2020)', $both];
         yield 'a title the characters make short enough is not cut' => [[...self::REPLACE, ...self::SHORTEN, 'replacement_character' => '', 'most_title_characters' => 10], 'Alpha ★ Beta (2020)', 'Alpha Beta (2020)', $characters];
@@ -82,6 +88,14 @@ final class TitleFolderNameOptionsTest extends TestCase
 
         self::assertSame($expected, $names->nameFor($given));
         self::assertSame($reason, $names->reasonFor($given));
+    }
+
+    /** A name Sonarr cut to 51 characters is cut once, so cutting the result again changes nothing. */
+    public function testACutNameIsNotCutAgain(): void
+    {
+        foreach (['Atelier Ryza - Ever Darkness & the Secret... (2023)', 'Osamake - Romcom Where the Childhood Friend... (2021)', 'Atelier Escha & Logy - -Alchemists of The Dusk... (2014)'] as $name) {
+            self::assertSame($name, self::options([...self::REPLACE, ...self::SHORTEN])->nameFor($name));
+        }
     }
 
     /** @param array<string, mixed> $options */

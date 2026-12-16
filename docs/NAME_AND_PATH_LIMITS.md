@@ -213,9 +213,11 @@ at least Fewest Characters Kept in the Folder's Title, by the rule of the file n
 Shorten Long Titles uses the same parts of the name through `TitleFolderNameOptions` and cuts the
 title with `TitleFolderCut::toMostCharacters()` to Most Characters in the Title, the three dots
 included, whatever the length of any path. A title written without spaces is cut after a whole
-character. With nothing after the title, the cut ends without the three dots. A title is cut only in
-a name that holds an ID tag each media server reads, as CONNECTIONS.md "Folder IDs" says, and a
-folder without one keeps its name.
+character. With nothing after the title, the cut ends without the three dots.
+
+Neither option asks whether the folder's name holds an ID. A person who turns one on gets the
+shorter name, and the option's description says that a media server could match a name without an ID
+to another work. CONNECTIONS.md "Folder IDs" lists the spellings each server reads.
 
 `TitleFolderShortening` uses it only for a file whose name, cut to its floors, still leaves the
 path too long. It measures every video below the title folder, so the folder is cut once, by the
@@ -250,10 +252,7 @@ The run then follows the files to the new folder and tells the media servers. Ea
 gives a file is recorded in `media_file_shortened_names`, by the file's path, so Rename Files in
 Media Manager leaves it alone until something else renames the file.
 
-It cuts only a folder whose name holds an ID tag that every media server the library path lists
-reads, which `MediaServerFolderIds` decides, because a media server matches a folder without one
-by its name and could match the shorter name to another work. CONNECTIONS.md "Folder IDs" lists
-the spellings each server reads. A file that fits only because the folder is shorter keeps its
+A file that fits only because the folder is shorter keeps its
 own name and counts as changed, because its path changes.
 
 ### Sidecar allowance
