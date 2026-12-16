@@ -132,6 +132,10 @@ The scan's connections then read each new title, so a connection that knows the 
 
 A scan takes a file whose size and modified time match the library's record as unchanged, so it does not read a file twice. A file replaced by another of exactly the same size within the same second keeps both. When *Monitor for Changes* saw the change, the scan it starts reads the start and end of each file the change named and compares them with the record, so the new file gets a record of its own. A plain scan does not read them, as rsync and most scanners do not.
 
+### A file still being copied is read once the copy ends
+
+A scan that finds a file still being copied into a library, or copied over a file that is already there, leaves it as it was. A new file is not listed yet, and a file that is being copied over keeps its row, so a video that plays it plays on. The scan's last line says how many files it left. About two minutes after the copy ends, a scan of the file's folder reads it, unless *Monitor for Changes* or {setting:ui.check_file} has had it read already. Tabularr tells a copy from a finished file by its end, which does not play yet, or by its size, which grows while Tabularr looks at it.
+
 ### A library waits for its first scan to start
 
 A change in a library whose first scan has not started starts no scan, and a scheduled scan leaves that library out. That holds for every kind of change:

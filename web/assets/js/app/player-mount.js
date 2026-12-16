@@ -440,6 +440,14 @@ export function playbackErrorHtml(err, converted = false) {
  * message is not.
  */
 export class StreamRefusal extends Error {
+    /**
+     * @param {string} message the server's own sentence
+     * @param {number} [status] the HTTP status of the refusal, 404 for a file that is gone
+     */
+    constructor(message, status = 0) {
+        super(message);
+        this.status = status;
+    }
 }
 
 /**
@@ -954,8 +962,18 @@ export function mountVideoPlayer(host, options) {
             watchStreamingErrors(shakaPlayer, videoEl, () => player === shakaPlayer && !destroyed);
             watchStalls(shakaPlayer, videoEl, () => player === shakaPlayer && !destroyed, async () => {
                 const load = beginLoad();
-                if (await unloadFor(load)) {
-                    await loadStream(load, audioIndex, activeBurnTrack, activeBurnProfile, false);
+                try {
+                    if (await unloadFor(load)) {
+                        await loadStream(load, audioIndex, activeBurnTrack, activeBurnProfile, false);
+                    }
+                } catch (err) {
+                    // A file gone from under the player, as one copied over or renamed while it
+                    // played, is refused for good, so the player says what happened to it. Any
+                    // other refusal, such as a share that does not answer, may pass at the next kick.
+                    if (err instanceof StreamRefusal && err.status === 404 && !destroyed) {
+                        shakaHost.innerHTML = playbackErrorHtml(err, videoCodecParam !== "");
+                    }
+                    throw err;
                 }
             }, note.nudge);
             shakaPlayer.addEventListener("gapjumped", note.nudge);
@@ -1270,7 +1288,9 @@ const EARLIER_SEGMENT_HEADER = "x-tabularr-earlier-segment";
  *
  * @param {*} player the `shaka.Player`
  * @param {HTMLMediaElement} media
- * @param {() => void} [moved] told after the media was moved back, which no person asked for
+ * @param {(reason: import("app/player-seek-note").OwnMoveReason) => void} [moved] told after the media
+ *     was moved back, which no person asked for, with "copying" for a move back to the newest part
+ *     of a file still being copied and "end" for a move back from past the end
  */
 export function watchStreamEnd(player, media, moved = () => undefined) {
     /** @type {Map<{startTime: number, endTime: number}, number>} the end each had in the playlist */
@@ -1278,13 +1298,17 @@ export function watchStreamEnd(player, media, moved = () => undefined) {
     /** @type {Set<{startTime: number, endTime: number}>} the segments that hold the newest part there is, earlier than asked */
     const earlier = new Set();
 
-    /** Moves a seek that waits past the newest picture back to the first picture of the newest part. */
-    const backToNewest = () => {
+    /**
+     * Moves a seek that waits past the newest picture back to the first picture of the newest part.
+     *
+     * @param {import("app/player-seek-note").OwnMoveReason} reason
+     */
+    const backToNewest = (reason) => {
         const buffered = media.buffered;
         const at = buffered.length - 1;
         if (at >= 0 && media.currentTime >= buffered.end(at)) {
             media.currentTime = buffered.start(at);
-            moved();
+            moved(reason);
         }
     };
 
@@ -1311,7 +1335,7 @@ export function watchStreamEnd(player, media, moved = () => undefined) {
         const newest = [...earlier].find((entry) => entry.startTime === event.start);
         if (newest) {
             earlier.delete(newest);
-            backToNewest();
+            backToNewest("copying");
         }
         const segment = [...last.keys()].find((entry) => entry.startTime === event.start);
         if (!segment) {
@@ -1319,7 +1343,7 @@ export function watchStreamEnd(player, media, moved = () => undefined) {
         }
         // Shaka ends the stream when the last segment it took reaches the end of the playlist.
         segment.endTime = Number.POSITIVE_INFINITY;
-        backToNewest();
+        backToNewest("end");
     });
 }
 
@@ -1474,7 +1498,7 @@ async function probeStream(shakaHost, signal, probe) {
         const response = await fetch(probe.url, {credentials: "same-origin", signal});
         if (!response.ok) {
             const errJson = await response.json().catch(() => (/** @type {*} */ ({})));
-            throw new StreamRefusal(extractErrorMessage(errJson, "Transcode failed (HTTP " + response.status + ")"));
+            throw new StreamRefusal(extractErrorMessage(errJson, "Transcode failed (HTTP " + response.status + ")"), response.status);
         }
     } catch (e) {
         settle();

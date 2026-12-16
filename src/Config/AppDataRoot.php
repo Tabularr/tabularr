@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Config;
 
 use App\Core\Platform\HostPlatform;
+use App\Core\Utils\Json;
 
 /**
  * The single authority for where the app keeps its user data, which is the data root.
@@ -65,6 +66,9 @@ final class AppDataRoot
     /** The resolved absolute root, which is null until the first resolution. */
     private static ?string $memoRoot = null;
 
+    /** The cookie suffix, read once per process, see {@see cookieSuffix()}. */
+    private static ?string $memoCookieSuffix = null;
+
     /** A test seam replacing the program-tree root the default is derived from. */
     private static ?string $appRootOverride = null;
 
@@ -118,21 +122,50 @@ final class AppDataRoot
     }
 
     /**
-     * Eight hex digits of the root, which tell this installation's cookies from another's on the
-     * same host name. A cookie is scoped by host and never by port, so two installations on one
-     * machine share every cookie of one name.
+     * Eight hex digits that tell this installation's cookies from another's on the same host name.
+     * A cookie is scoped by host and never by port, so two installations a browser reaches through
+     * one host name share every cookie of one name, and each one's answer replaces the other's.
+     *
+     * The root alone does not tell them apart, because every Docker container keeps its data in
+     * `/config` and every Linux package in `/var/lib/tabularr`. So the digits come from the root and
+     * from the subscriber key of the live updates hub, which provisioning makes at random for each
+     * installation before any server starts. The key passes through an HMAC first, so the digits say
+     * nothing of it. A root whose `config.json` holds no key yet gives the digits of the root alone.
      *
      * The web server's configuration and the app both name the live updates cookie with it, so the
-     * root is read with forward slashes, and in lower case where the host's names ignore case.
+     * root is read with forward slashes, and in lower case where the host's names ignore case. It is
+     * read once per process, because the key does not change while a server runs.
      */
     public static function cookieSuffix(): string
     {
+        if (self::$memoCookieSuffix !== null) {
+            return self::$memoCookieSuffix;
+        }
         $root = str_replace('\\', '/', self::resolve());
         if (HostPlatform::current()->hasCaseInsensitiveNames()) {
             $root = strtolower($root);
         }
+        $key = self::subscriberKey();
 
-        return substr(hash('xxh3', $root), 0, 8);
+        return self::$memoCookieSuffix = substr(hash('xxh3', $key === '' ? $root : $root . "\0" . hash_hmac('sha256', 'cookie names', $key)), 0, 8);
+    }
+
+    /**
+     * The live updates hub's subscriber key in the root's `config.json`, or '' when the file cannot
+     * be read or holds none. It is read here rather than through {@see Config}, because the session
+     * cookie is named before the container exists, and the Caddyfile is rendered without one.
+     */
+    private static function subscriberKey(): string
+    {
+        $text = @file_get_contents(self::configJsonPath());
+        if (!is_string($text)) {
+            return '';
+        }
+        // A file that does not decode holds no key, which the root alone then stands in for.
+        $document = Json::decodeValue(str_starts_with($text, "\xEF\xBB\xBF") ? substr($text, 3) : $text, $error);
+        $key = is_array($document) && is_array($document['global_config'] ?? null) ? ($document['global_config']['mercure_subscriber_jwt_key'] ?? '') : '';
+
+        return is_string($key) ? trim($key) : '';
     }
 
     /** The active config file, which is always inside the root. */
@@ -308,6 +341,7 @@ final class AppDataRoot
     {
         self::$appRootOverride = $path === null ? null : rtrim($path, '/\\');
         self::$memoRoot = null;
+        self::$memoCookieSuffix = null;
     }
 
     /** Point the in-tree config.json seed probe at a fixture. For tests alone. */
@@ -315,6 +349,7 @@ final class AppDataRoot
     {
         self::$seedConfigPathOverride = $path;
         self::$memoRoot = null;
+        self::$memoCookieSuffix = null;
     }
 
     /** Drop every memoized value. For tests alone. */
@@ -323,6 +358,7 @@ final class AppDataRoot
         self::$appRootOverride = null;
         self::$seedConfigPathOverride = null;
         self::$memoRoot = null;
+        self::$memoCookieSuffix = null;
     }
 
     /**

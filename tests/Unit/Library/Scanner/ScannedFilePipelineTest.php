@@ -195,6 +195,8 @@ final class ScannedFilePipelineTest extends TestCase
 
     /** Library exclusion rules in force for one test; null means "nothing configured". */
     private ?ScanExclusionPolicy $exclusions = null;
+    /** What the scan asks of a file it found new or changed, or null for a scan that asks nothing. */
+    private ?\App\Library\FileUse\FileStillWritten $stillWritten = null;
 
     /**
      * The bulk-deletion threshold the pipeline under test reads.
@@ -763,6 +765,82 @@ final class ScannedFilePipelineTest extends TestCase
     }
 
     // New
+
+    /** Makes the real file a transport stream, whose end the check decodes. */
+    private function useATransportStream(): void
+    {
+        $this->realFile = $this->createTemporaryFile('sfp', 'sfp.ts');
+        file_put_contents($this->realFile, 'x');
+        $this->realSize = (int) filesize($this->realFile);
+        $this->realMtime = (int) filemtime($this->realFile);
+    }
+
+    /**
+     * The check a task asks of a file, whose end decodes while the file grows, as a transport
+     * stream still being copied does.
+     */
+    private function stillWrittenWhileCopied(string $path): \App\Library\FileUse\FileStillWritten
+    {
+        $repository = self::createStub(\App\Library\Files\MediaFileRepository::class);
+        $repository->method('findProducedFingerprintByPath')->willReturn(Result::successWithArray([], 'not ours', \App\Core\Models\LogLevel::Debug));
+
+        return new \App\Library\FileUse\FileStillWritten(new \App\Library\FileUse\Probes\MtimeRecencyProbe(
+            $repository,
+            new ResultHandler($this->logger),
+            new \App\Library\FileUse\WriterHandoverRegistry(),
+            $this->logger,
+            \Tests\Support\FileUse\CompletenessInspectors::decodingWhileTheFileGrows($path),
+        ));
+    }
+
+    /**
+     * A file copied over a library file at its own path keeps its row while the copy runs, so a
+     * player open on it plays on, and the scan after the copy reads it as changed.
+     */
+    public function testAFileStillBeingCopiedOverItsOwnPathKeepsItsRow(): void
+    {
+        $this->useATransportStream();
+        $snapshot = $this->snapshotMatching($this->realFile);
+        $this->fileSearch->expects(self::once())->method('clear')->willReturnCallback(function (): void {
+            file_put_contents($this->realFile, 'the copy so far');
+            clearstatcache(true, $this->realFile);
+        });
+        $this->stillWritten = $this->stillWrittenWhileCopied($this->realFile);
+        $this->snapshotRepository->method('markMissingLivePathsDeleted')->willReturn(Result::successWithInt(0));
+        $this->mediaFileRepository->method('findLiveFileByPath')->willReturn(FileRowLookup::found([
+            'media_file_id' => 1,
+            'file_path' => $this->realFile,
+            'file_size' => $this->realSize,
+            'file_mtime' => $this->realMtime,
+            'edge_hash' => 'old-content',
+        ]));
+        $this->mediaFileLifecycleRepository->expects(self::never())->method('softDeleteFile');
+        $this->liveFileRegistrar->expects(self::never())->method('insertNewFileRow');
+
+        [$state] = $this->reconcile([$this->realFile], $snapshot, expectClear: false);
+
+        self::assertSame(0, $state->stats()->getChanged());
+        self::assertSame(1, $state->stats()->getStillWritten());
+        self::assertSame([$this->realFile], $state->stats()->getStillWrittenPaths());
+        self::assertSame([], $state->getPendingMediaInfoIds());
+    }
+
+    /** A new file still being copied into its folder gets no row until the scan after the copy. */
+    public function testANewFileStillBeingCopiedGetsNoRowYet(): void
+    {
+        $this->useATransportStream();
+        $this->stillWritten = $this->stillWrittenWhileCopied($this->realFile);
+        $this->mediaFileLifecycleRepository->method('tryRestoreDeletedFile')->willReturn(Result::success());
+        $this->snapshotRepository->method('markMissingLivePathsDeleted')->willReturn(Result::successWithInt(0));
+        $this->mediaFileRepository->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
+        $this->mediaFileRepository->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([]));
+        $this->liveFileRegistrar->expects(self::never())->method('insertNewFileRow');
+
+        [$state] = $this->reconcile([$this->realFile], LiveFileSnapshot::empty());
+
+        self::assertSame(0, $state->stats()->getNewFiles());
+        self::assertSame(1, $state->stats()->getStillWritten());
+    }
 
     public function testNewFileInsertsAndQueuesMediaInfoAndLiveRow(): void
     {
@@ -4398,6 +4476,7 @@ final class ScannedFilePipelineTest extends TestCase
                 static function (): void {},
             ),
             $this->nfoWalkFactory,
+            stillWritten: $this->stillWritten,
         );
     }
 

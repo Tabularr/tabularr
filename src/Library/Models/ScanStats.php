@@ -10,6 +10,13 @@ use App\Library\ValueObjects\UnreachableDirectory;
 
 class ScanStats
 {
+    /**
+     * The most paths of files still being written that one scan keeps. A copy writes a few files
+     * at a time, and the scan after the write reads each of their folders whole, so these name
+     * every folder such a scan needs.
+     */
+    public const int STILL_WRITTEN_PATHS = 500;
+
     private int $totalScanned = 0;
     private int $fastPathHits = 0;
     private int $slowPathChecks = 0;
@@ -48,6 +55,18 @@ class ScanStats
      * guess at why an open failed.
      */
     private int $pathTooLongFiles = 0;
+    /**
+     * The files new or changed on disk that were still being written, which the scan left as
+     * they were, with the row a changed one had, for the scan after the write to read.
+     */
+    private int $stillWritten = 0;
+    /**
+     * The paths of those files, at most {@see STILL_WRITTEN_PATHS} of them, for the scan of their
+     * folders once they stop changing.
+     *
+     * @var list<string>
+     */
+    private array $stillWrittenPaths = [];
     /**
      * Configured roots the pre-flight dropped because they are not on disk, such as an
      * offline mount or a path only another machine has.
@@ -298,6 +317,25 @@ class ScanStats
     public function incrementUnownedFiles(): void
     {
         $this->unownedFiles++;
+    }
+
+    public function incrementStillWritten(string $path): void
+    {
+        $this->stillWritten++;
+        if (count($this->stillWrittenPaths) < self::STILL_WRITTEN_PATHS) {
+            $this->stillWrittenPaths[] = $path;
+        }
+    }
+
+    public function getStillWritten(): int
+    {
+        return $this->stillWritten;
+    }
+
+    /** @return list<string> */
+    public function getStillWrittenPaths(): array
+    {
+        return $this->stillWrittenPaths;
     }
 
     public function incrementUnreadableFiles(bool $pathTooLong = false): void
@@ -821,6 +859,8 @@ class ScanStats
         $this->unownedFiles += $delta->unownedFiles;
         $this->unreadableFiles += max(0, $delta->unreadableFiles - $unreadableCounted);
         $this->mediaInfoGone += $delta->mediaInfoGone;
+        $this->stillWritten += $delta->stillWritten;
+        $this->stillWrittenPaths = array_slice([...$this->stillWrittenPaths, ...$delta->stillWrittenPaths], 0, self::STILL_WRITTEN_PATHS);
         $this->pathTooLongFiles += $delta->pathTooLongFiles;
         $this->titlesEmptiedByMoves += $delta->titlesEmptiedByMoves;
         $this->titlesLeftWithoutFiles += $delta->titlesLeftWithoutFiles;

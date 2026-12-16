@@ -1,5 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {createSeekNote, seekNoteText} from "app/player-seek-note";
+import {copyingNoteText, createSeekNote, seekNoteText} from "app/player-seek-note";
 
 /**
  * The note about a seek that landed elsewhere. The video is an element whose position, length and
@@ -68,6 +68,31 @@ describe("the note about a seek that landed elsewhere", () => {
         jump(106.4);
 
         expect(shown()).toBe("This video can only start at certain points, so it plays from 1:46 instead of 1:21.");
+    });
+
+    it("says the video is still being copied when the player went back to the newest part copied", () => {
+        open();
+        move(600);
+        video.currentTime = 170;
+        note.nudge("copying");
+        fire("seeking");
+        settle();
+
+        expect(shown()).toBe("This video is still being copied, so it plays from 2:50, the last part copied so far.");
+        expect(shown()).toBe(copyingNoteText(170));
+    });
+
+    it("names the points again for the next seek after one past what was copied", () => {
+        open();
+        move(600);
+        video.currentTime = 170;
+        note.nudge("copying");
+        fire("seeking");
+        settle();
+        move(81);
+        jump(106);
+
+        expect(shown()).toBe(seekNoteText(81, 106));
     });
 
     it("says the same for a seek a caller asks for, in either direction", () => {
