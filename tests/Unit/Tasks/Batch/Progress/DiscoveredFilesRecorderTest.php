@@ -32,7 +32,7 @@ final class DiscoveredFilesRecorderTest extends TestCase
         $seen = [];
 
         self::assertSame(1, $recorder->record(1, ['/a.mkv'], $seen, 0, 0));
-        self::assertSame(['/a.mkv' => true], $seen);
+        self::assertSame(['/a.mkv' => 0], $seen, 'A file the library does not know has no ID.');
     }
 
     /** Resolved and unresolved paths are listed together in path order, which is the monitor's order. */

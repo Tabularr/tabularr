@@ -47,6 +47,7 @@ use App\Tasks\Batch\DetailedMediaInfoCheck;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Processors\BatchItemProcessor;
+use App\Tasks\Batch\Processors\MovedFileFollower;
 use App\Tasks\Batch\Processors\GroupCompletionTracker;
 use App\Tasks\Batch\Progress\DeferredResolutionBuffer;
 use App\Tasks\Batch\Progress\NullBatchProgressListener;
@@ -927,6 +928,23 @@ final class BatchItemProcessorTest extends TestCase
         self::assertSame(0, $state->getTotalSkipped(), 'a map miss is not a skip');
     }
 
+    /** A run in which nothing moved never asks where a file went, so it costs the database nothing. */
+    public function testAFileAtItsPlaceIsNeverLookedUp(): void
+    {
+        $file = $this->createTemporaryDirectory('at-its-place') . '/S01E01.mkv';
+        touch($file);
+        $factory = $this->createMock(TaskRunFileFactory::class);
+        $factory->expects($this->once())->method('createTaskRunFile')->willThrowException(new NotFoundException('halt after the gate'));
+        $follower = $this->createMock(MovedFileFollower::class);
+        $follower->expects($this->never())->method('follow');
+        $listener = $this->createMock(BatchProgressListener::class);
+        $listener->expects($this->never())->method('listedFileId');
+        $runOptions = self::createStub(RunOptions::class);
+        $instance = $this->fastLaneInstance($runOptions, self::createStub(TaskRunHistory::class), $factory, self::createStub(GroupCompletionTracker::class), new ProcessState(), listener: $listener, movedFileFollower: $follower);
+
+        new ReflectionMethod(BatchItemProcessor::class, 'processBatchPaths')->invoke($instance, [$file], BatchMode::SINGLE, 'nothing-moved');
+    }
+
     // processBatchPaths(). A file outside every library
 
 
@@ -1281,6 +1299,7 @@ final class BatchItemProcessorTest extends TestCase
         ?BatchProgressListener $listener = null,
         bool $acceptsOutsideLibraryPaths = false,
         ?TitleTagPolicyService $titleTagPolicies = null,
+        ?MovedFileFollower $movedFileFollower = null,
     ): BatchItemProcessor {
         $buffer = new DeferredResolutionBuffer(
             $history,
@@ -1301,6 +1320,7 @@ final class BatchItemProcessorTest extends TestCase
         $this->setProp($instance, 'leavesDiscTreesWhole', false);
         $this->setProp($instance, 'task', null);
         $this->setProp($instance, 'titleTagPolicies', $titleTagPolicies ?? TitleTagPolicyFixture::unprotected());
+        $this->setProp($instance, 'movedFileFollower', $movedFileFollower);
         $this->setProp($instance, 'acceptsOutsideLibraryPaths', $acceptsOutsideLibraryPaths);
         $this->setProp($instance, 'deadline', $deadline ?? new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()));
         $this->setProp($instance, 'pacing', self::createStub(\App\Tasks\Execution\TaskPacing::class));
