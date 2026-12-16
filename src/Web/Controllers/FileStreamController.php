@@ -422,6 +422,7 @@ final class FileStreamController
                                 $seekTime,
                                 $videoMode,
                                 $layout !== null,
+                                $layout?->mp4Run($restartStartIdx),
                             );
 
                             $this->logger->debug('hlsAsset() seek-restart launching ffmpeg cmd=' . CommandRedactor::redact($ffmpegCmd->render()), LogChannel::HLS);

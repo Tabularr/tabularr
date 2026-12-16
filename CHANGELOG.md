@@ -442,6 +442,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — An MP4 or a MOV plays from the moment you choose.** When the browser cannot play the sound
+  of a video, such as AC-3 or DTS, Tabularr converts the sound and copies the picture. In an MP4, an
+  M4V, or a MOV, a click on a subtitle's line or on the time bar could then play the video from
+  seconds or minutes away, or not at all near its end. It now plays from the moment you chose, as an
+  MKV does. A file that holds no list of the points its picture can start at, such as a TS or an FLV,
+  can still go on from another moment, and the player then says so for a few seconds, as in "This
+  video can only start at certain points, so it plays from 1:46 instead of 1:21."
 - **Library — A title folder gets no empty ID tag.** Sonarr and Radarr write an empty tag, such as
   `{tmdb-}`, into the folder name of a title whose ID they do not know, and Rename Title Folders to
   Match Media Manager gave the folder that name. The tag is now left out, and Find Renamed Title

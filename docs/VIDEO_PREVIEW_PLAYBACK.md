@@ -12,6 +12,12 @@ covers:
   - src/Streaming/HlsFirstSegment.php
   - src/Streaming/HlsFfmpegCommandBuilder.php
   - src/Streaming/HlsSessionManager.php
+  - src/Streaming/HlsSegmentLayout.php
+  - src/Streaming/HlsMp4Run.php
+  - src/Streaming/MatroskaKeyframeIndex.php
+  - src/Streaming/Mp4KeyframeIndex.php
+  - src/Streaming/Mp4SampleTimes.php
+  - src/Streaming/Mp4SyncSamples.php
   - src/Streaming/HlsSessionStopper.php
   - src/Streaming/HlsSubject.php
   - src/Web/Services/Files/PlaybackSubjects.php
@@ -19,6 +25,7 @@ covers:
   - web/assets/js/app/playback-consent.js
   - web/assets/js/app/graphics-acceleration.js
   - web/assets/js/app/player-mount.js
+  - web/assets/js/app/player-seek-note.js
   - web/assets/js/app/preview-modals.js
   - setting:ui.player_video_transcode
   - setting:ui.player_transcode_resolution
@@ -283,6 +290,71 @@ Notes on the encode:
 - Color is left alone. A 10-bit HDR source flattened to 8-bit SDR looks washed out, and
   tone mapping costs more than the encode. Tone mapping is a change of its own, not a side
   effect of making playback work.
+
+## Where a seek lands
+
+A seek lands at the time it asks for in every file whose keyframes Tabularr knows before ffmpeg
+starts. The playlist is marked as finished, so the player reads it once and seeks on its times
+for the whole session, and a copied video can only be cut at a keyframe. So
+`HlsSessionManager::planSegmentLayout()` makes a `HlsSegmentLayout`, whose segments start at the
+keyframes, and keeps it in the session's `.segment_layout` for the restarts that seeks cause.
+
+A seek made while the stream still loads is kept in the player and made at its first picture,
+because the load starts the video at a position of its own.
+
+| File | Where its segments start |
+|---|---|
+| A converted video, or one with burned-in subtitles | Every 4 seconds, where the encoder is told to put a keyframe |
+| MKV and WebM | At the keyframes its Cues list, read by `MatroskaKeyframeIndex` |
+| MP4, M4V, MOV, F4V, 3GP, and 3G2 | At the keyframes its moov box lists, read by `Mp4KeyframeIndex` |
+| Any other file, or one of these without a list | A guess of 4 seconds each |
+
+### The keyframes of an MP4
+
+`Mp4KeyframeIndex` reads the tables that ffmpeg's own MP4 reader works from, and gives each
+keyframe the time that reader gives it, because a start too many or too few moves every segment
+after it. `Mp4SyncSamples` lists the keyframes, and `Mp4SampleTimes` works out when each is shown
+from the length of the frames, their B-frame offsets, and the edit list. These were compared with
+the segments ffmpeg 5.1, 7.1, and 9.1 cut:
+
+- A seek names a position worked out for each keyframe, and not the keyframe's time plus the 0.131
+  s that a Matroska file takes. ffmpeg looks for a keyframe of an MP4 by its decode time, whose
+  distance from the time it is shown follows the frame rate. In a file that goes from 1 to 24
+  frames a second, the fixed step began 6 of 13 restarts at an earlier keyframe.
+- ffmpeg moves a whole run later when it begins below 0, which the decode times of a video with
+  B-frames do. The first run of an MP4 then stood 0.08 s late, or as long as two frames where
+  frames are slow. `HlsFfmpegCommandBuilder` raises those decode times with the `setts` filter and
+  drops the sound before the run with `noise`, so the segments keep the times in the file. A
+  Matroska file's first run is still 0.08 s late.
+- An edit list that starts inside a group of pictures, as `ffmpeg -ss … -c copy` writes it, keeps
+  the pictures before the start for the decoder. They share the first 20 ms of the stream, or
+  half a percent of the time they span when that is longer.
+- Keyframes less than a second apart are cut in groups of at least 4 seconds when they are evenly
+  spaced, which covers a video of keyframes alone, and the group lasts a whole number of
+  microseconds so that every run cuts at the same ones. ffmpeg 5.1 cuts a restarted run of a
+  video of keyframes alone one frame early, which still holds the moment asked for.
+
+These files have no list: a fragmented MP4, whose keyframes are spread over the file, an MP4
+whose edit list joins several parts of the video, and one whose keyframes are unevenly spaced
+less than half a second apart on average. The sizes and the counts in the file are not trusted.
+A table is read 64 KB at a time, a count is checked against its box, and a file with a table of
+more than 3 million entries, or with more than 500,000 keyframes, has no list. Reading the
+tables of a two-hour film of 172,000 frames whose moov is at its end takes about 45 ms from a
+local disk.
+
+### A file without a list
+
+A transport stream, an FLV, an H.264 or HEVC AVI without B-frames, an MKV or a WebM without Cues,
+and the MP4 files above play by the guess. A seek there can fetch a segment whose video starts
+seconds or minutes away, and shaka jumps to its first picture.
+
+`app/player-seek-note` then says so over the picture for a few seconds, as in "This video can only
+start at certain points, so it plays from 1:46 instead of 1:21." It compares where the seek landed
+with where it was asked to, and shows past a difference of one second, so it needs no list of such
+files. It stands between the subtitles at the top and at the bottom, in a live region a screen
+reader follows, and it goes at the next seek. It never shows for a file that plays directly, for a
+seek to the start, or for a move the player made itself, such as out of a stall or after a change
+of the sound track.
 
 ## How much a preview may write
 

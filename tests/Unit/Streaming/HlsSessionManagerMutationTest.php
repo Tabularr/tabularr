@@ -16,6 +16,7 @@ use App\Streaming\HlsSessionManager;
 use App\Streaming\HlsSubject;
 use App\Streaming\HlsVideoMode;
 use App\Streaming\MatroskaKeyframeIndex;
+use App\Streaming\Mp4KeyframeIndex;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -87,6 +88,7 @@ final class HlsSessionManagerMutationTest extends TestCase
             new HlsFfmpegCommandBuilder(self::createStub(FfmpegCapabilities::class), ToolPaths::offPath()),
             $supervisor,
             new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)),
+            new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
         );
 
         self::assertSame($expected, $manager->prepareHlsSession($subject, 1, 'session', $root, $playlist, $lockPath, 2, 'preview', HlsVideoMode::H264At720));
@@ -110,7 +112,7 @@ final class HlsSessionManagerMutationTest extends TestCase
         $supervisor->expects(self::once())->method('acquireSessionLock')->willReturn(false);
         $supervisor->expects(self::never())->method('launchDetached');
         $supervisor->expects(self::never())->method('releaseSessionLock');
-        $manager = new HlsSessionManager(self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class), new HlsPlaylistBuilder(), new HlsFfmpegCommandBuilder(self::createStub(FfmpegCapabilities::class), ToolPaths::offPath()), $supervisor, new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)));
+        $manager = new HlsSessionManager(self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class), new HlsPlaylistBuilder(), new HlsFfmpegCommandBuilder(self::createStub(FfmpegCapabilities::class), ToolPaths::offPath()), $supervisor, new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)), new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)));
         self::assertFalse($manager->prepareHlsSession(HlsSubject::mediaFile(7, $root . '/source', static fn(): float => 10.0), 0, 'session', $root, $root . '/playlist', $root . '/lock', null, 'full'));
     }
 }

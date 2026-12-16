@@ -28,6 +28,8 @@ use App\Streaming\HlsSessionStopper;
 use App\Streaming\HlsVideoMode;
 use App\Streaming\KeyframeProber;
 use App\Streaming\MatroskaKeyframeIndex;
+use App\Streaming\Mp4KeyframeIndex;
+use App\Streaming\Mp4Keyframes;
 use App\Web\Controllers\FileStreamController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
@@ -40,6 +42,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\BuildsPlaybackSubjects;
 use Tests\Support\Files\FileLookup;
 use Tests\Support\Files\FixedDirectoryWriteAccess;
+use Tests\Support\Streaming\FakeHlsProcessSupervisor;
 use Tests\Support\ToolAvailabilityFactory;
 use Tests\Support\ToolPaths;
 
@@ -143,13 +146,14 @@ final class FileStreamControllerTest extends TestCase
         bool                  $csrfValid = true,
         ?DirectoryWriteAccess $directoryWriteAccess = null,
         ?\App\Core\Utils\MonotonicClock $clock = null,
+        ?HlsProcessSupervisor $processSupervisor = null,
     ): FileStreamController {
         $logger = self::createStub(LoggerInterface::class);
         $resultHandler = self::createStub(ResultHandler::class);
 
         $playlistBuilder = new HlsPlaylistBuilder();
-        $ffmpegCommandBuilder = new HlsFfmpegCommandBuilder(new FfmpegCapabilities(ToolPaths::offPath(), self::createStub(CommandRunner::class)), ToolPaths::offPath());
-        $processSupervisor = new HlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class)));
+        $ffmpegCommandBuilder = new HlsFfmpegCommandBuilder(self::createStub(FfmpegCapabilities::class), ToolPaths::offPath());
+        $processSupervisor ??= new HlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class)));
         // Real session manager (final). Its pure param parsers run; ffmpeg launch is never reached.
         $sessionManager = new HlsSessionManager(
             $logger,
@@ -158,6 +162,7 @@ final class FileStreamControllerTest extends TestCase
             $ffmpegCommandBuilder,
             $processSupervisor,
             new MatroskaKeyframeIndex($logger),
+            new Mp4KeyframeIndex($logger),
         );
 
         $locator = new PlayableFileLocator(
@@ -576,6 +581,39 @@ final class FileStreamControllerTest extends TestCase
         self::assertSame(['idx' => 4, 'seek' => 28.0], $pointFor(5));
         self::assertSame(['idx' => 0, 'seek' => 0.0], $pointFor(1));
         self::assertSame(['idx' => 0, 'seek' => 0.0], $pointFor(0));
+    }
+
+    /**
+     * A restart on an MP4 seeks where its reader finds the keyframe, with the true times a first
+     * run has, so its segments go on from the ones before it.
+     */
+    public function testARestartInAnMp4SessionSeeksToTheKeyframesOwnPosition(): void
+    {
+        $this->mediaFileRepository->method('findFileById')->willReturn(FileLookup::found($this->mediaFile($this->insideFile)));
+        $supervisor = new FakeHlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class)));
+        $controller = $this->controller(processSupervisor: $supervisor);
+        $directory = (new \ReflectionMethod($controller, 'resolveHlsDir'))->invoke($controller, 1, 0, 'default', null, 'full');
+        self::assertIsString($directory);
+        mkdir($directory);
+        $layout = HlsSegmentLayout::fromMp4(new Mp4Keyframes([0.0, 10.0, 30.0, 50.0], [0.05, 10.09, 30.12, 50.07], 0.0, null, 24000), 60.0);
+        self::assertNotNull($layout);
+        file_put_contents($directory . '/playlist.m3u8', (new HlsPlaylistBuilder())->buildLayoutPlaylist($layout, '?sid=default'));
+        file_put_contents($directory . '/' . HlsSessionManager::LAYOUT_FILE, $layout->serialize());
+        $supervisor->duringSpawn = static function () use ($directory): void {
+            file_put_contents($directory . '/seg_00003.ts', 'ts');
+        };
+
+        $response = $controller->hlsAsset($this->request('GET', ['mediaFileId' => '1', 'audioTrack' => '0', 'asset' => 'seg_00003.ts']));
+        foreach ([HlsSessionManager::LAYOUT_FILE, '.restart_anchor', '.hls.lock'] as $name) {
+            @unlink($directory . '/' . $name);
+        }
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertCount(1, $supervisor->commands);
+        $argv = $supervisor->commands[0]->argv();
+        self::assertSame('30.120000', $argv[array_search('-ss', $argv, true) + 1]);
+        self::assertSame('2', $argv[array_search('-start_number', $argv, true) + 1]);
+        self::assertContains('noise=drop=lt(pts*tb\,30.000000)', $argv);
     }
 
     /** The layout playlist is final, so a segment request never rewrites it from ffmpeg's sidecar. */

@@ -47,6 +47,12 @@ final class HlsFfmpegCommandBuilder
      */
     private const float LAYOUT_SEEK_MARGIN = 0.131;
 
+    /** How long the pictures of a lead-in take, as a part of the time they span. */
+    private const float LEAD_IN_SHARE = 0.005;
+
+    /** The shortest time a lead-in takes, which holds a few seconds of pictures. */
+    private const float LEAD_IN_LEAST_SECONDS = 0.02;
+
     /**
      * The `-hls_time` that cuts at every keyframe.
      *
@@ -66,7 +72,8 @@ final class HlsFfmpegCommandBuilder
      *
      * With $followsLayout the session serves a {@see HlsSegmentLayout}. The encode cuts
      * at every keyframe, a re-encode places its keyframes on the layout's grid, and a
-     * stream-copy restart's $seekTime names the layout keyframe it starts at.
+     * stream-copy restart's $seekTime names the layout keyframe it starts at. An MP4's session
+     * gives its {@see HlsMp4Run} as well, which says where to seek and where to cut.
      */
     public function build(
         string $realFilePath,
@@ -79,6 +86,7 @@ final class HlsFfmpegCommandBuilder
         ?float $seekTime = null,
         HlsVideoMode $videoMode = HlsVideoMode::Copy,
         bool $followsLayout = false,
+        ?HlsMp4Run $mp4Run = null,
     ): CommandLine {
         $reencodes = $subtitleTrackIndex !== null || $videoMode->reencodes();
         $parts = ['-nostdin'];
@@ -113,8 +121,17 @@ final class HlsFfmpegCommandBuilder
                 // accurate seek already trims both streams to the same timestamp.
                 $parts[] = '-noaccurate_seek';
             }
-            $parts[] = '-ss';
-            $parts[] = number_format($followsLayout && !$reencodes ? $seekTime + self::LAYOUT_SEEK_MARGIN : $seekTime, 3, '.', '');
+            if ($mp4Run?->seek !== null && !$reencodes) {
+                // -ss counts from the first time in the file unless this option makes it a time
+                // of the file, and an MP4 whose video or sound starts late has a first time past 0.
+                $parts[] = '-seek_timestamp';
+                $parts[] = '1';
+                $parts[] = '-ss';
+                $parts[] = number_format($mp4Run->seek, 6, '.', '');
+            } else {
+                $parts[] = '-ss';
+                $parts[] = number_format($followsLayout && !$reencodes ? $seekTime + self::LAYOUT_SEEK_MARGIN : $seekTime, 3, '.', '');
+            }
         }
         $parts[] = '-i';
         $parts[] = WindowsLongPath::forToolArgument($realFilePath);
@@ -196,6 +213,9 @@ final class HlsFfmpegCommandBuilder
             } else {
                 $parts[] = '-c:v';
                 $parts[] = 'copy';
+                if ($mp4Run !== null) {
+                    array_push($parts, ...self::trueTimeOptions($mp4Run));
+                }
             }
             $parts[] = '-c:a';
             $parts[] = 'aac';
@@ -230,7 +250,11 @@ final class HlsFfmpegCommandBuilder
         // A session with a layout cuts at every keyframe, which are the layout's starts.
         // Without one the muxer groups keyframes into segments of at least 4 s.
         $parts[] = '-hls_time';
-        $parts[] = $followsLayout ? self::EVERY_KEYFRAME_HLS_TIME : '4';
+        $parts[] = match (true) {
+            $mp4Run !== null && !$reencodes => $mp4Run->cutSeconds,
+            $followsLayout                  => self::EVERY_KEYFRAME_HLS_TIME,
+            default                         => '4',
+        };
         $parts[] = '-hls_list_size';
         $parts[] = '0';
         $parts[] = '-hls_flags';
@@ -252,6 +276,44 @@ final class HlsFfmpegCommandBuilder
         $parts[] = $playlistPath;
 
         return $this->toolPaths->commandLine(ExternalTool::Ffmpeg)->withAll($parts);
+    }
+
+    /**
+     * The filters that keep the copied segments of an MP4 at the times its layout names.
+     *
+     * A muxer takes no time below 0, so ffmpeg moves the whole run later when it meets one, which
+     * a run from the start of the file always does: the first picture of a video with B-frames is
+     * decoded before 0, and the first AAC packet holds a little silence from before it. The first
+     * filter raises a decode time to the number of its packet, in ticks no shorter than those of
+     * a segment's 90 kHz clock, so no two of them come out the same. The second one drops the
+     * sound before the run's start, so the muxer also counts its cuts from the video.
+     *
+     * A lead-in is the pictures before 0 that the first shown one is decoded from. They keep their
+     * order and share a moment at the start, which {@see LEAD_IN_SHARE} and
+     * {@see LEAD_IN_LEAST_SECONDS} set, and the picture that belongs at 0 comes right after them.
+     *
+     * Only a run whose first picture is decoded before 0 gets the first filter, and the filter
+     * keeps the clock of the file. ffmpeg 5.1 can change the clock of the stream after the first
+     * packet, which the filter holds back, and it takes the filter's `time_base` option for the
+     * packets and not for the muxer. Either puts pictures at wrong times.
+     *
+     * @return list<string>
+     */
+    private static function trueTimeOptions(HlsMp4Run $run): array
+    {
+        $least = 'N*ceil(1/(90000*TB))';
+        $time = 'PTS';
+        if ($run->leadIn > 0.0) {
+            $share = max(self::LEAD_IN_LEAST_SECONDS, self::LEAD_IN_SHARE * $run->leadIn);
+            // A tenth of the moment stays free for the order the pictures are decoded in.
+            $time = sprintf('if(lt(PTS\,0)\,(0.1*%1$.6f+(PTS-STARTPTS)*TB*%2$.6f)/TB\,max(PTS\,%1$.6f/TB))', $share, 0.9 * $share / $run->leadIn);
+        }
+
+        return [
+            ...($run->startsEarly ? ['-bsf:v', 'setts=pts=max(' . $time . '\,' . $least . '):dts=max(DTS\,' . $least . ')'] : []),
+            '-bsf:a',
+            'noise=drop=lt(pts*tb\,' . sprintf('%.6f', $run->start) . ')',
+        ];
     }
 
     /**
