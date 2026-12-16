@@ -807,6 +807,31 @@ final class FileRestoreServiceTest extends TestCase
     }
 
     /**
+     * A restore stopped after its move had not put back the NFO files trashed with the video yet,
+     * so the run that finishes it puts them back.
+     */
+    public function testARestoreFinishedAfterAStopPutsBackTheNfoFiles(): void
+    {
+        $db = $this->freshDb();
+        $itemId = $this->seedChain($db, $this->tempDir . '/Series/Show');
+        $trashedPath = $this->trashDir . '/MoveToTrash/a.mkv';
+        mkdir(dirname($trashedPath), 0777, true);
+        file_put_contents($trashedPath, 'ORIGINAL');
+        touch($trashedPath, 1_700_000_000);
+        $fileId = $this->insertFile($db, $itemId, $this->libraryDir . '/a.mkv', deletedAt: $this->now, reason: DeleteReason::TRASHED, trashedPath: $trashedPath);
+        rename($trashedPath, $this->libraryDir . '/a.mkv');
+        $nfoFiles = $this->createMock(\App\Library\Restore\RestoredNfoFiles::class);
+        $nfoFiles->expects(self::once())->method('putBackWith')
+            ->with(self::callback(static fn(\App\Library\Models\MediaFile $video): bool => $video->id === $fileId))
+            ->willReturn([$this->libraryDir . '/a.nfo']);
+        $this->nfoFiles = $nfoFiles;
+
+        $result = $this->service()->restore($fileId, TrashFolder::of('FileRestoreSystemTask'));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+    }
+
+    /**
      * A restore stopped after its move, whose next run cannot read which row lists the path, says
      * the database did not answer, rather than finishing over a row it could not see or calling
      * the copy gone.

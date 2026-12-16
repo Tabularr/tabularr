@@ -74,6 +74,18 @@ final class RestoredNfoFilesTest extends TestCase
         self::assertFileDoesNotExist($folder . '/film/poster.jpg', 'Only NFO files come back with the video.');
     }
 
+    /** A track of an album Delete Title deleted puts back the album.nfo trashed with it. */
+    public function testATrackPutsBackItsAlbumNfo(): void
+    {
+        $folder = $this->createTemporaryDirectory('restored-album-nfo');
+        mkdir($folder . '/album');
+        mkdir($folder . '/trash');
+        file_put_contents($folder . '/trash/album.nfo.trashed', 'album');
+        $nfoFiles = $this->nfoFiles([self::copy(1, $folder . '/album/album.nfo', $folder . '/trash/album.nfo.trashed')]);
+
+        self::assertSame([$folder . '/album/album.nfo'], $nfoFiles->putBackWith(self::video(7, $folder . '/album/01 - Track.flac')));
+    }
+
     public function testASubtitleTakesNoNfoFileBack(): void
     {
         $copies = $this->createMock(TrashCopyRepository::class);
