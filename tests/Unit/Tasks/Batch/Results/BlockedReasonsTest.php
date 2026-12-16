@@ -22,11 +22,11 @@ use App\Tasks\User\Metadata\LockMetadataInPlex;
 use App\Tasks\User\Metadata\RemovePlexmatchFiles;
 use App\Tasks\User\Metadata\UnlockMetadataInPlex;
 use App\Tasks\User\Metadata\WritePlexmatchFiles;
+use App\Tasks\User\Rename\RenameTitleFoldersFromTemplate;
 use App\Tasks\User\Rename\RenameToEpisodeOrder;
+use App\Tasks\User\Rename\SyncTitleFolderName;
 use App\Tasks\User\Subtitles\SyncEmbeddedSubtitles;
 use App\Tasks\User\Subtitles\SyncSubtitleFiles;
-use App\Tasks\User\Rename\RenameTitleFoldersFromTemplate;
-use App\Tasks\User\Rename\SyncTitleFolderName;
 use PHPUnit\Framework\TestCase;
 
 /** Pins how a stored reason is told to be one the task could not act on. */
