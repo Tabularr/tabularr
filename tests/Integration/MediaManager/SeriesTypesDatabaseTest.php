@@ -97,18 +97,37 @@ final class SeriesTypesDatabaseTest extends LibraryMutationDatabaseTest
 
     /**
      * The record of a series its Sonarr lost keeps the type it had, for adding it back, and has no ID
-     * there. No Sonarr manages the series, so its files follow the Standard format, and a record with
-     * no type does not have its Sonarr asked about every day.
+     * there. The maintenance run does not ask its Sonarr about it every day, and only a rename of one of
+     * its files does.
      */
-    public function testASeriesItsSonarrLostIsManagedByNone(): void
+    public function testASeriesItsSonarrLostOwesNoTypeToTheMaintenanceRun(): void
     {
         $this->series(1, '/tv/Lost', [10 => 'daily']);
         $this->series(2, '/tv/Lost Before', [10 => null]);
         $this->exec('UPDATE mediamanager_titles SET remote_id = NULL');
 
-        self::assertEquals(new HeldSeriesType(1, false, 0, null, false), $this->heldAt('/tv/Lost'));
-        self::assertFalse($this->heldAt('/tv/Lost Before')?->isOwed());
+        self::assertEquals(new HeldSeriesType(1, true, 10, null, false), $this->heldAt('/tv/Lost'));
+        self::assertEquals(new HeldSeriesType(2, true, 10, null, false), $this->heldAt('/tv/Lost Before'));
         self::assertSame([], self::assertSucceeded($this->stored->connectionsOwingTypes()));
+    }
+
+    /**
+     * A series Sonarr lost can be back in it before the next sync says so, as Add Titles Back to Media
+     * Manager leaves it, so its Sonarr is asked before a file is named. Standard is its type only when
+     * Sonarr still does not hold it.
+     */
+    public function testASeriesThatIsBackInSonarrIsAskedAboutBeforeASyncKnows(): void
+    {
+        $this->series(1, '/tv/Back', [10 => 'daily']);
+        $this->exec('UPDATE mediamanager_titles SET remote_id = NULL');
+
+        self::assertSame(SonarrSeriesType::Daily, self::assertSucceeded($this->types(Result::successWithObject(SonarrSeriesType::Daily))->of('/tv/Back')));
+        self::assertSame(SonarrSeriesType::Standard, self::assertSucceeded($this->types(Result::noOp('HD holds no such series.'))->of('/tv/Back')));
+        self::assertTrue($this->types(Result::dependencyFailure('HD did not answer.'))->of('/tv/Back')->isFailure());
+
+        $this->series(2, '/loose/No Longer There', [10 => 'daily']);
+        $this->exec('UPDATE mediamanager_titles SET remote_id = NULL');
+        self::assertEquals(new HeldSeriesType(2, false, 0, null, false), $this->heldAt('/loose/No Longer There'), 'No library path of a Sonarr holds this folder, so there is none to ask.');
     }
 
     /** A Sonarr that is turned off answers for nothing, so its series has no manager. */

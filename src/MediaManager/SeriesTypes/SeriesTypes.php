@@ -40,8 +40,8 @@ class SeriesTypes
 
     /**
      * The type of the series at a title folder, read from its Sonarr when the library does not hold
-     * it. It is Standard for a folder no Sonarr manages and for one its Sonarr was never recorded to
-     * hold and does not hold. A failure says why the type is not known, and nothing may be named by a
+     * it. It is Standard for a folder no Sonarr manages and for one its Sonarr does not find and is not
+     * recorded to hold now. A failure says why the type is not known, and nothing may be named by a
      * guess then. A series the library has a record of and its Sonarr does not find is such a
      * failure, because a wrong path mapping or a folder that just moved answers that way too.
      *

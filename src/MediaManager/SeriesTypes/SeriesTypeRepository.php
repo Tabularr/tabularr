@@ -47,7 +47,9 @@ class SeriesTypeRepository
      * there. The Sonarr whose library path holds the folder answers for it, whatever another
      * Sonarr says of the same series, and a series such a path does not hold takes the Sonarr of
      * the longest standing. A series its Sonarr has been asked for and does not hold is managed by
-     * none, and so is one whose record says that its Sonarr holds it no more.
+     * none. One whose record says that its Sonarr held it once has no type here, so the Sonarr
+     * whose library path holds the folder is asked again, because the series can be back there before
+     * the next sync says so.
      *
      * @return Result<?HeldSeriesType>
      */
@@ -80,11 +82,11 @@ class SeriesTypeRepository
             return Result::successWithNullableObject(null, HeldSeriesType::class, 'No series is at the folder.', LogLevel::Debug);
         }
         $heldBy = RowCast::int($found['held_connection_id'] ?? null);
-        // The record of a series its Sonarr does not hold has no ID, and its type is the one Sonarr last gave.
-        if ($heldBy > 0 && in_array(trim(RowCast::string($found['remote_id'] ?? null)), ['', '0'], true)) {
-            return Result::successWithNullableObject(new HeldSeriesType(RowCast::int($found['id'] ?? null), false, 0, null, false), HeldSeriesType::class, 'Its Sonarr does not hold the series.', LogLevel::Debug);
-        }
         $boundTo = RowCast::int($found['bound_id'] ?? null);
+        // The record of a series its Sonarr lost has no ID, and its type is the one Sonarr last gave.
+        if ($heldBy > 0 && in_array(trim(RowCast::string($found['remote_id'] ?? null)), ['', '0'], true)) {
+            return Result::successWithNullableObject(new HeldSeriesType(RowCast::int($found['id'] ?? null), $boundTo > 0, $boundTo, null, false), HeldSeriesType::class, 'Its Sonarr held the series once.', LogLevel::Debug);
+        }
         $managed = $heldBy > 0 || ($boundTo > 0 && !RowCast::bool($found['absent'] ?? null));
 
         return Result::successWithNullableObject(
