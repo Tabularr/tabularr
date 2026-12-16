@@ -492,6 +492,29 @@ final class LidarrKnownArtistLookupTest extends RecordedSyncDatabaseTest
         }
     }
 
+    /**
+     * A full sync that holds the album back, as wave 1 of a parallel Scan & Update holds back an
+     * album with new files to read, keeps the mark an earlier full sync gave it, and so does wave
+     * 2, which reads only the albums held back. The next full sync that reads the album is then the
+     * second, and lets it go.
+     */
+    public function testAFullSyncThatHoldsTheAlbumBackKeepsItsMark(): void
+    {
+        $service = $this->fullySynced();
+        $this->deletedArtists = [1];
+        $service->syncForce(preferBulkPathLookup: true);
+        self::assertSame(1, $this->marks());
+
+        $service->syncForce(preferBulkPathLookup: true, skipTitleIds: [1]);
+        self::assertSame(1, $this->marks(), 'Wave 1 did not read the album, so its mark stays.');
+        $service->syncForceForDirectories('lidarr', [self::ALBUMS[1]['folder']], preferBulkPathLookup: true);
+        self::assertSame([1, 2], $this->heldTitles());
+        self::assertSame(1, $this->marks(), 'Wave 2 is no full sync, so its mark stays.');
+
+        $service->syncForce(preferBulkPathLookup: true);
+        self::assertSame([2], $this->heldTitles(), 'The second full sync that read the album lets it go.');
+    }
+
     /** It is the same when every sync goes by the folders of the libraries, as Get Latest from Media Managers does over all of them. */
     public function testASyncOfEveryLibraryFolderCountsAsAFullOne(): void
     {
