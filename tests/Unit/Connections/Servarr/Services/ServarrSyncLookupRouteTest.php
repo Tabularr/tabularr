@@ -33,6 +33,7 @@ use App\Core\Files\UnreachableRootGuard;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Exclusions\ScanExclusionPolicy;
@@ -414,21 +415,14 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
         $stats = $this->service()->syncForceForDirectories('radarr', $this->libraries, preferBulkPathLookup: true);
         self::assertSame([[], ['Movies' => 10]], [$this->noMatchWarnings(), $stats->unlisted()->others()], 'Radarr holds each such film at a title of /lib/Movies.');
 
-        $moved = sys_get_temp_dir() . '/tabularr-moved-' . bin2hex(random_bytes(4));
+        $moved = PathNormalizer::normalize($this->createTemporaryDirectory('moved'));
         $this->held = array_filter($this->held, static fn(int $id): bool => $id < 300, ARRAY_FILTER_USE_KEY);
         foreach (range(101, 110) as $id) {
             mkdir($moved . '/Kid ' . $id . ' (2002)', 0777, true);
-            $this->held[400 + $id] = str_replace('\\', '/', $moved) . '/Kid ' . $id . ' (2002)';
+            $this->held[400 + $id] = $moved . '/Kid ' . $id . ' (2002)';
             $this->execute('UPDATE media_titles SET tmdb_id = :tmdb WHERE id = :id', [':tmdb' => 9400 + $id, ':id' => $id]);
         }
-        try {
-            $stats = $this->service()->syncForceForDirectories('radarr', $this->libraries, preferBulkPathLookup: true);
-        } finally {
-            foreach (range(101, 110) as $id) {
-                rmdir($moved . '/Kid ' . $id . ' (2002)');
-            }
-            rmdir($moved);
-        }
+        $stats = $this->service()->syncForceForDirectories('radarr', $this->libraries, preferBulkPathLookup: true);
         self::assertSame([[], ['Movies' => 10]], [$this->noMatchWarnings(), $stats->unlisted()->others()], 'The folders Radarr holds them at are on disk.');
     }
 
