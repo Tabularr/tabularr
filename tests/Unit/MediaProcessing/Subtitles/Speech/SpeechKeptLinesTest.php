@@ -39,6 +39,7 @@ final class SpeechKeptLinesTest extends TestCase
     /**
      * A line the sync would end at or before the start of the video is taken out by the change,
      * as Basic Sync takes it out, so Keep Every Line keeps it at the start for its own length,
+     * after the line it holds there before it,
      * a person keeps it one by one with Keep Every Line off, and takes it out one by one with it on.
      */
     public function testKeepsALineTheSyncWouldEndBeforeTheStartAtTheStartForItsOwnLength(): void
@@ -56,7 +57,7 @@ final class SpeechKeptLinesTest extends TestCase
         $every = SpeechKeptLines::applied($change, $cues, true, []);
         self::assertSame([0, 20], $every->cueTimes(1_000, 1_020, 1));
         self::assertSame([0, 20], $every->cueTimes(1_000, 1_020, 1, hundredths: true));
-        self::assertSame([0, 600], $every->cueTimes(500, 1_100, 2));
+        self::assertSame([20, 620], $every->cueTimes(500, 1_100, 2));
         self::assertSame([3_870, 5_870], $every->cueTimes(5_000, 7_000, 3));
         self::assertSame([], $every->takenOutOf(SpeechKeptLines::spans($cues)));
 

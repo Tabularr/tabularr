@@ -49,12 +49,12 @@ A checked folder stands for the whole folder only while the table shows every fi
    - an album in Lidarr, when every track of it is in the run
 
    A file that cannot be unmonitored stays where it is, and its result says why.
-3. It moves each file to the trash and records the move in the file's history.
+3. It moves each file to the trash and records the move in the file's history. A video takes along the NFO files that belong to it, which Kodi, Jellyfin, and Emby read: an NFO file with the video's name, and the folder's `movie.nfo` when no other video stays in the folder. An NFO file beside a video that stays, and a `tvshow.nfo` or `season.nfo`, which describe a series or a season, stay where they are. This happens with *Allow Tabularr to Write NFO Files* off too, because a move does not change what an NFO file says.
 4. Anything unmonitored for a file that then did not move, such as when the trash refused it, is monitored again when the batch ends, unless another trashed file holds the same episode or movie.
 
 ### Undo
 
-*Restore* on {page:Settings.Trash}, or on the file's version in its [File History](../tasks/file-history.md), brings the file back from [the trash](../tasks/trash.md) to its old path. Whatever the option unmonitored is monitored again, unless its connection is turned off or its *Scan Requests* is *Off*.
+*Restore* on {page:Settings.Trash}, or on the file's version in its [File History](../tasks/file-history.md), brings the file back from [the trash](../tasks/trash.md) to its old path. A video brings back the NFO files that went to the trash with it, each to a path no other file holds now. Whatever the option unmonitored is monitored again, unless its connection is turned off or its *Scan Requests* is *Off*.
 
 ## What it needs
 

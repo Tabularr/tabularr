@@ -154,6 +154,16 @@ The title is the only part that is cut. `FileNameTitle` finds it.
 - An episode title keeps at least `SettingsRegistry::FILE_NAME_EPISODE_MIN_TITLE` characters
   and a movie title `FILE_NAME_MOVIE_MIN_TITLE`. A name that does not fit at the minimum is
   refused.
+- A name a template wrote for two or more episodes, such as `S01E01E02` or the absolute numbers
+  ` - 107-108`, whose format names the title with `{Episode Title}` or `{Episode CleanTitle}`, holds
+  the episodes' titles joined with ` + ` or ` and `, as Sonarr joins them. `FileNameTitle::episodeTitles()`
+  splits them, and the shortener tries the forms of Sonarr 5.0.0.3119's `FileNameBuilder.GetEpisodeTitle`
+  in its order: the first and the last title around `...`, then the first title before `...`, then
+  a cut of the first title, trimmed of spaces and dots only. Two titles skip the first form, because
+  the first and the last title with the dots are as long as the joined titles. So a name that has the
+  room Sonarr gives it gets the name Sonarr gives it, while the room it keeps for the names of
+  subtitle files stays as "Sidecar allowance" says. A title of one episode that holds ` + ` is cut at
+  its end as before.
 
 ### Whole-word cuts for Shorten Long Paths for Windows
 
@@ -228,7 +238,18 @@ title with `TitleFolderCut::toMostCharacters()` to Most Characters in the Title,
 included, whatever the length of any path. A title written without spaces is cut after a whole
 character. With nothing after the title, the cut ends without the three dots. Both cuts work from
 these parts, so a second run of either changes nothing, and Shorten the Title Folder gives the name
-Shorten Long Titles gives when it needs the same room.
+Shorten Long Titles gives when it needs the same room. A cut of Shorten Long Titles never ends inside
+braces or brackets, so it keeps or drops a group such as `{Rail Zeppelin}` whole.
+
+A title that holds braces or brackets, such as Sonarr's `Lord El-Melloi II's Case Files {Rail
+Zeppelin} Grace note`, would end at its first brace, and the rest would be read as tags. Rename Title
+Folders to Match Media Manager therefore passes the title the media manager holds, the
+`managerTitle` of `MediaManagerFolderSuggestion`, and when the suggested name starts with that title,
+as written or as a file name writes it, the title runs to its end and is cut there, while the year
+and every real tag after it stay. A title no media manager holds, as in Rename Title Folders from
+Template, which renames only the titles no Sonarr or Radarr manages, ends at its first brace or
+bracket as before: the part from there on is kept whole, so the folder keeps its name when the part
+before the brace is no longer than the limit, and only that part is cut when it is longer.
 
 Neither option asks whether the folder's name holds an ID. A person who turns one on gets the
 shorter name, and the option's description says that a media server could match a name without an ID

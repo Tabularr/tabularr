@@ -15,6 +15,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Cleanup\TrashFileMover;
 use App\Library\Cleanup\TrashFolder;
+use App\Library\Cleanup\VideoNfoFiles;
 use App\Library\Files\TrashRecordHint;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaManager\TrashUnmonitorCoordinator;
@@ -241,6 +242,7 @@ class MoveToTrash extends AbstractBatchProcessor
 
         $this->logger->verbose('The task succeeds.');
         $this->trashed[spl_object_id($taskRunFile)] = $realPath;
+        $this->trashNfoFilesOf($realPath, $taskRunFile->getMediaFileId() ?? 0);
         $directory = dirname($realPath);
         $this->deletedDirectories[$directory] = $directory;
 
@@ -251,6 +253,29 @@ class MoveToTrash extends AbstractBatchProcessor
                 ->withOutput(new OutputFile($trashFile, OutputKind::Trash))
                 ->build(),
         );
+    }
+
+    /**
+     * Moves the NFO files that belong to the video just trashed from `$videoPath` to the trash
+     * with it, as {@see VideoNfoFiles} decides, each recorded as a copy of the video, so restoring
+     * the video puts them back. An NFO file that cannot move stays, and the video's move stands.
+     */
+    private function trashNfoFilesOf(string $videoPath, int $mediaFileId): void
+    {
+        $found = VideoNfoFiles::besideMovedVideo($videoPath)->log($this->resultHandler, __METHOD__);
+        if ($found->isFailure()) {
+            return;
+        }
+        foreach ($found->getValue() as $nfoPath) {
+            $target = $this->trashFileMover->resolveTarget($nfoPath, TrashFolder::of(self::class))->log($this->resultHandler, __METHOD__);
+            $moved = $target->isFailure()
+                ? $target
+                : $this->trashFileMover->moveToTrash($nfoPath, $target->getValue(), $this->transferOptions('trash', $nfoPath), new TrashRecordHint(mediaFileId: $mediaFileId, originalPath: $nfoPath))
+                    ->log($this->resultHandler, __METHOD__);
+            if ($moved->isFailure()) {
+                $this->logger->warning(LogText::path($nfoPath) . ' stays where it is, because it could not go to the trash with its video. ' . $moved->getMessage(), LogCategory::forClass(self::class));
+            }
+        }
     }
 
     /** The trash move and the unmonitor this batch completed for the file. */

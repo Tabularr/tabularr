@@ -127,6 +127,13 @@ moves and writes nothing.
    sentence, which Restore File Version adds to its message, says which came back and which
    stayed. A restore that stopped after its move and before its record change brings them back
    when the next restore finishes it.
+   A video Move to Trash trashed brings back the NFO files it took to the trash with it, which
+   `VideoNfoFiles` decides: an NFO file named for the video, and the folder's `movie.nfo` when the
+   video was the last video in its folder. Each is a `task_trash_copies` row of role `trashed` with
+   the video's `media_file_id` and its `original_path`, which `TrashCopyRepository::trashedWith()`
+   reads, and `RestoredNfoFiles::putBackWith()` puts each back through `BackupCopyRestorer::restore()`
+   when nothing stands at its path. One whose path another file took stays in the trash, where Restore
+   on the Trash page puts it back on its own.
    A part put back on its own after its original's restore set it aside brings back the files set
    aside with it the same way. No event names them, so `RestoredSidecars::setAsideWith()` reads
    them from the rows that retired as `rolled_back` within a minute of the part, either beside it

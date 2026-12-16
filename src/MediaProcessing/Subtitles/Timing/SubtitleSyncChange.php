@@ -44,9 +44,9 @@ final readonly class SubtitleSyncChange
      *        lines around them, each by its number with a part of its own line, which
      *        {@see keeping()} places after the line before it. They are in no part of `$parts`, so
      *        no join is made at them and no line of a part ends where they start.
-     * @param array<int, true> $atStart The kept lines that the change would end at or before the
-     *        start of the video, by number, which {@see keeping()} holds at the start for their own
-     *        length instead of taking them out.
+     * @param array<int, array{int, int}> $atStart The kept lines that the change would end at or
+     *        before the start of the video, by number, each with the start and end in milliseconds
+     *        that {@see keeping()} holds it at instead of taking it out.
      */
     private function __construct(
         public array $parts,
@@ -209,14 +209,78 @@ final readonly class SubtitleSyncChange
         }
 
         $kept = new self($parts, $this->speed, $this->untilMs, self::placedAfter($parts, $noPlace, $spansMs, $this->placed), $this->atStart);
-        $atStart = $this->atStart;
+        $held = array_keys($this->atStart);
         foreach ($lines as $line) {
             if (isset($spansMs[$line]) && $kept->endsBeforeTheStart($line, $spansMs[$line])) {
-                $atStart[$line] = true;
+                $held[] = $line;
             }
         }
+        $held = array_values(array_unique($held));
+        sort($held);
+        if ($held === array_keys($this->atStart) || $held === []) {
+            return $kept;
+        }
 
-        return $atStart === $this->atStart ? $kept : new self($kept->parts, $this->speed, $this->untilMs, $kept->placed, $atStart);
+        return new self($kept->parts, $this->speed, $this->untilMs, $kept->placed, $kept->heldSlots($held, $spansMs));
+    }
+
+    /**
+     * Where each held line plays, which is one after another from the start of the video in the
+     * order of the file, each for its own length after the change. When they would run past the
+     * start of the first line that stays, they share the time before it in proportion to their
+     * lengths, so every held line shows before it and none shows with another. When that line
+     * starts at the start of the video, nothing fits before it, so the held lines keep their own
+     * lengths.
+     *
+     * @param list<int> $held The held lines' numbers, ascending.
+     * @param array<int, array{int, int}> $spansMs Each line's start and end before the change, by its number.
+     * @return array<int, array{int, int}>
+     */
+    private function heldSlots(array $held, array $spansMs): array
+    {
+        $lengths = [];
+        foreach ($held as $line) {
+            $part = $this->partOf($line);
+            $span = $spansMs[$line] ?? [0, 0];
+            $end = $this->untilMs === null ? $span[1] : min($span[1], $this->untilMs);
+            $lengths[$line] = $part === null ? 0 : max(0, $part->timeOf($end) - $part->timeOf($span[0]));
+        }
+        $total = array_sum($lengths);
+        $room = $this->firstStayingStart($held, $spansMs);
+        $share = $room !== null && $room > 0 && $total > $room ? $room / $total : 1.0;
+
+        $slots = [];
+        $sum = 0;
+        foreach ($lengths as $line => $length) {
+            $start = (int) round($sum * $share);
+            $sum += $length;
+            $slots[$line] = [$start, (int) round($sum * $share)];
+        }
+
+        return $slots;
+    }
+
+    /**
+     * Where the first line the change keeps in place starts after it, at the start of the video at
+     * the earliest, or null when it keeps no line in place but the held ones.
+     *
+     * @param list<int> $held
+     * @param array<int, array{int, int}> $spansMs
+     */
+    private function firstStayingStart(array $held, array $spansMs): ?int
+    {
+        $first = null;
+        foreach ($spansMs as $line => $span) {
+            $part = $this->partOf($line);
+            if ($part === null || in_array($line, $held, true) || $this->endsBeforeTheStart($line, $span)
+                || ($this->untilMs !== null && $span[0] >= $this->untilMs && $span[1] > 0)) {
+                continue;
+            }
+            $start = max(0, $part->timeOf($span[0]));
+            $first = $first === null ? $start : min($first, $start);
+        }
+
+        return $first;
     }
 
     /** Whether this line is kept at the start of the video, where the change would end it at or before the start, so {@see keeping()} holds it there. */
@@ -464,7 +528,7 @@ final readonly class SubtitleSyncChange
     /**
      * A cue's start and end after the change, or null when the change takes its line out or ends
      * it at or before zero, which removes it. A line {@see keeping()} holds at the start instead
-     * starts at zero and keeps its own length. A start before zero becomes zero, and a cue that
+     * plays where {@see heldSlots()} puts it. A start before zero becomes zero, and a cue that
      * already ends at zero, as an ASS template comment does, stays there. A window's end removes
      * a cue that starts at or after it and ends a cue that runs past it. `$hundredths` rounds both
      * as ASS writes them.
@@ -491,9 +555,11 @@ final readonly class SubtitleSyncChange
         }
 
         if ($end <= 0) {
+            $slot = $this->atStart[$line] ?? null;
+
             return match (true) {
                 $endMs <= 0 => [0, 0],
-                $this->isHeldAtStart($line) => [0, max(0, $end - $start)],
+                $slot !== null => $hundredths ? [(int) round($slot[0] / 10) * 10, (int) round($slot[1] / 10) * 10] : $slot,
                 default => null,
             };
         }

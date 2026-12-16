@@ -16,12 +16,14 @@ use App\Streaming\HlsSegmentLayout;
 use App\Streaming\HlsSessionManager;
 use App\Streaming\HlsSubject;
 use App\Streaming\HlsVideoMode;
+use App\Streaming\MatroskaKeyframeFrames;
 use App\Streaming\MatroskaKeyframeIndex;
 use App\Streaming\Mp4KeyframeIndex;
 use App\Streaming\SourceFacts;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Streaming\FakeHlsProcessSupervisor;
+use Tests\Support\Streaming\MatroskaClusterFixture;
 use Tests\Support\Streaming\MatroskaFixture;
 use Tests\Support\Streaming\Mp4Fixture;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -54,6 +56,7 @@ final class HlsSessionManagerTest extends TestCase
             new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)),
             new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
             self::sourceProbe(),
+            new MatroskaKeyframeFrames(self::createStub(LoggerInterface::class)),
         );
     }
 
@@ -76,6 +79,7 @@ final class HlsSessionManagerTest extends TestCase
             new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)),
             new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
             self::sourceProbe(),
+            new MatroskaKeyframeFrames(self::createStub(LoggerInterface::class)),
         );
 
         $manager->prepareHlsSession(
@@ -113,6 +117,7 @@ final class HlsSessionManagerTest extends TestCase
             new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)),
             new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
             self::sourceProbe('{"streams":[{"codec_type":"video","codec_name":"mjpeg","nb_frames":"1"},{"codec_type":"video","codec_name":"h264"}],"format":{"start_time":"40001.400000"}}'),
+            new MatroskaKeyframeFrames(self::createStub(LoggerInterface::class)),
         );
 
         $manager->prepareHlsSession(HlsSubject::mediaFile(1, $sessionDir . '/rec.ts', static fn(): float => 1200.0), 0, 'sid', $sessionDir, $sessionDir . '/playlist.m3u8', $sessionDir . '/.hls.lock', null, 'full');
@@ -175,6 +180,7 @@ final class HlsSessionManagerTest extends TestCase
                 new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)),
                 new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
                 self::sourceProbe('{"streams":[{"codec_type":"video","codec_name":"h264"}],"format":{"start_time":"' . $start . '"}}'),
+                new MatroskaKeyframeFrames(self::createStub(LoggerInterface::class)),
             );
             $manager->prepareHlsSession(HlsSubject::mediaFile(1, $folder . '/' . $file, static fn(): float => $duration), 0, 'sid', $session, $session . '/playlist.m3u8', $session . '/.hls.lock', 2, 'full');
 
@@ -240,6 +246,7 @@ final class HlsSessionManagerTest extends TestCase
             new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)),
             new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
             self::sourceProbe(),
+            new MatroskaKeyframeFrames(self::createStub(LoggerInterface::class)),
         );
 
         self::assertNull($manager->planSegmentLayout($source, 30.0, null, HlsVideoMode::Copy));
@@ -432,6 +439,35 @@ final class HlsSessionManagerTest extends TestCase
         self::assertFileDoesNotExist($sessionDir . '/' . HlsSessionManager::SERVED_PLAYLIST_FILE);
     }
 
+    /**
+     * An MKV without Cues whose video starts after 0.25 s gets no `setts` filter on its first run,
+     * because ffmpeg 5.1 then gives its first picture a wrong time, and one whose video starts at 0
+     * keeps the filter.
+     *
+     * @return iterable<string, array{int, bool}>
+     */
+    public static function firstBlocks(): iterable
+    {
+        yield 'a video that starts late' => [1000, false];
+        yield 'a video that starts at once' => [0, true];
+    }
+
+    #[DataProvider('firstBlocks')]
+    public function testAMatroskaFileWithoutCuesStartsWhereItsFirstVideoBlockIs(int $clusterTicks, bool $filtered): void
+    {
+        $sessionDir = $this->createTemporaryDirectory('hls_prepare_first_block');
+        $source = $this->createTemporaryDirectory('hls_prepare_first_block_source') . '/source.mkv';
+        file_put_contents($source, MatroskaClusterFixture::bytes([['ticks' => $clusterTicks, 'blocks' => [
+            ['track' => MatroskaClusterFixture::AUDIO, 'offset' => 0, 'bytes' => 30],
+            ['track' => MatroskaClusterFixture::VIDEO, 'offset' => 5, 'bytes' => 500, 'key' => true, 'cue' => false],
+        ]]]));
+        $supervisor = new FakeHlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class)));
+
+        $this->managerFor($supervisor)->prepareHlsSession(HlsSubject::mediaFile(1, $source, static fn(): float => 30.0), 0, 'sid', $sessionDir, $sessionDir . '/playlist.m3u8', $sessionDir . '/.hls.lock', null, 'full');
+
+        self::assertSame($filtered, in_array('-bsf:v', $supervisor->commands[0]->argv(), true));
+    }
+
     public function testAFileIsMatroskaByItsFirstBytesAndNotByItsName(): void
     {
         $folder = $this->createTemporaryDirectory('hls_matroska');
@@ -538,6 +574,7 @@ final class HlsSessionManagerTest extends TestCase
             new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)),
             new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
             self::sourceProbe(),
+            new MatroskaKeyframeFrames(self::createStub(LoggerInterface::class)),
         );
     }
 

@@ -28,6 +28,7 @@ use App\Streaming\HlsSessionManager;
 use App\Streaming\HlsSessionStopper;
 use App\Streaming\HlsVideoMode;
 use App\Streaming\KeyframeProber;
+use App\Streaming\MatroskaKeyframeFrames;
 use App\Streaming\MatroskaKeyframeIndex;
 use App\Streaming\Mp4KeyframeIndex;
 use App\Streaming\Mp4Keyframes;
@@ -168,6 +169,7 @@ final class FileStreamControllerTest extends TestCase
             new MatroskaKeyframeIndex($logger),
             new Mp4KeyframeIndex($logger),
             self::sourceProbe(),
+            new MatroskaKeyframeFrames($logger),
         );
 
         $locator = new PlayableFileLocator(

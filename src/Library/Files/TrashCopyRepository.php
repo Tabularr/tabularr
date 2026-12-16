@@ -182,6 +182,24 @@ class TrashCopyRepository
     }
 
     /**
+     * The files with no row of their own that a task moved to the trash with the file
+     * `$mediaFileId`, such as a video's NFO files, each with the path it came from.
+     *
+     * @return Result<list<TrashCopy>>
+     */
+    public function trashedWith(int $mediaFileId): Result
+    {
+        return $this->rows(
+            'SELECT ' . self::COLUMNS . ' FROM task_trash_copies WHERE media_file_id = :file AND role = :role AND original_path IS NOT NULL ORDER BY id',
+            [
+                ':file' => [$mediaFileId, SQLITE3_INTEGER],
+                ':role' => [TrashCopyRole::TRASHED, SQLITE3_TEXT],
+            ],
+            'copies trashed with a file',
+        );
+    }
+
+    /**
      * Whether a ledger already records this copy: a run's own row by its path, or the media
      * ledger's entry for the same file, whose path ends in what the event recorded. The suffix
      * test uses `substr()`, because `_` in a file name is a `LIKE` wildcard.

@@ -46,5 +46,4 @@ idx_tags_sync_creator
 idx_task_processed_files_file
 idx_task_processed_files_job
 idx_task_track_reverts_output
-idx_task_trash_copies_media
 idx_ui_presets_kind_system

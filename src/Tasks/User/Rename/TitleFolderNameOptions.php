@@ -8,6 +8,7 @@ use App\Core\Files\TitleCutRules;
 use App\Core\Files\TitleFolderCut;
 use App\Core\Utils\Cast;
 use App\Core\Utils\StringUtils;
+use App\Library\Rename\FilenameTemplateEngine;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
 use App\Tasks\Execution\TaskRunOptions;
 
@@ -113,19 +114,23 @@ final readonly class TitleFolderNameOptions
         return $this->replacesCharacters() || $this->shortensTitles();
     }
 
-    /** The folder name the run gives in place of `$given`, the one the media manager or the folder format gives. */
-    public function nameFor(string $given): string
+    /**
+     * The folder name the run gives in place of `$given`, the one the media manager or the folder
+     * format gives. `$managerTitle` is the title the media manager holds, which says where a title
+     * that holds braces ends, and is empty for a title no media manager holds.
+     */
+    public function nameFor(string $given, string $managerTitle = ''): string
     {
-        return $this->shortened($this->cleaned($given))['name'];
+        return $this->shortened($this->cleaned($given, $managerTitle))['name'];
     }
 
     /**
      * The {@see MediaTitleFolderChoice} reason of the name {@see nameFor()} gives in place of
      * `$given`, which names each option that changed it, or '' when none did.
      */
-    public function reasonFor(string $given): string
+    public function reasonFor(string $given, string $managerTitle = ''): string
     {
-        $cleaned = $this->cleaned($given);
+        $cleaned = $this->cleaned($given, $managerTitle);
         $characters = $cleaned['name'] !== $given;
         $length = $this->shortened($cleaned)['name'] !== $cleaned['name'];
 
@@ -160,9 +165,10 @@ final readonly class TitleFolderNameOptions
      *
      * @return array{name: string, before: string, title: string, after: string}
      */
-    private function cleaned(string $given): array
+    private function cleaned(string $given, string $managerTitle): array
     {
-        [$before, $title, $after] = TitleFolderCut::parts($given);
+        $written = $managerTitle === '' ? [] : array_values(array_unique([$managerTitle, FilenameTemplateEngine::cleanFileName($managerTitle)]));
+        [$before, $title, $after] = TitleFolderCut::parts($given, $written);
         if (!$this->replacesCharacters()) {
             return ['name' => $given, 'before' => $before, 'title' => $title, 'after' => $after];
         }

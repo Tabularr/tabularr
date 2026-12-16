@@ -573,9 +573,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
     /** `$identity` retimes with the unit speed, which reads and writes the times alone. */
     /**
-     * Keep Every Line keeps an ASS line the sync would end before the start of the video at the
-     * start for its own length, as the Comment events OP, ED, and TS at the start of an episode,
-     * while Basic Sync's rule takes it out with Keep Every Line off.
+     * Keep Every Line keeps the ASS lines the sync would end before the start of the video at the
+     * start one after another, each for its own length, as the Comment events OP, ED, and TS at
+     * the start of an episode, while Basic Sync's rule takes them out with Keep Every Line off.
      */
     public function testKeepEveryLineKeepsAnAssLineTheSyncMovesBeforeTheStartAtTheStart(): void
     {
@@ -595,7 +595,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             $head
             . "Comment: 0,0:00:00.00,0:00:00.02,Default,,0,0,0,,OP\n"
             . "Dialogue: 0,0:00:03.87,0:00:05.87,Default,,0,0,0,,Hello.\n"
-            . "Comment: 0,0:00:00.00,0:00:00.01,Default,,0,0,0,,ED\n",
+            . "Comment: 0,0:00:00.02,0:00:00.03,Default,,0,0,0,,ED\n",
             $kept->getValue()->text,
         );
         self::assertTrue($basic->isSuccess(), $basic->getMessage());

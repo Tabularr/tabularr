@@ -91,6 +91,7 @@ final class HlsSessionManager
         private readonly MatroskaKeyframeIndex   $keyframeIndex,
         private readonly Mp4KeyframeIndex        $mp4KeyframeIndex,
         private readonly SourceProbe             $sourceProbe,
+        private readonly MatroskaKeyframeFrames  $keyframeFrames,
     ) {}
 
     /**
@@ -283,16 +284,29 @@ final class HlsSessionManager
 
     /**
      * What {@see HlsFfmpegCommandBuilder::build()} is told of a file: whether it is an MKV or a
-     * WebM, the time its first keyframe is shown, read from its Cues, or 0.0 when it has none,
-     * which is where nearly every video starts, and the clock and the video track of $source.
+     * WebM, the time its first keyframe is shown, and the clock and the video track of $source.
+     * The Cues name the first keyframe's time, a file without Cues names it by the time of its first
+     * video block, and a file whose video cannot be read gives 0.0, which is where nearly every
+     * video starts.
      */
     public function inputFor(string $realFilePath, SourceFacts $source): HlsInput
     {
         $isMatroska = $this->keyframeIndex->isMatroska($realFilePath);
         $read = $isMatroska ? $this->keyframeIndex->videoIndex($realFilePath) : null;
         $cues = $read?->isSuccess() === true ? $read->getValue()?->cueSeconds() ?? [] : [];
+        $first = $cues[0] ?? ($isMatroska ? $this->firstVideoBlock($realFilePath) : null);
 
-        return new HlsInput($isMatroska, isset($cues[0]) ? $cues[0] - $source->shift() : 0.0, $source->shift(), $source->videoTrack);
+        return new HlsInput($isMatroska, $first !== null ? $first - $source->shift() : 0.0, $source->shift(), $source->videoTrack);
+    }
+
+    /** The time in seconds of a Matroska file's first video block, or null when no video block can be read. */
+    private function firstVideoBlock(string $realFilePath): ?float
+    {
+        $track = $this->keyframeIndex->videoTrack($realFilePath);
+        $index = $track->isSuccess() ? $track->getValue() : null;
+        $first = $index === null ? null : $this->keyframeFrames->firstVideoTicks($realFilePath, $index);
+
+        return $index !== null && $first !== null && $first->isSuccess() && $first->getValue() !== null ? $index->seconds($first->getValue()) : null;
     }
 
     /**

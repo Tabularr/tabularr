@@ -646,9 +646,13 @@ another part's line comes after, and the offset and factor ranges above.
 - A line the change would end at or before the start of the video, in milliseconds or in the
   hundredths ASS writes, is taken out too, as Basic Sync takes it out, and
   `SubtitleSyncChange::takenOutOf()` lists it with the lines no part covers. Keep Every Line, or a
-  person's Keep, holds it at the start for its own length (`keeping()`, `isHeldAtStart()`), so a
-  sync that moves an episode's first lines, such as the Comment events that mark its chapters at
-  0:00, earlier than the video starts takes none of them out. A held line makes no join, so no line
+  person's Keep, holds it at the start (`keeping()`, `isHeldAtStart()`), so a sync that moves an
+  episode's first lines, such as the Comment events that mark its chapters at 0:00 or the signs of
+  a cold open, earlier than the video starts takes none of them out. The held lines play one after
+  another from 0:00 in the order of the file, each for its own length, and when they would run past
+  the start of the first line that stays, they share the time before it in proportion to their
+  lengths, so none shows with another (`heldSlots()`). When that line starts at 0:00, nothing fits
+  before it, and they keep their own lengths. A held line makes no join, so no line
   of an earlier part ends where it starts, and an SRT or WebVTT file is written in the order its
   cues start whenever a held line starts before a line above it. The step offers Keep for such a
   line as `can_hold`, whose tooltip says it is kept at the start. Offset and Speed has no Keep Every
@@ -1272,7 +1276,13 @@ in place of the green check until its text is read. `readMissing()` reads the te
 track from a video the cache has extracted already, with `EmbeddedTrackCueFacts::read()` and
 `$startsExtraction` off, so it never starts a read of the video for this, and the check against
 the audio of the track extracts it: `SpeechCheckFollowUp` reads the row again when the check
-ends, which then finds the text. An image track holds no text, so its row says why with
+ends, which then finds the text. A track whose read of its text failed, an
+`EmbeddedTrackCueRead::failed()` while its comparison has not ended with no line read, is measured
+from MediaInfo too, and `trackFacts()` carries the failure into its facts with `readFailed`, so its
+Not all checked says `NewSubtitleRows::TRACK_READ_FAILED`: the read failed, and Review opens the
+subtitle in Edit Subtitles, which reads it again once `EMBEDDED_TEXT_FAILURE_RETRY_SECONDS` have
+passed since the failure, because `EmbeddedTextCache::lookup()` reports the failure until then. A read that fails twice is lasting, and
+its comparison then ends with no line read, so the row says `TRACK_UNREADABLE` instead. An image track holds no text, so its row says why with
 `IMAGE_NOT_CHECKED` and never shows the green check. MediaInfo reads no time for the first cue, so a length that is short can
 mean a first cue that comes late as well as cues that stop early. A track whose length is under
 half the video's, or that has no length, therefore has its own cues read before its row says

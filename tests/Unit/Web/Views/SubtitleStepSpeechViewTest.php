@@ -54,7 +54,7 @@ final class SubtitleStepSpeechViewTest extends TestCase
         self::assertSame(['Take Out'], self::texts($html, '//tr[td[1]="3"][contains(@class, "is-kept")]//button[@data-action="subtitles.speech-keep"][@data-choice=""]'));
         self::assertCount(1, self::nodes($html, '//tr[td[1]="4"]//span[contains(@data-tooltip, "has no place")]'));
         self::assertSame(['Keep'], self::texts($html, '//tr[td[1]="4"]//button[@data-choice="keep"][contains(@data-tooltip, "though the video lacks its scene")]'));
-        self::assertSame(['Keep'], self::texts($html, '//tr[td[1]="5"]//button[@data-choice="keep"][contains(@data-tooltip, "at the start of the video for its own length, because the sync would move it before the video starts")]'));
+        self::assertSame(['Keep'], self::texts($html, '//tr[td[1]="5"]//button[@data-choice="keep"][contains(@data-tooltip, "at the start of the video, before the first line the sync keeps in place, because the sync would move it before the video starts")]'));
         $tooltips = array_map(static fn(\DOMElement $button): string => $button->getAttribute('data-tooltip'), self::nodes($html, '//button[@data-action="subtitles.speech-keep"]'));
         self::assertNotSame([], $tooltips);
         foreach ($tooltips as $tooltip) {

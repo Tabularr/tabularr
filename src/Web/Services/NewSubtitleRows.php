@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Config\SettingsRegistry;
 use App\Core\Files\WritePolicy;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -469,6 +470,13 @@ readonly class NewSubtitleRows implements NewSubtitleReads
     /** Why the cleaner and the checks of the text have not run on a text track whose text is not read yet. */
     public const string TRACK_NOT_CLEANED = 'Tabularr has not read the text of this track yet, so the cleaner, the checks for long lines and text errors, and the language check have not run on it. It reads the text when it checks the track against the audio.';
 
+    /**
+     * Why the cleaner and the checks of the text have not run on a text track whose text Tabularr
+     * failed to read from its video, and what the person can do. The track's read is not one that waits
+     * for the check against the audio, so the sentence of {@see self::TRACK_NOT_CLEANED} would be wrong.
+     */
+    public const string TRACK_READ_FAILED = 'Tabularr could not read the text of this track from the video, so the cleaner, the checks for long lines and text errors, and the language check have not run on it. Review opens it in Edit Subtitles, which reads it again once ' . (SettingsRegistry::EMBEDDED_TEXT_FAILURE_RETRY_SECONDS / 60) . ' minutes have passed since the read failed.';
+
     /** Why the cleaner and the checks of the text cannot run on a text track whose text no tool can extract. */
     public const string TRACK_UNREADABLE = 'Tabularr could not read the text of this track from the video, so the cleaner, the checks for long lines and text errors, and the language check cannot run on it.';
 
@@ -495,10 +503,16 @@ readonly class NewSubtitleRows implements NewSubtitleReads
      * @param int|null $cues how many cues MediaInfo counted, or null when it counted none
      * @param bool $image whether the track is made of pictures, such as PGS
      * @param bool $unreadable whether the text of the track cannot be read, as {@see self::textUnreadable()} says
+     * @param bool $readFailed whether Tabularr's read of the track's text from its video failed
      */
-    public static function trackFacts(?int $lengthMs, ?int $cues, bool $image = false, bool $unreadable = false): ?SubtitleContentFacts
+    public static function trackFacts(?int $lengthMs, ?int $cues, bool $image = false, bool $unreadable = false, bool $readFailed = false): ?SubtitleContentFacts
     {
-        $note = $image ? self::IMAGE_NOT_CHECKED : ($unreadable ? self::TRACK_UNREADABLE : self::TRACK_NOT_CLEANED);
+        $note = match (true) {
+            $image       => self::IMAGE_NOT_CHECKED,
+            $unreadable  => self::TRACK_UNREADABLE,
+            $readFailed  => self::TRACK_READ_FAILED,
+            default      => self::TRACK_NOT_CLEANED,
+        };
         if ($cues === 0) {
             return new SubtitleContentFacts(0, null, null, null, $note, '');
         }
@@ -601,7 +615,8 @@ readonly class NewSubtitleRows implements NewSubtitleReads
                 // The facts of its text, once read from its extracted video, or MediaInfo's until then.
                 $content ??= $measured;
             } elseif ($content === null && $read !== null && $read->failedToRead()) {
-                $content = $measured;
+                // The failed read is carried into the facts, so the row says the read failed rather than that it waits.
+                $content = self::trackFacts($reading['lengthMs'], $reading['cues'], self::trackSource($listing, $context)?->format->isText() === false, readFailed: true);
             } elseif ($content === null && $read !== null && $read->pending) {
                 $waitsFor = $this->mercure->subscribeUrl([MercureTopics::embeddedText($listing->mediaFileId)]);
                 $waitsForVideo = $listing->mediaFileId;

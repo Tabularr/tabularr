@@ -167,6 +167,60 @@ final class FileNameShortenerTest extends TestCase
         self::assertStringEndsWith('... - S01E01 [tag].mkv', $fit->name);
     }
 
+    /**
+     * A name of 255 bytes leaves 37 bytes beside the titles in these cases, or 40 with a third
+     * episode. Sonarr 5.0.0.3119's `FileNameBuilder.GetEpisodeTitle` keeps the first and the last
+     * title around `...` when both fit, else the first title before `...`, else a cut of the first
+     * title, so two titles never keep the first and the last, because those two with the dots
+     * are as long as the joined titles.
+     *
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function sonarrTitleCuts(): iterable
+    {
+        $format = '{Series Title} - S{season:00}E{episode:00} - {Episode Title} [{Quality Full}]';
+        $first = 'The First Title ' . str_repeat('a', 100);
+        yield 'two titles keep the first' => [
+            $format,
+            'Series - S01E01E02 - ' . $first . ' + ' . str_repeat('b', 120) . ' [HDTV-720p].mkv',
+            'Series - S01E01E02 - ' . $first . '... [HDTV-720p].mkv',
+        ];
+        yield 'three titles keep the first and the last' => [
+            $format,
+            'Series - S01E01E02E03 - Alpha ' . str_repeat('a', 80) . ' + ' . str_repeat('b', 130) . ' + Gamma End [HDTV-720p].mkv',
+            'Series - S01E01E02E03 - Alpha ' . str_repeat('a', 80) . '...Gamma End [HDTV-720p].mkv',
+        ];
+        yield 'a first title too long alone is cut' => [
+            $format,
+            'Series - S01E01-E02 - ' . str_repeat('c', 230) . ' + Second [HDTV-720p].mkv',
+            'Series - S01E01-E02 - ' . str_repeat('c', 214) . '... [HDTV-720p].mkv',
+        ];
+        yield 'clean titles are joined with and' => [
+            '{Series Title} - S{season:00}E{episode:00} - {Episode CleanTitle} [{Quality Full}]',
+            'Series - S01E01E02 - ' . $first . ' and ' . str_repeat('b', 120) . ' [HDTV-720p].mkv',
+            'Series - S01E01E02 - ' . $first . '... [HDTV-720p].mkv',
+        ];
+        yield 'an anime double keeps the first' => [
+            '{Series Title} - {absolute:000} - {Episode Title} [{Quality Full}]',
+            'Series - 107-108 - ' . $first . ' + ' . str_repeat('b', 125) . ' [HDTV-720p].mkv',
+            'Series - 107-108 - ' . $first . '... [HDTV-720p].mkv',
+        ];
+        yield 'one episode whose title holds a plus is cut at its end' => [
+            $format,
+            'Series - S01E01 - Love + ' . str_repeat('w', 240) . ' [HDTV-720p].mkv',
+            'Series - S01E01 - Love + ' . str_repeat('w', 211) . '... [HDTV-720p].mkv',
+        ];
+    }
+
+    #[DataProvider('sonarrTitleCuts')]
+    public function testATemplateNamedFileOfSeveralEpisodesIsCutAsSonarrCutsIt(string $format, string $name, string $expected): void
+    {
+        $fit = self::assertSucceeded((new FileNameShortener(HostPlatform::Linux))->fit('/tv', $name, LongNameMode::FitFileNames, $this->reference(), namingFormat: $format));
+
+        self::assertSame($expected, $fit->name);
+        self::assertTrue($fit->shortened);
+    }
+
     public function testAMovieLayoutCanLocateTheTitleAfterTheYear(): void
     {
         $fit = self::assertSucceeded((new FileNameShortener(HostPlatform::Linux))->fit('/movies', '(2020) - ' . str_repeat('a', 260) . ' [tag].mkv', LongNameMode::FitFileNames, $this->reference(), namingFormat: '({Release Year}) - {Movie Title} [{Quality Full}]'));

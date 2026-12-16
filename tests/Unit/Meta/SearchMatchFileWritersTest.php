@@ -47,6 +47,7 @@ final class SearchMatchFileWritersTest extends TestCase
         'Tasks/User/Rename/RenameTitleFoldersFromTemplate.php' => self::HOLDS,
         'Web/Controllers/FileDialogController.php' => self::HOLDS,
         'Tasks/User/Rename/RenameFromTemplate.php' => 'Names its files through RenameFiles and its title folder through TitleFolderTemplateRename, which hold the title back.',
+        'Tasks/User/Rename/TitleFolderNameOptions.php' => 'Cleans a title the media manager holds as a file name writes it, to find it in the name that media manager gives, and writes nothing.',
         'Tasks/User/Rename/TitleFolderTemplateState.php' => 'The states of TitleFolderTemplateRename, which holds the title back.',
         'Tasks/Plans/RenamePlan.php' => 'The plan RenameFiles carries out, which holds the title back.',
         'Tasks/User/Rename/EpisodeRenameRun.php' => 'Puts back watch history and renames a run made, which RenameToEpisodeOrder held back, or undoes it.',

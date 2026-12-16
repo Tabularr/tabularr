@@ -23,6 +23,9 @@ final readonly class OrderFollowUp
      * @param string $outcomeKind The kind of that outcome, {@see OrderOutcome::GOOD}, {@see OrderOutcome::WARNING}, or ''.
      * @param int $setAt When the order was set, as a Unix time, 0 where the caller did not read it.
      * @param bool $stopped Whether the last read found the same files waiting as the read before it.
+     * @param int $owedAt When the next owed read falls due, as a Unix time, while the series is read
+     *        again before it at a time of {@see \App\Config\SettingsRegistry::MEDIASERVER_ORDER_FOLLOW_UP_BETWEEN_READS_SECONDS},
+     *        and 0 when the next read is the owed one.
      */
     public function __construct(
         public int $connectionId,
@@ -35,5 +38,12 @@ final readonly class OrderFollowUp
         public string $outcomeKind,
         public int $setAt = 0,
         public bool $stopped = false,
+        public int $owedAt = 0,
     ) {}
+
+    /** Whether this read comes between two owed reads, so it counts no owed read. */
+    public function readsBetween(int $now): bool
+    {
+        return $this->owedAt > $now;
+    }
 }
