@@ -21,7 +21,6 @@ use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
-use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\System\CompressUpdateBackupsLauncher;
 use App\Tasks\System\CompressUpdateBackupsSystemTask;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -257,7 +256,7 @@ final class CompressUpdateBackupsSystemTaskTest extends TestCase
             },
         );
         $runnerStart = new RunnerStartupWait($this->createTemporaryDirectory('runner-start') . '/' . RunnerStartupWait::FILE_NAME, 'this-launch', static fn(): int => time(), new \Tests\Support\Clock\SettableMonotonicClock());
-        $afterStartup = new AfterStartupLauncher($runnerStart, $handler, self::createStub(TaskQueueRepository::class));
+        $afterStartup = new AfterStartupLauncher($runnerStart, $handler);
         $launcher = new CompressUpdateBackupsLauncher($this->compression(), $this->config(), $afterStartup, new TaskRegistry(), new ResultHandler(self::createStub(LoggerInterface::class)));
         $queued = $launcher->queueAfterUpdate();
         self::assertTrue($queued->isSuccess(), $queued->getMessage());

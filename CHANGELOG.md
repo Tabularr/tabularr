@@ -446,6 +446,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A run that waits for its start time is no longer shown as active all day.** A run set to
+  start later, such as a scheduled task that says "Starts at 12:55 AM", had a card in Active Now on
+  the Tasks page and was counted in the top bar, the sidebar's Task Activity, the task chips of the
+  Media Table, and the Scan Libraries button from the moment it was queued. It now shows in none of
+  them until its start time comes, and then shows by itself, without a reload. Its row in the task
+  history still says when it starts, so you can find it and cancel it there. A run that waits only
+  for another run to finish shows as before.
 - **UI — An MP4 or a MOV plays from the moment you choose.** When the browser cannot play the sound
   of a video, such as AC-3 or DTS, Tabularr converts the sound and copies the picture. In an MP4, an
   M4V, or a MOV, a click on a subtitle's line or on the time bar could then play the video from

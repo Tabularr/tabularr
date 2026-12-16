@@ -8,7 +8,6 @@ use App\Config\SettingsRegistry;
 use App\Core\Background\RunnerStartupWait;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
-use App\Tasks\Jobs\TaskQueueRepository;
 
 /**
  * Launches a run that Tabularr starts by itself, and holds it until the startup wait has ended.
@@ -33,7 +32,6 @@ class AfterStartupLauncher
     public function __construct(
         private readonly RunnerStartupWait $startupWait,
         private readonly TaskHandler $taskHandler,
-        private readonly TaskQueueRepository $queue,
     ) {}
 
     /** Whether the startup wait still holds what Tabularr starts by itself. */
@@ -65,11 +63,24 @@ class AfterStartupLauncher
      */
     public function bringForward(string $taskKey, string $line): Result
     {
-        $woken = $this->queue->wakeWaitingRuns($taskKey, DbClock::now(), $line);
+        $woken = $this->taskHandler->wakeWaitingRuns($taskKey, DbClock::now(), $line);
         if ($woken->isSuccess() && $woken->getValue() > 0) {
             $this->taskHandler->startWaitingRuns();
         }
 
         return $woken;
+    }
+
+    /**
+     * Moves the start of each run of the task that waits for a later start sooner, to
+     * `$notBefore`, as {@see TaskHandler::wakeWaitingRuns()} does, with `$line` as the sentence its
+     * row shows meanwhile. A run whose start is then still ahead goes on waiting.
+     *
+     * @param string $notBefore The instant the runs start, as canonical naive-UTC text.
+     * @return Result<int> How many runs start sooner, which the caller logs.
+     */
+    public function moveStartSooner(string $taskKey, string $notBefore, string $line): Result
+    {
+        return $this->taskHandler->wakeWaitingRuns($taskKey, $notBefore, $line);
     }
 }

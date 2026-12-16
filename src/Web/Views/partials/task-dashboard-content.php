@@ -229,7 +229,9 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
      * order, oldest first, so a new card is added at the end and the cards after one that leaves
      * move left. The region says when a card shows or leaves next, which is when
      * task-activity-refresh.js reads it again. A card not shown yet is drawn hidden, so the live
-     * updates keep it current.
+     * updates keep it current. The card of a run that waits for its start time is drawn hidden
+     * until that time, and marked, so any event of that run, such as its start or a change that
+     * brings it forward, reads the region again at once.
      */
     ?>
     <div id="td-active-results"
@@ -253,7 +255,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
             <?php endif; ?>
         </div>
         <div class="td-active-grid">
-            <?php foreach ($activeNow->cards as ['job' => $job, 'shown' => $cardShown]):
+            <?php foreach ($activeNow->cards as ['job' => $job, 'shown' => $cardShown, 'waitsForStart' => $cardWaitsForStart]):
                 [$jobStatus, $jobLabel] = $rowPresenter->normalizeStatus($job->status, $job->cancelRequestedAt);
                 $cardEnded = !JobLifecycle::isUnfinishedStatus($job->status);
                 $scope = isset($systemTasks[$job->taskKey]) ? 'system' : 'user';
@@ -287,7 +289,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                 ?>
                 <div id="td-active-job-<?= (int) $job->id ?>"
                      class="card card--flush card--stripe td-run td-is-<?= ViewEscape::escape($jobStatus) ?> is-<?= ViewEscape::escape($jobStatus) ?> is-<?= ViewEscape::escape($scope) ?>"
-                     data-task-active-card<?= $cardShown ? '' : ' hidden' ?>
+                     data-task-active-card<?= $cardShown ? '' : ' hidden' ?><?= $cardWaitsForStart ? ' data-task-waits-for-start' : '' ?>
                      <?= RowMenu::row('task-run', ($taskLabels[$job->taskKey] ?? $job->taskKey) . ' #' . (int) $job->id) ?>
                      <?= $job->targetPaths !== [] ? RowMenu::pathsUrl('/ui/tasks/' . (int) $job->id . '/paths') : '' ?>
                      <?php

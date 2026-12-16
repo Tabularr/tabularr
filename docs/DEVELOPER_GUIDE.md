@@ -398,7 +398,7 @@ enforces.
   `App\Core\AppAddress`. [NOTIFICATIONS.md](NOTIFICATIONS.md) covers the whole path.
 - `App\Config`, `App\Scheduling`, and `App\Tools` hold the rest.
 
-## Load-bearing invariants (each has a full doc + a PHPStan rule)
+## Load-bearing invariants (each has a full doc and a PHPStan rule or a test)
 
 - Errors are values, not exceptions. Return `Result<T>`, and every `Result` is `->log()`'d
   before it dies. Catch third-party exceptions only at the adapter boundary.
@@ -427,6 +427,16 @@ enforces.
   sign-in, a restore, a migration, or the server back after a restart. `PageStaysInPlaceTest`
   holds the reasoned allowlist of those places and the live regions.
   ([CODING_STANDARDS.md](CODING_STANDARDS.md#the-page-stays-where-the-person-left-it))
+- A queued run that waits for a start time set on it, its `not_before` still ahead, is not
+  supposed to run yet, so nothing that shows what is running or about to run shows or counts it
+  until that time: the Task Dashboard's Active Now and its count, the top bar's task count, the
+  sidebar's Task Activity, the Media Table's task chips, and the scan button. Each reads itself
+  again when the first such run starts, and a run brought forward shows at once. A run that waits
+  behind a concurrency limit or another run is really waiting to run, so it keeps its card.
+  `StartTimeWait` is the one authority, shared with the queue's claim, and the history keeps the
+  run's row so a person can stop it. No PHPStan rule can see what a page shows at run time, so
+  `ActiveNowCardsTest`, `TaskPartialsControllerTest`, and `TopbarCountsTest` guard each place.
+  ([TASK_ENGINE.md](TASK_ENGINE.md#a-run-that-waits-for-its-start-time))
 - A CSS class belongs to one stylesheet listed in `tools/css-ownership.json`. A feature class is
   used only by its feature, a shared class lives in a component file under a name without a
   feature word, and a UI pattern that has a component is used through that component and its size

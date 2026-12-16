@@ -9,6 +9,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Progress\StageSnapshot;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\History\BlockedFileCounts;
 use App\Tasks\Execution\History\TaskFileHistoryRepository;
@@ -20,6 +21,7 @@ use App\Tasks\Execution\Models\TaskResultSnapshot;
 use App\Tasks\Execution\Models\TaskResultWording;
 use App\Tasks\Execution\TaskPresetRepository;
 use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Jobs\RunsDueNow;
 use App\Tasks\Jobs\TaskHistoryFilter;
 use App\Tasks\Jobs\TaskHistorySummary;
 use App\Tasks\Jobs\TaskJob;
@@ -271,12 +273,13 @@ final class TaskPartialsControllerTest extends TestCase
     public function testTopbarTaskCountUsesTheDedicatedIndexedCount(): void
     {
         $this->taskJobRepository->expects($this->once())
-            ->method('countActiveJobs')
-            ->willReturn(Result::successWithInt(4));
+            ->method('countRunsDueNow')
+            ->willReturn(Result::successWithObject(new RunsDueNow(4)));
         $this->viewRenderer->expects($this->once())
             ->method('render')
             ->with('partials/topbar-task-count.php', [
                 'activeTaskCount' => 4,
+                'activeTaskNextStartMs' => 0,
             ])
             ->willReturn('<span>4</span>');
 
@@ -290,7 +293,7 @@ final class TaskPartialsControllerTest extends TestCase
 
     public function testTopbarTaskCountLeavesTheCurrentBadgeInPlaceWhenTheCountFails(): void
     {
-        $this->taskJobRepository->method('countActiveJobs')
+        $this->taskJobRepository->method('countRunsDueNow')
             ->willReturn(Result::databaseFailure('Count failed.'));
         $this->viewRenderer->expects($this->never())->method('render');
 
@@ -504,6 +507,69 @@ final class TaskPartialsControllerTest extends TestCase
 
             self::assertSame($line, array_column($this->cards($this->controller->activeCards(new Request('GET', '/x'))), 'log', 'id')[2] ?? null, $task);
         }
+    }
+
+    /**
+     * The rule: a run that waits for a start time set on it is not supposed
+     * to run yet, so the top bar's count leaves it out and is read again when it starts.
+     */
+    public function testTheTopBarCountLeavesOutARunThatWaitsForItsStartTime(): void
+    {
+        $this->taskJobRepository->expects($this->never())->method('countActiveJobs');
+        $this->taskJobRepository->method('countRunsDueNow')->willReturn(Result::successWithObject(new RunsDueNow(2, time() + 600)));
+
+        $data = $this->renderOf(fn() => $this->controller->topbarTaskCountPartial(new Request('GET', '/x')));
+
+        self::assertSame(2, $data['activeTaskCount']);
+        self::assertIsInt($data['activeTaskNextStartMs']);
+        self::assertGreaterThan(595_000, $data['activeTaskNextStartMs']);
+        self::assertLessThanOrEqual(600_000, $data['activeTaskNextStartMs']);
+    }
+
+    /**
+     * The Media Table's task chips leave out a run that waits for its start time and say when the
+     * first one starts, and a run that waits only behind another run keeps its chip.
+     */
+    public function testTheTaskChipsLeaveOutARunThatWaitsForItsStartTime(): void
+    {
+        $this->taskJobRepository->method('listJobs')->willReturnCallback(
+            fn(?string $status): Result => Result::successWithArray(match ($status) {
+                'queued' => [
+                    $this->job(3, 'c', 'queued', notBefore: DbClock::fromTimestamp(time() + 600)),
+                    $this->job(2, 'b', 'queued'),
+                ],
+                'running' => [$this->job(1, 'a', 'running')],
+                default => [],
+            }),
+        );
+
+        $response = $this->controller->activeCards(new Request('GET', '/ui/tasks/active-cards'));
+
+        self::assertSame([1, 2], array_column($this->cards($response), 'id'));
+        /** @var array{next_start_ms: int} $body */
+        $body = json_decode($response->getBody(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertGreaterThan(595_000, $body['next_start_ms']);
+        self::assertLessThanOrEqual(600_000, $body['next_start_ms']);
+    }
+
+    /** The sidebar's Task Activity leaves out a run that waits for its start time, as the chips do. */
+    public function testTheSidebarLeavesOutARunThatWaitsForItsStartTime(): void
+    {
+        $this->taskJobRepository->method('listJobs')->willReturnCallback(
+            fn(?string $status): Result => Result::successWithArray(match ($status) {
+                'queued' => [
+                    $this->job(3, 'c', 'queued', notBefore: DbClock::fromTimestamp(time() + 600)),
+                    $this->job(2, 'b', 'queued'),
+                ],
+                default => [],
+            }),
+        );
+
+        $this->renderOf(fn() => $this->controller->scanActivityPartial(new Request('GET', '/x')));
+
+        self::assertSame([2], array_column(array_values($this->renderedArray('cards')), 'id'));
+        self::assertIsInt($this->rendered['nextStartMs'] ?? null);
+        self::assertGreaterThan(595_000, $this->rendered['nextStartMs']);
     }
 
     /**
@@ -734,6 +800,37 @@ final class TaskPartialsControllerTest extends TestCase
         self::assertSame(0, $data['scanQueuedCount']);
         self::assertSame([], $data['scanPresetState']);
         self::assertFalse($data['scanSmall']);
+    }
+
+    /**
+     * A scan that waits for its start time, such as a schedule queued for midnight, is not in
+     * flight, so the button is idle and names when it starts, and a scan that waits behind another
+     * run still counts.
+     */
+    public function testTheScanButtonLeavesOutAScanThatWaitsForItsStartTime(): void
+    {
+        $this->withRealDefinitions();
+        $this->latestCompletedScan([]);
+        $this->activeJobs([$this->job(1, TaskKeys::scan('scan'), 'queued', notBefore: DbClock::fromTimestamp(time() + 600))]);
+
+        $data = $this->renderOf(fn() => $this->controller->scanButtonPartial(new Request('GET', '/x')));
+
+        self::assertFalse($data['scanActive']);
+        self::assertSame(0, $data['scanCount']);
+        self::assertSame([], $data['scanPresetState']);
+        self::assertIsInt($data['scanNextStartMs']);
+        self::assertGreaterThan(595_000, $data['scanNextStartMs']);
+
+        $this->setUp();
+        $this->withRealDefinitions();
+        $this->latestCompletedScan([]);
+        $this->activeJobs([$this->job(1, TaskKeys::scan('scan'), 'queued')]);
+
+        $behind = $this->renderOf(fn() => $this->controller->scanButtonPartial(new Request('GET', '/x')));
+
+        self::assertTrue($behind['scanActive']);
+        self::assertSame(1, $behind['scanQueuedCount']);
+        self::assertSame(0, $behind['scanNextStartMs']);
     }
 
     /** A detail head asks for the compact button, and only the one size it names is compact. */
@@ -995,9 +1092,9 @@ final class TaskPartialsControllerTest extends TestCase
 
     public function testZeroActiveTasksKeepAZeroCount(): void
     {
-        $this->taskJobRepository->method('countActiveJobs')->willReturn(Result::successWithInt(0));
+        $this->taskJobRepository->method('countRunsDueNow')->willReturn(Result::successWithObject(new RunsDueNow(0)));
         $data = $this->renderOf(fn() => $this->controller->topbarTaskCountPartial(new Request('GET', '/x')));
-        self::assertSame(['activeTaskCount' => 0], $data);
+        self::assertSame(['activeTaskCount' => 0, 'activeTaskNextStartMs' => 0], $data);
     }
 
     public function testDashboardCarriesAllDeclaredTaskMapsAndNonemptySummary(): void
@@ -2218,6 +2315,7 @@ final class TaskPartialsControllerTest extends TestCase
         ?string $cancelRequestedAt = null,
         array $options = [],
         ?string $startedAt = '2026-08-31 10:00:00',
+        ?string $notBefore = null,
     ): TaskJob {
         return new TaskJob(
             $id,
@@ -2243,6 +2341,7 @@ final class TaskPartialsControllerTest extends TestCase
             null,
             '2026-08-31 09:59:00',
             '2026-08-31 09:59:00',
+            notBefore: $notBefore,
         );
     }
 
