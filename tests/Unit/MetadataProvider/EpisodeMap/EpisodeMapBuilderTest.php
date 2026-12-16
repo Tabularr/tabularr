@@ -665,6 +665,28 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         self::assertSame('sure', $this->stored('thetvdb')[103]['state'], 'A copy named as Sonarr names the episode is no doubt.');
     }
 
+    /**
+     * Two copies named alike change nothing, even where the name is out of date and gives another
+     * title than Sonarr's, because the copy names the episode the file Sonarr lists names (Ted Lasso
+     * S04E10 of the owner's library, whose 1080p and 720p files kept their title after TheTVDB renamed
+     * the episode).
+     */
+    public function testACopyNamedAsTheEpisodesFileIsNoDoubtWhereSonarrNamesTheEpisodeOtherwise(): void
+    {
+        $this->listInSonarr([101, 102, 103, 201, 202, 203]);
+        $this->provider(4, 'thetvdb', $this->numbered());
+        $this->exec('UPDATE metadataprovider_titles SET tvdb_id = 10');
+        $this->exec("UPDATE media_files SET filename = 'Some Show - S01E03 - [WEBDL-1080p] - The Old Harbor -NTb.mkv' WHERE id = 103");
+        $this->copy(1103, 103, 'Some Show - S01E03 - [WEBDL-720p] - The Old Harbor -NTb.mkv');
+        $this->merge();
+
+        self::assertSame('sure', $this->stored('thetvdb')[103]['state']);
+
+        $this->exec("UPDATE media_files SET filename = 'Some Show - S01E03 - [WEBDL-720p] - A Quiet Harbor -NTb.mkv' WHERE id = 1103");
+        $this->rebuild();
+        self::assertSame('sure', $this->stored('thetvdb')[103]['state'], 'A copy named as Sonarr names the episode is no doubt either.');
+    }
+
     /** A person's answer for an episode whose copy is named for another episode stands, and the copy does not send it back to review. */
     public function testAPersonsAnswerStandsOverACopyNamedForAnotherEpisode(): void
     {

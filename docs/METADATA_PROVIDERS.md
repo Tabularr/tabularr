@@ -1363,6 +1363,38 @@ manages takes no answer, as "A file Sonarr manages" below says.
   episodes. An earlier connection of the provider that holds the series' episodes is the one the
   answers were given against, so they stay when a later one moves.
 
+### Copies of an episode's file
+
+A scan keeps a second video file of an episode, such as a 720p version beside a 1080p one, on the
+same media item as the first. `EpisodeMapRepository::filesAndCopies()` reads every video file of
+each item: the entry's file is the one Sonarr lists where the item holds several, because the first
+file in the database need not be Sonarr's, else the first, and each other video file of the item is
+an `EpisodeCopy` under every entry the item is on. A subtitle beside the file is no copy, and neither
+is a part of an episode split in parts or a file of two episodes, because each of those is an item
+of its own.
+
+- The match rests on the entry's file alone, so a copy changes no match by itself. A copy whose
+  name numbers an episode its item does not hold, or whose title names another episode,
+  `FileNamedOtherwise::copyNamesOther()`, makes its episode a review with the `Conflict` proof on
+  every order, `EpisodeMapBuilder::copyDoubts()`, so the order no longer holds every file,
+  `episodes_to_review` counts it, and a media server's cell counts the copy, and each file of the
+  episode Sonarr does not manage, as not known, because the match no longer proves the episode.
+- A copy whose title agrees with the title in the entry's file's name holds the same episode, so
+  two copies named alike are no doubt, even where the name is out of date and Sonarr gives the
+  episode another title since, as on Ted Lasso S04E10 of a library of 11,000 series. The two file
+  titles are compared both ways, so either may be cut short. Any other copy's title is compared with
+  Sonarr's title of the episode, because Sonarr's placement is the check, and with the entry's
+  file's title where Sonarr gives none. A copy whose name gives no title, a placeholder such as
+  "Episode 7", or a title cut short is no doubt.
+- A person's answer stands, so a person who chose the episode in Choose Episodes is not asked
+  again. A file Sonarr manages takes no answer, so such an episode stays a review until the copy is
+  renamed or deleted.
+- The copies are part of the map's key only where a series has one, so the map of every other
+  series keeps its key and an update builds none of them again. A series that had a copy before the
+  update is matched again at its next merge.
+- Compare Episodes lists each copy in a row of its own under its episode's row, with its own file
+  name and the episode's match, and Named Otherwise lists a copy named for another episode.
+
 ### A file Sonarr manages
 
 A file Sonarr manages is on the episode Sonarr has it on. Sonarr numbers its episodes by TheTVDB's

@@ -309,12 +309,11 @@ class EpisodeMapRepository
                 continue;
             }
             $own = $main[$itemId];
-            $managed = $own['listed'] && $on[0]->managed;
             foreach ($itemFiles as $fileId => $file) {
                 if ($fileId === $own['id']) {
                     continue;
                 }
-                $copy = new EpisodeCopy($fileId, $file['name'], FileNamedOtherwise::copyNamesOther($file['name'], $own['name'], $managed, $on));
+                $copy = new EpisodeCopy($fileId, $file['name'], FileNamedOtherwise::copyNamesOther($file['name'], $own['name'], $on));
                 foreach ($on as $entry) {
                     $copies[$entry->entryId][] = $copy;
                 }
