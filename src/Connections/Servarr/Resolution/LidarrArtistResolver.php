@@ -310,10 +310,13 @@ class LidarrArtistResolver
 
         $answered = [];
         $ownerless = [];
+        // A cached row outlives the artist it names for as long as the TTL, and an artist Lidarr no
+        // longer lists owns no folder.
+        $listed = $cached === [] ? [] : $this->buildIndexes($artistMap)['byId'];
         foreach ($titleIdsByFolder as $folder => $titleIds) {
             $owners = array_values(array_filter(
                 $cached[$folder] ?? [],
-                static fn(int $artistId): bool => $artistId > MediaManagerArtistFolderRepository::NO_ARTIST,
+                static fn(int $artistId): bool => $artistId > MediaManagerArtistFolderRepository::NO_ARTIST && isset($listed[$artistId]),
             ));
             if ($owners === []) {
                 $ownerless[] = $folder;
@@ -353,6 +356,133 @@ class LidarrArtistResolver
         }
 
         return array_values(array_unique($answered));
+    }
+
+    /**
+     * Sorts the held albums of a pass whose artist Lidarr no longer lists, as after a person deleted
+     * the artist there, into those the connection lets go and those it keeps.
+     *
+     * Such an album is let go once two full syncs in a row find neither it nor its artist, so a list
+     * that left the artist out once empties no artist. A sync is full when `$isCovered` answers true
+     * for every album the connection holds. Any other, a null `$isCovered` included, counts for
+     * nothing and keeps the album, and so does a sync that cannot ask Lidarr for the album itself.
+     * An artist is there when Lidarr lists it by the ID the album was held under or by its
+     * MusicBrainz ID, because a Lidarr whose database was built again gives every artist a new ID.
+     *
+     * Where the list holds the artist of no held album at all, every album is in the first group and
+     * none is counted, because the caller keeps the titles of a connection whose answer lists none of
+     * them and says so.
+     *
+     * @param \Closure(): ServarrCatalog $listedArtists Lidarr's artist list, asked for only when an album the connection holds was not found.
+     * @param list<int> $askedTitleIds The album titles the full walk looked for.
+     * @param array<int, true> $syncedTitleIds The titles the pass found.
+     * @param (\Closure(int, string): bool)|null $isCovered Whether the pass asked about this held title at this folder.
+     * @return array{letGo?: list<int>, kept?: list<int>} Each group that holds an album.
+     */
+    public function settleAlbumsOfDeletedArtists(ServarrContext $context, \Closure $listedArtists, array $askedTitleIds, array $syncedTitleIds, ?\Closure $isCovered): array
+    {
+        $connectionId = $context->getDbId() ?? 0;
+        if ($connectionId < 1) {
+            return [];
+        }
+        $held = $this->mediaManagerSatelliteRepository->findHeldAlbums($connectionId);
+        $missing = array_values(array_filter($askedTitleIds, static fn(int $titleId): bool => isset($held[$titleId]) && !isset($syncedTitleIds[$titleId])));
+        $gone = $missing === [] ? [] : self::withoutListedArtist($missing, $held, $listedArtists());
+        if ($isCovered === null || !array_all($held, static fn(array $album, int $titleId): bool => $isCovered($titleId, $album['title_path']))) {
+            return $gone === [] ? [] : ['kept' => $gone];
+        }
+        if (count($gone) > 1 && count($gone) === count($held)) {
+            return ['letGo' => $gone];
+        }
+
+        $releaseGroups = array_values(array_filter(array_map(static fn(int $titleId): string => $held[$titleId]['release_group'], $gone), static fn(string $id): bool => $id !== ''));
+        $listed = $this->lidarrAlbumClient->getAlbumsByReleaseGroupIds($context, $releaseGroups);
+        if (array_diff($releaseGroups, array_map(strval(...), array_keys($listed))) !== []) {
+            return ['kept' => $gone];
+        }
+        $marked = array_fill_keys($this->artistFolderRepository->albumsWithoutArtist($connectionId), true);
+        $letGo = [];
+        $awaiting = [];
+        foreach ($gone as $titleId) {
+            $folder = PathNormalizer::normalize($held[$titleId]['title_path']);
+            if (($listed[$held[$titleId]['release_group']] ?? null) !== []) {
+                continue;
+            }
+            if (isset($marked[$folder])) {
+                $letGo[] = $titleId;
+            } else {
+                $awaiting[] = $folder;
+            }
+        }
+        if ($marked !== [] || $awaiting !== []) {
+            $this->markAlbums($connectionId, $awaiting);
+        }
+        if ($gone !== []) {
+            $this->logger->verbose(sprintf(
+                'Lidarr no longer lists the artist of %s: %s let go, and %s kept until the next full sync.',
+                CountFormatter::withNoun(count($gone), 'held album', 'held albums'),
+                CountFormatter::format(count($letGo)),
+                CountFormatter::format(count($gone) - count($letGo)),
+            ), LogCategory::forClass(self::class));
+        }
+
+        return ['letGo' => $letGo, 'kept' => array_values(array_diff($gone, $letGo))];
+    }
+
+    /**
+     * Starts the count of {@see settleAlbumsOfDeletedArtists()} again for each album a pass of any
+     * kind found, because its artist is back.
+     *
+     * @param array<int, true> $syncedTitleIds The titles the pass found.
+     */
+    public function restartCountOfFoundAlbums(ServarrContext $context, array $syncedTitleIds): void
+    {
+        $connectionId = $context->getDbId() ?? 0;
+        $marked = $connectionId < 1 || $syncedTitleIds === [] ? [] : $this->artistFolderRepository->albumsWithoutArtist($connectionId);
+        if ($marked === []) {
+            return;
+        }
+        $found = [];
+        foreach (array_intersect_key($this->mediaManagerSatelliteRepository->findHeldAlbums($connectionId), $syncedTitleIds) as $album) {
+            $found[] = PathNormalizer::normalize($album['title_path']);
+        }
+        $awaiting = array_values(array_diff($marked, $found));
+        if ($awaiting !== $marked) {
+            $this->markAlbums($connectionId, $awaiting);
+        }
+    }
+
+    /** @param list<string> $albumFolders */
+    private function markAlbums(int $connectionId, array $albumFolders): void
+    {
+        $now = DbClock::now();
+        $this->mediaWriteTransaction->run(
+            fn(): bool => !$this->artistFolderRepository->markAlbumsWithoutArtist($connectionId, $albumFolders, $now)->log($this->resultHandler, __METHOD__)->isFailure(),
+        );
+    }
+
+    /**
+     * The titles whose artist Lidarr lists neither by the ID they were held under nor by its
+     * MusicBrainz ID.
+     *
+     * @param list<int> $titleIds
+     * @param array<int, array{title_path: string, artist_id: int, artist_mbid: string, release_group: string}> $held
+     * @return list<int>
+     */
+    private static function withoutListedArtist(array $titleIds, array $held, ServarrCatalog $artistMap): array
+    {
+        $ids = [];
+        $mbids = [];
+        foreach ($artistMap->items() as $artist) {
+            $ids[Cast::toInt($artist['id'] ?? 0)] = true;
+            $mbids[strtolower(trim(Cast::toString($artist['foreignArtistId'] ?? '')))] = true;
+        }
+
+        return array_values(array_filter(
+            $titleIds,
+            static fn(int $titleId): bool => !isset($ids[$held[$titleId]['artist_id']])
+                && ($held[$titleId]['artist_mbid'] === '' || !isset($mbids[$held[$titleId]['artist_mbid']])),
+        ));
     }
 
     /**

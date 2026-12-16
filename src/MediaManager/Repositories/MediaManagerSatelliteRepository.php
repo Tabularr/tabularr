@@ -624,6 +624,41 @@ class MediaManagerSatelliteRepository
     }
 
     /**
+     * The albums one Lidarr connection holds a row of, by title, with the artist and the release
+     * group each was held under, as Lidarr and as MusicBrainz name them, or none when they cannot be
+     * read.
+     *
+     * @return array<int, array{title_path: string, artist_id: int, artist_mbid: string, release_group: string}>
+     */
+    public function findHeldAlbums(int $connectionId): array
+    {
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            'SELECT s.media_title_id, mt.title_path, s.artist_remote_id, s.musicbrainz_artist_id, s.musicbrainz_release_group_id
+               FROM mediamanager_titles s
+               JOIN media_titles mt ON mt.id = s.media_title_id
+              WHERE s.connection_id = :connection_id',
+            [':connection_id' => [$connectionId, SQLITE3_INTEGER]],
+            'findHeldAlbums',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            $this->logger->warning('findHeldAlbums failed: ' . $rows->getMessage(), LogCategory::forClass(self::class));
+            return [];
+        }
+        $held = [];
+        foreach ($rows->getValue() as $row) {
+            $held[RowCast::int($row['media_title_id'] ?? null)] = [
+                'title_path'    => RowCast::string($row['title_path'] ?? null),
+                'artist_id'     => RowCast::int($row['artist_remote_id'] ?? null),
+                'artist_mbid'   => strtolower(trim(RowCast::string($row['musicbrainz_artist_id'] ?? null))),
+                'release_group' => strtolower(trim(RowCast::string($row['musicbrainz_release_group_id'] ?? null))),
+            ];
+        }
+
+        return $held;
+    }
+
+    /**
      * Every distinct local artist folder, which is the parent of each album title's path.
      *
      * {@see \App\Connections\Servarr\Resolution\LidarrArtistResolver} uses it to tell a Lidarr artist

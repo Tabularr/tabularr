@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Rename;
 
 use App\Config\Model\MediaKind;
+use App\Connections\Registry\ConnectionTypes;
 
 /**
  * Which letters a clean title, such as `{Series CleanTitle}`, is written with: as the title has them, or
@@ -24,9 +25,6 @@ enum CleanTitleLetters
     case AsWritten;
     case Sonarr5;
     case Radarr;
-
-    /** The first major version of Sonarr that writes plain letters. */
-    private const string SONARR_PLAIN_SINCE = '5';
 
     /** The letters Sonarr 5 changes and Radarr keeps. */
     private const array SONARR_5_ONLY = ['Ð' => 'D', 'ð' => 'd', 'þ' => 'th'];
@@ -136,17 +134,19 @@ enum CleanTitleLetters
     ];
 
     /**
-     * The way the media manager of a title writes its clean titles. `$manager` is the type of the
-     * connection that holds the title, or of the one that manages its library while none does, and
-     * `$version` the version that connection was last seen at. A title with neither, and one whose
-     * version nobody has seen yet, is written with plain letters.
+     * The way the media manager of a title of `$kind` writes its clean titles. `$managerType` is the
+     * type of the connection that holds the title, or of the one that manages its library while none
+     * does, and `$version` the version that connection was last seen at. A title with neither, and one
+     * whose version nobody has seen yet, is written with plain letters, and a movie's are Radarr's.
      */
-    public static function of(?MediaKind $kind, string $manager, string $version): self
+    public static function of(?MediaKind $kind, string $managerType, string $version): self
     {
+        $plainSince = ConnectionTypes::find($managerType)->plainCleanTitlesSince ?? '';
+
         return match (true) {
-            $manager === 'sonarr' && $version !== '' && version_compare($version, self::SONARR_PLAIN_SINCE, '<') => self::AsWritten,
-            $manager === 'radarr' || ($manager === '' && $kind === MediaKind::Movie) => self::Radarr,
-            default => self::Sonarr5,
+            $version !== '' && $plainSince !== '' && version_compare($version, $plainSince, '<') => self::AsWritten,
+            $kind === MediaKind::Movie => self::Radarr,
+            default                    => self::Sonarr5,
         };
     }
 

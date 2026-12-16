@@ -34,11 +34,19 @@ use App\Core\Utils\RowCast;
  *
  * Stale positives, from an artist whose files moved away, are not hunted down. Reads trust
  * only rows inside the TTL, and {@see pruneOlderThan()} removes them.
+ *
+ * The table also marks each held album whose artist the last full sync did not find in Lidarr, with
+ * the sentinel `remote_artist_id = -1` and the album's own folder, so the next full sync that finds
+ * neither lets the album go. Such a mark is no answer about a folder, so no read of the cache returns
+ * it and no age removes it.
  */
 class MediaManagerArtistFolderRepository
 {
     /** The negative answer: probed, and no Lidarr artist owns files under this folder. */
     public const int NO_ARTIST = 0;
+
+    /** The mark on an album's folder: the last full sync found neither the album nor its artist in Lidarr. */
+    private const int ALBUM_WITHOUT_ARTIST = -1;
 
     private readonly SqliteStatementRunner $sqliteStatementRunner;
 
@@ -117,6 +125,7 @@ class MediaManagerArtistFolderRepository
                 'SELECT folder_path, remote_artist_id
                    FROM runtime.mediamanager_artist_folders
                   WHERE connection_id = :connection_id
+                    AND remote_artist_id >= ' . self::NO_ARTIST . '
                     AND checked_at >= :fresh_since
                     AND folder_path IN (' . implode(', ', $placeholders) . ')',
                 $bindings,
@@ -322,7 +331,8 @@ class MediaManagerArtistFolderRepository
         foreach (self::comparableFolders($folders) as $folder) {
             $clearResult = $this->sqliteStatementRunner->execute(
                 'DELETE FROM runtime.mediamanager_artist_folders
-                  WHERE connection_id = :connection_id AND folder_path = :folder_path',
+                  WHERE connection_id = :connection_id AND folder_path = :folder_path
+                    AND remote_artist_id >= ' . self::NO_ARTIST,
                 [
                     ':connection_id' => [$connectionId, SQLITE3_INTEGER],
                     ':folder_path'   => [$folder, SQLITE3_TEXT],
@@ -370,7 +380,8 @@ class MediaManagerArtistFolderRepository
 
         return $this->sqliteStatementRunner->execute(
             'DELETE FROM runtime.mediamanager_artist_folders
-              WHERE connection_id = :connection_id AND checked_at < :cutoff',
+              WHERE connection_id = :connection_id AND checked_at < :cutoff
+                AND remote_artist_id >= ' . self::NO_ARTIST,
             [
                 ':connection_id' => [$connectionId, SQLITE3_INTEGER],
                 ':cutoff'        => [$cutoff, SQLITE3_TEXT],
@@ -378,6 +389,71 @@ class MediaManagerArtistFolderRepository
             'pruneOlderThan',
             LogCategory::forClass(self::class),
         );
+    }
+
+    /**
+     * The folders of the held albums that the last full sync of this connection found neither
+     * themselves nor their artist for, or none when they cannot be read, so an album is then counted
+     * for the first time and none is let go.
+     *
+     * @return list<string>
+     */
+    public function albumsWithoutArtist(int $connectionId): array
+    {
+        $fetchResult = $this->sqliteStatementRunner->fetchAll(
+            'SELECT folder_path FROM runtime.mediamanager_artist_folders
+              WHERE connection_id = :connection_id AND remote_artist_id = ' . self::ALBUM_WITHOUT_ARTIST,
+            [':connection_id' => [$connectionId, SQLITE3_INTEGER]],
+            'albumsWithoutArtist',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetchResult->isFailure()) {
+            $this->logger->warning('albumsWithoutArtist failed: ' . $fetchResult->getMessage(), LogCategory::forClass(self::class));
+            return [];
+        }
+
+        return array_map(static fn(array $row): string => RowCast::string($row['folder_path'] ?? null), $fetchResult->getValue());
+    }
+
+    /**
+     * Keeps these album folders as the ones {@see albumsWithoutArtist()} answers, and no other, so an
+     * album whose artist came back starts its count again. Call it inside a transaction.
+     *
+     * @param list<string> $albumFolders
+     * @return Result<int> Albums marked.
+     */
+    public function markAlbumsWithoutArtist(int $connectionId, array $albumFolders, string $now): Result
+    {
+        $cleared = $this->sqliteStatementRunner->execute(
+            'DELETE FROM runtime.mediamanager_artist_folders
+              WHERE connection_id = :connection_id AND remote_artist_id = ' . self::ALBUM_WITHOUT_ARTIST,
+            [':connection_id' => [$connectionId, SQLITE3_INTEGER]],
+            'clear albums without an artist',
+            LogCategory::forClass(self::class),
+        );
+        if ($cleared->isFailure()) {
+            return $cleared;
+        }
+        $marked = 0;
+        foreach (self::comparableFolders($albumFolders) as $folder) {
+            $written = $this->sqliteStatementRunner->execute(
+                'INSERT INTO runtime.mediamanager_artist_folders (connection_id, folder_path, remote_artist_id, checked_at)
+                      VALUES (:connection_id, :folder_path, ' . self::ALBUM_WITHOUT_ARTIST . ', :checked_at)',
+                [
+                    ':connection_id' => [$connectionId, SQLITE3_INTEGER],
+                    ':folder_path'   => [$folder, SQLITE3_TEXT],
+                    ':checked_at'    => [$now, SQLITE3_TEXT],
+                ],
+                'markAlbumsWithoutArtist',
+                LogCategory::forClass(self::class),
+            );
+            if ($written->isFailure()) {
+                return $written;
+            }
+            $marked++;
+        }
+
+        return Result::successWithInt($marked, 'Marked albums without an artist.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

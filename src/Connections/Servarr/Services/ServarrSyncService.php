@@ -780,6 +780,7 @@ class ServarrSyncService implements MediaManagerScanSync
     ): MediaManagerSyncStats {
         $catalogFence ??= ScanFence::everyLibrary();
         $stats = new MediaManagerSyncStats();
+        $handedTitleIds = array_fill_keys(array_column($titles, 'id'), true);
         /** @var array<int, true> $skipSet */
         $skipSet = array_fill_keys($skipTitleIds, true);
         /** @var array<int, ServarrContext> $contextsByTitleId */
@@ -1347,6 +1348,24 @@ class ServarrSyncService implements MediaManagerScanSync
                 heldElsewhereTitleIds: $heldElsewhereTitleIds,
                 timing: $timing,
             );
+            // An album whose artist is gone from Lidarr is let go by the second full sync in a row
+            // that finds neither. A walk with a failed fetch says nothing about it.
+            if ($this->fetchFailures->count() === $bucketFailuresBefore) {
+                $departed = $this->lidarrArtistResolver->settleAlbumsOfDeletedArtists(
+                    $bucket['context'],
+                    fn(): ServarrCatalog => $this->servarrBulkClient->getAllItemsByPath($bucket['context']),
+                    array_column($bucketTitles, 'id'),
+                    $syncedTitleIds,
+                    $forceCompare && $outsideCatalog === []
+                        ? fn(int $titleId, string $titlePath): bool => isset($handedTitleIds[$titleId]) || $this->servarrContextProcessor->create($titlePath)?->getDbId() !== $bucket['context']->getDbId()
+                        : null,
+                );
+                $letGo = $departed['letGo'] ?? [];
+                $kept = $departed['kept'] ?? [];
+                $unmatchedTitleIds = [...array_diff($unmatchedTitleIds, $kept, $letGo), ...$letGo];
+                $unplacedTitleIds = [...array_diff($unplacedTitleIds, $letGo), ...$kept];
+                $stats->forgetUnplacedTitles($letGo);
+            }
             foreach (array_slice($unmatchedTitleIds, $unmatchedBefore) as $albumTitleId) {
                 $releasedConnectionOf[$albumTitleId] = $bucket['context']->getDbId() ?? 0;
                 $releasingContexts[$bucket['context']->getDbId() ?? 0] = $bucket['context'];
@@ -1362,6 +1381,9 @@ class ServarrSyncService implements MediaManagerScanSync
             } else {
                 $this->owedReads->paces()->record($bucket['context']->getDbId() ?? 0, $timing);
             }
+        }
+        foreach ($lidarrBuckets as $bucket) {
+            $this->lidarrArtistResolver->restartCountOfFoundAlbums($bucket['context'], $syncedTitleIds);
         }
         unset($bucket, $lidarrBuckets);
         $this->servarrBulkClient->clearCache();

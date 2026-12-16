@@ -70,6 +70,7 @@ final readonly class ConnectionTypeDescriptor
      * @param string|null $detailsSource Where a media manager's own details come from, as the key a title's stored metadata sources name it by, such as `thetvdb` for Sonarr, which the detail band's Metadata line names beside the manager, or null for every other type.
      * @param string|null $slugSeasonsPage A metadata provider's series page opened on its seasons, with `{slug}` for the word the provider names the series by in its addresses, which a series whose slug is kept opens in place of `$seasonsPage`, or null when the provider has none.
      * @param array<string, list<string>> $folderIdTags The ID tags a media server matches a title folder by, keyed by the `MediaKind` value of the library, each as the text before its number in lowercase, such as `{tmdb-` or `[tmdbid=`, or none for another role. A server can read a tag in a movie's folder that it passes over in a series' folder, as Emby does with a TMDB ID. `FolderIdParser::tagPrefixes()` reads a name's tags the same way.
+     * @param string $plainCleanTitlesSince The version from which a media manager writes the clean titles in its file names with plain letters, such as `Cafe` for `Café`, or empty when every version does.
      * @param array<string, array<string, list<string>>> $earlierFolderIdTags The ID tags an older version of the media server matches a title folder by, shaped as `$folderIdTags` and keyed by the version that replaced them, the oldest first, such as `12.0` for what Jellyfin read before 12.0, or none when every version reads the same.
      * @param array<string, list<string>> $takesIds The schemes of the other sites' IDs a metadata provider's record holds, keyed as `$titlePages`, such as `imdb`, which are the IDs its edit page has a field for. Metadata Matches compares no other ID with a record of that kind.
      * @param string $rematchControl The name of a media server's own control that matches a series or a movie to its record again, which Metadata Matches names where no episode order has the file at its own episode number. Defaults to Identify, as Jellyfin and Emby name it.
@@ -134,6 +135,7 @@ final readonly class ConnectionTypeDescriptor
         public ?string $detailsSource = null,
         public array $folderIdTags = [],
         public array $earlierFolderIdTags = [],
+        public string $plainCleanTitlesSince = '',
         public array $takesIds = [],
         public string $rematchControl = 'Identify',
         public string $credentialName = 'API key',
