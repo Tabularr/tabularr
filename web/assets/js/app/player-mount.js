@@ -656,11 +656,21 @@ export function mountVideoPlayer(host, options) {
     /** @type {string|null} */
     let activeBurnProfile = null;
     let bitmapError = "";
+    /**
+     * What was asked of the player while a stream loads, which the load would undo, because
+     * shaka starts the video at a position of its own once it knows the stream. It is done when
+     * the first picture is there.
+     *
+     * @type {{seek: number|null, play: boolean}|null}
+     */
+    let whileLoading = {seek: null, play: false};
     /** @type {Map<string, {track: *, native: TextTrack | null}>} */
     const shakaTextTracks = new Map();
     /** @type {Set<(time: number) => void>} */
     const timeListeners = new Set();
     const cueLayer = createCueLayer(shakaHost, videoEl);
+    /** @type {ReturnType<typeof import("app/player-seek-note").createSeekNote> | null} made with shaka, whose seeks it watches */
+    let seekNote = null;
 
     // Open at the remembered level, or at the install's default, which the audio preview uses
     // too, so moving the slider in one settles both. It is set before shaka attaches, because
@@ -750,6 +760,34 @@ export function mountVideoPlayer(host, options) {
 
         return entry;
     };
+
+    /** @param {number} time */
+    const seekTo = (time) => {
+        videoEl.currentTime = time;
+        seekNote?.ask(time);
+    };
+
+    /** Notes that a stream loads from now on, and keeps what was asked of one still loading. */
+    const startLoading = () => {
+        whileLoading ??= {seek: null, play: false};
+    };
+
+    /** Does what was asked while the stream loaded, at its first picture. */
+    const finishLoading = () => {
+        const asked = whileLoading;
+        whileLoading = null;
+        if (asked === null) {
+            return;
+        }
+        if (asked.seek !== null) {
+            seekTo(asked.seek);
+        }
+        if (asked.play) {
+            playSafely(videoEl);
+        }
+    };
+
+    videoEl.addEventListener("loadeddata", finishLoading);
 
     /** @type {(audioIdx: number, startTime?: number|null, burnTrack?: number|null, burnProfile?: string|null, skipSubtitles?: boolean) => Promise<void>} */
     let loadForAudio = async () => {
@@ -869,13 +907,20 @@ export function mountVideoPlayer(host, options) {
             const shakaPlayer = new shaka.Player();
             await shakaPlayer.attach(videoEl);
             player = shakaPlayer;
+            const {createSeekNote} = await import("app/player-seek-note");
+            if (destroyed) {
+                return;
+            }
+            const note = createSeekNote(shakaHost, videoEl);
+            seekNote = note;
             configureShaka(shakaPlayer);
             watchStreamingErrors(shakaPlayer, videoEl, () => player === shakaPlayer && !destroyed);
             watchStalls(shakaPlayer, videoEl, () => player === shakaPlayer && !destroyed, async (stuckAt) => {
                 await shakaPlayer.unload().catch(() => {
                 });
                 await loadForAudio(audioIndex, stuckAt, activeBurnTrack, activeBurnProfile, false);
-            });
+            }, note.nudge);
+            shakaPlayer.addEventListener("gapjumped", note.nudge);
             shakaUi = mountShakaControls(shaka, shakaPlayer, shakaHost, videoEl);
 
             loadForAudio = async (audioIdx, startTime = null, burnTrack = null, burnProfile = null, skipSubtitles = false) => {
@@ -883,6 +928,8 @@ export function mountVideoPlayer(host, options) {
                     return;
                 }
                 const useHls = !(canDirectPlay && burnTrack === null);
+                startLoading();
+                note.begin(useHls, startTime);
                 const sessionId = useHls ? hlsSessions.track(audioIdx, burnTrack, burnProfile) : null;
                 // Read after the probe, which renews a stale token.
                 const srcUrl = () => buildSrcUrl(audioIdx, burnTrack, sessionId)
@@ -965,6 +1012,7 @@ export function mountVideoPlayer(host, options) {
             const idx = Number(index) || 0;
             const wanted = wantedBurn();
             const resumeTime = videoEl.currentTime > 0.5 ? videoEl.currentTime : null;
+            startLoading();
             await player.unload().catch(() => {
             });
             if (previous !== idx || activeBurnTrack !== wanted.track || activeBurnProfile !== wanted.profile) {
@@ -1041,10 +1089,20 @@ export function mountVideoPlayer(host, options) {
 
         /** @param {number} seconds */
         seek(seconds) {
-            videoEl.currentTime = Math.max(0, Number(seconds) || 0);
+            const time = Math.max(0, Number(seconds) || 0);
+            if (whileLoading) {
+                // The element keeps its position, because shaka puts the video back at the start
+                // of its load for as long as it finds it where it was before.
+                whileLoading.seek = time;
+                return;
+            }
+            seekTo(time);
         },
 
         play() {
+            if (whileLoading) {
+                whileLoading.play = true;
+            }
             playSafely(videoEl);
         },
 
@@ -1075,6 +1133,7 @@ export function mountVideoPlayer(host, options) {
             liveHlsStops.delete(stopHls);
             timeListeners.clear();
             cueLayer.destroy();
+            seekNote?.destroy();
             try {
                 shakaUi?.destroy();
             } catch {
@@ -1115,7 +1174,7 @@ export function configureShaka(player) {
     // The playlist is VOD, so shaka reads it once and seeks on its EXTINF times for the whole
     // session. The server makes those times true with a segment layout. A file without one
     // keeps the server's guesses, and a seek there lands where the fetched segment's content
-    // really starts.
+    // really starts, which app/player-seek-note tells the person.
     player.configure({
         manifest: {
             hls: {
@@ -1196,8 +1255,9 @@ function watchStreamingErrors(player, videoEl, isCurrent) {
  * @param {HTMLVideoElement} videoEl
  * @param {() => boolean} isCurrent
  * @param {(stuckAt: number) => Promise<void>} reload
+ * @param {() => void} nudged told after the playhead was nudged, which no person asked for
  */
-function watchStalls(player, videoEl, isCurrent, reload) {
+function watchStalls(player, videoEl, isCurrent, reload, nudged) {
     let lastTime = -1;
     /** @type {number|null} */
     let stuckSince = null;
@@ -1239,6 +1299,7 @@ function watchStalls(player, videoEl, isCurrent, reload) {
                     player.retryStreaming();
                 }
                 videoEl.currentTime = t + 0.1;
+                nudged();
             } catch {
             }
             return;

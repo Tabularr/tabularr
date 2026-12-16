@@ -17,10 +17,12 @@ use App\Streaming\HlsSessionManager;
 use App\Streaming\HlsSubject;
 use App\Streaming\HlsVideoMode;
 use App\Streaming\MatroskaKeyframeIndex;
+use App\Streaming\Mp4KeyframeIndex;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Streaming\FakeHlsProcessSupervisor;
 use Tests\Support\Streaming\MatroskaFixture;
+use Tests\Support\Streaming\Mp4Fixture;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolPaths;
 
@@ -48,6 +50,7 @@ final class HlsSessionManagerTest extends TestCase
             new HlsFfmpegCommandBuilder(self::createStub(FfmpegCapabilities::class), ToolPaths::offPath()),
             new HlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class))),
             new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)),
+            new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
         );
     }
 
@@ -68,6 +71,7 @@ final class HlsSessionManagerTest extends TestCase
             new HlsFfmpegCommandBuilder(self::createStub(FfmpegCapabilities::class), ToolPaths::offPath()),
             $supervisor,
             new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)),
+            new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
         );
 
         $manager->prepareHlsSession(
@@ -102,6 +106,16 @@ final class HlsSessionManagerTest extends TestCase
         self::assertSame([0.0, 6.632, 17.059], $layout->starts);
     }
 
+    public function testACopySessionOfAnMp4FollowsItsKeyframes(): void
+    {
+        $source = $this->createTemporaryDirectory('hls_layout_mp4') . '/source.mp4';
+        file_put_contents($source, Mp4Fixture::bytes([1, 49, 241], samples: 480, lengths: [[480, 1001]]));
+
+        self::assertEqualsWithDelta([0.0, 2.002, 10.01], $this->manager->planSegmentLayout($source, 30.0, null, HlsVideoMode::Copy)?->starts, 1e-9);
+        self::assertSame([0.0, 4.0, 8.0, 12.0, 16.0, 20.0, 24.0, 28.0], $this->manager->planSegmentLayout($source, 30.0, null, HlsVideoMode::H264)?->starts);
+        self::assertSame(8, $this->manager->planSegmentLayout($source, 30.0, 2, HlsVideoMode::Copy)?->count());
+    }
+
     public function testACopySessionWithoutAnIndexKeepsTheGuessedSkeleton(): void
     {
         $source = $this->createTemporaryDirectory('hls_layout_none') . '/source.mp4';
@@ -129,6 +143,7 @@ final class HlsSessionManagerTest extends TestCase
             new HlsFfmpegCommandBuilder(self::createStub(FfmpegCapabilities::class), ToolPaths::offPath()),
             new HlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class))),
             new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)),
+            new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
         );
 
         self::assertNull($manager->planSegmentLayout($source, 30.0, null, HlsVideoMode::Copy));
@@ -239,6 +254,30 @@ final class HlsSessionManagerTest extends TestCase
         self::assertSame('0.01', $argv[array_search('-hls_time', $argv, true) + 1]);
     }
 
+    public function testACopySessionOfAnMp4KeepsTheTimesItsPlaylistNames(): void
+    {
+        $sessionDir = $this->createTemporaryDirectory('hls_prepare_mp4');
+        $source = $this->createTemporaryDirectory('hls_prepare_mp4_source') . '/source.mp4';
+        file_put_contents($source, Mp4Fixture::bytes([1, 49, 241], samples: 480, lengths: [[480, 1001]]));
+        $supervisor = new FakeHlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class)));
+
+        self::assertTrue($this->managerFor($supervisor)->prepareHlsSession(
+            HlsSubject::mediaFile(1, $source, static fn(): float => 20.02),
+            0,
+            'sid',
+            $sessionDir,
+            $sessionDir . '/playlist.m3u8',
+            $sessionDir . '/.hls.lock',
+            null,
+            'full',
+        ));
+
+        self::assertStringContainsString("#EXTINF:2.002000,\nseg_00000.ts?sid=sid\n#EXTINF:8.008000,\n", (string) file_get_contents($sessionDir . '/playlist.m3u8'));
+        self::assertCount(1, $supervisor->commands);
+        self::assertContains('-bsf:v', $supervisor->commands[0]->argv());
+        self::assertNotContains('-ss', $supervisor->commands[0]->argv());
+    }
+
     /**
      * A layout left by an earlier session in the same directory would steer this session's
      * restarts by keyframes it does not cut at. The cleanup glob skips dot files.
@@ -304,6 +343,7 @@ final class HlsSessionManagerTest extends TestCase
             new HlsFfmpegCommandBuilder(self::createStub(FfmpegCapabilities::class), ToolPaths::offPath()),
             $supervisor,
             new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)),
+            new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
         );
     }
 

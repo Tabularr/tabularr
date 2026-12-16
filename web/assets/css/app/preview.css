@@ -215,6 +215,31 @@ body.preview-modal-open {
     display: none !important;
 }
 
+/* The note about a seek that landed elsewhere. It stands between the subtitles at the top of the
+   frame and those at the bottom, above the control bar, and lets every click through. In a small
+   player it moves up, so two lines of a subtitle and the note's own two lines fit above the bar. */
+.preview-seek-note {
+    position: absolute;
+    top: min(24%, calc(100% - 156px));
+    left: 4%;
+    right: 4%;
+    z-index: 4;
+    text-align: center;
+    pointer-events: none;
+}
+
+.preview-seek-note__text {
+    display: inline-block;
+    max-width: 44ch;
+    padding: var(--space-4) var(--space-6);
+    border-radius: var(--radius-md);
+    background: var(--video-note-bg);
+    color: var(--white);
+    font-size: var(--text-label);
+    line-height: 1.4;
+    text-wrap: balance;
+}
+
 /* jassub injects canvas with class="JASSUB"; keep it above the video frame. */
 /* stylelint-disable-next-line selector-class-pattern -- class is injected by JASSUB */
 .preview-player-wrap .JASSUB {

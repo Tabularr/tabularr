@@ -65,7 +65,7 @@ final class MatroskaKeyframeFrames
                 return Result::fileSystemFailure('Could not read the size of the file');
             }
             stream_set_read_buffer($handle, 0);
-            $result = $this->walk(new MatroskaFileWindow($handle, self::READ_AHEAD_BYTES), $stat['size'], $index);
+            $result = $this->walk(new MediaFileWindow($handle, self::READ_AHEAD_BYTES), $stat['size'], $index);
         } finally {
             fclose($handle);
         }
@@ -80,7 +80,7 @@ final class MatroskaKeyframeFrames
     }
 
     /** @return Result<MatroskaKeyframeList|null> */
-    private function walk(MatroskaFileWindow $window, int $fileBytes, MatroskaVideoIndex $index): Result
+    private function walk(MediaFileWindow $window, int $fileBytes, MatroskaVideoIndex $index): Result
     {
         $collector = new MatroskaKeyframeCollector();
         $maxClusterTicks = intdiv(PHP_INT_MAX, $index->timestampScale) - 0x8000;
@@ -128,7 +128,7 @@ final class MatroskaKeyframeFrames
      * @return Result<MatroskaKeyframeList|null>|null
      */
     private function walkCluster(
-        MatroskaFileWindow $window,
+        MediaFileWindow $window,
         int $start,
         int $end,
         int $fileBytes,
@@ -197,7 +197,7 @@ final class MatroskaKeyframeFrames
      *
      * @return array{track: int, offset: int, bytes: int, flags: int, keyframe: bool}|Result<MatroskaKeyframeList|null>|null
      */
-    private function groupBlock(MatroskaFileWindow $window, int $start, int $end, int &$elements): array|Result|null
+    private function groupBlock(MediaFileWindow $window, int $start, int $end, int &$elements): array|Result|null
     {
         $block = null;
         $references = false;

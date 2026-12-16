@@ -7,6 +7,7 @@ namespace Tests\Unit\Streaming;
 use App\Core\Process\WindowsLongPath;
 use App\Streaming\FfmpegCapabilities;
 use App\Streaming\HlsFfmpegCommandBuilder;
+use App\Streaming\HlsMp4Run;
 use App\Streaming\HlsVideoMode;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -74,7 +75,7 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
         self::assertSame(DIRECTORY_SEPARATOR === '\\' ? '\\\\?\\UNC\\nas\\media\\' . str_repeat('a', 130) . '\\' . str_repeat('b', 130) . '\\Movie.mkv' : $source, $input);
     }
 
-    /** @return iterable<string, array{bool, array{0: string, 1: int, 2: string, 3: string, 4: ?int, 5: string, 6?: int, 7?: ?float, 8?: HlsVideoMode, 9?: bool}, list<string>}> */
+    /** @return iterable<string, array{bool, array{0: string, 1: int, 2: string, 3: string, 4: ?int, 5: string, 6?: int, 7?: ?float, 8?: HlsVideoMode, 9?: bool, 10?: HlsMp4Run}, list<string>}> */
     public static function ffmpegCommandCases(): iterable
     {
         // The segment template joins with DIRECTORY_SEPARATOR, so it is built the same
@@ -112,6 +113,10 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
             '-f', 'hls', '-hls_time', '4', '-hls_list_size', '0',
             '-hls_flags', 'independent_segments', '-hls_playlist_type', 'event',
         ]);
+
+        $setts = 'setts=pts=max(PTS\,N*ceil(1/(90000*TB))):dts=max(DTS\,N*ceil(1/(90000*TB)))';
+        $leadIn = static fn(string $moment, string $share): string => 'setts=pts=max(if(lt(PTS\,0)\,(0.1*' . $moment . '+(PTS-STARTPTS)*TB*' . $share . ')/TB'
+            . '\,max(PTS\,' . $moment . '/TB))\,N*ceil(1/(90000*TB))):dts=max(DTS\,N*ceil(1/(90000*TB)))';
 
         foreach ([false => [], true => $burst] as $supported => $b) {
             $supported = (bool) $supported;
@@ -164,6 +169,29 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
                     ...self::everyKeyframe($copyTail), '-start_number', '12', ...$segTemplate],
             ];
 
+            // An MP4 keeps its true times and is opened at the position its reader finds the
+            // keyframe by, counted from 0 rather than from the first time in the file.
+            yield $label . ': MP4 layout from the start' => [$supported,
+                ['/media/file.mp4', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 0, null, HlsVideoMode::Copy, true, new HlsMp4Run(null, 0.0, '0.01', true, 0.0)],
+                [...$head, '-i', '/media/file.mp4', ...self::trueTimes(self::everyKeyframe($copyTail), $setts, '0.000000'), ...$segTemplate],
+            ];
+
+            yield $label . ': MP4 layout from the start of an edit inside a group of pictures' => [$supported,
+                ['/media/file.mp4', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 0, null, HlsVideoMode::Copy, true, new HlsMp4Run(null, 0.0, '0.01', true, 3.6)],
+                [...$head, '-i', '/media/file.mp4', ...self::trueTimes(self::everyKeyframe($copyTail), $leadIn('0.020000', '0.005000'), '0.000000'), ...$segTemplate],
+            ];
+
+            yield $label . ': MP4 layout from the start of an edit long after its keyframe' => [$supported,
+                ['/media/file.mp4', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 0, null, HlsVideoMode::Copy, true, new HlsMp4Run(null, 0.0, '0.01', true, 20.0)],
+                [...$head, '-i', '/media/file.mp4', ...self::trueTimes(self::everyKeyframe($copyTail), $leadIn('0.100000', '0.004500'), '0.000000'), ...$segTemplate],
+            ];
+
+            yield $label . ': MP4 layout seek-restart with grouped keyframes' => [$supported,
+                ['/media/file.mp4', 0, '/hls/dir', '/hls/dir/playlist.m3u8', null, 'full', 12, 48.048, HlsVideoMode::Copy, true, new HlsMp4Run(48.1523, 48.048, '4.004000', false, 0.0)],
+                [...$head, '-noaccurate_seek', '-seek_timestamp', '1', '-ss', '48.152300', '-i', '/media/file.mp4',
+                    ...self::trueTimes(self::everyKeyframe($copyTail, '4.004000'), null, '48.048000'), '-start_number', '12', ...$segTemplate],
+            ];
+
             yield $label . ': layout seek-restart while burning subtitles seeks the grid exactly' => [$supported,
                 ['/media/file.mkv', 0, '/hls/dir', '/hls/dir/playlist.m3u8', 2, 'full', 3, 12.0, HlsVideoMode::Copy, true],
                 [...$head, '-ss', '12.000', '-i', '/media/file.mkv',
@@ -189,11 +217,24 @@ final class HlsFfmpegCommandBuilderTest extends TestCase
      * @param list<string> $tail
      * @return list<string>
      */
-    private static function everyKeyframe(array $tail): array
+    private static function everyKeyframe(array $tail, string $cut = '0.01'): array
     {
         $at = (int) array_search('-hls_time', $tail, true) + 1;
 
-        return [...array_slice($tail, 0, $at), '0.01', ...array_slice($tail, $at + 1)];
+        return [...array_slice($tail, 0, $at), $cut, ...array_slice($tail, $at + 1)];
+    }
+
+    /**
+     * The same tail with the filters that keep an MP4's times, right after the copied video.
+     *
+     * @param list<string> $tail
+     * @return list<string>
+     */
+    private static function trueTimes(array $tail, ?string $video, string $soundFrom): array
+    {
+        $at = (int) array_search('copy', $tail, true) + 1;
+
+        return [...array_slice($tail, 0, $at), ...($video === null ? [] : ['-bsf:v', $video]), '-bsf:a', 'noise=drop=lt(pts*tb\,' . $soundFrom . ')', ...array_slice($tail, $at)];
     }
 
     public function testBuildAddsInitialBurstOnlyWhenFfmpegSupportsIt(): void

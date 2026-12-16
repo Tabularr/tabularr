@@ -646,7 +646,8 @@ function installFakeShaka() {
             configure() {
             }
 
-            addEventListener() {
+            addEventListener(name, listener) {
+                (this.listeners ??= {})[name] = listener;
             }
 
             load(url, start, mime) {
@@ -857,6 +858,7 @@ describe("mountVideoPlayer()", () => {
         const host = newHost();
         const mounted = mountVideoPlayer(host, {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: true});
         await mounted.ready;
+        mounted.video.dispatchEvent(new Event("loadeddata"));
         let now = 12;
         Object.defineProperty(mounted.video, "currentTime", {
             configurable: true,
@@ -887,6 +889,57 @@ describe("mountVideoPlayer()", () => {
         expect(top.hidden).toBe(true);
         expect(players[0].selected.at(-1)).toBeNull();
         mounted.destroy();
+    });
+
+    it("keeps a seek made while a stream loads, which the load would start over", async () => {
+        // A load is done before the video has a picture, and then starts it at its own position.
+        const firstPicture = (start) => {
+            player.video.currentTime = start;
+            player.video.dispatchEvent(new Event("seeked"));
+            player.video.dispatchEvent(new Event("loadeddata"));
+        };
+        const player = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/ui/files/7/serve", canDirectPlay: false, autoplay: false});
+        player.seek(317);
+        player.play();
+        expect(player.currentTime()).toBe(0);
+        vi.mocked(HTMLMediaElement.prototype.play).mockClear();
+        await player.ready;
+        firstPicture(0);
+
+        expect(player.currentTime()).toBe(317);
+        expect(player.root.querySelector(".preview-seek-note")?.textContent).toBe("");
+        expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1);
+
+        const switched = player.setAudio(1);
+        player.seek(42);
+        await switched;
+        firstPicture(317);
+        expect(player.currentTime()).toBe(42);
+
+        await player.setAudio(0);
+        firstPicture(42);
+        expect(player.currentTime()).toBe(42);
+        player.destroy();
+    });
+
+    it("tells the person when shaka jumped away from the time they asked for, over HLS alone", async () => {
+        for (const canDirectPlay of [false, true]) {
+            const player = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/ui/files/7/serve", canDirectPlay});
+            await player.ready;
+            player.video.dispatchEvent(new Event("loadeddata"));
+            player.video.dispatchEvent(new Event("canplay"));
+            player.seek(81);
+            player.video.dispatchEvent(new Event("seeking"));
+            player.video.currentTime = 106;
+            players.at(-1).listeners.gapjumped();
+            player.video.dispatchEvent(new Event("seeking"));
+            player.video.dispatchEvent(new Event("seeked"));
+
+            expect(player.root.querySelector(".preview-seek-note")?.textContent).toBe(
+                canDirectPlay ? "" : "This video can only start at certain points, so it plays from 1:46 instead of 1:21.",
+            );
+            player.destroy();
+        }
     });
 
     it("reports the playhead to a listener until it unsubscribes", async () => {

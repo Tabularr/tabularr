@@ -109,7 +109,7 @@ final class MatroskaKeyframeIndex
                 return Result::fileSystemFailure('Could not read the size of the file');
             }
             stream_set_read_buffer($handle, 0);
-            $result = $this->scan(new MatroskaFileWindow($handle, self::READ_AHEAD_BYTES), $stat['size'], $withCues);
+            $result = $this->scan(new MediaFileWindow($handle, self::READ_AHEAD_BYTES), $stat['size'], $withCues);
         } finally {
             fclose($handle);
         }
@@ -124,7 +124,7 @@ final class MatroskaKeyframeIndex
     }
 
     /** @return Result<MatroskaVideoIndex|null> */
-    private function scan(MatroskaFileWindow $window, int $fileBytes, bool $withCues): Result
+    private function scan(MediaFileWindow $window, int $fileBytes, bool $withCues): Result
     {
         $head = $window->read(0, self::HEADER_BYTES);
         if ($head === null) {
@@ -265,7 +265,7 @@ final class MatroskaKeyframeIndex
     }
 
     /** Reads an element's payload, empty past the in-memory bound and null on a failed or short read. */
-    private static function payload(MatroskaFileWindow $window, int $position, int $size): ?string
+    private static function payload(MediaFileWindow $window, int $position, int $size): ?string
     {
         if ($size <= 0 || $size > EbmlReader::MAX_ELEMENT_BYTES) {
             return '';

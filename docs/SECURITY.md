@@ -2399,6 +2399,7 @@ open. Each of these stays with the one file.
 | The check that a copy is whole | 20 s, and the last 4 MB of its output | `MediaCompletenessInspector`, `ExecCommandExecutor` |
 | Any other tool a task runs | The task's own time limits, 32 MB | `CommandRunner` |
 | What a tool writes to stderr | The last 4 MB are kept, and 256 MB ends it on Windows | `CommandRunner` |
+| The keyframe tables of an MP4 | 64 KB at a time, 3 million entries each, and 500,000 keyframes | `Mp4BoxReader`, `Mp4KeyframeIndex`, `Mp4SyncSamples` |
 | Reading the subtitles out of a video | 1 hour, 4 GB on disk | `EmbeddedTextExtractor` |
 | A video preview | Three times the video and at least 64 GB on disk, and 1 GB left free | `HlsOutputDuty` |
 | A tool whose output a page receives | 20 minutes without a byte, but for a whole film on Windows, and 256 MB for a subtitle track | `ToolStream`, `FileSubtitleController` |

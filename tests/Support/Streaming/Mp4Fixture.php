@@ -1,0 +1,103 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Support\Streaming;
+
+/**
+ * Assembles small MP4 files box by box for the keyframe index tests.
+ *
+ * Each file has an audio track before its video track, as some programs write them, so a reader
+ * that takes the first track it meets finds no keyframes at the right times. The video has
+ * a time scale of 24000 and the movie one of 1000, so a mistake between the two shows.
+ */
+final class Mp4Fixture
+{
+    public const int TIMESCALE = 24000;
+
+    /** The length of a frame at 23.976 frames a second, in ticks. */
+    public const int FRAME = 1001;
+
+    /**
+     * @param list<int>|null $sync the stss entries counted from 1, or null for no stss
+     * @param list<array{int, int}> $lengths the stts runs
+     * @param list<array{int, int}>|null $offsets the ctts runs, or null for no ctts
+     * @param list<array{int, int}>|null $edits the length in the movie's ticks and the start of each entry
+     * @param array<string, string> $tables further sample tables by type, which replace one of the same type
+     */
+    public static function bytes(
+        ?array $sync,
+        int $samples = 240,
+        array $lengths = [[240, self::FRAME]],
+        ?array $offsets = null,
+        ?array $edits = null,
+        bool $moovAtTheEnd = true,
+        bool $fragmented = false,
+        array $tables = [],
+        int $timescale = self::TIMESCALE,
+        string $handler = 'vide',
+        bool $wide = false,
+    ): string {
+        $all = [
+            'stsd' => self::box('stsd', pack('NN', 0, 1) . self::box('avc1', str_repeat("\0", 78))),
+            'stts' => self::pairs('stts', $lengths),
+            'stsz' => self::box('stsz', pack('NNN', 0, 100, $samples)),
+        ];
+        if ($sync !== null) {
+            $all['stss'] = self::box('stss', pack('NN', 0, count($sync)) . ($sync === [] ? '' : pack('N*', ...$sync)));
+        }
+        if ($offsets !== null) {
+            $all['ctts'] = self::pairs('ctts', $offsets);
+        }
+        $video = self::track($handler, $timescale, implode('', [...$all, ...$tables]), $edits, $wide);
+        $audio = self::track('soun', 48000, self::box('stsd', pack('NN', 0, 1)) . self::pairs('stts', [[10, 1024]]) . self::box('stsz', pack('NNN', 0, 4, 10)), null, false);
+        $moov = self::box('moov', self::header('mvhd', 1000, $wide) . $audio . $video . ($fragmented ? self::box('mvex', '') : ''));
+        $media = self::box('mdat', str_repeat('moov', 5000));
+
+        return self::box('ftyp', 'isom' . pack('N', 512) . 'isom') . ($moovAtTheEnd ? $media . $moov : $moov . $media);
+    }
+
+    /** A box whose size takes eight bytes when $wide, which is how a box past 4 GB is written. */
+    public static function box(string $type, string $payload, bool $wide = false): string
+    {
+        return $wide
+            ? pack('N', 1) . $type . pack('J', strlen($payload) + 16) . $payload
+            : pack('N', strlen($payload) + 8) . $type . $payload;
+    }
+
+    /** @param list<array{int, int}> $runs */
+    public static function pairs(string $type, array $runs): string
+    {
+        $entries = '';
+        foreach ($runs as [$count, $value]) {
+            $entries .= pack('NN', $count, $value & 0xFFFFFFFF);
+        }
+
+        return self::box($type, pack('NN', 0, count($runs)) . $entries);
+    }
+
+    /** @param list<array{int, int}>|null $edits */
+    private static function track(string $handler, int $timescale, string $tables, ?array $edits, bool $wide): string
+    {
+        $list = '';
+        foreach ($edits ?? [] as [$length, $start]) {
+            $list .= $wide ? pack('JJN', $length, $start, 65536) : pack('NNN', $length, $start & 0xFFFFFFFF, 65536);
+        }
+        $edts = $edits === null ? '' : self::box('edts', self::box('elst', ($wide ? "\x01\0\0\0" : pack('N', 0)) . pack('N', count($edits)) . $list));
+
+        return self::box('trak', self::box('tkhd', str_repeat("\0", 84)) . $edts . self::box(
+            'mdia',
+            self::header('mdhd', $timescale, $wide)
+            . self::box('hdlr', pack('NN', 0, 0) . $handler . str_repeat("\0", 13))
+            . self::box('minf', self::box('vmhd', str_repeat("\0", 12)) . self::box('stbl', $tables)),
+        ));
+    }
+
+    /** An mvhd or mdhd box, whose version 1 has dates of eight bytes before the time scale. */
+    private static function header(string $type, int $timescale, bool $wide): string
+    {
+        return self::box($type, $wide
+            ? "\x01\0\0\0" . pack('JJNJ', 1, 1, $timescale, 0) . str_repeat("\0", 4)
+            : pack('NNNNN', 0, 1, 1, $timescale, 0) . str_repeat("\0", 4));
+    }
+}

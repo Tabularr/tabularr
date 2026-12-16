@@ -507,6 +507,8 @@
        the subtitle's drop shadow. They stand for a picture, so they ignore the theme. */
     --video-frame-top: color-mix(in oklch, var(--black) 78%, var(--style-blue));
     --video-frame-shadow: color-mix(in oklab, var(--black) 80%, transparent);
+    /* The ground of a note over the picture of a player, which is dark in either theme. */
+    --video-note-bg: color-mix(in oklab, var(--black) 80%, transparent);
     /* The halo around the live state dot. */
     --state-dot-live-ring: color-mix(in oklab, var(--green) 25%, transparent);
     --header-overlay: linear-gradient(90deg, color-mix(in oklab, var(--accent) 92%, transparent) 0%, color-mix(in oklab, var(--accent) 70%, transparent) 50%, color-mix(in oklab, var(--bg-surface) 35%, transparent) 100%);
