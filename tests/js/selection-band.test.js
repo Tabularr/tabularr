@@ -15,7 +15,16 @@ vi.mock("app/task-picker", () => ({
     }),
 }));
 vi.mock("app/csrf", () => ({csrfToken: () => "test-csrf", postJson: vi.fn()}));
-vi.mock("app/selection-model", () => ({getSelectionPayload: vi.fn(() => ({files: [7, 8], folders: []}))}));
+vi.mock("app/selection-model", () => ({
+    getSelectionPayload: vi.fn(() => ({files: [7, 8], folders: []})),
+    isPathWithin: (path, folder) => path === folder || path.startsWith(folder + "/"),
+}));
+vi.mock("app/media-grid", () => ({
+    getMediaGrid: () => ({
+        indexOfId: (id) => (id === 40 ? 0 : -1),
+        rowAt: () => ({path: "/media/TV/Show/S01E01.mkv"}),
+    }),
+}));
 vi.mock("app/selection-summary", () => ({
     getSelectionSummarySnapshot: vi.fn(),
     refreshSelectionSummary: vi.fn(),
@@ -23,6 +32,7 @@ vi.mock("app/selection-summary", () => ({
 }));
 
 /** @type {any} */ let summary;
+/** @type {any} */ let state;
 /** @type {any} */ let csrf;
 /** @type {any} */ let rowSelection;
 
@@ -56,10 +66,16 @@ beforeAll(async () => {
     summary = await import("app/selection-summary");
     csrf = await import("app/csrf");
     rowSelection = await import("app/row-selection");
+    state = (await import("app/state")).appState;
 });
 
 beforeEach(() => {
     document.body.innerHTML = BAND;
+    state.selectedRowIds = new Set([7, 8]);
+    state.selectedFolderPaths = new Set();
+    state.selectedFileIdToPath = new Map();
+    state.selectAllMatching = false;
+    csrf.postJson.mockReset();
     csrf.postJson.mockResolvedValue({text: () => Promise.resolve("<p>files</p>")});
     snapshot({});
 });
@@ -209,6 +225,160 @@ describe("the panes", () => {
         const files = document.querySelector('[data-pane-view="files"]');
         await vi.waitFor(() => expect(files.textContent).toBe("Could not load the selected files."));
         expect(files.hasAttribute("data-pane-loaded")).toBe(false);
+    });
+});
+
+/**
+ * @param {number[]} ids
+ */
+function redrawn(ids) {
+    document.dispatchEvent(new CustomEvent("media-rows-redrawn", {detail: {ids: new Set(ids), replacedBy: new Map()}}));
+}
+
+/** Waits until every fetch of the band has answered and been written. */
+async function settle() {
+    for (let turn = 0; turn < 10; turn++) {
+        await new Promise((resolve) => setTimeout(resolve));
+    }
+}
+
+describe("a live update of a checked file", () => {
+    /**
+     * A sync that changes a checked file, such as its size or its title, draws the open pane
+     * again in place: the node the person reads stays, keeps its scroll position and the focus,
+     * and no loading line shows meanwhile.
+     */
+    it("draws the open pane again in place", async () => {
+        snapshot({key: "live"});
+        csrf.postJson.mockResolvedValue({text: () => Promise.resolve('<div class="list"><button id="row-7">7: 1.00 GB</button></div>')});
+        layout("selection");
+        const files = document.querySelector('[data-pane-view="files"]');
+        await vi.waitFor(() => expect(files.textContent).toBe("7: 1.00 GB"));
+        const list = files.querySelector(".list");
+        const button = /** @type {HTMLElement} */ (files.querySelector("#row-7"));
+        button.focus();
+        list.scrollTop = 40;
+        let answer = () => {};
+        csrf.postJson.mockImplementationOnce(() => new Promise((resolve) => {
+            answer = () => resolve({text: () => Promise.resolve('<div class="list"><button id="row-7">7: 2.00 GB</button></div>')});
+        }));
+
+        redrawn([7]);
+        expect(files.textContent).toBe("7: 1.00 GB");
+        answer();
+        await settle();
+
+        expect(files.textContent).toBe("7: 2.00 GB");
+        expect(files.querySelector(".list")).toBe(list);
+        expect(document.activeElement).toBe(button);
+        expect(list.scrollTop).toBe(40);
+        expect(csrf.postJson).toHaveBeenLastCalledWith("/partials/media-selection/files?library_ids=3", {files: [7, 8], folders: []});
+    });
+
+    it("asks nothing for a burst that names no checked file, or while the band is not shown", async () => {
+        snapshot({key: "other"});
+        layout("selection");
+        await settle();
+        csrf.postJson.mockClear();
+
+        redrawn([99]);
+        layout("idle");
+        document.querySelector("#media-actions-panel").hidden = true;
+        redrawn([7]);
+        await settle();
+
+        expect(csrf.postJson).not.toHaveBeenCalled();
+    });
+
+    it("asks once more after the running fetch for every burst meanwhile, never in a burst", async () => {
+        snapshot({key: "burst"});
+        layout("selection");
+        await settle();
+        csrf.postJson.mockClear();
+        let answer = () => {};
+        csrf.postJson.mockImplementationOnce(() => new Promise((resolve) => {
+            answer = () => resolve({text: () => Promise.resolve("<p>first</p>")});
+        }));
+
+        redrawn([7]);
+        redrawn([8]);
+        redrawn([7, 8]);
+        expect(csrf.postJson).toHaveBeenCalledTimes(1);
+        answer();
+        await settle();
+
+        expect(csrf.postJson).toHaveBeenCalledTimes(2);
+        expect(document.querySelector('[data-pane-view="files"]').innerHTML).toBe("<p>files</p>");
+    });
+
+    it("counts a file inside a checked folder, and any file while every matching file is checked", async () => {
+        snapshot({key: "folder"});
+        state.selectedRowIds = new Set();
+        state.selectedFolderPaths = new Set(["/media/TV/Show"]);
+        layout("selection");
+        await settle();
+        csrf.postJson.mockClear();
+
+        redrawn([40]);
+        await settle();
+        expect(csrf.postJson).toHaveBeenCalledTimes(1);
+
+        state.selectedFolderPaths = new Set();
+        state.selectAllMatching = true;
+        redrawn([41]);
+        await settle();
+        expect(csrf.postJson).toHaveBeenCalledTimes(2);
+    });
+
+    it("takes no answer for a selection that changed while the fetch ran", async () => {
+        snapshot({key: "was"});
+        layout("selection");
+        await settle();
+        let answer = () => {};
+        csrf.postJson.mockImplementationOnce(() => new Promise((resolve) => {
+            answer = () => resolve({text: () => Promise.resolve("<p>old selection</p>")});
+        }));
+
+        redrawn([7]);
+        snapshot({key: "now"});
+        csrf.postJson.mockResolvedValueOnce({text: () => Promise.resolve("<p>new selection</p>")});
+        document.dispatchEvent(new CustomEvent("media-panel:selection"));
+        await settle();
+        answer();
+        await settle();
+
+        expect(document.querySelector('[data-pane-view="files"]').innerHTML).toBe("<p>new selection</p>");
+    });
+
+    it("answers for a pane still on its loading line that it takes over", async () => {
+        snapshot({key: "loading"});
+        let answerOpen = () => {};
+        csrf.postJson.mockImplementationOnce(() => new Promise((resolve) => {
+            answerOpen = () => resolve({text: () => Promise.resolve("<p>before the change</p>")});
+        }));
+        layout("selection");
+        csrf.postJson.mockRejectedValueOnce(new Error("offline"));
+
+        redrawn([7]);
+        await settle();
+        answerOpen();
+        await settle();
+
+        const files = document.querySelector('[data-pane-view="files"]');
+        expect(files.textContent).toBe("Could not load the selected files.");
+        expect(files.hasAttribute("data-pane-loaded")).toBe(false);
+    });
+
+    it("keeps what the pane shows when the fetch fails", async () => {
+        snapshot({key: "fails"});
+        layout("selection");
+        await settle();
+        csrf.postJson.mockRejectedValueOnce(new Error("offline"));
+
+        redrawn([7]);
+        await settle();
+
+        expect(document.querySelector('[data-pane-view="files"]').innerHTML).toBe("<p>files</p>");
     });
 });
 

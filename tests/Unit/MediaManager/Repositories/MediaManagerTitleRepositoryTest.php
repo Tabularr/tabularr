@@ -105,6 +105,57 @@ final class MediaManagerTitleRepositoryTest extends TestCase
         self::assertSame(1, (int) $db->querySingle('SELECT COUNT(*) FROM mediamanager_titles'));
     }
 
+    /**
+     * A title whose manager holds it by a new ID, as after the manager's database was built anew,
+     * loses the file, episode, and season rows of that connection, whose IDs may name another
+     * title's files there, and keeps its title row. Another connection's rows, another title's rows,
+     * and a title whose ID did not change keep theirs.
+     */
+    public function testATitleThatTakesANewIdLosesItsFileEpisodeAndSeasonRows(): void
+    {
+        $db = $this->db();
+        $now = $this->now;
+        $db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr-1', 'Sonarr', 'sonarr'), (2, 'sonarr-2', 'Sonarr 4K', 'sonarr')");
+        $db->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at) VALUES (1, '/lib/Show', '{$now}', '{$now}'), (2, '/lib/Other', '{$now}', '{$now}')");
+        $repo = $this->repository();
+        foreach ([[1, 1, 55], [1, 2, 60], [2, 1, 56]] as [$title, $connection, $id]) {
+            self::assertTrue($repo->upsertTitle($title, $connection, ['remote_id' => $id, 'title' => 'Show ' . $title], $now)->isSuccess());
+        }
+        foreach ([1, 2] as $title) {
+            $db->exec("INSERT INTO media_volumes (id, media_title_id, created_at, updated_at) VALUES ({$title}, {$title}, '{$now}', '{$now}')");
+            $db->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES ({$title}, {$title}, {$title}, 1, '{$now}', '{$now}')");
+            $db->exec("INSERT INTO media_items (id, media_title_id, created_at, updated_at) VALUES ({$title}, {$title}, '{$now}', '{$now}')");
+            $db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ({$title}, {$title}, '/lib/f{$title}.mkv', 'f{$title}.mkv', 'mkv', 1, 1, '{$now}')");
+            foreach ([1, 2] as $connection) {
+                $db->exec("INSERT INTO mediamanager_volumes (media_volume_id, connection_id, service, created_at, updated_at) VALUES ({$title}, {$connection}, 'sonarr', '{$now}', '{$now}')");
+                $db->exec("INSERT INTO mediamanager_entries (media_entry_id, connection_id, service, created_at, updated_at) VALUES ({$title}, {$connection}, 'sonarr', '{$now}', '{$now}')");
+            }
+            // A file has one manager's row, which the first connection holds here.
+            $db->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES ({$title}, 1, 'sonarr', '{$title}', '{$now}', '{$now}')");
+        }
+        $db->exec("INSERT INTO mediamanager_custom_formats (id, connection_id, remote_id, name, include_when_renaming) VALUES (1, 1, 1, 'x265', 0)");
+        $db->exec('INSERT INTO mediamanager_file_custom_formats (mediamanager_file_id, mediamanager_custom_format_id, position) SELECT id, 1, 0 FROM mediamanager_files');
+        $rows = static fn(string $table, string $where): int => (int) $db->querySingle("SELECT COUNT(*) FROM {$table} WHERE {$where}");
+
+        self::assertSame([false, true], [$repo->adoptRemoteId(2, 1, '56')->getValue(), $repo->adoptRemoteId(1, 1, '77')->getValue()], 'an ID that did not change changes nothing');
+
+        self::assertSame(
+            ['files' => 0, 'episodes' => 0, 'seasons' => 0],
+            ['files' => $rows('mediamanager_files', 'media_file_id = 1 AND connection_id = 1'), 'episodes' => $rows('mediamanager_entries', 'media_entry_id = 1 AND connection_id = 1'), 'seasons' => $rows('mediamanager_volumes', 'media_volume_id = 1 AND connection_id = 1')],
+        );
+        self::assertSame(
+            ['files' => 1, 'episodes' => 3, 'seasons' => 3, 'formats' => 1, 'title' => 1],
+            [
+                'files'    => $rows('mediamanager_files', '1'),
+                'episodes' => $rows('mediamanager_entries', '1'),
+                'seasons'  => $rows('mediamanager_volumes', '1'),
+                'formats'  => $rows('mediamanager_file_custom_formats', '1'),
+                'title'    => $rows('mediamanager_titles', "media_title_id = 1 AND connection_id = 1 AND remote_id = '77'"),
+            ],
+            'the title row stays with its new ID, and the other connection\'s and the other title\'s rows stay',
+        );
+    }
+
     public function testATitleForAConnectionOfAnotherRoleIsRefused(): void
     {
         $db = $this->db();

@@ -6,6 +6,7 @@ namespace App\Core\Logging;
 
 use App\Core\ScriptTaskApi;
 use App\Core\Utils\InvalidUtf8;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RightToLeft;
 
 /**
@@ -121,9 +122,15 @@ final class LogText
         return self::FIRST_STRONG_ISOLATE . self::directionSafe($name) . self::POP_ISOLATE;
     }
 
-    /** A path with each of its names written by {@see name()}, between separators that stay as they are. */
+    /**
+     * A path with each of its names written by {@see name()}, between its separators. A Windows
+     * path is written with backslashes through {@see PathNormalizer::forDisplay()}, as Settings
+     * shows it, because Tabularr stores it with forward slashes. Any other path keeps its
+     * separators, because a backslash is a character a name on Linux or a Mac may hold.
+     */
     public static function path(string $path): string
     {
+        $path = PathNormalizer::forDisplay($path);
         $parts = preg_split('#([/\\\\])#', $path, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY);
         if ($parts === false) {
             return self::name($path);

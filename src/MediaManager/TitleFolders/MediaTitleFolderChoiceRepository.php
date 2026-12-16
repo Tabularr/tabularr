@@ -172,6 +172,37 @@ class MediaTitleFolderChoiceRepository
     }
 
     /**
+     * The years the library holds for the title at a folder: the title's own and the year each
+     * media manager holds it with, which a folder format writes into the folder's name. Shorten
+     * Long Paths for Windows reads by them where the year stands in a folder's name.
+     *
+     * @return Result<list<int>>
+     */
+    public function yearsOfTitleAt(string $titlePath): Result
+    {
+        $rows = $this->runner->fetchAll(
+            'SELECT mt.release_year AS year FROM media_titles mt
+              WHERE mt.title_path = :title_path AND mt.release_year IS NOT NULL
+             UNION
+             SELECT mm.year FROM media_titles mt
+               JOIN mediamanager_titles mm ON mm.media_title_id = mt.id
+              WHERE mt.title_path = :title_path AND mm.year IS NOT NULL',
+            [':title_path' => [PathNormalizer::normalize($titlePath), SQLITE3_TEXT]],
+            'yearsOfTitleAt',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+
+        return Result::successWithArray(
+            array_values(array_unique(array_map(static fn(array $row): int => RowCast::int($row['year'] ?? null), $rows->getValue()))),
+            'Read the years of the title.',
+            LogLevel::Debug,
+        );
+    }
+
+    /**
      * The title each file belongs to, keyed by file id. A file with no title is left out.
      *
      * @param list<int> $mediaFileIds
