@@ -341,8 +341,8 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         $repository = $this->repository();
 
         self::assertSame([
-            ['connectionId' => 5, 'key' => 'jellyfin-5', 'name' => 'Jellyfin', 'shown' => 3, 'wrong' => 0],
-            ['connectionId' => 2, 'key' => 'plex-2', 'name' => 'Plex', 'shown' => 4, 'wrong' => 2],
+            ['connectionId' => 5, 'name' => 'Jellyfin', 'shown' => 3, 'wrong' => 0],
+            ['connectionId' => 2, 'name' => 'Plex', 'shown' => 4, 'wrong' => 2],
         ], $repository->servers(ShownEpisodeKind::cases())->getValue(), 'Emby is off, so it counts nowhere.');
         self::assertSame(1, $repository->servers([ShownEpisodeKind::Another])->getValue()[1]['wrong']);
 
