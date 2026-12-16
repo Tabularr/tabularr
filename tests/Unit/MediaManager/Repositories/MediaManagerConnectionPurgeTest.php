@@ -32,7 +32,7 @@ final class MediaManagerConnectionPurgeTest extends TestCase
     private const array CONNECTION_TABLES = [
         'mediamanager_titles', 'mediamanager_volumes', 'mediamanager_entries',
         'mediamanager_files', 'mediamanager_tags', 'mediamanager_auto_tag_rules', 'mediamanager_empty_tag_catalogs',
-        'mediamanager_custom_formats', 'media_file_unmonitored_items', 'media_title_names',
+        'mediamanager_custom_formats', 'media_file_unmonitored_items', 'media_title_names', 'mediamanager_released_titles',
     ];
 
     private SqliteConnection $db;
@@ -105,7 +105,7 @@ final class MediaManagerConnectionPurgeTest extends TestCase
         self::assertTrue($purged->isSuccess(), $purged->getMessage());
         self::assertSame(
             'Purged the media manager rows of connection 1: 1 file custom formats, 1 files, 1 entries, '
-            . '1 volumes, 1 owed folders, 1 titles, 1 title names, 1 tags, 1 auto tagging rules, 1 empty tag catalog answers, 1 custom formats, 1 trash unmonitored items.',
+            . '1 volumes, 1 owed folders, 1 released titles, 1 titles, 1 title names, 1 tags, 1 auto tagging rules, 1 empty tag catalog answers, 1 custom formats, 1 trash unmonitored items.',
             $purged->getMessage(),
         );
     }
@@ -159,6 +159,8 @@ final class MediaManagerConnectionPurgeTest extends TestCase
                     (41, '/media/title-11/e1.mkv', 'e1.mkv', 'mkv', 1, 1, '{$now}')",
             "INSERT INTO mediamanager_titles (id, media_title_id, connection_id, service, remote_id, created_at, updated_at)
              VALUES (1, 10, 1, 'sonarr', '7', '{$now}', '{$now}'), (2, 10, 2, 'sonarr', '7', '{$now}', '{$now}')",
+            "INSERT INTO mediamanager_released_titles (media_title_id, connection_id, service, quality_profile, released_at)
+             VALUES (11, 1, 'sonarr', 'Any', '{$now}'), (11, 2, 'sonarr', 'Any', '{$now}')",
             "INSERT INTO media_title_names (media_title_id, connection_id, kind, name, name_normalized)
              VALUES (10, 1, 'alternate', 'Titel 10', 'titel 10'), (10, 2, 'alternate', 'Titel 10', 'titel 10')",
             "INSERT INTO mediamanager_volumes (media_volume_id, connection_id, service, created_at, updated_at)
