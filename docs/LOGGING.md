@@ -46,6 +46,17 @@ the files collect debug.
 `runtime.db`, and debug in the saved task log does not fill the files. Both default to
 `info`.
 
+`RunOptions::logsToFile()` is the second gate of the file sinks. A task worker and `bin/run.php`
+open a log scope for each run through `LoggerFactory::beginTaskLogScope()`, which takes the answer
+of `RunLogFile::isWritten()`: an explicit `--write-log-file` for the run the command line started,
+else the run's Write to Log File option, and always yes for a task that does not offer it. While
+the scope of a run with the option off is open, neither the task's log file nor `app.log` takes a
+line, its warnings and errors included. The saved task log, the live log, and the Events page take
+them as ever, so a run that is killed still leaves its log in `runtime.job_logs` and its closing
+event. The choice ends with the scope, so the worker's own lines before and after the run and the
+log of its next run are written. A process the run starts learns the choice from
+`RunEnvironment::WRITES_LOG_FILE`.
+
 A message below every channel's gate returns after one integer compare, through
 `$fastGateRank`. The logger does no I/O itself and never throws. A sink that fails closes
 its handle, retries once on the next write, and after a second failure suspends itself for
@@ -157,7 +168,7 @@ file cannot crowd out the others. The lines it leaves out are counted by what th
 line in their place names the counts, such as `10,002 "INFO [LibraryScanner] New file added"`.
 A first scan writes a line for every new file before its warnings and its closing lines, so
 those stay in the saved log however large the library is. The task's log file keeps every
-line.
+line, unless the run's Write to Log File option is off.
 
 A process the job starts, such as a scan lane or Read Missing MediaInfo's child, inherits `TASK_JOB_ID` and holds no saved log of its own. `LoggerFactory` reads the
 variable at boot, and a process started with it set keeps the lines its capture admits for
@@ -165,7 +176,7 @@ that job in `JobChildLog`, `<runtime dir>/live/job-<id>.children.log`, one JSON 
 with the time it was written. The job's own process passes its ID to `flushJobLogBuffer()`,
 which takes those entries and merges them among its own lines by time. The file holds at
 most `SettingsRegistry::JOB_CHILD_LOG_MAX_BYTES`, then one line saying the rest is only in
-the log files. `LiveLogSink::end()` removes it with the live log.
+the task's log file. `LiveLogSink::end()` removes it with the live log.
 
 Cancel ends the worker and every process it started, so nothing of the run writes its saved
 log. `StoppedRunLog` copies the run's live log, which every process of the run wrote, into
@@ -176,8 +187,10 @@ A run whose worker died is kept the same way when the reconciler ends it. The co
 most `SettingsRegistry::STOPPED_RUN_LOG_MAX_BYTES` of the newest lines, under a line saying
 the start is cut.
 
-A worker started while a run goes, by a task that launches another say, starts with
-`TaskWorkerService::RUN_ENVIRONMENT` blank, so it never counts as a child of that run.
+A worker, a notification sender, or any other process `DetachedProcess` starts while a run goes
+outlives the run, so it gets `RunEnvironment::blank()` and never counts as a child of that run. The
+fault that keeps a quiet run's saved log or events from being stored is Tabularr's own, so the worker
+ends the run's choice before it stores them, and a fatal error ends it too.
 
 Every PHP child sets `ConsoleOutput::ENV_VAR` itself. `"0"` is for a child whose output the
 parent reads, which is Read Missing MediaInfo's child alone, and `"1"` for every other, because an

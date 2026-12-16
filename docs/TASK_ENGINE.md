@@ -481,7 +481,14 @@ compared exactly it seeks the lock table's own index, one statement for the lock
 for those on the folders above them, and one for those under them, however many paths there are.
 
 A run that waits for a path alone keeps its turn: no run queued after it starts on a path that
-overlaps its own, or a run on a whole library would wait for as long as imports keep arriving. A run
+overlaps its own, or a run on a whole library would wait for as long as imports keep arriving. It
+gives up its turn while a run at work it waits for started `QUEUE_TURN_YIELD_SECONDS`, ten minutes,
+ago or earlier, because every import of the library would otherwise wait for a conversion of hours
+together with it. The turn comes back once every run at work it waits for is younger than that, so
+short runs cannot keep it waiting, while long ones that overlap each other can. `QueuedJobGate::longSince()` is the cutoff
+for the queue and for the cards alike. The queue is read when a run ends, when one is launched, and at
+each scheduling pass of the background runner, so a run that may go ahead starts within
+`SchedulingDuty::TICK_SECONDS`, 30 seconds, of the ten minutes when nothing else happens. A run
 that also waits for its task's own limit, for a conflicting task, or for a later start holds no
 turn yet. Each run waits only for runs at work and for runs queued before it, and no run waits for
 another while it holds a lock, except for a file claim, which gives up after
@@ -1198,7 +1205,11 @@ for no other. `bin/run.php` takes the runs that wait in the queue after a system
 folders, files, and options. Only the options that describe the process reach it, which
 `OptionSpec::$ofProcess` marks: `silent`, `debug`, `errors-only`, `show-progress`, and `formatting`
 say what the console shows, and `defines` names the database file. What a program in `bin/` sets for
-itself at its start, as `bin/task-worker.php` sets `write-log-file`, holds for every run it takes.
+itself at its start, as `bin/task-worker.php` sets `formatting`, holds for every run it takes.
+
+Write to Log File is read before the rest, because it decides where the run's first line goes.
+`RunLogFile::isWritten()` answers it as the run's log scope opens, and [LOGGING.md](LOGGING.md#the-logger) has what a
+run with the option off still keeps.
 
 `App\Config\Cli\RunOptions` owns tiers 1 to 5 and the `cliOverrides` that outrank them. It
 is the object to inject when a task or service needs to read a master option, and it is read
@@ -1306,12 +1317,14 @@ description as a second line. A menu that lists presets of more than one task gr
 task. A built-in opens read-only, with Duplicate.
 
 `TaskPresetTransfer` moves one preset between installs as a JSON string with `format`
-`task-preset`, `version` 3, `task_key`, `task`, `name`, `description`, and `options`. Copy JSON
+`task-preset`, `version` 4, `task_key`, `task`, `name`, `description`, and `options`. Copy JSON
 on the Task Presets settings page and in the preset editor exports it, and Import Preset reads it. An
 import refuses another format, a newer version, or a task key this install lacks. A version 1 string
 is read under the option keys schema step 238 renamed. A string older than version 3 comes from
 before seven tasks turned their extra work off by default, so each such option it leaves out arrives
-on, through `V326TaskDefaultsMatchTheirNames::options()`, as schema step V326 holds it in a stored preset. It lists and
+on, through `V326TaskDefaultsMatchTheirNames::options()`, as schema step V326 holds it in a stored preset. A string older than version 4 comes from before
+Write to Log File decided for a run, so a preset of one of the 15 tasks whose default was off arrives
+with the option on, through `V337SavedRunsWriteTheirLogFile::options()`. It lists and
 drops the options `TaskPresetOptionsValidator` refuses, and passes the rest through
 `LaunchOptionSanitizer`. A library, a connection, or a rename preset travels by name under
 `references`, through `TaskOptionReferences`. An import that finds none of what an option names is

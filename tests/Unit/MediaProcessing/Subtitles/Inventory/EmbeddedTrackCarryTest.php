@@ -81,6 +81,39 @@ final class EmbeddedTrackCarryTest extends TestCase
         );
     }
 
+    /**
+     * The check of a file goes to the track that came from that file and to no other, so a French
+     * text file does not give its check to the French pictures beside it. Both tracks of a VobSub
+     * file with two languages came from it.
+     */
+    public function testACheckGoesOnlyToTheTracksOfItsOwnFile(): void
+    {
+        $english = new MediaInfoText(streamOrder: 2, uniqueId: '91', format: 'VobSub', codecId: 'S_VOBSUB', language: 'en');
+        $french = new MediaInfoText(streamOrder: 3, uniqueId: '92', format: 'VobSub', codecId: 'S_VOBSUB', language: 'fr');
+        $idx = [new EmbeddedSidecar('/tv/E02.en.idx', 'en', null, 'a', true), new EmbeddedSidecar('/tv/E02.en.idx', 'fr', null, 'a', true)];
+        $text = new EmbeddedSidecar('/tv/E02.fr.srt', 'fr', null, 'b');
+
+        self::assertSame(['E02.en.idx', 'E02.en.idx', 'E02.fr.srt'], self::carried([$english, $french, self::track(4, 'fr', 'French', 7, '93')], [...$idx, $text]));
+        // With fewer tracks than files, the place says nothing and the language and kind decide.
+        self::assertSame(['E02.en.idx', 'E02.en.idx'], self::carried([$english, $french], [...$idx, $text]));
+        self::assertSame([''], self::carried([self::track(4, 'fr', 'French', 7, '93')], [$text, new EmbeddedSidecar('/tv/E02.fr.sdh.srt', 'fr', null, 'c')]), 'Neither of two files that could have become the track gives it a check.');
+    }
+
+    /**
+     * The file each new track takes its check from, or an empty name.
+     *
+     * @param list<MediaInfoText> $after
+     * @param list<EmbeddedSidecar> $sidecars
+     * @return list<string>
+     */
+    private static function carried(array $after, array $sidecars): array
+    {
+        return array_values(array_map(
+            static fn(TrackCarryDecision $decision): string => basename($decision->sidecarPath),
+            EmbeddedTrackCarry::decide([], $after, VideoChange::KeptTiming, sidecars: $sidecars),
+        ));
+    }
+
     public function testAnAddedTrackNoEmbeddedFileExplainsIsNew(): void
     {
         $after = [...self::two('9'), self::track(4, 'de', 'German', 7, '93')];

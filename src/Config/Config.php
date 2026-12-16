@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Config;
 
 use App\Config\Automatic\AutomaticSettings;
+use App\Config\Cli\RunEnvironment;
 use App\Config\Cli\RunOptions;
 use App\Config\Loading\ConfigDocumentLoader;
 use App\Config\Loading\ConfigNormalizer;
@@ -187,7 +188,11 @@ class Config
         // This runs before applyGlobalRuntimeSettings(), which pushes `skip_hidden` into
         // it. Tier 1 of the precedence chain is RunOptions' own baseline. A document's
         // retired `defaults` section is ignored.
-        $this->runOptions = new RunOptions($cliArguments, $programArguments);
+        $this->runOptions = new RunOptions(
+            $cliArguments,
+            $programArguments,
+            startedByRunWithoutLogFile: getenv(RunEnvironment::WRITES_LOG_FILE) === '0',
+        );
 
         $this->applyGlobalRuntimeSettings($globalConfig);
         $this->applyMountMap($this->jsonConfig);

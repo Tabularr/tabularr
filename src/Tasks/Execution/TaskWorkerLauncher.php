@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Execution;
 
 use App\Config\AppDataRoot;
+use App\Config\Cli\RunEnvironment;
 use App\Core\Logging\ConsoleOutput;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -154,7 +155,7 @@ class TaskWorkerLauncher
      * The environment a detached worker cannot resolve on its own, shared by both platform
      * branches so neither can forget a variable. Only a non-empty value is forwarded.
      *
-     * A run's own variables, {@see TaskWorkerService::RUN_ENVIRONMENT}, are set blank. A task
+     * A run's own variables, {@see RunEnvironment}, are set blank. A task
      * can launch another while it runs, and a worker that inherited the running job's
      * `TASK_JOB_ID` would boot as that job's child, its lines in that job's live log and saved
      * log, and the files of a job that has ended made again.
@@ -171,9 +172,7 @@ class TaskWorkerLauncher
             // console stream stays off. See ConsoleOutput and WorkerBootstrapLog.
             ConsoleOutput::ENV_VAR => '1',
         ];
-        foreach (TaskWorkerService::RUN_ENVIRONMENT as $name) {
-            $env[$name] = '';
-        }
+        $env += RunEnvironment::blank();
 
         $candidates = [
             'TABULARR_DB_PATH' => getenv('TABULARR_DB_PATH'),

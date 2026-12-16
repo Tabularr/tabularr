@@ -37,6 +37,7 @@ use App\MediaProcessing\Subtitles\Checks\SubtitleContentHash;
 use App\MediaProcessing\Subtitles\Inventory\EmbeddedSidecar;
 use App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts;
 use App\MediaProcessing\Subtitles\Inventory\VideoChange;
+use App\MediaProcessing\Subtitles\Inventory\VobSubLanguages;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -143,6 +144,29 @@ final class EmbeddedTrackChecksTest extends TestCase
 
         self::assertSame([[$muxed, 2, 'embedded', 'new', null], [$muxed, 3, 'scan', 'new', 'checked']], $this->liveRows());
         self::assertSame('embedded', $this->lastCheckKind());
+    }
+
+    /** The check of a VobSub file with two languages moves into both of its tracks, each listed in its own language. */
+    public function testACheckedVobSubFileBringsItsCheckIntoEachOfItsTracks(): void
+    {
+        $video = $this->video('Show - S01E02.mkv', 'video two');
+        file_put_contents($this->tempDir . '/Show - S01E02.en.sub', 'pictures');
+        $index = $this->file('Show - S01E02.en.idx', 'index');
+        $arrival = self::assertSucceeded($this->checks()->subtitleArrived($index, NewSubtitleSource::Scan));
+        self::assertSucceeded($this->checks()->markChecked([(int) $arrival->newSubtitleId], SubtitleCheckKind::Marked));
+        $path = $this->tempDir . '/Show - S01E02.en.idx';
+        $hash = self::assertSucceeded((new SubtitleContentHash())->ofFile($path));
+
+        $muxed = $this->replaceAtPath($video, 'video two with pictures inside');
+        $this->softDelete($index, DeleteReason::TRASHED);
+        $facts = (new EmbeddedTrackFacts())
+            ->withSidecar(new EmbeddedSidecar($path, 'en', null, $hash, true))
+            ->withSidecar(new EmbeddedSidecar($path, 'fr', null, $hash, true));
+        $tracks = array_map(static fn(int $order, string $language): MediaInfoText => new MediaInfoText(streamOrder: $order, uniqueId: '9' . $order, format: 'VobSub', codecId: 'S_VOBSUB', language: $language, languageNormalized: $language), [2, 3], ['en', 'fr']);
+        self::assertSucceeded($this->tracks()->videoRewritten($video, $muxed, VideoChange::KeptTiming, [], $tracks, $facts));
+
+        self::assertSame([[$muxed, 2, 'scan', 'new', 'checked'], [$muxed, 3, 'scan', 'new', 'checked']], $this->liveRows());
+        self::assertSame('EN,FR', $this->db()->querySingle("SELECT group_concat(language) FROM (SELECT language FROM media_new_subtitles WHERE media_file_id = {$muxed} ORDER BY id)"));
     }
 
     /**
@@ -699,6 +723,7 @@ Hello
             new ResultHandler($logger),
             new SubtitleLanguageFromName(new LanguageUtils(), new LanguageMatcher(new LanguageUtils())),
             new LanguageUtils(),
+            new VobSubLanguages(new LanguageUtils()),
         );
     }
 

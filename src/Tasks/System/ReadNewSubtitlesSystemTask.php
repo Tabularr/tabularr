@@ -35,7 +35,8 @@ use Override;
  * rows a batch of {@see SettingsRegistry::NEW_SUBTITLES_READ_BATCH} at a time, newest first, the
  * rows that wait before the checked and the ignored ones, and hands each batch to
  * {@see NewSubtitleReads}, which reads them as the page's own read does and keeps their kinds of
- * alert. Each batch is read from the database when its turn comes, so a run holds one batch
+ * alert. Before them it reads the languages of the VobSub files that were listed before the page
+ * named every language of one. Each batch is read from the database when its turn comes, so a run holds one batch
  * whatever the number of rows. After each batch the open pages draw the rows it read again.
  *
  * It reads no subtitle while a library scan runs or waits, as Read Detailed MediaInfo does not:
@@ -90,6 +91,12 @@ final readonly class ReadNewSubtitlesSystemTask implements ExecutableTask
         }
         $rulesKey = $this->facts->rulesKey();
         $this->alerts->forgetStale($rulesKey)->log($this->resultHandler, __METHOD__);
+        // First the languages, because they decide which rows the page lists.
+        $languages = $this->checks->readOwedLanguages(fn(): bool => $this->stopReason($reporter) === '')->log($this->resultHandler, __METHOD__);
+        $namedLanguages = $languages->isSuccess() ? count($languages->getValue()) : 0;
+        if ($languages->isSuccess()) {
+            $this->notifier->subtitlesRead($languages->getValue());
+        }
         $settings = $this->checks->settings();
         $owedCount = $this->alerts->owedCount($settings, $rulesKey)->log($this->resultHandler, __METHOD__);
         $total = $owedCount->isSuccess() ? $owedCount->getValue() : 0;
@@ -136,7 +143,7 @@ final readonly class ReadNewSubtitlesSystemTask implements ExecutableTask
         }
         $message = $stopped === 'scan'
             ? 'Paused for a library scan after ' . $counts . '. The next run goes on after the scan.'
-            : ($read === 0 ? 'Every new subtitle was read already.' : 'Read ' . $counts . '. ' . ($read === 1 ? 'Its alerts show' : 'Their alerts show') . ' on the New Subtitles page.');
+            : ($read === 0 ? ($namedLanguages === 0 ? 'Every new subtitle was read already.' : 'Read the languages of ' . CountFormatter::withNoun($namedLanguages, 'VobSub subtitle', 'VobSub subtitles') . '.') : 'Read ' . $counts . '. ' . ($read === 1 ? 'Its alerts show' : 'Their alerts show') . ' on the New Subtitles page.');
 
         return Result::successWithObject(new SystemTaskOutcome($message), $message)->withCategory(LogCategory::forClass(self::class));
     }

@@ -187,6 +187,70 @@ final class ProcessLogRouterTest extends TestCase
     }
 
     /**
+     * A run with Write to Log File off leaves nothing in any log file, a warning and an error with
+     * their detail files included, while the saved log and the Events page take them. The process's
+     * own lines before and after it are written, and so is the next run, although the options of the
+     * run that ended still stand.
+     */
+    public function testARunWithItsLogFileOffWritesNoLogFile(): void
+    {
+        $options = new RunOptions([], ['formatting' => false]);
+        $capture = new TaskLogCapture();
+        $events = new \App\Core\Events\EventBuffer();
+        $factory = new LoggerFactory(new \App\Core\Utils\SystemMonotonicClock(), $this->makeFactoryConfig(), $options, $capture, new ProcessLogRouter(), $events, new \App\Core\Logging\LiveLogSink(new \App\Core\Utils\SystemMonotonicClock(), $this->tempDir . '/live'), new \App\Core\Net\AddressRedactor(), new \App\Core\Logging\RequestLogContext());
+        $logger = $factory->create();
+        $logger->setDirectOutputEnabled(false);
+
+        $logger->info('worker line before');
+        $scope = $factory->beginTaskLogScope('find-mixed-resolution', false);
+        $options->setScriptDefaults(['write_log_file' => false]);
+        $logger->info('quiet info');
+        $logger->warning('quiet warning');
+        $logger->logThrowable(new \App\Core\Exceptions\DatabaseException('quiet database fault'));
+        $scope->close();
+        $logger->info('worker line after');
+        $next = $factory->beginTaskLogScope('find-mixed-resolution', true);
+        $logger->info('loud info');
+        $next->close();
+
+        $files = '';
+        foreach (glob($this->tempDir . '/*.log') ?: [] as $file) {
+            $files .= basename($file) . "\n" . file_get_contents($file);
+        }
+        self::assertStringNotContainsString('quiet', $files);
+        self::assertStringContainsString('worker line before', $this->read('index.log'));
+        self::assertStringContainsString('worker line after', $this->read('index.log'));
+        self::assertStringContainsString('loud info', $this->read('find-mixed-resolution.log'));
+        self::assertStringContainsString('quiet warning', (string) $capture->flushJobLogBuffer());
+        self::assertStringContainsString('quiet warning', implode("\n", array_map(static fn(\App\Core\Events\EventEntry $entry): string => $entry->message, $events->drain())));
+    }
+
+    /** A scope closed late, after another run took over, ends neither that run's file nor its choice. */
+    public function testALateCloseEndsNoLaterChoice(): void
+    {
+        $options = new RunOptions([]);
+        $first = $options->decideRunLogFile(false);
+        $second = $options->decideRunLogFile(false);
+
+        $first();
+        self::assertFalse($options->logsToFile());
+        $second();
+        self::assertTrue($options->logsToFile());
+    }
+
+    /** A fatal error leaves a run's scope open, and the choice ends with the run all the same. */
+    public function testTheChoiceOfARunAFatalErrorStoppedCanBeEnded(): void
+    {
+        $options = new RunOptions([]);
+        $close = $options->decideRunLogFile(false);
+
+        $options->endRunLogFile();
+        self::assertTrue($options->logsToFile());
+        $close();
+        self::assertTrue($options->logsToFile());
+    }
+
+    /**
      * `bin/run.php --run <task>` and the scan's lane children already resolve
      * `<task>.log` at boot. Redirecting there would open the same path twice in one
      * process. Every line duplicated, two handles racing rotation. So the factory
@@ -270,7 +334,7 @@ final class ProcessLogRouterTest extends TestCase
         $config = self::createStub(Config::class);
         $runOptions = self::createStub(RunOptions::class);
         $config->method('runOptions')->willReturn($runOptions);
-        $runOptions->method('isWriteLogFile')->willReturn(true);
+        $runOptions->method('logsToFile')->willReturn(true);
         $config->method('settingInt')->willReturn(500);
         $config->method('getLogDir')->willReturn($this->tempDir);
         $config->method('getLogFile')->willReturn($this->tempDir . '/' . $processLogName);

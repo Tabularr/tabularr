@@ -47,7 +47,6 @@ use App\Tasks\Facts\LiveFileQuery;
         'check_file_use'   => false,
         'skip_processed'   => false,
         'include_extensions'     => ['@video'],
-        'write_log_file'          => false,
         'min_timestamp_ms' => self::DEFAULT_MIN_TIMESTAMP_MS,
     ],
     optionsSchema: [

@@ -10,14 +10,19 @@ namespace App\Web\Services\SubtitleManager;
  * `key` is the source's identity, {@see \App\MediaProcessing\Subtitles\Inventory\SubtitleSource::key()}.
  * `id` is a short stand-in for it, unique within the tree, which links the row to its chip.
  * `name` is an external file's name after the video's stem, such as `.en.srt`, or the whole
- * name when it does not follow the video, or an embedded track's title. `languageCode` is
- * empty for a subtitle with no language, which the view shows as `??`. `refusals` maps each
+ * name when it does not follow the video, or an embedded track's title. `languageCodes` holds one
+ * code, or several for a VobSub file with several languages, and is empty for a subtitle with no
+ * language, which the view shows as `??`. `refusals` maps each
  * {@see SubtitleAction} value to why it cannot process this subtitle, or to an empty string.
  * `conversions` maps each action that converts the video to MKV to the video's format.
  */
 final readonly class SubtitleTreeTrack
 {
+    /** How many languages of a VobSub file its chip names before it counts the rest. */
+    private const int CHIP_LANGUAGES = 2;
+
     /**
+     * @param list<string> $languageCodes
      * @param list<array{kind: string, label: string, title: string}> $statuses
      * @param array<string, string> $refusals
      * @param array<string, string> $conversions
@@ -29,7 +34,7 @@ final readonly class SubtitleTreeTrack
         public string $name,
         public ?int $trackNumber,
         public string $fileName,
-        public string $languageCode,
+        public array $languageCodes,
         public string $languageName,
         public bool $default,
         public bool $forced,
@@ -45,6 +50,15 @@ final readonly class SubtitleTreeTrack
         public ?int $subtitleFileId = null,
         public array $conversions = [],
     ) {}
+
+    /** The codes on the subtitle's chip, as `en`, `en, fr`, or `en, fr +2`, or `??` for no language. */
+    public function chipCode(): string
+    {
+        $more = count($this->languageCodes) - self::CHIP_LANGUAGES;
+
+        return $this->languageCodes === [] ? SubtitleTreePresenter::NO_LANGUAGE
+            : implode(', ', array_slice($this->languageCodes, 0, self::CHIP_LANGUAGES)) . ($more > 0 ? ' +' . $more : '');
+    }
 
     /** Where the SDH mark comes from, for the Flags column's tooltip. */
     public function hearingImpairedSource(): string

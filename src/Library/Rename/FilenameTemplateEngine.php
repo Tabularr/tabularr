@@ -420,7 +420,9 @@ final class FilenameTemplateEngine
         }
         $text = $context->print($key);
         if ($formatter !== '' && preg_match('/^-?\d+$/', $formatter) === 1 && preg_match('/^0+$/', $formatter) !== 1) {
-            return self::truncate($text, (int) $formatter);
+            $first = $context->print($key . ':first');
+
+            return $first === '' ? self::truncate($text, (int) $formatter) : self::truncateTitles($text, $first, $context->print($key . ':last'), (int) $formatter);
         }
 
         return $text;
@@ -449,6 +451,13 @@ final class FilenameTemplateEngine
         return implode(' ', $names);
     }
 
+    /**
+     * The text in capitals for a token in all capitals, and in lowercase for one in all lowercase.
+     *
+     * Sonarr gives each letter the one letter that stands for its other case, so `ß` stays as it is
+     * rather than become `SS`, a sigma at the end of a word becomes `σ`, and the Turkish `İ` and `ı`,
+     * whose other case depends on the language, stay. The JavaScript preview does the same.
+     */
     private static function applyTokenCase(string $name, string $text): string
     {
         $letters = preg_replace('/[^A-Za-z]/', '', $name);
@@ -456,13 +465,26 @@ final class FilenameTemplateEngine
             return $text;
         }
         if (strtoupper($letters) === $letters) {
-            return strtoupper($text);
+            return self::withCase($text, MB_CASE_UPPER_SIMPLE, 'ı');
         }
         if (strtolower($letters) === $letters) {
-            return strtolower($text);
+            return self::withCase($text, MB_CASE_LOWER_SIMPLE, 'İ');
         }
 
         return $text;
+    }
+
+    /**
+     * The text in the case, with each `$kept` letter as it was.
+     *
+     * @param non-empty-string $kept
+     */
+    private static function withCase(string $text, int $case, string $kept): string
+    {
+        return implode($kept, array_map(
+            static fn(string $part): string => mb_convert_case($part, $case, 'UTF-8'),
+            explode($kept, $text),
+        ));
     }
 
     private static function truncate(string $input, int $maxLength): string
@@ -488,6 +510,27 @@ final class FilenameTemplateEngine
         }
 
         return rtrim(mb_substr($input, 0, $keep), ' .') . '{ellipsis}';
+    }
+
+    /**
+     * The joined titles of a file of two or more episodes in at most `$maxLength` bytes, as Sonarr
+     * shortens them: the first and the last title around an ellipsis, else the first title before
+     * one, else as much of the first title as fits. Sonarr reads no negative length here.
+     */
+    private static function truncateTitles(string $joined, string $first, string $last, int $maxLength): string
+    {
+        if ($maxLength <= 0 || strlen($joined) <= $maxLength) {
+            return $joined;
+        }
+        $room = $maxLength - strlen('...');
+        if ($first !== $last && strlen($first) + strlen($last) <= $room) {
+            return rtrim($first, ' .') . '{ellipsis}' . $last;
+        }
+        if ($first !== $last && strlen($first) <= $room) {
+            return rtrim($first, ' .') . '{ellipsis}';
+        }
+
+        return rtrim(mb_strcut($first, 0, max(0, $room), 'UTF-8'), ' .') . '{ellipsis}';
     }
 
     /**

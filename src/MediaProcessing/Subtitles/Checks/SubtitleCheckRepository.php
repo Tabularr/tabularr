@@ -673,7 +673,8 @@ class SubtitleCheckRepository
 
     /**
      * The languages of the rows the settings keep and the filter matches, whatever languages
-     * the filter names, with the most rows first.
+     * the filter names, with the most rows first. A row with several languages counts for each of
+     * them, because the filter finds it by any.
      *
      * @return Result<list<NewSubtitleLanguageCount>>
      */
@@ -682,8 +683,8 @@ class SubtitleCheckRepository
         $where = self::where($settings, $filter, true, false);
         $bindings = $where->bindings;
         $rows = $this->runner->fetchAll(
-            'SELECT /* bulk-read-allow: one row per language */ n.language, COUNT(*) AS rows_count ' . self::PAGE_ROWS . ' WHERE ' . $where->sql . '
-              GROUP BY n.language ORDER BY rows_count DESC, n.language IS NULL, n.language',
+            'SELECT /* bulk-read-allow: one row per language, or per set of languages a VobSub file holds */ n.language, COUNT(*) AS rows_count ' . self::PAGE_ROWS . ' WHERE ' . $where->sql . '
+              GROUP BY n.language',
             $bindings,
             'Count the languages of the new subtitles',
             self::category(),
@@ -692,10 +693,20 @@ class SubtitleCheckRepository
             return $rows;
         }
 
-        return Result::successWithArray(array_map(
-            static fn(array $row): NewSubtitleLanguageCount => new NewSubtitleLanguageCount(RowCast::nullableString($row['language'] ?? null), RowCast::int($row['rows_count'] ?? null)),
-            $rows->getValue(),
-        ));
+        $counts = [];
+        foreach ($rows->getValue() as $row) {
+            foreach (SubtitleLanguageList::codes(RowCast::nullableString($row['language'] ?? null)) ?: [''] as $code) {
+                $counts[$code] = ($counts[$code] ?? 0) + RowCast::int($row['rows_count'] ?? null);
+            }
+        }
+        $languages = array_map(
+            static fn(string $code, int $count): NewSubtitleLanguageCount => new NewSubtitleLanguageCount($code === '' ? null : $code, $count),
+            array_keys($counts),
+            $counts,
+        );
+        usort($languages, static fn(NewSubtitleLanguageCount $a, NewSubtitleLanguageCount $b): int => [$b->count, $a->code === null, $a->code] <=> [$a->count, $b->code === null, $b->code]);
+
+        return Result::successWithArray($languages);
     }
 
     /**
@@ -993,6 +1004,48 @@ class SubtitleCheckRepository
     }
 
     /**
+     * The next rows after `$afterId` whose live VobSub file is still to be read for its languages,
+     * in id order, as schema step V339 marked them.
+     *
+     * @return Result<list<array{id: int, filePath: string}>>
+     */
+    public function rowsOwingLanguages(int $afterId, int $limit): Result
+    {
+        $rows = $this->runner->fetchAll(
+            'SELECT n.id, mf.file_path FROM media_new_subtitles n
+               JOIN media_files mf ON mf.id = n.media_file_id AND mf.deleted_at IS NULL
+              WHERE n.owes_languages = 1 AND n.id > :after ORDER BY n.id LIMIT :limit',
+            [':after' => [$afterId, SQLITE3_INTEGER], ':limit' => [$limit, SQLITE3_INTEGER]],
+            'Read the VobSub subtitles whose languages are still to be read',
+            self::category(),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+
+        return Result::successWithArray(array_map(
+            static fn(array $row): array => ['id' => RowCast::int($row['id'] ?? null), 'filePath' => RowCast::string($row['file_path'] ?? null)],
+            $rows->getValue(),
+        ));
+    }
+
+    /**
+     * Gives a row the languages its VobSub file holds, or keeps its own when `$language` is null,
+     * and takes its mark away. Its check and its ignoring stay, because neither says a language.
+     *
+     * @return Result<int>
+     */
+    public function saveOwedLanguages(int $id, ?string $language): Result
+    {
+        return $this->runner->execute(
+            'UPDATE media_new_subtitles SET language = coalesce(:language, language), owes_languages = 0 WHERE id = :id',
+            [':id' => [$id, SQLITE3_INTEGER], ':language' => [$language, $language === null ? SQLITE3_NULL : SQLITE3_TEXT]],
+            'Keep the languages of a VobSub subtitle',
+            self::category(),
+        );
+    }
+
+    /**
      * The next live subtitle files of one library after `$afterId`, in id order, that the page
      * holds no row of, each with the key a row keeps for its content until a mark reads it.
      *
@@ -1154,12 +1207,11 @@ class SubtitleCheckRepository
      */
     public static function scope(NewSubtitleSettings $settings): SqlFragment
     {
+        $languages = SubtitleLanguageList::holdsOneOf('n.language', ':scope_languages', array_values($settings->languages));
+
         return new SqlFragment(
-            '((n.language IS NULL AND :scope_no_language = 1) OR n.language IN (SELECT value FROM json_each(:scope_languages)))',
-            [
-                ':scope_no_language' => [$settings->listNoLanguage ? 1 : 0, SQLITE3_INTEGER],
-                ':scope_languages' => [Json::encodeValue(array_values($settings->languages)) ?? '[]', SQLITE3_TEXT],
-            ],
+            '((n.language IS NULL AND :scope_no_language = 1) OR ' . $languages->sql . ')',
+            [':scope_no_language' => [$settings->listNoLanguage ? 1 : 0, SQLITE3_INTEGER], ...$languages->bindings],
         );
     }
 
@@ -1194,8 +1246,9 @@ class SubtitleCheckRepository
         };
         if ($withLanguages && $filter->languages !== []) {
             $codes = array_values(array_filter($filter->languages, static fn(string $code): bool => $code !== NewSubtitleFilter::NO_LANGUAGE));
-            $where .= ' AND (n.language IN (SELECT value FROM json_each(:filter_languages)) OR (:filter_no_language = 1 AND n.language IS NULL))';
-            $bindings[':filter_languages'] = [Json::encodeValue($codes) ?? '[]', SQLITE3_TEXT];
+            $languages = SubtitleLanguageList::holdsOneOf('n.language', ':filter_languages', $codes);
+            $where .= ' AND (' . $languages->sql . ' OR (:filter_no_language = 1 AND n.language IS NULL))';
+            $bindings = [...$bindings, ...$languages->bindings];
             $bindings[':filter_no_language'] = [in_array(NewSubtitleFilter::NO_LANGUAGE, $filter->languages, true) ? 1 : 0, SQLITE3_INTEGER];
         }
         if ($filter->search !== '') {

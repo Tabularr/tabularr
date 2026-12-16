@@ -6,6 +6,7 @@ namespace App\Tasks\Execution;
 
 use App\Core\Database\Migration\Steps\V238TaskOptionKeys;
 use App\Core\Database\Migration\Steps\V326TaskDefaultsMatchTheirNames;
+use App\Core\Database\Migration\Steps\V337SavedRunsWriteTheirLogFile;
 use App\Core\Http\RequestJson;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -35,7 +36,7 @@ use App\Tasks\User\Convert\EditTracks;
 final class TaskPresetTransfer
 {
     public const string FORMAT = 'task-preset';
-    public const int VERSION = 3;
+    public const int VERSION = 4;
 
     /** The format from before the option keys were renamed, whose options are read as schema step 238 rewrote the stored ones. */
     private const int OLD_KEYS_VERSION = 1;
@@ -46,6 +47,12 @@ final class TaskPresetTransfer
      * keeps the work it did.
      */
     private const int OLD_DEFAULTS_VERSION = 2;
+
+    /**
+     * The format from before Write to Log File decided for a run. Its options are read as schema
+     * step V337 rewrote the stored ones, so a preset that holds the old default keeps its log file.
+     */
+    private const int OLD_LOG_FILE_VERSION = 3;
 
     /** The Edit Tracks option that holds its recipe, which its own parser checks. */
     private const string TRACK_RECIPE_KEY = 'track_recipe';
@@ -112,7 +119,7 @@ final class TaskPresetTransfer
             return $this->refuse('The JSON is not a task preset, because its format is not "' . self::FORMAT . '".');
         }
         $version = $decoded['version'] ?? null;
-        if (!in_array($version, [self::VERSION, self::OLD_DEFAULTS_VERSION, self::OLD_KEYS_VERSION], true)) {
+        if (!in_array($version, [self::VERSION, self::OLD_LOG_FILE_VERSION, self::OLD_DEFAULTS_VERSION, self::OLD_KEYS_VERSION], true)) {
             return $this->refuse(is_int($version) && $version > self::VERSION
                 ? 'A newer version of Tabularr wrote this preset, in format version ' . $version . '.'
                 : 'The preset JSON has no format version Tabularr reads.');
@@ -137,6 +144,9 @@ final class TaskPresetTransfer
         }
         if ($version <= self::OLD_DEFAULTS_VERSION) {
             $options = V326TaskDefaultsMatchTheirNames::options($taskKey, Cast::toStringKeyedArray($options));
+        }
+        if ($version <= self::OLD_LOG_FILE_VERSION) {
+            $options = V337SavedRunsWriteTheirLogFile::options($taskKey, Cast::toStringKeyedArray($options));
         }
 
         $index = $this->references->index()->log($this->resultHandler, __METHOD__);

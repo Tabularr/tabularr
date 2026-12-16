@@ -19,11 +19,13 @@ use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\History\LibraryHistoryRepository;
 use App\Library\Identity\MediaIdentityRepository;
+use App\Library\TitleNames\TitleNameRepository;
 use App\MediaManager\MediaManagerTitleAdder;
 use App\MediaManager\MediaManagerTitleAdders;
 use App\MediaManager\Models\MediaManagerAddDestination;
 use App\MediaManager\Models\MediaManagerTitleAddition;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
+use App\MediaManager\Repositories\MediaManagerTitleRepository;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Results\ItemResolution;
 use App\Tasks\Batch\Results\MetadataChangeKind;
@@ -127,6 +129,80 @@ final class AddToMediaManagerTest extends TestCase
         self::assertSame($added, $this->added[0]->seriesType);
     }
 
+    /**
+     * A sync that finds a title gone from its manager leaves no row that says the title is managed,
+     * and the title still comes back with what it was held with, its ID included when only the
+     * manager gave it.
+     */
+    public function testATitleItsManagerLetGoComesBackAsItWasHeld(): void
+    {
+        $this->connection(1, 'sonarr');
+        $show = $this->title('series', 'Show', '/tv/Show');
+        $this->file($show, '/tv/Show/Season 01/S01E01.mkv', '2026-11-01 00:00:00');
+        $this->heldBy($show, 'sonarr', 'HD-1080p', false, seriesType: 'daily');
+        $movie = $this->title('movie', 'Movie', '/tv/Movie');
+        $this->file($movie, '/tv/Movie/Movie.mkv', '2026-11-01 00:00:00');
+        $this->heldBy($movie, 'radarr', 'Any', true);
+        $album = $this->title('album', 'Kid A', '/tv/Radiohead/Kid A');
+        $this->file($album, '/tv/Radiohead/Kid A/01.flac', '2026-11-01 00:00:00');
+        $this->heldBy($album, 'lidarr', 'Lossless', true, artistId: 'artist-1', releaseGroup: 'rg-2', artistName: 'Radiohead');
+        $this->db->exec('UPDATE mediamanager_titles SET tvdb_id = media_title_id + 100, tmdb_id = media_title_id + 200');
+
+        foreach ([$show, $movie, $album] as $title) {
+            self::assertTrue($this->titles()->release($title, 1)->getValue());
+            self::assertFalse($this->titles()->release($title, 1)->getValue(), 'A second sync finds nothing to release and keeps the record.');
+        }
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM mediamanager_titles'));
+
+        $task = $this->task(['/tv']);
+        foreach ($this->provide($task) as $path) {
+            self::assertTrue($task->settledOutcome($path)?->hasMetadataChanges(), $path);
+        }
+
+        $added = array_column(array_map(static fn(MediaManagerTitleAddition $addition): array => [$addition->kind->value, [
+            $addition->qualityProfile, $addition->monitored, $addition->seriesType, $addition->kind === MediaKind::Series ? $addition->tvdbId : $addition->tmdbId,
+            $addition->musicbrainzArtistId, $addition->albumsToMonitor,
+        ]], $this->added), 1, 0);
+        self::assertSame(['HD-1080p', false, SonarrSeriesType::Daily, $show + 100, null, []], $added[MediaKind::Series->value]);
+        self::assertSame(['Any', true, null, $movie + 200, null, []], $added[MediaKind::Movie->value]);
+        self::assertSame(['Lossless', true, null, null, 'artist-1', ['rg-2']], $added[MediaKind::Music->value]);
+    }
+
+    /** A title held again goes by what the manager holds now, and one whose library is bound to another manager by that one. */
+    public function testWhatATitleWasHeldWithEndsWhereAnotherHoldingBegins(): void
+    {
+        $this->connection(1, 'sonarr');
+        $this->connection(2, 'sonarr');
+        $show = $this->title('series', 'Show', '/tv/Show', tvdbId: 5);
+        $this->file($show, '/tv/Show/E01.mkv', '2026-11-01 00:00:00');
+        $this->heldBy($show, 'sonarr', 'HD-1080p', true, seriesType: 'daily');
+        self::assertTrue($this->titles()->release($show, 1)->getValue());
+
+        $this->db->exec("INSERT INTO library_paths (library_id, path, media_manager_connection_id) VALUES ({$this->library}, '/tv', 2)");
+        $task = $this->task(['/tv']);
+        self::assertStringContainsString('by hand', $this->summary($task->settledOutcome($this->provide($task)[0])));
+
+        $this->db->exec('UPDATE library_paths SET media_manager_connection_id = 1');
+        $task = $this->task(['/tv']);
+        $task->settledOutcome($this->provide($task)[0]);
+        self::assertSame('HD-1080p', $this->added[0]->qualityProfile);
+
+        self::assertTrue($this->titles()->upsertTitle($show, 1, ['remote_id' => 60, 'quality_profile' => 'Any', 'monitored' => true, 'series_type' => 'anime'], '2026-12-15 00:00:00')->isSuccess());
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM mediamanager_released_titles'));
+    }
+
+    private function titles(): MediaManagerTitleRepository
+    {
+        $logger = self::createStub(LoggerInterface::class);
+
+        return new MediaManagerTitleRepository($this->main, $logger, new SqliteRunnerFactory(), new TitleNameRepository($this->main, $logger, new SqliteRunnerFactory()));
+    }
+
+    private function connection(int $id, string $type): void
+    {
+        $this->db->exec("INSERT INTO connections (id, config_key, name, type, api_key) VALUES ({$id}, '{$type}-{$id}', 'Connection {$id}', '{$type}', 'key')");
+    }
+
     public function testAMovieWithItsFilesInItsFolderAndSearchOnIsAddedThatWay(): void
     {
         $movie = $this->title('movie', 'Movie', '/movies/Movie (1999)', tmdbId: 603);
@@ -191,7 +267,7 @@ final class AddToMediaManagerTest extends TestCase
         $task = $this->task(['/tv']);
         $this->provide($task);
 
-        self::assertSame('No media manager held this title', $this->summary($task->settledOutcome('/tv/Never/E01.mkv')));
+        self::assertSame('Tabularr does not know the quality profile of this title, so it has to be added in Sonarr by hand', $this->summary($task->settledOutcome('/tv/Never/E01.mkv')));
         self::assertSame('The title has no TVDB id', $this->summary($task->settledOutcome('/tv/No Id/E01.mkv')));
         self::assertSame('Tdarr cannot add titles', $this->summary($task->settledOutcome('/tv/Plex/Plex.mkv')));
         self::assertSame([], $this->added);
@@ -213,6 +289,19 @@ final class AddToMediaManagerTest extends TestCase
         $outcome = $task->settledOutcome('/tv/Show/E01.mkv');
         self::assertNotNull($outcome);
         self::assertSame(ItemResolution::Failed, $outcome->resolution);
+    }
+
+    /** Lidarr adds whole artists, so an album is skipped for its artist, whether or not Lidarr has the album. */
+    public function testAnAlbumIsSkippedBecauseItsArtistIsHeldAlready(): void
+    {
+        $album = $this->title('album', 'Kid A', '/music/Radiohead/Kid A (2000)', artistId: 'artist-1', releaseGroup: 'rg-2');
+        $this->file($album, '/music/Radiohead/Kid A (2000)/01.flac', '2026-11-01 00:00:00');
+        $this->heldBy($album, 'lidarr', 'Lossless', true, artistId: 'artist-1', releaseGroup: 'rg-2', artistName: 'Radiohead');
+        $this->answer = Result::noOp('Fake Main holds Radiohead already.');
+        $task = $this->task(['/music']);
+        $this->provide($task);
+
+        self::assertSame('Fake Main holds this artist already', $this->summary($task->settledOutcome('/music/Radiohead/Kid A (2000)/01.flac')));
     }
 
     public function testADryRunAddsNothingAndReportsWhatWouldChange(): void

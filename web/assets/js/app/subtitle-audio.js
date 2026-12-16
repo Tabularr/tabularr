@@ -33,8 +33,8 @@ export function audioPicked(videoId) {
 }
 
 /**
- * The language of a subtitle as its row in the dialog's tree says it, or "" when the row is not
- * there or names no language.
+ * The language of a subtitle as its row in the dialog's tree says it, the first one of a file with
+ * several, or "" when the row is not there or names no language.
  *
  * @param {string} sourceKey the subtitle's source key
  * @returns {string}
@@ -44,7 +44,7 @@ export function subtitleLanguage(sourceKey) {
         return "";
     }
     const row = document.querySelector(`#subtitle-manager .sm-row[data-key="${CSS.escape(sourceKey)}"]`);
-    const code = row instanceof HTMLElement ? String(row.dataset.language || "") : "";
+    const code = row instanceof HTMLElement ? String(row.dataset.language || "").split(" ")[0] : "";
     return code === "??" ? "" : code;
 }
 

@@ -168,7 +168,7 @@ final class NewSubtitleWalkTest extends TestCase
 
     private static function trackRow(string $key, string $id, bool $external, ?int $number, ?int $fileId): SubtitleTreeTrack
     {
-        return new SubtitleTreeTrack($key, $id, $external, $id, $number, $id . '.srt', 'en', 'English', false, false, false, false, 'SRT', null, false, false, [], [], subtitleFileId: $fileId);
+        return new SubtitleTreeTrack($key, $id, $external, $id, $number, $id . '.srt', ['en'], 'English', false, false, false, false, 'SRT', null, false, false, [], [], subtitleFileId: $fileId);
     }
 
     private static function listing(int $id, int $fileId, ?int $trackNumber = null, ?string $checkedAt = null, ?string $ignoredAt = null): NewSubtitleListing

@@ -1564,6 +1564,12 @@ final class CurrentSchema
         $this->ddl->addColumnIfMissing('mediamanager_entries', 'remote_file_id', self::MANAGER_EPISODE_FILE_RECORD);
         // The type Sonarr gives each series. See V336SeriesTypes.
         $this->ddl->addColumnIfMissing('mediamanager_titles', 'series_type', 'TEXT');
+        // What each title a media manager let go was last held with. See V338ReleasedTitles.
+        /* sql-identifier: mediaManagerReleasedTitlesDdl() returns only literal DDL */
+        $this->db->exec(self::mediaManagerReleasedTitlesDdl());
+        // Which VobSub files New Subtitles still reads the languages of. See V339VobSubLanguagesOwed.
+        $this->ddl->addColumnIfMissing('media_new_subtitles', 'owes_languages', self::NEW_SUBTITLE_OWES_LANGUAGES);
+        $this->db->exec(self::NEW_SUBTITLE_OWES_LANGUAGES_INDEX);
     }
 
     /**
@@ -2607,6 +2613,37 @@ SQL;
     }
 
     /**
+     * What a title was last held with, one row per title and media manager connection that let it
+     * go. {@see \App\MediaManager\Repositories\MediaManagerTitleRepository::release()} writes it as
+     * it deletes the title's row of `mediamanager_titles`, so the title is unmanaged everywhere and
+     * only Add Titles Back to Media Manager reads what it was held with. See V338ReleasedTitles.
+     */
+    public static function mediaManagerReleasedTitlesDdl(): string
+    {
+        return <<<'SQL'
+CREATE TABLE IF NOT EXISTS mediamanager_released_titles (
+    media_title_id               INTEGER NOT NULL,
+    connection_id                INTEGER NOT NULL,
+    service                      TEXT    NOT NULL,
+    quality_profile              TEXT,
+    monitored                    INTEGER,
+    series_type                  TEXT,
+    genres_json                  TEXT,
+    tvdb_id                      INTEGER,
+    tmdb_id                      INTEGER,
+    musicbrainz_artist_id        TEXT,
+    musicbrainz_release_group_id TEXT,
+    artist_title                 TEXT,
+    released_at                  TEXT    NOT NULL,
+    PRIMARY KEY (media_title_id, connection_id),
+    FOREIGN KEY (media_title_id) REFERENCES media_titles(id),
+    FOREIGN KEY (connection_id) REFERENCES connections(id)
+);
+CREATE INDEX IF NOT EXISTS idx_mediamanager_released_titles_connection ON mediamanager_released_titles(connection_id);
+SQL;
+    }
+
+    /**
      * The `process_leases` table, public so a repository test builds the real table and its
      * CHECK on `role`. `server_pid` and `server_start_mark` name the web server the holder
      * belongs to, as {@see \App\Core\Process\ServerProcess}, and 0 names none.
@@ -3180,8 +3217,14 @@ SQL;
 
     /** When a person chose to ignore a row of the New Subtitles page, or NULL. See V255NewSubtitleStates. */
     public const string NEW_SUBTITLE_IGNORED_AT = 'TEXT';
-    /** A New Subtitles row's language as an uppercase two-letter code, or NULL when it names none. See V255NewSubtitleStates. */
+    /**
+     * A New Subtitles row's language as an uppercase two-letter code, the codes of a VobSub file with
+     * several languages joined by commas, or NULL when it names none. See V255NewSubtitleStates.
+     */
     public const string NEW_SUBTITLE_LANGUAGE = 'TEXT';
+    /** Whether a New Subtitles row's VobSub file is still to be read for its languages. See V339VobSubLanguagesOwed. */
+    public const string NEW_SUBTITLE_OWES_LANGUAGES = 'INTEGER NOT NULL DEFAULT 0';
+    public const string NEW_SUBTITLE_OWES_LANGUAGES_INDEX = 'CREATE INDEX IF NOT EXISTS idx_media_new_subtitles_owes_languages ON media_new_subtitles(id) WHERE owes_languages = 1';
 
     /**
      * The type of `schedules.off_reason` and `triggers.off_reason`, the sentence its row shows

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Config;
 
+use App\Config\Cli\RunEnvironment;
 use App\Config\Config;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\DataRoot\PinsATemporaryDataRoot;
@@ -52,7 +53,7 @@ final class ConfigScriptNameTest extends TestCase
         $argv = $GLOBALS['argv'] ?? [];
         $this->originalArgv = $argv;
 
-        foreach (['TASK_ID', 'TASK_HANDLE', 'TASK_SCRIPT_NAME'] as $name) {
+        foreach (['TASK_ID', 'TASK_HANDLE', 'TASK_SCRIPT_NAME', RunEnvironment::WRITES_LOG_FILE] as $name) {
             $this->originalEnv[$name] = getenv($name);
             putenv($name);
         }
@@ -93,6 +94,26 @@ final class ConfigScriptNameTest extends TestCase
 
         putenv('TASK_HANDLE');
         self::assertSame('run', $this->scriptNameFor(['bin/run.php', '--run', 'fix-subtitle-files']));
+    }
+
+    /**
+     * A scan's lane child, like every process a run starts, writes no log file when the run's
+     * Write to Log File option is off, and a process no run started writes its own.
+     */
+    public function testAProcessOfARunWithoutALogFileWritesNoLogFile(): void
+    {
+        $GLOBALS['argv'] = ['bin/library-scan.php'];
+        self::assertTrue((new Config([], $this->configPath))->runOptions()->logsToFile(), 'no run started it');
+
+        putenv('TASK_HANDLE=library-scan');
+        putenv(RunEnvironment::WRITES_LOG_FILE . '=1');
+        self::assertTrue((new Config([], $this->configPath))->runOptions()->logsToFile(), 'the run writes its log file');
+
+        putenv(RunEnvironment::WRITES_LOG_FILE . '=0');
+        self::assertFalse((new Config([], $this->configPath))->runOptions()->logsToFile(), 'the run writes none');
+
+        putenv(RunEnvironment::WRITES_LOG_FILE . '=');
+        self::assertTrue((new Config([], $this->configPath))->runOptions()->logsToFile(), 'a blank variable is no run');
     }
 
     // sanitizeScriptName()

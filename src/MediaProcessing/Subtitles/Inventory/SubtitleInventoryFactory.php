@@ -13,6 +13,8 @@ final readonly class SubtitleInventoryFactory
     /**
      * A subtitle file beside the video. `nameSuffix` is the part of the name after the
      * video's stem, such as `.en.srt`, or the whole name when it does not start with it.
+     *
+     * @param list<string> $fileLanguages the languages a VobSub file with several names itself
      */
     public function external(
         int $videoId,
@@ -21,6 +23,7 @@ final readonly class SubtitleInventoryFactory
         SubtitleNameTags $tags,
         MatchEvidence $evidence,
         ?int $subtitleFileId = null,
+        array $fileLanguages = [],
     ): SubtitleSource {
         return new SubtitleSource(
             origin: SubtitleOrigin::External,
@@ -44,6 +47,7 @@ final readonly class SubtitleInventoryFactory
             evidence: $evidence,
             subtitleFileId: $subtitleFileId,
             hearingImpairedFlag: $tags->hearingImpaired,
+            fileLanguages: $fileLanguages,
         );
     }
 
@@ -123,6 +127,7 @@ final readonly class SubtitleInventoryFactory
             $source->hearingImpairedFlag,
             $source->visualImpaired,
             $source->original,
+            $source->fileLanguages,
         );
     }
 

@@ -133,6 +133,28 @@ describe('the Edit Subtitles filters', () => {
             expect(block(2).hidden).toBe(true);
         });
 
+        it('keeps a file with several languages for any of them', () => {
+            mountModal();
+            row('1-a').dataset.language = 'en fr';
+            pickLanguage('fr');
+            expect(row('1-a').hidden).toBe(false);
+            expect(row('1-b').hidden).toBe(true);
+
+            pickLanguage('en');
+            expect(row('1-a').hidden).toBe(false);
+            pickLanguage('de');
+            expect(row('1-a').hidden).toBe(true);
+        });
+
+        it('gives a chip its tooltip back once the filter shows its subtitle again', () => {
+            mountModal();
+            chip('1-a').dataset.tooltip = 'English, French, .idx';
+            pickLanguage('fr');
+            expect(chip('1-a').dataset.tooltip).toBe('English, French, .idx\nHidden by the filters. Click to show it.');
+            pickLanguage('');
+            expect(chip('1-a').dataset.tooltip).toBe('English, French, .idx');
+        });
+
         it('escapes the search text it repeats', () => {
             mountModal();
             searchFor('<img src=x>');

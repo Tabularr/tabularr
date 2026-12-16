@@ -78,7 +78,7 @@ final class SubtitleManagerFlagOrderTest extends TestCase
             name: 'English SDH',
             trackNumber: 3,
             fileName: '',
-            languageCode: 'en',
+            languageCodes: ['en'],
             languageName: 'English',
             default: $default,
             forced: $forced,

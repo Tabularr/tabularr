@@ -28,7 +28,7 @@ help:
 
 ## Choose subtitles
 
-The list groups the subtitles under each video, with their *Name*, *Language*, *Flags*, *Format*, *Cues*, and *Status*. *Flags* shows whether the subtitle is forced, the video's default, for the hearing impaired, or a commentary, in that order, as {page:NewSubtitles} does. A flag that is on is teal, except the forced flag, which is gold, and a flag that is off is a faint gray. *Columns* picks what the list shows.
+The list groups the subtitles under each video, with their *Name*, *Language*, *Flags*, *Format*, *Cues*, and *Status*. *Flags* shows whether the subtitle is forced, the video's default, for the hearing impaired, or a commentary, in that order, as {page:NewSubtitles} does. A flag that is on is teal, except the forced flag, which is gold, and a flag that is off is a faint gray. A VobSub file that holds several languages is one subtitle that names each of them, and the language filter finds it by any of them. *Columns* picks what the list shows.
 
 Check a subtitle, check a language chip beside a video, or Ctrl-click a row. *Clear* empties the selection. The panel beside the list previews one subtitle, as its raw file or over the video. *Follow video* keeps the cue that is playing in view, and scrolling the cue list yourself turns it off, so the list stays where you put it. Turning it on again jumps back to the cue that is playing. In a narrow window the panel becomes a strip that opens over the list.
 

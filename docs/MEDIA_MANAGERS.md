@@ -74,6 +74,13 @@ title the failed part would have found looks the same as one the manager no long
 did not answer for, a detail read or a file read that failed, a source row it could not save, or an
 artist list Lidarr could not read. It is the same for Sonarr, Radarr, and Lidarr.
 
+`release()` first copies the connection, the quality profile, the monitoring, the series type, the
+genres, and the IDs into `mediamanager_released_titles`, so
+[Add Titles Back](#adding-a-title-back) can add the title the way it was. No other code reads that
+table, so the title counts as unmanaged everywhere else. The row goes when the connection holds the
+title again, when the connection is deleted or its type changes, and when the title is purged. A
+merge of two titles moves it to the kept title, unless a media manager holds that title.
+
 A scan of some folders asks only the managers a library path over them is assigned to, so Lidarr
 takes no part in a scan of a movie folder. The decision reads the assignments and sends no
 request. See LIBRARY_SCAN_CONTRACT.md
@@ -96,6 +103,7 @@ and [A scan of a whole library](LIBRARY_SCAN_CONTRACT.md#a-scan-of-a-whole-libra
 | Table | One row per | Holds |
 |---|---|---|
 | `mediamanager_titles` | Title and connection, `UNIQUE(media_title_id, connection_id)` | The item's remote ID, names, IDs, monitored state, quality profile, ratings, for Sonarr the series type, and, for Sonarr 5, `episode_order`, `episode_order_name`, and `metadata_language` |
+| `mediamanager_released_titles` | Title and connection | What the connection held of a title it no longer lists: the quality profile, the monitored state, the series type, the genres, and the IDs, read only by Add Titles Back |
 | `mediamanager_volumes` | Volume and connection | The season's or disc's monitored state, its `volume_number` as the media manager numbers it, and for Sonarr the season's `episode_file_count`, `total_episode_count`, and `size_on_disk` |
 | `mediamanager_entries` | Entry and connection | The episode's or track's remote ID, title, dates, monitored state, and MusicBrainz IDs, and its `volume_number` and `entry_number` as the media manager numbers them. A Lidarr track number that is not a number, such as a vinyl side's `A1`, leaves `entry_number` null. For Sonarr, `remote_file_id` is the record of the file Sonarr has on the episode, its `episodeFileId`, which `SonarrFilePlacement` compares with `mediamanager_files.remote_file_id` to tell which episode a file is on |
 | `mediamanager_files` | File, a unique index on `media_file_id` | The file record's remote ID, release group, languages, quality, custom format score, and edition |
@@ -503,7 +511,10 @@ and that file is matched by exact path, so the join is exact.
 [Add Titles Back to Media Manager](../site/content/manual/connection-tasks/add-titles-back-to-media-manager.md) adds a title a manager lost through the `MediaManagerTitleAdder`
 port, which `ServarrTitleAdder` serves for Sonarr, Radarr, and Lidarr. The title's
 `mediamanager_titles` row names the connection, quality profile, monitoring, and genres, because
-a removed library has no path binding left to route by. The root folder is the parent of the
+a removed library has no path binding left to route by. A title with no such row goes by its
+`mediamanager_released_titles` row, unless its library is bound to another connection now, because the
+old one no longer manages that folder. A title with neither, such as one a sync released before
+schema step V338, is skipped with a reason that says to add it by hand. The root folder is the parent of the
 title's folder, mapped through the connection's path mappings, and the add refuses one the
 manager does not have rather than choosing another.
 

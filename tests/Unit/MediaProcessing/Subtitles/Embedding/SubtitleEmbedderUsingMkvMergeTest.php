@@ -354,6 +354,70 @@ final class SubtitleEmbedderUsingMkvMergeTest extends TestCase
      * Keeping the video's own subtitles drops `-S`, so mkvmerge copies them and the new
      * track follows them.
      */
+    /**
+     * The tracks of one VobSub index are given once, with the options of each under its own ID and
+     * only the chosen ones, because mkvmerge marks a track no option names as a default track.
+     */
+    public function testTheTracksOfOneFileAreGivenOnceWithTheirOwnOptions(): void
+    {
+        $idx = $this->existingSubtitle('idx');
+        $srt = $this->existingSubtitle('srt');
+        $tracks = [];
+        foreach ([[$idx, 'idx', 0, 'en', 'English'], [$idx, 'idx', 2, 'fr', 'French'], [$srt, 'srt', null, 'fr', 'French']] as [$path, $extension, $id, $language, $title]) {
+            $track = self::fileTrack($path, $extension);
+            $track->setFileTrackId($id);
+            $track->setLanguage($language);
+            $track->setTitle($title);
+            $tracks[] = $track;
+        }
+        /** @var TaskRunFile&Stub $video */
+        $video = self::createStub(TaskRunFile::class);
+        $video->method('getRealPath')->willReturn('/media/video.mkv');
+        $video->method('getExtension')->willReturn('mkv');
+
+        $this->tempPathProvider->method('forSource')->willReturn(Result::successWithString($this->existingOutput()));
+
+        $argv = $this->captureArgv($video, new SubtitleTrackCollection($tracks), true);
+
+        $given = array_slice($argv, (int) array_search('/media/video.mkv', $argv, true) + 1);
+        self::assertSame(1, count(array_keys($given, $idx, true)));
+        $ofIdx = array_slice($given, 0, (int) array_search($idx, $given, true));
+        self::assertSame(['--subtitle-tracks', '0,2'], array_slice($ofIdx, -2));
+        self::assertSame(['0:0', '2:0'], self::valuesOf('--default-track-flag', $ofIdx));
+        self::assertSame(['0:en', '2:fr'], self::valuesOf('--language', $ofIdx));
+        self::assertSame(['0:English', '2:French'], self::valuesOf('--track-name', $ofIdx));
+        $ofSrt = array_slice($given, (int) array_search($idx, $given, true) + 1);
+        self::assertSame(['0:fr'], self::valuesOf('--language', $ofSrt));
+        self::assertNotContains('--subtitle-tracks', $ofSrt);
+    }
+
+    /** A track that names its place counts as one, however many its file holds, and one its file does not list fails. */
+    public function testAChosenTrackOfAFileCountsAsOne(): void
+    {
+        $idx = $this->existingSubtitle('idx');
+        $this->mkvMerge->method('readFresh')->willReturn(Result::successWithArray(['tracks' => [
+            ['id' => 0, 'type' => 'subtitles', 'properties' => ['language' => 'eng', 'language_ietf' => 'en']],
+            ['id' => 1, 'type' => 'subtitles', 'properties' => ['language' => 'und']],
+        ]]));
+        $chosen = self::fileTrack($idx, 'idx');
+        $chosen->setFileTrackId(1);
+        $missing = self::fileTrack($idx, 'idx');
+        $missing->setFileTrackId(7);
+
+        self::assertSame([['id' => 0, 'language' => 'en'], ['id' => 1, 'language' => '']], $this->embedder->tracksIn($idx)->getValue());
+        self::assertSame(1, $this->embedder->addedTrackCount(new SubtitleTrackCollection([$chosen]))->getValue());
+        self::assertTrue($this->embedder->addedTrackCount(new SubtitleTrackCollection([$missing]))->isFailure());
+    }
+
+    /**
+     * @param list<string> $argv
+     * @return list<string>
+     */
+    private static function valuesOf(string $option, array $argv): array
+    {
+        return array_map(static fn(int $index): string => $argv[$index + 1], array_keys($argv, $option, true));
+    }
+
     public function testKeepingExistingSubtitlesOmitsTheNoSubtitlesFlag(): void
     {
         $subPath = $this->existingSubtitle('srt');

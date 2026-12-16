@@ -9,6 +9,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Process\ProcessIdentity;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryRepository;
 use App\Tasks\Execution\Models\TaskDefinition;
@@ -44,8 +45,10 @@ use App\Tasks\Jobs\WholeLibraryFolders;
  *
  * A run that waits for a path alone keeps its turn: no later run starts on a path that overlaps
  * its own. A rename of a whole library would otherwise wait for as long as small runs keep arriving
- * on its files. Each run waits only for runs at work and for runs queued before it, so no two
- * runs ever wait for each other.
+ * on its files. It gives up that turn while a run at work it waits for started
+ * {@see SettingsRegistry::QUEUE_TURN_YIELD_SECONDS} ago or earlier, because a conversion of hours
+ * would otherwise hold back every later run together with it. Each run waits only for runs at work
+ * and for runs queued before it, so no two runs ever wait for each other.
  *
  * The claim is an atomic `UPDATE ... WHERE status = 'queued'`, so two workers cannot claim
  * the same job, and it checks the task itself among its conflicts when the task allows one run
@@ -108,6 +111,7 @@ class QueuedJobGate
         // The paths of the runs at work, read once for the sweep, and those of the earlier runs
         // that wait for a path and keep their turn.
         $held = null;
+        $heldForLong = null;
         $waiting = new PathHolds();
         $libraries = null;
         $remainingTaskKeys = array_values($taskKeys);
@@ -157,8 +161,16 @@ class QueuedJobGate
                     if ($held === null) {
                         return null;
                     }
-                    if ($held->holderOf($job->targetPaths, $reach) !== null || $waiting->holderOf($job->targetPaths, $reach) !== null) {
-                        $waiting->hold($job->id, $job->targetPaths, $reach);
+                    $waitsForWork = $held->holderOf($job->targetPaths, $reach) !== null;
+                    if ($waitsForWork || $waiting->holderOf($job->targetPaths, $reach) !== null) {
+                        // When the long runs cannot be read, the run keeps its turn, as it does
+                        // while there are none.
+                        if ($waitsForWork) {
+                            $heldForLong ??= $this->heldPaths($libraries, self::longSince()) ?? new PathHolds();
+                        }
+                        if (!$waitsForWork || $heldForLong->holderOf($job->targetPaths, $reach) === null) {
+                            $waiting->hold($job->id, $job->targetPaths, $reach);
+                        }
                         continue;
                     }
                 }
@@ -301,18 +313,28 @@ class QueuedJobGate
     }
 
     /**
-     * The paths the running mutating jobs hold, or null when they cannot be read, so a transient
-     * error never causes a premature or duplicate launch.
+     * The paths the running mutating jobs hold, or those of the ones that started by `$startedBy`,
+     * or null when they cannot be read, so a transient error never causes a premature or duplicate
+     * launch.
      *
      * Keep this scoped to mutatesFiles(). A file-safe task is meant to run concurrently, including
      * against the same file as a mutating job, so widening this to serialize every task would
      * throw that away. See TaskDefinition::mutatesFiles().
      */
-    private function heldPaths(WholeLibraryFolders $libraries): ?PathHolds
+    private function heldPaths(WholeLibraryFolders $libraries, ?string $startedBy = null): ?PathHolds
     {
-        $held = $this->taskQueueRepository->runningPathHolds($this->taskRegistry->mutatingTaskKeys(), $libraries)
+        $held = $this->taskQueueRepository->runningPathHolds($this->taskRegistry->mutatingTaskKeys(), $libraries, $startedBy)
             ->log($this->resultHandler, __METHOD__);
 
         return $held->isSuccess() ? $held->getValue() : null;
+    }
+
+    /**
+     * The latest start, as `jobs.started_at` holds one, of a run at work whose waiting runs have
+     * given up their turn. The Tasks page judges by it too, so a card names what the queue waits for.
+     */
+    public static function longSince(): string
+    {
+        return DbClock::fromTimestamp(time() - SettingsRegistry::QUEUE_TURN_YIELD_SECONDS);
     }
 }

@@ -164,6 +164,13 @@ final class ListsEachRow extends SubtitleChecks
         return new NewSubtitleSettings(true, ['EN'], true, false);
     }
 
+    /** No row of the test is a VobSub file that waits for its languages. */
+    #[\Override]
+    public function readOwedLanguages(callable $goesOn): Result
+    {
+        return Result::successWithArray([]);
+    }
+
     #[\Override]
     public function listingsByIds(array $ids): Result
     {

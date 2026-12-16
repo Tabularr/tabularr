@@ -16,6 +16,7 @@ use App\Tasks\Jobs\PathHolds;
 use App\Tasks\Jobs\RunReach;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskQueueRepository;
+use App\Tasks\Jobs\WholeLibraryFolders;
 use App\Tasks\System\DatabaseOptimizeSystemTask;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use App\Tasks\User\Subtitles\ExtractSubtitles;
@@ -276,14 +277,20 @@ final class QueuedJobGateTest extends TestCase
         $this->repo->method('countRunningByTaskKey')->willReturn(Result::successWithInt(0));
         $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
 
-        $this->repo->expects($this->once())
+        // The second read takes only the runs that have been at work for long.
+        $reads = [];
+        $this->repo->expects($this->exactly(2))
             ->method('runningPathHolds')
-            ->with([TaskKeys::of(CleanSubtitleFiles::class)])
-            ->willReturn(Result::successWithObject($this->heldBy(5, '/media/a.mkv')));
+            ->willReturnCallback(function (array $tasks, WholeLibraryFolders $libraries, ?string $startedBy = null) use (&$reads): Result {
+                $reads[] = [$tasks, $startedBy !== null];
+
+                return Result::successWithObject($this->heldBy(5, '/media/a.mkv'));
+            });
 
         $this->repo->expects($this->never())->method('claimQueuedJob');
 
         $this->assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99));
+        self::assertSame([[[TaskKeys::of(CleanSubtitleFiles::class)], false], [[TaskKeys::of(CleanSubtitleFiles::class)], true]], $reads);
     }
 
     public function testClaimsWhenNoMutatingJobHoldsTheExactFile(): void

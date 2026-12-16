@@ -113,8 +113,8 @@ class AddToMediaManager extends AbstractBatchProcessor implements SettlesLibrary
 
     public const string RESULT_MEDIA_MANAGER = 'media_manager';
 
-    #[SkipReason(when: 'No Sonarr, Radarr, or Lidarr ever held the title, so Tabularr knows no quality profile for it. Add it by hand.', blocked: true)]
-    private const string NEVER_HELD = 'No media manager held this title';
+    #[SkipReason(when: 'Tabularr has no record of what Sonarr, Radarr, or Lidarr held the title with, because none of them ever held it, or it was removed there before Tabularr kept that record. Add it by hand.', blocked: true)]
+    private const string NEVER_HELD = 'Tabularr does not know the quality profile of this title, so it has to be added in {manager} by hand';
 
     #[SkipReason(when: 'The media manager held the title with no quality profile Tabularr recorded.', blocked: true)]
     private const string NO_PROFILE = 'Tabularr has no quality profile for this title';
@@ -125,8 +125,11 @@ class AddToMediaManager extends AbstractBatchProcessor implements SettlesLibrary
     #[SkipReason(when: 'The media manager that held the title is of a kind that cannot add one.', blocked: true)]
     private const string CANNOT_ADD = '{manager} cannot add titles';
 
-    #[SkipReason(when: 'The media manager holds the title already, or for music the artist. Nothing about it changes.')]
+    #[SkipReason(when: 'The media manager holds the title already. Nothing about it changes.')]
     private const string ALREADY_HELD = '{manager} holds this title already';
+
+    #[SkipReason(when: 'Lidarr holds the artist of the album already. Nothing about the artist or the album changes.')]
+    private const string ARTIST_HELD = '{manager} holds this artist already';
 
     #[SkipReason(when: '*Skip Unmonitored Titles* is on, and the media manager held the title unmonitored, or for music held none of the artist\'s chosen albums monitored.')]
     private const string NOT_MONITORED = 'The title was not monitored when its media manager last held it';
@@ -311,7 +314,11 @@ class AddToMediaManager extends AbstractBatchProcessor implements SettlesLibrary
         $first = $this->titles[$titleIds[0]];
         $facts = $this->facts[$titleIds[0]] ?? null;
         if ($facts === null) {
-            return self::skip(TaskSkip::of(self::NEVER_HELD));
+            return self::skip(TaskSkip::of(self::NEVER_HELD, manager: match ($first->kind) {
+                MediaKind::Series => 'Sonarr',
+                MediaKind::Music => 'Lidarr',
+                default => 'Radarr',
+            }));
         }
         if ($facts->qualityProfile === '') {
             return self::skip(TaskSkip::of(self::NO_PROFILE));
@@ -341,7 +348,11 @@ class AddToMediaManager extends AbstractBatchProcessor implements SettlesLibrary
 
         $added = $adder->add($destination->getValue(), $addition, $this->runOptions->isDryRun())->log($this->resultHandler, __METHOD__);
         if ($added->getStatus() === ResultStatus::NoOp) {
-            return self::skip(TaskSkip::of(self::ALREADY_HELD, manager: $manager), $manager);
+            $held = $first->kind === MediaKind::Music
+                ? TaskSkip::of(self::ARTIST_HELD, manager: $manager)
+                : TaskSkip::of(self::ALREADY_HELD, manager: $manager);
+
+            return self::skip($held, $manager);
         }
         if ($added->isFailure()) {
             return self::fail($added, $manager);

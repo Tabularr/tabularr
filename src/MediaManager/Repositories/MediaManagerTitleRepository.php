@@ -20,6 +20,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
@@ -77,6 +78,9 @@ class MediaManagerTitleRepository
         'DELETE FROM media_title_names WHERE media_title_id = :media_title_id AND connection_id IN (%s)',
         'DELETE FROM mediamanager_titles WHERE media_title_id = :media_title_id AND connection_id IN (%s)',
     ];
+
+    /** What {@see release()} keeps of a title's row for {@see MediaManagerSatelliteRepository::findAddFacts()}. */
+    private const string KEPT_FACTS = 'service, quality_profile, monitored, series_type, genres_json, tvdb_id, tmdb_id, musicbrainz_artist_id, musicbrainz_release_group_id, artist_title';
 
     /**
      * Each data column {@see upsertTitle()} writes, and the placeholder it binds. The
@@ -250,6 +254,19 @@ class MediaManagerTitleRepository
             return $names;
         }
 
+        if (self::isHeld($data)) {
+            // The title goes by what this connection holds now, so what an earlier one held it with is done.
+            $forgotten = $this->sqliteStatementRunner->execute(
+                'DELETE FROM mediamanager_released_titles WHERE media_title_id = :media_title_id',
+                [':media_title_id' => [$mediaTitleId, SQLITE3_INTEGER]],
+                'forget what a title held again was last held with',
+                LogCategory::forClass(self::class),
+            );
+            if ($forgotten->isFailure()) {
+                return $forgotten;
+            }
+        }
+
         $superseded = $this->supersededConnections($mediaTitleId, $connectionId);
         if ($superseded->isFailure()) {
             return $superseded;
@@ -288,7 +305,7 @@ class MediaManagerTitleRepository
      */
     private function withFactsOfTheLastHolding(int $mediaTitleId, int $connectionId, array $data): Result
     {
-        if (!in_array(trim(Cast::toString($data['remote_id'] ?? '')), ['', '0'], true)) {
+        if (self::isHeld($data)) {
             return Result::successWithArray($data, 'The media manager holds the title.', LogLevel::Debug);
         }
         $row = $this->sqliteStatementRunner->fetchOne(
@@ -320,13 +337,50 @@ class MediaManagerTitleRepository
     }
 
     /**
+     * Whether the media manager holds the title the data describes, because only a record it holds
+     * has an ID of its own.
+     *
+     * @param MediaManagerTitleData $data
+     */
+    private static function isHeld(array $data): bool
+    {
+        return !in_array(trim(Cast::toString($data['remote_id'] ?? '')), ['', '0'], true);
+    }
+
+    /**
+     * Keeps what the connection holds the title with in `mediamanager_released_titles`, for Add
+     * Titles Back to Media Manager. A row of a title the manager never held, which has no remote ID
+     * and no quality profile, keeps nothing.
+     *
+     * @return Result<int>
+     */
+    private function keepFactsOfTheHolding(int $mediaTitleId, int $connectionId): Result
+    {
+        /* sql-identifier: KEPT_FACTS is a literal column list */
+        return $this->sqliteStatementRunner->execute(
+            'INSERT OR REPLACE INTO mediamanager_released_titles (media_title_id, connection_id, ' . self::KEPT_FACTS . ', released_at)
+             SELECT media_title_id, connection_id, ' . self::KEPT_FACTS . ", :now FROM mediamanager_titles
+              WHERE media_title_id = :media_title_id AND connection_id = :connection_id
+                AND (trim(COALESCE(remote_id, '')) NOT IN ('', '0') OR trim(COALESCE(quality_profile, '')) <> '')",
+            [
+                ':media_title_id' => [$mediaTitleId, SQLITE3_INTEGER],
+                ':connection_id'  => [$connectionId, SQLITE3_INTEGER],
+                ':now'            => [DbClock::now(), SQLITE3_TEXT],
+            ],
+            'keep what a title was held with',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
      * Removes what one connection holds of a title, once that media manager answered that it lists
      * no title in the title's folder: the title's row of the connection, its names, and the rows of
      * its volumes, entries, and files, as a rebind to another connection removes them. A title is
      * managed by Sonarr, Radarr, or Lidarr only while that manager holds it, so every reader of
      * `mediamanager_titles`, such as Rename Files, agrees once the manager let it go. The title's
-     * own identity stays. The value says whether any row went, so a caller redraws only a title
-     * the manager held until now.
+     * own identity stays, and {@see keepFactsOfTheHolding()} keeps what it was held with where no
+     * reader takes it for a held title. The value says whether any row went, so a caller redraws
+     * only a title the manager held until now.
      *
      * The deletes run inside the caller's transaction, so a sync that releases several titles
      * commits all of them or none, and a failed delete leaves no title half released.
@@ -335,6 +389,10 @@ class MediaManagerTitleRepository
      */
     public function release(int $mediaTitleId, int $connectionId): Result
     {
+        $kept = $this->keepFactsOfTheHolding($mediaTitleId, $connectionId);
+        if ($kept->isFailure()) {
+            return $kept;
+        }
         $connections = SqlFragment::placeholders([$connectionId], new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
         $removed = 0;
         foreach (self::REBIND_DELETES as $sql) {

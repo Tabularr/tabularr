@@ -52,7 +52,6 @@ use App\Tasks\Facts\LiveFileQuery;
         'check_file_use'    => false,
         'skip_processed'    => false,
         'include_extensions'      => ['@video'],
-        'write_log_file'           => false,
         'exclude_paths'     => SpecialsPathFilter::EXCLUDE_PATHS,
         'tracks_to_compare' => self::DEFAULT_TRACKS_TO_COMPARE,
         'tolerance_seconds' => self::DEFAULT_TOLERANCE_SECONDS,

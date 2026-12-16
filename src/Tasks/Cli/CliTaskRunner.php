@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Cli;
 
 use App\Config\Cli\ArgvTokenizer;
+use App\Config\Cli\RunEnvironment;
 use App\Config\Cli\RunOptions;
 use App\Config\Cli\ScriptCommand;
 use App\Config\Cli\TaskOptionArgParser;
@@ -27,6 +28,7 @@ use App\Library\Services\WorkFolderService;
 use App\Library\TitleTags\TitleTagPolicyService;
 use App\Tasks\Execution\LaunchOptionSanitizer;
 use App\Tasks\Execution\Models\TaskDefinition;
+use App\Tasks\Execution\Support\RunLogFile;
 use App\Tasks\Execution\TaskConnectionPreflight;
 use App\Tasks\Execution\TaskFirstScanGate;
 use App\Tasks\Execution\TaskNfoPreflight;
@@ -245,7 +247,9 @@ final class CliTaskRunner
             // history and for the subprocesses it spawns. Its own lines go to <handle>.log.
             putenv('TASK_ID=' . $taskKey);
             putenv('TASK_HANDLE=' . $definition->handle());
-            $taskLogScope = $this->loggerFactory->beginTaskLogScope($definition->handle());
+            $writesLogFile = RunLogFile::isWritten($definition, $taskOptions, $this->runOptions);
+            putenv(RunEnvironment::WRITES_LOG_FILE . '=' . ($writesLogFile ? '1' : '0'));
+            $taskLogScope = $this->loggerFactory->beginTaskLogScope($definition->handle(), $writesLogFile);
             try {
                 // Hydrate config from the database settings.
                 $hydrateResult = $this->configSettingsHydrator->hydrate($this->config);

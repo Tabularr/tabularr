@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use App\Config\AppDataRoot;
+use App\Config\Cli\RunEnvironment;
 use App\Core\Logging\ConsoleOutput;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -137,6 +138,7 @@ class NotificationSenderLauncher
         // The child's stdout is the log file, so its console stream stays off.
         $env[ConsoleOutput::ENV_VAR] = '1';
 
-        return $env;
+        // A run can start the sender, which outlives it and is no part of it.
+        return $env + RunEnvironment::blank();
     }
 }

@@ -8,6 +8,8 @@
 
 import {describe, expect, it} from 'vitest';
 import parityFixture from '../Fixtures/filename-template-parity.json';
+import sonarrFixture from '../Fixtures/sonarr-episode-titles.json';
+import caseFixture from '../Fixtures/sonarr-token-case.json';
 import {
     BLOCKED_ADDRESS_NAMES,
     BLOCKED_COLUMN_NAMES,
@@ -18,6 +20,17 @@ import {
     requiredKeysFor,
     simplifyToken,
 } from 'app/filename-template';
+
+describe('renderFilenameTemplate — the case of a token', () => {
+    it('changes the letters Sonarr changes, and no other', () => {
+        for (const {title, upper, lower} of caseFixture.cases) {
+            const context = {episodetitle: title};
+            expect(renderFilenameTemplate('x{EPISODE TITLE}', context, {}).stem).toBe('x' + upper);
+            expect(renderFilenameTemplate('x{episode title}', context, {}).stem).toBe('x' + lower);
+            expect(renderFilenameTemplate('x{Episode Title}', context, {}).stem).toBe('x' + title);
+        }
+    });
+});
 
 describe('renderFilenameTemplate — shared parity fixture', () => {
     for (const testCase of parityFixture.cases) {
@@ -31,6 +44,18 @@ describe('renderFilenameTemplate — shared parity fixture', () => {
             }
             expect(out.skipReason).toBeNull();
             expect(out.stem).toBe(testCase.expected);
+        });
+    }
+});
+
+describe('renderFilenameTemplate — the episode titles Sonarr writes', () => {
+    // TemplateContextLoaderTest holds the PHP loader and renderer to the same contexts and names.
+    for (const testCase of sonarrFixture.cases) {
+        it(testCase.titles.join(' | '), () => {
+            for (const [token, expected] of Object.entries(testCase.names)) {
+                const out = renderFilenameTemplate('A x[' + token + ']x', testCase.context, {required: []});
+                expect(out.stem ?? 'A xx', token).toBe(expected === '' ? 'A xx' : 'A x[' + expected + ']x');
+            }
         });
     }
 });

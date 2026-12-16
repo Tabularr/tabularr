@@ -28,6 +28,7 @@ use App\Core\Database\Migration\Steps\V302ShortenLongPaths;
 use App\Core\Database\Migration\Steps\V303RenameFilesTaskName;
 use App\Core\Database\Migration\Steps\V310EpisodeOrderGroupRules;
 use App\Core\Database\Migration\Steps\V326TaskDefaultsMatchTheirNames;
+use App\Core\Database\Migration\Steps\V337SavedRunsWriteTheirLogFile;
 use App\Core\Http\RequestJson;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -136,13 +137,13 @@ class SettingsBundleService
     private const array MERGE_SETTINGS = [MetadataSourcePrecedence::SETTING_KEY, MetadataSourcePrecedence::FIELD_SETTING_KEY, 'metadata.use_original_title'];
 
     /** The format this class writes. {@see importBundle()} still reads version 1. */
-    public const int BUNDLE_VERSION = 19;
+    public const int BUNDLE_VERSION = 20;
 
     /**
      * The format a sealed file declares outside its ciphertext. It is above every plain
      * format, so an app older than sealing refuses the file and asks for an upgrade.
      */
-    public const int SEALED_VERSION = 20;
+    public const int SEALED_VERSION = 21;
 
     /** The first format that carries schedules under their own key. */
     private const int SCHEDULES_VERSION = 2;
@@ -229,6 +230,14 @@ class SettingsBundleService
      * gave the stored ones.
      */
     private const int TASK_DEFAULTS_VERSION = 19;
+
+    /**
+     * The first format written after Write to Log File decides for a run. An older file comes from
+     * an install where the option did nothing and fifteen tasks had it off by default, so a preset
+     * or a schedule of one of them that holds it as off arrives with it on, as schema step V337
+     * turned it on in the stored ones.
+     */
+    private const int LOG_FILE_VERSION = 20;
 
     /**
      * Marks a bundle whose task preset descriptions a person wrote. A bundle without it holds
@@ -969,6 +978,9 @@ class SettingsBundleService
         if (is_array($taskPresetRows) && $version < self::TASK_DEFAULTS_VERSION) {
             $taskPresetRows = self::withOldTaskDefaults($taskPresetRows);
         }
+        if (is_array($taskPresetRows) && $version < self::LOG_FILE_VERSION) {
+            $taskPresetRows = self::withLogFiles($taskPresetRows);
+        }
         if (is_array($taskPresetRows)) {
             $taskPresetRows = self::withoutWordCounts($taskPresetRows);
         }
@@ -1021,6 +1033,9 @@ class SettingsBundleService
             }
             if ($version < self::OPTION_KEYS_VERSION) {
                 $scheduleRows = self::withOptionKeys($scheduleRows);
+            }
+            if ($version < self::LOG_FILE_VERSION) {
+                $scheduleRows = self::withLogFiles($scheduleRows);
             }
             $scheduleRows = self::withoutWordCounts($scheduleRows);
             $scheduleSplit = V254TaskCatalogNames::splitFileRows(array_values($scheduleRows), 'schedule_name', $version >= self::PRESET_UIDS_VERSION, $tagSplit['index'], false);
@@ -1815,6 +1830,30 @@ class SettingsBundleService
             $options = $row[$field] ?? [];
             if (is_array($options) && ($options === [] || !array_is_list($options))) {
                 $row[$field] = V326TaskDefaultsMatchTheirNames::options($task, Cast::toStringKeyedArray($options));
+            }
+
+            return $row;
+        }, array_values($rows));
+    }
+
+    /**
+     * The task preset or schedule rows of a file older than {@see LOG_FILE_VERSION}, with Write to
+     * Log File on where it holds the old default, as schema step V337 turned it on in a stored row.
+     *
+     * @param array<mixed> $rows
+     * @return list<mixed>
+     */
+    private static function withLogFiles(array $rows): array
+    {
+        return array_map(static function (mixed $row): mixed {
+            if (!is_array($row)) {
+                return $row;
+            }
+            $task = trim(Cast::toString($row['task_key'] ?? ''));
+            foreach (['options', 'config'] as $field) {
+                if (is_array($row[$field] ?? null) && !array_is_list($row[$field])) {
+                    $row[$field] = V337SavedRunsWriteTheirLogFile::options($task, Cast::toStringKeyedArray($row[$field]));
+                }
             }
 
             return $row;

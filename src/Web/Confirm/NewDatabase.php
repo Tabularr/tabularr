@@ -40,7 +40,7 @@ enum NewDatabase implements Consequence
                 'media_entry_items', 'media_entry_people', 'media_items', 'media_files', 'media_file_releases', 'media_file_server_added_dates',
                 'mediainfo_audio_tracks', 'mediainfo_general_tracks', 'mediainfo_music_tags', 'mediainfo_text_tracks', 'mediainfo_video_tracks',
                 'mediamanager_auto_tag_rules', 'mediamanager_empty_tag_catalogs', 'mediamanager_entries', 'mediamanager_file_custom_formats', 'mediamanager_files',
-                'mediamanager_owed_paths', 'mediamanager_tags', 'mediamanager_title_absences', 'mediamanager_titles', 'mediamanager_volumes',
+                'mediamanager_owed_paths', 'mediamanager_released_titles', 'mediamanager_tags', 'mediamanager_title_absences', 'mediamanager_titles', 'mediamanager_volumes',
                 'mediaserver_collections', 'mediaserver_entries', 'mediaserver_files', 'mediaserver_labels', 'mediaserver_libraries',
                 'mediaserver_titles', 'mediaserver_volumes', 'scan_owed_merges', 'metadataprovider_entries', 'metadataprovider_episode_orders',
                 'metadataprovider_titles', 'metadataprovider_volumes', 'metadataprovider_releases', 'metadataprovider_trailers', 'metadataprovider_awards', 'metadataprovider_inspirations', 'metadataprovider_links', 'nfo_entries', 'nfo_files', 'nfo_people', 'nfo_titles', 'nfo_volumes', 'media_title_owed_merges', 'people', 'plexmatch_files', 'mediamanager_custom_formats', 'shared_strings',

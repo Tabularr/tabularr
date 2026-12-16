@@ -312,7 +312,7 @@ final class TaskLogCapture implements LogSink
             );
 
         return sprintf(
-            "[%s left out of this saved log%s: %s. The task's log file has every line.]",
+            "[%s left out of this saved log%s: %s. The task's log file has every line, unless Write to Log File was off for the run.]",
             CountFormatter::withNoun($this->leftOutTotal, 'line is', 'lines are'),
             $kept,
             implode(', ', $parts),

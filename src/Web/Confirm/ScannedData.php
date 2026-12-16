@@ -72,7 +72,7 @@ enum ScannedData implements Consequence
             self::NewSubtitles => ['media_new_subtitles'],
             self::Titles => ['media_entries', 'media_entry_items', 'media_entry_people', 'media_items', 'media_title_details', 'media_title_names', 'media_title_people', 'media_titles', 'media_volumes', 'people', 'plexmatch_files.media_title_id'],
             self::TitleSources => [
-                'mediamanager_entries', 'mediamanager_title_absences', 'mediamanager_titles', 'mediamanager_volumes',
+                'mediamanager_entries', 'mediamanager_released_titles', 'mediamanager_title_absences', 'mediamanager_titles', 'mediamanager_volumes',
                 'mediaserver_entries', 'mediaserver_titles', 'mediaserver_volumes',
                 'metadataprovider_entries', 'metadataprovider_entry_matches', 'metadataprovider_episode_orders', 'metadataprovider_titles', 'metadataprovider_volumes', 'media_title_owed_merges',
                 'metadataprovider_title_keywords', 'metadataprovider_title_companies', 'metadataprovider_title_ratings', 'metadataprovider_title_lists',

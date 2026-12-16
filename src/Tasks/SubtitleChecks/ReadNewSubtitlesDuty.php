@@ -19,7 +19,8 @@ use App\Tasks\System\ReadNewSubtitlesSystemTask;
 use Override;
 
 /**
- * Starts Read New Subtitles once a row of New Subtitles has no alerts kept, from the background
+ * Starts Read New Subtitles once a row of New Subtitles has no alerts kept, or is a VobSub file
+ * whose languages are still to be read, from the background
  * runner, so a subtitle that a scan, the folder watcher, a subtitle manager, or a task listed
  * shows its alerts before a person opens the page.
  *
@@ -125,7 +126,10 @@ final class ReadNewSubtitlesDuty implements BackgroundDuty
         if ($scanning->isFailure() || $scanning->getValue() === true) {
             return Result::noOp();
         }
-        $owed = $this->alerts->anyOwed($settings, $rulesKey)->log($this->handler, __METHOD__);
+        $owed = $this->checks->owesLanguages()->log($this->handler, __METHOD__);
+        if ($owed->isSuccess() && $owed->getValue() === false) {
+            $owed = $this->alerts->anyOwed($settings, $rulesKey)->log($this->handler, __METHOD__);
+        }
         if ($owed->isFailure()) {
             return Result::noOp();
         }

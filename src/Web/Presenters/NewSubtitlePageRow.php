@@ -19,6 +19,8 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
 /**
  * Everything one row of New Subtitles draws: the listing, its status, the episode's title, the
  * subtitle's language and flags as Edit Subtitles reads them, a track's title, and the alerts.
+ * `fileLanguages` names each language of a VobSub file that holds several, by its lowercase code,
+ * and is empty for any other subtitle, so {@see languages()} answers what the row shows.
  *
  * The flags are drawn through {@see flags()}, in the order of {@see TrackFlag}, so the row reads
  * them as Edit Subtitles and a title's Tracks tab do.
@@ -49,6 +51,7 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  */
 final readonly class NewSubtitlePageRow
 {
+    /** @param array<string, string> $fileLanguages */
     public function __construct(
         public NewSubtitleListing $listing,
         public NewSubtitlesView $status,
@@ -83,7 +86,14 @@ final readonly class NewSubtitlePageRow
         public bool $speechHint = false,
         public string $managerConnection = '',
         public bool $managerConnected = false,
+        public array $fileLanguages = [],
     ) {}
+
+    /** @return array<string, string> The name of each language the row shows, by its lowercase code, or none. */
+    public function languages(): array
+    {
+        return $this->fileLanguages !== [] ? $this->fileLanguages : ($this->languageCode === '' ? [] : [$this->languageCode => $this->languageName]);
+    }
 
     public function withJustMarked(): self
     {

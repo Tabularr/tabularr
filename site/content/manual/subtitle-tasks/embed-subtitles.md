@@ -27,9 +27,9 @@ The task reads each file's language and type from its name, as `Show - S01E01.en
 A run you start on a library or a folder looks in the library database for its files, so a file copied in since the last scan is found only by a run that reads the disk: one that names the file, one that a trigger or an API call starts, or one with *File List Source* set to *Disk*. A folder outside every library, and a library whose first scan has not finished, is read from the disk.
 
 1. It takes each MKV and MP4 of the run. Another container is skipped unless *Convert Video to MKV* is on.
-2. It finds the subtitle files beside the video that share its name and have an extension of *Subtitle Formats to Embed*. A VobSub `.idx` is embedded with its `.sub`.
-3. A file whose name carries no language takes one from *Missing Subtitle Language*: none, the language its text reads as, or the one language you set. It keeps the files in a language of *Subtitle Languages to Embed*, or every file when that is blank.
-4. With *Keep Embedded Subtitle Files* and *Keep Existing Subtitle Tracks* on, it leaves out a text file an MKV already carries: a track of the same format, language, and forced flag with as many lines. A video that carries every file is left with "The video already carries every subtitle file beside it".
+2. It finds the subtitle files beside the video that share its name and have an extension of *Subtitle Formats to Embed*. A VobSub `.idx` is embedded with its `.sub`, and one that holds several languages adds [a track for each](#a-vobsub-file-with-several-languages).
+3. A file whose name carries no language takes one from *Missing Subtitle Language*: none, the language its text reads as, or the one language you set. A VobSub file names its languages inside, and goes by those when its name carries none. The task keeps the files in a language of *Subtitle Languages to Embed*, or every file when that is blank.
+4. With *Keep Embedded Subtitle Files* and *Keep Existing Subtitle Tracks* on, it leaves out a text file an MKV already carries: a track of the same format, language, and forced flag with as many lines. It leaves out a VobSub language the same way, by its number of pictures. A video that carries all of them is left with "The video already carries every subtitle this run would embed".
 5. It converts each text file to UTF-8 for the embed when it is in another encoding, and with *Clean New Subtitle Tracks* on cleans it on the way, as {task:4b48ea81} cleans a file. The files beside the video stay as they are.
 6. It writes a new video with mkvmerge, or with FFmpeg for an MP4 that keeps its container. With *Keep Existing Subtitle Tracks* on, the video keeps its tracks and gains the new ones. With it off, the new tracks replace every subtitle track the video held. A video that cannot be read whole, as from a failing disk, stays as it was.
 7. It keeps the original video and installs the new one in its place. With *Keep Embedded Subtitle Files* off, its default, each embedded file moves to the trash.
@@ -44,7 +44,7 @@ The task never holds its output in *Staged Files*. The original video moves to [
 
 <!-- task:needs 22da6dcb -->
 
-It needs mkvmerge for an MKV and for *Convert Video to MKV*, and FFmpeg for an MP4 that keeps its container. {page:Settings.Tools} shows where Tabularr finds each tool. *Detect from Text* reads the subtitle's text, so it works for SRT, ASS, SSA, and VTT files, and leaves an image subtitle undetermined.
+It needs mkvmerge for an MKV and for *Convert Video to MKV*, and FFmpeg for an MP4 that keeps its container. {page:Settings.Tools} shows where Tabularr finds each tool. *Detect from Text* reads the subtitle's text, so it works for SRT, ASS, SSA, and VTT files, and leaves an image subtitle undetermined, except a VobSub file, which names its own languages.
 
 ## Options
 
@@ -52,11 +52,11 @@ It needs mkvmerge for an MKV and for *Convert Video to MKV*, and FFmpeg for an M
 
 ### Subtitle Languages to Embed and Missing Subtitle Language
 
-A file's language comes from its name first. *Missing Subtitle Language* decides for a file whose name carries none:
+A file's language comes from its name first, and the language of a VobSub file whose name carries none comes from the file. *Missing Subtitle Language* decides for any other file whose name carries none:
 
 - *Undetermined* embeds it with no language.
 - *Detect from Text* reads its text and embeds it as the language found, or as undetermined when the text is short or unclear.
-- *Set Language* gives it the one language of *Language to Set*.
+- *Set Language* gives it the one language of *Language to Set*. A VobSub file with one language gets it too.
 
 *Subtitle Languages to Embed* then keeps the files in its languages, after *Missing Subtitle Language* has decided.
 
@@ -92,11 +92,17 @@ A video whose folder Tabularr may not list fails with "Could not look for subtit
 
 ### A second run knows an MKV's files only
 
-With *Keep Embedded Subtitle Files* on, the files stay beside the video. A second run over an MKV compares each text file with the tracks the media information lists, and leaves out the ones the video carries. An MP4's timed text and an image file such as PGS carry no line count to compare, so a second run over an MP4, or with an image file, embeds them again. Leave *Keep Embedded Subtitle Files* off for those, so each file is in the video once.
+With *Keep Embedded Subtitle Files* on, the files stay beside the video. A second run over an MKV compares each text file with the tracks the media information lists, and leaves out the ones the video carries. A VobSub file is compared by its pictures. An MP4's timed text and a PGS file carry no count to compare, so a second run over an MP4, or with a PGS file, embeds them again. Leave *Keep Embedded Subtitle Files* off for those, so each file is in the video once.
 
 A schedule and a trigger therefore cannot run the task with *Keep Embedded Subtitle Files* on, unless *Keep Existing Subtitle Tracks* and *Convert Video to MKV* are on too, so that every video ends as an MKV whose tracks the next run checks. Bazarr calls a trigger once for each subtitle it saves beside a video, so each call would embed the subtitles beside an MP4 again, and the video would hold the same subtitle more than once. [A trigger whose preset would change the video again at each call](/manual/settings/triggers#a-trigger-whose-preset-would-change-the-video-again-at-each-call) says what happens to a trigger saved with it.
 
 A file cleaned on the way in, with *Clean New Subtitle Tracks* on, may lose lines, and then reads as a different file on the next run. Turn *Keep Existing Subtitle Tracks* off for that run, so the new tracks replace the old ones.
+
+### A VobSub file with several languages
+
+A VobSub `.idx` from a DVD often holds several languages. Each becomes a track of its own, with its own language and title, and *Subtitle Languages to Embed* picks among them one by one. A language in the file's name, as in `Show - S01E01.en.idx`, is not used for such a file, because the name has room for one language only, while a label such as `.forced` or `.sdh` goes to every track of the file.
+
+When *Subtitle Languages to Embed* leaves out one of the languages, the `.idx` and its `.sub` stay beside the video, even with *Keep Embedded Subtitle Files* off, because they hold the language that is not in the video. The run names it: "Left out of Show - S01E01.en.idx: French. The file stays beside the video, because it holds that language." A later run that takes French adds that track alone, and then moves both files to the trash.
 
 ### A language must be in the name
 

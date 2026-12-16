@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Inventory;
 
 use App\Config\SettingsRegistry;
+use App\Core\Utils\LanguageUtils;
 
 /**
  * One subtitle a video has, external or embedded, as every layer of the subtitle manager
@@ -13,15 +14,18 @@ use App\Config\SettingsRegistry;
  * An external source is the video's id plus the subtitle's path, dated by the subtitle file.
  * An embedded one is the video's id plus the track's `unique_id`, with `stream_order` when
  * the track has none, dated by the video. An external source's fingerprint and cue count are
- * null until {@see ExternalSubtitleReader} reads the file, because the inventory reads no
- * file. `hearingImpaired` also reads a track's title, while `hearingImpairedFlag` is only
+ * null until {@see ExternalSubtitleReader} reads the file, because the inventory reads no file
+ * but a VobSub index. `hearingImpaired` also reads a track's title, while `hearingImpairedFlag` is only
  * what the file marks: the name's tag, or the track's flag as MediaInfo reports it, which it
  * does for Matroska from 26.05. `visualImpaired` and `original` are an embedded track's own
- * flags, and an external file has neither. {@see SubtitleInventoryFactory} builds both kinds.
+ * flags, and an external file has neither. `language` and `languageCode` are those of a file's
+ * name, and `fileLanguages` are the codes a VobSub file with several languages names itself, as
+ * {@see VobSubLanguages} reads them, or none. {@see SubtitleInventoryFactory} builds both kinds.
  * See docs/SUBTITLE_MANAGER.md "Sources and identity".
  */
 final readonly class SubtitleSource
 {
+    /** @param list<string> $fileLanguages */
     public function __construct(
         public SubtitleOrigin $origin,
         public int $videoId,
@@ -46,7 +50,27 @@ final readonly class SubtitleSource
         public bool $hearingImpairedFlag = false,
         public bool $visualImpaired = false,
         public bool $original = false,
+        public array $fileLanguages = [],
     ) {}
+
+    /**
+     * The code of each language the subtitle is shown and filtered by: those of a VobSub file that
+     * holds several, or else the one language of its name or its track, or none.
+     *
+     * @return list<string>
+     */
+    public function languageCodes(): array
+    {
+        return $this->fileLanguages !== [] ? $this->fileLanguages : ($this->languageCode === '' ? [] : [$this->languageCode]);
+    }
+
+    /** The names of those languages, as `English` or `English, French`, or an empty text for none. */
+    public function languageName(LanguageUtils $languages): string
+    {
+        return $this->fileLanguages !== []
+            ? implode(', ', array_map($languages->displayName(...), $this->fileLanguages))
+            : ($this->languageCode === '' ? '' : $languages->displayName($this->language !== '' ? $this->language : $this->languageCode));
+    }
 
     /**
      * The identity every layer names this source by, stable across requests.

@@ -46,7 +46,6 @@ use App\Tasks\Logging\BatchLogPresenter;
         'check_file_use'      => false,
         'skip_processed'      => false,
         'include_extensions'  => ['@video'],
-        'write_log_file'      => false,
         'streaming_platforms' => [],
         'exclude_paths'       => SpecialsPathFilter::EXCLUDE_PATHS,
         'ignore_unknown'      => self::DEFAULT_IGNORE_UNKNOWN_PLATFORMS,

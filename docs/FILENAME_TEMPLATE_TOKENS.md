@@ -199,7 +199,7 @@ The modifiers a row may carry are the ones both engines implement:
 | Modifier | What the builder writes |
 |---|---|
 | `wrap` | `{[Token]}`, `{(Token)}`, `{ - Token}`, `{-Token}`, or `{.Token}`, so a blank value drops the wrap with it. |
-| `truncate` | `{Token:30}` from the end, `{Token:-30}` from the start. |
+| `truncate` | `{Token:30}` from the end, `{Token:-30}` from the start. `{Episode Title}` and `{Episode CleanTitle}` of a file of several episodes keep the first and the last title around an ellipsis when all of them pass the length, the first title before one when those two pass it as well, and otherwise as much of the first title as fits. Their length counts bytes of UTF-8, as in Sonarr, and a negative one cuts nothing. |
 | `name` | `{Custom Format:Name}`, one named format. |
 | `edition` | `{edition-{Edition Tags}}`, which prints the braces Radarr writes. |
 | `imdb`, `tmdb`, `tvdb` | `{imdb-{ImdbId}}`, `{tmdb-{TmdbId}}`, or `{tvdb-{TvdbId}}`, the same form, offered on its own ID. |
@@ -231,8 +231,8 @@ a modifier outside the list above.
 | `{Episode}` / `{episode:00}` | `episode` | `entry.number` | Padding via `:00`. |
 | `{Absolute}` / `{absolute:000}` | `absolute` | `entry.absolute_number` | Padding via `:000`. |
 | `{Air Date}` / `{Air-Date}` | `airdate` | `entry.release_date` | Spaces, separator rewrites. |
-| `{Episode Title}` | `episodetitle` | `entry.name` | The episode title without the dots, question marks, and spaces at its end, as Sonarr writes it. A file of several episodes joins their titles with "and", each ended that way first. |
-| `{Episode CleanTitle}` | `episodecleantitle` | `entry.name` | Sonarr CleanTitle of the same text. |
+| `{Episode Title}` | `episodetitle` | `entry.name` | The episode title without the dots, question marks, and spaces at its end, as Sonarr writes it. A file of several episodes joins their titles with " + ". `ArrNameFormatter::episodeTitles()` ends each title that way first, takes off a part ending such as `(1)`, `Part 2`, or `Pt. 2`, and writes a title that comes up again once, as Sonarr does. |
+| `{Episode CleanTitle}` | `episodecleantitle` | `entry.name` | Sonarr's CleanTitle of each title, joined with ` and ` for a file of several episodes. |
 | `{Original Title}` | `originaltitle` | | Empty. Scene name is not stored. |
 | `{Original Filename}` | `originalfilename` | | Empty. Scene filename is not stored. |
 | `{Release Group}` | `releasegroup` | `mediamanager_file.release_group`, `release.release_group` | Servarr then release. |

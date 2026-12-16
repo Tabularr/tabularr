@@ -69,7 +69,7 @@ final class LogFileAppendTest extends TestCase
             $config = self::createStub(Config::class);
             $config->method('settingInt')->willReturn(0);
             $runOptions = self::createStub(RunOptions::class);
-            $runOptions->method('isWriteLogFile')->willReturn(true);
+            $runOptions->method('logsToFile')->willReturn(true);
             $sink = new FileLogSink(new SystemMonotonicClock(), $config, $runOptions, $path, false, 0, static function (string $text): void {});
 
             $sink->write(self::record('before the disk filled'));

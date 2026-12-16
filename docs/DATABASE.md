@@ -505,6 +505,21 @@ recorded again while its titles are owed gets a new `id`, so its row stays for t
 which owes the titles again under the latest change. The step records no connection there, because
 a change before the update already owed its titles in `media_title_owed_merges`.
 
+`V337SavedRunsWriteTheirLogFile` turns Write to Log File on wherever a preset, a schedule, or a
+stored run of one of 15 Find and Check tasks holds it off. Off was the default of those tasks while
+every run wrote its log file whatever the option said, so a preset saved with the dialog's values
+holds it without a person having chosen it. The tasks start with the option on since the step, and
+on every other task a stored off is a person's choice and stays.
+
+`V338ReleasedTitles` makes `mediamanager_released_titles`, which keeps what Add Titles Back needs of
+a title its media manager no longer holds. MEDIA_MANAGERS.md has its rules. The step fills nothing,
+because the facts of a title released before it are gone.
+
+`V339VobSubLanguagesOwed` adds `media_new_subtitles.owes_languages` and sets it on the rows of VobSub
+files, whose other languages are in the files. The step opens no file, because a disk may be away
+while the database updates, and Read New Subtitles reads them afterward. SUBTITLE_MANAGER.md has the
+rules of the column beside it.
+
 ### Change journal
 
 `Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write

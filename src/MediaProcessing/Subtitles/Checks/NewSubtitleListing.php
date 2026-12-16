@@ -74,6 +74,12 @@ final readonly class NewSubtitleListing
         );
     }
 
+    /** @return list<string> The uppercase code of each language of the subtitle, which is several for a VobSub file alone. */
+    public function languages(): array
+    {
+        return SubtitleLanguageList::codes($this->language);
+    }
+
     /** A text MediaInfo read, or null for none or only spaces. */
     private static function text(mixed $value): ?string
     {

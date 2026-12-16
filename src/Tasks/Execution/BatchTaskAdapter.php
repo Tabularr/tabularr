@@ -408,9 +408,10 @@ final class BatchTaskAdapter implements ExecutableTask
             return Result::successWithObject($summary, 'Task completed.', LogLevel::Verbose)->withCategory(LogCategory::forClass(self::class));
 
         } catch (\Throwable $e) {
-            $this->logger->error('Task failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
             $reporter->emit('failed', 0, 'Task failed: ' . $e->getMessage(), null, 'error');
-            return Result::runtimeFailure('Task failed: ' . $e->getMessage())->withCategory(LogCategory::forClass(self::class));
+            return Result::runtimeFailure('Task failed: ' . $e->getMessage())
+                ->withCategory(LogCategory::forClass(self::class))
+                ->log($this->resultHandler, __METHOD__);
         }
     }
 

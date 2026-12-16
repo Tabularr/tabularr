@@ -9,7 +9,6 @@ use App\Tasks\Execution\TaskWorkerRunner;
 require_once __DIR__ . '/_cli_bootstrap.php';
 
 [, $container] = cli_boot([
-    'write-log-file' => true,   // a worker with no log file is a worker you cannot debug
     'formatting' => false,  // no terminal in background worker
 ]);
 

@@ -119,6 +119,36 @@ final class SplitSegmentNamerTest extends TestCase
             ],
         ];
 
+        yield 'titles joined with a plus sign, as Sonarr joins them' => [
+            'Show - S01E01-E02 - Rock and Roll + Bread and Butter -GRP.mkv',
+            1,
+            [1, 2],
+            [
+                self::ep('S01', 'E01', 'Rock and Roll', 'Show - ', ' - ', ' -GRP'),
+                self::ep('S01', 'E02', 'Bread and Butter', 'Show - ', ' - ', ' -GRP'),
+            ],
+        ];
+
+        yield 'a plus sign inside a title joins nothing when "and" gives one title per episode' => [
+            'S01E01-E02 One + One + One and Two.mkv',
+            1,
+            [1, 2],
+            [
+                self::ep('S01', 'E01', 'One + One + One'),
+                self::ep('S01', 'E02', 'Two'),
+            ],
+        ];
+
+        yield 'a plus sign inside the first title stays in it when there are more pieces than episodes' => [
+            'S01E01-E02 Romeo + Juliet + Fire.mkv',
+            1,
+            [1, 2],
+            [
+                self::ep('S01', 'E01', 'Romeo + Juliet'),
+                self::ep('S01', 'E02', 'Fire'),
+            ],
+        ];
+
         yield 'one title for three episodes leaves the rest blank' => [
             'S01E01-E03 Only One Title.mkv',
             1,

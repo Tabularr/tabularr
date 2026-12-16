@@ -62,7 +62,6 @@ use App\Tasks\Facts\LiveFileQuery;
         'include_extensions'   => ['mkv'],
         'check_file_use' => false,
         'skip_processed' => false,
-        'write_log_file'        => false,
         'max_skips'      => self::DEFAULT_MAX_SKIPS,
     ],
     optionsSchema: [

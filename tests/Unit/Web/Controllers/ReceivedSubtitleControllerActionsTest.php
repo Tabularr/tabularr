@@ -23,6 +23,7 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryRepository;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
 use App\MediaProcessing\Subtitles\Inventory\VideoMatcher;
+use App\MediaProcessing\Subtitles\Inventory\VobSubLanguages;
 use App\MediaProcessing\Subtitles\Received\ReceivedSubtitleAnalysis;
 use App\MediaProcessing\Subtitles\Received\ReceivedSubtitleFile;
 use App\MediaProcessing\Subtitles\Received\ReceivedSubtitleStaging;
@@ -86,6 +87,7 @@ final class ReceivedSubtitleControllerActionsTest extends TestCase
             $this->extensionGroups(),
             $handler,
             $logger,
+            new VobSubLanguages(new LanguageUtils()),
         );
         $libraries = self::createStub(LibraryRepository::class);
         $libraries->method('listPathStrings')->willReturn(\App\Core\Models\Result::successWithArray([$this->root . '/library']));

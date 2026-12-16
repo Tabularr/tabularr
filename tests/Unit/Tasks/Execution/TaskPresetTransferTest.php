@@ -173,7 +173,7 @@ final class TaskPresetTransferTest extends TestCase
 
         self::assertTrue($exported->isSuccess(), $exported->getMessage());
         self::assertSame(
-            '{"format":"task-preset","version":3,"task_key":"f1c7e0a1","task":"Fixture Built-In Task","name":"Wide Lines","description":"Merges lines.","options":{"merge_lines":true,"languages":["en","ja"]}}',
+            '{"format":"task-preset","version":4,"task_key":"f1c7e0a1","task":"Fixture Built-In Task","name":"Wide Lines","description":"Merges lines.","options":{"merge_lines":true,"languages":["en","ja"]}}',
             $exported->getValue(),
         );
     }
@@ -189,6 +189,18 @@ final class TaskPresetTransferTest extends TestCase
 
         self::assertSame([], $preset->problems);
         self::assertSame(['allow_unconfirmed_cuts' => true, 'delay_seconds' => 3, 'include_extensions' => ['mkv'], 'black_min_seconds' => 0.2], $preset->options);
+    }
+
+    /** A preset from before Write to Log File decided for a run holds the old default, off, which is read as on. */
+    public function testAPresetFromBeforeTheLogFileOptionDecidedKeepsItsLogFile(): void
+    {
+        $find = (new TaskRegistry())->keyFor(\App\Tasks\User\Find\FindMixedResolution::class);
+
+        $older = $this->read(self::json(['version' => 3, 'task_key' => $find, 'options' => ['write_log_file' => false]]));
+        $current = $this->read(self::json(['task_key' => $find, 'options' => ['write_log_file' => false]]));
+
+        self::assertSame(['write_log_file' => true], $older->options);
+        self::assertSame(['write_log_file' => false], $current->options);
     }
 
     /**

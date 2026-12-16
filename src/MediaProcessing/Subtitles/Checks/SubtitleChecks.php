@@ -16,6 +16,7 @@ use App\Core\Utils\SubtitleLanguageFromName;
 use App\Library\Extensions\FileTypeService;
 use App\Library\Rename\SidecarFiles;
 use App\Library\Scanner\EdgeHashProcessor;
+use App\MediaProcessing\Subtitles\Inventory\VobSubLanguages;
 
 /**
  * The one service every source calls to add a subtitle to the New Subtitles page, mark it as
@@ -75,6 +76,7 @@ class SubtitleChecks
         private readonly ResultHandler $resultHandler,
         private readonly SubtitleLanguageFromName $languageFromName,
         private readonly LanguageUtils $languages,
+        private readonly VobSubLanguages $vobSubLanguages,
     ) {}
 
     /**
@@ -192,10 +194,21 @@ class SubtitleChecks
         return $code === '' ? null : $code;
     }
 
-    /** The language a subtitle file's name claims, as an uppercase two-letter code, or null. */
+    /**
+     * The languages of a subtitle file as {@see SubtitleLanguageList} holds them: those a VobSub file
+     * with several names itself, and otherwise the one its file name claims, or null. A VobSub file
+     * that cannot be read goes by its file name.
+     */
     private function languageOf(CheckedFile $subtitle): ?string
     {
-        $code = $this->languageFromName->resolve(basename($subtitle->path));
+        $held = $this->vobSubLanguages->of($subtitle->path)->log($this->resultHandler, __METHOD__);
+
+        return $held->isSuccess() && $held->getValue() !== [] ? SubtitleLanguageList::of($held->getValue()) : $this->languageOfName(basename($subtitle->path));
+    }
+
+    private function languageOfName(string $fileName): ?string
+    {
+        $code = $this->languageFromName->resolve($fileName);
 
         return $code === null ? null : strtoupper($code);
     }
@@ -253,8 +266,11 @@ class SubtitleChecks
                 if (VobSubPair::indexOf($file['filePath']) !== null) {
                     continue;
                 }
-                $code = $this->languageFromName->resolve($file['fileName']);
-                $language = $code === null ? null : strtoupper($code);
+                $held = $this->vobSubLanguages->of($file['filePath'])->log($this->resultHandler, __METHOD__);
+                if ($held->isFailure()) {
+                    continue;
+                }
+                $language = SubtitleLanguageList::of($held->getValue()) ?? $this->languageOfName($file['fileName']);
                 if (!$settings->listsLanguage($language)) {
                     $language === null ? $leftOutNoLanguage++ : $leftOutLanguage++;
                     continue;
@@ -302,6 +318,55 @@ class SubtitleChecks
         $answer = new ExistingSubtitlesListed($named->getValue(), $listed, $listedTracks, $leftOutLanguage, $leftOutNoLanguage, $leftOutTracks);
 
         return Result::successWithObject($answer, $answer->sentence(), LogLevel::Info)->withCategory(self::category());
+    }
+
+    /**
+     * Whether a VobSub file listed before New Subtitles named every language of one is still to be
+     * read for its languages.
+     *
+     * @return Result<bool>
+     */
+    public function owesLanguages(): Result
+    {
+        $owed = $this->repository->rowsOwingLanguages(0, 1);
+
+        return $owed->isFailure() ? $owed : Result::successWithBool($owed->getValue() !== [], 'Asked whether a VobSub subtitle waits for its languages.', LogLevel::Debug);
+    }
+
+    /**
+     * Reads the languages of the VobSub files {@see owesLanguages()} asks about. A file that cannot
+     * be read, as on a drive that is away, keeps its mark, so the next call reads it.
+     *
+     * @param callable(): bool $goesOn whether to read the next file
+     * @return Result<list<int>> the ids of the rows whose file was read
+     */
+    public function readOwedLanguages(callable $goesOn): Result
+    {
+        $read = [];
+        $after = 0;
+        do {
+            $page = $this->repository->rowsOwingLanguages($after, self::MARK_CHUNK);
+            if ($page->isFailure()) {
+                return $page;
+            }
+            foreach ($page->getValue() as $row) {
+                if (!$goesOn()) {
+                    return Result::successWithArray($read, 'Stopped reading the languages of VobSub subtitles.', LogLevel::Debug);
+                }
+                $after = $row['id'];
+                $held = $this->vobSubLanguages->of($row['filePath'])->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
+                if ($held->isFailure()) {
+                    continue;
+                }
+                $saved = $this->repository->saveOwedLanguages($row['id'], SubtitleLanguageList::of($held->getValue()));
+                if ($saved->isFailure()) {
+                    return $saved;
+                }
+                $read[] = $row['id'];
+            }
+        } while (count($page->getValue()) === self::MARK_CHUNK);
+
+        return Result::successWithArray($read, sprintf('Read the languages of %d VobSub subtitle(s).', count($read)), LogLevel::Debug);
     }
 
     /**
@@ -505,11 +570,12 @@ class SubtitleChecks
      * Reports that Tabularr embedded a subtitle file with this content into a new video as a
      * track, so the row of the media item's file that held the content, and its check, move into
      * the track as {@see subtitleEmbedded()} describes. A content the page holds no file of is
-     * ignored, because the file was an existing subtitle the page never listed.
+     * ignored, because the file was an existing subtitle the page never listed. A file with several
+     * languages passes the track's own as `$trackLanguage`, and any other track keeps the file's.
      *
      * @return Result<SubtitleArrival>
      */
-    public function contentEmbedded(string $subtitleHash, int $newVideoFileId, int $trackNumber, string $trackHash): Result
+    public function contentEmbedded(string $subtitleHash, int $newVideoFileId, int $trackNumber, string $trackHash, ?string $trackLanguage = null): Result
     {
         $read = $this->repository->file($newVideoFileId);
         if ($read->isFailure()) {
@@ -533,7 +599,7 @@ class SubtitleChecks
             return self::arrival(SubtitleArrivalKind::Ignored, null, 'The page holds no file with the embedded content.');
         }
 
-        return $this->subtitleEmbedded($file->mediaFileId, $newVideoFileId, $trackNumber, $trackHash);
+        return $this->subtitleEmbedded($file->mediaFileId, $newVideoFileId, $trackNumber, $trackHash, $trackLanguage);
     }
 
     /**
@@ -999,7 +1065,7 @@ class SubtitleChecks
      *
      * @return Result<SubtitleArrival>
      */
-    public function subtitleEmbedded(int $subtitleFileId, int $newVideoFileId, int $trackNumber, string $trackHash): Result
+    public function subtitleEmbedded(int $subtitleFileId, int $newVideoFileId, int $trackNumber, string $trackHash, ?string $trackLanguage = null): Result
     {
         $row = $this->rowOfFile($subtitleFileId);
         if ($row->isFailure()) {
@@ -1019,7 +1085,9 @@ class SubtitleChecks
             return $withHash;
         }
         $video = $withHash->getValue();
-        $track = new NewSubtitleRow((int) $video->mediaItemId, $video->id, $trackNumber, $trackHash, $earlier->source, $earlier->reason, $earlier->listedAt, null, null, $earlier->language, $earlier->ignoredAt);
+        // A track has one language, so one that names none takes no language of a file with several.
+        $language = self::trackLanguage($trackLanguage) ?? (count(SubtitleLanguageList::codes($earlier->language)) > 1 ? null : $earlier->language);
+        $track = new NewSubtitleRow((int) $video->mediaItemId, $video->id, $trackNumber, $trackHash, $earlier->source, $earlier->reason, $earlier->listedAt, null, null, $language, $earlier->ignoredAt);
         if ($earlier->isWaiting()) {
             return $this->insert($track, null);
         }

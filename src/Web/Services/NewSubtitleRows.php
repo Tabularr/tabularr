@@ -655,6 +655,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
             offersSpeechCheck: $comparedVideo !== null && $speech === null && !$unreadable,
             speechHint: $timingInQuestion && $speechSetting !== SpeechCheckSetting::EveryNewSubtitle
                 && ($comparison?->status !== SubtitleComparisonStatus::NoReference || ($alerts->kinds & NewSubtitleAlertKind::Timing->bit()) !== 0),
+            fileLanguages: $this->languagesOfVobSub($listing, $languageCode),
         );
     }
 
@@ -700,6 +701,22 @@ readonly class NewSubtitleRows implements NewSubtitleReads
         $tags = $this->names->parse($listing->fileName, $stem);
 
         return [$tags->languageCode, $tags->language, $tags->forced, $tags->default, $tags->hearingImpaired, $tags->commentary, '', ''];
+    }
+
+    /**
+     * The name of each language of a VobSub file that goes by its own languages, by lowercase code,
+     * as the row in the database holds them, or none for a subtitle that goes by its name.
+     *
+     * @return array<string, string>
+     */
+    private function languagesOfVobSub(NewSubtitleListing $listing, string $nameCode): array
+    {
+        $codes = array_map(strtolower(...), $listing->languages());
+        if ($listing->isTrack() || $codes === [$nameCode] || strtolower(pathinfo($listing->fileName, PATHINFO_EXTENSION)) !== 'idx') {
+            return [];
+        }
+
+        return array_combine($codes, array_map($this->languages->displayName(...), $codes));
     }
 
     /**

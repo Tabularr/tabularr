@@ -907,9 +907,11 @@ class TaskQueueRepository
      * The paths the running jobs of `$taskKeys` hold, read once for every question asked of them.
      *
      * @param string[] $taskKeys The tasks that change files.
+     * @param string|null $startedBy Takes only the runs that started at this time or before it, as
+     *        {@see DbClock} writes it, or every run at work when null.
      * @return Result<PathHolds>
      */
-    public function runningPathHolds(array $taskKeys, WholeLibraryFolders $libraries): Result
+    public function runningPathHolds(array $taskKeys, WholeLibraryFolders $libraries, ?string $startedBy = null): Result
     {
         $keys = Json::encodeValue(array_values($taskKeys));
         if ($keys === null) {
@@ -918,8 +920,8 @@ class TaskQueueRepository
         /* sql-identifier: lifecycle values come from JobLifecycle enum cases */
         $rows = $this->sqliteStatementRunner->fetchAll(
             'SELECT /* bulk-read-allow: the runs at work now, which the worker cap bounds */ id, task_key, target_paths_json, options_json
-               FROM jobs WHERE status IN (' . JobLifecycle::activeSqlList() . ') AND task_key IN (SELECT value FROM json_each(:task_keys)) ORDER BY id',
-            [':task_keys' => [$keys, SQLITE3_TEXT]],
+               FROM jobs WHERE status IN (' . JobLifecycle::activeSqlList() . ') AND task_key IN (SELECT value FROM json_each(:task_keys)) AND (:started_by IS NULL OR started_at <= :started_by) ORDER BY id',
+            [':task_keys' => [$keys, SQLITE3_TEXT], ':started_by' => [$startedBy, $startedBy === null ? SQLITE3_NULL : SQLITE3_TEXT]],
             'runningPathHolds',
             LogCategory::forClass(self::class),
         );

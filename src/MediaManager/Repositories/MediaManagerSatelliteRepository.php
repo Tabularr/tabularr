@@ -344,28 +344,41 @@ class MediaManagerSatelliteRepository
     }
 
     /**
-     * What a media manager last held about each title, from its winning `mediamanager_titles`
-     * row, for adding a title back. A title no media manager held has no entry. A connection that is
-     * off or deleted counts, because it is the one that last held the title, and adding to it is
-     * refused with a reason that names it.
+     * What a media manager last held each title with, for adding the title back: its winning
+     * `mediamanager_titles` row, or, when that row holds no quality profile or there is none, what
+     * {@see MediaManagerTitleRepository::release()} kept as the manager let the title go. A title
+     * no media manager held has no entry. A connection that is off or deleted counts, because it is
+     * the one that last held the title, and adding to it is refused with a reason that names it.
+     *
+     * What a manager let go counts only while the title's library is not bound to another one,
+     * because a title bound to another connection goes by what that connection holds.
      *
      * @param list<int> $titleIds
      * @return Result<array<int, MediaManagerTitleAddFacts>> keyed by media_titles id
      */
     public function findAddFacts(array $titleIds): Result
     {
+        $binding = MediaManagerLibraryBindingSql::forTitlePath('mt.title_path');
         $facts = [];
         foreach (array_chunk(array_values(array_unique($titleIds)), 500) as $chunk) {
             $in = SqlFragment::inList('mt.id', $chunk, new SqlPlaceholderAllocator('title'));
-            /* sql-identifier: the winning subquery uses a static correlation and no placeholder */
+            /* sql-identifier: the winning subquery uses a static correlation and no placeholder, and the binding is a static fragment */
             $rows = $this->sqliteStatementRunner->fetchAll(
                 'SELECT mt.id AS media_title_id, st.connection_id, st.service, st.quality_profile, st.monitored,
                         st.genres_json, st.tvdb_id, st.tmdb_id, st.musicbrainz_artist_id,
-                        st.musicbrainz_release_group_id, st.artist_title, st.series_type
+                        st.musicbrainz_release_group_id, st.artist_title, st.series_type, 0 AS released, NULL AS released_at
                  FROM media_titles mt
                  JOIN mediamanager_titles st ON st.id = ' . MediaManagerWinningRow::titleWinningIdSubquery('mt.id', everyConnection: true) . '
-                 WHERE ' . $in->sql,
-                $in->bindings,
+                 WHERE ' . $in->sql . '
+                 UNION ALL
+                 SELECT mt.id, r.connection_id, r.service, r.quality_profile, r.monitored,
+                        r.genres_json, r.tvdb_id, r.tmdb_id, r.musicbrainz_artist_id,
+                        r.musicbrainz_release_group_id, r.artist_title, r.series_type, 1, r.released_at
+                 FROM media_titles mt
+                 JOIN mediamanager_released_titles r ON r.media_title_id = mt.id
+                 WHERE ' . $in->sql . ' AND r.connection_id = COALESCE(' . $binding->sql . ', r.connection_id)
+                 ORDER BY 1, released, released_at DESC, connection_id',
+                $in->bindings + $binding->bindings,
                 __METHOD__,
                 LogCategory::forClass(self::class),
             )->log($this->resultHandler, __METHOD__);
@@ -373,26 +386,37 @@ class MediaManagerSatelliteRepository
                 return $rows;
             }
             foreach ($rows->getValue() as $row) {
-                $genres = Json::decodeArrayOrEmpty(RowCast::string($row['genres_json'] ?? null));
-                $facts[RowCast::int($row['media_title_id'])] = new MediaManagerTitleAddFacts(
-                    RowCast::int($row['media_title_id']),
-                    RowCast::int($row['connection_id']),
-                    RowCast::string($row['service'] ?? null),
-                    trim(RowCast::string($row['quality_profile'] ?? null)),
-                    RowCast::int($row['monitored'] ?? 0) === 1,
-                    array_values(array_filter(array_map(Cast::toString(...), $genres), static fn(string $genre): bool => $genre !== '')),
-                    RowCast::nullableInt($row['tvdb_id'] ?? null),
-                    RowCast::nullableInt($row['tmdb_id'] ?? null),
-                    RowCast::nullableString($row['musicbrainz_artist_id'] ?? null),
-                    RowCast::nullableString($row['musicbrainz_release_group_id'] ?? null),
-                    RowCast::string($row['artist_title'] ?? null),
-                    SonarrSeriesType::of($row['series_type'] ?? null),
-                );
+                $titleId = RowCast::int($row['media_title_id']);
+                if (isset($facts[$titleId]) && $facts[$titleId]->qualityProfile !== '') {
+                    continue;
+                }
+                $facts[$titleId] = self::addFacts($titleId, $row);
             }
         }
 
         return Result::successWithArray($facts, 'Read the media manager facts of ' . CountFormatter::withNoun(count($facts), 'title', 'titles') . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** @param array<string, mixed> $row */
+    private static function addFacts(int $titleId, array $row): MediaManagerTitleAddFacts
+    {
+        $genres = Json::decodeArrayOrEmpty(RowCast::string($row['genres_json'] ?? null));
+
+        return new MediaManagerTitleAddFacts(
+            $titleId,
+            RowCast::int($row['connection_id']),
+            RowCast::string($row['service'] ?? null),
+            trim(RowCast::string($row['quality_profile'] ?? null)),
+            RowCast::int($row['monitored'] ?? 0) === 1,
+            array_values(array_filter(array_map(Cast::toString(...), $genres), static fn(string $genre): bool => $genre !== '')),
+            RowCast::nullableInt($row['tvdb_id'] ?? null),
+            RowCast::nullableInt($row['tmdb_id'] ?? null),
+            RowCast::nullableString($row['musicbrainz_artist_id'] ?? null),
+            RowCast::nullableString($row['musicbrainz_release_group_id'] ?? null),
+            RowCast::string($row['artist_title'] ?? null),
+            SonarrSeriesType::of($row['series_type'] ?? null),
+        );
     }
 
     /**

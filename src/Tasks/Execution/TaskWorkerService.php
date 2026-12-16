@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
+use App\Config\Cli\RunEnvironment;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Config\Loading\ConfigSettingsHydrator;
@@ -41,6 +42,7 @@ use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Models\TaskRunSummary;
 use App\Tasks\Execution\Models\TaskTerminalVerdict;
 use App\Tasks\Execution\Support\DesktopNotice;
+use App\Tasks\Execution\Support\RunLogFile;
 use App\Tasks\Execution\Support\TaskProgressReporterFactory;
 use App\Tasks\Execution\Support\TaskRunEventRecorder;
 use App\Tasks\Execution\Support\TaskTargetWait;
@@ -57,7 +59,7 @@ class TaskWorkerService
      * The variables a run publishes to its own subprocesses for as long as it runs. They are
      * cleared when it ends, and a new worker starts with them blank.
      */
-    public const array RUN_ENVIRONMENT = ['TASK_JOB_ID', 'TASK_ID', 'TASK_HANDLE', 'TASK_TRIGGER_SOURCE', 'TASK_STARTED_AT'];
+    public const array RUN_ENVIRONMENT = RunEnvironment::NAMES;
     public function __construct(
         private readonly TaskJobRepository           $taskJobRepository,
         private readonly TaskJobLifecycleRepository  $taskJobLifecycleRepository,
@@ -299,9 +301,11 @@ class TaskWorkerService
         // a redirection that outlived its job would file the next job's output under the
         // previous job's name, which is why one try and finally wraps the whole remainder
         // rather than a close before each return.
-        $handle = $this->taskRegistry->get($taskKey)?->handle() ?? $taskKey;
+        $definition = $this->taskRegistry->get($taskKey);
+        $handle = $definition?->handle() ?? $taskKey;
         $this->logger->debug('Task run #' . $jobId . ' task_key=' . $taskKey . ': routing task log to ' . $handle . '.log', LogCategory::forClass(self::class));
-        $taskLogScope = $this->loggerFactory->beginTaskLogScope($handle);
+        $writesLogFile = $definition === null || RunLogFile::isWritten($definition, $job->options, $this->runOptions);
+        $taskLogScope = $this->loggerFactory->beginTaskLogScope($handle, $writesLogFile);
 
         $claimed = false;
         try {
@@ -320,11 +324,18 @@ class TaskWorkerService
             // A run that waited and looks again has started before, and its row kept the time.
             $this->runWait->beginRun($job->startedAt !== null);
             $this->deadline->bindJob($jobId, $this->taskJobLifecycleRepository, $this->resultHandler);
-            return $this->executeJob($jobId, $job, $taskKey, $jobTargetPaths, $jobPrimaryPath);
+            // Logged while the run's scopes are open, so a failure is in the run's saved log and is
+            // an event of the run, and a run that writes no log file adds nothing to Tabularr's log.
+            return $this->executeJob($jobId, $job, $taskKey, $jobTargetPaths, $jobPrimaryPath)->log($this->resultHandler, __METHOD__);
         } finally {
             // The same boundary for the same reason: the run environment is process-scoped
             // state, and every return path passes through this one clear.
             $this->deadline->releaseJob();
+            if (!$writesLogFile) {
+                // The saved log and the events hold everything this run says, so a fault that keeps
+                // them from being stored is Tabularr's own, and a log file takes it.
+                $taskLogScope->close();
+            }
             if ($claimed) {
                 $this->flushJobLog($jobId);
             } else {
@@ -507,6 +518,7 @@ class TaskWorkerService
         putenv('TASK_JOB_ID=' . $jobId);
         putenv('TASK_ID=' . $taskKey);
         putenv('TASK_HANDLE=' . $definition->handle());
+        putenv(RunEnvironment::WRITES_LOG_FILE . '=' . ($this->runOptions->logsToFile() ? '1' : '0'));
         putenv('TASK_TRIGGER_SOURCE=' . $job->triggerSource);
         putenv('TASK_STARTED_AT=' . DbClock::now());
 

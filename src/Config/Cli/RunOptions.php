@@ -6,6 +6,7 @@ namespace App\Config\Cli;
 
 use App\Config\CliOptions;
 use App\Config\SettingsRegistry;
+use App\Core\Utils\Cast;
 
 /**
  * The per-run master options, and the single owner of every value that belongs to one run
@@ -81,6 +82,14 @@ class RunOptions
     private ?bool $skipHiddenFromConfig = null;
 
     /**
+     * Whether the run whose log scope is open writes log files, with the token that ends the
+     * choice, or null between runs. See {@see decideRunLogFile()}.
+     *
+     * @var array{token: object, writes: bool}|null
+     */
+    private ?array $runLogFile = null;
+
+    /**
      * @param array<string, mixed> $cliArguments this process's own command-line arguments,
      *        keyed by option cliKey, as parsed by {@see CliArgsParser}. They are retained
      *        rather than merely applied, because the run boundary of the run they started
@@ -88,11 +97,16 @@ class RunOptions
      *        PHP-DI never injects an optional constructor parameter and a default here would
      *        build the all-defaults instance in the container without anyone noticing.
      * @param array<string, mixed> $programArguments the options a program in bin/ gives its own
-     *        start, keyed by cliKey, such as the log file the task worker always writes. They
-     *        outrank the command line and hold for every run of the process.
+     *        start, keyed by cliKey, such as the plain console of the task worker. They outrank the
+     *        command line and hold for every run of the process.
+     * @param bool $startedByRunWithoutLogFile whether a run whose Write to Log File option is off
+     *        started this process, which then writes no log file either.
      */
-    public function __construct(private readonly array $cliArguments, private readonly array $programArguments = [])
-    {
+    public function __construct(
+        private readonly array $cliArguments,
+        private readonly array $programArguments = [],
+        private readonly bool $startedByRunWithoutLogFile = false,
+    ) {
         $this->cliOptions = new CliOptions();
         $this->applyCliOverrides(true);
     }
@@ -625,9 +639,51 @@ class RunOptions
         return $this->cliOptions->isAutoAccept();
     }
 
+    /** The run's Write to Log File option. What a log file takes now is {@see logsToFile()}. */
     public function isWriteLogFile(): bool
     {
         return $this->cliOptions->isWriteLogFile();
+    }
+
+    /**
+     * Says whether the run that starts now writes log files, until the returned function is called.
+     *
+     * The choice belongs to the run's log scope and not to its options, because the options are
+     * applied after the scope opens and stay applied after it closes. A worker writes its own lines
+     * before and after a run that writes none, and the next run in the process has its own choice.
+     * A function whose run was replaced by a later one ends nothing.
+     *
+     * @return \Closure(): void
+     */
+    public function decideRunLogFile(bool $writes): \Closure
+    {
+        $token = new \stdClass();
+        $this->runLogFile = ['token' => $token, 'writes' => $writes];
+
+        return function () use ($token): void {
+            if (($this->runLogFile['token'] ?? null) === $token) {
+                $this->runLogFile = null;
+            }
+        };
+    }
+
+    /**
+     * Ends the choice of a run that a fatal error stopped before its log scope could close, so the
+     * log files take what this process still says.
+     */
+    public function endRunLogFile(): void
+    {
+        $this->runLogFile = null;
+    }
+
+    /**
+     * Whether a log file takes this process's lines now: the choice of the run whose log scope is
+     * open, and outside one what the program, its command line, or the run that started it says.
+     */
+    public function logsToFile(): bool
+    {
+        return $this->runLogFile['writes']
+            ?? Cast::toBool($this->programArguments['write-log-file'] ?? $this->cliArguments['write-log-file'] ?? !$this->startedByRunWithoutLogFile, true);
     }
 
     public function isFormatting(): bool

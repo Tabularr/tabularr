@@ -10,6 +10,7 @@ use App\Web\Presenters\FileIcon;
 use App\Web\Presenters\TrackFlag;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
+use App\Web\Services\SubtitleManager\SubtitleTreePresenter;
 use App\Web\Services\SubtitleManager\SubtitleTreeTrack;
 use App\Web\Services\SubtitleManager\SubtitleTreeVideo;
 
@@ -31,8 +32,7 @@ use App\Web\Services\SubtitleManager\SubtitleTreeVideo;
 
 /** @var SubtitleTreeVideo $video */
 $chipLimit = 10;
-$chipCode = static fn(SubtitleTreeTrack $track): string => $track->languageCode === '' ? '??' : $track->languageCode;
-$languageLabel = static fn(SubtitleTreeTrack $track): string => $track->languageName !== '' ? $track->languageName : ($track->languageCode !== '' ? $track->languageCode : 'No language');
+$languageLabel = static fn(SubtitleTreeTrack $track): string => $track->languageName !== '' ? $track->languageName : (implode(', ', $track->languageCodes) ?: 'No language');
 $sdhIcon = Icon::HearingImpairedTrack->html();
 $refusalTexts = [];
 $refuseAttribute = static function (SubtitleTreeTrack $track) use (&$refusalTexts): string {
@@ -85,14 +85,14 @@ foreach ($video->tracks as $track) {
     }
     $rowsHtml .= '<div class="sm-row sm-row-track' . ($track->imageBased ? ' is-image' : '') . '" role="treeitem" aria-level="2" aria-checked="false" tabindex="-1"'
         . ' data-source="' . ViewEscape::escape($track->id) . '" data-key="' . ViewEscape::escape($track->key) . '"'
-        . ' data-origin="' . ($track->external ? 'external' : 'embedded') . '" data-language="' . ViewEscape::escape($chipCode($track)) . '"'
+        . ' data-origin="' . ($track->external ? 'external' : 'embedded') . '" data-language="' . ViewEscape::escape(implode(' ', $track->languageCodes) ?: SubtitleTreePresenter::NO_LANGUAGE) . '"'
         . ' data-label="' . ViewEscape::escape(($video->code !== '' ? $video->code . ' ' : '') . $track->label()) . '"'
         . ' data-refuse="' . ViewEscape::escape($refuseAttribute($track)) . '"'
         . ($track->conversions === [] ? '' : ' data-converts="' . ViewEscape::escape(implode(' ', array_map(static fn(string $action, string $format): string => $action . ':' . $format, array_keys($track->conversions), $track->conversions))) . '"')
         . ' data-action="subtitles.focus-track">'
         . '<label class="checkbox-hit-area"><input type="checkbox" class="sm-check" tabindex="-1" aria-label="Select this subtitle" data-action-change="subtitles.check-track"><span class="checkbox-hit-area__ring"></span></label><span></span>'
         . '<span class="sm-nm">' . $nameHtml . '</span>'
-        . '<span class="sm-lg" data-col="language"' . ValueTitle::attribute($track->languageCode === '' ? '' : $languageLabel($track)) . '>' . ($track->languageCode === '' ? '<span class="sm-muted">No language</span>' : ViewEscape::escape($languageLabel($track))) . '</span>'
+        . '<span class="sm-lg" data-col="language"' . ValueTitle::attribute($track->languageCodes === [] ? '' : $languageLabel($track)) . '>' . ($track->languageCodes === [] ? '<span class="sm-muted">No language</span>' : ViewEscape::escape($languageLabel($track))) . '</span>'
         . '<span class="sm-ty" data-col="flags">' . $flagsHtml($track) . '</span>'
         . '<span class="sm-fm" data-col="format">' . ViewEscape::escape($track->formatLabel) . ($track->external ? ' <span class="sm-muted">(External)</span>' : '') . '</span>'
         . '<span class="sm-cu" data-col="cues">' . ($track->cueCount === null ? '' : CountFormatter::format($track->cueCount)) . '</span>'
@@ -101,9 +101,9 @@ foreach ($video->tracks as $track) {
 $chipsHtml = '';
 foreach (array_slice($video->tracks, 0, $chipLimit) as $track) {
     $chipsHtml .= '<button type="button" tabindex="-1" class="sm-lc ' . ($track->external ? 'sm-lc--external' : 'sm-lc--embedded')
-        . ($track->imageBased ? ' is-image' : '') . ($track->readsAsWarning ? ' is-warn' : '') . ($track->languageCode === '' ? ' is-unknown' : '') . '"'
+        . ($track->imageBased ? ' is-image' : '') . ($track->readsAsWarning ? ' is-warn' : '') . ($track->languageCodes === [] ? ' is-unknown' : '') . '"'
         . ' data-tooltip="' . ViewEscape::escape($track->chipTitle()) . '"'
-        . ' data-source="' . ViewEscape::escape($track->id) . '" data-action="subtitles.check-chip">' . ViewEscape::escape($chipCode($track))
+        . ' data-source="' . ViewEscape::escape($track->id) . '" data-action="subtitles.check-chip">' . ViewEscape::escape($track->chipCode())
         . ($track->forced ? Icon::ForcedTrack->html() : ($track->hearingImpaired ? $sdhIcon : '')) . '</button>';
 }
 $more = array_slice($video->tracks, $chipLimit);

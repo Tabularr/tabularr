@@ -54,6 +54,7 @@ use App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackFactory;
 use App\MediaProcessing\Subtitles\Parsing\SubtitleFileReader;
+use App\MediaProcessing\Subtitles\Parsing\VobSubIndex;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
@@ -86,6 +87,12 @@ use App\Tasks\TrackRemoval\TrackRemovalLanguages;
  * Sidecar names provide the track language and flags. An Edit Subtitles run carries a
  * {@see SubtitleEmbedPlan} that names the files and their languages, and the plan replaces
  * the search beside the video and the language and format lists.
+ *
+ * A VobSub `.idx` holds a track for each of its languages, and each of them is a sidecar of its own
+ * here, with its language, title, and flags. One whose language a run leaves out stays in the
+ * files, so the `.idx` and its `.sub` leave the folder only once the video holds every track of them.
+ *
+ * @phpstan-type Sidecar array{path: string, extension: string, language: string, forced: bool, hearing: bool, companion: string, track: int|null, of: int, pictures: int|null, languageResolution?: string}
  *
  * @return Result<ProcessOutcome>
  */
@@ -120,6 +127,7 @@ use App\Tasks\TrackRemoval\TrackRemovalLanguages;
             'suggest'     => ValueCatalog::SubtitleLanguage,
             'label'       => 'Subtitle Languages to Embed',
             'description' => 'Only subtitle files with one of these languages are embedded, including languages assigned by Missing Subtitle Language. '
+                . 'A VobSub file that holds several languages gives only the tracks in these languages, and stays beside the video while it holds another one. '
                 . 'Leave blank to embed every subtitle file.',
             'heading'     => 'Subtitle Files',
         ],
@@ -136,7 +144,7 @@ use App\Tasks\TrackRemoval\TrackRemovalLanguages;
             'description' => 'The video keeps its current subtitle tracks alongside the new tracks. '
                 . 'When the option is off, the new tracks replace every subtitle track in the video.', 'heading' => 'Existing Subtitles'],
         ['key' => 'keep_subtitle_files', 'type' => 'checkbox', 'label' => 'Keep Embedded Subtitle Files',
-            'description' => 'The subtitle files stay beside the video after embedding. When the option is off, they move to the trash.',
+            'description' => 'The subtitle files stay beside the video after embedding. When the option is off, they move to the trash, except a VobSub file with a language that was not embedded.',
             'heading' => 'Existing Subtitles'],
         ['key' => 'clean_subtitle_text', 'type' => 'checkbox', 'label' => 'Clean New Subtitle Tracks',
             'description' => 'Text subtitles are cleaned as they are embedded, and the files beside the video keep their text. '
@@ -152,7 +160,8 @@ use App\Tasks\TrackRemoval\TrackRemovalLanguages;
                 ['value' => 'set', 'label' => 'Set Language'],
             ],
             'description' => 'The language a subtitle file gets when its name carries none. Detect from Text uses the language its text reads as, '
-                . 'and leaves the file undetermined when the text is too short or unclear. A language in the name always wins.', 'heading' => 'Tracks'],
+                . 'and leaves the file undetermined when the text is too short or unclear. A language in the name always wins. '
+                . 'A VobSub file takes the language it names itself, and Set Language replaces it only in a file with one language.', 'heading' => 'Tracks'],
         ['key' => 'unnamed_subtitle_language', 'type' => 'tag-input', 'suggest' => ValueCatalog::SubtitleLanguage,
             'label' => 'Language to Set',
             'description' => 'When Missing Subtitle Language is Set Language, every subtitle file whose name carries no language gets this one.',
@@ -237,8 +246,8 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
     #[SkipReason(when: 'No subtitle file beside the video has a language of *Subtitle Languages to Embed*, with *Missing Subtitle Language* giving a language to the files whose names carry none.')]
     private const string NO_LANGUAGE_MATCHES = 'No subtitle file beside the video has a language matching {languages}';
 
-    #[SkipReason(when: '*Keep Embedded Subtitle Files* and *Keep Existing Subtitle Tracks* are on, and an MKV already carries every text subtitle file beside it: a track of the same format, language, and forced flag with as many cues. The details name the files.')]
-    private const string ALREADY_EMBEDDED = 'The video already carries every subtitle file beside it';
+    #[SkipReason(when: 'An MKV already carries every subtitle the run would embed: a track of the same format, language, and forced flag with as many cues, or with as many pictures for a VobSub file. The details name the files. The run looks for them when *Keep Embedded Subtitle Files* and *Keep Existing Subtitle Tracks* are on, and for a VobSub file with several languages also when *Keep Embedded Subtitle Files* is off, because such a file stays beside the video while a language of it is left out.')]
+    private const string ALREADY_EMBEDDED = 'The video already carries every subtitle this run would embed';
 
     #[SkipReason(when: 'No subtitle file beside the video has a language of *Subtitle Languages to Embed* in its name, with *Missing Subtitle Language* at Undetermined. The reason gives a name that would match.')]
     private const string NOT_NAMED_FOR = 'No subtitle file beside the video is named for {languages}. The language goes in the name, such as {example}';
@@ -270,6 +279,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         private readonly TextLanguageDetector   $languageDetector,
         private readonly MediaInfoService       $mediaInfo,
         private readonly ExtensionGroupService  $extensionGroupService,
+        private readonly SubtitleContentHash    $contentHash,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -364,19 +374,11 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
 
         $languages = $planned === null ? $this->listOption('languages', self::DEFAULT_LANGUAGES) : [];
         $sidecars = [];
+        $leftOut = [];
         foreach ($this->sidecarScanner->orderSrtLast($found) as $sidecar) {
             if ($sourceExtension === 'mp4' && !$convertToMkv
                 && !in_array($sidecar['extension'], SubtitleFormat::textFileExtensions(), true)) {
                 $this->logger->info('Not embedded in MP4 because this subtitle format is not text: ' . LogText::name(basename($sidecar['path'])), LogCategory::forClass(self::class));
-                continue;
-            }
-            if ($planned === null && $sidecar['language'] === '') {
-                [$sidecar['language'], $resolution] = $this->unnamedLanguage($sidecar['path'], $sidecar['extension']);
-                if ($resolution !== '') {
-                    $sidecar['languageResolution'] = $resolution;
-                }
-            }
-            if (!$this->matchesLanguage($sidecar['language'], $languages)) {
                 continue;
             }
             $companion = $sidecar['extension'] === 'idx' ? $this->vobSubCompanion($sidecar['path']) : '';
@@ -384,8 +386,20 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
                 $this->logger->info('Not embedded, because a VobSub index needs its .sub beside it: ' . LogText::name(basename($sidecar['path'])), LogCategory::forClass(self::class));
                 continue;
             }
-            $sidecars[] = $sidecar + ['companion' => $companion];
+            $tracks = $this->tracksOf($sidecar + ['companion' => $companion], $planned === null, $languages);
+            if ($tracks->isFailure()) {
+                return $tracks;
+            }
+            foreach ($tracks->getValue() as $track) {
+                if ($this->matchesLanguage($track['language'], $languages)) {
+                    $sidecars[] = $track;
+                } elseif ($track['of'] > 1) {
+                    $leftOut[$track['path']][] = $track;
+                }
+            }
         }
+        // A file none of whose languages is asked for is left alone as any other file is.
+        $leftOut = array_intersect_key($leftOut, array_flip(array_column($sidecars, 'path')));
         if ($sidecars === []) {
             if ($sourceExtension === 'mp4' && !$convertToMkv) {
                 return $this->skippedItem(TaskSkip::of(self::MP4_TEXT_ONLY), LogCategory::forClass(self::class));
@@ -406,15 +420,15 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         // A file kept beside the video after an earlier embed is not embedded twice. A run
         // from Edit Subtitles chose its files, so it embeds what it chose.
         $carried = [];
-        if ($planned === null && $sourceExtension === 'mkv'
-            && $this->optionEnabled('keep_subtitle_files', self::DEFAULT_KEEP_SUBTITLE_FILES)
-            && $this->optionEnabled('keep_existing_subtitles', self::DEFAULT_KEEP_EXISTING_SUBTITLES)) {
-            [$sidecars, $carried] = $this->withoutCarried($taskRunFile, $sidecars);
+        if ($planned === null && $sourceExtension === 'mkv') {
+            [$sidecars, $carried, $leftOut] = $this->withoutCarried($taskRunFile, $sidecars, $leftOut);
             if ($sidecars === []) {
-                return $this->skippedItem(
-                    TaskSkip::of(self::ALREADY_EMBEDDED)->withDetail(self::carriedDetail($carried)),
-                    LogCategory::forClass(self::class),
-                );
+                $skip = TaskSkip::of(self::ALREADY_EMBEDDED)->withDetail($this->carriedDetail($carried));
+                foreach ($this->leftOutDetails($leftOut) as $detail) {
+                    $skip = $skip->withDetail($detail);
+                }
+
+                return $this->skippedItem($skip, LogCategory::forClass(self::class));
             }
         }
 
@@ -430,7 +444,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         // temp files.
         if ($this->runOptions->isDryRun()) {
             return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()
-                ->report($this->embeddedReport($sidecars, $carried, $convertToMkv, true))->build());
+                ->report($this->embeddedReport($sidecars, $carried, $leftOut, $convertToMkv, true))->build());
         }
 
         // The embed happens from here, so the video is claimed for the whole mux and
@@ -457,6 +471,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
             $track = $this->subtitleTrackFactory->create();
             $track->setSubtitleFile($this->taskRunFileFactory->createSubtitleFile($embedPath));
             $track->setExtension($sidecar['extension']);
+            $track->setFileTrackId($sidecar['track']);
             $track->setTextSubtitles(true);
             if ($sidecar['language'] !== '') {
                 $track->setLanguage($sidecar['language']);
@@ -528,7 +543,10 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         // original location, used only to find its database row.
         $outcomeBuilder = (new ProcessOutcomeBuilder())->markChanged()->markNeedsUpdate();
         if (!$this->optionEnabled('keep_subtitle_files', self::DEFAULT_KEEP_SUBTITLE_FILES)) {
-            foreach ($sidecars as $sidecar) {
+            foreach (array_column($sidecars, null, 'path') as $sidecar) {
+                if (isset($leftOut[$sidecar['path']])) {
+                    continue;
+                }
                 foreach (array_filter([$sidecar['path'], $sidecar['companion']]) as $consumed) {
                     $path = $this->consumedPathAfterInstall($consumed, $realPath, $installedPath);
                     $trashPath = $this->trashSidecar($path);
@@ -538,9 +556,9 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
                 }
             }
         }
-        $outcomeBuilder->report($this->embeddedReport($sidecars, $carried, $convertToMkv, false));
+        $outcomeBuilder->report($this->embeddedReport($sidecars, $carried, $leftOut, $convertToMkv, false));
 
-        $this->logger->info('Embedded ' . CountFormatter::withNoun(count($sidecars), 'subtitle file', 'subtitle files') . ' into ' . LogText::name(basename($installedPath)), LogCategory::forClass(self::class));
+        $this->logger->info('Embedded ' . CountFormatter::withNoun(count($sidecars), 'subtitle', 'subtitles') . ' into ' . LogText::name(basename($installedPath)), LogCategory::forClass(self::class));
 
         return Result::successWithObject($outcomeBuilder->build());
     }
@@ -580,94 +598,247 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
     }
 
     /**
-     * Records each embedded file on the video's item data, in the order it was embedded, so the
-     * check a person gave the file on this video moves into the track it became. The file is
-     * hashed here, before it may go to the trash, and one that cannot be read is recorded with no
-     * hash, which leaves its track a new subtitle. No cue count is read, because the run parses
-     * no file it does not need, and mkvmerge adds the files in this order after the video's own
-     * tracks, so their languages and order find their tracks.
+     * The tracks of a subtitle file, each as a sidecar of its own with the language it is embedded
+     * in. A file of any format but VobSub is one track.
      *
-     * @param list<array{path: string, extension: string, language: string, forced: bool, hearing: bool, companion: string, languageResolution?: string}> $sidecars
+     * A VobSub index gives each track its own language. The language of the file's name, or of a
+     * plan, decides for an index with one language, as it does for any other file, and says nothing
+     * of an index with several, because a name has room for one. The flags of the name are those of
+     * every track. An index that names no picture has nothing to embed and gives no track.
+     *
+     * An index whose tracks cannot be listed fails the video before anything is written, because the
+     * mux of it would fail as well. When its name says a language the run does not ask for, it gives
+     * no track instead, so a broken file nobody asked for keeps no other file out of the video.
+     *
+     * @param array{path: string, extension: string, language: string, forced: bool, hearing: bool, companion: string} $sidecar
+     * @param list<string> $languages
+     * @return Result<list<Sidecar>>
+     */
+    private function tracksOf(array $sidecar, bool $resolvesLanguage, array $languages): Result
+    {
+        $file = $sidecar + ['track' => null, 'of' => 1, 'pictures' => null];
+        if ($sidecar['extension'] !== 'idx') {
+            return Result::successWithArray([$resolvesLanguage ? $this->withLanguage($file) : $file], 'A file with one track.', LogLevel::Debug);
+        }
+
+        $index = @file_get_contents(WindowsLongPath::forPhp($sidecar['path']));
+        $pictures = $index === false ? [] : VobSubIndex::pictureCounts($index);
+        if ($index !== false && $pictures === [] && VobSubIndex::isIndex($index)) {
+            $this->logger->info('Not embedded, because the VobSub index names no picture: ' . LogText::name(basename($sidecar['path'])), LogCategory::forClass(self::class));
+
+            return Result::successWithArray([], 'A VobSub file with no picture.', LogLevel::Debug);
+        }
+        $listed = $this->embedder->tracksIn($sidecar['path'])->log($this->resultHandler, __METHOD__);
+        if ($listed->isFailure() && !$this->matchesLanguage(($resolvesLanguage ? $this->withLanguage($file) : $file)['language'], $languages)) {
+            $this->logger->info('Not embedded, because no language of the file is one to embed, as far as its name says: ' . LogText::name(basename($sidecar['path'])), LogCategory::forClass(self::class));
+
+            return Result::successWithArray([], 'A VobSub file that cannot be read and was not asked for.', LogLevel::Debug);
+        }
+        if ($listed->isFailure()) {
+            return Result::commandFailure("Could not read the languages of a VobSub file, so nothing was changed\n" . LogText::name(basename($sidecar['path'])))
+                ->withCause($listed)->withCategory(LogCategory::forClass(self::class));
+        }
+        $tracks = $listed->getValue();
+        // The counts stand beside mkvmerge's tracks only when both lists name as many languages.
+        $pictures = count($pictures) === count($tracks) ? $pictures : [];
+        if (count($tracks) === 1) {
+            $file['pictures'] = $pictures[0] ?? null;
+            $namesItself = $file['language'] === '' && $tracks[0]['language'] !== ''
+                && $this->taskRunOptions->get('unnamed_subtitles', self::DEFAULT_UNNAMED_SUBTITLES) !== 'set';
+            if ($resolvesLanguage && $namesItself) {
+                $file['language'] = $tracks[0]['language'];
+            }
+
+            return Result::successWithArray([$resolvesLanguage ? $this->withLanguage($file) : $file], 'A VobSub file with one language.', LogLevel::Debug);
+        }
+
+        return Result::successWithArray(array_map(
+            static fn(array $track, int $index): array => ['language' => $track['language'], 'track' => $track['id'], 'of' => count($tracks), 'pictures' => $pictures[$index] ?? null] + $file,
+            $tracks,
+            array_keys($tracks),
+        ), 'A VobSub file with several languages.', LogLevel::Debug);
+    }
+
+    /**
+     * The sidecar with the language Missing Subtitle Language gives it, when it has none.
+     *
+     * @param Sidecar $sidecar
+     * @return Sidecar
+     */
+    private function withLanguage(array $sidecar): array
+    {
+        if ($sidecar['language'] !== '') {
+            return $sidecar;
+        }
+        [$sidecar['language'], $resolution] = $this->unnamedLanguage($sidecar['path'], $sidecar['extension']);
+        if ($resolution !== '') {
+            $sidecar['languageResolution'] = $resolution;
+        }
+
+        return $sidecar;
+    }
+
+    /**
+     * Records each embedded track on the video's item data, in the order it was embedded, so the
+     * check a person gave its file on this video moves into the track. The file is hashed here,
+     * before it may go to the trash, as the New Subtitles page hashes it, with a VobSub index's
+     * pictures, and one that cannot be read is recorded with no hash, which leaves its track a new
+     * subtitle. No cue count is read, because the run parses no file it does not need, and mkvmerge
+     * adds the tracks in this order after the video's own, so their order finds them.
+     *
+     * @param list<Sidecar> $sidecars
      */
     private function recordEmbeddedFiles(TaskRunFile $taskRunFile, array $sidecars): void
     {
         $facts = EmbeddedTrackFacts::of($taskRunFile);
+        $hashes = [];
         foreach ($sidecars as $sidecar) {
-            $hash = @hash_file(SubtitleContentHash::ALGORITHM, WindowsLongPath::forPhp($sidecar['path']));
+            $hash = $hashes[$sidecar['path']] ??= $this->contentHash->ofFile($sidecar['path'])->log($this->resultHandler, __METHOD__);
             $language = $sidecar['language'] === '' ? '' : strtolower((string) $this->languageUtils->normalizeToIso2($sidecar['language']));
-            $facts = $facts->withSidecar(new EmbeddedSidecar($sidecar['path'], $language, null, $hash === false ? '' : $hash));
+            $facts = $facts->withSidecar(new EmbeddedSidecar($sidecar['path'], $language, null, $hash->isFailure() ? '' : $hash->getValue(), $sidecar['of'] > 1));
         }
         $facts->recordOn($taskRunFile);
     }
 
     /**
-     * Names the sidecars the run embeds and any container conversion.
+     * Names the subtitles the run embeds, the ones the video carried already, the languages it left
+     * out of a VobSub file, and any container conversion.
      *
-     * @param list<array{path: string, extension: string, language: string, forced: bool, hearing: bool, companion: string, languageResolution?: string}> $sidecars
-     * @param list<array{path: string, extension: string, language: string, forced: bool, hearing: bool, companion: string, languageResolution?: string}> $carried
+     * @param list<Sidecar> $sidecars
+     * @param list<Sidecar> $carried
+     * @param array<string, non-empty-list<Sidecar>> $leftOut
      */
-    private function embeddedReport(array $sidecars, array $carried, bool $convertToMkv, bool $dryRun): FileReport
+    private function embeddedReport(array $sidecars, array $carried, array $leftOut, bool $convertToMkv, bool $dryRun): FileReport
     {
         $report = $this->sidecarReport($sidecars, $convertToMkv, $dryRun);
+        if ($carried !== []) {
+            $report = $report->withDetail($this->carriedDetail($carried));
+        }
 
-        return $carried === [] ? $report : $report->withDetail(self::carriedDetail($carried));
+        foreach ($this->leftOutDetails($leftOut) as $detail) {
+            $report = $report->withDetail($detail);
+        }
+
+        return $report;
     }
 
-    /** @param list<array{path: string}> $carried */
-    private static function carriedDetail(array $carried): FileReportDetail
+    /** @param list<Sidecar> $carried */
+    private function carriedDetail(array $carried): FileReportDetail
     {
-        return FileReportDetail::text('Already embedded: ' . implode(', ', array_map(static fn(array $sidecar): string => basename($sidecar['path']), $carried)));
+        return FileReportDetail::text('Already embedded: ' . implode(', ', array_map(
+            fn(array $sidecar): string => basename($sidecar['path']) . ($sidecar['of'] > 1 ? ' (' . $this->languageName($sidecar) . ')' : ''),
+            $carried,
+        )));
     }
 
     /**
-     * Splits the sidecars into those to embed and those the video already carries.
+     * One line for each VobSub file that keeps a language the run left out.
      *
-     * @param list<array{path: string, extension: string, language: string, forced: bool, hearing: bool, companion: string, languageResolution?: string}> $sidecars
-     * @return array{0: list<array{path: string, extension: string, language: string, forced: bool, hearing: bool, companion: string, languageResolution?: string}>, 1: list<array{path: string, extension: string, language: string, forced: bool, hearing: bool, companion: string, languageResolution?: string}>}
+     * @param array<string, non-empty-list<Sidecar>> $leftOut
+     * @return list<FileReportDetail>
      */
-    private function withoutCarried(TaskRunFile $taskRunFile, array $sidecars): array
+    private function leftOutDetails(array $leftOut): array
     {
+        $details = [];
+        foreach ($leftOut as $path => $tracks) {
+            $details[] = FileReportDetail::text(sprintf(
+                'Left out of %s: %s. The file stays beside the video, because it holds %s.',
+                basename((string) $path),
+                implode(', ', array_unique(array_map($this->languageName(...), $tracks))),
+                count($tracks) === 1 ? 'that language' : 'those languages',
+            ));
+        }
+
+        return $details;
+    }
+
+    /** @param Sidecar $sidecar */
+    private function languageName(array $sidecar): string
+    {
+        return $sidecar['language'] === '' ? 'Undetermined' : ($this->languageUtils->displayName($sidecar['language']) ?: $sidecar['language']);
+    }
+
+    /**
+     * Splits the subtitles into those to embed and those the video already carries.
+     *
+     * A file is looked for in the video when it may be there from an earlier run: every file while
+     * Keep Embedded Subtitle Files is on, and a VobSub file with several languages always, because
+     * it stays beside the video while a language of it is left out. A run that replaces the video's
+     * subtitle tracks writes every subtitle again, unless the video holds the ones it would
+     * embed and no other, because such a file would otherwise be embedded again by every run.
+     *
+     * A language a run left out is looked for in the video too, because an earlier run may have
+     * embedded it. While the run keeps the video's tracks, such a language is carried and not left
+     * out, so the file goes to the trash once the video holds every language of it.
+     *
+     * @param list<Sidecar> $sidecars
+     * @param array<string, non-empty-list<Sidecar>> $leftOut
+     * @return array{0: list<Sidecar>, 1: list<Sidecar>, 2: array<string, non-empty-list<Sidecar>>}
+     */
+    private function withoutCarried(TaskRunFile $taskRunFile, array $sidecars, array $leftOut): array
+    {
+        $keepsExisting = $this->optionEnabled('keep_existing_subtitles', self::DEFAULT_KEEP_EXISTING_SUBTITLES);
+        $keepsFiles = $this->optionEnabled('keep_subtitle_files', self::DEFAULT_KEEP_SUBTITLE_FILES);
+        $mayBeCarried = static fn(array $sidecar): bool => !$keepsExisting || $keepsFiles || $sidecar['of'] > 1;
+        if ($keepsExisting ? array_filter($sidecars, $mayBeCarried) === [] : $leftOut === []) {
+            return [$sidecars, [], $leftOut];
+        }
         $read = $this->mediaInfo->getMediaInfoWithInMemoryFallback($taskRunFile)->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
-            return [$sidecars, []];
+            return [$sidecars, [], $leftOut];
         }
         /** @var MediaInfoRecord $record */
         $record = $read->getValue();
+        $tracks = $record->textTracks;
         $embed = [];
         $carried = [];
         foreach ($sidecars as $sidecar) {
-            if ($this->videoCarries($record->textTracks, $sidecar)) {
-                $carried[] = $sidecar;
-            } else {
+            $track = $mayBeCarried($sidecar) ? $this->trackHolding($tracks, $sidecar) : null;
+            if ($track === null) {
                 $embed[] = $sidecar;
+            } else {
+                $carried[] = $sidecar;
+                unset($tracks[$track]);
             }
         }
 
-        return [$embed, $carried];
+        if (!$keepsExisting) {
+            return $embed === [] && $tracks === [] ? [[], $carried, $leftOut] : [$sidecars, [], $leftOut];
+        }
+        $stillOut = [];
+        foreach ($leftOut as $path => $languages) {
+            foreach ($languages as $sidecar) {
+                $track = $this->trackHolding($tracks, $sidecar);
+                if ($track === null) {
+                    $stillOut[$path][] = $sidecar;
+                } else {
+                    $carried[] = $sidecar;
+                    unset($tracks[$track]);
+                }
+            }
+        }
+
+        return [$embed, $carried, $stillOut];
     }
 
     /**
-     * Whether a text track holds this text sidecar: the same format, language and forced
-     * flag, the same SDH flag where the media information reports one, and as many lines.
-     * mkvmerge records a text track's line count, so a sidecar an earlier run embedded
-     * matches its track, and another file of the same language almost never does. An image
-     * sidecar has no line count to compare, so it is never matched.
+     * The text track that holds this subtitle, or null: the same format, language, and forced
+     * flag, the same SDH flag where the media information reports one, and as many lines, or as
+     * many pictures for a VobSub track. mkvmerge records how many a track has, so a subtitle an
+     * earlier run embedded matches its track, and another file of the same language almost never
+     * does. A PGS file has no count to compare, so it is never matched.
      *
      * @param array<int, MediaInfoText> $tracks
-     * @param array{path: string, extension: string, language: string, forced: bool, hearing: bool} $sidecar
+     * @param Sidecar $sidecar
      */
-    private function videoCarries(array $tracks, array $sidecar): bool
+    private function trackHolding(array $tracks, array $sidecar): ?int
     {
-        if (!in_array($sidecar['extension'], SubtitleFormat::textFileExtensions(), true) || !CueListLoader::canRead($sidecar['extension'])) {
-            return false;
+        $count = $sidecar['extension'] === 'idx' ? $sidecar['pictures'] : $this->cueCount($sidecar);
+        if ($count === null) {
+            return null;
         }
-        $cues = $this->cueListLoader->fromPath($sidecar['path'])->withLogLevel(LogLevel::Verbose)->log($this->resultHandler, __METHOD__);
-        if ($cues->isFailure()) {
-            return false;
-        }
-        $count = $cues->getValue()->count();
         $format = SubtitleFormat::fromExtension($sidecar['extension']);
-        foreach ($tracks as $track) {
+        foreach ($tracks as $index => $track) {
             if ($track->elementCount !== $count || SubtitleFormat::fromMediaInfo($track->format, $track->codecId) !== $format
                 || (bool) $track->forced !== $sidecar['forced']
                 || ($track->serviceKind !== null && ServiceKind::contains($track->serviceKind, 'HI') !== $sidecar['hearing'])) {
@@ -678,17 +849,32 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
                 ? TrackRemovalLanguages::isUntagged($language)
                 : $this->languageMatcher->matches($language, [$sidecar['language']]);
             if ($sameLanguage) {
-                return true;
+                return $index;
             }
         }
 
-        return false;
+        return null;
+    }
+
+    /**
+     * How many cues a text subtitle file has, or null for a file whose cues cannot be read.
+     *
+     * @param Sidecar $sidecar
+     */
+    private function cueCount(array $sidecar): ?int
+    {
+        if (!in_array($sidecar['extension'], SubtitleFormat::textFileExtensions(), true) || !CueListLoader::canRead($sidecar['extension'])) {
+            return null;
+        }
+        $cues = $this->cueListLoader->fromPath($sidecar['path'])->withLogLevel(LogLevel::Verbose)->log($this->resultHandler, __METHOD__);
+
+        return $cues->isFailure() ? null : $cues->getValue()->count();
     }
 
     /**
      * Names the sidecars the run embeds and any container conversion.
      *
-     * @param list<array{path: string, extension: string, language: string, forced: bool, hearing: bool, companion: string, languageResolution?: string}> $sidecars
+     * @param list<Sidecar> $sidecars
      */
     private function sidecarReport(array $sidecars, bool $convertToMkv, bool $dryRun): FileReport
     {

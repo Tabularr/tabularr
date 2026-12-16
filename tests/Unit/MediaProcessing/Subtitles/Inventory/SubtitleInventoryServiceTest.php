@@ -25,6 +25,7 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
 use App\MediaProcessing\Subtitles\Inventory\UnmatchedSubtitle;
 use App\MediaProcessing\Subtitles\Inventory\VideoMatcher;
 use App\MediaProcessing\Subtitles\Inventory\VideoSubtitles;
+use App\MediaProcessing\Subtitles\Inventory\VobSubLanguages;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\ProbeGuardFactory;
 use Tests\Support\Logging\SpyLogger;
@@ -236,6 +237,21 @@ final class SubtitleInventoryServiceTest extends TestCase
         self::assertTrue($lowWater->sources[0]->isImageBased());
     }
 
+    /** A VobSub file with several languages carries each of them, and one with one language goes by its name. */
+    public function testAVobSubFileWithSeveralLanguagesNamesEachOfThem(): void
+    {
+        $index = $this->season . '/Harbor Lights - S01E02 - Low Water.idx';
+        file_put_contents($index, "id: en, index: 0\ntimestamp: 00:00:01:000, filepos: 000000000\n\nid: fr, index: 1\ntimestamp: 00:00:02:000, filepos: 000000800\n");
+        $source = $this->video($this->inventoryOfFolder(), 2)->sources[0];
+        self::assertSame(['en', 'fr'], $source->languageCodes());
+        self::assertSame('English, French', $source->languageName(new LanguageUtils()));
+
+        file_put_contents($index, "id: fr, index: 0\ntimestamp: 00:00:01:000, filepos: 000000000\n");
+        $source = $this->video($this->inventoryOfFolder(), 2)->sources[0];
+        self::assertSame([], $source->languageCodes(), 'Its name says no language.');
+        self::assertSame('', $source->languageName(new LanguageUtils()));
+    }
+
     public function testTheListingWinsOverTheIndex(): void
     {
         $inventory = $this->inventoryOfFolder();
@@ -356,6 +372,7 @@ final class SubtitleInventoryServiceTest extends TestCase
             $this->extensionGroups(),
             new ResultHandler($logger),
             $logger,
+            new VobSubLanguages(new LanguageUtils()),
         );
     }
 

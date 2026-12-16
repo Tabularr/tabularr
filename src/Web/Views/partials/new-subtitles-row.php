@@ -100,7 +100,13 @@ $flagStart = static fn(TrackFlag $flag, bool $on): string => '<span class="sm-fl
     . ($flag === TrackFlag::Forced ? ' sm-flag--forced' : '')
     . ($on ? ' is-on' : '') . '"' . ($on ? ' data-tooltip="' . ViewEscape::escape($flag->title()) . '"' : '') . '>';
 $flagEnd = static fn(bool $on, string $title): string => ($on ? '<span class="sr-only">' . ViewEscape::escape($title) . '</span>' : '') . '</span>';
-$flagSpec = $pageRow->languageCode !== '' ? AutomaticIcon::LanguageFlag->iconSpec($pageRow->languageCode, new LanguageFlags()) : null;
+$languageNames = $pageRow->languages();
+// A VobSub file can hold several languages, and its tooltip names those that do not fit.
+$languageFlag = static function (string $code, string $languageName): string {
+    $flagSpec = AutomaticIcon::LanguageFlag->iconSpec($code, new LanguageFlags());
+
+    return $flagSpec === null ? '' : (FlagIcon::renderFlagImg($flagSpec, $languageName, nameBeside: true) ?? '');
+};
 $markVals = ViewEscape::jsonAttribute(['ids[]' => (string) $row->id, 'kind' => $stillInSync ? 'still_in_sync' : 'marked']);
 $whenHtml = match (true) {
     $justIgnored => 'Ignored just now',
@@ -126,10 +132,10 @@ $whenHtml = match (true) {
                 <?php if ($row->isTrack()): ?>
                     <span class="sm-tn" data-tooltip="The number of this subtitle track inside the video"><span class="sr-only">Track </span><?= ViewEscape::escape((string) $row->trackNumber) ?><span class="sr-only">,</span></span>
                 <?php endif; ?>
-                <?php if ($pageRow->languageCode === ''): ?>
+                <?php if ($languageNames === []): ?>
                     <span class="sm-muted">No language</span>
                 <?php else: ?>
-                    <?= $flagSpec === null ? '' : (FlagIcon::renderFlagImg($flagSpec, $pageRow->languageName, nameBeside: true) ?? '') ?><span class="ns-lang-name"><?= ViewEscape::name($pageRow->languageName) ?></span>
+                    <?php if (count($languageNames) === 1): ?><?= $languageFlag((string) array_key_first($languageNames), (string) reset($languageNames)) ?><?php endif; ?><span class="ns-lang-name"<?= count($languageNames) > 1 ? ' data-tooltip="' . ViewEscape::escape(implode(', ', $languageNames)) . '"' : '' ?>><?= ViewEscape::name(implode(', ', $languageNames)) ?></span>
                 <?php endif; ?>
             </span>
             <?php if ($row->isTrack()): ?>

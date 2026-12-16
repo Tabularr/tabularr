@@ -13,6 +13,8 @@ final class ArrNameFormatter
 {
     private const string TITLE_PREFIX = '/^(The|An|A) (.*?)((?: *\([^)]+\))*)$/iu';
     private const string YEAR_SUFFIX = '/\(\d{4}\)$/';
+    /** The part an episode title ends in, such as ` (1)`, ` Part 1`, or `: Pt. 1`, as Sonarr reads it. */
+    private const string PART_SUFFIX = '/:?\s?(?:\(\d+\)|(?:Part|Pt\.?)\s?\d+)$/iu';
     private const string SCENIFY_REPLACE = '/[\/]/u';
     private const string SCENIFY_REMOVE = '/(?<=\s)(,|<|>|\/|\\\\|;|:|\'|"|\||`|’|~|!|\?|@|$|%|^|\*|-|_|=)(?=\s)|(\'|`|’|:|\?|,)(?=(?:(?:s|m|t|ve|ll|d|re)\s)|\s|$)|(\(|\)|\[|\]|\{|\})/u';
 
@@ -34,6 +36,26 @@ final class ArrNameFormatter
     public static function episodeTitle(string $title): string
     {
         return rtrim($title, ' .?');
+    }
+
+    /**
+     * The episode titles Sonarr writes into the name of a file of two or more episodes: each ended
+     * as {@see episodeTitle()} says and without the part it ends in, and one that is then the same
+     * written once, so `Two Part (1)` and `Two Part (2)` are `Two Part`. Titles of which nothing
+     * stays without their parts, such as `(1)` and `(2)`, keep them.
+     *
+     * @param list<string> $titles
+     * @return list<string>
+     */
+    public static function episodeTitles(array $titles): array
+    {
+        $ended = array_map(self::episodeTitle(...), $titles);
+        $named = array_map(static fn(string $title): string => preg_replace(self::PART_SUFFIX, '', $title) ?? $title, $ended);
+        if (array_filter($named, static fn(string $title): bool => trim($title) !== '') === []) {
+            $named = $ended;
+        }
+
+        return array_values(array_unique($named));
     }
 
     public static function titleThe(string $title): string

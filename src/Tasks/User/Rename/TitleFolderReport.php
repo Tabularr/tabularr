@@ -68,7 +68,6 @@ use App\Tasks\Logging\BatchLogPresenter;
     defaults     : [
         'check_file_use' => false,
         'skip_processed' => false,
-        'write_log_file'        => false,
         'include_extensions'   => ['@video'],
         'include_kept'   => false,
     ],

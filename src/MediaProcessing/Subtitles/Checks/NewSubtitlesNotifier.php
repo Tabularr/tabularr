@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Checks;
 
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\Events\NewSubtitlesChangedEvent;
 use App\Realtime\Mercure\Events\NewSubtitlesReadEvent;
@@ -102,7 +103,7 @@ class NewSubtitlesNotifier
         if ($listing === null) {
             return;
         }
-        $language = $listing->language === null ? '' : $this->languages->displayName($listing->language);
+        $language = ListWords::joined(array_map($this->languages->displayName(...), $listing->languages()));
         $event = new SubtitleArrivedEvent(
             bin2hex(random_bytes(8)),
             BazarrArrivalSentence::of($listing, $language),

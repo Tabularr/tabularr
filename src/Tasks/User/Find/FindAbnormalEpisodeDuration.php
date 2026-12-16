@@ -49,7 +49,6 @@ use App\Tasks\Logging\BatchLogPresenter;
         'check_file_use'   => false,
         'skip_processed'   => false,
         'include_extensions'     => ['@video'],
-        'write_log_file'          => false,
         'deviation_ratio'  => self::DEFAULT_DEVIATION_RATIO,
         'outlier_ratio'  => self::DEFAULT_OUTLIER_RATIO,
         'flag_longer_too'  => self::DEFAULT_FLAG_LONGER_TOO,

@@ -5928,6 +5928,14 @@ final class SettingsRegistry
     public const int QUEUE_DRAIN_PAGE_SIZE = 200;
 
     /**
+     * How long a run has been at work, in seconds, when the runs that wait for it give up their
+     * turn. Until then no later run starts on the files of a waiting run, so it is not passed by
+     * one import after another. After it, waiting longer would hold every later run back for as long
+     * as a conversion takes, which can be hours.
+     */
+    public const int QUEUE_TURN_YIELD_SECONDS = 600;
+
+    /**
      * How long the library panel waits, in seconds, before starting an automatic library
      * statistics run. The run is heavy, and starting it on the first page view would slow
      * that page. Recalculate is never held back.

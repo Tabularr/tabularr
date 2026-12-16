@@ -730,13 +730,13 @@ class TitleMergeRepository
     public function moveSourceRows(int $fromTitleId, int $toTitleId): Result
     {
         $changed = 0;
-        foreach (['mediamanager_titles', 'mediaserver_titles'] as $table) {
+        foreach (['mediamanager_titles', 'mediamanager_released_titles', 'mediaserver_titles'] as $table) {
             foreach ([
                 'UPDATE ' . $table . ' SET media_title_id = :to WHERE media_title_id = :from
                     AND connection_id NOT IN (SELECT connection_id FROM ' . $table . ' WHERE media_title_id = :to)',
                 'DELETE FROM ' . $table . ' WHERE media_title_id = :from',
             ] as $sql) {
-                /* sql-identifier: the table is one of this method's two literal names */
+                /* sql-identifier: the table is one of this method's three literal names */
                 $ran = $this->runner->execute($sql, [':from' => [$fromTitleId, SQLITE3_INTEGER], ':to' => [$toTitleId, SQLITE3_INTEGER]], 'moveSourceRows', LogCategory::forClass(self::class));
                 if ($ran->isFailure()) {
                     return $ran;
@@ -744,8 +744,19 @@ class TitleMergeRepository
                 $changed += $ran->getValue();
             }
         }
+        // A title a media manager holds goes by that, so what the merged one was let go with is done.
+        $done = $this->runner->execute(
+            "DELETE FROM mediamanager_released_titles WHERE media_title_id = :to
+                AND EXISTS (SELECT 1 FROM mediamanager_titles WHERE media_title_id = :to AND trim(COALESCE(remote_id, '')) NOT IN ('', '0'))",
+            [':to' => [$toTitleId, SQLITE3_INTEGER]],
+            'moveSourceRows',
+            LogCategory::forClass(self::class),
+        );
+        if ($done->isFailure()) {
+            return $done;
+        }
 
-        return Result::successWithInt($changed);
+        return Result::successWithInt($changed + $done->getValue());
     }
 
     /**

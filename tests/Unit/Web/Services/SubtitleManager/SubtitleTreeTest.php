@@ -46,6 +46,6 @@ final class SubtitleTreeTest extends TestCase
 
     private static function track(bool $external = false, bool $imageBased = false): SubtitleTreeTrack
     {
-        return new SubtitleTreeTrack('k', '4-a', $external, '', 3, '', 'en', 'English', false, false, false, false, 'SRT', 600, $imageBased, false, [], []);
+        return new SubtitleTreeTrack('k', '4-a', $external, '', 3, '', ['en'], 'English', false, false, false, false, 'SRT', 600, $imageBased, false, [], []);
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
+use App\Config\Cli\RunOptions;
 use App\Core\Database\MainDatabase;
 use App\Core\Events\EventFlusher;
 use App\Core\Logging\LogCategory;
@@ -40,6 +41,7 @@ final class TaskWorkerRunner
         private readonly EventFlusher      $eventFlusher,
         private readonly StoppedRunLog     $stoppedRunLog,
         private readonly StoppedRunEvent   $stoppedRunEvent,
+        private readonly RunOptions        $runOptions,
     ) {}
 
     /**
@@ -176,6 +178,8 @@ final class TaskWorkerRunner
                 $this->formatBytes(memory_get_peak_usage(true)),
                 (string) ini_get('memory_limit'),
             );
+            // The run's log scope never closed, and the lines from here on are the worker's own.
+            $this->runOptions->endRunLogFile();
             $this->finalizeOrphanedJob($jobId, $reason);
         });
     }

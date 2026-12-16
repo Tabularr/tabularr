@@ -40,6 +40,7 @@ use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Checks\SubtitleContentHash;
 use App\MediaProcessing\Subtitles\Checks\SubtitleRewrite;
 use App\MediaProcessing\Subtitles\Checks\VideoRewrite;
+use App\MediaProcessing\Subtitles\Inventory\VobSubLanguages;
 use App\Tasks\SubtitleChecks\TaskSubtitleTiming;
 use App\Tasks\User\Subtitles\SyncSubtitleFiles;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -1043,6 +1044,92 @@ final class SubtitleChecksTest extends TestCase
         self::assertSame(1, $count(['origin' => NewSubtitleOrigin::Embedded->value]));
     }
 
+    /**
+     * A VobSub file with several languages is one row that names each of them, whatever its file
+     * name says, so Languages to List keeps it for any of them, and the filter and its counts find
+     * it by any. A file with one language goes by its name.
+     */
+    public function testAVobSubFileIsListedAndFoundByEachOfItsLanguages(): void
+    {
+        $this->languages = 'fr';
+        $this->video('Show - S01E01.mkv', 'video one');
+        $this->subtitle('Show - S01E01.en.sub', 'pictures');
+        $both = $this->subtitle('Show - S01E01.en.idx', self::index('en', 'fr', 'de'));
+        $this->subtitle('Show - S01E01.sub', 'pictures too');
+        $one = $this->subtitle('Show - S01E01.idx', self::index('fr'));
+        $this->subtitle('Show - S01E01.es.sub', 'more pictures');
+        $other = $this->subtitle('Show - S01E01.es.idx', self::index('es', 'pt'));
+
+        self::assertSame(SubtitleArrivalKind::Waiting, $this->arrive($both)->kind, 'French is in the list, and the name says English.');
+        self::assertSame(SubtitleArrivalKind::Waiting, $this->arrive($one)->kind, 'A file with one language goes by its name, which says none.');
+        self::assertSame(SubtitleArrivalKind::LeftOut, $this->arrive($other)->kind);
+        $this->noLanguage = false;
+        self::assertSame(['EN,FR,DE'], $this->languagesShown());
+        self::assertSame(1, $this->waiting());
+
+        $this->languages = 'pt';
+        self::assertSame([], $this->languagesShown(), 'No language of the file is in the list any more.');
+        self::assertSame(0, $this->waiting());
+        self::assertSame(1, $this->listLibrary()->listed(), 'A listing of the library finds the Portuguese file by what it holds.');
+
+        $this->languages = 'en,fr,de,es,pt';
+        $this->arrive($this->subtitle('Show - S01E01.fr.srt', self::cues('Bonjour')));
+        $count = fn(array $input): int => self::assertSucceeded($this->checks()->count(NewSubtitleFilter::fromInput($input)));
+        self::assertSame([3, 2, 1, 1, 0], [$count([]), $count(['languages' => ['fr']]), $count(['languages' => ['de', 'en']]), $count(['languages' => ['pt']]), $count(['languages' => ['ja']])]);
+        self::assertSame(
+            [['FR', 2], ['DE', 1], ['EN', 1], ['ES', 1], ['PT', 1]],
+            array_map(static fn($language): array => [$language->code, $language->count], self::assertSucceeded($this->checks()->languageCounts(NewSubtitleFilter::default()))),
+        );
+        self::assertSame(1, $this->ignore(NewSubtitleSelection::matching(NewSubtitleFilter::fromInput(['languages' => ['de']]))), 'A selection by language holds the file too.');
+    }
+
+    /**
+     * A row from before the page named every language gets them from the file, while its check and
+     * its ignoring stay. A file that cannot be read, as on a drive that is away, is read later.
+     */
+    public function testARowOfAVobSubFileListedEarlierGetsTheLanguagesOfItsFile(): void
+    {
+        $this->languages = 'en,fr';
+        $this->video('Show - S01E01.mkv', 'video one');
+        $ids = [];
+        foreach (['checked' => ['en', 'fr'], 'ignored' => ['fr', 'en'], 'away' => ['en', 'fr', 'de'], 'one' => ['fr']] as $name => $codes) {
+            $this->subtitle("Show - S01E01 {$name}.en.sub", "pictures {$name}");
+            $ids[$name] = (int) $this->arrive($this->subtitle("Show - S01E01 {$name}.en.idx", self::index(...$codes)))->newSubtitleId;
+        }
+        self::assertSucceeded($this->checks()->markChecked([$ids['checked']], SubtitleCheckKind::Marked));
+        $this->ignore(NewSubtitleSelection::ids([$ids['ignored']]));
+        self::assertTrue($this->db()->exec("UPDATE media_new_subtitles SET language = 'EN', owes_languages = 1"));
+        rename($this->tempDir . '/Show - S01E01 away.en.idx', $this->tempDir . '/away');
+        $goesOn = static fn(): bool => true;
+
+        self::assertTrue(self::assertSucceeded($this->checks()->owesLanguages()));
+        self::assertSame([], self::assertSucceeded($this->checks()->readOwedLanguages(static fn(): bool => false)), 'A run that has to stop reads nothing.');
+        self::assertSame([$ids['checked'], $ids['ignored'], $ids['one']], self::assertSucceeded($this->checks()->readOwedLanguages($goesOn)));
+        self::assertSame(['EN,FR', 'FR,EN', 'EN', 'EN'], $this->languagesShown());
+        self::assertSame([NewSubtitleStatus::Checked, NewSubtitleStatus::Ignored], [$this->statusOf($ids['checked']), $this->statusOf($ids['ignored'])]);
+        self::assertTrue(self::assertSucceeded($this->checks()->owesLanguages()), 'The file that is away is still owed.');
+
+        rename($this->tempDir . '/away', $this->tempDir . '/Show - S01E01 away.en.idx');
+        self::assertSame([$ids['away']], self::assertSucceeded($this->checks()->readOwedLanguages($goesOn)));
+        self::assertFalse(self::assertSucceeded($this->checks()->owesLanguages()));
+        self::assertSame(['EN,FR', 'FR,EN', 'EN,FR,DE', 'EN'], $this->languagesShown());
+    }
+
+    /** A VobSub index with one picture of each language. */
+    private static function index(string ...$codes): string
+    {
+        return implode('', array_map(static fn(string $code, int $at): string => "id: {$code}, index: {$at}\ntimestamp: 00:00:0{$at}:000, filepos: 00000000{$at}\n", array_values($codes), array_keys(array_values($codes))));
+    }
+
+    /** @return list<string|null> The languages of every row the settings keep, in the order the rows were listed. */
+    private function languagesShown(): array
+    {
+        $rows = self::assertSucceeded($this->checks()->listings(NewSubtitleFilter::default()->withStatus(null), 50, 0));
+        usort($rows, static fn(NewSubtitleListing $a, NewSubtitleListing $b): int => $a->id <=> $b->id);
+
+        return array_map(static fn(NewSubtitleListing $row): ?string => $row->language, $rows);
+    }
+
     public function testMoveToTrashTakesOnlyTheFilesOfASelection(): void
     {
         $video = $this->video('Show - S01E01.mkv', 'video one');
@@ -1318,6 +1405,7 @@ final class SubtitleChecksTest extends TestCase
             new ResultHandler($logger),
             new SubtitleLanguageFromName(new LanguageUtils(), new LanguageMatcher(new LanguageUtils())),
             new LanguageUtils(),
+            new VobSubLanguages(new LanguageUtils()),
         );
     }
 

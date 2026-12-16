@@ -41,6 +41,7 @@ final readonly class SubtitleInventoryService
         private ExtensionGroupService $extensionGroups,
         private ResultHandler $resultHandler,
         private LoggerInterface $logger,
+        private VobSubLanguages $vobSubLanguages,
     ) {}
 
     /**
@@ -215,6 +216,8 @@ final readonly class SubtitleInventoryService
                 continue;
             }
 
+            $held = $this->vobSubLanguages->of($path)->log($this->resultHandler, __METHOD__);
+            $fileLanguages = $held->isSuccess() ? $held->getValue() : [];
             foreach ($match->videos as $candidate) {
                 // A candidate carries an id only when it is one of the scope's videos.
                 if ($candidate->videoId === null || $match->evidence === null) {
@@ -228,6 +231,7 @@ final readonly class SubtitleInventoryService
                     tags: $this->nameParser->parse($name, $followsStem ? $candidate->stem : null),
                     evidence: $match->evidence,
                     subtitleFileId: $indexed[$name] ?? null,
+                    fileLanguages: $fileLanguages,
                 );
             }
         }

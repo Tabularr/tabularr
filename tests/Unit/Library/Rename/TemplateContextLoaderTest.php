@@ -456,7 +456,8 @@ final class TemplateContextLoaderTest extends TestCase
 
         self::assertSame(3, $ctx->intOrNull('lastepisode'));
         self::assertSame(3, $ctx->intOrNull('lastabsolute'));
-        self::assertSame('Episode Title 1 and Episode Title 2 and Episode Title 3', $ctx->print('episodetitle'));
+        self::assertSame('Episode Title 1 + Episode Title 2 + Episode Title 3', $ctx->print('episodetitle'));
+        self::assertSame('Episode Title 1 and Episode Title 2 and Episode Title 3', $ctx->print('episodecleantitle'));
         self::assertSame('Episode Title 1', $ctx->print('entry.name'));
     }
 
@@ -475,11 +476,11 @@ final class TemplateContextLoaderTest extends TestCase
         yield 'a title of nothing else is empty' => ['. . ?', null, '', ''];
         yield 'one character of an ellipsis is no dot' => ['Wait…', null, 'Wait…', 'Wait…'];
         yield 'the start stays' => ['?What', null, '!What', '!What'];
-        yield 'each title of two' => ['Let it R.I.P.', 'Let it Go.', 'Let it R.I.P and Let it Go', 'Let it R.I.P and Let it Go'];
+        yield 'each title of two' => ['Let it R.I.P.', 'Let it Go.', 'Let it R.I.P + Let it Go', 'Let it R.I.P and Let it Go'];
         yield 'two titles the endings told apart are one' => ['Same?', 'Same.', 'Same', 'Same'];
         yield 'two titles of nothing else are empty' => ['...', '???', '', ''];
-        yield 'one of two is nothing else' => ['???', 'Named', 'and Named', 'and Named'];
-        yield 'an ampersand and a slash' => ['A & B?', 'C/D.', 'A & B and C+D', 'A and B and C D'];
+        yield 'one of two is nothing else' => ['???', 'Named', '+ Named', 'and Named'];
+        yield 'an ampersand and a slash' => ['A & B?', 'C/D.', 'A & B + C+D', 'A and B and C D'];
     }
 
     #[DataProvider('endingsAsSonarrWritesThem')]
@@ -499,6 +500,61 @@ final class TemplateContextLoaderTest extends TestCase
         self::assertSame("x[{$title}]", FilenameTemplateEngine::render('x[{Episode Title}]', $ctx)->stem ?? '' ?: 'x[]');
         self::assertSame("x[{$cleanTitle}]", FilenameTemplateEngine::render('x[{Episode CleanTitle}]', $ctx)->stem ?? '' ?: 'x[]');
         self::assertSame($first, $ctx->print('entry.name'), 'The field token prints the title as the library holds it.');
+    }
+
+    /**
+     * Sonarr's own answers for the titles of a file of one, two, and three episodes, in each of the
+     * three episode formats, and the context the JavaScript engine is held to with the same names.
+     *
+     * @return iterable<string, array{list<string>, array<string, string>, array<string, string>}>
+     */
+    public static function namesOfSonarr(): iterable
+    {
+        $fixture = json_decode((string) file_get_contents(dirname(__DIR__, 3) . '/Fixtures/sonarr-episode-titles.json'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($fixture);
+        /** @var list<array{titles: list<string>, names: array<string, string>, context: array<string, string>}> $cases */
+        $cases = $fixture['cases'];
+        self::assertGreaterThan(100, count($cases));
+        foreach ($cases as $index => $case) {
+            yield $index . ' ' . implode(' | ', $case['titles']) => [$case['titles'], $case['names'], $case['context']];
+        }
+    }
+
+    /**
+     * @param list<string> $titles
+     * @param array<string, string> $names
+     * @param array<string, string> $context
+     */
+    #[DataProvider('namesOfSonarr')]
+    public function testAFileIsNamedAsSonarrNamesIt(array $titles, array $names, array $context): void
+    {
+        $db = $this->openDatabase();
+        $this->insertSeriesFile($db, 1, 'Show.mkv');
+        foreach ($titles as $index => $title) {
+            $number = $index + 1;
+            $name = \SQLite3::escapeString($title);
+            if ($number === 1) {
+                $db->exec("UPDATE media_entries SET name = '{$name}' WHERE id = 1");
+                continue;
+            }
+            $db->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, absolute_number, name, release_date)
+                VALUES ({$number}, 1, 1, {$number}, {$number}, '{$name}', '2010-01-08')");
+            $db->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position) VALUES ({$number}, 10, 1, {$number})");
+        }
+
+        $ctx = $this->loader($db)->load([1])->getValue()[1];
+
+        self::assertSame($context, array_filter(
+            $ctx->values,
+            static fn(mixed $value, string $key): bool => $value !== null && preg_match('/^episode(clean)?title(:|$)/', $key) === 1,
+            ARRAY_FILTER_USE_BOTH,
+        ));
+        foreach (['S{season:00}E{episode:00}', 'S{season:00}E{episode:00} {Air-Date}', 'S{season:00}E{episode:00} {absolute:000}'] as $format) {
+            foreach ($names as $token => $expected) {
+                $rendered = FilenameTemplateEngine::render($format . ' x[' . $token . ']x', $ctx)->stem ?? '';
+                self::assertStringEndsWith($expected === '' ? ' xx' : " x[{$expected}]x", $rendered, $token);
+            }
+        }
     }
 
     /**

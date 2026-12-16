@@ -140,7 +140,7 @@ final readonly class SubtitleCleanPanelPresenter
         if ($source->isExternal()) {
             return $source->fileName;
         }
-        $language = $source->languageCode === '' ? 'No language' : $this->languageUtils->displayName($source->language !== '' ? $source->language : $source->languageCode);
+        $language = $source->languageName($this->languageUtils) ?: 'No language';
         $parts = [$source->title !== '' ? $source->title : $language, 'Track ' . ($source->streamOrder ?? '?'), $source->format->label()];
 
         return implode(', ', $parts);

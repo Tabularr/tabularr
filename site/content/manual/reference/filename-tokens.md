@@ -81,8 +81,8 @@ When a template uses a season or an episode number, every file needs one, so a f
 
 | Token | Scope | Prints |
 |---|---|---|
-| `{Episode Title}` | Series | The episode's title without the dots, question marks, and spaces at its end, as Sonarr writes it, so `Let it R.I.P.` prints `Let it R.I.P`. The titles of a file that holds two or more episodes are joined with "and" |
-| `{Episode CleanTitle}` | Series | The episode's title with its punctuation dropped |
+| `{Episode Title}` | Series | The episode's title without the dots, question marks, and spaces at its end, as Sonarr writes it, so `Let it R.I.P.` prints `Let it R.I.P`. A file that holds two or more episodes gets their titles joined with " + ", as in `Pilot + The Heist`. The titles of a story in parts, such as `The Storm (1)` and `The Storm (2)`, lose their part endings, and a title that then comes up again is written once: `The Storm` |
+| `{Episode CleanTitle}` | Series | The episode's title with its punctuation dropped. The titles of a file that holds two or more episodes are joined with "and" |
 | `{Track Title}` | Music | The track's title, which is the episode's title |
 
 ## IDs
@@ -146,7 +146,7 @@ These tokens are accepted, but Tabularr has no value for them, so each prints no
 
 ### Capitals and spaces
 
-A token name written all in capitals prints its value in capitals, and one written all in lowercase prints it in lowercase. Any other mix prints the value as it is. Numbers aren't affected.
+A token name written all in capitals prints its value in capitals, and one written all in lowercase prints it in lowercase, so `{EPISODE TITLE}` prints `Café` as `CAFÉ`. Any other mix prints the value as it is. Numbers aren't affected.
 
 | Template | Prints |
 |---|---|
@@ -165,7 +165,7 @@ A dot, a dash, or an underscore between the two words of a token's name replaces
 
 ### Shorten a value
 
-A number after the colon of any other token shortens its value to that many characters, including the `...` at the end. A negative number keeps the end instead.
+A number after the colon of any other token shortens its value to that many characters, including the `...` at the end. A negative number keeps the end instead. The titles of a file that holds two or more episodes are shortened as Sonarr shortens them: the first and the last title stay with `...` between them, or the first alone when both are too long, and a negative number leaves them whole.
 
 | Template | Prints |
 |---|---|

@@ -540,7 +540,13 @@ out. The import reads them as schema step V326 rewrote the stored rows: each suc
 preset leaves out arrives on, through `V326TaskDefaultsMatchTheirNames::options()`, and a schedule
 or trigger of such a task with no preset arrives with the preset the step gives one, holding the old
 defaults under the step's name and description. One already here with that description and those
-options is shared, so a second import adds none. A file of format 19 or later arrives as written.
+options is shared, so a second import adds none.
+
+A file older than format 20 comes from before Write to Log File decided for a run, when every run
+wrote its log file. Its presets and schedules of the 15 tasks whose default was off arrive with the
+option on, through `V337SavedRunsWriteTheirLogFile::options()`, as that schema step rewrote the
+stored ones, because off was their default rather than a person's choice. On every other task off was
+chosen, so it arrives as written. A file of format 20 or later arrives as written.
 
 ### What a file names
 

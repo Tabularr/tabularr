@@ -129,7 +129,8 @@ function hidersOf(row, view, text, fileFound) {
     if (!view.image_based && row.classList.contains("is-image")) {
         hiders.push("image_based");
     }
-    if (view.language !== "" && row.dataset.language !== view.language) {
+    // A VobSub file with several languages names each of them, with a space between.
+    if (view.language !== "" && !(row.dataset.language || "").split(" ").includes(view.language)) {
         hiders.push("language");
     }
     if (!fileFound && !rowSearchText(row).includes(text)) {
@@ -224,7 +225,7 @@ function paintChip(chip, hidden) {
         return;
     }
     chip.classList.toggle("is-filtered", hidden);
-    chip.dataset.shownTitle ??= chip.title;
+    chip.dataset.shownTitle ??= chip.dataset.tooltip ?? "";
     const title = chip.dataset.shownTitle;
     chip.dataset.tooltip = hidden ? `${title === "" ? "" : title + "\n"}Hidden by the filters. Click to show it.` : title;
     if (chip.classList.contains("menu-item")) {
