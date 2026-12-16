@@ -123,7 +123,7 @@ final readonly class MatchesOverviewModel
         // card says it works without a media server only when none is connected.
         $notes = $figures->serversOn || $figures->serversConnected > 0 ? [] : [MatchesNote::EpisodesWithoutServer];
         if (!$figures->episodesOn) {
-            return new MatchesStep(MatchesArea::Episodes, [], [MatchesNote::EpisodesNeedTmdb], progressText: 'Episode Matching shows which order of TMDB or TVDB has the files of your series at the same episode number once one of them is on.', noun: ['series', 'series']);
+            return new MatchesStep(MatchesArea::Episodes, [], [MatchesNote::EpisodesNeedTmdb], progressText: 'Episode Matching shows which order of TMDB or TVDB has the episodes of your series at the same episode number once one of them is on.', noun: ['series', 'series']);
         }
         $switch = $figures->group(EpisodeOrderGroup::Switch);
         $needs = $figures->group(EpisodeOrderGroup::Needs);

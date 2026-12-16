@@ -227,7 +227,7 @@ final class MatchesOverviewModelTest extends TestCase
         self::assertSame([MatchesNote::TmdbOff], $model->step(MatchesArea::Titles)->notes);
         self::assertSame([MatchesNote::EpisodesNeedTmdb], $model->step(MatchesArea::Episodes)->notes);
         self::assertSame([], $model->step(MatchesArea::Episodes)->counts);
-        self::assertSame('Episode Matching shows which order of TMDB or TVDB has the files of your series at the same episode number once one of them is on.', $model->step(MatchesArea::Episodes)->progressText);
+        self::assertSame('Episode Matching shows which order of TMDB or TVDB has the episodes of your series at the same episode number once one of them is on.', $model->step(MatchesArea::Episodes)->progressText);
         self::assertSame([['8 series have files a media server shows as the wrong episode, and no other order the server offers matches every file.', 'wait']], self::lines($model->step(MatchesArea::Servers)));
     }
 

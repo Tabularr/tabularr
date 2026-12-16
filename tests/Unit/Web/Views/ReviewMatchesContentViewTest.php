@@ -162,6 +162,7 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $on = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
+        self::assertStringContainsString('Each series listed here has some episodes at another episode number in the order Tabularr numbers it by, of TMDB or of TVDB.', $on, 'The page counts episodes, as the line under a card\'s title does.');
         self::assertStringNotContainsString('needs TMDB', $on);
         self::assertStringContainsString('class="pm-list"', $on);
         self::assertStringContainsString('Star Harbor', $on);
