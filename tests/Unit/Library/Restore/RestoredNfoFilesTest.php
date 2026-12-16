@@ -7,14 +7,14 @@ namespace Tests\Unit\Library\Restore;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
-use App\Library\Cleanup\TrashFolder;
+use App\Library\Cleanup\TrashLocations;
 use App\Library\Files\TrashCopy;
 use App\Library\Files\TrashCopyRepository;
 use App\Library\Files\TrashCopyRole;
 use App\Library\Models\MediaFile;
-use App\Library\Restore\BackupCopyRestorer;
 use App\Library\Restore\RestoredNfoFiles;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\FileTransferFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -25,9 +25,9 @@ final class RestoredNfoFilesTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
-    private static function copy(int $id, string $originalPath): TrashCopy
+    private static function copy(int $id, string $originalPath, string $trashPath): TrashCopy
     {
-        return new TrashCopy($id, 7, $originalPath, null, 3, 'cb0081ea', TrashCopyRole::TRASHED, '/trash/' . basename($originalPath) . '.trashed', $originalPath, null, null, 10, '2026-12-16 10:00:00');
+        return new TrashCopy($id, 7, $originalPath, null, 3, 'cb0081ea', TrashCopyRole::TRASHED, $trashPath, $originalPath, null, null, 10, '2026-12-16 10:00:00');
     }
 
     private static function video(int $id, string $path): MediaFile
@@ -35,37 +35,50 @@ final class RestoredNfoFilesTest extends TestCase
         return new MediaFile($id, 1, 1, $path, basename($path), 'mkv', 10, null, 0, null, null, '2026-12-16 10:00:00');
     }
 
+    /** @param list<TrashCopy> $copies */
+    private function nfoFiles(array $copies, ?TrashCopyRepository $repository = null): RestoredNfoFiles
+    {
+        if ($repository === null) {
+            $repository = self::createStub(TrashCopyRepository::class);
+            $repository->method('trashedWith')->willReturn(Result::successWithArray($copies));
+            $repository->method('delete')->willReturn(Result::successWithInt(1));
+        }
+        $locations = self::createStub(TrashLocations::class);
+        $locations->method('resolveEntry')->willReturnCallback(static fn(string $entry): ?string => is_file($entry) ? $entry : null);
+        $logger = self::createStub(LoggerInterface::class);
+
+        return new RestoredNfoFiles($repository, $locations, FileTransferFactory::sameDevice(), new ResultHandler($logger), $logger);
+    }
+
     public function testTheNfoFilesTrashedWithAVideoComeBackWhereNothingStands(): void
     {
         $folder = $this->createTemporaryDirectory('restored-nfo-files');
-        file_put_contents($folder . '/Sintel (2010).nfo', 'a newer file');
-        $copies = self::createStub(TrashCopyRepository::class);
-        $copies->method('trashedWith')->willReturn(Result::successWithArray([
-            self::copy(1, $folder . '/movie.nfo'),
-            self::copy(2, $folder . '/Sintel (2010).nfo'),
-            self::copy(3, $folder . '/poster.jpg'),
-        ]));
-        $restored = [];
-        $restorer = $this->createMock(BackupCopyRestorer::class);
-        $restorer->expects(self::once())->method('restore')->willReturnCallback(static function (TrashCopy $copy) use (&$restored): Result {
-            $restored[] = $copy->id;
+        mkdir($folder . '/film');
+        mkdir($folder . '/trash');
+        file_put_contents($folder . '/film/Sintel (2010).nfo', 'a newer file');
+        foreach (['movie.nfo', 'Sintel (2010).nfo', 'poster.jpg'] as $name) {
+            file_put_contents($folder . '/trash/' . $name . '.trashed', 'trashed ' . $name);
+        }
+        $nfoFiles = $this->nfoFiles([
+            self::copy(1, $folder . '/film/movie.nfo', $folder . '/trash/movie.nfo.trashed'),
+            self::copy(2, $folder . '/film/Sintel (2010).nfo', $folder . '/trash/Sintel (2010).nfo.trashed'),
+            self::copy(3, $folder . '/film/poster.jpg', $folder . '/trash/poster.jpg.trashed'),
+        ]);
 
-            return Result::successWithArray(['restored_path' => $copy->originalPath, 'displaced_path' => null]);
-        });
-        $nfoFiles = new RestoredNfoFiles($copies, $restorer, new ResultHandler(self::createStub(LoggerInterface::class)), self::createStub(LoggerInterface::class));
+        $back = $nfoFiles->putBackWith(self::video(7, $folder . '/film/Sintel (2010).mkv'));
 
-        $back = $nfoFiles->putBackWith(self::video(7, $folder . '/Sintel (2010).mkv'), TrashFolder::of('FileRestoreSystemTask'));
-
-        self::assertSame([$folder . '/movie.nfo'], $back);
-        self::assertSame([1], $restored);
+        self::assertSame([$folder . '/film/movie.nfo'], $back);
+        self::assertSame('trashed movie.nfo', file_get_contents($folder . '/film/movie.nfo'));
+        self::assertSame('a newer file', file_get_contents($folder . '/film/Sintel (2010).nfo'), 'A file at the path is never replaced.');
+        self::assertFileExists($folder . '/trash/Sintel (2010).nfo.trashed');
+        self::assertFileDoesNotExist($folder . '/film/poster.jpg', 'Only NFO files come back with the video.');
     }
 
     public function testASubtitleTakesNoNfoFileBack(): void
     {
         $copies = $this->createMock(TrashCopyRepository::class);
         $copies->expects(self::never())->method('trashedWith');
-        $nfoFiles = new RestoredNfoFiles($copies, self::createStub(BackupCopyRestorer::class), new ResultHandler(self::createStub(LoggerInterface::class)), self::createStub(LoggerInterface::class));
 
-        self::assertSame([], $nfoFiles->putBackWith(self::video(7, '/media/Film/Film.en.srt'), TrashFolder::of('FileRestoreSystemTask')));
+        self::assertSame([], $this->nfoFiles([], $copies)->putBackWith(self::video(7, '/media/Film/Film.en.srt')));
     }
 }

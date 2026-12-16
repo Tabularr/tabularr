@@ -330,7 +330,7 @@ class FileRestoreService
         }
         $sidecarIds = $this->restoredSidecars->renameBack($displaced['path'] ?? $destination, $destination);
         // The NFO files Move to Trash took with the video come back with it.
-        $this->restoredNfoFiles->putBackWith($version, $trashFolder);
+        $this->restoredNfoFiles->putBackWith($version);
         $subtitles = $this->filesBackWith($version, $displaced['split_subtitles'] ?? [], $trashFolder, $alongside);
         $this->finishRestore($version, $displaced['media_file_id'] ?? null, $sidecarIds, queueCompletion: !$alongside);
 
