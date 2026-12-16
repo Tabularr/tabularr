@@ -856,10 +856,11 @@ import {setValueTitle} from "app/value-title";
             return;
         }
         const existingWrap = chipArea.querySelector('.task-chip-wrap[data-job-id="' + id + '"]');
-        // A run that goes back to the queue, or is queued again, may wait for its start time now,
-        // which has no chip, and only the server can tell, so the chips are read again.
+        // A run that goes back to the queue, is queued again, or whose start moved later may wait
+        // for its start time now, which has no chip, and only the server can tell, so the chips are
+        // read again.
         const shownStatus = String(chipCards.get(id)?.status || "");
-        if (status === "queued" && (!existingWrap || (shownStatus !== "" && shownStatus !== "queued"))) {
+        if (status === "queued" && (!existingWrap || payload.start_moved === true || (shownStatus !== "" && shownStatus !== "queued"))) {
             refetchChips();
             return;
         }

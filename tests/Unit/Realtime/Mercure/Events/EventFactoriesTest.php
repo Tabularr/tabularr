@@ -61,6 +61,16 @@ final class EventFactoriesTest extends TestCase
         $this->assertArrayNotHasKey('media_file_id', $arr);
     }
 
+    /** 690 1: a run whose start moved later is queued, and says so, so the pages read themselves again. */
+    public function testTaskProgressEventStartMovedFactory(): void
+    {
+        $arr = TaskProgressEvent::startMoved(7, 'scanner')->toArray();
+
+        $this->assertSame('queued', $arr['status']);
+        $this->assertTrue($arr[TaskProgressEvent::START_MOVED]);
+        $this->assertArrayNotHasKey(TaskProgressEvent::START_MOVED, TaskProgressEvent::queued(7, 'scanner', 'queued')->toArray());
+    }
+
     public function testTaskProgressEventOmitsMediaFileIdWhenNull(): void
     {
         $arr = TaskProgressEvent::make(1, 'running', 50, 'x', null, 't', [], null)->toArray();

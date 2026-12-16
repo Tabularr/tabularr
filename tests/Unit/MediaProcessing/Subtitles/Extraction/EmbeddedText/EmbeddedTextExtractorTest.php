@@ -29,6 +29,7 @@ use Tests\Support\ToolPaths;
 #[AllowMockObjectsWithoutExpectations]
 final class EmbeddedTextExtractorTest extends TestCase
 {
+    use \Tests\Support\Streaming\AnswersSourceProbes;
     use CreatesTemporaryDirectories;
 
     /** A PGS stream with one image from 1 s to 2 s. */
@@ -94,6 +95,30 @@ final class EmbeddedTextExtractorTest extends TestCase
         ], $result->getValue());
         self::assertSame('[[1000,2000]]', file_get_contents($out . 't4.timing.json'));
         self::assertSame(self::PGS_STREAM, file_get_contents($out . 't4.sup'));
+    }
+
+    /**
+     * 694: mkvextract writes the times an MKV holds, and the player counts from the first of them,
+     * so every track of an MKV whose clock starts far from 0, as one cut at ten minutes out of a
+     * longer recording does, is written by ffmpeg, which counts from there as the player does.
+     */
+    public function testEveryTrackOfAMatroskaVideoWhoseClockStartsFarFromZeroIsReadByFfmpeg(): void
+    {
+        $this->mkvmergeJson = $this->mkvmergeTracks([
+            ['id' => 0, 'type' => 'video', 'codec_id' => 'V_MPEG4/ISO/AVC', 'uid' => '1'],
+            ['id' => 1, 'type' => 'subtitles', 'codec_id' => 'S_TEXT/UTF8', 'uid' => '2'],
+            ['id' => 2, 'type' => 'subtitles', 'codec_id' => 'S_TEXT/ASS', 'uid' => '3'],
+            ['id' => 3, 'type' => 'subtitles', 'codec_id' => 'S_HDMV/PGS', 'uid' => '4'],
+        ]);
+
+        $result = $this->extractor(start: '599.979000')->extract('/lib/Cut.mkv', $this->output);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $out = $this->output . DIRECTORY_SEPARATOR;
+        self::assertSame([
+            ['mkvmerge', '-J', '/lib/Cut.mkv'],
+            ['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', '/lib/Cut.mkv', '-map', '0:1', '-c:s', 'copy', $out . 't1.srt', '-map', '0:2', '-c:s', 'copy', $out . 't2.ass', '-map', '0:3', '-c:s', 'copy', $out . 't3.sup'],
+        ], $this->commands);
     }
 
     public function testAMatroskaCopyInTheTrashKeepsTheIdsOfItsTracks(): void
@@ -279,7 +304,7 @@ final class EmbeddedTextExtractorTest extends TestCase
         self::assertStringContainsString('it wrote more than', $result->getMessage());
     }
 
-    private function extractor(int $maxImageBytes = 1 << 20, int $maxBytes = 1 << 30): EmbeddedTextExtractor
+    private function extractor(int $maxImageBytes = 1 << 20, int $maxBytes = 1 << 30, string $start = '0.000000'): EmbeddedTextExtractor
     {
         $logger = self::createStub(LoggerInterface::class);
 
@@ -290,6 +315,7 @@ final class EmbeddedTextExtractorTest extends TestCase
             ToolPaths::offPath(),
             new ResultHandler($logger),
             $logger,
+            self::sourceProbe('{"format":{"start_time":"' . $start . '"},"streams":[{"codec_type":"video","codec_name":"h264"}]}'),
             $maxImageBytes,
             $maxBytes,
         );

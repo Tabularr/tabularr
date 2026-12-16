@@ -45,7 +45,8 @@ final class Mp4KeyframeIndex
 
     /**
      * The keyframes of the file's video track $videoTrack, counted among its video tracks from 0
-     * in the order of the file, as ffmpeg counts them.
+     * in the order of the file. A cover in the file's tags is no track, though ffmpeg counts it
+     * among the video tracks, which {@see SourceFacts::trackInFile()} leaves out.
      *
      * @return Result<Mp4Keyframes|null>
      */

@@ -106,7 +106,7 @@ class HlsSessionStopper
             }
             @unlink($path);
         }
-        foreach ([HlsSessionManager::LAYOUT_FILE, HlsSessionManager::DURATION_FILE, HlsOutputDuty::LIMIT_FILE, HlsSessionManager::RUN_LIST_FILE, HlsSessionManager::RESTART_FILE, HlsSessionManager::SERVED_PLAYLIST_FILE, HlsSessionManager::SOURCE_FILE] as $dotFile) {
+        foreach ([HlsSessionManager::LAYOUT_FILE, HlsSessionManager::DURATION_FILE, HlsOutputDuty::LIMIT_FILE, HlsSessionManager::RUN_LIST_FILE, HlsSessionManager::RESTART_FILE, HlsSessionManager::SERVED_PLAYLIST_FILE, HlsSessionManager::SOURCE_FILE, HlsSessionManager::SOURCE_STAMP_FILE] as $dotFile) {
             @unlink($sessionDir . DIRECTORY_SEPARATOR . $dotFile);
         }
     }

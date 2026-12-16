@@ -164,10 +164,10 @@ export function updateTaskActivityProgress(payload, reason = "mercure-task-event
     const historyRow = document.getElementById(`td-history-job-${jobId}`);
 
     // A run that waits for its start time has its card drawn hidden, and a run that goes back to
-    // the queue may wait for one now, which only the server can tell. An event of either, such as
-    // its start or a change that brings it forward, reads Active Now again, so its card shows when
-    // it is due and leaves while it waits.
-    if (activeCard && (activeCard.hasAttribute("data-task-waits-for-start")
+    // the queue, or whose start moved later, may wait for one now, which only the server can tell.
+    // An event of either, such as its start or a change that brings it forward, reads Active Now
+    // again, so its card shows when it is due and leaves while it waits.
+    if (activeCard && (activeCard.hasAttribute("data-task-waits-for-start") || payload.start_moved === true
         || (status === "queued" && WORKER_STATUSES.has(normalizeStatus(activeCard.dataset.taskStatus))))) {
         triggerTaskActivityRefresh(false, `${reason}-start-time`);
     }

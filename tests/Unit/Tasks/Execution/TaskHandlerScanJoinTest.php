@@ -16,6 +16,7 @@ use App\Core\Files\SameFileOnDisk;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Library\Files\MediaFileRepository;
@@ -65,6 +66,9 @@ final class TaskHandlerScanJoinTest extends TestCase
     private SqliteConnection $db;
     private TaskHandler $handler;
 
+    /** @var list<array{int, string}> Each run's event the open pages were sent, as its id and status. */
+    private array $published = [];
+
     protected function setUp(): void
     {
         $this->db = new SqliteConnection(':memory:');
@@ -84,7 +88,16 @@ final class TaskHandlerScanJoinTest extends TestCase
         $config = self::createStub(Config::class);
         $config->method('settingInt')->willReturn(4);
         $publisher = self::createStub(MercurePublisher::class);
-        $publisher->method('publishJobQueued')->willReturn(Result::success());
+        $publisher->method('publishJobQueued')->willReturnCallback(function (int $jobId, string $taskKey, string $status): Result {
+            $this->published[] = [$jobId, $status];
+
+            return Result::success();
+        });
+        $publisher->method('publishJobStartMoved')->willReturnCallback(function (int $jobId): Result {
+            $this->published[] = [$jobId, 'start moved'];
+
+            return Result::success();
+        });
 
         $this->handler = new TaskHandler(
             $registry,
@@ -300,6 +313,33 @@ final class TaskHandlerScanJoinTest extends TestCase
         self::assertNotSame($now, $first);
         self::assertSame($first, self::jobIdOf($this->handler->launchDelayed($input + ['target_paths' => ['/media/Movies/Three']], SettingsRegistry::WEBHOOK_DIRECTORY_SETTLE_SECONDS)));
         self::assertSame(['/media/Movies/Two', '/media/Movies/Three'], $this->pathsOf($first));
+    }
+
+    /**
+     * 690 1: a delayed launch that joins a scan whose start has come, waiting behind the running
+     * scan, moves that start later, so the open pages are told and drop the scan's card at once.
+     */
+    public function testADelayedLaunchThatMovesTheStartOfADueScanTellsTheOpenPages(): void
+    {
+        $input = ['task_key' => TaskKeys::scan('scan'), 'trigger_source' => 'bazarr', 'writer_handover' => false, 'options' => []];
+        $first = self::jobIdOf($this->handler->launchDelayed($input + ['target_paths' => ['/media/Movies/Two']], SettingsRegistry::WEBHOOK_DIRECTORY_SETTLE_SECONDS));
+        self::assertTrue($this->db->exec(sprintf("UPDATE jobs SET not_before = '%s' WHERE id = %d", DbClock::fromTimestamp(time() - 5), $first)));
+        $this->published = [];
+
+        self::assertSame($first, self::jobIdOf($this->handler->launchDelayed($input + ['target_paths' => ['/media/Movies/Three']], SettingsRegistry::WEBHOOK_DIRECTORY_SETTLE_SECONDS)));
+
+        self::assertSame([[$first, 'start moved']], $this->published, 'The open pages were not told the scan waits again.');
+    }
+
+    /** A launch with no wait of its own leaves the start of the scan it joins, so nothing is sent. */
+    public function testALaunchWithoutAWaitThatJoinsAScanTellsNothing(): void
+    {
+        $this->launch(self::plain('sonarr', ['target_paths' => ['/media/Series/A']])[0]);
+        $this->published = [];
+
+        $this->launch(self::plain('sonarr', ['target_paths' => ['/media/Series/B']])[0]);
+
+        self::assertSame([], $this->published);
     }
 
     /** With no scan running or waiting, a launch starts its own scan as before. */

@@ -78,6 +78,10 @@ A video left with a reason keeps every track as it was.
 
 An ASS, WebVTT, or picture-based track inside a video keeps its timing, and *Edit Subtitles* lists it under "Can't be processed". Extract it with {task:df956d14}, sync the file, and embed it again with {task:22da6dcb}.
 
+### An MKV cut out of a longer recording
+
+An MKV cut out of a longer recording can keep the times it had there, so its tracks hold times minutes or hours later than the player shows. The task changes the times as the player and *Edit Subtitles* show them, from 0:00, and writes the track back with the video's own times. A line that ends before the video starts shows in no player, and a sync takes it out.
+
 ### A second run moves the tracks again
 
 The task does not remember what it did, so a second run with the same offset moves the cues twice as far.

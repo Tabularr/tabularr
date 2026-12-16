@@ -120,6 +120,21 @@ class MercurePublisher
     }
 
     /**
+     * Announces that the start of a run waiting in the queue moved later, which
+     * {@see TaskProgressEvent::startMoved()} describes.
+     *
+     * @return Result<null>
+     */
+    public function publishJobStartMoved(int $jobId, string $taskKey): Result
+    {
+        $event = $this->labeled(TaskProgressEvent::startMoved($jobId, $taskKey));
+
+        return $this->gatedPublish($event->toArray(), [
+            [MercureTopics::tasks(), PresenceTopicClass::Browser, PresencePolicy::FailOpen],
+        ]);
+    }
+
+    /**
      * Announces a job's change of state from outside its worker, such as a launch or a cancel,
      * with the percent its row holds.
      *

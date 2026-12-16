@@ -328,7 +328,10 @@ which is drawn again when the check ends. `RuntimeSchema` creates it, and R108 a
 `runtime.db`. R111 sets every kept check that moves the lines in several parts and was made before the
 rule that refuses parts that cross to wait again, because it holds no times of the lines to apply the
 rule to. R114 sets every kept check to wait again, because the rules that read and judge the lines
-changed after many were settled, and takes away the checks of videos that are gone. It is safe to
+changed after many were settled, and takes away the checks of videos that are gone. R119 takes away
+the settled checks, and the speech profiles, of every video whose MediaInfo track delays say its clock
+starts half a second or more from 0, because they were read on that clock before the player counted
+from 0, and has the New Subtitles rows of those checks read again. It is safe to
 empty, because a lost check is asked for again. SUBTITLE_MANAGER.md
 "Sync to Audio" describes it.
 

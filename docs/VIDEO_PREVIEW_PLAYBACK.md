@@ -406,6 +406,14 @@ run has reached the end of the file when ffmpeg ended by itself and closed that 
 short of the file's length counts only for a restart that wrote little, because ffmpeg closes its
 list as well when something else ends it, such as a restart of Tabularr's service.
 
+A file that is still being copied ends where the copy had got to when ffmpeg read it, which is not
+its end. So each run notes the size and the modified time of the file as it starts, in the session's
+`.source_stamp` file, through `UnreachableRootGuard`, so a share that went silent costs no wait. Once
+the run has ended, a file whose size or modified time differs from that note has not reached its
+end: no segment is marked the last one, and a request past the run starts another, which plays what
+has been copied by then. A file that stops growing ends as any other, at the first run that starts
+after its last change. A file that gives no answer is taken for unchanged.
+
 - A request for a later segment, for a time at or after the start of the last one, is answered with
   the last one there is. A segment that is slow, a canceled session, and a run that failed are
   answered as any missing segment is.
@@ -439,7 +447,16 @@ session's `.source` file for the restarts.
 - A start nearer 0 is the delay B-frames give a first picture or the priming of a sound track, so
   such a file plays on its own clock as before.
 - The speech profile that Sync to Audio and New Subtitles' check compare a subtitle with is read on
-  the same clock, by the same rule.
+  the same clock, by the same rule. Runtime step 119 took away the profiles and the settled checks
+  kept from before for every video whose MediaInfo track delays say its clock starts that far from
+  0, so each is read again on this clock the next time something asks for it. A check that still
+  waits kept its ask.
+- ffmpeg writes the subtitles it reads out of a file from the file's first time, but mkvextract
+  writes the times an MKV holds. So the embedded text cache reads every track of an MKV whose clock
+  starts far from 0 with ffmpeg, and Retime Embedded Subtitles moves such a track to the player's
+  clock before it retimes it and back after, because mkvmerge writes the times it is given. The
+  cache's manifest version 3 marks extractions made under this rule, so one made before is made
+  again when asked for.
 - An MKV cut from a longer recording keeps its layout, whose cues lose the start. Its Duration counts
   from 0 of its own clock, so it plays for its Duration less the start, unless its last cue lies past
   its Duration, which a muxer that wrote the length itself gives. An MP4's list follows its edit
@@ -465,7 +482,10 @@ such as JPEG or PNG. A Motion JPEG film of many frames, or one whose frames are 
 MKV, plays. A file whose video tracks are all pictures, such as an audiobook with its cover, plays
 its sound alone. A file with several films plays the first one, as before. `Mp4KeyframeIndex` lists
 the keyframes of the track that plays, so a film after a still picture has its layout, and a
-Matroska file that plays another track than its first plays by the guess.
+Matroska file that plays another track than its first plays by the guess. ffmpeg counts a cover
+flagged as one among the video tracks, and lists it first when the MP4 keeps its tags before its
+tracks, though the MP4 holds no track for it, so `SourceFacts::trackInFile()` leaves such covers out
+of the number the MP4's list is read by.
 
 ffmpeg opens a file at a time by its first video track, and a still picture has one frame, shown
 at 0, so `-ss` opened such a file at its start whatever time it named, and `-discard` comes too late

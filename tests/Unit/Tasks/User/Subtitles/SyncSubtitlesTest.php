@@ -70,6 +70,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 /** Both sync tasks with the real retimer, on disposable files. */
 final class SyncSubtitlesTest extends TestCase
 {
+    use \Tests\Support\Streaming\AnswersSourceProbes;
     use BuildsHardLinkGuard;
     use CreatesTemporaryDirectories;
 
@@ -366,6 +367,33 @@ final class SyncSubtitlesTest extends TestCase
         self::assertSame($dry, $outcome->wouldChange);
         self::assertSame(($dry ? 'Would sync: ' : 'Synced: ') . 'Speed 25 to 24 fps', $outcome->report?->summary);
         self::assertSame('video bytes', file_get_contents($path));
+    }
+
+    /**
+     * 694: mkvextract gives the times an MKV holds, and an MKV cut at ten minutes out of a longer
+     * recording holds times ten minutes later than the player shows. Its track is retimed on the
+     * player's clock, where a speed change works from the start of the video, and written back on
+     * the MKV's own.
+     */
+    public function testAnMkvWhoseClockStartsFarFromZeroIsRetimedOnThePlayersClock(): void
+    {
+        $path = $this->createTemporaryFile('sync-embedded-cut', 'Cut.mkv');
+        $workflow = self::createStub(SubtitlesWorkflow::class);
+        $written = null;
+        $workflow->method('extractFixEmbed')->willReturnCallback(
+            /** @param callable(SubtitleTrack, string): Result<string> $fix */
+            static function (TaskRunFile $file, SubtitleTrackCollection $received, $planned, callable $fix) use (&$written): Result {
+                $written = $fix(new SubtitleTrack(), "1\n00:10:25,000 --> 00:10:50,000\nAlpha\n");
+
+                return Result::successWithObject(EmbeddedFixOutcome::embedded([new SubtitleTrackSummary(2, 'eng', 'srt')], [], 'output.mkv'));
+            },
+        );
+
+        $result = $this->embeddedTask($workflow, $this->tracks(), [SubtitleSyncTaskOption::SPEED => '25_24'], false, start: '600.000000')->processItem(new TaskRunFile($path));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertInstanceOf(Result::class, $written);
+        self::assertSame("1\n00:10:26,042 --> 00:10:52,083\nAlpha\n", $written->getValue());
     }
 
     /** A forced track of one early cue stays as it was, and the video's other tracks are synced. */
@@ -793,7 +821,7 @@ final class SyncSubtitlesTest extends TestCase
     }
 
     /** @param array<string, mixed> $options */
-    private function embeddedTask(SubtitlesWorkflow $workflow, SubtitleTrackCollection $tracks, array $options, bool $dry, ?SpeechSync $speech = null, ?VideoSubtitlePlanAdmission $admission = null): SyncEmbeddedSubtitles
+    private function embeddedTask(SubtitlesWorkflow $workflow, SubtitleTrackCollection $tracks, array $options, bool $dry, ?SpeechSync $speech = null, ?VideoSubtitlePlanAdmission $admission = null, string $start = '0.000000'): SyncEmbeddedSubtitles
     {
         $runOptions = new RunOptions([]);
         $runOptions->setScriptDefaults(['dry_run' => $dry, 'auto_accept' => true]);
@@ -821,6 +849,7 @@ final class SyncSubtitlesTest extends TestCase
             $admission ?? VideoSubtitlePlanAdmissionFactory::withoutPlan(),
             new \App\Tasks\TrackSelection\SubtitleTrackSelectionFactory(new TaskRunOptions(), new \App\Tasks\TrackSelection\TrackSelector(new \App\Tasks\TrackEdit\TrackRoleDetector(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils()), new \App\Core\Utils\LanguageUtils())),
             new SpeechSyncedTrack($speech ?? self::createStub(SpeechSync::class), CueListLoaderFactory::real(), new TaskDeadline(new SettableMonotonicClock()), new ResultHandler(FileTransferFactory::silentLogger())),
+            self::sourceProbe('{"format":{"start_time":"' . $start . '"},"streams":[{"codec_type":"video","codec_name":"h264"}]}'),
         );
     }
 }

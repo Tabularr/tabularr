@@ -18,6 +18,9 @@ final readonly class TaskProgressEvent implements MercureEvent
 {
     private const int VERSION = 1;
 
+    /** The field of an event whose run's start moved later, which app/task-activity-refresh and app/widgets read. */
+    public const string START_MOVED = 'start_moved';
+
     /**
      * @param array<string, mixed> $extra
      */
@@ -61,6 +64,16 @@ final readonly class TaskProgressEvent implements MercureEvent
     public static function queued(int $jobId, string $taskKey, string $status, int $percent = 0, ?string $message = null): self
     {
         return new self($jobId, $status, max(0, min(100, $percent)), $message ?? 'Job ' . $status . '.', null, $taskKey, [], null, '');
+    }
+
+    /**
+     * The event of a run that waits in the queue whose start moved later. It carries
+     * {@see START_MOVED}, so a page reads its regions again rather than change the run's card in
+     * place, because the run may now wait for its start time, which no card and no chip shows.
+     */
+    public static function startMoved(int $jobId, string $taskKey): self
+    {
+        return new self($jobId, 'queued', 0, 'Job queued.', null, $taskKey, [self::START_MOVED => true], null, '');
     }
 
     /** The task's key, which may be empty for an operation that is not a task run. */
