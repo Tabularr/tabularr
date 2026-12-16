@@ -332,6 +332,49 @@ final class SubtitleExtractorUsingMkvMergeTest extends TestCase
 
     // Helpers
 
+    /**
+     * 694 7: the tracks of an MKV whose clock starts at 10:00 are written from 0 for a file beside
+     * the video. mkvmerge copies the chosen tracks into a temporary MKV, each moved back by the start
+     * in whole milliseconds, which lab guest 1374's mkvmerge 82 took for line 1 from 10:03.000 to
+     * 0:03.021, and mkvextract reads them from it under the numbers mkvmerge gave them there.
+     */
+    public function testTheTracksOfAClockThatStartsLateAreWrittenFromZero(): void
+    {
+        $taskRunFile = self::createStub(TaskRunFile::class);
+        $taskRunFile->method('getRealPath')->willReturn('/media/cut.mkv');
+        $commands = [];
+        $this->execCommand->method('run')->willReturnCallback(static function (CommandLine $command) use (&$commands): Result {
+            $commands[] = [$command->program(), ...$command->argv()];
+
+            return Result::success();
+        });
+        $this->execCommand->method('output')->willReturn('');
+
+        $result = $this->extractor->extractSubtitles($taskRunFile, new SubtitleTrackCollection([
+            $this->createTrack(5, 'S_TEXT/ASS', '/tmp/cut_track5.ass'),
+            $this->createTrack(2, 'S_TEXT/UTF8', '/tmp/cut_track2.srt'),
+        ]), 599.979);
+
+        $this->assertTrue($result->isSuccess());
+        $this->assertCount(2, $commands);
+        $this->assertSame('mkvmerge', $commands[0][0]);
+        $this->assertSame(['-q', '-o', '/tmp/cut_track5.ass.from-zero.mkv', '-D', '-A', '-B', '-M', '--no-chapters', '--no-global-tags', '--subtitle-tracks', '2,5', '--sync', '2:-599979', '--sync', '5:-599979', '/media/cut.mkv'], array_slice($commands[0], 2));
+        $this->assertSame('mkvextract', $commands[1][0]);
+        $this->assertSame(['tracks', '/tmp/cut_track5.ass.from-zero.mkv', '1:/tmp/cut_track5.ass', '0:/tmp/cut_track2.srt'], array_slice($commands[1], 2));
+    }
+
+    /** A track whose MKV clock starts at 0 is extracted from the MKV as it is. */
+    public function testATrackOfAClockFromZeroIsExtractedFromTheMkv(): void
+    {
+        $taskRunFile = self::createStub(TaskRunFile::class);
+        $taskRunFile->method('getRealPath')->willReturn('/media/film.mkv');
+        $this->execCommand->expects($this->once())->method('run')
+            ->with(self::callback(static fn(CommandLine $command): bool => $command->program() === 'mkvextract' && in_array('/media/film.mkv', $command->argv(), true)))
+            ->willReturn(Result::success());
+
+        $this->assertTrue($this->extractor->extractSubtitles($taskRunFile, new SubtitleTrackCollection([$this->createTrack(2, 'S_TEXT/UTF8', '/tmp/film_track2.srt')]))->isSuccess());
+    }
+
     private function createTrack(int $id, string $codecId, string $subtitlePath, string $language = ''): SubtitleTrack
     {
         $track = new SubtitleTrack();

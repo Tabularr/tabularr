@@ -1,0 +1,136 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\MediaInfo;
+
+use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\Json;
+use App\Core\Utils\LanguageUtils;
+use App\MediaInfo\LateClockLength;
+use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaInfo\Parsing\MediaInfoJsonParser;
+use App\MediaInfo\Parsing\MusicTagNormalizer;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Mirrors: src/MediaInfo/LateClockLength.php
+ *
+ * 694 3 THE-LENGTH-OF-AN-MKV-WHOSE-CLOCK-STARTS-LATE: the same two minutes of film, read by
+ * MediaInfo 24.01 on lab guest 1374 (2026-12-16) in each shape. ffmpeg's MKV on a clock that starts
+ * at 10:00 says 12:00 and its subtitle track 11:44, and keeps 2:00 and 1:44 once read. mkvmerge's MKV
+ * of the same film says 2:00 and keeps it, as do the transport stream and the MKV whose clock starts
+ * at 0. MediaInfo gives the MP4 whose edit list starts at 10:00 no delay, so it keeps 12:00.
+ */
+final class LateClockLengthTest extends TestCase
+{
+    private const string FIXTURES = __DIR__ . '/../../Fixtures/MediaInfo/LateClock/';
+
+    /** @return iterable<string, array{string, float, list<float>, float}> */
+    public static function shapes(): iterable
+    {
+        yield 'ffmpeg MKV at 10:00' => ['ffmpeg-mkv-at-10-minutes.json', 120.021, [104.021], 119.995];
+        yield 'mkvmerge MKV at 10:00' => ['mkvmerge-mkv-at-10-minutes.json', 120.021, [101.0], 119.995];
+        yield 'transport stream at 10:00' => ['ts-at-10-minutes.json', 119.953166667, [], 119.974];
+        yield 'MKV from 0' => ['mkv-from-0.json', 120.021, [104.021], 119.995];
+        yield 'MP4 with an edit list at 10:00' => ['mp4-edit-list-at-10-minutes.json', 720.0, [], 719.995];
+    }
+
+    /** @param list<float> $textLengths */
+    #[DataProvider('shapes')]
+    public function testAReadKeepsTheLengthTheFilePlaysFor(string $fixture, float $length, array $textLengths, float $videoLength): void
+    {
+        $record = self::read($fixture);
+
+        self::assertNotNull($record->general);
+        self::assertEqualsWithDelta($length, $record->general->duration, 0.0005);
+        self::assertEqualsWithDelta($textLengths, array_map(static fn($track): ?float => $track->duration, $record->textTracks), 0.0005);
+        self::assertEqualsWithDelta($videoLength, $record->videoTracks[0]->duration ?? null, 0.0005, 'The video track keeps its own length.');
+    }
+
+    public function testALengthThatCountsFromTheStartNeverLosesTheStart(): void
+    {
+        $json = self::json('mkvmerge-mkv-at-10-minutes.json');
+        // A length that holds every track and nothing more, at every start from the line on.
+        foreach ([0.5, 1.0, 600.0, 36000.0] as $start) {
+            $shifted = self::withStart($json, $start);
+            $record = (new MediaInfoJsonParser(self::createStub(LoggerInterface::class), new LanguageUtils(), new MusicTagNormalizer()))->parse($shifted, 1, 0, 0);
+            self::assertEqualsWithDelta(120.021, $record->general?->duration, 0.0005, 'start ' . $start);
+        }
+    }
+
+    public function testAStartBelowTheLineKeepsTheLength(): void
+    {
+        $json = self::json('ffmpeg-mkv-at-10-minutes.json');
+        $shifted = self::withLength(self::withStart($json, 0.4), '120.421');
+        $record = (new MediaInfoJsonParser(self::createStub(LoggerInterface::class), new LanguageUtils(), new MusicTagNormalizer()))->parse($shifted, 1, 0, 0);
+
+        self::assertEqualsWithDelta(120.421, $record->general?->duration, 0.0005);
+    }
+
+    /** A length that falls short of the start and the longest track by more than the margin counts from the start. */
+    public function testALengthShortOfTheStartAndTheLongestTrackByMoreThanTheMarginIsKept(): void
+    {
+        $json = self::json('ffmpeg-mkv-at-10-minutes.json');
+        $json = self::withLength($json, sprintf('%.3F', 599.979 + 120.021 - LateClockLength::SPAN_MARGIN_SECONDS - 0.01));
+        $record = (new MediaInfoJsonParser(self::createStub(LoggerInterface::class), new LanguageUtils(), new MusicTagNormalizer()))->parse($json, 1, 0, 0);
+
+        self::assertEqualsWithDelta(719.74, $record->general?->duration, 0.0005);
+    }
+
+    private static function read(string $fixture): MediaInfoRecord
+    {
+        return (new MediaInfoJsonParser(self::createStub(LoggerInterface::class), new LanguageUtils(), new MusicTagNormalizer()))
+            ->parse(self::json($fixture), 1, 0, 0);
+    }
+
+    /** @return array<string, mixed> */
+    private static function json(string $fixture): array
+    {
+        $json = Json::decodeValue((string) file_get_contents(self::FIXTURES . $fixture), $error, true);
+        self::assertIsArray($json, $fixture);
+
+        /** @var array<string, mixed> $json */
+        return $json;
+    }
+
+    /**
+     * $json with every video and audio track starting at $start, as the earliest one did.
+     *
+     * @param array<string, mixed> $json
+     * @return array<string, mixed>
+     */
+    private static function withStart(array $json, float $start): array
+    {
+        return self::withTracks($json, static fn(array $track): array => in_array($track['@type'] ?? null, ['Video', 'Audio'], true) ? ['Delay' => sprintf('%.3F', $start)] + $track : $track);
+    }
+
+    /**
+     * $json with the file's length $length.
+     *
+     * @param array<string, mixed> $json
+     * @return array<string, mixed>
+     */
+    private static function withLength(array $json, string $length): array
+    {
+        return self::withTracks($json, static fn(array $track): array => ($track['@type'] ?? null) === 'General' ? ['Duration' => $length] + $track : $track);
+    }
+
+    /**
+     * $json with each track changed by $change.
+     *
+     * @param array<string, mixed> $json
+     * @param \Closure(array<mixed>): array<mixed> $change
+     * @return array<string, mixed>
+     */
+    private static function withTracks(array $json, \Closure $change): array
+    {
+        $media = is_array($json['media'] ?? null) ? $json['media'] : [];
+        $tracks = is_array($media['track'] ?? null) ? $media['track'] : [];
+        $media['track'] = array_map(static fn(mixed $track): mixed => is_array($track) ? $change($track) : $track, $tracks);
+        $json['media'] = $media;
+
+        return $json;
+    }
+}

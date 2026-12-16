@@ -16,12 +16,15 @@ use WeakMap;
  * Each method keeps the signature, return type and failure value of its `SQLite3Stmt`
  * namesake. The class is not final, so a test can double it.
  *
- * A float bound with `SQLITE3_FLOAT`, or bound untyped, arrives as text, because PDO has no
- * float parameter type. The text is the shortest that reads back as the same double, so a
- * column with REAL, NUMERIC or INTEGER affinity and `CAST(? AS REAL)` recover the double the
- * extension bound. SQL that uses the value where no affinity applies wraps it in the cast.
- * NAN binds as null, which is what SQLite stored for it, and an infinity as `9.0e+999`,
- * SQLite's own text for one, which those conversions read back as an infinity.
+ * A float bound with `SQLITE3_FLOAT`, or bound untyped, reaches SQLite as a real number, as
+ * the extension bound it, although PDO has no float parameter type. PDO binds it as the
+ * shortest text that reads back as the same double, and the statement is prepared again with
+ * each place that parameter stands wrapped in `CAST(... AS REAL)`, so an expression compared
+ * with it, such as `abs(min(delay)) >= :far`, compares two numbers. Without the cast the text
+ * would compare above every number wherever no column affinity converts it. A parameter leaves
+ * the cast when a value other than a float or null is bound to it. NAN binds as null, which is
+ * what SQLite stored for it, and an infinity as `9.0e+999`, SQLite's own text for one, which
+ * the cast reads back as an infinity.
  */
 class SqliteStatement
 {
@@ -30,12 +33,27 @@ class SqliteStatement
 
     private ?SqliteConnectionState $state = null;
 
+    /** The connection that prepared the statement, which prepares it again when its casts change. */
+    private ?PDO $handle = null;
+
+    /** The SQL as the caller wrote it, before any parameter is wrapped in a cast. */
+    private readonly string $sql;
+
     /**
-     * The parameters bound so far, which `clear()` rebinds to null.
+     * The parameters bound so far, with the value and PDO type of each, which `clear()` rebinds
+     * to null and a statement prepared again binds anew.
+     *
+     * @var array<int|string, array{mixed, int}>
+     */
+    private array $bound = [];
+
+    /**
+     * The parameters whose latest value is a float, which the prepared SQL wraps in
+     * `CAST(... AS REAL)`.
      *
      * @var array<int|string, true>
      */
-    private array $bound = [];
+    private array $reals = [];
 
     /**
      * Whether each `:name` bound so far appears in the SQL.
@@ -60,12 +78,15 @@ class SqliteStatement
     /**
      * Wraps a statement of the engine behind {@see SqliteConnection}.
      *
-     * Only {@see SqliteConnection::prepare()} constructs it.
+     * Only {@see SqliteConnection::prepare()} constructs it. Without $handle a float binds as
+     * text, because nothing can prepare the statement again with its cast.
      */
-    public function __construct(PDOStatement $statement, SqliteConnectionState $state)
+    public function __construct(PDOStatement $statement, SqliteConnectionState $state, ?PDO $handle = null)
     {
         $this->statement = $statement;
         $this->state = $state;
+        $this->handle = $handle;
+        $this->sql = $statement->queryString;
         $this->results = new WeakMap();
     }
 
@@ -79,11 +100,13 @@ class SqliteStatement
      * bound the `@name`.
      *
      * `SQLITE3_FLOAT` converts a scalar to float first, as `SQLite3Stmt` does, so `5` and
-     * `'2.5'` bind as 5.0 and 2.5.
+     * `'2.5'` bind as 5.0 and 2.5. A float is a real number in SQLite, by the cast the class
+     * comment describes, and the bind answers false when the statement with that cast does not
+     * prepare.
      */
     public function bindValue(string|int $param, mixed $value, int $type = SQLITE3_TEXT): bool
     {
-        $statement = $this->statement ?? throw self::closed();
+        $this->statement ?? throw self::closed();
         if (is_int($param)) {
             if ($param < 1) {
                 return false;
@@ -92,18 +115,27 @@ class SqliteStatement
             if (!str_starts_with($param, ':') && !str_starts_with($param, '@')) {
                 $param = ':' . $param;
             }
-            if (!($this->named[$param] ??= self::mentions($statement->queryString, $param))) {
+            if (!($this->named[$param] ??= self::mentions($this->sql, $param))) {
                 return false;
             }
         }
 
         $typed = func_num_args() >= 3;
-        $this->bound[$param] = true;
         if (is_scalar($value) && ($typed ? $type === SQLITE3_FLOAT : is_float($value))) {
-            return self::bindReal($statement, $param, (float) $value);
+            $real = (float) $value;
+            [$value, $pdoType] = is_nan($real) ? [null, PDO::PARAM_NULL] : [self::realText($real), PDO::PARAM_STR];
+            if (!$this->castsAsReal($param, true)) {
+                return false;
+            }
+        } else {
+            $pdoType = $typed ? self::pdoType($type) : self::typeOfValue($value);
+            if ($value !== null && !$this->castsAsReal($param, false)) {
+                return false;
+            }
         }
+        $this->bound[$param] = [$value, $pdoType];
 
-        return $statement->bindValue($param, $value, $typed ? self::pdoType($type) : self::typeOfValue($value));
+        return ($this->statement ?? throw self::closed())->bindValue($param, $value, $pdoType);
     }
 
     /** Unbinds every parameter, so the next run binds null to each. */
@@ -114,6 +146,7 @@ class SqliteStatement
             $statement->bindValue($param, null, PDO::PARAM_NULL);
         }
         $this->bound = [];
+        // A null stays null under a cast, so the casts stay until a value of another type comes.
 
         return true;
     }
@@ -133,6 +166,7 @@ class SqliteStatement
         }
         $this->results = new WeakMap();
         $this->statement = null;
+        $this->handle = null;
 
         return true;
     }
@@ -158,7 +192,7 @@ class SqliteStatement
 
         $state->succeeded();
         if ($state->recorded !== null) {
-            $state->recorded[$statement->queryString] = ($state->recorded[$statement->queryString] ?? 0) + 1;
+            $state->recorded[$this->sql] = ($state->recorded[$this->sql] ?? 0) + 1;
         }
         $result = new SqliteResultSet($statement, $state, $this, ++$this->runs);
         $state->dependents[$result] = true;
@@ -196,7 +230,137 @@ class SqliteStatement
     {
         $this->statement = null;
         $this->state = null;
+        $this->handle = null;
     }
+
+    /**
+     * Puts $param in the cast to REAL when $real, or takes it out, and prepares the statement
+     * again when that changes the SQL, with every value bound so far bound anew.
+     *
+     * A result set of an earlier run keeps reading the statement it came from. It answers
+     * false, with the failure recorded on the connection, when the new SQL does not prepare.
+     */
+    private function castsAsReal(string|int $param, bool $real): bool
+    {
+        if (($this->reals[$param] ?? false) === $real || $this->handle === null) {
+            return true;
+        }
+        $reals = $this->reals;
+        if ($real) {
+            $reals[$param] = true;
+        } else {
+            unset($reals[$param]);
+        }
+
+        /* sql-identifier: the caller's statement with its float parameters wrapped in a cast */
+        $statement = $this->handle->prepare(self::withRealCasts($this->sql, $reals));
+        if (!$statement instanceof PDOStatement) {
+            $this->state?->failed($this->handle->errorInfo(), 'Unable to prepare statement: ');
+
+            return false;
+        }
+        foreach ($this->bound as $bound => [$value, $pdoType]) {
+            $statement->bindValue($bound, $value, $pdoType);
+        }
+        $this->reals = $reals;
+        $this->statement = $statement;
+        $this->mayWrite = null;
+
+        return true;
+    }
+
+    /**
+     * $sql with each parameter in $reals wrapped in `CAST(... AS REAL)`, by its `:name` or by
+     * its position, which SQLite counts as it does: `?` takes the next number, `?NNN` takes
+     * NNN, and a name takes the next number where it first stands.
+     *
+     * A parameter written inside a string literal, a quoted identifier, or a comment is no
+     * parameter, and a `$` or `:` inside a word is part of the word. Wrapping a parameter in
+     * place keeps the number SQLite gives every parameter.
+     *
+     * @param array<int|string, true> $reals
+     */
+    private static function withRealCasts(string $sql, array $reals): string
+    {
+        $length = strlen($sql);
+        $out = '';
+        $copied = 0;
+        $last = 0;
+        $names = [];
+        $at = 0;
+        while ($at < $length) {
+            $char = $sql[$at];
+            $end = match (true) {
+                $char === "'", $char === '"', $char === '`' => self::quotedEnd($sql, $at, $char),
+                $char === '[' => (($close = strpos($sql, ']', $at + 1)) === false ? $length : $close + 1),
+                $char === '-' && ($sql[$at + 1] ?? '') === '-' => (($close = strpos($sql, "\n", $at)) === false ? $length : $close + 1),
+                $char === '/' && ($sql[$at + 1] ?? '') === '*' => (($close = strpos($sql, '*/', $at + 2)) === false ? $length : $close + 2),
+                self::isWordByte($char) => self::wordEnd($sql, $at + 1),
+                default => null,
+            };
+            if ($end !== null) {
+                $at = $end;
+                continue;
+            }
+
+            $position = null;
+            if ($char === '?') {
+                $digits = strspn($sql, '0123456789', $at + 1);
+                $end = $at + 1 + $digits;
+                $position = $digits > 0 ? (int) substr($sql, $at + 1, $digits) : $last + 1;
+                $last = max($last, $position);
+            } elseif (($char === ':' || $char === '@' || $char === '$') && self::isWordByte($sql[$at + 1] ?? '')) {
+                $end = self::wordEnd($sql, $at + 1);
+                $position = $names[substr($sql, $at, $end - $at)] ??= ++$last;
+            }
+            if ($position === null || $end === null) {
+                $at++;
+                continue;
+            }
+
+            $token = substr($sql, $at, $end - $at);
+            if (isset($reals[$position]) || isset($reals[$token])) {
+                $out .= substr($sql, $copied, $at - $copied) . 'CAST(' . $token . ' AS REAL)';
+                $copied = $end;
+            }
+            $at = $end;
+        }
+
+        return $out . substr($sql, $copied);
+    }
+
+    /** The offset after the literal or quoted identifier that starts at $at with $quote, where a doubled quote stands for one. */
+    private static function quotedEnd(string $sql, int $at, string $quote): int
+    {
+        $length = strlen($sql);
+        $at++;
+        while (($close = strpos($sql, $quote, $at)) !== false) {
+            if (($sql[$close + 1] ?? '') !== $quote) {
+                return $close + 1;
+            }
+            $at = $close + 2;
+        }
+
+        return $length;
+    }
+
+    /** The offset after the word whose next byte is at $at. */
+    private static function wordEnd(string $sql, int $at): int
+    {
+        $length = strlen($sql);
+        while ($at < $length && (self::isWordByte($sql[$at]) || $sql[$at] === '$')) {
+            $at++;
+        }
+
+        return $at;
+    }
+
+    /** Whether $byte may start a word or a parameter name: a letter, a digit, `_`, or a byte of a UTF-8 character. */
+    private static function isWordByte(string $byte): bool
+    {
+        return $byte !== '' && (ctype_alnum($byte) || $byte === '_' || ord($byte) >= 0x80);
+    }
+
 
     /**
      * Whether $name occurs in $sql followed by a character that ends a parameter name.
@@ -217,16 +381,6 @@ class SqliteStatement
         }
 
         return false;
-    }
-
-    /** Binds $value as its {@see realText()}, or NAN as null. */
-    private static function bindReal(PDOStatement $statement, string|int $param, float $value): bool
-    {
-        if (is_nan($value)) {
-            return $statement->bindValue($param, null, PDO::PARAM_NULL);
-        }
-
-        return $statement->bindValue($param, self::realText($value), PDO::PARAM_STR);
     }
 
     /**

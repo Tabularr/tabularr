@@ -323,7 +323,7 @@ class SqliteConnection
         $statement = $handle->prepare($query);
         if ($statement instanceof PDOStatement) {
             $this->state->succeeded();
-            $wrapped = new SqliteStatement($statement, $this->state);
+            $wrapped = new SqliteStatement($statement, $this->state, $handle);
             $this->state->dependents[$wrapped] = true;
 
             return $wrapped;

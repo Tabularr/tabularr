@@ -167,7 +167,8 @@ final class HlsSessionManagerTest extends TestCase
      * plays for its Duration less 10 seconds. One whose last cue lies past its Duration was given
      * its length, which stays. MediaInfo counts the Duration of an MP4 whose edit list starts late
      * from 0 too, 610.146 s for 600.125 of film after an empty edit of 10 s on the lab, so it plays
-     * for that less its start. A transport stream's length runs from its first time, which stays.
+     * for ffprobe's length of it, or that less its start where ffprobe gives none, and never for more
+     * than its Duration, which has lost its start already where MediaInfo gave its tracks a delay. A transport stream's length runs from its first time, which stays.
      */
     public function testAShiftedMatroskaFilePlaysForItsDurationLessItsStart(): void
     {
@@ -175,9 +176,9 @@ final class HlsSessionManagerTest extends TestCase
         file_put_contents($folder . '/cut.mkv', MatroskaFixture::bytes(withSeekHead: true));
         file_put_contents($folder . '/rec.ts', 'not matroska');
         file_put_contents($folder . '/late.mp4', Mp4Fixture::bytes([1, 49, 241], samples: 480));
-        $lengthFor = function (string $file, float $start, float $duration) use ($folder): ?float {
+        $lengthFor = function (string $file, float $start, float $duration, ?float $probed = null) use ($folder): ?float {
             $supervisor = new FakeHlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class)));
-            $session = $folder . '/s' . md5($file . $start . $duration);
+            $session = $folder . '/s' . md5($file . $start . $duration . '|' . $probed);
             mkdir($session);
             $manager = new HlsSessionManager(
                 self::createStub(LoggerInterface::class),
@@ -187,7 +188,7 @@ final class HlsSessionManagerTest extends TestCase
                 $supervisor,
                 new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)),
                 new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
-                self::sourceProbe('{"streams":[{"codec_type":"video","codec_name":"h264"}],"format":{"start_time":"' . $start . '"}}'),
+                self::sourceProbe('{"streams":[{"codec_type":"video","codec_name":"h264"}],"format":{"start_time":"' . $start . '"' . ($probed === null ? '' : ',"duration":"' . $probed . '"') . '}}'),
                 new MatroskaKeyframeFrames(self::createStub(LoggerInterface::class)),
                 \Tests\Support\Files\ProbeGuardFactory::probesEverything(),
             );
@@ -201,6 +202,8 @@ final class HlsSessionManagerTest extends TestCase
         self::assertSame(30.0, $lengthFor('cut.mkv', 0.2, 30.0));
         self::assertSame(30.0, $lengthFor('rec.ts', 10.0, 30.0));
         self::assertSame(20.0, $lengthFor('late.mp4', 10.0, 30.0));
+        self::assertSame(19.5, $lengthFor('late.mp4', 10.0, 30.0, 19.5), 'ffprobe gives the length from the first picture or sound');
+        self::assertSame(20.0, $lengthFor('late.mp4', 10.0, 20.0, 20.1), 'a Duration that has lost its start already stays');
         self::assertSame(30.0, $lengthFor('late.mp4', 0.083, 30.0));
     }
 

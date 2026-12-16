@@ -473,10 +473,14 @@ session's `.source` file for the restarts.
   again when asked for.
 - An MKV cut from a longer recording keeps its layout, whose cues lose the start. Its Duration counts
   from 0 of its own clock, so it plays for its Duration less the start, unless its last cue lies past
-  its Duration, which a muxer that wrote the length itself gives. An MP4's list follows its edit
-  list, so a shifted MP4 plays by the guess. MediaInfo counts the Duration of an MP4 whose edit list
-  starts late from 0 as well, 610.146 seconds for an MP4 whose film of 600.125 seconds follows an
-  empty edit of 10 seconds, so it plays for its Duration less the start too.
+  its Duration, which a muxer that wrote the length itself gives. A MediaInfo read keeps that length
+  less the start already, as `LateClockLength` does, so its last cue lies past it too, and only a
+  length read without the tracks' starts loses the start here. An MP4's list follows its edit
+  list, so a shifted MP4 plays by the guess. An MP4 plays for the length ffprobe gives it, which
+  runs from its first picture or sound, because MediaInfo counts the Duration of an MP4 whose edit
+  list starts late from 0 and gives its tracks no delay, so `LateClockLength` leaves it: 610.146
+  seconds for a film of 600.125 seconds after an empty edit of 10 seconds. Where ffprobe gives no
+  length, such an MP4 plays for its Duration less the start.
 - A browser plays a file from its serve URL on the file's own clock: Chrome opened an MKV cut at
   10:00 at 10:00 of a 30:00 time bar, and an MP4 whose edit list starts at 10 seconds at 0:09.98. So
   `/ui/files/{id}/mediainfo` carries `starts_far_from_zero`, which the earliest delay of the file's

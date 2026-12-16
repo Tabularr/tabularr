@@ -72,8 +72,7 @@ final readonly class SqlFragment
      * list or a `VALUES` row.
      *
      * `$type` binds every value as that SQLITE3_* type. Without it each value binds by its
-     * PHP type, and a float is wrapped in `CAST(... AS REAL)`, because a float binds as text
-     * and the expression it meets may carry no affinity to convert it.
+     * PHP type, so a float binds as a real number.
      *
      * @param non-empty-list<int|float|string> $values
      */
@@ -88,7 +87,7 @@ final readonly class SqlFragment
                 $bindings[$name] = [$value, $type];
                 continue;
             }
-            $names[] = is_float($value) ? "CAST({$name} AS REAL)" : $name;
+            $names[] = $name;
             $bindings[$name] = [$value, is_int($value) ? SQLITE3_INTEGER : (is_float($value) ? SQLITE3_FLOAT : SQLITE3_TEXT)];
         }
 

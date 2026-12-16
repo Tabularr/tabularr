@@ -21,7 +21,10 @@ param(
     # The formats ffmpeg may read the file as, which App\Core\Process\ToolInputFormats lists.
     [Parameter(Mandatory = $true)][string]$Formats,
     [int]$TimeoutSeconds = 20,
-    [string]$TimeoutMarker = '__TAIL_DECODE_TIMEOUT__'
+    [string]$TimeoutMarker = '__TAIL_DECODE_TIMEOUT__',
+    # Seconds after the start of the file's clock to decode from, in place of the last second,
+    # for an MKV whose length counts from 0 of a clock that starts far from it.
+    [string]$SeekSeconds = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -80,18 +83,19 @@ $outFile = [System.IO.Path]::GetTempFileName()
 $errFile = [System.IO.Path]::GetTempFileName()
 
 try {
-    $argv = @(
+    # The backwards seek the whole design rests on: cost tracks process
+    # startup rather than file size, unlike a forward scan to an offset.
+    $seek = if ($SeekSeconds -eq '') { @('-sseof', '-1') } else { @('-ss', $SeekSeconds) }
+    $argv = (@(
         '-hide_banner',
         # ffmpeg reads the parent's stdin unless told not to; a probe launched
         # from a worker would otherwise block on it forever.
-        '-nostdin',
-        # The backwards seek the whole design rests on: cost tracks process
-        # startup rather than file size, unlike a forward scan to an offset.
-        '-sseof', '-1',
+        '-nostdin'
+    ) + $seek + @(
         '-format_whitelist', $Formats,
         '-i', (ConvertTo-QuotedArgument $TargetPath),
         '-f', 'null', '-'
-    ) -join ' '
+    )) -join ' '
 
     $proc = Start-Process -FilePath $Binary -ArgumentList $argv -PassThru -NoNewWindow `
                           -RedirectStandardOutput $outFile -RedirectStandardError $errFile

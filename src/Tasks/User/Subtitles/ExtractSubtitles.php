@@ -34,6 +34,7 @@ use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
 use App\MediaProcessing\Subtitles\SubtitleHelper;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
+use App\Streaming\SourceProbe;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
@@ -65,7 +66,9 @@ use App\Tasks\TrackSelection\TrackTaskOption;
  *
  * An MKV's tracks are read with mkvmerge and extracted with mkvextract. Every other
  * container's are read from its media information and extracted with ffmpeg, because
- * mkvextract reads Matroska only.
+ * mkvextract reads Matroska only. Every time in the files it writes counts from 0, as players read
+ * a file beside a video, so the tracks of an MKV whose clock starts far from 0, such as one cut out
+ * of a longer recording, lose that start, as ffmpeg's do.
  *
  * A Task Picker run extracts the tracks its language and format lists select. An Edit
  * Subtitles run carries a {@see VideoSubtitlePlan} that names the tracks by stream order,
@@ -194,6 +197,7 @@ class ExtractSubtitles extends AbstractBatchProcessor implements ScheduleOptionG
         private readonly SubtitleExtractorUsingFfmpeg $ffmpegExtractor,
         private readonly ExtractionPublisher $publisher,
         private readonly MediaFileRepository $mediaFileRepository,
+        private readonly SourceProbe $sourceProbe,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -301,7 +305,7 @@ class ExtractSubtitles extends AbstractBatchProcessor implements ScheduleOptionG
         $taskRunFile->setItemDataValue('tracks', $tracks);
 
         $extractResult = ($isMkv
-            ? $this->subtitleExtractor->extractSubtitles($taskRunFile, $tracks)
+            ? $this->subtitleExtractor->extractSubtitles($taskRunFile, $tracks, $this->sourceProbe->read($realPath)->shift())
             : $this->ffmpegExtractor->extractSubtitles($taskRunFile, $tracks))
             ->log($this->resultHandler, __METHOD__);
         if ($extractResult->isFailure()) {

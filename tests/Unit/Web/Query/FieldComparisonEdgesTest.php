@@ -116,15 +116,12 @@ final class FieldComparisonEdgesTest extends TestCase
         $this->assertMatches($expected, $this->matchingIds($rule));
     }
 
-    /**
-     * A percent with more decimals than whole points carry binds as a float, which one engine
-     * sends as text, so the predicate casts it and still compares as a number.
-     */
+    /** A percent with more decimals than whole points carry binds as a float and compares as a number. */
     public function testAPercentWithManyDecimalsStillComparesAsANumber(): void
     {
         $rule = self::rule('percent_above_gte', '9.9999999');
         [$condition] = (new FilterConditionBuilder())->buildFilterConditions([$rule], new SqlPlaceholderAllocator());
-        self::assertStringContainsString('AS REAL)', $condition->sql);
+        self::assertContains([9.9999999, SQLITE3_FLOAT], $condition->bindings);
 
         $matched = $this->describe($this->matchingIds($rule));
         self::assertContains('110 against 100', $matched);

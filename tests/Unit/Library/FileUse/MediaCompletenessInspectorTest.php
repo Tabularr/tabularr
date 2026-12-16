@@ -10,9 +10,13 @@ use App\Core\Process\PosixTimeout;
 use App\Core\Process\ToolInputFormats;
 use App\Library\FileUse\CompletenessVerdict;
 use App\Library\FileUse\MediaCompletenessInspector;
+use App\Streaming\MatroskaKeyframeIndex;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\FileUse\RecordingCommandExecutor;
+use Tests\Support\FileUse\SequencedCommandExecutor;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Streaming\MatroskaFixture;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolPaths;
 
 /**
@@ -32,6 +36,8 @@ use Tests\Support\ToolPaths;
  */
 final class MediaCompletenessInspectorTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     /** Real output: complete 6.5 GB MKV, `ffmpeg -sseof -1 -i … -f null -`. */
     private const string OUTPUT_COMPLETE_VIDEO
         = "[out#0/null @ 000002b2] video:10KiB audio:188KiB subtitle:0KiB other streams:0KiB "
@@ -69,7 +75,8 @@ final class MediaCompletenessInspectorTest extends TestCase
             $this->executor,
             ToolPaths::offPath(),
             new SpyLogger(),
-            platform: HostPlatform::Linux,
+            new MatroskaKeyframeIndex(new SpyLogger()),
+            HostPlatform::Linux,
         );
     }
 
@@ -83,7 +90,7 @@ final class MediaCompletenessInspectorTest extends TestCase
     public function testAMacProbesUnderTheWatchdog(): void
     {
         $this->executor = new RecordingCommandExecutor(self::OUTPUT_COMPLETE_VIDEO, 0);
-        $inspector = new MediaCompletenessInspector($this->executor, ToolPaths::offPath(), new SpyLogger(), HostPlatform::MacOs);
+        $inspector = new MediaCompletenessInspector($this->executor, ToolPaths::offPath(), new SpyLogger(), new MatroskaKeyframeIndex(new SpyLogger()), HostPlatform::MacOs);
 
         $inspector->inspect('/media/show.mkv');
 
@@ -279,7 +286,7 @@ final class MediaCompletenessInspectorTest extends TestCase
         self::assertStringStartsWith('{ echo ' . SettingsRegistry::MEDIA_TOOL_OOM_SCORE . ' > /proc/self/oom_score_adj; } 2>/dev/null; timeout ', $command);
 
         $executor = new RecordingCommandExecutor(self::OUTPUT_COMPLETE_VIDEO, 0, 0.2);
-        (new MediaCompletenessInspector($executor, ToolPaths::offPath(), new SpyLogger(), HostPlatform::Windows))->inspect('C:/media/show.mkv');
+        (new MediaCompletenessInspector($executor, ToolPaths::offPath(), new SpyLogger(), new MatroskaKeyframeIndex(new SpyLogger()), HostPlatform::Windows))->inspect('C:/media/show.mkv');
         self::assertStringContainsString(' -Formats ' . escapeshellarg(ToolInputFormats::MEDIA), $executor->commands[0]);
         $script = (string) file_get_contents(dirname(__DIR__, 4) . '/bin/windows/run-tail-decode.ps1');
         self::assertMatchesRegularExpression('/\'-format_whitelist\', \$Formats,.*?\'-i\',/s', $script);
@@ -296,5 +303,85 @@ final class MediaCompletenessInspectorTest extends TestCase
             escapeshellarg("/media/Show (2026) [x265]/S01E01 - It's Here.mkv"),
             $this->commands()[0] ?? '',
         );
+    }
+
+    /**
+     * 694 3: ffmpeg's MKV cut at 10:00 says 12:00 for 2:00 of film, and lab guest 1374's ffmpeg 6.1.1
+     * gave this line for it, so `-sseof -1` lands 10 minutes past its end. Its Cues end within the
+     * length, so its last second is decoded again before its real end, and it reads complete.
+     */
+    public function testAnMkvWhoseLengthCountsFromZeroOfALateClockIsDecodedAgainAtItsEnd(): void
+    {
+        $path = $this->mkv(MatroskaFixture::bytes(withSeekHead: true, videoCueTicks: [600000, 660000, 718000]));
+        $executor = new SequencedCommandExecutor(self::lateClockTail('00:12:00.00', '599.979000'), self::OUTPUT_COMPLETE_VIDEO);
+
+        self::assertSame(CompletenessVerdict::Complete, $this->lateClockInspector($executor)->inspect($path));
+        self::assertCount(2, $executor->commands);
+        self::assertStringContainsString(' -sseof -1 ', $executor->commands[0]);
+        self::assertStringContainsString(' -ss 119.021 ', $executor->commands[1]);
+    }
+
+    /** The same file still being copied has no Cues yet, and its empty tail keeps it incomplete. */
+    public function testAnMkvWithoutCuesKeepsItsEmptyTail(): void
+    {
+        $path = $this->mkv(MatroskaFixture::bytes(withSeekHead: false, withCues: false));
+        $executor = new SequencedCommandExecutor(self::lateClockTail('00:12:00.00', '599.979000'), self::OUTPUT_COMPLETE_VIDEO);
+
+        self::assertSame(CompletenessVerdict::Incomplete, $this->lateClockInspector($executor)->inspect($path));
+        self::assertCount(1, $executor->commands);
+    }
+
+    /**
+     * mkvmerge writes the length from the start, so a Cue lies past it, and an empty tail is a copy
+     * cut short, as is an empty tail of a file whose clock starts at 0.
+     */
+    public function testAnMkvWhoseLengthCountsFromItsStartKeepsItsEmptyTail(): void
+    {
+        $path = $this->mkv(MatroskaFixture::bytes(withSeekHead: true, videoCueTicks: [600000, 7000000, 7790000]));
+        foreach ([['02:00:00.00', '600.000000'], ['02:10:00.00', '0.021000']] as [$length, $start]) {
+            $executor = new SequencedCommandExecutor(self::lateClockTail($length, $start), self::OUTPUT_COMPLETE_VIDEO);
+
+            self::assertSame(CompletenessVerdict::Incomplete, $this->lateClockInspector($executor)->inspect($path), $length);
+            self::assertCount(1, $executor->commands, $length);
+        }
+    }
+
+    /** A second look counts against the run's budget like the first, and without one the verdict is unknown. */
+    public function testASecondLookSpendsAProbe(): void
+    {
+        $path = $this->mkv(MatroskaFixture::bytes(withSeekHead: true, videoCueTicks: [600000, 718000]));
+        $late = self::lateClockTail('00:12:00.00', '599.979000');
+        // One probe of a complete file, then two for each late tail, leave one probe for the last tail.
+        $looks = intdiv(SettingsRegistry::FILE_USE_COMPLETENESS_PROBES_PER_RUN - 1, 2);
+        $executor = new SequencedCommandExecutor(self::OUTPUT_COMPLETE_VIDEO, ...[...array_merge(...array_fill(0, $looks, [$late, self::OUTPUT_COMPLETE_VIDEO])), $late]);
+        $inspector = $this->lateClockInspector($executor);
+        $verdicts = [];
+        for ($inspected = 0; $inspected <= $looks; $inspected++) {
+            $verdicts[] = $inspector->inspect($path);
+        }
+
+        self::assertSame([CompletenessVerdict::Complete], array_values(array_unique($verdicts, SORT_REGULAR)));
+        self::assertSame(CompletenessVerdict::Unknown, $inspector->inspect($path), 'The last probe found the empty tail and none was left for its end.');
+        self::assertCount(SettingsRegistry::FILE_USE_COMPLETENESS_PROBES_PER_RUN, $executor->commands);
+    }
+
+    private function lateClockInspector(SequencedCommandExecutor $executor): MediaCompletenessInspector
+    {
+        return new MediaCompletenessInspector($executor, ToolPaths::offPath(), new SpyLogger(), new MatroskaKeyframeIndex(new SpyLogger()), HostPlatform::Linux);
+    }
+
+    private function mkv(string $bytes): string
+    {
+        $path = $this->createTemporaryDirectory('late-clock-tail') . '/cut.mkv';
+        file_put_contents($path, $bytes);
+
+        return $path;
+    }
+
+    /** An empty tail of an MKV, with ffmpeg 6.1.1's line for its length and start. */
+    private static function lateClockTail(string $length, string $start): string
+    {
+        return "Input #0, matroska,webm, from 'cut.mkv':\n  Duration: {$length}, start: {$start}, bitrate: 17 kb/s\n"
+            . self::OUTPUT_TRUNCATED_FASTSTART_MP4;
     }
 }

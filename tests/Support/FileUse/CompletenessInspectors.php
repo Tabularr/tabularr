@@ -7,6 +7,7 @@ namespace Tests\Support\FileUse;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\CommandExecutor;
 use App\Library\FileUse\MediaCompletenessInspector;
+use App\Streaming\MatroskaKeyframeIndex;
 use Override;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\ToolPaths;
@@ -55,7 +56,8 @@ final class CompletenessInspectors
             $executor,
             ToolPaths::offPath(),
             new SpyLogger(),
-            platform: HostPlatform::Linux,
+            new MatroskaKeyframeIndex(new SpyLogger()),
+            HostPlatform::Linux,
         );
     }
 

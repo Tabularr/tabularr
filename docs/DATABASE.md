@@ -119,8 +119,13 @@ cost twice its work.
 - It registers `PATH_LAST_PART()` on every connection, a test's included, which answers the part of
   a path after its last slash, because SQLite has no function that finds the last slash. The Folder
   Name field reads it, and `FilePathParts` says why a trick with `rtrim()` was not fast enough.
-- It binds a float as the shortest text that reads back as the same double, because PDO has
-  no float parameter type.
+- It binds a float as a real number, as the extension did, although PDO has no float parameter
+  type. PDO binds the shortest text that reads back as the same double, and the statement is
+  prepared again with that parameter wrapped in `CAST(... AS REAL)` wherever it stands, so an
+  expression with no column affinity, such as `abs(min(delay)) >= :far`, compares two numbers
+  rather than a number with text, which compares above every number. A value of another type
+  bound to the parameter later takes the cast off again, and each such change prepares the
+  statement once more.
 - It keeps the last error across a cleanup statement through `keepingLastError()`, so a
   `ROLLBACK` does not erase why the write failed.
 - It reopens by replacing its inner handle, so every repository holding the object heals.
