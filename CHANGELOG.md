@@ -469,14 +469,20 @@ All notable changes to this project are documented here. The format follows
   Folders no longer lists a folder only because the tag is not in its name. A folder that has an empty
   tag today is offered the name without it, and a folder gets the whole tag once Sonarr or Radarr knows
   the ID.
-- **Library — The options that shorten a title folder keep an ID tag in parentheses.** Shorten Long
+- **Library — The options that shorten a title folder keep the year and every ID tag.** Shorten Long
   Titles and Shorten the Title Folder took a tag such as `(tmdbid-603)` for a part of the title and could
-  cut it away. They now keep it whole, as they keep one in brackets or braces. Shorten the Title Folder
-  also shortens a folder whose name holds nothing but its title, which it left as it was before.
+  cut it away. They now keep it whole, as they keep one in brackets or braces. They also keep a year that
+  Replace Special Characters wrote without its parentheses, as `_2024_` or `2024`, in the place of the
+  year, while a number in the title, such as the 2049 of Blade Runner 2049, is cut as the title is.
+  Shorten the Title Folder now reads a folder's name as Shorten Long Titles does, so it no longer cuts
+  a tag that a dash or an underscore sets apart from the next, or what follows the year, and both give
+  the same name. It also shortens a folder whose name holds nothing but its title, which it left as it
+  was before.
 - **Connections — The albums of an artist you deleted in Lidarr are no longer shown as held by Lidarr.**
   They stayed held however often Tabularr synced. Now they are let go once two full syncs in a row find
   neither the album nor its artist in Lidarr. A sync that Lidarr answered only in part, or a sync of some
-  libraries, does not count. The closing line of each full sync counts such an album among the albums
+  libraries, does not count, and a full sync that holds an album back to read its new files keeps the
+  count that album has, so the next full sync that reads it lets it go. The closing line of each full sync counts such an album among the albums
   Lidarr does not have, the first sync included. Tabularr remembers what each album was held with, so
   Add Titles Back to Media Manager can bring the artist back.
 - **Connections — A scan while Lidarr is off no longer marks albums as missing from Lidarr.** The scan
