@@ -44,7 +44,8 @@ use App\Web\Presenters\ViewEscape;
  * A file whose own name gives another episode title than Sonarr gives the episode is under Named
  * Otherwise, beside the filters by fit: a file Sonarr manages whose name is out of date, a file
  * Sonarr does not manage that is named for another episode than the one Sonarr has at its number,
- * which no person chose yet, and a copy named for another episode than the episode's own file. The filter pressed stays through `$fit` when an answer draws the list
+ * which no person chose yet, and a copy named for another episode than the episode's own file, until a
+ * person answers for the episode. The filter pressed stays through `$fit` when an answer draws the list
  * again. In Choose Episodes the list of such a file Sonarr does not manage offers first the episode
  * its name gives and Sonarr's, each under its heading, and a Play button before its number opens
  * the file in the player.

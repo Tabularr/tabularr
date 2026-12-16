@@ -2063,7 +2063,7 @@ class EpisodeOrderReview
      *
      * Each further copy of an episode's file has a row of its own right under the episode's row, with
      * its own file name and the episode's match, because the match is the episode's and not one file's.
-     * A copy named for another episode is under Named Otherwise.
+     * A copy named for another episode is under Named Otherwise until a person answers for the episode.
      *
      * @param list<FileEpisode> $files
      * @param array<int, EpisodeMatch> $matches
@@ -2147,8 +2147,9 @@ class EpisodeOrderReview
                 $named || $outOfDate,
             );
             $episode = $rows[array_key_last($rows)];
+            // A copy of an episode a person answered leaves Named Otherwise, as an answered file does.
             foreach ($copies[$file->entryId] ?? [] as $copy) {
-                $rows[] = $episode->asCopy($copy->fileName, $copy->namesOther);
+                $rows[] = $episode->asCopy($copy->fileName, $copy->namesOther && $state !== EpisodeMatchState::Person);
             }
         }
 

@@ -1396,7 +1396,8 @@ which `SonarrFilePlacer` puts on that episode.
   series keeps its key and an update builds none of them again. A series that had a copy before the
   update is matched again at its next merge.
 - Compare Episodes lists each copy in a row of its own under its episode's row, with its own file
-  name and the episode's match, and Named Otherwise lists a copy named for another episode.
+  name and the episode's match, and Named Otherwise lists a copy named for another episode until a
+  person answers for the episode.
 
 ### A file Sonarr manages
 

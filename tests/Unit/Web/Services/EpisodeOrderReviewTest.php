@@ -1412,6 +1412,10 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         );
         self::assertSame([EpisodeOrderFit::Review, EpisodeOrderFit::Review], [$rows[1]->filter(), $rows[2]->filter()], 'A copy is under its episode\'s filter.');
         self::assertSame([], $rows[1]->options, 'The episode\'s own row chooses for every file of it.');
+
+        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'person', proofs_json = NULL WHERE media_entry_id = 1101");
+        $rows = $this->review()->compare(1, self::TMDB, 'aired:')->getValue()['rows'];
+        self::assertSame([EpisodeMatchState::Person, false], [$rows[1]->state, $rows[1]->namedOtherwise], 'A copy of an episode a person answered leaves Named Otherwise, as an answered file does.');
     }
 
     /**
