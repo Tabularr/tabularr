@@ -440,6 +440,14 @@ export function playbackErrorHtml(err, converted = false) {
  * message is not.
  */
 export class StreamRefusal extends Error {
+    /**
+     * @param {string} message the server's own sentence
+     * @param {number} [status] the HTTP status of the refusal, 404 for a file that is gone
+     */
+    constructor(message, status = 0) {
+        super(message);
+        this.status = status;
+    }
 }
 
 /**
@@ -954,8 +962,18 @@ export function mountVideoPlayer(host, options) {
             watchStreamingErrors(shakaPlayer, videoEl, () => player === shakaPlayer && !destroyed);
             watchStalls(shakaPlayer, videoEl, () => player === shakaPlayer && !destroyed, async () => {
                 const load = beginLoad();
-                if (await unloadFor(load)) {
-                    await loadStream(load, audioIndex, activeBurnTrack, activeBurnProfile, false);
+                try {
+                    if (await unloadFor(load)) {
+                        await loadStream(load, audioIndex, activeBurnTrack, activeBurnProfile, false);
+                    }
+                } catch (err) {
+                    // A file gone from under the player, as one copied over or renamed while it
+                    // played, is refused for good, so the player says what happened to it. Any
+                    // other refusal, such as a share that does not answer, may pass at the next kick.
+                    if (err instanceof StreamRefusal && err.status === 404 && !destroyed) {
+                        shakaHost.innerHTML = playbackErrorHtml(err, videoCodecParam !== "");
+                    }
+                    throw err;
                 }
             }, note.nudge);
             shakaPlayer.addEventListener("gapjumped", note.nudge);
@@ -1480,7 +1498,7 @@ async function probeStream(shakaHost, signal, probe) {
         const response = await fetch(probe.url, {credentials: "same-origin", signal});
         if (!response.ok) {
             const errJson = await response.json().catch(() => (/** @type {*} */ ({})));
-            throw new StreamRefusal(extractErrorMessage(errJson, "Transcode failed (HTTP " + response.status + ")"));
+            throw new StreamRefusal(extractErrorMessage(errJson, "Transcode failed (HTTP " + response.status + ")"), response.status);
         }
     } catch (e) {
         settle();

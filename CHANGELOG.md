@@ -479,7 +479,7 @@ All notable changes to this project are documented here. The format follows
   one, and the scan after the copy reads it. A new file still being copied into a library is listed
   once its copy ends. When a file changes under an open player, the player says what happened to
   it, as in "The file changed on disk after the player opened it. Open it again to play it as it is
-  now.", where it said that a trashed copy was no longer available.
+  now.", where it went blank or said that a trashed copy was no longer available.
 - **Library — Long Name Handling cuts the titles of a file of several episodes as Sonarr does.** When
   the name of a file that holds two or more episodes was too long, Long Name Handling cut the end of
   the joined titles, as in `Pilot + The Second Ti...`, so Tabularr and Sonarr gave the file different
