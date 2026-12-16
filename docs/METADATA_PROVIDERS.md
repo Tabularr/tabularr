@@ -1708,7 +1708,9 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   Shows Another Episode and Not Matched in Settings say, and the files a person hid, because those
   settings and Hide choose what the lists and the notifications show and never what a server
   shows. It leaves the specials out of the files, as the season table does, so a panel's count is
-  the table's. It counts files, as the dialog of the cell lists them, each once by the worst of what
+  the table's. A special is
+  one the server shows in its season 0, as the dialog tells it, so a file Sonarr has on a special that the
+  server numbers by its file name as a regular episode counts. It counts files, as the dialog of the cell lists them, each once by the worst of what
   the server shows for it: wrong before missing, and missing before not known. A second file of an
   episode counts beside the first, and a file of two episodes, or one that two libraries of the
   server hold, counts once. A file the server holds whose item the sync kept on no episode, as that of a
