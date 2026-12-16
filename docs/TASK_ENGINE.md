@@ -1058,7 +1058,11 @@ for no other. `bin/run.php` takes the runs that wait in the queue after a system
 folders, files, and options. Only the options that describe the process reach it, which
 `OptionSpec::$ofProcess` marks: `silent`, `debug`, `errors-only`, `show-progress`, and `formatting`
 say what the console shows, and `defines` names the database file. What a program in `bin/` sets for
-itself at its start, as `bin/task-worker.php` sets `write-log-file`, holds for every run it takes.
+itself at its start, as `bin/task-worker.php` sets `formatting`, holds for every run it takes.
+
+Write to Log File is read before the rest, because it decides where the run's first line goes.
+`RunLogFile::isWritten()` answers it as the run's log scope opens, and [LOGGING.md](LOGGING.md#the-logger) has what a
+run with the option off still keeps.
 
 `App\Config\Cli\RunOptions` owns tiers 1 to 5 and the `cliOverrides` that outrank them. It
 is the object to inject when a task or service needs to read a master option, and it is read
@@ -1166,12 +1170,14 @@ description as a second line. A menu that lists presets of more than one task gr
 task. A built-in opens read-only, with Duplicate.
 
 `TaskPresetTransfer` moves one preset between installs as a JSON string with `format`
-`task-preset`, `version` 3, `task_key`, `task`, `name`, `description`, and `options`. Copy JSON
+`task-preset`, `version` 4, `task_key`, `task`, `name`, `description`, and `options`. Copy JSON
 on the Task Presets settings page and in the preset editor exports it, and Import Preset reads it. An
 import refuses another format, a newer version, or a task key this install lacks. A version 1 string
 is read under the option keys schema step 238 renamed. A string older than version 3 comes from
 before seven tasks turned their extra work off by default, so each such option it leaves out arrives
-on, through `V326TaskDefaultsMatchTheirNames::options()`, as schema step V326 holds it in a stored preset. It lists and
+on, through `V326TaskDefaultsMatchTheirNames::options()`, as schema step V326 holds it in a stored preset. A string older than version 4 comes from before
+Write to Log File decided for a run, so a preset of one of the 15 tasks whose default was off arrives
+with the option on, through `V337SavedRunsWriteTheirLogFile::options()`. It lists and
 drops the options `TaskPresetOptionsValidator` refuses, and passes the rest through
 `LaunchOptionSanitizer`. A library, a connection, or a rename preset travels by name under
 `references`, through `TaskOptionReferences`. An import that finds none of what an option names is

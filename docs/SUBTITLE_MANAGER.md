@@ -477,9 +477,13 @@ different files, and a task's name and its processed-file record say which one i
   `convert_only_needed` too, and the router then marks each video that takes its files as it is with
   `keeps_container` in the plan, so an MP4 beside an AVI stays an MP4.
 - Embed Subtitles stages nothing, so a conversion whose MKV would hold fewer tracks than the video
-  fails, and nothing changes. `SubtitleEmbedderUsingMkvMerge::addedTrackCount()` asks mkvmerge how
-  many tracks each subtitle file adds, because a VobSub index adds one for each of its languages,
-  and a count that cannot be read fails the conversion too.
+  fails, and nothing changes. `SubtitleEmbedderUsingMkvMerge::addedTrackCount()` counts
+  what the run adds: one track for each language it takes from a VobSub index, and what mkvmerge lists
+  for any other file. A count that cannot be read fails the conversion too.
+- Embed Subtitles takes each language of a VobSub index as a subtitle of its own, with the track IDs
+  mkvmerge lists. An index with one language goes by the language of its name, as every file does, and
+  by its own when the name has none. An index with several goes by its own languages, because a name
+  has room for one, and the flags of its name are those of every track.
 - A track of a WebM has a UID in the library and none in the cue extraction, which reads UIDs from an
   MKV alone, so `EmbeddedTextManifest::findTrack()` finds it by its place in the file.
 - Convert skips an external file whose target name exists, with the conflict as its reason.
@@ -1122,9 +1126,12 @@ the task recorded in `EmbeddedTrackFacts` on the file's item data:
   those changed from outside Tabularr. Sync Embedded Subtitles and Fix Embedded Subtitles record
   the tracks they retime.
 - Every track of a video a task cut, split, or joined waits again when it was checked.
-- A new track that no old track explains holds a file Embed Subtitles recorded when its language
-  and its line count agree. The file's row and its check move into the track, which is how a
-  checked file stays checked once it is embedded.
+- A new track that no old track explains holds a file Embed Subtitles recorded. The new tracks stand
+  in the order the files were embedded, so each is matched by its place when there are as many of
+  them as embedded subtitles, and otherwise by its language when only one fits. A picture file
+  never fits a text track. The file's row and its check move into the track, which is how a checked file stays checked once it is
+  embedded. The check of a VobSub file with several languages moves into each of its tracks, because
+  the person checked the whole file.
 - A track no new track holds leaves the page with its video, because a row whose file is gone is
   not shown.
 - Without the old video's tracks, which is after every split, because the original leaves with

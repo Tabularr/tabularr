@@ -344,8 +344,12 @@ All notable changes to this project are documented here. The format follows
 - **Library — An episode title in a file name ends as in Sonarr.** Rename from Template writes
   `{Episode Title}` and `{Episode CleanTitle}` without the dots, question marks, and spaces at the end
   of the title, so `Let it R.I.P.` becomes `Let it R.I.P` and `Who?` becomes `Who`, where it kept the
-  dot and wrote `Who!` before. Split Multi-Episode Files ends the titles of its new files the same
-  way. Files you named before get the new name the next time you rename them.
+  dot and wrote `Who!` before. A file of two or more episodes gets their titles as Sonarr writes them
+  too: joined with " + " in `{Episode Title}` and with `and` in `{Episode CleanTitle}`, without part
+  endings such as `(1)`, and with a title that comes up again written once. A length such as
+  `{Episode Title:40}` keeps the first and the last title. Split Multi-Episode Files ends the titles
+  of its new files the same way, and reads the titles in a name at each " + ". Files you named before
+  get the new name the next time you rename them.
 - **Connections — Add Titles Back to Media Manager gives a series the type it had.** A daily series
   came back to Sonarr as Standard, and an anime series came back as Anime only when its genres
   included Anime. A series now comes back as the Standard, Daily, or Anime series it was. Only a
@@ -431,8 +435,10 @@ All notable changes to this project are documented here. The format follows
   gone.** A sync looks such a title up in Sonarr or Radarr by the ID in its folder name, and the
   answer, which has no quality profile, replaced what Tabularr remembered. The task then skipped the
   title with "Tabularr has no quality profile for this title". Tabularr now keeps the quality profile,
-  the monitoring, and the series type a title was last held with, and Details shows them too. A title
-  that lost them before this update has to be added by hand.
+  the monitoring, and the series type a title was last held with, and Details shows them too. It
+  remembers them as well for a title without an ID in its folder name, which Tabularr shows as one no
+  media manager holds once the title is gone there. A title that lost them before this update has to
+  be added by hand, and the task says so.
 - **Library — A title folder is never moved onto another one whose folder name differs only in letter
   case.** On a disk that tells upper and lower case apart, as most Linux disks do, a task that renames
   title folders took such a folder for the title's own. Sonarr or Radarr would then have moved the
@@ -455,6 +461,19 @@ All notable changes to this project are documented here. The format follows
   Convert Video to MKV on, a MOV whose own text subtitles cannot be copied into an MKV was replaced
   by an MKV without them. The video now stays as it is, and the run says why and what to do next.
   A VobSub subtitle file with several languages beside the video no longer hides the lost track.
+- **Processing — Embed Subtitles treats each language of a VobSub file as a subtitle of its own.** An
+  `.idx` with several languages gave its first track the language of the file's name and left the
+  other tracks with no title, and a player could turn one of them on by itself. Each track now gets
+  its own language, title, and flags, and none is marked as the default. Subtitle Languages to Embed
+  picks among the languages of the file, and when it leaves one out, the `.idx` and its `.sub` stay
+  beside the video and the run names that language. A later run adds only the languages the video does
+  not hold yet. A VobSub file you marked as checked on New Subtitles stays checked as a track.
+- **Tasks — Write to Log File decides for a run you start in the browser.** The option did nothing for
+  a run started in the browser, by a schedule, or by a trigger, which always wrote a log file. A run
+  with it off now writes none, and its warnings and errors stay out of Tabularr's log, while the Task
+  Monitor and the Events page still show them. Fifteen Find and Check tasks had the option off by
+  default. They now start with it on, and the update turns it on in the presets and schedules of
+  these tasks, so they keep their log files. Turn it off there again when you want none.
 - **Tasks — A file beside a video that a task moves to the trash is recorded with its run.** Embed
   Subtitles moved each subtitle file it embedded to the trash without recording it, and Tabularr
   started Record Trash Moves afterward to do that. Each subtitle file is now listed with the run

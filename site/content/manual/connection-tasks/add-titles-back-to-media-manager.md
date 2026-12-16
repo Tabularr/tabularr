@@ -19,7 +19,7 @@ Use it after Sonarr, Radarr, or Lidarr lost titles you still want, such as after
 - a title removed by mistake
 - a drive that failed and took the files with it
 
-Tabularr remembers every title those apps held, so it can add them back the way they were.
+Tabularr remembers the quality profile, the monitoring, and the series type of every title those apps held, so it can add them back the way they were. It remembers them after a sync has noticed that the title is gone, when the rest of Tabularr already shows the title as one that no media manager holds.
 
 ## What it does
 
@@ -59,7 +59,7 @@ Delete the title in Sonarr, Radarr, or Lidarr. The task changes no file, so ther
 
 <!-- task:needs 3fc27da9 -->
 
-It needs the connection that held the title, still set up in Tabularr and turned on, with the same root folder and a quality profile of the same name. A title no Sonarr, Radarr, or Lidarr ever held is skipped, because Tabularr knows no quality profile for it.
+It needs the connection that held the title, still set up in Tabularr and turned on, with the same root folder and a quality profile of the same name. A title is skipped when Tabularr does not know the quality profile it had, because no Sonarr, Radarr, or Lidarr ever held it, or because it was removed there before you updated to a version that remembers removed titles. Add such a title in Sonarr, Radarr, or Lidarr by hand.
 
 ## Options
 

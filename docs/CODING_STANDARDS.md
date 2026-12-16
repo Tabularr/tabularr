@@ -2383,8 +2383,9 @@ reaches the next run's children unless something clears it. A run's options, tar
 gates travel through its job row and `TaskRunOptions`.
 
 - `putenv()` in `App\` belongs to the classes that own the environment, each named on the
-  rule's allowlist with its reason. `TaskWorkerService` publishes the running job's
-  `TASK_JOB_ID` and `TASK_ID` for its subprocesses and clears them in a `finally`.
+  rule's allowlist with its reason. `TaskWorkerService` publishes the variables
+  `RunEnvironment` names for its subprocesses, the running job's ID and where its lines are
+  logged, and clears them in a `finally`.
 - A child's environment is built through `ProcessEnvironment::forChild()` rather than handed
   over from `getenv()`. A variable named with digits alone breaks the `getenv()` shape, and
   Windows copies the block into a fixed buffer, and the method fails on either rather than

@@ -121,7 +121,7 @@ The task does its renaming through {task:ee3206ea}, so it skips files for the sa
 
 ### A double episode needs a letter before its number
 
-A file that holds two or more episodes in a row is named as a range, the way Sonarr's Prefixed Range style writes it: `S{season:00}E{episode:00}` gives `S01E01-E02`, `{season}x{episode:00}` gives `1x01-x02`, and `{absolute:000}` gives `001-002`. The episode titles are joined with "and". The letter right before `{episode}` is repeated before the second number, so with a template such as `Episode {episode}` the file is skipped, with a note to put `E` or `x` there. A file whose episodes have a gap, such as 1 and 3, is skipped too, because no range can name them. A range always runs from the lowest episode to the highest.
+A file that holds two or more episodes in a row is named as a range, the way Sonarr's Prefixed Range style writes it: `S{season:00}E{episode:00}` gives `S01E01-E02`, `{season}x{episode:00}` gives `1x01-x02`, and `{absolute:000}` gives `001-002`. The episode titles are joined with " + " in `{Episode Title}` and with "and" in `{Episode CleanTitle}`. The letter right before `{episode}` is repeated before the second number, so with a template such as `Episode {episode}` the file is skipped, with a note to put `E` or `x` there. A file whose episodes have a gap, such as 1 and 3, is skipped too, because no range can name them. A range always runs from the lowest episode to the highest.
 
 ### Absolute numbers out of a row skip the file
 
@@ -188,7 +188,7 @@ Episode Title: The Broken Circle
 Star Trek - Strange New Worlds - S02E01 - The Broken Circle.mkv
 ```
 
-A double episode is named as a range, and its titles are joined with "and".
+A double episode is named as a range, and its titles are joined with " + ", as Sonarr joins them.
 
 ```text title="Before"
 Template:      {Series Title} - S{season:00}E{episode:00} - {Episode Title}
@@ -198,9 +198,9 @@ Season:        1
 Episode:       1
 Last Episode:  2
 Episodes:      2
-Episode Title: Magic Xylophone and Hospital
+Episode Title: Magic Xylophone + Hospital
 ```
 
 ```text title="After"
-Bluey - S01E01-E02 - Magic Xylophone and Hospital.mkv
+Bluey - S01E01-E02 - Magic Xylophone + Hospital.mkv
 ```

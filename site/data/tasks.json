@@ -2060,8 +2060,7 @@
                 "check_file_use": false,
                 "include_extensions": [
                     "@video"
-                ],
-                "write_log_file": false
+                ]
             },
             "presets": [],
             "requires_one_of": [],
@@ -3383,7 +3382,7 @@
                     "key": "languages",
                     "label": "Subtitle Languages to Embed",
                     "type": "tag-input",
-                    "description": "Only subtitle files with one of these languages are embedded, including languages assigned by Missing Subtitle Language. Leave blank to embed every subtitle file.",
+                    "description": "Only subtitle files with one of these languages are embedded, including languages assigned by Missing Subtitle Language. A VobSub file that holds several languages gives only the tracks in these languages, and stays beside the video while it holds another one. Leave blank to embed every subtitle file.",
                     "default": [],
                     "heading": "Subtitle Files",
                     "names": [
@@ -3417,7 +3416,7 @@
                     "key": "keep_subtitle_files",
                     "label": "Keep Embedded Subtitle Files",
                     "type": "checkbox",
-                    "description": "The subtitle files stay beside the video after embedding. When the option is off, they move to the trash.",
+                    "description": "The subtitle files stay beside the video after embedding. When the option is off, they move to the trash, except a VobSub file with a language that was not embedded.",
                     "default": false,
                     "heading": "Existing Subtitles"
                 },
@@ -3453,11 +3452,12 @@
                     "key": "unnamed_subtitles",
                     "label": "Missing Subtitle Language",
                     "type": "select",
-                    "description": "The language a subtitle file gets when its name carries none. Detect from Text uses the language its text reads as, and leaves the file undetermined when the text is too short or unclear. A language in the name always wins.",
+                    "description": "The language a subtitle file gets when its name carries none. Detect from Text uses the language its text reads as, and leaves the file undetermined when the text is too short or unclear. A language in the name always wins. A VobSub file takes the language it names itself, and Set Language replaces it only in a file with one language.",
                     "default": "undetermined",
                     "heading": "Tracks",
                     "names": [
-                        "Detect from Text"
+                        "Detect from Text",
+                        "Set Language"
                     ],
                     "choices": [
                         {
@@ -3569,8 +3569,8 @@
                     "when": "No subtitle file beside the video has a language of *Subtitle Languages to Embed*, with *Missing Subtitle Language* giving a language to the files whose names carry none."
                 },
                 {
-                    "reason": "The video already carries every subtitle file beside it",
-                    "when": "*Keep Embedded Subtitle Files* and *Keep Existing Subtitle Tracks* are on, and an MKV already carries every text subtitle file beside it: a track of the same format, language, and forced flag with as many cues. The details name the files."
+                    "reason": "The video already carries every subtitle this run would embed",
+                    "when": "An MKV already carries every subtitle the run would embed: a track of the same format, language, and forced flag with as many cues, or with as many pictures for a VobSub file. The details name the files. The run looks for them when *Keep Embedded Subtitle Files* and *Keep Existing Subtitle Tracks* are on, and for a VobSub file with several languages also when *Keep Embedded Subtitle Files* is off, because such a file stays beside the video while a language of it is left out."
                 },
                 {
                     "reason": "No subtitle file beside the video is named for {languages}. The language goes in the name, such as {example}",
@@ -5149,8 +5149,7 @@
                 "check_file_use": false,
                 "include_extensions": [
                     "@video"
-                ],
-                "write_log_file": false
+                ]
             },
             "presets": [],
             "requires_one_of": [],
@@ -5902,8 +5901,7 @@
                 ],
                 "exclude_paths": [
                     "#/Specials/#"
-                ],
-                "write_log_file": false
+                ]
             },
             "presets": [],
             "requires_one_of": [],
@@ -6079,8 +6077,7 @@
                 "check_file_use": false,
                 "include_extensions": [
                     "@video"
-                ],
-                "write_log_file": false
+                ]
             },
             "presets": [],
             "requires_one_of": [],
@@ -6189,8 +6186,8 @@
             ],
             "own_skips": [
                 {
-                    "reason": "No media manager held this title",
-                    "when": "No Sonarr, Radarr, or Lidarr ever held the title, so Tabularr knows no quality profile for it. Add it by hand."
+                    "reason": "Tabularr does not know the quality profile of this title, so it has to be added in {manager} by hand",
+                    "when": "Tabularr has no record of what Sonarr, Radarr, or Lidarr held the title with, because none of them ever held it, or it was removed there before Tabularr kept that record. Add it by hand."
                 },
                 {
                     "reason": "Tabularr has no quality profile for this title",
@@ -8208,8 +8205,7 @@
                 ],
                 "exclude_paths": [
                     "#/Specials/#"
-                ],
-                "write_log_file": false
+                ]
             },
             "presets": [],
             "requires_one_of": [],
@@ -10269,8 +10265,7 @@
                 ],
                 "exclude_paths": [
                     "#/Specials/#"
-                ],
-                "write_log_file": false
+                ]
             },
             "presets": [],
             "requires_one_of": [],
@@ -11949,8 +11944,7 @@
                 ],
                 "exclude_paths": [
                     "#/Specials/#"
-                ],
-                "write_log_file": false
+                ]
             },
             "presets": [],
             "requires_one_of": [],
@@ -14871,8 +14865,7 @@
                 ],
                 "exclude_paths": [
                     "#/Specials/#"
-                ],
-                "write_log_file": false
+                ]
             },
             "presets": [],
             "requires_one_of": [],
@@ -15838,8 +15831,7 @@
                 ],
                 "exclude_paths": [
                     "#/Specials/#"
-                ],
-                "write_log_file": false
+                ]
             },
             "presets": [],
             "requires_one_of": [],
@@ -16400,8 +16392,7 @@
                 "check_file_use": false,
                 "include_extensions": [
                     "@video"
-                ],
-                "write_log_file": false
+                ]
             },
             "presets": [],
             "requires_one_of": [],
@@ -16569,8 +16560,7 @@
                 ],
                 "exclude_paths": [
                     "#/Specials/#"
-                ],
-                "write_log_file": false
+                ]
             },
             "presets": [],
             "requires_one_of": [],
@@ -20045,8 +20035,7 @@
                 ],
                 "exclude_paths": [
                     "#/Specials/#"
-                ],
-                "write_log_file": false
+                ]
             },
             "presets": [],
             "requires_one_of": [],
@@ -21673,8 +21662,7 @@
                 "check_file_use": false,
                 "include_extensions": [
                     "mkv"
-                ],
-                "write_log_file": false
+                ]
             },
             "presets": [],
             "requires_one_of": [],
@@ -21778,8 +21766,7 @@
                 "check_file_use": false,
                 "include_extensions": [
                     "mkv"
-                ],
-                "write_log_file": false
+                ]
             },
             "presets": [],
             "requires_one_of": [],
@@ -22163,8 +22150,7 @@
                 ],
                 "exclude_paths": [
                     "#/Specials/#"
-                ],
-                "write_log_file": false
+                ]
             },
             "presets": [],
             "requires_one_of": [],
