@@ -30,6 +30,7 @@ use App\Library\FileUse\FileUseInspector;
 use App\Library\Identity\FilmExtraKeyFollower;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemIdentityResolver;
+use App\Library\Identity\MovedTitleClaims;
 use App\Library\Libraries\FolderGroupCountCacheRepository;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Paths\TitlePathResolver;
@@ -143,9 +144,8 @@ final class LiveFileRegistrarTest extends LibraryMutationDatabaseTest
         $this->writeTransaction->method('run')->willReturnCallback(static fn(callable $op): mixed => $op());
     }
 
-    private function makeRegistrar(?FilmExtraKeyFollower $follower = null): LiveFileRegistrar
+    private function makeRegistrar(?FilmExtraKeyFollower $follower = null, ?MovedTitleClaims $movedTitles = null): LiveFileRegistrar
     {
-
         return new LiveFileRegistrar(
             $this->repo,
             $this->lifecycleRepo,
@@ -158,6 +158,7 @@ final class LiveFileRegistrarTest extends LibraryMutationDatabaseTest
             $follower ?? self::createStub(FilmExtraKeyFollower::class),
             self::titleMakingFileRule(),
             self::idleUntitledFileAdopter(),
+            movedTitleClaims: $movedTitles,
         );
     }
 
@@ -343,6 +344,23 @@ final class LiveFileRegistrarTest extends LibraryMutationDatabaseTest
     }
 
     /** The caller hears the new id of a file registered here, which is how a seeded job row is rebound. */
+    /**
+     * A file in a folder its media manager moved a title to belongs to that title. The title follows
+     * with its files, so the file answers with the row it had and nothing new is registered.
+     */
+    public function testAFileOfAFolderItsTitleMovedToAnswersTheRowItHad(): void
+    {
+        $file = '/lib/Show {tmdb-5}/x.mkv';
+        $this->repo->expects(self::exactly(2))->method('findLiveFileByPath')
+            ->willReturnOnConsecutiveCalls(FileRowLookup::found(null), FileRowLookup::found(['media_file_id' => 5]));
+        $this->lifecycleRepo->expects(self::never())->method('insertMediaFile');
+        $this->resolver->expects(self::never())->method('resolveTitleId');
+        $movedTitles = $this->createMock(MovedTitleClaims::class);
+        $movedTitles->expects(self::once())->method('follow')->with('/lib/Show {tmdb-5}', $file, self::anything())->willReturn(true);
+
+        self::assertSame(['media_file_id' => 5], $this->makeRegistrar(movedTitles: $movedTitles)->register($file, '/lib/Show {tmdb-5}'));
+    }
+
     public function testAFreshRegistrationReportsItsNewId(): void
     {
         $this->repo->method('findLiveFileByPath')->willReturnOnConsecutiveCalls(

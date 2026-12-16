@@ -698,11 +698,11 @@ final class TemplateContextLoaderTest extends TestCase
     /** @return iterable<string, array{string, int, string, array<string, string>}> */
     public static function seriesTitleTokensOfSonarr(): iterable
     {
+        /** @var array<string, array{year: int, titles: array<string, array<string, string>>}> $versions */
         $versions = json_decode((string) file_get_contents(dirname(__DIR__, 3) . '/Fixtures/sonarr-series-title-tokens.json'), true, flags: JSON_THROW_ON_ERROR);
-        self::assertIsArray($versions);
         foreach ($versions as $version => $answers) {
             foreach ($answers['titles'] as $title => $written) {
-                yield $version . ' ' . $title => [(string) $version, $answers['year'], (string) $title, $written];
+                yield $version . ' ' . $title => [$version, $answers['year'], (string) $title, $written];
             }
         }
     }

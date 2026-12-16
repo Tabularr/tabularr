@@ -22,6 +22,7 @@ use App\Library\Files\MediaWriteTransaction;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MovedTitleClaims;
 use App\Library\Identity\TitleFolderName;
+use App\Library\Libraries\Location\MediaLocationMoveRepository;
 use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\Scanner\FolderIdParser;
 use App\Library\Scanner\TitleMetadataParser;
@@ -112,6 +113,41 @@ final class MovedTitleClaimsTest extends TestCase
         }
         $rows->finalize();
         self::assertEqualsCanonicalizing([$new . '/Season 01/a.mkv', $lookAlike], $paths);
+    }
+
+    /**
+     * A task that meets a file of the new folder before any scan did has the title follow with all
+     * its files, so no second title is made and each file keeps its row and its history. It happens
+     * when a rename through Sonarr is stopped after Sonarr moved the folder.
+     */
+    public function testATitleAndItsFilesFollowAFolderATaskMeetsBeforeAScan(): void
+    {
+        $old = $this->root . '/Series/ANIME/11eyes (2009) {tvdb-117851}';
+        $new = $this->root . '/Series/ANIME/11eyes (2009) {tvdb-117851} {tmdb-5}';
+        mkdir($new);
+        $id = $this->heldTitle($old, MediaKind::Series);
+        $this->db()->exec("INSERT INTO media_items (id, media_title_id, created_at, updated_at) VALUES (1, $id, '" . self::NOW . "', '" . self::NOW . "')");
+        foreach ([1 => $old . '/Season 01/a.mkv', 2 => $old . '/poster.jpg', 3 => $old . ' Extras/b.mkv'] as $fileId => $path) {
+            $this->db()->exec(sprintf("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (%d, 1, '%s', '%s', 'mkv', 1, 1, '%s')", $fileId, $path, basename($path), self::NOW));
+        }
+
+        self::assertTrue($this->claims(listed: true)->follow($new, $new . '/Season 01/a.mkv', self::NOW));
+
+        self::assertSame([$new], $this->titlePaths());
+        self::assertSame($new . '/Season 01/a.mkv', $this->db()->querySingle('SELECT file_path FROM media_files WHERE id = 1'));
+        self::assertSame($new . '/poster.jpg', $this->db()->querySingle('SELECT file_path FROM media_files WHERE id = 2'));
+        self::assertSame($old . ' Extras/b.mkv', $this->db()->querySingle('SELECT file_path FROM media_files WHERE id = 3'));
+        self::assertFalse($this->claims(listed: true)->follow($new, $new . '/Season 01/a.mkv', self::NOW), 'The folder has its title now.');
+    }
+
+    /** A title whose media manager does not list it at the new folder follows nothing. */
+    public function testATitleItsMediaManagerDoesNotListThereDoesNotFollow(): void
+    {
+        $old = $this->root . '/Series/ANIME/11eyes (2009) {tvdb-117851}';
+        $this->heldTitle($old, MediaKind::Series);
+
+        self::assertFalse($this->claims(listed: false)->follow($this->root . '/Series/ANIME-DUB/11eyes (2009) {tvdb-117851}', $old . '/a.mkv', self::NOW));
+        self::assertSame([$old], $this->titlePaths());
     }
 
     /** A folder with no id in its name finds the title by its folder name. */
@@ -282,6 +318,7 @@ final class MovedTitleClaimsTest extends TestCase
                 new LibraryPath($this->root . '/Albums-B', 'music', 1, null, false),
             ])),
             new ShortenedFileNameRepository($this->main(), $logger, new SqliteRunnerFactory()),
+            new MediaLocationMoveRepository($this->main(), $logger, new SqliteRunnerFactory()),
         );
     }
 
@@ -349,17 +386,13 @@ final class MovedTitleClaimsTest extends TestCase
 
     private function runMigration(): void
     {
-        $runtime = self::createStub(RuntimeDatabase::class);
-        $runtime->method('ensureAttached')->willReturn(Result::success('attached.', LogLevel::Debug)->withCategory('RuntimeDatabase'));
-        $cache = self::createStub(CacheSchema::class);
-        $cache->method('ensure')->willReturn(Result::success('ensured.', LogLevel::Debug)->withCategory('CacheSchema'));
-
+        $logger = self::createStub(LoggerInterface::class);
         (new SchemaMigrator(
             new SystemMonotonicClock(),
             $this->main(),
-            self::createStub(LoggerInterface::class),
-            $runtime,
-            $cache,
+            $logger,
+            new RuntimeDatabase($logger, $this->dbDir),
+            new CacheSchema($logger),
             MigrationStates::temporary(),
             MigrationStates::temporaryLock(),
         ))->migrate();

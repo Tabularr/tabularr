@@ -240,8 +240,8 @@ waits for the move and moves every stored path under the old folder to the new o
 transaction, so the title and its files keep their IDs, their history, and the kept mark. It does
 that before it tells the media servers, because a media server's answer about a folder the library
 does not hold yet would add a second title there. A run stopped between the move and that write
-leaves the rows at the old folder, and the next library scan moves the title and its shortened
-file names to the folder its media manager lists, as MEDIA_IDENTITY.md "A title folder moved
+leaves the rows at the old folder, and the next library scan, or the next task that works on a file in
+the new folder, moves the title and its shortened file names to the folder its media manager lists, as MEDIA_IDENTITY.md "A title folder moved
 outside the app keeps its title" describes. When the media manager took the request and its
 command could not be read to the end, the run looks at the folder itself, and a folder this host
 sees at its new path is followed as a finished move, because a move the media manager made

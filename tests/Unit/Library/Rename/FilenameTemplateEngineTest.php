@@ -73,8 +73,8 @@ final class FilenameTemplateEngineTest extends TestCase
      */
     public function testALengthCutsATitleWhereSonarrAndRadarrCutIt(): void
     {
+        /** @var list<array{app: string, token: string, key: string, value: string, written: string}> $cases */
         $cases = json_decode((string) file_get_contents(dirname(__DIR__, 3) . '/Fixtures/title-token-cuts.json'), true, 512, JSON_THROW_ON_ERROR);
-        self::assertIsArray($cases);
         self::assertGreaterThan(100, count($cases));
         $wrong = [];
         foreach ($cases as $case) {
