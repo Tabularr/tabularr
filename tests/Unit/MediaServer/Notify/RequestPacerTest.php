@@ -485,7 +485,7 @@ final class RequestPacerTest extends TestCase
         self::assertSame(
             [
                 'Spacing media server requests within this process only: '
-                . 'the pacing folder could not be created under ' . $directory . '. '
+                . 'the pacing folder could not be created under ' . \App\Core\Utils\PathNormalizer::forDisplay($directory) . '. '
                 . 'Other task workers will not wait behind it.',
             ],
             $this->logger->messagesAt(LogLevel::Warning),

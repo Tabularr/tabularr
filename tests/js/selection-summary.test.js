@@ -23,6 +23,7 @@ vi.mock('app/presets', () => ({
 import {
     getSelectionSummarySnapshot,
     refreshSelectionSummary,
+    rereadSelectionSummary,
     resetSelectionSummaryCache,
     whenSelectionCounted,
 } from 'app/selection-summary';
@@ -245,6 +246,47 @@ describe('selection-summary', () => {
         await vi.runAllTimersAsync();
         expect(fetchMock).toHaveBeenCalledTimes(2);
         expect(getSelectionSummarySnapshot()).toMatchObject({ files: 13, accurate: true, failed: false });
+    });
+
+    /** A live update of a checked file asks the same request again, and the cache takes its answer. */
+    it('reads a counted selection again with the request the selection makes', async () => {
+        appState.selectedRowIds.add(1);
+        appState.selectedRowIds.add(2);
+        fetchMock.mockImplementation(() => summaryResponse({ files: 2, size: '1.19 GB' }));
+        refreshSelectionSummary(() => {});
+        await vi.runAllTimersAsync();
+        fetchMock.mockImplementation(() => summaryResponse({ files: 2, size: '1.84 GB' }));
+
+        await expect(rereadSelectionSummary()).resolves.toBe(true);
+
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(fetchMock.mock.calls[1][0]).toBe(fetchMock.mock.calls[0][0]);
+        expect(fetchMock.mock.calls[1][1].body).toBe(fetchMock.mock.calls[0][1].body);
+        expect(getSelectionSummarySnapshot()).toMatchObject({ files: 2, detailed: true, size: '1.84 GB' });
+    });
+
+    it('reads nothing for a selection not counted yet, and keeps the cache when the answer fails or comes late', async () => {
+        appState.selectedRowIds.add(1);
+        await expect(rereadSelectionSummary()).resolves.toBe(false);
+        expect(fetchMock).not.toHaveBeenCalled();
+
+        fetchMock.mockImplementation(() => summaryResponse({ files: 1, size: '700 MB' }));
+        refreshSelectionSummary(() => {});
+        await vi.runAllTimersAsync();
+        fetchMock.mockImplementationOnce(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: false, error: 'busy' }) }));
+        await expect(rereadSelectionSummary()).resolves.toBe(false);
+        expect(getSelectionSummarySnapshot().size).toBe('700 MB');
+
+        let answer = () => {};
+        fetchMock.mockImplementationOnce(() => new Promise((resolve) => {
+            answer = () => resolve({ ok: true, json: () => Promise.resolve({ ok: true, files: 1, size: '9 GB' }) });
+        }));
+        const late = rereadSelectionSummary();
+        appState.selectedRowIds.add(2);
+        answer();
+        await expect(late).resolves.toBe(false);
+        appState.selectedRowIds.delete(2);
+        expect(getSelectionSummarySnapshot().size).toBe('700 MB');
     });
 
     it('resetSelectionSummaryCache clears cached numbers and cancels the pending fetch', async () => {

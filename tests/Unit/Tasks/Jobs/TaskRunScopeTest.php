@@ -30,7 +30,8 @@ final class TaskRunScopeTest extends TestCase
     /**
      * A library on a share is matched with its two leading slashes, in either spelling, so a
      * run over a folder in it reads as the library's name and the folders below, and a share
-     * path outside every library is shown whole, as it is stored.
+     * path outside every library is shown whole, as Settings shows it, which on Windows is with
+     * backslashes.
      */
     public function testAFolderOnAShareReadsAsItsLibraryAndTheFoldersBelow(): void
     {
@@ -38,7 +39,7 @@ final class TaskRunScopeTest extends TestCase
 
         self::assertSame('Films / Some Film', TaskRunScope::summary(self::job(['//host/share/Movies/Some Film']), $libraries));
         self::assertSame('Films / Some Film', TaskRunScope::summary(self::job(['\\\\host\\share\\Movies\\Some Film']), $libraries));
-        self::assertSame('//host/share/Other', TaskRunScope::summary(self::job(['//host/share/Other']), $libraries));
+        self::assertSame(\App\Core\Utils\PathNormalizer::forDisplay('//host/share/Other'), TaskRunScope::summary(self::job(['//host/share/Other']), $libraries));
     }
 
     public function testLongestLibraryPathOwnsTheLabel(): void

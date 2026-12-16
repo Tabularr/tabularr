@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ReachabilityVerdict;
 use App\Web\Config\Icon;
 
@@ -198,9 +199,11 @@ final class PathStatusPresenter
      * One disclosure naming each path and the reason beside it.
      *
      * The paths sit behind it because every path of a sleeping NAS lands here at once and an
-     * open list pushes the libraries off the screen. `settings-libraries.js` reads the
-     * unmodified list to mark each affected library with a dot, so the modifier on the
-     * unchecked list is what keeps an unchecked path out of that mark.
+     * open list pushes the libraries off the screen. Each path is shown as Settings shows a
+     * library path, a Windows path with backslashes, and keeps its stored form in
+     * `data-stored-path`, which `settings-libraries.js` reads from the unmodified list to mark
+     * each affected library with a dot, so the modifier on the unchecked list is what keeps an
+     * unchecked path out of that mark.
      *
      * @param array<string, string> $paths One reason per path, which may be `''`.
      */
@@ -208,7 +211,7 @@ final class PathStatusPresenter
     {
         $items = '';
         foreach ($paths as $path => $reason) {
-            $items .= '<li><code>' . ViewEscape::escape($path) . '</code>'
+            $items .= '<li><code data-stored-path="' . ViewEscape::escape($path) . '">' . ViewEscape::shownPath(PathNormalizer::forDisplay($path)) . '</code>'
                 . ($reason === '' ? '' : ' <span class="library-reachability-reason">' . ViewEscape::escape($reason) . '</span>')
                 . '</li>';
         }

@@ -32,7 +32,7 @@ final class FakeServerNotifyClient implements MediaServerNotifyClient
         return null;
     }
 
-    public function requests(Connection $connection, string $baseUrl, array $updates): MediaServerRequests
+    public function requests(Connection $connection, string $baseUrl, array $updates, \App\MediaServer\Notify\MediaServerSender $sender): MediaServerRequests
     {
         $requests = [];
         foreach ($updates as $update) {

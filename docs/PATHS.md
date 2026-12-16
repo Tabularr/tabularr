@@ -53,7 +53,11 @@ not exist.
 
 Native separators appear only in display, through `PathNormalizer::forDisplay()`. The path's
 own root decides: a drive-rooted or backslash UNC path shows `\`, and every other path is left
-alone, because `\` is a legal character in a POSIX name. A message that names a library path,
+alone, because `\` is a legal character in a POSIX name. A `//` path is the one case the host
+decides: a Tabularr that runs on Windows stores a share entered as `\\nas\media` as `//nas/media`, so
+it shows that path as `\\nas\media`, while on Linux and a Mac a `//` path is a path of its own and
+keeps its slashes. The page publishes the host as `data-server-windows`, so `forDisplay()` of
+`app/client-paths` decides as the server does. A message that names a library path,
 such as a failed library save, a missing folder, or two library paths that overlap, spells it as
 the Libraries page shows it, through `PathDisplay` in `App\Web`, which also follows Show Paths As.
 A message written below the web layer cannot reach `PathDisplay`, so it keeps each path apart from

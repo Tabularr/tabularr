@@ -95,7 +95,7 @@ final class FileTransferOverlongNameTest extends TestCase
         $result = $transfer->move($this->source, $this->root . '/' . $name, TransferOptions::labeled('install'));
 
         self::assertTrue($result->isFailure());
-        self::assertSame('install: the name ' . $name . ' is 256 bytes, past the 255 a file name can hold, so nothing was written to ' . $this->root . '.', $result->getMessage());
+        self::assertSame('install: the name ' . $name . ' is 256 bytes, past the 255 a file name can hold, so nothing was written to ' . \App\Core\Utils\PathNormalizer::forDisplay($this->root) . '.', $result->getMessage());
         self::assertFileExists($this->source);
         self::assertFileDoesNotExist($this->root . '/' . $name);
     }
@@ -105,7 +105,7 @@ final class FileTransferOverlongNameTest extends TestCase
     {
         self::assertTrue($result->isFailure());
         self::assertSame(
-            sprintf('%s: the name %s is ' . FittedFileName::measure(256, new NetworkShareLookup()->nameLengthUnit($this->root)) . ', past the 255 a file name can hold, so nothing was written to %s.', $label, basename($this->overlong), $this->root),
+            sprintf('%s: the name %s is ' . FittedFileName::measure(256, new NetworkShareLookup()->nameLengthUnit($this->root)) . ', past the 255 a file name can hold, so nothing was written to %s.', $label, basename($this->overlong), \App\Core\Utils\PathNormalizer::forDisplay($this->root)),
             $result->getMessage(),
         );
         self::assertFileExists($this->source);

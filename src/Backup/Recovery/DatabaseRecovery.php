@@ -160,7 +160,7 @@ final readonly class DatabaseRecovery
         $backup = $this->findBackup($fileName);
         if ($backup === null) {
             return Result::fileNotFoundFailure(
-                'No backup named ' . LogText::name($fileName) . ' is in ' . $this->backupDirectory() . '.',
+                'No backup named ' . LogText::name($fileName) . ' is in ' . LogText::path($this->backupDirectory()) . '.',
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }

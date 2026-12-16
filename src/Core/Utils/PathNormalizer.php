@@ -89,13 +89,12 @@ final class PathNormalizer
     }
 
     /**
-     * The separator a path is shown with, decided by the path's own root: `\` for a
-     * Windows-form path and `/` for everything else. {@see forDisplay()} says why the path
-     * rather than the host is the authority.
+     * The separator a path is shown with, decided as {@see forDisplay()} decides it: `\` for a
+     * Windows-form path, and for a `//` share on a Windows host, and `/` for everything else.
      */
-    public static function displaySeparator(string $path): string
+    public static function displaySeparator(string $path, ?HostPlatform $platform = null): string
     {
-        return self::isWindowsForm($path) ? '\\' : '/';
+        return self::isShownWindowsForm($path, $platform) ? '\\' : '/';
     }
 
     /**
@@ -108,21 +107,34 @@ final class PathNormalizer
      * `C:\ProgramData\Tabularr/logs`. That is a rendering artifact and not two
      * different paths.
      *
-     * The path's root decides and never the host. A drive-rooted or UNC path is
-     * Windows-form wherever it is displayed, since a Linux deployment can hold Windows
-     * paths in its config and the reverse. The conversion runs one way only, because `\`
-     * is a legal character in a POSIX filename and rewriting the backslashes of a
-     * `/`-rooted path would invent a path that does not exist. Only `/` to `\` inside a
-     * Windows-form path is applied.
+     * The path's root decides. A drive-rooted or `\\`-rooted path is Windows-form wherever it
+     * is displayed, since a Linux deployment can hold Windows paths in its config and the
+     * reverse. A `//` path is a share only where Tabularr runs on Windows, which stores a
+     * share entered as `\\nas\media` as `//nas/media`, so it is shown as `\\nas\media` there.
+     * On Linux and a Mac a `//` path is a path of its own and is shown as it is. `$platform`
+     * states the host for a caller that was given one, and defaults to the running host. The
+     * conversion runs one way only, because `\` is a legal character in a POSIX filename and
+     * rewriting the backslashes of a `/`-rooted path would invent a path that does not exist.
+     * Only `/` to `\` inside a Windows-form path is applied.
      *
      * It is presentation only and lossy by intent. The value stored, queried, compared and
      * posted back stays whatever {@see normalize()} made it, and this is for visible text
      * and `title=` tooltips. It is idempotent, so a view may apply it to a path another
      * layer already displayed.
      */
-    public static function forDisplay(string $path): string
+    public static function forDisplay(string $path, ?HostPlatform $platform = null): string
     {
-        return self::isWindowsForm($path) ? str_replace('/', '\\', $path) : $path;
+        return self::isShownWindowsForm($path, $platform) ? str_replace('/', '\\', $path) : $path;
+    }
+
+    /**
+     * Whether a path is shown with backslashes: a path in the Windows form, and a `//` share
+     * on a Windows host, where it is the stored form of a `\\` share.
+     */
+    private static function isShownWindowsForm(string $path, ?HostPlatform $platform): bool
+    {
+        return self::isWindowsForm($path)
+            || (str_starts_with($path, '//') && ($platform ?? HostPlatform::current()) === HostPlatform::Windows);
     }
 
     /**

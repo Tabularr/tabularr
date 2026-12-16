@@ -7,6 +7,7 @@ namespace App\MediaServer\Notify;
 use App\Core\Files\FolderListing;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 
 /** Makes the {@see RemovalLedger} of a run, and finds the ones that runs left behind. */
 class RemovalLedgers
@@ -81,7 +82,7 @@ class RemovalLedgers
 
     private function refused(string $reason): null
     {
-        $this->logger->warning('A run that is stopped tells the media servers nothing of what it removed, because ' . $reason . ': ' . $this->directory, LogCategory::forClass(self::class));
+        $this->logger->warning('A run that is stopped tells the media servers nothing of what it removed, because ' . $reason . ': ' . LogText::path($this->directory), LogCategory::forClass(self::class));
 
         return null;
     }

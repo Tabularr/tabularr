@@ -230,7 +230,7 @@ final class ToolInstaller
     {
         $target = ManagedToolPaths::packageDir($package);
         if (!$this->makeDirectory(dirname($target))) {
-            return Result::fileSystemFailure('Could not create ' . dirname($target) . '.');
+            return Result::fileSystemFailure('Could not create ' . LogText::path(dirname($target)) . '.');
         }
 
         $displaced = null;

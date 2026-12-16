@@ -242,7 +242,7 @@ final class LibraryScannerRootWaitTest extends TestCase
         $notice = $notices[0]['message'];
         self::assertIsString($notice);
         foreach ($gone as $path) {
-            self::assertStringContainsString($path, $notice);
+            self::assertStringContainsString(PathNormalizer::forDisplay($path), $notice);
         }
     }
 
@@ -274,8 +274,8 @@ final class LibraryScannerRootWaitTest extends TestCase
         self::assertStringStartsWith('1 folder could not be opened: ' . $one . '/Show 1: ', self::lineContaining($logger, 'could not be opened'));
 
         foreach ([
-            [[$root . '/Series/Show 1'], '1 folder this scan was given no longer exists, though its library path does, so the files indexed under it count as missing: ' . $root . '/Series/Show 1'],
-            [[$root . '/Series/Show 1', $root . '/Series/Show 2'], '2 folders this scan was given no longer exist, though their library paths do, so the files indexed under them count as missing: ' . $root . '/Series/Show 1, ' . $root . '/Series/Show 2'],
+            [[$root . '/Series/Show 1'], '1 folder this scan was given no longer exists, though its library path does, so the files indexed under it count as missing: ' . PathNormalizer::forDisplay($root . '/Series/Show 1')],
+            [[$root . '/Series/Show 1', $root . '/Series/Show 2'], '2 folders this scan was given no longer exist, though their library paths do, so the files indexed under them count as missing: ' . PathNormalizer::forDisplay($root . '/Series/Show 1') . ', ' . PathNormalizer::forDisplay($root . '/Series/Show 2')],
         ] as [$gone, $expected]) {
             $logger = new SpyLogger();
             $result = $this->scanner(new HeldPathAnswerProbe(), $gone, false, [$root . '/Series'], $logger, new RecordingScanProgressListener())->scan(ScanGates::scan());

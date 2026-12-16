@@ -21,6 +21,7 @@ use App\Core\Files\WriteProbeStatus;
 use App\Core\Lifecycle\LaunchLatch;
 use App\Core\Logging\BootError;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DurationFormatter;
@@ -224,7 +225,7 @@ final class DirectoryValidator
                 continue;
             }
             if (isset($notMounted[$dir])) {
-                BootError::log(sprintf('%s folder did not mount: %s. %s', $label, $dir, $notMounted[$dir]), $scriptName, 'WARNING');
+                BootError::log(sprintf('%s folder did not mount: %s. %s', $label, LogText::path($dir), $notMounted[$dir]), $scriptName, 'WARNING');
                 continue;
             }
             // A missing trash directory is a warning. It sits on the media filesystem, which
@@ -235,7 +236,7 @@ final class DirectoryValidator
             // the probe, which records the refusal, because the fix is a permission.
             if (!is_dir($dir) && !PathReachability::refusesAccess($dir)) {
                 $isTrash = $label === 'Trash';
-                BootError::log(sprintf('%s folder does not exist: %s', $label, $dir), $scriptName, $isTrash ? 'WARNING' : 'ERROR');
+                BootError::log(sprintf('%s folder does not exist: %s', $label, LogText::path($dir)), $scriptName, $isTrash ? 'WARNING' : 'ERROR');
                 $hasFatal = $hasFatal || !$isTrash;
                 continue;
             }
@@ -255,7 +256,7 @@ final class DirectoryValidator
                         . ' system temp folder instead. Export the share with anonuid and anongid'
                         . ' set to the account Tabularr runs as, or use a local data root, then restart.',
                         $label,
-                        $dir,
+                        LogText::path($dir),
                         ucfirst($probe->detail),
                     ),
                     $scriptName,
@@ -271,7 +272,7 @@ final class DirectoryValidator
                 sprintf(
                     '%s folder is not writable: %s%s',
                     $label,
-                    $dir,
+                    LogText::path($dir),
                     $probe->detail === '' ? '' : '. ' . $probe->detail,
                 ),
                 $scriptName,
@@ -307,7 +308,7 @@ final class DirectoryValidator
                 }
                 if (isset($notMounted[$path])) {
                     $validatedPaths[$path] = true;
-                    BootError::log(sprintf('Library path did not mount: %s. %s', $path, $notMounted[$path]), $scriptName, 'WARNING');
+                    BootError::log(sprintf('Library path did not mount: %s. %s', LogText::path($path), $notMounted[$path]), $scriptName, 'WARNING');
                     continue;
                 }
                 if (!is_dir($path)) {
@@ -323,7 +324,7 @@ final class DirectoryValidator
                         sprintf(
                             'Library path %s: %s%s',
                             PathReachability::refusesAccess($path) ? 'cannot be opened' : 'does not exist',
-                            $path,
+                            LogText::path($path),
                             $reason === '' ? '' : '. ' . $reason,
                         ),
                         $scriptName,
@@ -370,7 +371,7 @@ final class DirectoryValidator
         if ($answers->unchecked !== []) {
             BootError::log(sprintf(
                 'This start skipped checking %s, because the process that asks whether they answer did not start within %s.',
-                implode(', ', $answers->unchecked),
+                implode(', ', array_map(LogText::path(...), $answers->unchecked)),
                 DurationFormatter::measuredWords($patience),
             ), $scriptName, 'NOTICE');
 
@@ -386,13 +387,13 @@ final class DirectoryValidator
         $first = array_shift($silent);
         $message = sprintf(
             '%s did not answer within %s, so this start skipped checking it.',
-            $first,
+            LogText::path($first),
             DurationFormatter::measuredWords(SettingsRegistry::PATH_ANSWER_PATIENCE_SECONDS),
         );
         if ($silent !== []) {
             $message .= sprintf(
                 ' It also skipped %s, because it checks the paths one after another and stops at the first that does not answer.',
-                ListWords::joined($silent),
+                ListWords::joined(array_map(LogText::path(...), $silent)),
             );
         }
         if ($this->launchLatch->claim('silent-media-paths ' . implode("\n", [$first, ...$silent]))) {
@@ -447,7 +448,7 @@ final class DirectoryValidator
             }
             $point = $this->configuredMounts->idleAutomountCovering($path);
             if ($point !== null) {
-                $notMounted[$path] = 'The share mounted on demand at ' . $point . ' did not mount when this start asked for it,'
+                $notMounted[$path] = 'The share mounted on demand at ' . LogText::path($point) . ' did not mount when this start asked for it,'
                     . ' so this start skipped checking it. Check that its server is up.';
             }
         }
@@ -471,7 +472,7 @@ final class DirectoryValidator
                 continue;
             }
             if (!@mkdir($dir, 0775, true) && !is_dir($dir)) {
-                BootError::log(sprintf('Failed to create folder: %s', $dir), $scriptName, 'WARNING');
+                BootError::log(sprintf('Failed to create folder: %s', LogText::path($dir)), $scriptName, 'WARNING');
             }
         }
     }

@@ -301,7 +301,7 @@ class SidecarFiles
     {
         $entries = @FolderListing::scan(WindowsLongPath::forPhp($directory));
         if ($entries === false) {
-            return Result::fileSystemFailure('The folder ' . $directory . ' could not be listed for sidecars.', LogLevel::Warning)
+            return Result::fileSystemFailure('The folder ' . LogText::path($directory) . ' could not be listed for sidecars.', LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -312,7 +312,7 @@ class SidecarFiles
             }
         }
 
-        return Result::successWithArray($names, count($names) . ' files listed in ' . $directory . '.', LogLevel::Debug)
+        return Result::successWithArray($names, count($names) . ' files listed in ' . LogText::path($directory) . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -836,7 +836,7 @@ class SidecarFiles
         $oldDirectory = dirname(PathNormalizer::normalize($oldVideoPath));
         $oldTarget = WindowsLongPath::forPhp($oldDirectory);
         if (!file_exists($oldTarget) && !is_link($oldTarget)) {
-            return Result::successWithArray([], 'No sidecars follow ' . LogText::name(basename($newVideoPath)) . ', because ' . $oldDirectory . ' no longer exists.', LogLevel::Debug)
+            return Result::successWithArray([], 'No sidecars follow ' . LogText::name(basename($newVideoPath)) . ', because ' . LogText::path($oldDirectory) . ' no longer exists.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $planned = $this->plan($oldVideoPath, basename($newVideoPath), self::heldKeys($held), ownEnding: $ownEnding);

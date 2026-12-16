@@ -1632,6 +1632,9 @@ source folders separately, each with the title folders its files went to, so the
 changed-title ledger. Plex is asked about a source folder only in a library none of those folders
 is in, and Jellyfin and Emby are told of every one. Both sets count toward the notification storm
 cap, which each server counts over the folders of every connection to it, and dry runs send nothing.
+A title folder that is a server library's own folder is asked of no server, by this and by the
+follow-up read below, because a scan of it walks the whole library, as MEDIA_SERVERS.md "No
+request reads a whole library" says.
 A title whose only changed files are NFO files or images, `ScanState::sidecarOnlyTitlePaths()`,
 takes no room under the cap, and neither does a source folder whose only files that left are NFO
 files or images, because `ScanState::noteTitleMove()` keeps the kind of each moved file. Jellyfin and Emby give it a cap of its own, past which it is left

@@ -7,6 +7,7 @@ namespace App\Connections\Plex\Plexmatch;
 use App\Config\SettingsRegistry;
 use App\Connections\Plex\Clients\PlexApiClient;
 use App\Connections\Plex\ProviderSetup\PlexMetadataAgentClient;
+use App\Connections\Plex\Services\PlexFolderRefresh;
 use App\Connections\Plex\Support\PlexItemMapper;
 use App\Connections\Registry\Connection;
 use App\Core\Models\LogLevel;
@@ -14,6 +15,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 use App\MediaServer\EpisodeOrders\ShowOrder;
+use App\MediaServer\Notify\MediaServerSender;
 use App\MediaServer\Plexmatch\PlexmatchEpisode;
 use App\MediaServer\Plexmatch\PlexmatchLibrary;
 use App\MediaServer\Plexmatch\PlexmatchReader;
@@ -23,6 +25,8 @@ use Override;
 /**
  * Plex's side of the `.plexmatch` files. Measured on Plex 1.43.3 on 2026-11-24: a forced scan of the
  * series folder takes added, changed, and dropped lines and an emptied file, and refreshes what moved.
+ * The scan leaves through {@see PlexFolderRefresh}, so a series folder that is a library's own folder,
+ * or holds one, is not refreshed in full.
  */
 final class PlexPlexmatchReader implements PlexmatchReader
 {
@@ -34,6 +38,7 @@ final class PlexPlexmatchReader implements PlexmatchReader
     public function __construct(
         private readonly PlexApiClient $plex,
         private readonly PlexMetadataAgentClient $agents,
+        private readonly PlexFolderRefresh $folderRefresh,
     ) {}
 
     #[Override]
@@ -100,7 +105,7 @@ final class PlexPlexmatchReader implements PlexmatchReader
     #[Override]
     public function scanFolder(Connection $connection, string $baseUrl, string $libraryKey, string $serverFolder): Result
     {
-        return $this->plex->refreshSectionPath($baseUrl, $connection->apiKey, $libraryKey, $serverFolder, force: true);
+        return $this->folderRefresh->refresh($connection, $baseUrl, $libraryKey, $serverFolder, true, MediaServerSender::Plexmatch);
     }
 
     #[Override]

@@ -85,7 +85,9 @@ First, use the share's UNC path rather than a drive letter.
 ```
 
 Type it in Settings, Libraries exactly like that. It is stored canonically as
-`//nas/media/Anime`; PHP on Windows opens both spellings identically.
+`//nas/media/Anime`; PHP on Windows opens both spellings identically. Settings and every message
+show it as `\\nas\media\Anime` again, because on a Tabularr that runs on Windows
+`PathNormalizer::forDisplay()` reads a `//` path as a share, as PATHS.md says.
 
 The app offers this for you when it can. Type a drive letter that is a real network mapping
 and the path field names the share behind it and gives you a button that fills it in. It

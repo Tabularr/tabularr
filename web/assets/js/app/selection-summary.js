@@ -156,6 +156,34 @@ function refreshSelectionSummary(onUpdate) {
 }
 
 /**
+ * Asks the server again for the count and size of the current selection, whose answer a live
+ * update made old, as after a sync changed the size of a checked file. It sends the request
+ * refreshSelectionSummary() sends, without its wait, and only for a selection whose answer is in
+ * the cache, because a selection still being counted gets a fresh answer anyway. It resolves to
+ * whether the cache took a new answer: one that failed, or that came for a selection that changed
+ * meanwhile, leaves the cache as it was.
+ *
+ * @returns {Promise<boolean>}
+ */
+async function rereadSelectionSummary() {
+    const payload = getSelectionPayload();
+    const params = selectionFilterParams();
+    const key = computeSelectionKey(payload, params);
+    if (key !== _cacheKey || (payload.files.length === 0 && payload.folders.length === 0)) {
+        return false;
+    }
+    const resp = await requestJson("/ui/media/selection/summary?" + params.toString(), {json: {files: payload.files, folders: payload.folders}});
+    const data = resp.ok ? resp.data : null;
+    if (!data?.ok || key !== _cacheKey || key !== computeSelectionKey(getSelectionPayload(), selectionFilterParams())) {
+        return false;
+    }
+    _cachedFiles = Number(data.files) || 0;
+    _cachedFolders = Number(data.folders) || 0;
+    _cachedSize = String(data.size || "");
+    return true;
+}
+
+/**
  * Runs `listener` once, when the server's count of the current selection next arrives or fails.
  *
  * A surface that read a snapshot that was not yet `accurate`, such as a menu opened right
@@ -184,4 +212,4 @@ function resetSelectionSummaryCache() {
     }
 }
 
-export {getSelectionSummarySnapshot, refreshSelectionSummary, resetSelectionSummaryCache, selectionFilterParams, whenSelectionCounted};
+export {getSelectionSummarySnapshot, refreshSelectionSummary, rereadSelectionSummary, resetSelectionSummaryCache, selectionFilterParams, whenSelectionCounted};

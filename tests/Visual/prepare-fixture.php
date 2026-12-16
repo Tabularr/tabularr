@@ -13,6 +13,7 @@ use App\Core\Database\DatabaseOpenedRecord;
 use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\BootError;
+use App\Core\Logging\LogText;
 use App\Core\Utils\ResultHandler;
 use App\Kernel\Bootstrap;
 use App\Library\Statistics\LibraryStatisticsCache;
@@ -169,7 +170,7 @@ try {
     // RuntimeDatabase created the file during Bootstrap above, tables and all.
     $runtimePath = $fixtureDir . DIRECTORY_SEPARATOR . RuntimeDatabase::DB_FILE_NAME;
     if (!is_file($runtimePath)) {
-        BootError::log('Bootstrap did not create ' . $runtimePath . '; runtime fixtures cannot be seeded.', 'visual-fixture');
+        BootError::log('Bootstrap did not create ' . LogText::path($runtimePath) . '; runtime fixtures cannot be seeded.', 'visual-fixture');
         exit(1);
     }
     $attach = $database->prepare('ATTACH DATABASE :path AS ' . RuntimeDatabase::SCHEMA_ALIAS);
@@ -200,12 +201,12 @@ try {
         $absolutePath = $fixtureRoot . '/' . $relativePath;
         $directory = dirname($absolutePath);
         if (!is_dir($directory) && !mkdir($directory, 0775, true) && !is_dir($directory)) {
-            BootError::log('Could not create the rename fixture directory: ' . $directory, 'visual-fixture');
+            BootError::log('Could not create the rename fixture directory: ' . LogText::path($directory), 'visual-fixture');
             exit(1);
         }
         // Empty is enough: nothing reads these, the dialog only needs is_file() to say yes.
         if (file_put_contents($absolutePath, '') === false) {
-            BootError::log('Could not create the rename fixture file: ' . $absolutePath, 'visual-fixture');
+            BootError::log('Could not create the rename fixture file: ' . LogText::path($absolutePath), 'visual-fixture');
             exit(1);
         }
 

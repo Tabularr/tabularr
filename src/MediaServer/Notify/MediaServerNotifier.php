@@ -203,7 +203,7 @@ class MediaServerNotifier
                 $client = $this->notifyClients->forType($connection->type);
                 $send = $client?->atRunEnd($connection, $baseUrl, $held['key']);
                 if ($client !== null && $send !== null) {
-                    $isComplete = $isComplete && $client->requests($connection, $baseUrl, [])->serverAnswered;
+                    $isComplete = $isComplete && $client->requests($connection, $baseUrl, [], MediaServerSender::Deletion)->serverAnswered;
                     $owed[RemovalLedgerContents::requestKey($connection->id, $held['key'])] = new OwedRequest($keys->of($connection, $baseUrl), $connection->id, $held['key'], $send);
                 }
             }
@@ -260,7 +260,7 @@ class MediaServerNotifier
             }
             $baseUrl = $this->connectionRegistry->buildConnectionBaseUrl($batch['connection']);
             try {
-                $built = $client->requests($batch['connection'], $baseUrl, $batch['updates']);
+                $built = $client->requests($batch['connection'], $baseUrl, $batch['updates'], MediaServerSender::Deletion);
             } catch (Throwable $e) {
                 $this->logger->error('Notification failed for ' . LogText::name($batch['connection']->name) . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
                 continue;
@@ -309,7 +309,7 @@ class MediaServerNotifier
             ];
         }
 
-        $this->dispatch($events);
+        $this->dispatch($events, MediaServerSender::MoveOrRename);
     }
 
     /**
@@ -325,7 +325,7 @@ class MediaServerNotifier
             'directory' => PathNormalizer::normalize($path),
             'type' => MediaServerUpdateType::Modified,
             'arrived' => true,
-        ], $titlePaths));
+        ], $titlePaths), MediaServerSender::Renumber);
     }
 
     /** Whether any media server takes this app's changes to the path. */
@@ -337,13 +337,13 @@ class MediaServerNotifier
     /** @param list<string> $destinationPaths */
     public function afterCopy(array $destinationPaths): void
     {
-        $this->dispatch($this->eventsForPaths($destinationPaths, MediaServerUpdateType::Created));
+        $this->dispatch($this->eventsForPaths($destinationPaths, MediaServerUpdateType::Created), MediaServerSender::Copy);
     }
 
     /** @param list<string> $paths */
     public function afterInPlaceChange(array $paths): void
     {
-        $this->dispatch($this->eventsForPaths($paths, MediaServerUpdateType::Modified));
+        $this->dispatch($this->eventsForPaths($paths, MediaServerUpdateType::Modified), MediaServerSender::ChangeInPlace);
     }
 
     /**
@@ -356,7 +356,7 @@ class MediaServerNotifier
      */
     public function rescanOnRequest(array $paths): array
     {
-        return $this->dispatch($this->eventsForPaths($paths, MediaServerUpdateType::Modified), true);
+        return $this->dispatch($this->eventsForPaths($paths, MediaServerUpdateType::Modified), MediaServerSender::PersonRescan, true);
     }
 
     /**
@@ -381,7 +381,7 @@ class MediaServerNotifier
             }
         }
 
-        return $this->dispatch($events, onlyConnectionId: $connectionId) === [] ? [] : $asked;
+        return $this->dispatch($events, MediaServerSender::FollowUpRead, onlyConnectionId: $connectionId) === [] ? [] : $asked;
     }
 
     /**
@@ -398,7 +398,7 @@ class MediaServerNotifier
             return false;
         }
 
-        return $this->dispatch([['sourcePath' => $directory, 'directory' => $directory, 'type' => MediaServerUpdateType::Modified, 'arrived' => true]], true, onlyConnectionId: $connectionId) !== [];
+        return $this->dispatch([['sourcePath' => $directory, 'directory' => $directory, 'type' => MediaServerUpdateType::Modified, 'arrived' => true]], MediaServerSender::MatchDecision, true, onlyConnectionId: $connectionId) !== [];
     }
 
     /**
@@ -419,7 +419,7 @@ class MediaServerNotifier
                 'type' => MediaServerUpdateType::Deleted,
             ];
         }
-        $this->dispatch($this->withRemovedFolders($events, $removedFiles));
+        $this->dispatch($this->withRemovedFolders($events, $removedFiles), MediaServerSender::Deletion);
         $this->ledger?->told(array_values(array_filter(array_map(PathNormalizer::normalize(...), $removedFiles))));
     }
 
@@ -601,7 +601,7 @@ class MediaServerNotifier
 
         foreach ($byServer as $batches) {
             foreach ($this->withinScanCap($batches) as $connectionId => $sent) {
-                $this->dispatch($sent, fromScan: true, onlyConnectionId: (string) $connectionId, keys: $keys);
+                $this->dispatch($sent, MediaServerSender::LibraryScan, fromScan: true, onlyConnectionId: (string) $connectionId, keys: $keys);
             }
         }
     }
@@ -776,12 +776,13 @@ class MediaServerNotifier
 
     /**
      * @param list<MediaServerEvent> $events
+     * @param MediaServerSender $sender The work that asked, which the client reads for a library's own folder.
      * @param bool $onRequest A person asked, so the connection's file change switch is not read.
      * @param string|null $onlyConnectionId Sends to that connection alone when set.
      * @param ServerKeys|null $keys The servers the connections reach, read now when not given.
      * @return list<string> The names of the connections sent to.
      */
-    private function dispatch(array $events, bool $onRequest = false, bool $fromScan = false, ?string $onlyConnectionId = null, ?ServerKeys $keys = null): array
+    private function dispatch(array $events, MediaServerSender $sender, bool $onRequest = false, bool $fromScan = false, ?string $onlyConnectionId = null, ?ServerKeys $keys = null): array
     {
         if ($events === [] || $this->runOptions->isDryRun()) {
             return [];
@@ -795,7 +796,7 @@ class MediaServerNotifier
         $sent = [];
         foreach ($this->batches($events, $onRequest, $fromScan, $onlyConnectionId, $keys) as $batch) {
             try {
-                if ($this->sendBatch($batch['connection'], $batch['updates'], $gapMs, $keys)) {
+                if ($this->sendBatch($batch['connection'], $batch['updates'], $gapMs, $keys, $sender)) {
                     $sent[] = ConnectionTypeCatalog::displayName($batch['connection']->name, $batch['connection']->type);
                 }
                 if ($this->owedAtRunEnd !== []) {
@@ -940,7 +941,7 @@ class MediaServerNotifier
      * @param list<MediaServerUpdate> $updates
      * @return bool Whether the server had a library to ask about.
      */
-    private function sendBatch(Connection $connection, array $updates, int $gapMs, ServerKeys $keys): bool
+    private function sendBatch(Connection $connection, array $updates, int $gapMs, ServerKeys $keys, MediaServerSender $sender): bool
     {
         $client = $this->notifyClients->forType($connection->type);
         if ($client === null) {
@@ -956,7 +957,7 @@ class MediaServerNotifier
         }
         $baseUrl = $this->connectionRegistry->buildConnectionBaseUrl($connection);
         $pacingKey = $keys->of($connection, $baseUrl);
-        $built = $client->requests($connection, $baseUrl, $updates);
+        $built = $client->requests($connection, $baseUrl, $updates, $sender);
         $requests = $built->now;
         if ($this->runIsOpen) {
             foreach ($built->atRunEnd as $key => $request) {

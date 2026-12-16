@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Logging;
 
 use App\Core\Logging\LogText;
+use App\Core\Platform\HostPlatform;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -156,7 +157,8 @@ final class LogTextTest extends TestCase
     /**
      * A Windows path is named with backslashes, as Settings shows it, also where Tabularr stores it
      * with forward slashes, and a path on Linux or a Mac keeps every separator, because a backslash
-     * is a character a name there may hold.
+     * is a character a name there may hold. A share stored as `//nas/media` is named `\\nas\media` on
+     * Windows alone.
      */
     public function testAWindowsPathIsNamedWithBackslashes(): void
     {
@@ -164,7 +166,8 @@ final class LogTextTest extends TestCase
         self::assertSame('C:\\TV\\Show', LogText::path('C:\\TV/Show'));
         self::assertSame("D:\\\u{2068}סדרות\u{2069}\\Show", LogText::path('D:/סדרות/Show'));
         self::assertSame('/media/TV/a\\b', LogText::path('/media/TV/a\\b'));
-        self::assertSame('//nas/media/TV', LogText::path('//nas/media/TV'));
+        // A `//` path is a share where Tabularr runs on Windows and a path of its own elsewhere.
+        self::assertSame(HostPlatform::current()->isWindows() ? '\\\\nas\\media\\TV' : '//nas/media/TV', LogText::path('//nas/media/TV'));
         self::assertTrue(LogText::names('the titles in ' . LogText::path('C:/media/TV') . ' were kept', 'C:/media/TV'));
     }
 }

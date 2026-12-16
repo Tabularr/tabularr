@@ -121,7 +121,7 @@ final class ProviderTextRefreshTest extends TestCase
             $runOptions,
             $libraries,
             $registry,
-            new MediaServerNotifyClients(['plex' => new PlexNotifyClient($plex, new PlexSectionIndex($plex, self::createStub(ResultHandler::class), new SettableMonotonicClock()), $logger, self::createStub(ResultHandler::class))]),
+            new MediaServerNotifyClients(['plex' => new PlexNotifyClient($plex, $index = new PlexSectionIndex($plex, self::createStub(ResultHandler::class), new SettableMonotonicClock()), new \App\Connections\Plex\Services\PlexFolderRefresh($plex, $index, $logger), $logger, self::createStub(ResultHandler::class))]),
             new RequestPacer($this->root . '/pacing', $logger, $sleeper->now(...), $sleeper->sleep(...)),
             self::createStub(MediaServerItemCopyRepository::class),
             new RemovalLedgers($this->root . '/owed', $logger),

@@ -638,7 +638,7 @@ class FileTransfer
                 ->withCategory(LogCategory::forClass(self::class));
         }
         if (!is_dir(WindowsLongPath::forPhp(dirname($destination)))) {
-            return Result::fileSystemFailure(LogText::name($options->label) . ': destination folder does not exist: ' . dirname($destination))
+            return Result::fileSystemFailure(LogText::name($options->label) . ': destination folder does not exist: ' . LogText::path(dirname($destination)))
                 ->withCategory(LogCategory::forClass(self::class));
         }
         if (file_exists(WindowsLongPath::forPhp($destination)) || FilesystemLink::isLink($destination)) {
@@ -651,8 +651,8 @@ class FileTransfer
             return Result::fileSystemFailure(sprintf(
                 '%s: %s and %s are not on one filesystem, and a link moves only by a rename.',
                 LogText::name($options->label),
-                $link,
-                dirname($destination),
+                LogText::path($link),
+                LogText::path(dirname($destination)),
             ))->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -719,14 +719,14 @@ class FileTransfer
             return Result::fileNotFoundFailure(LogText::name($options->label) . ': source is not a folder: ' . LogText::path($folder))->withCategory(LogCategory::forClass(self::class));
         }
         if (!is_dir(WindowsLongPath::forPhp(dirname($destination)))) {
-            return Result::fileSystemFailure(LogText::name($options->label) . ': destination folder does not exist: ' . dirname($destination))
+            return Result::fileSystemFailure(LogText::name($options->label) . ': destination folder does not exist: ' . LogText::path(dirname($destination)))
                 ->withCategory(LogCategory::forClass(self::class));
         }
         if ((file_exists(WindowsLongPath::forPhp($destination)) || FilesystemLink::isLink($destination)) && !$this->sameFileUnderAnotherCase($folder, $destination)) {
             return Result::fileSystemFailure(LogText::name($options->label) . ': destination already exists: ' . $destination)->withCategory(LogCategory::forClass(self::class));
         }
         if ($this->deviceIdentity->sameDevice($folder, dirname($destination)) === false) {
-            return Result::fileSystemFailure(sprintf('%s: %s and %s are on different filesystems, and a folder is only renamed.', LogText::name($options->label), LogText::path($folder), dirname($destination)))
+            return Result::fileSystemFailure(sprintf('%s: %s and %s are on different filesystems, and a folder is only renamed.', LogText::name($options->label), LogText::path($folder), LogText::path(dirname($destination))))
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -777,7 +777,7 @@ class FileTransfer
         $missing = $this->missingFolders($directory);
         $overlong = $this->refuseOverlongName(TransferOptions::labeled('No folder was made'), ...$missing);
         if ($overlong !== null) {
-            return Result::fileSystemFailure('Could not create the ' . $what . ' ' . $directory . '. ' . $overlong->getMessage())
+            return Result::fileSystemFailure('Could not create the ' . $what . ' ' . LogText::path($directory) . '. ' . $overlong->getMessage())
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $refused = $this->directoryMaker->refusal($directory);
@@ -811,10 +811,10 @@ class FileTransfer
         }
 
         if ($notes === []) {
-            return Result::successWithArray($missing, 'Created ' . $directory . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::successWithArray($missing, 'Created ' . LogText::path($directory) . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $message = 'Created ' . $directory . '. ' . implode(' ', $notes);
+        $message = 'Created ' . LogText::path($directory) . '. ' . implode(' ', $notes);
         $this->logger->notice($message, LogCategory::forClass(self::class));
 
         return Result::successWithArray($missing, $message, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -876,7 +876,7 @@ class FileTransfer
         $directory = dirname($destination);
         if (!is_dir(WindowsLongPath::forPhp($directory))) {
             return Result::fileSystemFailure(
-                LogText::name($options->label) . ': destination folder does not exist: ' . $directory,
+                LogText::name($options->label) . ': destination folder does not exist: ' . LogText::path($directory),
             )->withCategory(LogCategory::forClass(self::class));
         }
         if (!$options->overwrite && file_exists(WindowsLongPath::forPhp($destination))) {
@@ -894,7 +894,7 @@ class FileTransfer
             return Result::fileSystemFailure(sprintf(
                 '%s: could not create the staging folder %s. %s',
                 LogText::name($options->label),
-                $stagingDirectory,
+                LogText::path($stagingDirectory),
                 $staging->getMessage(),
             ))->withCause($staging)->withCategory(LogCategory::forClass(self::class));
         }
@@ -1661,7 +1661,7 @@ class FileTransfer
                     LogText::name($name),
                     FittedFileName::measure(FittedFileName::length($name, $unit), $unit),
                     FittedFileName::MAX_LENGTH,
-                    dirname($destination),
+                    LogText::path(dirname($destination)),
                 ))->withCategory(LogCategory::forClass(self::class));
             }
         }
@@ -1698,7 +1698,7 @@ class FileTransfer
         $destinationDirectory = dirname($destination);
         if (!is_dir(WindowsLongPath::forPhp($destinationDirectory))) {
             return Result::fileSystemFailure(
-                LogText::name($options->label) . ': destination folder does not exist: ' . $destinationDirectory,
+                LogText::name($options->label) . ': destination folder does not exist: ' . LogText::path($destinationDirectory),
             )->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -2144,7 +2144,7 @@ class FileTransfer
             return Result::fileSystemFailure(sprintf(
                 '%s: could not create the staging folder %s. %s',
                 LogText::name($options->label),
-                $stagingDirectory,
+                LogText::path($stagingDirectory),
                 $staging->getMessage(),
             ))->withCause($staging)->withCategory(LogCategory::forClass(self::class));
         }

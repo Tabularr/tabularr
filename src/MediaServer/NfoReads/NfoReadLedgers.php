@@ -7,6 +7,7 @@ namespace App\MediaServer\NfoReads;
 use App\Core\Files\FolderListing;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 
 /** Makes the {@see NfoReadLedger} of a run, and finds the ones whose runs are over. */
 class NfoReadLedgers
@@ -85,7 +86,7 @@ class NfoReadLedgers
 
     private function refused(string $reason): null
     {
-        $this->logger->warning('No media server is asked to read the NFO files of this run, because ' . $reason . ': ' . $this->directory, LogCategory::forClass(self::class));
+        $this->logger->warning('No media server is asked to read the NFO files of this run, because ' . $reason . ': ' . LogText::path($this->directory), LogCategory::forClass(self::class));
 
         return null;
     }

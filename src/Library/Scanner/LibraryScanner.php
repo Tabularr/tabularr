@@ -7,6 +7,7 @@ namespace App\Library\Scanner;
 use App\Config\Registry\LibraryRegistry;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Progress\StageSnapshot;
@@ -361,7 +362,7 @@ class LibraryScanner implements LibraryScannerInterface
                 $one ? 'no longer exists' : 'no longer exist',
                 $one ? 'its library path does' : 'their library paths do',
                 $one ? 'it' : 'them',
-                implode(', ', $scope->vanishedDirectories),
+                implode(', ', array_map(LogText::path(...), $scope->vanishedDirectories)),
             ), LogChannel::LIBRARY_SCAN);
         }
 
