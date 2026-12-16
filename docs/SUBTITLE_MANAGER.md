@@ -870,9 +870,15 @@ its name, and a track's is the one MediaInfo normalized, which `EmbeddedTrackChe
 step 258 gives each such row the language the same two readers give a new row, and leaves NULL on
 a row when neither its file name nor its track says a language. `SubtitleLanguageFromName` and `SubtitleNameParser` skip the
 one list of sub-labels in `App\Core\Utils\SubtitleNameLabels`, so a name reads as the same
-language on this page and in Edit Subtitles, and step 264 writes again the language of each file
+language on this page and in Edit Subtitles. A VobSub `.idx` with several languages goes by the codes
+in the file instead, which `VobSubLanguages` reads for both dialogs, because a name has room for one
+language. Its row stays one row with one check, and `language` holds the codes joined by commas, such
+as `EN,FR`. `SubtitleLanguageList` reads and compares that text, so the settings, the filter, and
+its counts find the row by any of its languages. An `.idx` with one language goes by its name. Rows
+listed before step 339 are marked in `owes_languages`, and Read New Subtitles reads their files and
+clears the marks, because a schema step must not wait for a disk that may be away. Step 264 writes again the language of each file
 row whose name reads differently behind a label, such as `Movie.en.commentary.srt`, and no other
-row. The settings keep a row on the page when its language is in
+row. The settings keep a row on the page when one of its languages is in
 Languages to List, or it has none while List Subtitles with No Language is on.
 `subtitleArrived()` and `trackArrived()` leave off a new subtitle the settings would not keep,
 with the answer `LeftOut`, and every read of the page applies the same rule, so a language taken

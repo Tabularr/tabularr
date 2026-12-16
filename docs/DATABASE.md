@@ -515,6 +515,11 @@ on every other task a stored off is a person's choice and stays.
 a title its media manager no longer holds. MEDIA_MANAGERS.md has its rules. The step fills nothing,
 because the facts of a title released before it are gone.
 
+`V339VobSubLanguagesOwed` adds `media_new_subtitles.owes_languages` and sets it on the rows of VobSub
+files, whose other languages are in the files. The step opens no file, because a disk may be away
+while the database updates, and Read New Subtitles reads them afterward. SUBTITLE_MANAGER.md has the
+rules of the column beside it.
+
 ### Change journal
 
 `Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write

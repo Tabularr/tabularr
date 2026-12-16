@@ -77,6 +77,9 @@ final class TaskWorkerServiceCoverageTest extends TestCase
     /** @var list<bool> Whether a log file took the process's lines as the task ran. */
     private array $loggedToFile = [];
 
+    /** @var list<bool> Whether a log file took the process's lines as each run's events were stored. */
+    private array $savedWhileLoggingToFile = [];
+
     /** @var list<string|false> what each run told the processes it starts about its log file */
     private array $saidToChildren = [];
 
@@ -163,6 +166,10 @@ final class TaskWorkerServiceCoverageTest extends TestCase
         $hydrator->method('hydrate')->willReturn(Result::success());
         $this->router = new ProcessLogRouter();
         $events = new TaskRunEventRecorder(self::createStub(EventRecorder::class), self::createStub(\App\Tasks\Execution\Support\TaskEndNotifier::class));
+        $eventFlusher = self::createStub(EventFlusher::class);
+        $eventFlusher->method('flush')->willReturnCallback(function (): void {
+            $this->savedWhileLoggingToFile[] = $this->runOptions?->logsToFile() ?? false;
+        });
         $this->deadline = new TaskDeadline(new SettableMonotonicClock());
         $this->worker = new TaskWorkerService(
             new TaskJobRepository(new \App\Core\Utils\SystemMonotonicClock(), $this->library, $runners, $this->logger, taskRegistry: new TaskRegistry(), resultHandler: new \App\Core\Utils\ResultHandler($this->logger), ),
@@ -186,7 +193,7 @@ final class TaskWorkerServiceCoverageTest extends TestCase
             new WriterHandoverRegistry(),
             CompletenessInspectors::silent(),
             new EventBuffer(),
-            self::createStub(EventFlusher::class),
+            $eventFlusher,
             $events,
             new TaskJobLifecycle($this->lifecycle, self::createStub(MercurePublisher::class), $handler, $this->logger, $registry, $events, new \App\Core\Logging\LiveLogSink(new \App\Core\Utils\SystemMonotonicClock(), sys_get_temp_dir() . '/live-log-test')),
             self::createStub(JobSettingsRepository::class),
@@ -243,6 +250,7 @@ final class TaskWorkerServiceCoverageTest extends TestCase
 
         self::assertTrue($this->worker->runJob(1)->isSuccess());
         self::assertSame([false], $this->loggedToFile);
+        self::assertSame([true], $this->savedWhileLoggingToFile, 'A saved log or events that cannot be stored are a fault of Tabularr, which a log file takes.');
         self::assertTrue($options->logsToFile(), 'The worker writes its own lines after the run.');
 
         $this->db->exec("UPDATE jobs SET options_json = '{}', status = 'starting', finished_at = NULL WHERE id = 1");

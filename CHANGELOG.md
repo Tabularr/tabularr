@@ -509,6 +509,12 @@ All notable changes to this project are documented here. The format follows
   picks among the languages of the file, and when it leaves one out, the `.idx` and its `.sub` stay
   beside the video and the run names that language. A later run adds only the languages the video does
   not hold yet. A VobSub file you marked as checked on New Subtitles stays checked as a track.
+- **Library — New Subtitles and Edit Subtitles name every language of a VobSub file.** An `.idx` that
+  holds several languages was listed with the language of its file name alone, or with none. It is
+  still one row with one check, and the row now names each language. Languages to List keeps the file
+  when one of its languages is in the list, and the language filters of both find it by any of them.
+  Tabularr reads the languages of the files New Subtitles already lists by itself after the update,
+  and a subtitle you checked or ignored stays as it was.
 - **Tasks — Write to Log File decides for a run you start in the browser.** The option did nothing for
   a run started in the browser, by a schedule, or by a trigger, which always wrote a log file. A run
   with it off now writes none, and its warnings and errors stay out of Tabularr's log, while the Task

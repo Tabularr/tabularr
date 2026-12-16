@@ -57,7 +57,7 @@ final class V339VobSubLanguagesOwedTest extends TestCase
         $this->exec("INSERT INTO media_items (id, media_title_id, created_at, updated_at) VALUES (1, 1, '2026-12-01 00:00:00', '2026-12-01 00:00:00')");
         $rows = ['idx' => [10, null], 'IDX' => [11, null], 'srt' => [12, null], 'mkv' => [13, 2]];
         foreach ($rows as $extension => [$id, $track]) {
-            $this->exec("INSERT INTO media_files (id, library_id, media_item_id, file_path, filename, file_extension, file_size, file_mtime) VALUES ($id, 1, 1, '/tv/Show/$id.$extension', '$id.$extension', '$extension', 10, 1)");
+            $this->exec("INSERT INTO media_files (id, library_id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ($id, 1, 1, '/tv/Show/$id.$extension', '$id.$extension', '$extension', 10, 1, '2026-12-01 00:00:00')");
             $this->exec("INSERT INTO media_new_subtitles (id, media_item_id, media_file_id, track_number, subtitle_hash, source_kind, reason_kind, listed_at, checked_at, language, ignored_at)
                          VALUES ($id, 1, $id, " . ($track ?? 'NULL') . ", 'h$id', 'scan', 'new', '2026-12-01 00:00:00', " . ($id === 10 ? "'2026-12-02 00:00:00'" : 'NULL') . ", 'EN', " . ($id === 11 ? "'2026-12-03 00:00:00'" : 'NULL') . ')');
         }

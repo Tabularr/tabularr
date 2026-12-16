@@ -304,7 +304,8 @@ class TaskWorkerService
         $definition = $this->taskRegistry->get($taskKey);
         $handle = $definition?->handle() ?? $taskKey;
         $this->logger->debug('Task run #' . $jobId . ' task_key=' . $taskKey . ': routing task log to ' . $handle . '.log', LogCategory::forClass(self::class));
-        $taskLogScope = $this->loggerFactory->beginTaskLogScope($handle, $definition === null || RunLogFile::isWritten($definition, $job->options, $this->runOptions));
+        $writesLogFile = $definition === null || RunLogFile::isWritten($definition, $job->options, $this->runOptions);
+        $taskLogScope = $this->loggerFactory->beginTaskLogScope($handle, $writesLogFile);
 
         $claimed = false;
         try {
@@ -328,6 +329,11 @@ class TaskWorkerService
             // The same boundary for the same reason: the run environment is process-scoped
             // state, and every return path passes through this one clear.
             $this->deadline->releaseJob();
+            if (!$writesLogFile) {
+                // The saved log and the events hold everything this run says, so a fault that keeps
+                // them from being stored is Tabularr's own, and a log file takes it.
+                $taskLogScope->close();
+            }
             if ($claimed) {
                 $this->flushJobLog($jobId);
             } else {

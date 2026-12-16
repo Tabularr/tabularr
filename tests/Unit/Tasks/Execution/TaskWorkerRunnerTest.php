@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Execution;
 
+use App\Config\Cli\RunOptions;
 use App\Core\Database\MainDatabase;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -294,6 +295,7 @@ final class TaskWorkerRunnerTest extends TestCase
         ?LoggerInterface            $logger = null,
         ?ResultHandler              $resultHandler = null,
         ?StoppedRunEvent            $stoppedRunEvent = null,
+        ?RunOptions                 $runOptions = null,
     ): TaskWorkerRunner {
         return new TaskWorkerRunner(
             $workerService ?? self::createStub(TaskWorkerService::class),
@@ -305,6 +307,7 @@ final class TaskWorkerRunnerTest extends TestCase
             self::createStub(\App\Core\Events\EventFlusher::class),
             \Tests\Support\Tasks\StoppedRunLogs::inDirectory(),
             $stoppedRunEvent ?? self::createStub(\App\Tasks\Execution\Support\StoppedRunEvent::class),
+            $runOptions ?? new RunOptions([]),
         );
     }
 }

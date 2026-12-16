@@ -238,6 +238,18 @@ final class ProcessLogRouterTest extends TestCase
         self::assertTrue($options->logsToFile());
     }
 
+    /** A fatal error leaves a run's scope open, and the choice ends with the run all the same. */
+    public function testTheChoiceOfARunAFatalErrorStoppedCanBeEnded(): void
+    {
+        $options = new RunOptions([]);
+        $close = $options->decideRunLogFile(false);
+
+        $options->endRunLogFile();
+        self::assertTrue($options->logsToFile());
+        $close();
+        self::assertTrue($options->logsToFile());
+    }
+
     /**
      * `bin/run.php --run <task>` and the scan's lane children already resolve
      * `<task>.log` at boot. Redirecting there would open the same path twice in one

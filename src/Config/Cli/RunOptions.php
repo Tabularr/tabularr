@@ -668,6 +668,15 @@ class RunOptions
     }
 
     /**
+     * Ends the choice of a run that a fatal error stopped before its log scope could close, so the
+     * log files take what this process still says.
+     */
+    public function endRunLogFile(): void
+    {
+        $this->runLogFile = null;
+    }
+
+    /**
      * Whether a log file takes this process's lines now: the choice of the run whose log scope is
      * open, and outside one what the program, its command line, or the run that started it says.
      */
