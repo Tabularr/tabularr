@@ -77,13 +77,18 @@ class MovedTitleClaims
      * of a folder no scan has read, such as the folder of a rename that was stopped after Sonarr or
      * Radarr had moved it. The task would otherwise make a second title there, without the tags and
      * the history of the first. A scan only moves the title, because it finds each file again by its
-     * content.
+     * content. Nothing follows to a folder that already holds a file or a title of the library, because
+     * a path can have only one live row.
      */
     public function follow(string $folder, string $filePath, string $now): bool
     {
         $title = $this->claimedBy([$folder => $filePath])[$folder] ?? null;
         $location = $title === null ? null : MediaLocationMove::fromInput($title['path'], $folder)->log($this->resultHandler, __METHOD__);
         if ($title === null || $location === null || $location->isFailure()) {
+            return false;
+        }
+        $standing = $this->storedPaths->conflictsUnder($folder)->log($this->resultHandler, __METHOD__);
+        if ($standing->isFailure() || array_sum($standing->getValue()) > 0) {
             return false;
         }
         $rewritten = $this->writeTransaction->run(fn(): Result => $this->storedPaths->rewrite($location->getValue()));

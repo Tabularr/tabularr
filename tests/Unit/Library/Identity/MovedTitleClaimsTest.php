@@ -140,6 +140,19 @@ final class MovedTitleClaimsTest extends TestCase
         self::assertFalse($this->claims(listed: true)->follow($new, $new . '/Season 01/a.mkv', self::NOW), 'The folder has its title now.');
     }
 
+    /** A folder that already holds a file of the library is left to the next scan, so no path gets two live rows. */
+    public function testATitleDoesNotFollowToAFolderThatHoldsAFileOfTheLibrary(): void
+    {
+        $old = $this->root . '/Series/ANIME/11eyes (2009) {tvdb-117851}';
+        $new = $this->root . '/Series/ANIME/11eyes (2009) {tvdb-117851} {tmdb-5}';
+        mkdir($new);
+        $this->heldTitle($old, MediaKind::Series);
+        $this->db()->exec("INSERT INTO media_files (file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ('$new/a.srt', 'a.srt', 'srt', 1, 1, '" . self::NOW . "')");
+
+        self::assertFalse($this->claims(listed: true)->follow($new, $new . '/a.mkv', self::NOW));
+        self::assertSame([$old], $this->titlePaths());
+    }
+
     /** A title whose media manager does not list it at the new folder follows nothing. */
     public function testATitleItsMediaManagerDoesNotListThereDoesNotFollow(): void
     {
