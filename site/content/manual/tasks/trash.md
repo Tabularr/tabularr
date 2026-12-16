@@ -108,7 +108,7 @@ When filters hide some of a folder's files, *Files* moves only the files you can
 
 | Column | Shows |
 |---|---|
-| *File* | The file's name and the folder it came from. A backup copy keeps its marker, such as `ORIGINAL` or `CLEANED`, and names the file the run worked on, after "Copy of". An NFO file that went to the trash with a video names that video after "Trashed with", and its *Why* says that restoring the video puts it back. |
+| *File* | The file's name and the folder it came from. A backup copy keeps its marker, such as `ORIGINAL` or `CLEANED`, and names the file the run worked on, after "Copy of". An NFO file that went to the trash with a video, where the library does not list NFO files as files of their own, names that video after "Trashed with", and its *Why* says that restoring the video puts it back. |
 | *Size* | The file's size, or *Unknown* for a backup copy recorded before Tabularr kept sizes |
 | *Trashed* | When it went to the trash, and under that, whether the copy is still there, as below |
 | *Why* | What put it there, such as a task's edit, or what the backup copy is, and under it the task that moved it |
