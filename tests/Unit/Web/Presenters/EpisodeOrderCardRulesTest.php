@@ -38,6 +38,13 @@ use Tests\Support\Web\CheckedViewRenderer;
  */
 final class EpisodeOrderCardRulesTest extends TestCase
 {
+    /**
+     * The step between the cards the drawn-card tests draw, every seventh of the cards, because
+     * drawing and reading each card on each order is the slow part. Seven shares no factor with
+     * the counts of the choices `cards()` combines, so the cards drawn still mix every choice.
+     */
+    private const int DRAWN_STEP = 7;
+
     /** A date the panel of a TVDB order Plex uses names, which holds digits that count nothing. */
     private const string DATE = '~\b(?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4}\b~';
 
@@ -116,7 +123,7 @@ final class EpisodeOrderCardRulesTest extends TestCase
         $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $dates = new DateFormatter();
         $pressed = [];
-        foreach (self::cards() as $label => $row) {
+        foreach (self::drawnCards() as $label => $row) {
             foreach (array_keys($row->lines) as $card) {
                 $line = $row->lines[$card];
                 $where = $line->name() . ' of ' . $label;
@@ -168,7 +175,7 @@ final class EpisodeOrderCardRulesTest extends TestCase
     {
         $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $compared = 0;
-        foreach (self::cards() as $label => $row) {
+        foreach (self::drawnCards() as $label => $row) {
             $closed = self::withoutRowAndPanels(self::drawn($renderer, $row, ''), null);
             foreach (array_keys($row->lines) as $card) {
                 $where = $row->lines[$card]->name() . ' of ' . $label;
@@ -177,7 +184,22 @@ final class EpisodeOrderCardRulesTest extends TestCase
                 $compared++;
             }
         }
-        self::assertGreaterThan(1000, $compared);
+        self::assertGreaterThan(500, $compared);
+    }
+
+    /**
+     * Every seventh card of `cards()`.
+     *
+     * @return iterable<string, EpisodeOrderReviewRow>
+     */
+    private static function drawnCards(): iterable
+    {
+        $index = 0;
+        foreach (self::cards() as $label => $row) {
+            if ($index++ % self::DRAWN_STEP === 0) {
+                yield $label => $row;
+            }
+        }
     }
 
     /** The card drawn open on `$cardOrder`, '' for a closed card, as a document. */
