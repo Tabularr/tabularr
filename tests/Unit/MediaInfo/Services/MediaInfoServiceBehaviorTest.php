@@ -693,7 +693,7 @@ final class MediaInfoServiceBehaviorTest extends TestCase
         );
         self::assertCount(1, array_filter(
             $this->spy->messagesAt(LogLevel::Notice),
-            fn(string $line): bool => str_starts_with($line, 'Waiting for ' . dirname($this->path) . ' to answer.'),
+            fn(string $line): bool => str_starts_with($line, 'Waiting for ' . PathNormalizer::forDisplay(dirname($this->path)) . ' to answer.'),
         ));
     }
 

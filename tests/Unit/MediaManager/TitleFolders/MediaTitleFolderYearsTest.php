@@ -22,8 +22,8 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * {@see MediaTitleFolderChoiceRepository::yearsOfTitleAt()} gives Shorten the Title Folder the years
- * the library holds for a title, which say where the year stands in its folder's name: the year the
- * title shows and each media manager's year, once each, read on a migrated database.
+ * the library holds for a title, which say where the year stands in its folder's name: the title's
+ * own year and the year of each media manager in use, once each, read on a migrated database.
  */
 final class MediaTitleFolderYearsTest extends TestCase
 {
@@ -32,7 +32,7 @@ final class MediaTitleFolderYearsTest extends TestCase
 
     private string $tempDir = '';
 
-    public function testTheYearsOfATitleAreTheShownYearAndEachManagersOnceEach(): void
+    public function testTheYearsOfATitleAreItsOwnAndEachManagersOnceEach(): void
     {
         $this->tempDir = $this->createTemporaryDirectory('folder-years');
         $main = $this->main();

@@ -64,6 +64,7 @@ final class TitleYearMustUseShownAuthorityRule implements Rule
      */
     public const array ALLOWED = [
         \App\Library\Rename\TemplateContextLoader::class => 'Bulk Rename writes the year into file names, which a guess must never reach.',
+        \App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository::class => 'Shorten the Title Folder finds the year in a folder name by it and sends the cut name to Sonarr or Radarr, which a guess must never decide.',
         \App\MediaServer\Plexmatch\PlexmatchSeriesRepository::class => 'A .plexmatch file tells Plex the year, which a guess must never reach.',
         \App\MediaServer\Repositories\MediaServerItemCopyRepository::class => 'It pairs two titles by their own identity, which a guess must never decide.',
         \App\Web\Api\V1\Queries\TitleRecord::class => 'The API gives a script the title\'s own year, which the script may write elsewhere.',

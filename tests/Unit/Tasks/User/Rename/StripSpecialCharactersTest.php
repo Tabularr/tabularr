@@ -12,6 +12,7 @@ use App\Core\Logging\Logger;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogThreshold;
 use App\Core\Logging\TaskLogCapture;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Core\Utils\StringUtils;
@@ -332,7 +333,7 @@ final class StripSpecialCharactersTest extends TestCase
             self::assertTrue($result->isFailure());
             $report = FileReport::failure($result);
             self::assertSame($summary, $report->summary);
-            self::assertStringContainsString($dir, $report->details[0]->text);
+            self::assertStringContainsString(PathNormalizer::forDisplay($dir), $report->details[0]->text);
             return;
         }
         self::assertTrue($result->isSuccess());
