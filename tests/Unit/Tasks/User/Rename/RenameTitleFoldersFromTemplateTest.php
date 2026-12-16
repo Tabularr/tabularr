@@ -37,6 +37,7 @@ use App\Tasks\Batch\Results\MetadataChangeKind;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\User\Rename\MovedTitleFolder;
 use App\Tasks\User\Rename\RenameTitleFoldersFromTemplate;
 use App\Tasks\User\Rename\ShorterFolderNameId;
 use App\Tasks\User\Rename\SpecialCharacterOptions;
@@ -49,6 +50,7 @@ use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\MediaManager\MediaManagerPorts;
 use Tests\Support\RunOptionsFactory;
+use Tests\Support\Tasks\HoldsFolderClaims;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -63,6 +65,8 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 final class RenameTitleFoldersFromTemplateTest extends TestCase
 {
     use CreatesTemporaryDirectories;
+    use HoldsFolderClaims;
+
     /** The titles the test holds back as matched only by search, or null for none. */
     private ?\Tests\Support\MetadataProvider\FixedSearchMatchHolds $searchMatchHolds = null;
 
@@ -270,6 +274,28 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
     }
 
     /** A folder matched by its ID keeps its name when the format would drop the ID, and the details say how to add it. */
+    /** A file another run keeps in work leaves the folder where it is, and a run that holds every file moves it and lets go. */
+    public function testTheFolderMovesOnlyOnceTheRunHoldsEveryFile(): void
+    {
+        $file = self::file($this->title . '/Specials/Show - S00E01.mkv');
+        $this->inWork = ['Show - S00E01.mkv'];
+        $batch = $this->claimsFiles(new BatchContext([$file]));
+        $this->task()->processBatch($batch);
+
+        self::assertTrue($batch->getOutcome($file)?->isDeferred());
+        self::assertStringContainsString('another task still worked on the file Show - S00E01.mkv', $batch->getOutcome($file)->deferredReason);
+        self::assertDirectoryExists($this->title);
+        self::assertSame([], $this->storedMoves);
+        self::assertSame([], $this->claimed);
+
+        $this->inWork = [];
+        $retry = $this->claimsFiles(new BatchContext([$file]));
+        $this->task()->processBatch($retry);
+        self::assertTrue($retry->getOutcome($file)?->changed);
+        self::assertDirectoryDoesNotExist($this->title);
+        self::assertSame([], $this->claimed);
+    }
+
     public function testANameThatDropsTheIdIsRefused(): void
     {
         rename($this->title, $this->root . '/Show {tvdb-81189}');
@@ -511,7 +537,7 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
             FileTransferFactory::sameDevice(),
             new TitleFolderFileUse(new FileUseInspector([$probe])),
             $stored,
-            $transaction,
+            new MovedTitleFolder($stored, $transaction, self::createStub(\App\Core\Files\RemoteRenameWait::class), $broadcaster ?? self::createStub(LibraryChangeBroadcaster::class), $handler, self::createStub(LoggerInterface::class)),
             $broadcaster ?? self::createStub(LibraryChangeBroadcaster::class),
             $handler,
             self::createStub(LoggerInterface::class),

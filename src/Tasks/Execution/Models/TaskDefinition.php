@@ -97,6 +97,7 @@ class TaskDefinition
      * @param array<string, string> $sharedOptionDescriptions What a master option does in this task, by key.
      * @param bool $resultListsRemovedFiles Whether the results view lists every file the run settled, removed ones included.
      * @param bool $removesFiles Whether the task takes its files out of the library and puts nothing made from them in their place.
+     * @param bool $movesFiles Whether the task declares that it renames, moves, or deletes the files it is given.
      * @param bool $targetNotices Whether the Run Task panel asks what to say of the chosen files above the options.
      * @param string $fixedTarget What a task that ignores files and folders covers, as Run Task names it, or empty.
      * @param array<string, list<ExternalTool>> $toolsFor The tools the task runs for some files only, keyed by those files.
@@ -170,6 +171,7 @@ class TaskDefinition
         private readonly bool $resultListsRemovedFiles = false,
         private readonly bool $targetsTableView = false,
         private readonly bool $removesFiles = false,
+        private readonly bool $movesFiles = false,
         private readonly bool $targetNotices = false,
         private readonly string $fixedTarget = '',
         array $toolsFor = [],
@@ -376,9 +378,9 @@ class TaskDefinition
      * including against the same file. A Sonarr import fires Add Release Group Tags, which is
      * read-only, and Convert Embedded VTT to SRT, which mutates, for one episode. Those two are
      * meant to run at the same time, and only the mutating one waits for other mutating
-     * jobs on that file. Widening the lock to serialize every task throws away the intended
+     * jobs on that file or on a folder around it. Widening the lock to serialize every task throws away the intended
      * read-only parallelism and the throughput that comes with it. The correct scope is
-     * mutating against mutating alone. TaskHandler::launch(), QueuedJobGate::isEligible()
+     * mutating against mutating alone. TaskHandler::launch(), QueuedJobGate
      * and the job_path_locks claim all key exclusivity on this method returning true.
      */
     public function mutatesFiles(): bool
@@ -406,6 +408,16 @@ class TaskDefinition
     public function removesFiles(): bool
     {
         return $this->removesFiles;
+    }
+
+    /**
+     * Whether the task renames, moves, or deletes the files it is given. A run of such a task on a
+     * whole library holds everything in it, as {@see \App\Tasks\Jobs\RunReach} says. A task that puts a new version of a
+     * file in its place answers false.
+     */
+    public function movesFiles(): bool
+    {
+        return $this->movesFiles || $this->renamesOnly || $this->removesFiles;
     }
 
     public function writesFiles(): bool

@@ -41,7 +41,9 @@ class DiscoveredFilesRecorder
      * discovery accelerator event.
      *
      * @param string[] $files The paths reported this call.
-     * @param array<string, bool> $seenPaths Per-run dedup set, mutated by reference.
+     * @param array<string, int> $seenPaths The paths listed in the run so far, each with its library
+     *        ID or 0, mutated by reference. It leaves out a path reported twice, and a run asks it
+     *        for the ID of a file that is gone from its path.
      * @param int $scopeFileCount Regular files found before task input rules.
      * @param int $eligibleFileCount Files accepted by task input rules.
      * @return int Number of not-yet-seen (fresh) paths recorded this call.
@@ -92,12 +94,12 @@ class DiscoveredFilesRecorder
                 if (PathNormalizer::isBlank($normalized) || isset($seenPaths[$normalized])) {
                     continue;
                 }
-                $seenPaths[$normalized] = true;
+                $seenPaths[$normalized] = 0;
                 $chunk[] = $normalized;
                 $freshCount++;
 
                 if (count($chunk) >= SettingsRegistry::TASK_DISCOVERY_SEED_CHUNK_PATHS) {
-                    [$resolved, $unresolved] = $this->seedChunk($taskJobId, $chunk);
+                    [$resolved, $unresolved] = $this->seedChunk($taskJobId, $chunk, $seenPaths);
                     $resolvedCount += $resolved;
                     $unresolvedCount += $unresolved;
                     $chunk = [];
@@ -105,7 +107,7 @@ class DiscoveredFilesRecorder
             }
 
             if ($chunk !== []) {
-                [$resolved, $unresolved] = $this->seedChunk($taskJobId, $chunk);
+                [$resolved, $unresolved] = $this->seedChunk($taskJobId, $chunk, $seenPaths);
                 $resolvedCount += $resolved;
                 $unresolvedCount += $unresolved;
                 $chunk = [];
@@ -140,9 +142,10 @@ class DiscoveredFilesRecorder
      * shows anything.
      *
      * @param list<string> $chunk
+     * @param array<string, int> $seenPaths As in {@see record()}.
      * @return array{0: int, 1: int} [resolved count, unresolved count]
      */
-    private function seedChunk(int $taskJobId, array $chunk): array
+    private function seedChunk(int $taskJobId, array $chunk, array &$seenPaths): array
     {
         $fetchResult = $this->taskJobRepository->getMediaFileRowsByPaths($chunk);
         $mediaRowsByPath = $fetchResult->isSuccess() ? $fetchResult->getValue() : [];
@@ -157,6 +160,7 @@ class DiscoveredFilesRecorder
             if ($mediaRow !== null && isset($mediaRow['id'])) {
                 $mediaFileId = Cast::toInt($mediaRow['id']);
                 $resolvedIds[] = $mediaFileId;
+                $seenPaths[$freshPath] = $mediaFileId;
                 $files[] = ['mediaFileId' => $mediaFileId, 'path' => $freshPath];
             } else {
                 $unresolvedCount++;

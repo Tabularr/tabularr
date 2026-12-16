@@ -34,6 +34,9 @@ class BatchContext
     /** @var (\Closure(TaskRunFile): void)|null Writes one item's outputs to the library, null outside a run. */
     private ?\Closure $itemReconciler = null;
 
+    /** @var (\Closure(TaskRunFile): bool)|null Takes an item whose file moved out of the batch, null outside a run. */
+    private ?\Closure $movedItemTaker = null;
+
     /**
      * Live-update sink for the current run. Defaults to a no-op, so a context created
      * outside a task run is inert.
@@ -251,6 +254,23 @@ class BatchContext
         if ($this->itemReconciler !== null) {
             ($this->itemReconciler)($taskRunFile);
         }
+    }
+
+    /** @param \Closure(TaskRunFile): bool $movedItemTaker */
+    public function setMovedItemTaker(\Closure $movedItemTaker): void
+    {
+        $this->movedItemTaker = $movedItemTaker;
+    }
+
+    /**
+     * Whether the item's file moved since the batch was made, so that the batch is done with the
+     * item. The run works on the file at its new place in a batch of its own after this one, or the
+     * item has an outcome that says why it does not. A file that is at its path, or that the
+     * library does not know the new place of, stays in this batch.
+     */
+    public function takesMovedItem(TaskRunFile $taskRunFile): bool
+    {
+        return $this->movedItemTaker !== null && ($this->movedItemTaker)($taskRunFile);
     }
 
     public function setDeadline(\App\Tasks\Execution\TaskDeadline $deadline): void

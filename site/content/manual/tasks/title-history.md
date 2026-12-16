@@ -44,7 +44,7 @@ A title's name, year, and IDs come from Sonarr, Radarr, and the metadata provide
 
 When you or Sonarr move a show to another drive, the files are copied to the new folder first and the old ones deleted after. A scan that runs during the copy sees both folders and adds a second title for the new one. Once the old files are gone, the scan makes the two one title by itself: the title at the new folder keeps the files and takes your tags, matches, choices, and the history of each file from the old title.
 
-Tabularr merges only when every video and audio file of the old title has a copy in the new folder that arrived at most 7 days before the old one was deleted, or when Sonarr, Radarr, or Lidarr lists the show at the new folder. A copy you keep on purpose is never merged, because it has been there too long when you delete the other one. Nothing is merged while the drive or share that held the old folder is away.
+Tabularr merges only when every video and audio file that left the old folder in the move has a copy in the new folder that arrived at most 7 days before the old file was deleted, or when Sonarr, Radarr, or Lidarr lists the show at the new folder. An episode you deleted more than 7 days before the move does not stop the merge, because no copy could hold it. When at least as many of the show's files were gone before those 7 days as show the move, the two folders must also share an ID or a folder name, because two shows can hold one same file. A copy you keep on purpose is never merged, because it has been there too long when you delete the other one. Nothing is merged while the drive or share that held the old folder is away.
 
 The merge's line lists what came along. *Split Apart* undoes it, and asks first:
 

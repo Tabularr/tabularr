@@ -110,6 +110,7 @@ use App\Tasks\Plans\TaskPlanRegistry;
     // every import. The guard that matters here runs the other way and is below: every
     // destination must land inside a library root.
     acceptsOutsideLibraryPaths: true,
+    movesFiles: true,
 )]
 class ImportFiles extends AbstractBatchProcessor implements RunCompletionProcessorInterface, RestoresPlannedSourcesInterface
 {

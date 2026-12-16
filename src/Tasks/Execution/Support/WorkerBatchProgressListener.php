@@ -44,7 +44,7 @@ final class WorkerBatchProgressListener implements BatchProgressListener
         'restore' => 'Restoring',
     ];
 
-    /** @var array<string, bool> Per-run discovered-paths dedup set. */
+    /** @var array<string, int> The paths the run listed, each with its library ID or 0. */
     private array $seenPaths = [];
 
     /**
@@ -116,6 +116,11 @@ final class WorkerBatchProgressListener implements BatchProgressListener
             ],
         );
         $this->mercurePublisher->publishTaskEvent($this->jobId, $event)->log($this->resultHandler, __METHOD__);
+    }
+
+    public function listedFileId(string $path): int
+    {
+        return $this->seenPaths[$path] ?? 0;
     }
 
     public function onRunPreparing(string $line): void

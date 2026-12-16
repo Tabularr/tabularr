@@ -291,7 +291,7 @@ class MediaFileRepository
      * here through RowCast so a call site reads typed values. A read the database did not answer
      * is a failure, so no caller takes it for a row that is gone.
      *
-     * @return Result<array{id: int, media_item_id: int, file_path: string, deleted_at: string|null}|null>
+     * @return Result<array{id: int, media_item_id: int, file_path: string, deleted_at: string|null, deleted_reason?: string, edge_hash?: string, file_size?: int, file_extension?: string}|null>
      */
     public function findMediaFileById(int $mediaFileId): Result
     {
@@ -299,7 +299,7 @@ class MediaFileRepository
             return Result::success();
         }
         $fetchResult = $this->sqliteStatementRunner->fetchOne(
-            'SELECT id, media_item_id, file_path, deleted_at
+            'SELECT id, media_item_id, file_path, deleted_at, deleted_reason, edge_hash, file_size, file_extension
              FROM media_files
              WHERE id = :id',
             [':id' => [$mediaFileId, SQLITE3_INTEGER]],
@@ -318,7 +318,25 @@ class MediaFileRepository
             'media_item_id' => RowCast::int($row['media_item_id'] ?? 0),
             'file_path'     => RowCast::string($row['file_path'] ?? ''),
             'deleted_at'    => RowCast::nullableString($row['deleted_at'] ?? null),
+            ...self::contentFacts($row),
         ]);
+    }
+
+    /**
+     * What tells a file's content from another's, and why its row left, for a caller that follows a
+     * file to where it is now.
+     *
+     * @param array<string, mixed> $row
+     * @return array{deleted_reason: string, edge_hash: string, file_size: int, file_extension: string}
+     */
+    private static function contentFacts(array $row): array
+    {
+        return [
+            'deleted_reason' => RowCast::string($row['deleted_reason'] ?? ''),
+            'edge_hash'      => RowCast::string($row['edge_hash'] ?? ''),
+            'file_size'      => RowCast::int($row['file_size'] ?? 0),
+            'file_extension' => strtolower(RowCast::string($row['file_extension'] ?? '')),
+        ];
     }
 
     /**
@@ -328,12 +346,12 @@ class MediaFileRepository
      * the entry point for {@see \App\Tasks\Execution\Support\StaleTargetResolver}, and the
      * casts live here so the resolver reads typed values.
      *
-     * @return Result<array{id: int, media_item_id: int}|null>
+     * @return Result<array{id: int, media_item_id: int, deleted_at?: string|null, deleted_reason?: string, edge_hash?: string, file_size?: int, file_extension?: string}|null>
      */
     public function findMediaFileIdentityByPath(string $path): Result
     {
         $fetchResult = $this->sqliteStatementRunner->fetchOne(
-            'SELECT id, media_item_id
+            'SELECT id, media_item_id, deleted_at, deleted_reason, edge_hash, file_size, file_extension
              FROM media_files
              WHERE file_path = :file_path
              ORDER BY id DESC',
@@ -352,6 +370,8 @@ class MediaFileRepository
         return Result::successWithArray([
             'id'            => RowCast::int($row['id'] ?? 0),
             'media_item_id' => RowCast::int($row['media_item_id'] ?? 0),
+            'deleted_at'    => RowCast::nullableString($row['deleted_at'] ?? null),
+            ...self::contentFacts($row),
         ], '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -410,10 +430,11 @@ class MediaFileRepository
     }
 
     /**
-     * The live media_files rows for one media_item, carrying the id and the path alone, newest
-     * first. StaleTargetResolver's per-item fallback uses it.
+     * The live media_files rows for one media_item, newest first, each with its path, when it was
+     * first found, and what tells its content from another's. StaleTargetResolver's per-item
+     * fallback uses it.
      *
-     * @return list<array{id: int, file_path: string}>
+     * @return list<array{id: int, file_path: string, created_at?: string, deleted_reason?: string, edge_hash?: string, file_size?: int, file_extension?: string}>
      */
     public function findLiveFilesByMediaItemId(int $mediaItemId): array
     {
@@ -421,7 +442,7 @@ class MediaFileRepository
             return [];
         }
         $fetchResult = $this->sqliteStatementRunner->fetchAll(
-            'SELECT id, file_path
+            'SELECT id, file_path, edge_hash, file_size, file_extension, created_at
              FROM media_files
              WHERE media_item_id = :mid AND deleted_at IS NULL
              ORDER BY id DESC',
@@ -438,6 +459,8 @@ class MediaFileRepository
             $rows[] = [
                 'id'        => RowCast::int($row['id'] ?? 0),
                 'file_path' => RowCast::string($row['file_path'] ?? ''),
+                'created_at' => RowCast::string($row['created_at'] ?? ''),
+                ...self::contentFacts($row),
             ];
         }
         return $rows;

@@ -279,7 +279,9 @@ class JobListedFileRepository
 
     /**
      * Marks every file a finished run never reached as skipped, with `$reason` when one is
-     * given. A file's `job_files` row, when it has one, says skipped too.
+     * given. A file's `job_files` row, when it has one, says skipped too. A row that only a claim
+     * listed, such as the title folder a run held when it was canceled, leaves the list, because
+     * the run was never given that file.
      *
      * @return Result<int> How many files were swept.
      */
@@ -296,6 +298,22 @@ class JobListedFileRepository
                     return false;
                 }
                 $reasonId = $interned->getValue();
+            }
+
+            foreach ([
+                'DELETE FROM "runtime"."job_listed_files" WHERE job_id = :job_id AND media_file_id = 0 AND state = 1 AND job_file_id IN (
+                     SELECT id FROM "runtime"."job_files" WHERE job_id = :job_id AND media_file_id = 0 AND status = :claimed
+                 )',
+                'DELETE FROM "runtime"."job_files" WHERE job_id = :job_id AND media_file_id = 0 AND status = :claimed',
+            ] as $sql) {
+                $claimed = $this->runner->execute($sql, [
+                    ':job_id'  => [$jobId, SQLITE3_INTEGER],
+                    ':claimed' => [JobFileState::Processing->statusWord(), SQLITE3_TEXT],
+                ], 'resolveUnreached claimed', LogCategory::forClass(self::class));
+                if ($claimed->isFailure()) {
+                    $failure = $claimed;
+                    return false;
+                }
             }
 
             $details = $this->runner->execute(
@@ -403,6 +421,66 @@ class JobListedFileRepository
         }
 
         return Result::successWithInt($rebound, 'Listed path rebound.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Gives the row of a file that moved while the run worked the library ID of the file at its new
+     * place, so the run's list shows it there and once. The run lists it as `$mediaFileId`, or by
+     * `$path` when that is 0.
+     *
+     * A run that lists the new ID already, or made that file itself, keeps both as they are, so it
+     * works on no file twice.
+     *
+     * @return Result<bool> Whether the file is the run's to work on at its new place.
+     */
+    public function followFile(int $jobId, int $mediaFileId, string $path, int $newMediaFileId): Result
+    {
+        if ($jobId < 1 || $newMediaFileId < 1 || $mediaFileId === $newMediaFileId) {
+            return Result::successWithBool(true, 'The list needs no change.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $failure = null;
+        $followed = $this->inTransaction(function () use ($jobId, $mediaFileId, $path, $newMediaFileId, &$failure): int|false {
+            // The literal `media_file_id > 0` lets the planner seek the partial index.
+            $taken = $this->runner->fetchScalarInt(
+                'SELECT EXISTS (SELECT 1 FROM "runtime"."job_listed_files" WHERE media_file_id = :new AND job_id = :job_id AND media_file_id > 0)
+                     OR EXISTS (SELECT 1 FROM "runtime"."job_files" WHERE new_media_file_id = :new AND job_id = :job_id AND new_media_file_id IS NOT NULL)',
+                [':new' => [$newMediaFileId, SQLITE3_INTEGER], ':job_id' => [$jobId, SQLITE3_INTEGER]],
+                'followFile taken',
+                LogCategory::forClass(self::class),
+            );
+            $listed = $taken->isFailure() ? $taken : $this->listedRow($jobId, $mediaFileId, $path);
+            if ($listed->isFailure()) {
+                $failure = $listed;
+                return false;
+            }
+            if ($taken->getValue() === 1) {
+                return 0;
+            }
+            $row = $listed->getValue();
+            if ($row['seq'] < 1) {
+                return 1;
+            }
+            $new = [$newMediaFileId, SQLITE3_INTEGER];
+            $steps = $row['jobFileId'] < 1 ? [] : [['UPDATE "runtime"."job_files" SET media_file_id = :new WHERE id = :id', [':new' => $new, ':id' => [$row['jobFileId'], SQLITE3_INTEGER]]]];
+            $steps[] = ['UPDATE "runtime"."job_listed_files" SET media_file_id = :new WHERE job_id = :job_id AND seq = :seq', [':new' => $new, ':job_id' => [$jobId, SQLITE3_INTEGER], ':seq' => [$row['seq'], SQLITE3_INTEGER]]];
+            foreach ($steps as [$sql, $bindings]) {
+                /* sql-identifier: each statement is one of the two literals above */
+                $written = $this->runner->execute($sql, $bindings, 'followFile', LogCategory::forClass(self::class));
+                if ($written->isFailure()) {
+                    $failure = $written;
+                    return false;
+                }
+            }
+
+            return 1;
+        }, 'followFile');
+
+        if ($followed === false) {
+            return $this->failed('Could not list a moved file at its new place: ', $failure);
+        }
+
+        return Result::successWithBool($followed === 1, 'Moved file listed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

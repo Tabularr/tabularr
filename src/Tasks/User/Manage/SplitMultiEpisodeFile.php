@@ -177,6 +177,7 @@ use App\Tasks\Staging\StagedOutputInstaller;
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
+    movesFiles: true,
 )]
 class SplitMultiEpisodeFile extends AbstractBatchProcessor
 {

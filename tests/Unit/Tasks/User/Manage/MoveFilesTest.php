@@ -216,7 +216,7 @@ final class MoveFilesTest extends TestCase
         $result = $task->processItem($this->taskRunFile($title . '/e1.mkv'));
 
         self::assertTrue($result->isFileInUseNoOp(), $result->getMessage());
-        self::assertStringContainsString('"e2.mkv" moves with it: Plex is playing it', $result->getMessage());
+        self::assertStringContainsString('"e2.mkv" changes with it: Plex is playing it', $result->getMessage());
         self::assertTrue(\App\Core\Files\FilesystemLink::isLink($title));
         self::assertFalse(\App\Core\Files\FilesystemLink::isLink($renamed));
         self::assertNull($task->relocatedSource($title . '/e2.mkv'));

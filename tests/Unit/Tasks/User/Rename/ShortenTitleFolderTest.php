@@ -38,6 +38,7 @@ use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\User\Rename\KeptTitleFolderMove;
+use App\Tasks\User\Rename\MovedTitleFolder;
 use App\Tasks\User\Rename\ShortenFilenames;
 use App\Tasks\User\Rename\ShorterFolderNameId;
 use App\Tasks\User\Rename\TitleFolderShortening;
@@ -63,6 +64,7 @@ final class ShortenTitleFolderTest extends TestCase
 {
     use CreatesTemporaryDirectories;
     use \Tests\Support\Tasks\GuardsTemporaryTransfers;
+    use \Tests\Support\Tasks\HoldsFolderClaims;
 
     private const string FOLDER = 'A Journey Through Another World - Raising Kids W... (2024) {tvdb-442839}';
 
@@ -84,6 +86,12 @@ final class ShortenTitleFolderTest extends TestCase
     private array $recorded = [];
 
     private ?ShortenFilenames $task = null;
+
+    /** Whether the run has a job, so it claims what it changes. */
+    private bool $claims = false;
+
+    /** @var list<string> What the run held when the media manager was asked to move the folder. */
+    private array $heldAtMove = [];
 
     /** @var list<array{string, string}> The media servers that show the library, by type and name. */
     private array $shownBy = [];
@@ -119,7 +127,7 @@ final class ShortenTitleFolderTest extends TestCase
 
     /**
      * @param array<string, mixed> $options
-     * @param 'moves'|'refuses'|'elsewhere'|'moves unconfirmed'|'unconfirmed'|null $manager what the media manager does, or null when none holds the title
+     * @param 'moves'|'refuses'|'elsewhere'|'moves unconfirmed'|'unconfirmed'|'never finishes'|null $manager what the media manager does, or null when none holds the title
      */
     private function runTask(BatchContext $batch, bool $dryRun, array $options, ?string $manager = 'moves'): void
     {
@@ -182,13 +190,9 @@ final class ShortenTitleFolderTest extends TestCase
             new KeptTitleFolderMove(
                 MediaManagerPorts::router($logger, $manager === null ? null : 'sonarr'),
                 new MediaManagerFolderRenamers(MediaManagerPorts::keyedLike(ServarrTitleRecords::class, $this->renamer($manager ?? 'moves', $dryRun))),
-                new RemoteRenameWait(new SettableMonotonicClock(), static fn(string $path): bool => file_exists($path)),
-                self::createStub(LibraryChangeBroadcaster::class),
                 $keeps,
-                $locations,
-                $writes,
+                new MovedTitleFolder($locations, $writes, new RemoteRenameWait(new SettableMonotonicClock(), static fn(string $path): bool => file_exists($path)), self::createStub(LibraryChangeBroadcaster::class), new ResultHandler($logger), $logger),
                 new ResultHandler($logger),
-                $logger,
             ),
             $names,
             $fitter,
@@ -212,7 +216,7 @@ final class ShortenTitleFolderTest extends TestCase
         foreach ($batch->getTaskRunFiles() as $file) {
             $single = new BatchContext($batch->getTaskRunFiles());
             $single->setTaskRunFiles([$file]);
-            $this->task->processBatch($single);
+            $this->task->processBatch($this->claims ? $this->claimsFiles($single) : $single);
             $batch->setOutcome($file, $single->getOutcome($file) ?? self::fail('no outcome for ' . basename($file->getRealPath())));
         }
     }
@@ -243,6 +247,7 @@ final class ShortenTitleFolderTest extends TestCase
         $renamer = self::createStub(MediaManagerFolderRenamer::class);
         $renamer->method('moveTitleFolder')->willReturnCallback(function (string $titlePath, string $name) use ($does, $dryRun): Result {
             $this->asked[] = 'move ' . $name;
+            $this->heldAtMove = $this->claimed;
             if ($does === 'refuses') {
                 return Result::commandFailure('The media manager did not accept the title path update');
             }
@@ -250,14 +255,18 @@ final class ShortenTitleFolderTest extends TestCase
                 return Result::noOp('The media manager holds the title at another folder.');
             }
             $newPath = dirname($titlePath) . '/' . $name;
-            if (!$dryRun && $does !== 'unconfirmed') {
+            if (!$dryRun && !in_array($does, ['unconfirmed', 'never finishes'], true)) {
                 rename($titlePath, $newPath);
             }
 
             return Result::successWithObject(new MediaManagerFolderRename($name, MediaManagerFolderRenameState::Requested, newTitlePath: $newPath, itemId: 5, managerId: 'tvdb-442839'));
         });
         $renamer->method('awaitTitleFolderMove')->willReturn(
-            in_array($does, ['moves unconfirmed', 'unconfirmed'], true) ? Result::commandFailure('Could not read the command queue of Main.') : Result::success(),
+            match (true) {
+                in_array($does, ['moves unconfirmed', 'unconfirmed'], true) => Result::commandFailure('Could not read the command queue of Main.'),
+                $does === 'never finishes'                                   => Result::runtimeFailure('Main did not finish within 10 minutes.'),
+                default                                                      => Result::success(),
+            },
         );
 
         return $renamer;
@@ -266,6 +275,29 @@ final class ShortenTitleFolderTest extends TestCase
     private function text(BatchContext $batch, TaskRunFile $file): string
     {
         return $batch->getOutcome($file)?->report?->toLogLine() ?? '';
+    }
+
+    /**
+     * A media manager makes one move at a time, so when it has not finished one in ten minutes, the
+     * run asks it for no other, or a run over many titles would wait ten minutes for each.
+     */
+    public function testTheRunAsksNoMoreOnceTheMediaManagerDidNotFinish(): void
+    {
+        [$one, , $batch] = $this->twoEpisodes();
+        $second = 'Another Journey Through One More World - Raising Kids W... (2024) {tvdb-442840}';
+        mkdir($this->root . '/' . $second . '/Season 01', 0o777, true);
+        $later = new TaskRunFile($this->root . '/' . $second . '/Season 01/' . self::episode(1));
+        file_put_contents($later->getRealPath(), 'video');
+        $batch->setTaskRunFiles([$one, $later]);
+
+        $this->runTask($batch, false, ['shorten_title_folder' => true], 'never finishes');
+
+        self::assertCount(1, array_filter($this->asked, static fn(string $asked): bool => str_starts_with($asked, 'move ')));
+        self::assertTrue($batch->getOutcome($one)?->isFailed());
+        $left = $batch->getOutcome($later);
+        self::assertNotNull($left);
+        self::assertNotNull($left->deferredReason, $this->text($batch, $later));
+        self::assertStringContainsString('had not finished moving "' . self::FOLDER . '"', $left->deferredReason);
     }
 
     /** An episode whose whole name fits in the shorter folder and does not fit in the long one, however far its title is cut. */
@@ -322,6 +354,51 @@ final class ShortenTitleFolderTest extends TestCase
         self::assertStringContainsString('was renamed to "' . self::SHORTER . '" through Main, which let the file fit.', $this->text($batch, $three));
         self::assertNotContains([PathNormalizer::normalize($moved), self::FITS_WHOLE], $this->recorded, 'the file keeps its own name, so no shortened name is recorded');
         self::assertStringEndsWith('which let 3 files of this run fit.', $this->task?->closingNote() ?? '');
+    }
+
+    /**
+     * The run holds the folder and every file in it until Sonarr has moved it, and then claims
+     * each file for its own rename alone.
+     */
+    public function testTheRunHoldsTheWholeFolderUntilItHasMoved(): void
+    {
+        [$three, $batch] = $this->episodeThatFitsWholeInTheShorterFolder();
+        file_put_contents($this->root . '/' . self::FOLDER . '/poster.jpg', 'a file outside the run');
+        $title = $this->root . '/' . self::FOLDER;
+        $this->claims = true;
+
+        $this->runTask($batch, false, ['shorten_title_folder' => true]);
+
+        self::assertEqualsCanonicalizing(
+            [$title, $title . '/poster.jpg', ...array_map(static fn(int $number): string => $title . '/Season 01/' . self::episode($number), [1, 2]), $title . '/Season 01/' . self::FITS_WHOLE],
+            $this->heldAtMove,
+        );
+        self::assertSame([], $this->claimed, 'Nothing is held once the folder has moved.');
+        self::assertTrue($batch->getOutcome($three)?->changed);
+        self::assertSame([], array_values(array_filter($this->logger->messagesAt(\App\Core\Models\LogLevel::Warning), static fn(string $line): bool => str_contains($line, 'without claimFileForMutation()'))));
+    }
+
+    /**
+     * A file another run keeps in work past File Lock Wait leaves the title folder where it is. Each
+     * file that needs the shorter folder waits for a retry, and its reason names the file in work,
+     * which is not the file whose turn it was.
+     */
+    public function testAFileAnotherRunKeepsInWorkDefersEachFileThatNeedsTheFolder(): void
+    {
+        [$one, $two, $batch] = $this->twoEpisodes();
+        $this->claims = true;
+        $this->inWork = [self::episode(2)];
+
+        $this->runTask($batch, false, ['shorten_title_folder' => true]);
+
+        foreach ([$one, $two] as $file) {
+            $outcome = $batch->getOutcome($file);
+            self::assertTrue($outcome?->isDeferred(), $this->text($batch, $file));
+            self::assertStringContainsString('another task still worked on the file ' . self::episode(2), $outcome->deferredReason);
+        }
+        self::assertSame([], $this->asked, 'Sonarr is never asked.');
+        self::assertDirectoryExists($this->root . '/' . self::FOLDER);
+        self::assertSame([], $this->claimed);
     }
 
     public function testWhileTheOptionIsOffTheFileFailsAndTheFolderStays(): void

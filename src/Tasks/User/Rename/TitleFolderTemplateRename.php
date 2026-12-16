@@ -18,8 +18,6 @@ use App\Core\Utils\DbClock;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
-use App\Library\Files\MediaWriteTransaction;
-use App\Library\Libraries\Location\MediaLocationMove;
 use App\Library\Libraries\Location\MediaLocationMoveRepository;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Rename\FilenameTemplate;
@@ -76,7 +74,7 @@ class TitleFolderTemplateRename
         private readonly FileTransfer $fileTransfer,
         private readonly TitleFolderFileUse $fileUse,
         private readonly MediaLocationMoveRepository $storedPaths,
-        private readonly MediaWriteTransaction $writeTransaction,
+        private readonly MovedTitleFolder $movedTitleFolder,
         private readonly LibraryChangeBroadcaster $broadcaster,
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
@@ -269,7 +267,7 @@ class TitleFolderTemplateRename
                 return Result::fileSystemFailure('The title folder ' . LogText::path($titlePath) . ' was not renamed.')->withCause($renamed)->withCategory(LogCategory::forClass(self::class));
             }
             $plan->moved = true;
-            $this->moveStoredPaths($titlePath, $newTitlePath);
+            $this->movedTitleFolder->follow($titlePath, $newTitlePath);
         }
         foreach ($plan->seasons as $season) {
             $old = $newTitlePath . substr($season['old'], strlen($titlePath));
@@ -279,7 +277,7 @@ class TitleFolderTemplateRename
                 return Result::fileSystemFailure('The season folder ' . LogText::path($old) . ' was not renamed.')->withCause($renamed)->withCategory(LogCategory::forClass(self::class));
             }
             $plan->moved = true;
-            $this->moveStoredPaths($old, $new);
+            $this->movedTitleFolder->follow($old, $new);
         }
         if ($askMediaServers && $this->broadcaster->mediaServerTakesChanges($newTitlePath)) {
             $this->broadcaster->afterTitleFolderRenamed($titlePath, $newTitlePath);
@@ -424,39 +422,5 @@ class TitleFolderTemplateRename
     private static function idExample(?MediaKind $kind): string
     {
         return $kind === MediaKind::Series ? '{tvdb-{TvdbId}}' : '{imdb-{ImdbId}}';
-    }
-
-    /**
-     * Moves every stored path at or under the old folder to the new one in one transaction, as a
-     * media location move does, so the title, its files, and their history keep their IDs. A folder
-     * the library already holds a title at keeps the rows where they are, and a warning says so.
-     */
-    private function moveStoredPaths(string $oldPath, string $newPath): void
-    {
-        $category = LogCategory::forClass(self::class);
-        $move = MediaLocationMove::fromInput($oldPath, $newPath)->log($this->resultHandler, __METHOD__);
-        if ($move->isFailure()) {
-            return;
-        }
-        $conflicts = $this->storedPaths->conflictsUnder($newPath)->log($this->resultHandler, __METHOD__);
-        if ($conflicts->isFailure()) {
-            return;
-        }
-        $standing = $conflicts->getValue();
-        if ($standing['titles'] > 0 || $standing['live_files'] > 0 || $standing['library_paths'] > 0) {
-            $this->logger->warning(sprintf(
-                'The library already holds a title at "%s", so the folder renamed from "%s" keeps its stored paths. Scan & Update the library, or merge the two titles, to bring its files and history together.',
-                LogText::path($newPath),
-                LogText::path($oldPath),
-            ), $category);
-            return;
-        }
-        $location = $move->getValue();
-        $rewritten = $this->writeTransaction->run(fn(): Result => $this->storedPaths->rewrite($location));
-        if (!$rewritten instanceof Result) {
-            $this->logger->error(sprintf('The stored paths under "%s" were not moved to "%s", because the write did not commit.', LogText::path($oldPath), LogText::path($newPath)), $category);
-            return;
-        }
-        $rewritten->log($this->resultHandler, __METHOD__);
     }
 }

@@ -53,7 +53,8 @@ class Task
         // mutatesFiles: the file-safety classification for per-file concurrency. True,
         // the fail-closed default, means the task edits or renames the original file in
         // place, and two such tasks must never process the same file at the same time,
-        // because they would clobber each other's output. False means the task is
+        // because they would clobber each other's output, nor one a folder while the other
+        // works on a file in it. False means the task is
         // file-safe: it only reads the file, or produces new and sidecar files without
         // touching the original, as extract-subtitles, the finders and the analyzers do.
         // Only a mutating task participates in per-file exclusivity, so a file-safe task
@@ -297,6 +298,14 @@ class Task
         // file with a new version of it leaves this false, although the old version goes to the
         // trash. The Block Move to Trash safety policy refuses a task that declares it.
         public readonly bool               $removesFiles = false,
+        // movesFiles: whether the task renames, moves, or deletes the files it is given, as Move
+        // Files, Import Files, and a split or a join do. `renamesOnly` and `removesFiles` say so
+        // already, so a task with either leaves this false. A task that puts a new version of a
+        // file in its place, such as a conversion or a track edit, does not move it. A run of a
+        // task that moves files on a whole library takes turns with every run in that library,
+        // and any other run on a library works beside them. TaskMovesFilesInventoryTest names
+        // each task's answer. See docs/TASK_ENGINE.md "Which runs take turns on a path".
+        public readonly bool               $movesFiles = false,
         // targetNotices: whether App\Web\Services\TaskTargetNotices has something to say of the
         // chosen files before the run, such as a title a media manager would name back. The Run
         // Task panel asks for it above the options.

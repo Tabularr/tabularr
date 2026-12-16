@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Rename;
 
+use App\Core\Utils\DurationFormatter;
+use App\Library\FileUse\FileUseCause;
 use App\Library\FileUse\FileUseInspector;
 use App\Library\FileUse\FileUseVerdict;
+use App\Tasks\Batch\Locking\FolderClaim;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\User\Manage\MovedAlong;
@@ -47,6 +50,23 @@ final readonly class TitleFolderFileUse
 
         return ProcessOutcome::deferred($verdict->cause, $verdict->connectionType, $sentence)
             ->withReport(FileReport::summary('Deferred: the title folder waits for ' . basename($path)));
+    }
+
+    /** The outcome each file of a title gets when another run kept a file in its folder for as long as this one waited. */
+    public static function heldByAnotherRun(string $titlePath, FolderClaim $claim): ProcessOutcome
+    {
+        $sentence = self::heldSentence($titlePath, $claim);
+
+        return ProcessOutcome::deferred(FileUseCause::Other, reason: $sentence)
+            ->withReport(FileReport::summary($claim->inWork === $titlePath ? 'Deferred: another task is moving the title folder' : 'Deferred: the title folder waits for ' . basename($claim->inWork)));
+    }
+
+    /** The reason the title waits, which names the file another run works on and how long this run waited for it. */
+    public static function heldSentence(string $titlePath, FolderClaim $claim): string
+    {
+        return 'The title folder moves only when no other task works on a file in it, and '
+            . ($claim->inWork === $titlePath ? 'another task was still moving the folder' : 'another task still worked on the file ' . basename($claim->inWork))
+            . ' after ' . DurationFormatter::words($claim->waitedSeconds) . '.';
     }
 
     /** The reason the title waits, which names the file in use and what the check found. */

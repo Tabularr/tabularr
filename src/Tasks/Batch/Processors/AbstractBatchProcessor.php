@@ -30,6 +30,7 @@ use App\MediaProcessing\Pipeline\Processors\ProvidesCommonServices;
 use App\Tasks\Batch\Contracts\ProcessorInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Locking\FileMutationClaim;
+use App\Tasks\Batch\Locking\FolderClaim;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\SearchMode;
@@ -142,6 +143,9 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         // no work performs zero claim transactions. The framework releases whatever was
         // claimed in the per-item `finally` below, so a claim cannot leak past its item.
         // Dry runs and file-safe tasks never claim.
+        // A batch of several files is made before the first one is worked on, so a later one can
+        // have moved by its turn. A batch of one was checked a moment ago.
+        $checksForMoves = $itemCount > 1;
         foreach ($batch->getTaskRunFiles() as $taskRunFile) {
             // Stop is asked between two files, so the file in work is finished and no other is
             // started. The files left get no outcome here, and the worker records them as not
@@ -151,6 +155,11 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
             }
             if ($deadline?->runLimitReached()) {
                 $this->skipNotReached($taskRunFile, $batch, $deadline);
+                continue;
+            }
+            // A file the task has settled for the whole batch, as the rename of its title folder
+            // settles every file in it, moved by the task's own hand.
+            if ($checksForMoves && $batch->getOutcome($taskRunFile) === null && $batch->takesMovedItem($taskRunFile)) {
                 continue;
             }
             // Library access, before eligibility and before the claim. A run that reached
@@ -224,6 +233,12 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                 $processResult->log($this->resultHandler, __METHOD__);
                 if ($reportLine !== null) {
                     $this->logger->info($reportLine);
+                }
+
+                // The file moved while the task looked at it or waited for its claim, so nothing was
+                // changed yet, and the run looks at it again at its new place.
+                if (($this->itemGoneBeforeChange || ($processResult->isFailure() && $this->itemClaim === null)) && $this->isTakenAway($taskRunFile, $batch)) {
+                    continue;
                 }
 
                 // Safety net for the claim-at-mutation-time contract: a mutating task that
@@ -310,6 +325,9 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                     $this->afterItemSuccess($taskRunFile, $batch);
                 }
             } catch (Throwable $e) {
+                if ($this->itemClaim === null && $this->isTakenAway($taskRunFile, $batch)) {
+                    continue;
+                }
                 $this->logger->warning('Exception processing item: ' . $e->getMessage(), LogCategory::forClass(self::class));
                 $this->handleItemException($e, $taskRunFile, $batch);
                 $stopReason = self::timeLimitStopReason($deadline);
@@ -329,15 +347,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                 }
                 // Per-file status is emitted by BatchItemProcessor, after the
                 // authoritative outcome is persisted. Nothing is emitted here.
-                // Release against the identity captured at acquire time, because
-                // processItem may have replaced the file since.
-                if ($this->itemClaim !== null) {
-                    $this->itemClaim->release($this->itemClaimMediaFileId, $this->itemClaimPath, $this->itemClaimAlong);
-                    $this->itemClaim = null;
-                    $this->itemClaimMediaFileId = 0;
-                    $this->itemClaimPath = null;
-                    $this->itemClaimAlong = [];
-                }
+                $this->releaseItemClaim();
             }
 
             // It runs whatever Remove Temporary Tracks says, because a task also resets the
@@ -347,6 +357,35 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
 
         $this->afterBatch($batch);
         $this->currentBatch = null;
+    }
+
+    /**
+     * Whether the item's file moved while the task had it in hand and before it changed anything,
+     * so the batch is done with it, as {@see BatchContext::takesMovedItem()} says. The claim is
+     * given back first, because it names the file by what it was.
+     */
+    private function isTakenAway(TaskRunFile $taskRunFile, BatchContext $batch): bool
+    {
+        $this->releaseItemClaim();
+        if (!$batch->takesMovedItem($taskRunFile)) {
+            return false;
+        }
+        $this->processItemCleanup($taskRunFile);
+
+        return true;
+    }
+
+    /**
+     * Releases the item's claim, if it has one, against the identity captured at acquire time,
+     * because processItem may have replaced the file since.
+     */
+    private function releaseItemClaim(): void
+    {
+        $this->itemClaim?->release($this->itemClaimMediaFileId, $this->itemClaimPath, $this->itemClaimAlong);
+        $this->itemClaim = null;
+        $this->itemClaimMediaFileId = 0;
+        $this->itemClaimPath = null;
+        $this->itemClaimAlong = [];
     }
 
     /**
@@ -596,6 +635,34 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     }
 
     /**
+     * Claims a folder the task is about to move and every file below it, so no other run changes a
+     * file while the folder moves. The caller moves the folder only when {@see FolderClaim::isHeld()}
+     * says so, and releases the claim with {@see releaseFolder()} in a `finally`, once the move
+     * is done and not only asked for.
+     *
+     * A run waits for the files another run has in work, up to `tasks.file_lock_timeout_seconds`,
+     * and `$waits` false asks once. A dry run and a run with no job have nothing to claim.
+     *
+     * @param \Closure(): list<string> $filesBelow Lists the files below the folder now.
+     * @return Result<FolderClaim>
+     */
+    protected function claimFolder(string $folder, \Closure $filesBelow, bool $waits = true): Result
+    {
+        $claim = $this->runOptions->isDryRun() ? null : $this->currentBatch?->getFileMutationClaim();
+        if ($claim === null) {
+            return Result::successWithObject(FolderClaim::held([]), 'Nothing to claim the folder for.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return $claim->acquireFolder($folder, $filesBelow, $waits ? $this->config->settingInt('tasks.file_lock_timeout_seconds') : 0)
+            ->log($this->resultHandler, __METHOD__);
+    }
+
+    protected function releaseFolder(FolderClaim $claim): void
+    {
+        $this->currentBatch?->getFileMutationClaim()?->releaseFolder($claim->held);
+    }
+
+    /**
      * A no-op naming the policy when one protects any of these files now, and a failure when
      * the policies cannot be read.
      *
@@ -702,7 +769,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
 
             return FileUseVerdict::inUse(
                 $verdict->source,
-                '"' . basename($inspected) . '" moves with it: ' . $verdict->reason,
+                '"' . basename($inspected) . '" changes with it: ' . $verdict->reason,
                 $verdict->cause,
                 $verdict->connectionType,
             );
@@ -831,6 +898,12 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     protected function getFileMutationClaim(): ?FileMutationClaim
     {
         return $this->currentBatch?->getFileMutationClaim();
+    }
+
+    /** Returns the check of whether another program uses a file, or null outside a batch or a run without one. */
+    protected function getFileUseInspector(): ?FileUseInspector
+    {
+        return $this->currentBatch?->getFileUseInspector();
     }
 
     /** Returns the current batch's result sink, or null outside a batch or a job-less run. */

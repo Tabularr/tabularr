@@ -253,6 +253,45 @@ never hold half.
 | [Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md) | The later parts and every part's subtitles, which go to the trash |
 | [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) | The archived files of a join, which leave with the original |
 
+A task that renames a title folder takes every file in it along. `claimFolder()` claims the folder
+and each file below it before the folder moves, and `releaseFolder()` lets them go once it has
+moved, which for Rename Title Folders to Match Media Manager is when Sonarr or Radarr says so. It
+holds the files that are free while it waits for one another run has in work, because a run on a
+whole library takes a title's files one after the other and would otherwise claim the next one
+first. The folder's own path is claimed before any file, so of two runs that rename one folder the
+second waits with nothing held. After `tasks.file_lock_timeout_seconds` the title is deferred with
+the name of the file, and the folder stays where it is. A run on a library that comes to
+a file whose folder has moved meanwhile works on it in the folder's new place, see
+[A file that moves before the run reaches it](#a-file-that-moves-before-the-run-reaches-it).
+
+| Task | When it claims the folder |
+|---|---|
+| [Rename Title Folders to Match Media Manager](../site/content/manual/rename-tasks/rename-title-folders-to-match-media-manager.md) | Before it asks Sonarr or Radarr. A title whose folder keeps its name waits for no file |
+| [Rename Title Folders from Template](../site/content/manual/rename-tasks/rename-title-folders-from-template.md) | Once the folder's new name is known |
+| [Rename from Template](../site/content/manual/rename-tasks/rename-from-template.md) with *Rename Title Folders* on | After the title's files have their new names, which they keep when the folder stays |
+| [Shorten Long Paths for Windows](../site/content/manual/rename-tasks/shorten-long-paths-for-windows.md) with *Shorten the Title Folder* on | Before it asks Sonarr or Radarr, and it lets the folder go before it renames the files, each of which has its own claim. Every file that needs the shorter folder is deferred when the folder could not move in time |
+
+A run never waits for a folder while it holds a file of its own in work. [Rename Subtitle Files](../site/content/manual/subtitle-tasks/rename-subtitle-files.md)
+and [Extract Subtitles](../site/content/manual/subtitle-tasks/extract-subtitles.md), which replace a
+second file, claim the file and the ones it replaces together, all of them or none, because a run that held the first
+and waited for the second would wait for a folder rename that waits for the first.
+
+Rename Title Folders to Match Media Manager asks one title at a time and waits for Sonarr or Radarr
+to finish, up to 10 minutes. When one has not finished by then, that title fails, and every later
+title of the run that the same Sonarr or Radarr manages is deferred without being asked for, because
+it works through its moves one after the other and each title would wait its own 10 minutes. Shorten
+Long Paths for Windows defers its later titles the same way.
+
+Every one of these renames ends in `MovedTitleFolder`, whatever gave the folder its name. It waits
+until this host sees the folder at its new path, has the library's rows of the title and its files
+follow it, and then tells the media servers, so the runs that hold a file of the title find it
+without a library scan. `KeptTitleFolderMove`, which gives a folder a name Tabularr made, such as one
+Shorten Long Titles cut, and keeps that name on purpose, ends there too, and its callers hold the
+folder around it. A scan that the folder watcher starts during the move can be faster. When it has
+moved the title itself, there is nothing left to do, and when it has only added a title at the new
+folder, it merges the two as it ends, because each file of the old one is in the new one, see
+[MEDIA_IDENTITY.md "A title whose folder moved merges by itself"](MEDIA_IDENTITY.md#a-title-whose-folder-moved-merges-by-itself).
+
 [Rename Files in Media Manager](../site/content/manual/rename-tasks/rename-files-in-media-manager.md)
 holds only the video, so it moves the video's subtitles and other sidecars without holding them.
 Tabularr learns of them only after Sonarr or Radarr has renamed the video, when
@@ -316,6 +355,55 @@ move along against the plain claims of five other workers.
 beside its count, and a run that got at nothing because its files are protected says so. The
 first read costs one query per run and one hash read per file.
 
+### A file that moves before the run reaches it
+
+A run lists its files when it starts, and another run, Sonarr, or Radarr can rename a file or its
+title folder before the run gets to it. When a listed file is not at its path, `MovedFileFollower`
+asks `StaleTargetResolver` where the file is now, by its ID in the library, and the run works on it
+there. It asks before the work starts, again when the file turns out to be gone once the run has
+claimed it, and again after a failure of a task that claims nothing. A file at its path is never
+asked about, so a run in which nothing moved reads nothing more from the database.
+
+`StaleTargetResolver` answers for a launch too, whose targets can have moved since a person or a
+trigger chose them, and applies the same rules in this order:
+
+| Rule | The file is at |
+|---|---|
+| The library row of the file's ID still lives at another path, as it does after a rename of its title folder | That path. A launch, which has only paths, finds the folder's new name in the Title History |
+| `media_file_events` says that a rename, a move, or a new version replaced the file | The end of that chain |
+| The file's item holds other live files on the disk | The one with the same content, or the only one, when it is of the same kind and was found within a day of when the file left |
+
+No rule matches a similar name. A file in the trash is never followed, and a task that declares
+`removesFiles` follows only the same content, so Move to Trash never takes the new version of a file
+for the one a person chose. A file the library does not know the new place of reads as gone, and one
+on a share that does not answer fails, as before.
+
+A followed file is still one the run was given, or the run leaves it out with a reason, and the
+result says where the file is:
+
+| The file is now | The result says |
+|---|---|
+| In the trash | "Moved to the trash before the run reached it" |
+| Outside the folders the run was given. A folder of the run that was renamed where it stands still counts, and a file chosen by itself is followed anywhere | "Moved out of the folders of this run" |
+| Outside every library | "Moved out of every library" |
+| In a library that is read only | "Moved to a library that is read only" |
+| Of a kind the task does not take, as after a conversion | "Now a kind of file this task does not take" |
+| Where the run's own filters leave it out | "Moved to a place the filters of this run leave out" |
+| Replaced by another file, for a task that declares `removesFiles` | "Another file took its place, and this task leaves that one alone" |
+| A file the run lists already | "This run works on the file at its new place already" |
+| With another run of the same task | "Another run of this task has the file at its new place" |
+
+A file a safety policy protects is skipped at its new place as it is at any other. `TaskJobLifecycleRepository::followJobFile()` moves
+the run's own list row to the new path and ID in one transaction, which refuses when the list holds
+that file already, so the Task Monitor shows the file once and no file is worked on twice. The
+group a title or season belongs to, the unit of the run's report, and the entry of a plan such as
+Reorder Files' follow the file too. Files that moved out of one batch run in a batch of their own,
+by the title or season they are in now. A file that keeps moving is followed 5 times at most.
+
+Retry starts a run on what the earlier run was given. When that was a season folder, or another
+folder inside a title folder, that was renamed since, the new run does not find it, because the
+Title History holds title folders and no others.
+
 ### A launch is never dropped, and an exact repeat is never stacked
 
 Every gate after the refusals queues rather than refuses, and the job is persisted either
@@ -325,7 +413,7 @@ different scan action behind a running one.
 
 | Queue reason | Holds when |
 |---|---|
-| `active_path_conflict` | A mutating task's target is held by another active mutating job |
+| `active_path_conflict` | A mutating task's target is held by another active mutating job, see [Which runs take turns on a path](#which-runs-take-turns-on-a-path) |
 | `task_conflict` | A task that conflicts with this one is running |
 | `active_count` | Another run of this task is active and `allowDuplicateWhileRunning` is off |
 | `parallel_limit` | The task's running count reached its `parallelLimit` |
@@ -347,6 +435,58 @@ is drawn, so the line follows the queue as runs end. The atomic queue claim in
 `QueuedJobGate` repeats the conflict check, so concurrent drains cannot start both jobs.
 Queued jobs do not block one another.
 
+#### Which runs take turns on a path
+
+A run whose task has `mutatesFiles` locks each of its target paths in `job_path_locks` in the
+transaction that starts it, and its locks go when it ends. Only such runs take turns with each
+other. A library scan, a scan the folder watcher queues, a read Tabularr starts by itself, and
+every task that only reads or makes new files takes no lock and waits for none.
+
+| The two runs that change files | Take turns |
+|---|---|
+| On one file, or on one folder | Yes |
+| One on a folder smaller than a library, the other on a file or a folder under it | Yes |
+| One on a whole library, the other on a file or a folder in it | Only when the task of the run on the library renames, moves, or deletes the files it is given |
+| On two files of one folder, or on two folders neither of which holds the other | No |
+| One of them a dry run, which changes nothing | Only on the same path |
+
+A lock on a folder holds what is under it because the run may rename, move, or delete what the
+other run was given, so a join of two parts beside a rename of their series' folder found neither
+part. A run on a whole library is one whose folder is a library's folder or holds one. Such a run
+can work for days, and every import into the library would wait for it, so it holds what is in the
+library only when its task's `movesFiles()` is true, and otherwise holds the library's folder
+alone. A conversion or a track edit puts a new version of a file in its place and does not count.
+A run over every library names no folder, so it locks the folder of each library when its task
+moves files, and nothing otherwise. `RunReach` holds these rules, and `WholeLibraryFolders` knows
+the folders that are or hold a library's.
+
+| Tasks whose `movesFiles()` is true | Why |
+|---|---|
+| Every task that declares `renamesOnly` | It renames files or folders |
+| Delete Title, Move to Trash | They declare `removesFiles` |
+| Move Files, Import Files | They take the file to another folder |
+| Join Video Parts, Split Multi-Episode Files | The parts, or the file that was split, go to the trash |
+| Accept Staged Output | It installs the output of a join or a split too |
+
+A run on a library then works beside a run on one file or folder in it, and the claim each takes on
+a file while it changes it keeps the two apart, see [Files that move along](#files-that-move-along).
+
+A path is under a folder by whole names, so `/tv/Show 2` is not under `/tv/Show`, and case,
+Windows paths, network shares, and two spellings of one place follow the rules for one path.
+
+`PathHolds` answers which run holds another, from the target paths of the runs at work, for
+`QueuedJobGate` and for the line on a waiting run's card, which names that run. The claim,
+`claimQueuedJobWithPathLocks()`, asks the same of the lock rows and decides. Where names are
+compared exactly it seeks the lock table's own index, one statement for the locks on its paths, one
+for those on the folders above them, and one for those under them, however many paths there are.
+
+A run that waits for a path alone keeps its turn: no run queued after it starts on a path that
+overlaps its own, or a run on a whole library would wait for as long as imports keep arriving. A run
+that also waits for its task's own limit, for a conflicting task, or for a later start holds no
+turn yet. Each run waits only for runs at work and for runs queued before it, and no run waits for
+another while it holds a lock, except for a file claim, which gives up after
+`tasks.file_lock_timeout_seconds`, so no two runs wait for each other for good.
+
 Duplicate suppression lives here, where every caller passes. Two checks do it, and they are
 not interchangeable:
 
@@ -364,7 +504,7 @@ may leave that file out, and a job on a file does not answer a launch for the fo
 makes a launch wait, `hasActiveJobForPath()`, compares by one key for every spelling of a file on
 every host, because it only delays. The lock a job claims on each file holds the path the job was
 given, and a claim reads every lock that shares its key and asks `SameFileOnDisk` about another
-spelling, so two spellings of one file are one lock and two files are two. The claim on a file inside
+spelling, so two spellings of one file or folder are one lock and two files are two. The claim on a file inside
 a run, `tryClaimFileForProcessing()`, asks the same about the files other runs work on, because the
 library can hold one file under two spellings and a file outside it has only its path. It asks on
 every host, because one run can list a file by its path before a scan registers it and another by the
@@ -1896,7 +2036,7 @@ to a script too, except that a script cannot declare `stagesOutput`.
 4. Declare `writesFiles`. It is required and has no default: true when the task can create,
    change, move, or delete a file that is not inside one of the app's own directories, and
    false for a finder, an analyzer, or a task whose whole output is metadata. It is not
-   `mutatesFiles`, which is the per-file concurrency classification and is false for Copy
+   `mutatesFiles`, which says whether its runs take turns on a path and is false for Copy
    Files and [Extract Subtitles](../site/content/manual/subtitle-tasks/extract-subtitles.md), both of which write beside the user's media.
    `TaskWritesFilesInventoryTest` fails the build on a task that leaves it out, and
    [LIBRARY_ACCESS.md](LIBRARY_ACCESS.md) is what reads it.
@@ -1917,6 +2057,9 @@ to a script too, except that a script cannot declare `stagesOutput`.
    from them in their place, which the Block Move to Trash safety policy refuses. A task that
    trashes another file to take its name calls `replacementRefusal()` first.
    `TaskRemovesFilesInventoryTest` holds both.
+   Declare `movesFiles` when the task moves or deletes the files it is given and declares neither
+   `renamesOnly` nor `removesFiles`, so a run of it on a whole library takes turns with the runs in
+   that library. Add the task to one of the two lists of `TaskMovesFilesInventoryTest`.
    Declare what the task's label needs: `renamesOnly` for a rename, `keepsNoCopy` for an
    in-place edit, `fileHistoryRestores` beside it when the task records its track properties
    for File History, `changesConnectedApps` for a task that writes no file and changes a

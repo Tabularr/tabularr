@@ -632,6 +632,17 @@ class TaskJobLifecycleRepository implements JobCancelRequests
     }
 
     /**
+     * Lists a file that moved while the run worked at its new place, as
+     * {@see JobListedFileRepository::followFile()} says.
+     *
+     * @return Result<bool> Whether the file is the run's to work on there.
+     */
+    public function followJobFile(int $jobId, int $mediaFileId, string $path, int $newMediaFileId): Result
+    {
+        return $this->jobListedFiles->followFile($jobId, $mediaFileId, $path, $newMediaFileId);
+    }
+
+    /**
      * Records the run's worker with its start mark, so a later process given the same pid is
      * never taken for it.
      *

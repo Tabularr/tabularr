@@ -25,6 +25,12 @@ final class BlockedReasons
         FileReport::REASON_NOT_FOUND,
         FileReport::REASON_OUTSIDE_LIBRARY,
         FileReport::REASON_GONE_BEFORE_CHANGE,
+        FileReport::REASON_LEFT_FOLDERS,
+        FileReport::REASON_LEFT_LIBRARIES,
+        FileReport::REASON_NOW_READ_ONLY,
+        FileReport::REASON_OTHER_KIND,
+        FileReport::REASON_NOW_FILTERED,
+        FileReport::REASON_REPLACED,
         WritePolicy::GLOBAL_READ_ONLY_MESSAGE,
     ];
 

@@ -31,6 +31,8 @@ use App\Tasks\User\Convert\ConvertToMp4;
 use App\Tasks\User\Convert\EditTracks;
 use App\Tasks\User\Manage\MoveFiles;
 use App\Tasks\User\Manage\SplitMultiEpisodeFile;
+use App\Tasks\User\Rename\RenameFromMediaInfo;
+use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use App\Tasks\User\Subtitles\FixSubtitleFiles;
 use App\Tasks\User\Subtitles\RemoveNonEnglishSubtitles;
 use App\Web\Controllers\TaskPartialsController;
@@ -195,6 +197,7 @@ final class TaskPartialsControllerTest extends TestCase
         $repository = self::createStub(\App\Library\Libraries\LibraryRepository::class);
         $repository->method('listActivePaths')->willReturn(Result::successWithArray([]));
         $repository->method('snapshotConfig')->willReturn(Result::successWithArray([]));
+        $repository->method('listPathStrings')->willReturn(Result::successWithArray(['/media/tv']));
         return $repository;
     }
 
@@ -481,6 +484,26 @@ final class TaskPartialsControllerTest extends TestCase
         );
 
         self::assertSame('queued', $this->cards($this->controller->activeCards(new Request('GET', '/x')))[0]['status']);
+    }
+
+    /** The cards know which folder is a whole library, so a run in it names the rename of it and not its conversion. */
+    public function testAQueuedRunInALibraryNamesOnlyARunThatMovesItsFiles(): void
+    {
+        $waiting = $this->job(2, TaskKeys::of(CleanSubtitleFiles::class), 'queued', targetPaths: ['/media/tv/Show/a.mkv']);
+        foreach ([ConvertToMkv::class => '', RenameFromMediaInfo::class => 'Waiting for Rename from MediaInfo #1 to finish.'] as $task => $line) {
+            $this->setUp();
+            $this->taskRegistry->method('get')->willReturnCallback(static fn(string $key): ?TaskDefinition => new TaskRegistry()->get($key));
+            $atWork = $this->job(1, TaskKeys::of($task), 'running', targetPaths: ['/media/tv']);
+            $this->taskJobRepository->method('listJobs')->willReturnCallback(
+                static fn(?string $status): Result => Result::successWithArray(match ($status) {
+                    'running' => [$atWork],
+                    'queued' => [$waiting],
+                    default => [],
+                }),
+            );
+
+            self::assertSame($line, array_column($this->cards($this->controller->activeCards(new Request('GET', '/x'))), 'log', 'id')[2] ?? null, $task);
+        }
     }
 
     /**

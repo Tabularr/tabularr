@@ -36,6 +36,7 @@ use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\User\Manage\MovedAlong;
 
 /**
  * Renames the title folders of series and movies that no Sonarr or Radarr manages with the
@@ -264,6 +265,29 @@ class RenameTitleFoldersFromTemplate extends AbstractBatchProcessor implements R
                 ->withDetail(FileReportDetail::text(sprintf('This folder and the folder %s would both be named %s.', $other, $plan->newName ?? '')))), $titlePath);
             return;
         }
+        // The folder takes every file in it along, the files outside the run's selection included,
+        // so the run holds each of them while it moves, and waits for one another run is changing.
+        $claimed = $this->claimFolder($titlePath, static fn(): array => MovedAlong::filesBelow($titlePath));
+        if ($claimed->isFailure()) {
+            $this->setOutcomes($batch, ProcessOutcome::failed()->withReport(FileReport::failure($claimed)), $titlePath);
+            return;
+        }
+        $claim = $claimed->getValue();
+        if (!$claim->isHeld()) {
+            $this->logger->info('Deferred the title folder ' . LogText::path($titlePath) . ': ' . TitleFolderFileUse::heldSentence($titlePath, $claim), LogCategory::forClass(self::class));
+            $this->setOutcomes($batch, TitleFolderFileUse::heldByAnotherRun($titlePath, $claim), $titlePath);
+            return;
+        }
+        try {
+            $this->renameFolder($batch, $titlePath, $plan);
+        } finally {
+            $this->releaseFolder($claim);
+        }
+    }
+
+    /** Renames the folder the run holds, unless another program is using a file in it. */
+    private function renameFolder(BatchContext $batch, string $titlePath, TitleFolderTemplatePlan $plan): void
+    {
         if ($this->runOptions->isCheckFileUse() && $this->folders->holdIfInUse($plan) && $plan->inUsePath !== null && $plan->inUseVerdict !== null) {
             $this->setOutcomes($batch, TitleFolderFileUse::deferral($plan->inUsePath, $plan->inUseVerdict), $titlePath);
             return;

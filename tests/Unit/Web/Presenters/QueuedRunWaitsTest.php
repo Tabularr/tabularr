@@ -8,8 +8,12 @@ use App\Config\SettingsRegistry;
 use App\Core\Utils\DbClock;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJob;
+use App\Tasks\Jobs\WholeLibraryFolders;
 use App\Tasks\System\RebuildFileAddedDatesSystemTask;
 use App\Tasks\System\RebuildTitleMetadataSystemTask;
+use App\Tasks\User\Convert\ConvertToMkv;
+use App\Tasks\User\Rename\RenameFromMediaInfo;
+use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use App\Web\Presenters\QueuedRunWaits;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;
@@ -68,10 +72,45 @@ final class QueuedRunWaitsTest extends TestCase
         );
     }
 
+    /**
+     * A run on a file waits for the run on its series' folder and names it, a later run on the
+     * folder waits for the file's run, which is queued before it, and a dry run waits for neither.
+     */
+    public function testARunOnAFileNamesTheRunOnItsFolder(): void
+    {
+        $renames = self::job(20, TaskKeys::of(RenameFromMediaInfo::class), 'running', null, ['/tv/Show']);
+        $file = self::job(21, TaskKeys::of(CleanSubtitleFiles::class), 'queued', null, ['/tv/Show/Season 1/a.mkv']);
+        $other = self::job(22, TaskKeys::of(CleanSubtitleFiles::class), 'queued', null, ['/tv/Show 2/a.mkv']);
+        $dry = self::job(23, TaskKeys::of(CleanSubtitleFiles::class), 'queued', null, ['/tv/Show/Season 1/b.mkv'], ['dry_run' => true]);
+        $active = [$renames, $file, $other, $dry];
+
+        self::assertSame('Waiting for Rename from MediaInfo #20 to finish.', self::lineFor($active, $file));
+        self::assertSame(self::STORED, self::lineFor($active, $other), 'Another series whose name begins alike is another folder.');
+        self::assertSame(self::STORED, self::lineFor($active, $dry), 'A dry run changes nothing.');
+
+        $season = self::job(24, TaskKeys::of(ConvertToMkv::class), 'queued', null, ['/tv/Show/Season 1']);
+        $blockedByWaiting = self::job(25, TaskKeys::of(CleanSubtitleFiles::class), 'queued', null, ['/tv/Show/Season 1/c.mkv']);
+        $running = self::job(19, TaskKeys::of(CleanSubtitleFiles::class), 'running', null, ['/tv/Show/Season 1/a.mkv']);
+        $active = [$running, $season, $blockedByWaiting];
+        self::assertSame('Waiting for Clean Subtitle Files #19 to finish.', self::lineFor($active, $season));
+        self::assertSame('Waiting for Convert to MKV #24 to finish.', self::lineFor($active, $blockedByWaiting), 'The season keeps its turn.');
+    }
+
+    /** A run in a library names the rename of the whole library it waits for, and waits for no conversion of it. */
+    public function testARunInALibraryNamesOnlyARunThatMovesItsFiles(): void
+    {
+        $file = self::job(31, TaskKeys::of(CleanSubtitleFiles::class), 'queued', null, ['/tv/Show/a.mkv']);
+        $converts = self::job(30, TaskKeys::of(ConvertToMkv::class), 'running', null, ['/tv']);
+        $renames = self::job(30, TaskKeys::of(RenameFromMediaInfo::class), 'running', null, ['/tv']);
+
+        self::assertSame(self::STORED, self::lineFor([$converts, $file], $file));
+        self::assertSame('Waiting for Rename from MediaInfo #30 to finish.', self::lineFor([$renames, $file], $file));
+    }
+
     /** @param list<TaskJob> $active */
     private static function lineFor(array $active, TaskJob $job): string
     {
-        return QueuedRunWaits::of($active, new TaskRegistry())->lineFor($job, self::STORED);
+        return QueuedRunWaits::of($active, new TaskRegistry(), WholeLibraryFolders::of(['/tv']))->lineFor($job, self::STORED);
     }
 
     private static function dating(): string
@@ -84,14 +123,18 @@ final class QueuedRunWaitsTest extends TestCase
         return TaskKeys::of(RebuildTitleMetadataSystemTask::class);
     }
 
-    private static function job(int $id, string $taskKey, string $status, ?string $notBefore = null): TaskJob
+    /**
+     * @param list<string> $paths
+     * @param array<string, mixed> $options
+     */
+    private static function job(int $id, string $taskKey, string $status, ?string $notBefore = null, array $paths = [], array $options = []): TaskJob
     {
         return new TaskJob(
             id               : $id,
             taskKey          : $taskKey,
             status           : $status,
             percent          : 0,
-            targetPaths      : [],
+            targetPaths      : $paths,
             triggerSource    : 'auto',
             latestLogLine    : self::STORED,
             errorMessage     : null,
@@ -100,7 +143,7 @@ final class QueuedRunWaitsTest extends TestCase
             resultFailed     : 0,
             resultSkipped    : 0,
             resultChanged    : 0,
-            options          : [],
+            options          : $options,
             plan             : [],
             workerPid        : null,
             cancelRequestedAt: null,

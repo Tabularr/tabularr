@@ -278,7 +278,10 @@ final class RenameSubtitlesTest extends TestCase
         );
     }
 
-    /** A destination claim held by another run preserves both files and their library rows. */
+    /**
+     * A destination held by another run preserves both files and their library rows. The run asks
+     * for the two files together, so it holds neither while it waits for the other.
+     */
     #[\PHPUnit\Framework\Attributes\DataProvider('destinationIdentities')]
     public function testReplaceLeavesADestinationHeldByAnotherRun(int $destinationId): void
     {
@@ -287,17 +290,17 @@ final class RenameSubtitlesTest extends TestCase
         $trash = $this->createMock(TrashFileMover::class);
         $trash->expects(self::never())->method('resolveTarget');
         $trash->expects(self::never())->method('moveToTrash');
-        $media = $this->createMock(MediaFileRepository::class);
-        $media->expects(self::once())->method('findLiveFileByPath')->with($taken)->willReturn(FileRowLookup::found($destinationId > 0 ? ['media_file_id' => $destinationId] : null));
+        $media = self::createStub(MediaFileRepository::class);
+        $media->method('findLiveFileByPath')->willReturn(FileRowLookup::found($destinationId > 0 ? ['media_file_id' => $destinationId] : null));
         $lifecycle = $this->createMock(MediaFileLifecycleRepository::class);
         $lifecycle->expects(self::never())->method('softDeleteFile');
         $task = $this->task(['new_name' => basename($taken), 'on_conflict' => 'replace'], $trash, $media, $lifecycle);
         $file = new TaskRunFile($this->source);
         $claims = [];
         $queue = $this->createMock(TaskQueueRepository::class);
-        $queue->expects(self::exactly(2))->method('tryClaimFileForProcessing')->willReturnCallback(static function (int $job, int $id, ?string $path) use (&$claims, $taken): Result {
-            $claims[] = [$job, $id, $path];
-            return Result::successWithBool($path !== $taken);
+        $queue->expects(self::once())->method('tryClaimFileForProcessing')->willReturnCallback(static function (int $job, int $id, ?string $path, array $along = []) use (&$claims, $taken): Result {
+            $claims[] = [$job, $id, $path, $along];
+            return Result::successWithBool(!in_array($taken, $along, true));
         });
         $queue->expects(self::never())->method('releaseFileClaim');
         $this->bindClaim($task, $file, $queue);
@@ -305,7 +308,7 @@ final class RenameSubtitlesTest extends TestCase
 
         self::assertTrue($result->isRuntimeFailure(), $result->getMessage());
         self::assertStringStartsWith('Another task kept the file locked for 0 s', $result->getMessage());
-        self::assertSame([[82, 0, $this->source], [82, $destinationId, $taken]], $claims);
+        self::assertSame([[82, 0, $this->source, [$taken]]], $claims);
         self::assertSame(self::SRT, file_get_contents($this->source));
         self::assertSame('other', file_get_contents($taken));
     }
@@ -316,9 +319,9 @@ final class RenameSubtitlesTest extends TestCase
         return ['untracked destination' => [0], 'tracked destination' => [52]];
     }
 
-    /** The destination stays claimed through replacement and is released on every return path. */
+    /** The destination is claimed with the subtitle before anything is replaced, and on every return path. */
     #[\PHPUnit\Framework\Attributes\DataProvider('replacementOutcomes')]
-    public function testReplaceReleasesTheDestinationClaim(string $mode): void
+    public function testReplaceHoldsTheDestinationWithTheSubtitle(string $mode): void
     {
         $taken = $this->dir . '/Show - S01E04.en.sdh.srt';
         $trashPath = $this->dir . '/trash.srt';
@@ -326,20 +329,13 @@ final class RenameSubtitlesTest extends TestCase
         $held = false;
         $claims = [];
         $queue = $this->createMock(TaskQueueRepository::class);
-        $queue->expects(self::exactly(2))->method('tryClaimFileForProcessing')->willReturnCallback(static function (int $job, int $id, ?string $path) use (&$held, &$claims, $taken): Result {
-            $claims[] = [$job, $id, $path];
-            $held = $path === $taken;
+        $queue->expects(self::once())->method('tryClaimFileForProcessing')->willReturnCallback(static function (int $job, int $id, ?string $path, array $along = []) use (&$held, &$claims, $taken): Result {
+            $claims[] = [$job, $id, $path, $along];
+            $held = in_array($taken, $along, true);
             return Result::successWithBool(true);
         });
-        $queue->expects(self::once())->method('releaseFileClaim')->with(82, 52, $taken)->willReturnCallback(function () use (&$held, $mode, $taken): Result {
-            self::assertTrue($held);
-            if ($mode === 'success' || $mode === 'release') {
-                self::assertFileDoesNotExist($this->source);
-                self::assertSame(self::SRT, file_get_contents($taken));
-            }
-            $held = false;
-            return $mode === 'release' ? Result::databaseFailure('Release refused.') : Result::successWithInt(1);
-        });
+        // The batch engine releases the claim once the item is done, as it does for every task.
+        $queue->expects(self::never())->method('releaseFileClaim');
         $media = self::createStub(MediaFileRepository::class);
         $media->method('findLiveFileByPath')->willReturn(FileRowLookup::found(['media_file_id' => 52]));
         $trash = $this->createMock(TrashFileMover::class);
@@ -362,9 +358,8 @@ final class RenameSubtitlesTest extends TestCase
         $this->bindClaim($task, $file, $queue);
         $result = $task->processItem($file);
 
-        self::assertSame([[82, 0, $this->source], [82, 52, $taken]], $claims);
-        self::assertFalse($held);
-        if ($mode === 'success' || $mode === 'release') {
+        self::assertSame([[82, 0, $this->source, [$taken]]], $claims);
+        if ($mode === 'success') {
             self::assertTrue(self::outcome($result)->changed);
             self::assertSame('other', file_get_contents($trashPath));
             return;
@@ -389,7 +384,6 @@ final class RenameSubtitlesTest extends TestCase
             'trash move fails' => ['trash'],
             'row retirement fails' => ['lifecycle'],
             'rename fails' => ['rename'],
-            'release fails without interrupting the result' => ['release'],
         ];
     }
 
@@ -402,13 +396,12 @@ final class RenameSubtitlesTest extends TestCase
         $trash = $this->createMock(TrashFileMover::class);
         $trash->expects(self::never())->method('resolveTarget');
         $queue = $this->createMock(TaskQueueRepository::class);
-        $queue->expects(self::exactly(2))->method('tryClaimFileForProcessing')->willReturnCallback(function (int $job, int $id, ?string $path) use ($taken, $away): Result {
-            if ($path === $taken) {
+        $queue->expects(self::once())->method('tryClaimFileForProcessing')->willReturnCallback(function (int $job, int $id, ?string $path, array $along = []) use ($taken, $away): Result {
+            if (in_array($taken, $along, true)) {
                 self::assertTrue($this->guardedTransfer(sys_get_temp_dir(), FileTransferFactory::sameDevice())->rename($taken, $away)->isSuccess());
             }
             return Result::successWithBool(true);
         });
-        $queue->expects(self::once())->method('releaseFileClaim')->with(82, 0, $taken)->willReturn(Result::successWithInt(1));
         $task = $this->task(['new_name' => basename($taken), 'on_conflict' => 'replace'], $trash);
         $file = new TaskRunFile($this->source);
         $this->bindClaim($task, $file, $queue);

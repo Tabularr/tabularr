@@ -1128,8 +1128,7 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
 
         self::assertSame($before, $this->onDisk());
         foreach (['Show - S02E01 - Title 21.mkv', 'Show - S02E02 - Title 22.mkv'] as $name) {
-            self::assertSame('Its watch history could not be read again', $outcomes[$name]->report?->summary);
-            self::assertStringContainsString('files changed after the run began', (string) json_encode($outcomes[$name]->report->toJson()));
+            self::assertSame('The series changed after the run began', $outcomes[$name]->report?->summary);
         }
     }
 

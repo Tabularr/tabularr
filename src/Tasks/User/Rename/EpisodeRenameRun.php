@@ -130,11 +130,17 @@ final class EpisodeRenameRun
         return $this->turns[$titlePath] ??= $this->takeTurn($titlePath)->log($this->resultHandler, __METHOD__);
     }
 
+    /** Whether the run began with the title at this folder, so what it saved is of the title as it is now. */
+    public function holds(string $titlePath): bool
+    {
+        return array_key_exists($titlePath, $this->titles);
+    }
+
     /** @return Result<null> */
     private function takeTurn(string $titlePath): Result
     {
-        if (!array_key_exists($titlePath, $this->titles)) {
-            return Result::dependencyFailure('The series\' files changed after the run began.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        if (!$this->holds($titlePath)) {
+            return Result::dependencyFailure('The series changed after the run began.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
         if ($this->claim === null) {
             $opened = $this->writers->open($this->task);

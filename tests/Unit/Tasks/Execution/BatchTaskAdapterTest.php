@@ -622,6 +622,7 @@ final class BatchTaskAdapterTest extends TestCase
             $mediaFiles,
             self::createStub(\App\Library\Files\MediaFileEventRepository::class),
             self::createStub(\App\Tasks\Jobs\TaskQueueRepository::class),
+            self::noRenamedFolder(),
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
         );
@@ -1113,25 +1114,25 @@ final class BatchTaskAdapterTest extends TestCase
     /**
      * A planned file that is not at its path is traded for the one live file of the same item, but
      * not when the task says where the file is now, as Accept says of a split's original that a
-     * stopped install sent to the trash. Trading it would make the run's item the original's NFO
-     * file, and Accept would book the split on the NFO file's row.
+     * stopped install sent to the trash. Trading it would make the run's item another file, and
+     * Accept would book the split on that file's row.
      */
     #[\PHPUnit\Framework\Attributes\TestWith([true])]
     #[\PHPUnit\Framework\Attributes\TestWith([false])]
     public function testAPlannedFileTheTaskSaysWhereItIsKeepsItsPath(bool $taskKnowsThePlace): void
     {
         $dir = $this->createTemporaryDirectory('adapter-relocated');
-        $nfo = $dir . '/Show - S01E01-E02.nfo';
-        file_put_contents($nfo, '<episodedetails/>');
+        $newPlace = $dir . '/Show - S01E01-E02 [1080p].mkv';
+        file_put_contents($newPlace, 'video');
         $planned = $dir . '/Show - S01E01-E02.mkv';
         $mediaFiles = self::createStub(\App\Library\Files\MediaFileRepository::class);
-        $mediaFiles->method('findMediaFileIdentityByPath')->willReturn(FileRowLookup::found(['id' => 23, 'media_item_id' => 5]));
-        $mediaFiles->method('findLiveFilesByMediaItemId')->willReturn([['id' => 24, 'file_path' => $nfo]]);
+        $mediaFiles->method('findMediaFileIdentityByPath')->willReturn(FileRowLookup::found(['id' => 23, 'media_item_id' => 5, 'edge_hash' => 'same', 'file_size' => 5]));
+        $mediaFiles->method('findLiveFilesByMediaItemId')->willReturn([['id' => 24, 'file_path' => $newPlace, 'edge_hash' => 'same', 'file_size' => 5]]);
         $events = self::createStub(\App\Library\Files\MediaFileEventRepository::class);
         $events->method('findForwardReplacement')->willReturn(\App\Core\Models\Result::successWithNullableInt(null));
         $jobs = self::createStub(\App\Tasks\Jobs\TaskQueueRepository::class);
         $jobs->method('hasActiveJobForPath')->willReturn(\App\Core\Models\Result::successWithBool(false));
-        $resolver = new \App\Tasks\Execution\Support\StaleTargetResolver($mediaFiles, $events, $jobs, self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class));
+        $resolver = new \App\Tasks\Execution\Support\StaleTargetResolver($mediaFiles, $events, $jobs, self::noRenamedFolder(), self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class));
 
         $master = new RunOptions([]);
         $master->beginRun();
@@ -1160,7 +1161,7 @@ final class BatchTaskAdapterTest extends TestCase
             putenv($previous === false ? 'TASK_JOB_ID' : 'TASK_JOB_ID=' . $previous);
         }
 
-        $expected = $taskKnowsThePlace ? $planned : $nfo;
+        $expected = $taskKnowsThePlace ? $planned : $newPlace;
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
         self::assertSame([$expected], $master->getFiles());
         self::assertSame([[$planned, true]], $asked);
@@ -1374,4 +1375,13 @@ final class BatchTaskAdapterTest extends TestCase
         );
     }
 
+
+    /** A Title History in which no title folder was renamed. */
+    private static function noRenamedFolder(): \App\Library\TitleHistory\TitleHistoryRepository
+    {
+        $history = self::createStub(\App\Library\TitleHistory\TitleHistoryRepository::class);
+        $history->method('foldersNow')->willReturn(\App\Core\Models\Result::successWithArray([]));
+
+        return $history;
+    }
 }

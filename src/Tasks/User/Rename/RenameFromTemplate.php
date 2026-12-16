@@ -46,6 +46,7 @@ use App\Tasks\Execution\Models\LongNamesTaskOption;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Plans\RenamePlan;
 use App\Tasks\Plans\TaskPlanRegistry;
+use App\Tasks\User\Manage\MovedAlong;
 use App\Tasks\User\Manage\RenameFiles;
 
 /**
@@ -430,7 +431,21 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
         foreach ($batch->getTaskRunFiles() as $file) {
             $batch->reconcileItem($file);
         }
-        $moved = $this->titleFolders->move($plan, $this->runOptions->isAskConnectionsToRescan());
+        // The run holds every file in the folder while it moves, so a file another run is changing
+        // is waited for, and one that stays in work keeps the folder where it is.
+        $claimed = $this->claimFolder($plan->titlePath, static fn(): array => MovedAlong::filesBelow($plan->titlePath));
+        if ($claimed->isFailure()) {
+            return 'The title folder was not renamed. ' . $claimed->getMessage();
+        }
+        $claim = $claimed->getValue();
+        if (!$claim->isHeld()) {
+            return 'The title folder keeps its name. ' . TitleFolderFileUse::heldSentence($plan->titlePath, $claim);
+        }
+        try {
+            $moved = $this->titleFolders->move($plan, $this->runOptions->isAskConnectionsToRescan());
+        } finally {
+            $this->releaseFolder($claim);
+        }
         if ($plan->moved && $plan->renamesTitleFolder()) {
             RenameMoveList::recordFolder($this->getResultRecorder(), $plan->titlePath, $plan->newTitlePath());
         }

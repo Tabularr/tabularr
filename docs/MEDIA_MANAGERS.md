@@ -563,8 +563,10 @@ back by itself: a refresh, a rescan, and a rename of the files leave the path, a
 to another root folder in their editor gives it the format's name again. Rename Title
 Folders to Match Media Manager first waits for the `MoveSeries` or `MoveMovie` command that its path update queued,
 through `ServarrCommandProcessor::awaitMove()`, because a server asked before the move ends reads a
-folder that is going. It waits only when a media server takes this app's changes, and asks none
-when the move failed or did not finish in `SERVARR_COMMAND_WAIT_SECONDS`. Sonarr and Radarr also
+folder that is going. It waits whether or not a media server is asked, because the run holds the
+files until they have moved and `MovedTitleFolder` then has the library follow the folder at once,
+and it asks no media server when the move failed or did not finish in `SERVARR_COMMAND_WAIT_SECONDS`.
+Sonarr and Radarr also
 finish a move that could not touch the files and put the old path back, so the folder has to be at
 its new path on this host too, as `RemoteRenameWait` sees it.
 
