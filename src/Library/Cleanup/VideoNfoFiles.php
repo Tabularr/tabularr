@@ -7,6 +7,7 @@ namespace App\Library\Cleanup;
 use App\Core\Files\FolderListing;
 use App\Core\Files\NfoWriteGate;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -66,7 +67,7 @@ final class VideoNfoFiles
         $folder = dirname(PathNormalizer::normalize($videoPath));
         $entries = @FolderListing::scan(WindowsLongPath::forPhp($folder));
         if ($entries === false) {
-            return Result::fileSystemFailure('The folder ' . $folder . ' could not be listed for the NFO files of ' . PathNormalizer::baseName($videoPath) . '.', LogLevel::Warning)
+            return Result::fileSystemFailure('The folder ' . LogText::path($folder) . ' could not be listed for the NFO files of ' . LogText::name(PathNormalizer::baseName($videoPath)) . '.', LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $names = [];
