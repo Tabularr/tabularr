@@ -1763,7 +1763,10 @@ class ServarrSyncService implements MediaManagerScanSync
             if ($verdicts['matched'] > 0 || $verdicts['failed'] > 0) {
                 $stats->unlisted()->noteSome($label, ...array_map(strval(...), array_keys($verdicts['others'])));
             }
-            if ($judged['none']) {
+            // A connection with fewer titles than a warning of its own needs, which lists none of
+            // those it holds, is warned of by releaseTitles() as before where nothing can be told.
+            $warnsOfItself = count($verdicts['unmatched']) >= SettingsRegistry::SERVARR_NO_MATCH_WARNING_TITLES;
+            if ($judged['none'] && ($judged['found'] !== null || $warnsOfItself)) {
                 $quiet[$connectionId] = true;
                 $found = $judged['found'];
                 $asked = sprintf(
@@ -1810,14 +1813,19 @@ class ServarrSyncService implements MediaManagerScanSync
      * whose catalog was not read, as Lidarr's is not, and the folders of a connection that has none
      * of any title, which its own verdict answers for, are asked nothing more.
      *
+     * A connection has none of the titles of the pass where the pass asked it about at least
+     * {@see SettingsRegistry::SERVARR_NO_MATCH_WARNING_TITLES} titles, or about every one of the
+     * two or more titles it holds, which {@see releaseTitles()} then keeps all of, so a small
+     * connection tells the same three cases.
+     *
      * @param TitleVerdicts $verdicts
      * @param list<string> $libraryFolders
      * @return TitlesJudged
      */
     private function judgeTitlesWithoutAMatch(array $verdicts, array $libraryFolders, ?ServarrCatalog $catalog): array
     {
-        $none = $verdicts['matched'] === 0 && $verdicts['failed'] === 0
-            && count($verdicts['unmatched']) >= SettingsRegistry::SERVARR_NO_MATCH_WARNING_TITLES;
+        $none = $verdicts['matched'] === 0 && $verdicts['failed'] === 0 && $verdicts['unmatched'] !== []
+            && (count($verdicts['unmatched']) >= SettingsRegistry::SERVARR_NO_MATCH_WARNING_TITLES || $this->listsNoneItHolds($verdicts));
         $context = $verdicts['context'];
         $found = $none && $catalog !== null ? $this->titlesElsewhere->find($context, $this->pathMapperFor($context), $catalog, $verdicts['unmatched']) : null;
         $folders = [];
@@ -1831,6 +1839,23 @@ class ServarrSyncService implements MediaManagerScanSync
         }
 
         return ['none' => $none, 'found' => $found, 'folders' => $folders];
+    }
+
+    /**
+     * Whether the pass asked the connection about every one of the two or more titles it holds,
+     * which is when {@see releaseTitles()} keeps all of them.
+     *
+     * @param TitleVerdicts $verdicts
+     */
+    private function listsNoneItHolds(array $verdicts): bool
+    {
+        $connectionId = $verdicts['context']->getDbId() ?? 0;
+        if ($connectionId < 1 || count($verdicts['unmatched']) < 2) {
+            return false;
+        }
+        $held = $this->servarrTitleRepository->heldTitleIds($connectionId)->log($this->resultHandler, __METHOD__);
+
+        return $held->isSuccess() && count($held->getValue()) > 1 && array_diff_key(array_fill_keys($held->getValue(), true), $verdicts['unmatched']) === [];
     }
 
     /** @param string $titles the titles the connection has none of, such as "the 12 titles in /media/Movies" */
@@ -1874,14 +1899,23 @@ class ServarrSyncService implements MediaManagerScanSync
     }
 
     /**
-     * The folders a manager keeps these items in, which are the folders above each item's own.
+     * The folders a manager keeps these items in, which are the folders above each item's own,
+     * spelled as the manager shows them, so a Windows manager's folder keeps its backslashes.
      *
      * @param array<int, string> $servicePaths
      * @return list<string>
      */
     private static function foldersAbove(array $servicePaths): array
     {
-        $folders = array_values(array_unique(array_map(static fn(string $path): string => PathNormalizer::normalize(dirname(PathNormalizer::normalize($path))), $servicePaths)));
+        $folders = array_values(array_unique(array_map(static function (string $path): string {
+            $folder = PathNormalizer::normalize(dirname(PathNormalizer::normalize($path)));
+
+            return PathNormalizer::forDisplay(match (true) {
+                $folder === '' => '/',
+                preg_match('#^[A-Za-z]:$#', $folder) === 1 => $folder . '/',
+                default => $folder,
+            });
+        }, $servicePaths)));
         sort($folders);
 
         return $folders;

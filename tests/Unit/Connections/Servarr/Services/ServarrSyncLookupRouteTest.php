@@ -481,6 +481,56 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
     }
 
     /**
+     * A connection that holds fewer titles than the warning of a folder needs and lists none of
+     * them follows the same three cases, because it keeps all of them and would otherwise say a
+     * path mapping is the usual cause: Radarr does not have them, as after a person deleted every
+     * one, so nothing names a path mapping, or it has them under another path, which is named.
+     */
+    public function testASmallConnectionThatListsNoneOfItsTitlesFollowsTheSameCases(): void
+    {
+        for ($id = 1; $id <= 5; $id++) {
+            $this->seedTitle($id);
+            $this->storeRemoteId($id, 100 + $id);
+            $this->execute('UPDATE media_titles SET tmdb_id = :tmdb WHERE id = :id', [':tmdb' => 9100 + $id, ':id' => $id]);
+        }
+        $this->held[900] = '/movies/Another Film (1999)';
+
+        $stats = $this->service()->syncForceForDirectories('radarr', $this->libraries, preferBulkPathLookup: true);
+
+        self::assertSame([[], [], ['Movies' => 5], false], [$this->spy->messagesAt(LogLevel::Warning), $stats->unlisted()->connectionsWithoutAny(), $stats->unlisted()->others(), $stats->unlisted()->hintsAtAPathMapping()]);
+        self::assertSame(5, $this->db->querySingle('SELECT count(*) FROM mediamanager_titles'), 'A connection that lists none of the titles it holds keeps them all, as before.');
+
+        for ($id = 1; $id <= 5; $id++) {
+            $this->held[100 + $id] = '/movies-small/Movie ' . $id . ' (2001)';
+        }
+        $stats = $this->service()->syncForceForDirectories('radarr', $this->libraries, preferBulkPathLookup: true);
+
+        self::assertSame([5, ['/movies-small']], $stats->unlisted()->elsewhere('Movies'));
+        $warnings = $this->spy->messagesAt(LogLevel::Warning);
+        self::assertCount(1, $warnings, implode("\n", $warnings));
+        self::assertStringStartsWith('Movies matched none of the 5 titles this scan asked it about, under /lib/Movies. It has them under /movies-small, so Tabularr keeps them as managed by Movies.', $warnings[0]);
+        self::assertSame(5, $this->db->querySingle('SELECT count(*) FROM mediamanager_titles'));
+    }
+
+    /**
+     * A Radarr on Windows lists its folders with backslashes, so the path it has titles under is
+     * named that way, as a person sees it in Radarr.
+     */
+    public function testThePathRadarrHasTitlesUnderIsSpelledAsRadarrSpellsIt(): void
+    {
+        $this->seedSecondFolder(10);
+        $this->holdKidsAt('Q:\\Films\\Kids', range(101, 110));
+        foreach (range(101, 110) as $id) {
+            $this->held[500 + $id] = 'Q:\\Films\\Kids\\Kid ' . $id . ' (2002)';
+        }
+
+        $stats = $this->service()->syncForceForDirectories('radarr', $this->libraries, preferBulkPathLookup: true);
+
+        self::assertSame([10, ['Q:\\Films\\Kids']], $stats->unlisted()->elsewhere('Movies', '/lib/Movies/Kids'));
+        self::assertStringStartsWith('Movies matched none of the 10 titles in /lib/Movies/Kids. It has them under Q:\\Films\\Kids, so', $this->noMatchWarnings()[0] ?? '');
+    }
+
+    /**
      * A record in Radarr's list that carries no ID of Radarr's own is no movie it holds, as a record
      * it only looked up is none, so no row without that ID is written for a title, and such a row
      * cannot go while the connection keeps every other title.

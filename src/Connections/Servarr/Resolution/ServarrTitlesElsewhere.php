@@ -49,7 +49,7 @@ class ServarrTitlesElsewhere
 
     /**
      * The path of the manager's own under which it has each of these titles, by title, for the
-     * titles it has under another path. An empty list means it has none of them, and null means
+     * titles it has under another path, spelled as the manager spells it. An empty list means it has none of them, and null means
      * nothing can be told, because no title holds an ID of the manager's metadata provider, a read
      * failed, or the disk did not answer about a folder an item leads to.
      *
@@ -125,7 +125,7 @@ class ServarrTitlesElsewhere
         foreach ($heldAt as $titleId => $paths) {
             foreach ($paths as $servicePath) {
                 if (!$leadsToATitle($servicePath) && !array_any($locals[$servicePath], static fn(string $local): bool => isset($seen[$local]))) {
-                    $elsewhere[$titleId] = PathNormalizer::normalize($servicePath);
+                    $elsewhere[$titleId] = $servicePath;
                     break;
                 }
             }
