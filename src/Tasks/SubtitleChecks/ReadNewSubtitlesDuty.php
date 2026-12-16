@@ -20,9 +20,9 @@ use Override;
 
 /**
  * Starts Read New Subtitles once a row of New Subtitles has no alerts kept, or is a VobSub file
- * whose languages are still to be read, from the background
- * runner, so a subtitle that a scan, the folder watcher, a subtitle manager, or a task listed
- * shows its alerts before a person opens the page.
+ * whose languages no run has tried to read yet, from the background runner, so a subtitle that a
+ * scan, the folder watcher, a subtitle manager, or a task listed shows its alerts before a person
+ * opens the page.
  *
  * It starts nothing while New Subtitles is turned off, because the page is hidden then. Every
  * {@see TICK_SECONDS} seconds it reads when the latest row that is not checked was listed,
