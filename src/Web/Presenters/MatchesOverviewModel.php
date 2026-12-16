@@ -130,8 +130,8 @@ final readonly class MatchesOverviewModel
         $unnumbered = $figures->group(EpisodeOrderGroup::NoEpisodeNumber);
         $right = $figures->group(EpisodeOrderGroup::Fits);
         [$suggestion, $opens] = self::firstSuggestion([
-            [$switch, ['Set the order that has every file at the same episode number in Tabularr for the series that has one.', 'Set the order that has every file at the same episode number in Tabularr for the ' . CountFormatter::format($switch) . ' series that have one.'], [ReviewMatchesQuery::ORDERS, EpisodeOrderGroup::Switch->value]],
-            [$needs, ['Choose an order for the series that has some files at another episode number in every order.', 'Choose an order for the ' . CountFormatter::format($needs) . ' series that have some files at another episode number in every order.'], [ReviewMatchesQuery::ORDERS, EpisodeOrderGroup::Needs->value]],
+            [$switch, ['Set the order that has every episode at the same episode number in Tabularr for the series that has one.', 'Set the order that has every episode at the same episode number in Tabularr for the ' . CountFormatter::format($switch) . ' series that have one.'], [ReviewMatchesQuery::ORDERS, EpisodeOrderGroup::Switch->value]],
+            [$needs, ['Choose an order for the series that has some episodes at another episode number in every order.', 'Choose an order for the ' . CountFormatter::format($needs) . ' series that have some episodes at another episode number in every order.'], [ReviewMatchesQuery::ORDERS, EpisodeOrderGroup::Needs->value]],
             [$unnumbered, ['Rename the files of the series that have no episode number in their names.', 'Rename the files of the ' . CountFormatter::format($unnumbered) . ' series that have no episode number in their names.'], [ReviewMatchesQuery::ORDERS, EpisodeOrderGroup::NoEpisodeNumber->value]],
         ]);
         $counted = 0;
@@ -144,10 +144,10 @@ final readonly class MatchesOverviewModel
         return new MatchesStep(
             MatchesArea::Episodes,
             [
-                new MatchesCount($switch, 'series has an order with every file at the same episode number that Tabularr does not number it by yet.', 'series have an order with every file at the same episode number that Tabularr does not number them by yet.', MatchesTone::Wait),
-                new MatchesCount($needs, 'series has some files at another episode number in every order of TMDB and TVDB.', 'series have some files at another episode number in every order of TMDB and TVDB.', MatchesTone::Wait),
+                new MatchesCount($switch, 'series has an order with every episode at the same episode number that Tabularr does not number it by yet.', 'series have an order with every episode at the same episode number that Tabularr does not number them by yet.', MatchesTone::Wait),
+                new MatchesCount($needs, 'series has some episodes at another episode number in every order of TMDB and TVDB.', 'series have some episodes at another episode number in every order of TMDB and TVDB.', MatchesTone::Wait),
                 new MatchesCount($unnumbered, 'series has a file with no episode number in its name, which no episode is matched to.', 'series have a file with no episode number in its name, which no episode is matched to.', MatchesTone::Wait),
-                new MatchesCount($figures->group(EpisodeOrderGroup::Fits), 'series has every file at the same episode number in the order Tabularr numbers it by.', 'series have every file at the same episode number in the order Tabularr numbers them by.'),
+                new MatchesCount($figures->group(EpisodeOrderGroup::Fits), 'series has every episode at the same episode number in the order Tabularr numbers it by.', 'series have every episode at the same episode number in the order Tabularr numbers them by.'),
                 new MatchesCount($figures->group(EpisodeOrderGroup::NotMatched), 'series waits for its match under Title Matching.', 'series wait for their match under Title Matching.'),
                 new MatchesCount($figures->group(EpisodeOrderGroup::NotFetched), 'series waits for its episodes from TMDB or TVDB.', 'series wait for their episodes from TMDB or TVDB.'),
                 new MatchesCount($figures->group(EpisodeOrderGroup::NotOnTmdb), 'series has no episodes yet on the provider it is matched on.', 'series have no episodes yet on the provider they are matched on.'),
@@ -155,7 +155,7 @@ final readonly class MatchesOverviewModel
             $notes,
             $counted > 0 ? [[$right, 'accent'], [$switch, 'accent-soft']] : [],
             $counted,
-            CountFormatter::format($right) . ' of ' . CountFormatter::format($counted) . ' series ' . ($counted === 1 ? 'has' : 'have') . ' every file at the same episode number in Tabularr.',
+            CountFormatter::format($right) . ' of ' . CountFormatter::format($counted) . ' series ' . ($counted === 1 ? 'has' : 'have') . ' every episode at the same episode number in Tabularr.',
             suggestion: $suggestion,
             noun: ['series', 'series'],
             opens: $opens,

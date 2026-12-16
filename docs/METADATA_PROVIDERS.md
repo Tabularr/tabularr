@@ -1254,7 +1254,7 @@ the title decides.
   same file name, its place, or its runtime. `EpisodeMapBuilder::doubted()` holds that rule for
   every title whose `EpisodeMapTitle::$orderDoubted` is set. The map then counts those reviews in
   `episodes_to_review` even where they stand at their own number, so the aired order does not fit
-  while one waits, the Episode Matching area does not count it as matching every file, and no
+  while one waits, the Episode Matching area does not count it as matching every episode, and no
   `.plexmatch` file pins it to TheTVDB's order, while a review whose number agrees still gives its
   text. A card of Metadata Matches says that TVDB lists the series in a random order only while such
   a file waits, which `EpisodeOrderReviewRepository::filesKnownByNumberAlone()` counts. The mark
@@ -1656,8 +1656,8 @@ was fetched and lists at least one.
 | Episode: Not Fetched | That neither provider holds episodes of, while a provider's row waits for its fetch. The row shows why the last fetch failed |
 | Episode: No Episodes | That neither provider holds episodes of, where a provider lists none or a person marked the series as not on a provider |
 | Episode: Missing a Match (`NotMatched`) | That neither provider matched |
-| Episode: Matched (`Fits`) | Whose order Tabularr numbers it by has every file at its episode number, whatever a media server shows |
-| Episode: No Match (Wrong Order) (`Switch`) | That is not Matched, but that another order of either provider has every file of at its episode number |
+| Episode: Matched (`Fits`) | Whose order Tabularr numbers it by has every episode at its episode number, whatever a media server shows |
+| Episode: No Match (Wrong Order) (`Switch`) | That is not Matched, but that another order of either provider has every episode at its episode number |
 | Episode: No Match (No Perfect Match) (`Needs`) | Any other |
 
 Episode: No Match is one page that lists Wrong Order and No Perfect Match, with a switch inside the
@@ -1689,9 +1689,12 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   lists the rows of `metadataprovider_title_choices` of TMDB and TheTVDB with an
   `episode_order_chosen_at`, the newest first, and a series in it is in its other group too. Its Undo posts `refill` to `undo-use`, which
   chooses Automatic again and draws the page again in place.
-- What a person reads never says an order fits. It says how many files the order has at the same
+- What a person reads never says an order fits. It says how many episodes the order has at the same
   episode number, the words of Same Episode Number, the order with the most is Closest, and the
-  group whose order in Tabularr has every file there is Episode: Matched. The code keeps the names
+  group whose order in Tabularr has every episode there is Episode: Matched. Every text about that
+  count says episodes, the line under a card's title, the tooltips of Wrong Order, No Perfect Match,
+  and Matched, the Episode Matching lines of the Metadata Matches overview, and a provider's panel
+  alike, while the Files on Disk and `.plexmatch` Files panels speak of the files. The code keeps the names
   `Fits` and `EpisodeOrderFit`.
 - A series whose files are not counted yet is in none. The view's count leaves Episode: Not Fetched, Shows
   Right, and Hidden out. The overview counts Episode: No Match, both of its halves, as what waits in the
@@ -1977,7 +1980,7 @@ rules. They are the law of the card, and none is reopened.
   what each cannot tell yet about its order, such as whether the files need a rename to it, and
   why, with no count and no pointer to the card above them, and leave the why out where the card's note above already says that files of
   the order wait for a person (`EpisodeOrderReviewRow::noteSaysFilesWait()`), and `fitsOnceChecked()` keeps the old question for the card's note that
-  names the order matching every file once the files are checked.
+  names the order matching every episode once the episodes are checked.
 - A task fails rather than give a result the person would not want, so a correct result matters
   and a smaller count does not.
 - Tabularr never reads every account or every item of a server on a page load or a preview,

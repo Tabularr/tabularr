@@ -603,6 +603,11 @@ final class EpisodeOrderReachesTest extends TestCase
         self::assertSame('https://www.themoviedb.org/tv/1396/episode_group/5eb730', $at(1)->url);
         self::assertSame(['TVDB', 'https://thetvdb.com/series/dark'], [$at(2)->name, $at(2)->url]);
         self::assertSame(EpisodeOrderReach::NOT_NEEDED, self::row([self::dvd()], [self::tabularr(0)])->reaches(0, new DateFormatter())[2]->state);
+        // Each sentence counts episodes, as the line under the card's title does.
+        self::assertSame('Correct the episodes of this series on TMDB, so this order has every episode at its own number.', $at(0)->why);
+        self::assertSame('Correct this episode group on TMDB, so it has every episode at its own number.', $at(1)->why);
+        self::assertSame('Correct the episodes of this order on TVDB, so it has every episode at its own number.', $at(2)->why);
+        self::assertSame('Every episode is at its own episode number in this order.', self::row([self::dvd()], [self::tabularr(0)])->reaches(0, new DateFormatter())[2]->why);
     }
 
     /**
