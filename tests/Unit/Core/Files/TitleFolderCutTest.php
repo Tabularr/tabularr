@@ -57,7 +57,7 @@ final class TitleFolderCutTest extends TestCase
         self::assertSame('Some Long Folder Name Without a Year or Any', TitleFolderCut::cut('Some Long Folder Name Without a Year or Any Tag', 4, 5));
         self::assertSame('Some Long Folder Name', TitleFolderCut::cut('Some Long Folder Name - Without', 5, 5), 'no loose dash is left at the end');
         self::assertNull(TitleFolderCut::cut('Some Long Folder Name', 5, 20), 'its floor still holds');
-        self::assertSame(['Some Long Folder Name', ''], TitleFolderCut::split('Some Long Folder Name'), 'its title is the whole name');
+        self::assertSame(['', 'Some Long Folder Name', ''], TitleFolderCut::parts('Some Long Folder Name'), 'its title is the whole name');
     }
 
     public function testATitleNoLongerThanItsFloorIsNeverCut(): void
@@ -68,19 +68,95 @@ final class TitleFolderCutTest extends TestCase
     public function testAnIdTagInParenthesesStays(): void
     {
         self::assertSame('A Journey Through... (tvdb-442839)', TitleFolderCut::cut('A Journey Through Another World (tvdb-442839)', 10, 5));
-        self::assertSame(['A Journey', ' (2024) (tmdbid=7)'], TitleFolderCut::split('A Journey (2024) (tmdbid=7)'));
-        self::assertSame(['A Journey (Mal-Adjusted)', ''], TitleFolderCut::split('A Journey (Mal-Adjusted)'));
+        self::assertSame(['', 'A Journey', ' (2024) (tmdbid=7)'], TitleFolderCut::parts('A Journey (2024) (tmdbid=7)'));
+        self::assertSame(['', 'A Journey (Mal-Adjusted)', ''], TitleFolderCut::parts('A Journey (Mal-Adjusted)'));
     }
 
-    public function testSplitSeparatesTheTitleFromTheYearAndTags(): void
+    public function testPartsSeparateTheTitleFromTheYearAndTags(): void
     {
-        self::assertSame(['A Movie', ' (2019) {tmdb-603}'], TitleFolderCut::split('A Movie (2019) {tmdb-603}'));
-        self::assertSame(['The Show', ' [imdb-tt1]'], TitleFolderCut::split('The Show [imdb-tt1]'));
+        self::assertSame(['', 'A Movie', ' (2019) {tmdb-603}'], TitleFolderCut::parts('A Movie (2019) {tmdb-603}'));
+        self::assertSame(['', 'The Show', ' [imdb-tt1]'], TitleFolderCut::parts('The Show [imdb-tt1]'));
     }
 
     /** A title in a script without spaces is cut after a whole character. */
     public function testATitleWithoutSpacesIsCutAfterACharacter(): void
     {
         self::assertSame('誰も知らない長い旅の終わりについに家に帰って... (2020)', TitleFolderCut::cut('誰も知らない長い旅の終わりについに家に帰ってきたあの夜の物語 (2020)', 5, 20));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function replacements(): iterable
+    {
+        foreach (['_', '-', '.', '~', '+', '!', '#', '=', '\'', ',', '[', '{', '★', '・', '--', '_-', 'x', 'é', 'and'] as $replacement) {
+            yield $replacement => [$replacement];
+        }
+    }
+
+    /**
+     * Replace Special Characters writes the year as `_2024_` when "(" and ")" are among its extra
+     * characters, and the cut keeps such a year where it keeps one in parentheses, whichever symbols
+     * the person replaces them with.
+     */
+    #[DataProvider('replacements')]
+    public function testAYearWrittenWithAReplacementCharacterStays(string $replacement): void
+    {
+        $year = $replacement . '2024' . $replacement;
+        $name = 'A Journey Through Another World - Raising Kids While Adventuring ' . $year . ' {tvdb-442839}';
+
+        self::assertSame(['', 'A Journey Through Another World - Raising Kids While Adventuring', ' ' . $year . ' {tvdb-442839}'], TitleFolderCut::parts($name));
+        self::assertSame('A Journey Through Another World... ' . $year . ' {tvdb-442839}', TitleFolderCut::cut($name, 30, 20));
+        self::assertSame('A Journey Through... ' . $year, TitleFolderCut::cut('A Journey Through Another World ' . $year, 10, 5), 'a year that ends the name stays too');
+        self::assertSame(['', 'A Journey Through Another World', ' ' . $year . ' {tvdb-442839}'], TitleFolderCut::parts('A Journey Through Another World ' . $year . ' {tvdb-442839}'));
+        self::assertSame(['', 'A Journey', $year . '{tvdb-1}'], TitleFolderCut::parts('A Journey' . $year . '{tvdb-1}'), 'a name without spaces keeps it too');
+    }
+
+    /** Only the year in the place the naming puts it counts, so a number in the title that only looks like one is title text. */
+    public function testANumberInTheTitleThatLooksLikeAYearIsTitleText(): void
+    {
+        self::assertSame(['', 'Blade Runner 2049', ' _2017_ {tmdb-335984}'], TitleFolderCut::parts('Blade Runner 2049 _2017_ {tmdb-335984}'));
+        self::assertSame(['', '1917', ' _2019_'], TitleFolderCut::parts('1917 _2019_'));
+        self::assertSame(['', 'Blade Runner _2049_', ' _2017_ {tmdb-335984}'], TitleFolderCut::parts('Blade Runner _2049_ _2017_ {tmdb-335984}'));
+        self::assertSame(['', 'Some Title _1999_', ' (2024) {tvdb-1}'], TitleFolderCut::parts('Some Title _1999_ (2024) {tvdb-1}'), 'a year in parentheses is the year');
+        self::assertSame(['', 'Some Title _1999_ Remastered', ' {tvdb-1}'], TitleFolderCut::parts('Some Title _1999_ Remastered {tvdb-1}'), 'a number with words after it is title text');
+        self::assertSame(['', 'Dusk Sky-', '-2014-'], TitleFolderCut::parts('Dusk Sky--2014-'), 'a sign of the title stays in it');
+        self::assertSame(['', 'S.W.A.T.', ' .2017. {tvdb-328687}'], TitleFolderCut::parts('S.W.A.T. .2017. {tvdb-328687}'));
+        self::assertSame(['', 'Agent', ' x2024x'], TitleFolderCut::parts('Agent x2024x'), 'a letter can be the replacement');
+        self::assertSame(['', 'Blade Runner 2049', ' 2017 {tmdb-335984}'], TitleFolderCut::parts('Blade Runner 2049 2017 {tmdb-335984}'), 'a space or a blank replacement leaves the year alone');
+        self::assertSame(['', '1917', ' 2019'], TitleFolderCut::parts('1917 2019'));
+        self::assertSame('A Journey Through... 2024 {tvdb-442839}', TitleFolderCut::cut('A Journey Through Another World 2024 {tvdb-442839}', 10, 5));
+        self::assertSame(['', '1917', ''], TitleFolderCut::parts('1917'), 'a name that is only a number is its title');
+        self::assertSame(['', 'Gintama the Movie 2026...', ' {tvdbid=373124}'], TitleFolderCut::parts('Gintama the Movie 2026... {tvdbid=373124}'), 'a number a cut ended at is no year');
+        self::assertSame(['', 'Gintama the Movie -2026-...', ' {tvdbid=373124}'], TitleFolderCut::parts('Gintama the Movie -2026-... {tvdbid=373124}'));
+        self::assertSame(['', 'Resolution 1080', ' {tvdb-1}'], TitleFolderCut::parts('Resolution 1080 {tvdb-1}'), 'a number that is no year stays in the title');
+        self::assertSame(['', 'Wonder Woman', ' 1984 {tmdb-464052}'], TitleFolderCut::parts('Wonder Woman 1984 {tmdb-464052}'), 'with no year in the name, its last number is kept as the year');
+        self::assertSame(['', 'Agent x2024', ''], TitleFolderCut::parts('Agent x2024'), 'the same text stands on both sides');
+        self::assertSame(['', '_2024_', ''], TitleFolderCut::parts('_2024_'), 'a name that is only the year is its title');
+    }
+
+    /** A title cut once, with its three dots before the year, is not cut again. */
+    #[DataProvider('replacements')]
+    public function testACutNameIsNotCutAgain(string $replacement): void
+    {
+        $cut = 'A Journey Through Another World...' . $replacement . '2024' . $replacement . '{tvdb-442839}';
+
+        self::assertSame(['', 'A Journey Through Another World...', $replacement . '2024' . $replacement . '{tvdb-442839}'], TitleFolderCut::parts($cut));
+        self::assertSame('A Journey Through Another World...', TitleFolderCut::toMostCharacters(TitleFolderCut::parts($cut)[1], 34, false));
+    }
+
+    /**
+     * Shorten the Title Folder reads a name as Shorten Long Titles does, so a tag that stands apart
+     * from the next with a dash, and what follows the year, stay whole too.
+     */
+    public function testTagsApartWithDashesAndWhatFollowsTheYearStay(): void
+    {
+        self::assertSame(
+            'As a Reincarnated Aristocrat, I\'ll Use My Appraisal...{tvdb-434704}-(tmdbid-237150)',
+            TitleFolderCut::cut('As a Reincarnated Aristocrat, I\'ll Use My Appraisal Skill to Rise in the World-{tvdb-434704}-(tmdbid-237150)', 20, 5),
+        );
+        self::assertSame(
+            'Fireproof But Much... (2008) - {tvdb-8092} - [tmdbid=14438]',
+            TitleFolderCut::cut('Fireproof But Much Longer Than It Was (2008) - {tvdb-8092} - [tmdbid=14438]', 10, 5),
+        );
+        self::assertSame('The Long Movie Title... (2019) - Bluray-1080p', TitleFolderCut::cut('The Long Movie Title Goes On (2019) - Bluray-1080p', 5, 5));
     }
 }
