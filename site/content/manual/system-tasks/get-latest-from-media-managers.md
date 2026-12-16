@@ -23,7 +23,7 @@ A change in a media manager reaches Tabularr only when Tabularr asks again. This
 <!-- task:summary 0a44d5f0 -->
 
 1. It compares every title the run covers with what the media manager holds now.
-2. It records what changed, and counts each connection's tags again. A file of a series that Sonarr no longer lists, while the file stays on disk, is no longer counted as a file Sonarr manages once the run has read that series whole, so its own file name tells which episode it holds again. A file that Sonarr renamed or moved still counts as a file Sonarr manages, even before the next library scan finds it under its new file name. A series the run could not read completely keeps every file as it was.
+2. It records what changed, and counts each connection's tags again. A file of a series that Sonarr no longer lists, while the file stays on disk, is no longer counted as a file Sonarr manages once the run has read that series whole, so its own file name tells which episode it holds again. A file that Sonarr renamed or moved still counts as a file Sonarr manages, even before the next library scan finds it under its new file name. A series the run could not read completely keeps every file as it was. Each file Sonarr manages goes on the episode Sonarr has it on, whatever its file name says, so the *Media Table*, the renames, and the NFO files give that episode too. This includes a file whose name holds no episode number, such as a daily episode named by its air date. The file's history, its subtitles, and the episode you chose for it go along, and nothing on disk changes.
 3. It applies the metadata priority order again to those titles, and queues {task:15411cb5} for each connection whose tag sync runs along with it.
 
 ### Undo

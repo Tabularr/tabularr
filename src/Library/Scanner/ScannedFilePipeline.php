@@ -67,6 +67,7 @@ use App\MediaProcessing\Subtitles\Checks\EmbeddedTrackChecks;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaServer\Sync\MediaServerLibraryFills;
+use App\MetadataProvider\EpisodeMap\RenumberedFileAnswers;
 use App\Nfo\Scan\NfoWalkFactory;
 
 /**
@@ -202,6 +203,7 @@ class ScannedFilePipeline
         private readonly ?EmbeddedTrackChecks $embeddedTrackChecks = null,
         private readonly ?OwedHandoverRepository $owedHandovers = null,
         private readonly ?FileNameIndexPause $fileNameIndexPause = null,
+        private readonly ?RenumberedFileAnswers $renumberedAnswers = null,
     ) {
         $this->volumeSettleWait = $volumeSettleWait ?? VolumeSettleWait::system();
         $this->rowUpdatePublisher = new NullRowUpdatePublisher();
@@ -530,6 +532,7 @@ class ScannedFilePipeline
             unset($scannedFiles, $snapshot, $nfoFiles);
         }
         $edgeHashFills->finish($this->logger);
+        $this->carryRenumberedAnswers($state);
 
         // The walk steps over an unreadable directory rather than throwing on the first one
         // and taking the whole scan with it. A scan that stepped over a share and still printed
@@ -1512,7 +1515,7 @@ class ScannedFilePipeline
      * and relinks the old row's mediainfo to it. FileChangeClassifier has already performed the
      * edge-hash mismatch check.
      *
-     * @param array{media_file_id: int, file_path: string, title_path?: string} $matchedLive
+     * @param array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int} $matchedLive
      */
     private function applyRenameOrMove(
         ScannedFile $scanned,
@@ -1560,6 +1563,8 @@ class ScannedFilePipeline
             $sourceTitle = $matchedLive['title_path'] ?? '';
             if ($sourceTitle !== $scanned->titlePath) {
                 $state->noteTitleMove($sourceTitle, $scanned->titlePath, $category);
+            } elseif ($scanned->mediaKind === MediaKind::Series && $superseded['newItemId'] !== ($matchedLive['media_item_id'] ?? 0)) {
+                $state->noteRenumberedFile((int) $matchedLive['media_file_id'], $newMediaFileId);
             }
         }
 
@@ -1570,6 +1575,39 @@ class ScannedFilePipeline
             $this->logger->info('Moved file added: ' . LogText::path($scanned->filePath), LogChannel::LIBRARY_SCAN);
             $state->incrementMoved();
         }
+    }
+
+    /**
+     * Takes a person's choice of a file's episode along with each file this walk found under a name
+     * of another episode, once every file of the walk is in its place, because files can swap their
+     * names.
+     *
+     * Two files that swapped their whole names are found at each other's path, so the walk reads
+     * each as replaced and not as renamed. The bytes say which is which: a replaced file whose new
+     * bytes are those another file of the title had before is that file. See docs/MEDIA_IDENTITY.md
+     * "A file renamed to another episode".
+     */
+    private function carryRenumberedAnswers(ScanState $state): void
+    {
+        if ($this->renumberedAnswers === null) {
+            return;
+        }
+        $files = $state->getRenumberedFiles();
+        foreach ($state->getReplacedTogether() as $replaced) {
+            $now = [];
+            foreach ($replaced as $file) {
+                $now[$file['signature']][] = $file['new'];
+            }
+            foreach (array_keys($replaced) as $oldFileId) {
+                $read = $this->mediaFileRepository->findFileById($oldFileId)->log($this->resultHandler, __METHOD__);
+                $old = $read->isSuccess() ? $read->getValue() : null;
+                $holders = $old === null || $old->edgeHash === null ? [] : $now[$old->fileSize . ':' . $old->edgeHash] ?? [];
+                if (count($holders) === 1 && $holders[0] !== $replaced[$oldFileId]['new']) {
+                    $files[$oldFileId] = $holders[0];
+                }
+            }
+        }
+        $this->renumberedAnswers->carry($files)->log($this->resultHandler, __METHOD__);
     }
 
     /**
@@ -1693,6 +1731,9 @@ class ScannedFilePipeline
         $this->followSubtitleChecks($superseded['newMediaFileId'], $scanned, $state, null, (int) $matchedLive['media_file_id']);
         if (!$superseded['untitled']) {
             $state->noteChangedTitlePath($scanned->titlePath, ScanPhase::changedFileCategory($scanned->fileExtension));
+            if ($scanned->mediaKind === MediaKind::Series && $scanned->edgeHash !== null && self::carriesMedia($scanned->filePath)) {
+                $state->noteReplacedFile($scanned->titlePath, (int) $matchedLive['media_file_id'], $superseded['newMediaFileId'], $scanned->edgeHash, $scanned->fileSize);
+            }
         }
         $state->incrementChanged();
 
@@ -1706,7 +1747,7 @@ class ScannedFilePipeline
      * Facts that could not be carried stay with the old row.
      *
      * @param array{media_file_id: int, file_path: string, title_path?: string} $matchedLive
-     * @return array{newMediaFileId: int, relinkedRows: int, untitled: bool}|null Null when the write failed, which is logged.
+     * @return array{newMediaFileId: int, relinkedRows: int, untitled: bool, newItemId: int}|null Null when the write failed, which is logged.
      */
     private function supersedeLiveRow(
         ScannedFile $scanned,
@@ -1773,6 +1814,7 @@ class ScannedFilePipeline
                 'relinkedRows'       => $relinkedRows,
                 'factsCarried'       => $factsCarried,
                 'titleId'            => $registered->titleId,
+                'newItemId'          => $registered->mediaItemId,
                 'titleExistedBefore' => $registered->titleExistedBefore,
                 'adoptedFileIds'     => $registered->adoptedFileIds,
             ];
@@ -1811,6 +1853,7 @@ class ScannedFilePipeline
             'newMediaFileId' => $writeResult['newMediaFileId'],
             'relinkedRows'   => $writeResult['relinkedRows'],
             'untitled'       => $writeResult['titleId'] < 1,
+            'newItemId'      => $writeResult['newItemId'],
         ];
     }
 

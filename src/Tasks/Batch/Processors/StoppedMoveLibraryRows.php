@@ -58,6 +58,7 @@ class StoppedMoveLibraryRows
         private readonly LiveFileSnapshotRepository      $liveFiles,
         private readonly ResultHandler                   $resultHandler,
         private readonly LoggerInterface                 $logger,
+        private readonly RenumberedFilesFollowUp         $renumberedFiles,
     ) {}
 
     /**
@@ -100,6 +101,7 @@ class StoppedMoveLibraryRows
         $this->mediaManagerSatellites->carryOverFile($oldId, $newId, $now)->log($this->resultHandler, __METHOD__);
         $carried = $this->releases->carryOverAndMerge($oldId, $newId, basename($oldPath), basename($newPath), $now)->log($this->resultHandler, __METHOD__);
         $this->regenerableCleaner->purgeReplaced($oldId, $carried->isSuccess())->log($this->resultHandler, __METHOD__);
+        $this->renumberedFiles->after([$oldId => $newId]);
         $this->logger->verbose('The library row of ' . LogText::path($oldPath) . ' follows the file to ' . LogText::path($newPath) . ' (old=' . $oldId . ' new=' . $newId . ').', $category);
 
         return MediaMutationFact::relocated($oldId, $newId, $oldPath, $newPath);

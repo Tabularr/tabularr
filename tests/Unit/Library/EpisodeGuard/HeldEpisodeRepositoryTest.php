@@ -341,7 +341,7 @@ final class HeldEpisodeRepositoryTest extends EpisodeOrderDatabaseTest
         $held = self::assertSucceeded($this->repository()->atPaths(['/tv/Some Show/S01E02.mkv']))['/tv/Some Show/S01E02.mkv'][0];
 
         self::assertSame(['Three', 'Three', ['2011-05-18']], [$held->name, $held->sonarrName, $held->dates]);
-        self::assertSame(HeldEpisode::UNCOMPARED, $held->whyNotKnown([], 'The Quicksand Girlfriend'), 'A server that shows the title at the number of the file name proves nothing.');
+        self::assertSame('', $held->whyNotKnown([], 'The Quicksand Girlfriend'), 'A server that shows the title at the number of the file name proves nothing, and it shows no ID to compare.');
         self::assertNull($held->whyNotKnown([], 'Three'));
     }
 

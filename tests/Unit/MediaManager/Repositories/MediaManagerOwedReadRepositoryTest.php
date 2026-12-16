@@ -11,6 +11,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\RowCast;
 use App\MediaManager\Repositories\MediaManagerOwedReadRepository;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 
@@ -31,7 +32,7 @@ final class MediaManagerOwedReadRepositoryTest extends TestCase
         }
         $this->db->exec('CREATE TABLE media_titles (id INTEGER PRIMARY KEY, title_path TEXT NOT NULL, kind TEXT)');
         $this->db->exec('CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER)');
-        $this->db->exec('CREATE TABLE media_files (id INTEGER PRIMARY KEY, media_item_id INTEGER, file_extension TEXT, deleted_at TEXT)');
+        $this->db->exec('CREATE TABLE media_files (id INTEGER PRIMARY KEY, media_item_id INTEGER, file_extension TEXT, deleted_at TEXT, filename TEXT)');
         $this->db->exec('CREATE TABLE connections (id INTEGER PRIMARY KEY, config_key TEXT, type TEXT)');
         $this->db->exec('CREATE TABLE mediamanager_titles (id INTEGER PRIMARY KEY, media_title_id INTEGER, connection_id INTEGER, service TEXT, remote_id TEXT, remote_updated_at TEXT)');
         $this->db->exec('CREATE TABLE mediamanager_files (media_file_id INTEGER, connection_id INTEGER)');
@@ -235,6 +236,29 @@ final class MediaManagerOwedReadRepositoryTest extends TestCase
         self::assertSame([], $this->rows());
     }
 
+    /**
+     * Sonarr names the files of a daily series by their air date, of which Tabularr reads no episode, so a file the
+     * folder watcher finds before Sonarr has it sits at none until Sonarr lists it, and its title stays owed a read.
+     */
+    #[TestWith(['The Daily Talk - 2026-11-14 - A Guest.mkv', true])]
+    #[TestWith(['The.Daily.Talk.2026.11.14.1080p.mkv', true])]
+    #[TestWith(['The Daily Talk 2026 11 14.mkv', true])]
+    #[TestWith(['The Daily Talk - Behind the Scenes.mkv', false])]
+    #[TestWith(['The Daily Talk 2026 - 99-99.mkv', false])]
+    public function testAFileNamedByItsAirDateWaitsForTheServiceToListIt(string $name, bool $waits): void
+    {
+        $this->title(1, '/s/The Daily Talk', 'mkv');
+        $this->db->exec("UPDATE media_titles SET kind = 'series'");
+        $this->db->exec("UPDATE media_files SET filename = '{$name}' WHERE id = 1");
+        $this->db->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, remote_id, remote_updated_at) VALUES (1, 1, 'sonarr', '11', '2026-11-15 00:00:00')");
+        self::assertSucceeded($this->repository->owe(['/s/The Daily Talk'], '2026-11-15 00:00:00'));
+
+        $explained = $this->repository->settleReads([1], '2026-11-15 01:00:00')->getValue()->explained;
+
+        self::assertSame($waits ? [] : ['/s/The Daily Talk' => ['unplaced' => 1]], $explained);
+        self::assertSame($waits ? [['/s/The Daily Talk', 1, '2026-11-15 02:00:00']] : [], $this->rows());
+    }
+
     /** A rescan is asked for only by a file a rescan could list. */
     public function testAFileTheServiceCannotListAsksForNoRescan(): void
     {
@@ -253,7 +277,7 @@ final class MediaManagerOwedReadRepositoryTest extends TestCase
     private function file(int $titleId, int $id, string $extension): void
     {
         $this->db->exec("INSERT INTO media_items VALUES ($id, $titleId)");
-        $this->db->exec("INSERT INTO media_files VALUES ($id, $id, '$extension', NULL)");
+        $this->db->exec("INSERT INTO media_files VALUES ($id, $id, '$extension', NULL, '')");
     }
 
     /** Places each item at an entry of its own title that both media managers list. */
@@ -271,7 +295,7 @@ final class MediaManagerOwedReadRepositoryTest extends TestCase
     {
         $this->db->exec("INSERT INTO media_titles VALUES ($id, '$path', NULL)");
         $this->db->exec("INSERT INTO media_items VALUES ($id, $id)");
-        $this->db->exec("INSERT INTO media_files VALUES ($id, $id, '$extension', NULL)");
+        $this->db->exec("INSERT INTO media_files VALUES ($id, $id, '$extension', NULL, '')");
     }
 
     /** @return list<array{string, int, ?string}> */

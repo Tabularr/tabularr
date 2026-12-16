@@ -389,6 +389,22 @@ final class MediaServerSatelliteWriterTest extends TestCase
     }
 
     /**
+     * A server gives a file named by its air date no episode number, and one that holds two episodes is one
+     * item there. No number of it names another episode, so its row is kept on the first of them, as the row
+     * of a file of two episodes that the server numbers by the first is.
+     */
+    public function testAFileOfSeveralEpisodesTheServerGivesNoNumberIsKeptOnTheFirst(): void
+    {
+        [$entryOne, $entryTwo, $volumeId] = $this->seedTwoEntryCombinedItem();
+        $this->linkItem(60, [$entryOne, $entryTwo]);
+        $run = $this->syncRun();
+
+        self::assertSame($entryOne, $this->writer()->writeEntry($run, [$this->target([$entryOne, $entryTwo], $entryOne, $volumeId)], null, ['remote_id' => '412', 'title' => 'Episode 01-22']));
+        self::assertSame(0, $run->stats->getEntriesUnplaced());
+        self::assertSame(1, $this->rowCount('SELECT COUNT(*) FROM mediaserver_entries'));
+    }
+
+    /**
      * The first file that names a unique entry decides it, and a later file that names none
      * does not undo it. Every file's title is recorded for the merge either way.
      */

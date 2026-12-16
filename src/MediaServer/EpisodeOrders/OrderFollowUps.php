@@ -418,7 +418,7 @@ class OrderFollowUps
             return [true, []];
         }
         if (!$last && !$stopped) {
-            $this->note($followUp, (new OrderShown($label, [], $waiting))->waitingText(), $followUp->outcomeKind);
+            $this->note($followUp, (new OrderShown($label, [], $waiting))->waitingText($followUp->reads + 1), $followUp->outcomeKind);
 
             return [false, []];
         }

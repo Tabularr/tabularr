@@ -331,6 +331,17 @@ final class ServerShowsWrongRowTest extends TestCase
         self::assertSame('', ServerShowsWrongRow::shownWrongFiles(array_slice($rows, 2), 'Plex'));
     }
 
+    /** A server finds the episode of a file named by its air date by that date, so the sentence under the list names no order for it. */
+    public function testAFileShownWrongUnderItsAirDateIsToldFromOneWithANumber(): void
+    {
+        $at = static fn(string $file, ServerEpisode $shown): bool => ServerShowsWrongRow::namesAFileByItsAirDate(ServerShowsWrongRow::listOf(self::preview(new ServerEpisode('e1', 1, $shown->number, $shown->guid, $shown->title, ids: $shown->ids, paths: ['/tv/' . $file]))));
+        $unmatched = new ServerEpisode('e1', 1, 0, 'local://e1', 'Episode 05-13');
+
+        self::assertTrue($at('Some Show - 2004-05-13 - The Amber Gate.mkv', $unmatched));
+        self::assertFalse($at('Some Show - S01E01 - 2004-05-13.mkv', $unmatched));
+        self::assertFalse($at('Some Show - 2004-05-13 - The Amber Gate.mkv', new ServerEpisode('e1', 1, 1, 'plex://episode/1', 'Episode 1', ids: ['tmdb' => ['77']])), 'A file not known is not one the sentence speaks of.');
+    }
+
     /** The sentence that says to scan the library in the server counts the files of each kind it names, and stands only where there are some. */
     public function testTheScanSentenceCountsTheFilesOfEachKind(): void
     {
@@ -341,6 +352,23 @@ final class ServerShowsWrongRowTest extends TestCase
         self::assertSame('Lab Jellyfin lists 9 files at paths that are no longer on disk. Scan the library in Lab Jellyfin.', $text(...array_fill(0, 9, $gone)));
         self::assertSame('Lab Jellyfin holds no episode of 2 files on disk. Scan the library in Lab Jellyfin.', $text($absent, $absent));
         self::assertSame('', $text(new ServerShowsWrongRow('S01E01', 'One', 'One', 'Two', 'Wrong episode', 'TV')));
+    }
+
+    /**
+     * Emby gives a file of a series it looked up at no provider no episode ID, so the dialog says that, and not
+     * that Emby shows the file under an ID no match names (lab guest 1346, 2026-12-15, Your Home).
+     */
+    public function testTheDialogSaysThatAServerShowsNoIdOfAFileSonarrManages(): void
+    {
+        $held = new HeldEpisode('The Amber Gate', ['The Amber Gate'], [], ['tmdb' => ['1']], 1, provedIds: ['tmdb' => ['1']], sonarrName: 'The Amber Gate', entryId: 1010, managed: true);
+        $shown = static fn(ServerEpisode $now): string => self::dialog(self::preview($now, $held), type: 'Emby');
+        $noId = $shown(new ServerEpisode('e1', 1, 1, 'local://e1', 'Some Show - 2020-12-04', '2020-12-04', paths: ['/tv/Some Show - 2020-12-04.mkv'], byFile: true));
+        $unlinked = $shown(new ServerEpisode('e1', 1, 1, 'tmdb://77', 'Some Show - 2020-12-04', '2020-12-04', ['tmdb' => ['77']], paths: ['/tv/Some Show - 2020-12-04.mkv'], byFile: true));
+
+        self::assertStringContainsString('Emby shows no episode ID for these files, so Tabularr cannot check which episode it shows for them.', $noId);
+        self::assertStringNotContainsString('data-server-shows-uncompared', $noId);
+        self::assertStringContainsString('data-server-shows-uncompared', $unlinked);
+        self::assertStringNotContainsString('data-server-shows-no-ids', $unlinked);
     }
 
     private static function dialog(OrderPreview $preview, string $shownOrder = '', string $type = 'Plex'): string

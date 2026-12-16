@@ -23,9 +23,12 @@ use App\MediaServer\EpisodeOrders\ShowOrder;
  * It plans from what the last sync of each Plex server stored: the number at which Plex lists each
  * file and the episode it shows there, which tells where Plex lists the episode another file holds,
  * and the files the wrong episode guard marks. So a run asks Plex nothing more than how it shows the
- * series now. Only where the order Plex shows the series in now differs from the order the sync
- * stored, as right after a change Tabularr has not read back yet, it reads Plex's own listing of
- * the order, through Plex and its metadata service.
+ * series now. In two cases it reads Plex's own listing of the order, through Plex and its metadata
+ * service: where the order Plex shows the series in now differs from the order the sync stored, as
+ * right after a change Tabularr has not read back yet, and where the stored rows place fewer files than
+ * Plex shows wrong. No file shows the episode of such a file, as of the second of two files Plex plays as
+ * versions of one episode, so the sync stored no number of it. Where that read fails, the files the
+ * stored rows place still get their lines.
  */
 // Not final: the decider's tests double it.
 class PlexmatchShownWrong
@@ -55,9 +58,14 @@ class PlexmatchShownWrong
         $found = [];
         $split = [];
         foreach ($connections as $place) {
-            $wrong = $this->stored($series, $place) ?? $this->read($series, $place);
+            $stored = $this->stored($series, $place);
+            $wrong = $stored ?? $this->read($series, $place);
             if ($wrong->isFailure()) {
                 return $wrong;
+            }
+            if ($stored !== null && count($wrong->getValue()) < ($series->shownWrong[$place->connection->id] ?? 0)) {
+                $listed = $this->read($series, $place);
+                $wrong = $listed->isSuccess() ? $listed : $wrong;
             }
             foreach ($wrong->getValue() as $path => $at) {
                 $below = PlexmatchSeriesRepository::below($series->titlePath, (string) $path);

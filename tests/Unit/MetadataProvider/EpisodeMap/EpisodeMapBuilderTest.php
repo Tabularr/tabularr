@@ -476,6 +476,29 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * Once Tabularr has put the file on S01E03, the number of that episode is no more the file's own than
+     * the one in its name, so TMDB's S01E03 is no match by the number alone either. A file whose name
+     * numbers the episode it is on keeps its number.
+     */
+    public function testAFilePutOnSonarrsEpisodeDoesNotTakeThatEpisodesNumberAsItsOwn(): void
+    {
+        $this->listInSonarr([101, 102, 103, 201, 202, 203]);
+        $this->exec('DELETE FROM media_files WHERE id = 103');
+        $this->exec('DELETE FROM media_entry_items WHERE media_entry_id IN (102, 103)');
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (103, 102, 1, 1, '" . self::NOW . "')");
+        $this->exec('UPDATE mediamanager_entries SET title = NULL, release_date = NULL, remote_file_id = NULL');
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = 102 WHERE media_entry_id = 103');
+        $this->provider(3, 'themoviedb', $this->numbered());
+        $this->exec("UPDATE media_files SET filename = 'Some Show - S01E02.mkv' WHERE id = 102");
+        $this->merge();
+        self::assertNotSame('3', $this->stored('themoviedb')[103]['provider_id'] ?? null, 'The name numbers S01E02, and Sonarr has the file on S01E03.');
+
+        $this->exec("UPDATE media_files SET filename = 'Some Show - S01E03.mkv' WHERE id = 102");
+        $this->merge();
+        self::assertSame('3', $this->stored('themoviedb')[103]['provider_id'], 'The name and Sonarr agree.');
+    }
+
+    /**
      * A person's answer for a file Sonarr lists counts for nothing and stays in the database, set
      * aside, while the match is the episode Sonarr has the file on, and it is the file's answer again
      * once Sonarr no longer lists the file.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaServer\EpisodeOrders;
 
 use App\MediaServer\EpisodeOrders\ServerEpisode;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class ServerEpisodeTest extends TestCase
@@ -24,6 +25,19 @@ final class ServerEpisodeTest extends TestCase
         self::assertSame('S01E09', $unnumbered->fileCode());
         self::assertSame('', $nameless->fileCode());
         self::assertSame('', (new ServerEpisode('4', 0, 0, 'local://4', 'Extra'))->fileCode(), 'With no path either.');
+    }
+
+    /**
+     * A server reads the season of a daily series' file from its folder and gives it no episode number, so the
+     * file is named by the air date in its file name, never S01E00.
+     */
+    #[TestWith(['Some Talk - 2020-08-21 - A Guest.mkv', '2020-08-21'])]
+    #[TestWith(['Some.Talk.2020.08.21.1080p.mkv', '2020-08-21'])]
+    #[TestWith(['Some Talk - 2020-13-41.mkv', ''])]
+    #[TestWith(['Some Talk - S08E00 - 2020-08-21.mkv', 'S08E00'])]
+    public function testADailyFileIsNamedByItsAirDate(string $name, string $code): void
+    {
+        self::assertSame($code, (new ServerEpisode('1', 1, 0, 'local://1', 'Episode 08-21', paths: ['/tv/Some Talk/Season 01/' . $name]))->fileCode());
     }
 
     /**

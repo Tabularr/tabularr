@@ -37,12 +37,17 @@ final class EpisodeOrderPlanner
         private readonly OrderTargetRepository $targets,
         private readonly ResultHandler $resultHandler,
         private readonly EpisodeOrderFetch $providerOrders,
+        private readonly SameShowAnswerRepository $answers,
     ) {}
 
     /**
      * The series in every library of the server, its items in the app's libraries first. A series
      * the server no longer holds, matched to nothing, holds as two shows, or now matches to another
-     * show than the one its last read stored is refused, so no order is set on another show.
+     * show than the one its last read stored is refused, so no order is set on another show. Plex gives
+     * the same show a new GUID too, so a series whose item has one is said to match another show only
+     * where a sync checked that GUID and found so, see {@see SameShowCheck}, and else only to have a
+     * new ID, which the next sync checks, or which no sync can check where Tabularr knows too few
+     * episodes of the series.
      *
      * @return Result<non-empty-list<ServerShow>>
      */
@@ -62,8 +67,13 @@ final class EpisodeOrderPlanner
         }
         // An item a person matched to another show since the last read would take that show's
         // order, and the change would be kept under that show, where no Undo of this series finds it.
-        if (array_any($shows, static fn(ServerShow $show): bool => !$target->stillHolds($show))) {
-            return self::refused(self::movedAway($label, $server->connection->type));
+        $moved = array_find($shows, static fn(ServerShow $show): bool => !$target->stillHolds($show));
+        if ($moved !== null) {
+            return self::refused(match (true) {
+                !$target->heldBack($moved) || $this->foundAnother($server, $moved) => self::movedAway($label, $server->connection->type),
+                $this->knowsTooFewEpisodes($target)                                => self::tooFewToCheck($label),
+                default                                                            => $label . ' shows this series under a new ID. The next sync of ' . $label . ' checks whether it is still the same show.',
+            });
         }
         // A list that is not kept only leaves Metadata Matches as it was, so reading goes on.
         $this->targets->storeOffered($server->connection, $shows)->log($this->resultHandler, __METHOD__);
@@ -96,7 +106,7 @@ final class EpisodeOrderPlanner
         };
         $problem = match (true) {
             $wish->kind === OrderWishKind::Best && $target->bestOrder === ''                 => self::noneCounted($target, $serverLabel),
-            $wish->kind === OrderWishKind::Best && $best === null                            => $serverLabel . ' does not offer the ' . $target->provider()->label() . ' order that fits this series best.',
+            $wish->kind === OrderWishKind::Best && $best === null                            => $serverLabel . ' does not offer the ' . $target->provider()->label() . ' order with the most files of this series at their own episode numbers.',
             $wish->kind === OrderWishKind::Pin                                               => self::whyNotPinned($shows),
             $wish->kind === OrderWishKind::Undo && $change === null && $elsewhere            => self::ELSEWHERE,
             $wish->kind === OrderWishKind::Undo && $change === null                          => 'Tabularr set no order for this series.',
@@ -346,7 +356,8 @@ final class EpisodeOrderPlanner
             if ($read->isFailure()) {
                 return $read;
             }
-            foreach ($read->getValue() as $episode) {
+            // Each file of an item by itself, because Plex may show one of two files it plays as one episode right.
+            foreach (array_merge(...array_map(static fn(PlannedEpisode $item): array => $item->asFiles(), $read->getValue())) as $episode) {
                 if ($episode->held === null || ($episode->shownNow !== ShownAs::Another && $episode->shownNow !== ShownAs::Unmatched)) {
                     continue;
                 }
@@ -490,6 +501,7 @@ final class EpisodeOrderPlanner
      */
     private static function planned(array $episodes, array $list, array $held, PathMapper $mapper, bool $marksMove = true, bool $byFile = false): array
     {
+        $episodes = ServerEpisode::ofOneLibrary($episodes);
         usort($episodes, static fn(ServerEpisode $a, ServerEpisode $b): int => [$a->season, $a->number, $a->remoteId] <=> [$b->season, $b->number, $b->remoteId]);
         $then = [];
         $atPath = [];
@@ -508,21 +520,26 @@ final class EpisodeOrderPlanner
             $holds = null;
             $fileHolds = [];
             $locals = [];
+            $files = [];
             foreach ($episode->paths as $path) {
                 $local = $mapper->toLocal($path);
                 if ($local === null) {
+                    $files[] = ['path' => $path, 'held' => null, 'onDisk' => true, 'fileHolds' => []];
                     continue;
                 }
-                $path = PathNormalizer::normalize($local);
-                $locals[] = $path;
-                $known = $held[$path] ?? [];
-                $there = $atPath[$path] ?? [];
+                $local = PathNormalizer::normalize($local);
+                $locals[] = $local;
+                $known = $held[$local] ?? [];
+                $there = $atPath[$local] ?? [];
                 $part = array_search($episode->remoteId, $there, true);
-                $holds ??= $part !== false && count($known) === count($there) ? $known[$part] : null;
-                $fileHolds = $fileHolds === [] && count($known) > count($there) ? $known : $fileHolds;
+                $fileIs = $part !== false && count($known) === count($there) ? $known[$part] : null;
+                $holdsMore = count($known) > count($there) ? $known : [];
+                $files[] = ['path' => $path, 'held' => $fileIs, 'onDisk' => self::onDisk([$local], $held), 'fileHolds' => $fileIs === null ? $holdsMore : []];
+                $holds ??= $fileIs;
+                $fileHolds = $fileHolds === [] ? $holdsMore : $fileHolds;
             }
 
-            return new PlannedEpisode($episode, $holds, $list[$episode->code()] ?? null, $origins[$episode->remoteId] ?? [$episode->remoteId], $byFile, self::onDisk($locals, $held), $holds === null ? $fileHolds : []);
+            return new PlannedEpisode($episode, $holds, $list[$episode->code()] ?? null, $origins[$episode->remoteId] ?? [$episode->remoteId], $byFile, self::onDisk($locals, $held), $holds === null ? $fileHolds : [], count($files) > 1 ? $files : []);
         }, $episodes);
     }
 
@@ -594,6 +611,28 @@ final class EpisodeOrderPlanner
         }
 
         return $compared ? false : null;
+    }
+
+    /** Whether no sync can check a new GUID of the series, because Tabularr knows too few of its episodes, {@see tellsAShow()}. */
+    private function knowsTooFewEpisodes(OrderTarget $target): bool
+    {
+        $ids = $this->held->seriesIds($target->titleId)->log($this->resultHandler, __METHOD__);
+
+        return $ids->isSuccess() && !self::tellsAShow($ids->getValue());
+    }
+
+    /** What the card, the dialog, and a run say of a series under a new GUID that no sync can check. */
+    public static function tooFewToCheck(string $label): string
+    {
+        return $label . ' shows this series under a new ID, and Tabularr could not check whether it is still the same show, because it knows the episode IDs of too few episodes of the series. Look at the series in ' . $label . ' to see which show it is.';
+    }
+
+    /** Whether a sync checked the GUID the server gives this item now and found that it names another show. */
+    private function foundAnother(OrderServer $server, ServerShow $show): bool
+    {
+        $found = $this->answers->namesAnother($server->connection->id, $show->remoteId, $show->guid)->log($this->resultHandler, __METHOD__);
+
+        return $found->isSuccess() && $found->getValue();
     }
 
     /**

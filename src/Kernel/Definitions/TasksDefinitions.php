@@ -151,7 +151,8 @@ final class TasksDefinitions
             BatchProcessorFactory::class                      => autowire()
                 ->constructorParameter('reportUnits', get(\App\Tasks\Batch\Processors\ReportUnits::class)),
             OutputFileReconciler::class => autowire()
-                ->constructorParameter('mediaFileReleaseRepository', get(MediaFileReleaseRepository::class)),
+                ->constructorParameter('mediaFileReleaseRepository', get(MediaFileReleaseRepository::class))
+                ->constructorParameter('renumberedFiles', get(\App\Tasks\Batch\Processors\RenumberedFilesFollowUp::class)),
             DiscoveredFilesRecorder::class                    => autowire(),
             BatchProgressBridge::class                        => autowire(),
             WorkerBatchProgressListenerFactory::class         => autowire(),

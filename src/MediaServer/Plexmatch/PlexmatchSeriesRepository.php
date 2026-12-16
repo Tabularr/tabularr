@@ -318,49 +318,24 @@ class PlexmatchSeriesRepository
             return Result::success('No series there.', LogLevel::Debug);
         }
         $series = PlexmatchSeries::fromRow($row->getValue());
-        $wrong = $this->shownWrong($series->id);
-        if ($wrong->isFailure()) {
-            return $wrong;
+        $marked = $this->shownWrong($series->id);
+        if ($marked->isFailure()) {
+            return $marked;
         }
-        $notKnown = $this->notKnown($series->id);
-
-        return $notKnown->isFailure() ? $notKnown : Result::successWithObject($series->withShownWrong($wrong->getValue(), $notKnown->getValue()), '', LogLevel::Debug);
-    }
-
-    /**
-     * How many of the series' files outside the specials each enabled media server holds, does not
-     * show wrong, and Tabularr cannot tell, by the key of the server's connection, as the server's
-     * cell on an Episode Matching card counts them: the server does not show the file by the ID a
-     * proved match names ({@see ShownEpisodeRepository::shownKnown()}).
-     *
-     * @return Result<array<string, int>>
-     */
-    private function notKnown(int $titleId): Result
-    {
-        $known = $this->shown->shownKnown(new SqlPlaceholderAllocator());
-        $rows = $this->runner->fetchAll(
-            /* sql-identifier: IN_USE_IDS is a literal constant and shownKnown() is literal SQL over bound lists */
-            'SELECT c.config_key, COUNT(DISTINCT me.id) AS files
-               FROM media_entries me
-               JOIN media_volumes mv ON mv.id = me.media_volume_id AND mv.number <> 0
-              CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id
-               JOIN connections c ON c.id = s.connection_id AND ' . ConnectionInUseSql::row('c') . '
-              WHERE me.media_title_id = :media_title_id AND s.shown_episode IS NULL AND +s.connection_id IN ' . ConnectionInUseSql::IN_USE_IDS . '
-                AND NOT ' . $known->sql . '
-              GROUP BY c.config_key',
-            [':media_title_id' => [$titleId, SQLITE3_INTEGER]] + $known->bindings,
-            'plexmatch files not known',
-            LogCategory::forClass(self::class),
-        );
-        if ($rows->isFailure()) {
-            return $rows;
+        $shown = $this->shown->seriesOnServers([$series->id]);
+        if ($shown->isFailure()) {
+            return $shown;
         }
-        $counts = [];
-        foreach ($rows->getValue() as $row) {
-            $counts[RowCast::string($row['config_key'] ?? null)] = RowCast::int($row['files'] ?? null);
+        // The cells of the series' Episode Matching card count the same files, so the task never skips what
+        // the card offers it for. A special counts only where the guard marks it.
+        $wrong = $marked->getValue();
+        $notKnown = [];
+        foreach ($shown->getValue()[$series->id] ?? [] as $server) {
+            $wrong[$server['key']] = max($wrong[$server['key']] ?? 0, $server['another'] + $server['unmatched']);
+            $notKnown[$server['key']] = $server['unknown'];
         }
 
-        return Result::successWithArray($counts, '', LogLevel::Debug);
+        return Result::successWithObject($series->withShownWrong(array_filter($wrong), $notKnown), '', LogLevel::Debug);
     }
 
     /**
