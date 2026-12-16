@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Rename;
 
-use App\Connections\Registry\ConnectionTypes;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\TitleCutRules;
 use App\Core\Files\TitleFolderCut;
@@ -31,11 +30,9 @@ use App\Tasks\User\Manage\MovedAlong;
  * A title is planned once per run. Every video below its folder is measured, and the folder loses
  * the most characters any of them needs, cut by {@see TitleFolderCut}, so the year and the tags in
  * brackets or braces stay and no season folder, library root, or other folder changes. A title no
- * Sonarr or Radarr holds keeps its folder, and so does a folder whose name carries no ID tag that
- * every media server showing its library reads, because a media server matches a folder with no ID
- * by its name, and a shorter name can match another work. {@see KeptTitleFolderMove} has the media
- * manager move the folder and keeps the shorter name on purpose, so Rename Title Folders to Match
- * Media Manager never gives the long name back.
+ * Sonarr or Radarr holds keeps its folder. {@see KeptTitleFolderMove} has the media manager move the
+ * folder and keeps the shorter name on purpose, so Rename Title Folders to Match Media Manager never
+ * gives the long name back.
  */
 class TitleFolderShortening
 {
@@ -56,7 +53,6 @@ class TitleFolderShortening
         private readonly RenamedNameFitter $fitter,
         private readonly SidecarFiles $sidecarFiles,
         private readonly ResultHandler $resultHandler,
-        private readonly ShorterFolderNameId $shorterNameId,
     ) {}
 
     /** Forgets the plans and moves of the last run, because the task object outlives a run. */
@@ -190,10 +186,6 @@ class TitleFolderShortening
         if ($context === null || $this->folderMove->renamerFor($titlePath) === null) {
             return TitleFolderPlan::kept($titlePath, 'no Sonarr or Radarr holds its title');
         }
-        $noId = $this->withoutAnId($titlePath, $context->type, $manager);
-        if ($noId !== null) {
-            return TitleFolderPlan::kept($titlePath, $noId, $manager);
-        }
         $newTitlePath = PathNormalizer::join(dirname($titlePath), $newName);
         $taken = $this->takenBy($titlePath, $newTitlePath, $manager);
         if ($taken !== null) {
@@ -231,22 +223,6 @@ class TitleFolderShortening
         }
 
         return null;
-    }
-
-    /**
-     * Why the folder keeps its name when its name carries no ID tag that every media server
-     * showing its library reads, with how to add one through the media manager's folder format,
-     * or null when it carries one.
-     */
-    private function withoutAnId(string $titlePath, string $managerType, string $manager): ?string
-    {
-        $reason = $this->shorterNameId->missing($titlePath, ConnectionTypes::find($managerType)?->libraryKind);
-        if ($reason === null) {
-            return null;
-        }
-        $advice = $this->shorterNameId->adviceFor($titlePath, $managerType, $manager);
-
-        return $advice === null ? $reason : $reason . '. ' . $advice . ', and give the folder its new name with Rename Title Folders to Match Media Manager';
     }
 
     /**

@@ -20,6 +20,7 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\Location\MediaLocationMoveRepository;
 use App\Library\Paths\TitlePathResolver;
+use App\Library\Rename\EmptyIdTag;
 use App\Library\Rename\FilenameTemplate;
 use App\Library\Rename\FilenameTemplateEngine;
 use App\Library\Rename\NamingFormats;
@@ -46,8 +47,8 @@ use App\MetadataProvider\SearchMatchHolds;
  * manager. A folder that still has a name kept on purpose, or a name that Shorten Long Paths for
  * Windows or one of the {@see TitleFolderNameOptions} gave it, keeps it unless the run renames kept
  * names or works an option's name out again. A year that stands twice in the new name is kept once,
- * as {@see RepeatedYear} says. A new name that loses an ID tag a
- * media server matches the folder by is refused, because the server would match the folder by its
+ * as {@see RepeatedYear} says, and an ID tag that holds no ID is left out, as {@see EmptyIdTag}
+ * says. A new name that loses an ID tag a media server matches the folder by is refused, because the server would match the folder by its
  * name and could match another work, while a folder that had no ID tag loses nothing by a better
  * name. A folder or file already at the new name fails the title, and a `Specials` folder keeps
  * its name, because the Season Folder Format names numbered seasons.
@@ -70,7 +71,6 @@ class TitleFolderTemplateRename
         private readonly NamingFormats $namingFormats,
         private readonly TemplateContextSource $contexts,
         private readonly MediaServerFolderIds $folderIds,
-        private readonly ShorterFolderNameId $shorterNameId,
         private readonly FileTransfer $fileTransfer,
         private readonly TitleFolderFileUse $fileUse,
         private readonly MediaLocationMoveRepository $storedPaths,
@@ -140,7 +140,7 @@ class TitleFolderTemplateRename
         if ($newName['name'] === null) {
             return TitleFolderTemplatePlan::keeps($titlePath, TitleFolderTemplateState::FormatGivesNoName, $titleFormat->label() . ': ' . $newName['reason']);
         }
-        $given = RepeatedYear::keptOnce($newName['name']);
+        $given = RepeatedYear::keptOnce(EmptyIdTag::leftOut($newName['name']));
         $name = $nameOptions === null ? $given : $nameOptions->nameFor($given);
         $reason = $nameOptions === null ? '' : $nameOptions->reasonFor($given);
         $seasons = [];
@@ -162,15 +162,6 @@ class TitleFolderTemplateRename
             $standing = $this->libraryHoldsAt($titlePath, $newTitlePath, 'title folder');
             if ($standing !== null) {
                 return $standing;
-            }
-            $noId = MediaTitleFolderChoice::cutsTheTitle($reason) ? $this->shorterNameId->missing($newTitlePath, $context->scope) : null;
-            if ($noId !== null) {
-                return TitleFolderTemplatePlan::keeps($titlePath, TitleFolderTemplateState::NoIdToShorten, sprintf(
-                    'The title folder keeps its name, because %s. The %s on the File Naming settings page writes the ID, such as %s, once the library knows it.',
-                    $noId,
-                    $titleFormat->label(),
-                    self::idExample($context->scope),
-                ));
             }
             $dropped = $this->droppedId($titlePath, $newTitlePath, $context->scope, $titleFormat);
             if ($dropped !== null) {
@@ -395,32 +386,49 @@ class TitleFolderTemplateRename
         }
         $before = array_column($this->folderIds->serversWithoutAnId($titlePath, $kind), 'tags', 'name');
         $after = array_column($this->folderIds->serversWithoutAnId($newTitlePath, $kind), 'tags', 'name');
-        $lost = array_values(array_diff(array_keys($after), array_keys($before)));
-        $example = self::idExample($kind);
+        $lost = array_diff_key($after, $before);
         if ($lost !== []) {
             return sprintf(
                 'The new folder name holds no ID that %s %s, and the folder name now holds one, so %s could match the new folder name to another work. Add the ID to the %s on the File Naming settings page, such as %s.',
-                ListWords::bounded($lost),
+                ListWords::bounded(array_keys($lost)),
                 count($lost) === 1 ? 'reads' : 'read',
-                count($lost) === 1 ? $lost[0] : 'they',
+                count($lost) === 1 ? array_key_first($lost) : 'they',
                 $format->label(),
-                $example,
+                self::idExample($kind, array_values($lost)),
             );
         }
         if ($before === [] && $after === [] && FolderIdParser::carriesId($titlePath) && !FolderIdParser::carriesId($newTitlePath)) {
             return sprintf(
                 'The new folder name holds no ID, and the folder name now holds one, so a library scan could match the new folder name to another work. Add the ID to the %s on the File Naming settings page, such as %s.',
                 $format->label(),
-                $example,
+                self::idExample($kind, []),
             );
         }
 
         return null;
     }
 
-    /** An ID tag a folder format can hold, as the format writes it. */
-    private static function idExample(?MediaKind $kind): string
+    /**
+     * An ID tag for a folder format, as the format writes it, in a spelling that every one of the
+     * media servers with these tags reads, or that the first of them reads when they share none.
+     *
+     * @param list<list<string>> $serverTags
+     */
+    private static function idExample(MediaKind $kind, array $serverTags): string
     {
+        $tokens = $kind === MediaKind::Series
+            ? ['tvdb' => '{TvdbId}', 'tmdb' => '{TmdbId}', 'imdb' => '{ImdbId}']
+            : ['imdb' => '{ImdbId}', 'tmdb' => '{TmdbId}'];
+        $shared = $serverTags === [] ? [] : array_intersect(...$serverTags);
+        $read = $shared !== [] ? $shared : $serverTags[0] ?? [];
+        foreach ($tokens as $provider => $token) {
+            foreach (['{' . $provider . '-' => '}', '[' . $provider . 'id-' => ']'] as $tag => $close) {
+                if ($read === [] || in_array($tag, $read, true)) {
+                    return $tag . $token . $close;
+                }
+            }
+        }
+
         return $kind === MediaKind::Series ? '{tvdb-{TvdbId}}' : '{imdb-{ImdbId}}';
     }
 }

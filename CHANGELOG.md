@@ -182,12 +182,11 @@ All notable changes to this project are documented here. The format follows
   Special Characters replaces the symbols in the new folder name, as Replace Special Characters in
   Filenames does in a file name. Shorten Long Titles cuts a title longer than Most Characters in the
   Title, 50 at first, after a whole word, with three dots. The year and the tags, such as
-  `{tvdb-371980}`, are never cut, and an ID tag never changes. A title is cut only when its folder
-  name holds an ID that each media server showing it reads, because a media server could match a
-  shorter name without an ID to another series or movie. Sonarr or Radarr moves the folder of a
-  title it manages, so it holds the new name too. The folder keeps the name an option gave it in later
-  runs, schedules, and Find Renamed Title Folders, which say which option gave it, and Rename Kept
-  Folder Names gives the full name back.
+  `{tvdb-371980}`, are never cut, and an ID tag never changes. When a folder name holds no ID, a media
+  server could match the shorter name to another series or movie. Sonarr or Radarr moves the folder of
+  a title it manages, so it holds the new name too. The folder keeps the name an option gave it in
+  later runs, schedules, and Find Renamed Title Folders, which say which option gave it, and Rename
+  Kept Folder Names gives the full name back.
 - **Connections — A rule's tags reach Plex, Jellyfin, and Emby too.** Send to Connections in an Auto
   Tagging rule lists every Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby connection that is on,
   the same connections a tag's own Link a Connection Tag lists. A checked Plex, Jellyfin, or Emby
@@ -224,6 +223,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Library — Shorten the Title Folder shortens a folder whatever ID its name holds.** This option of
+  Shorten Long Paths for Windows kept a folder's name when it held no ID that each media server reads,
+  and it did not know that Jellyfin reads an ID such as `{tvdb-371980}` since 12.0. With the option on,
+  such a folder now gets the shorter name too. When a folder name holds no ID, a media server could
+  match the shorter name to another series or movie.
 - **Tasks — A language option covers every way the language is written.** Remove Audio Tracks and
   Remove Subtitle Tracks now remove a track they kept before: with `pt-BR` in their list of languages
   to remove, a track tagged `pob` goes too, and with `zh-TW`, one tagged `zhtw`. In every other task
@@ -429,6 +433,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A title folder gets no empty ID tag.** Sonarr and Radarr write an empty tag, such as
+  `{tmdb-}`, into the folder name of a title whose ID they do not know, and Rename Title Folders to
+  Match Media Manager gave the folder that name. The tag is now left out, and Find Renamed Title
+  Folders no longer lists a folder only because the tag is not in its name. A folder that has an empty
+  tag today is offered the name without it, and a folder gets the whole tag once Sonarr or Radarr knows
+  the ID.
 - **Tasks — A task on a file and a task on its folder no longer change files at the same time.** A
   task started on one episode could run beside a task that was renaming the episode's whole series,
   so the file could move while the first task was about to work on it. The two now take turns, and
