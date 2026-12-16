@@ -93,7 +93,7 @@ Sonarr numbers and names the episodes of daily and anime series their own way, s
 
 ### An artist Lidarr holds already is skipped
 
-Lidarr adds whole artists, so an album whose artist Lidarr still has is skipped, even when the album itself is gone. Monitor the album in Lidarr instead.
+Lidarr adds whole artists, so an album whose artist Lidarr still has is skipped with "Lidarr holds this artist already", even when the album itself is gone. Monitor the album in Lidarr instead.
 
 ### An album the metadata profile leaves out stays out
 

@@ -653,7 +653,7 @@ final class BatchTaskAdapterTest extends TestCase
             ),
             $jobSettings,
             self::createStub(LoggerInterface::class),
-            self::createStub(ResultHandler::class),
+            new ResultHandler(self::createStub(LoggerInterface::class)),
             $tagScope,
         );
     }
@@ -1248,6 +1248,7 @@ final class BatchTaskAdapterTest extends TestCase
             self::createStub(TaskProgressReporter::class),
         );
         self::assertSame([true, 'Task failed: Batch exploded.'], [$result->isRuntimeFailure(), $result->getMessage()]);
+        self::assertNotNull($result->eventKey(), 'The worker logs the failure again, and the key makes both lines one row on the Events page.');
     }
 
     /**

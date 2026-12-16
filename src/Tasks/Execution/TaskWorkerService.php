@@ -324,11 +324,9 @@ class TaskWorkerService
             // A run that waited and looks again has started before, and its row kept the time.
             $this->runWait->beginRun($job->startedAt !== null);
             $this->deadline->bindJob($jobId, $this->taskJobLifecycleRepository, $this->resultHandler);
-            $result = $this->executeJob($jobId, $job, $taskKey, $jobTargetPaths, $jobPrimaryPath);
-
-            // The worker logs the result again once the run's log scope is closed, where an error
-            // of a run that writes no log file would reach Tabularr's log, so it is logged here.
-            return $writesLogFile ? $result : $result->log($this->resultHandler, __METHOD__)->withLogLevel(LogLevel::Debug);
+            // Logged while the run's scopes are open, so a failure is in the run's saved log and is
+            // an event of the run, and a run that writes no log file adds nothing to Tabularr's log.
+            return $this->executeJob($jobId, $job, $taskKey, $jobTargetPaths, $jobPrimaryPath)->log($this->resultHandler, __METHOD__);
         } finally {
             // The same boundary for the same reason: the run environment is process-scoped
             // state, and every return path passes through this one clear.

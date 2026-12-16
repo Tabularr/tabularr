@@ -125,8 +125,11 @@ class AddToMediaManager extends AbstractBatchProcessor implements SettlesLibrary
     #[SkipReason(when: 'The media manager that held the title is of a kind that cannot add one.', blocked: true)]
     private const string CANNOT_ADD = '{manager} cannot add titles';
 
-    #[SkipReason(when: 'The media manager holds the title already, or for music the artist. Nothing about it changes.')]
+    #[SkipReason(when: 'The media manager holds the title already. Nothing about it changes.')]
     private const string ALREADY_HELD = '{manager} holds this title already';
+
+    #[SkipReason(when: 'Lidarr holds the artist of the album already. Nothing about the artist or the album changes.')]
+    private const string ARTIST_HELD = '{manager} holds this artist already';
 
     #[SkipReason(when: '*Skip Unmonitored Titles* is on, and the media manager held the title unmonitored, or for music held none of the artist\'s chosen albums monitored.')]
     private const string NOT_MONITORED = 'The title was not monitored when its media manager last held it';
@@ -345,7 +348,11 @@ class AddToMediaManager extends AbstractBatchProcessor implements SettlesLibrary
 
         $added = $adder->add($destination->getValue(), $addition, $this->runOptions->isDryRun())->log($this->resultHandler, __METHOD__);
         if ($added->getStatus() === ResultStatus::NoOp) {
-            return self::skip(TaskSkip::of(self::ALREADY_HELD, manager: $manager), $manager);
+            $held = $first->kind === MediaKind::Music
+                ? TaskSkip::of(self::ARTIST_HELD, manager: $manager)
+                : TaskSkip::of(self::ALREADY_HELD, manager: $manager);
+
+            return self::skip($held, $manager);
         }
         if ($added->isFailure()) {
             return self::fail($added, $manager);

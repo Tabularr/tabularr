@@ -518,6 +518,13 @@ All notable changes to this project are documented here. The format follows
 - **UI — A language chip in Edit Subtitles says its subtitle again after a filter hid it.** The tooltip
   of a chip beside a video names its subtitle, and it was empty once a filter had hidden the subtitle
   and shown it again.
+- **Tasks — A failed run says its reason once on the Events page.** A run that an error stopped listed
+  the same "Task failed" row twice, and one of the two did not name the run. It is one row of that run
+  now.
+- **Tasks — Add Titles Back to Media Manager says that Lidarr holds the artist.** An album you removed
+  from Lidarr while its artist stayed was skipped with "Lidarr holds this title already", which was
+  not true of the album. The task adds whole artists, so it now says "Lidarr holds this artist
+  already".
 - **Tasks — Write to Log File decides for a run you start in the browser.** The option did nothing for
   a run started in the browser, by a schedule, or by a trigger, which always wrote a log file. A run
   with it off now writes none, and its warnings and errors stay out of Tabularr's log, while the Task

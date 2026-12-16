@@ -291,6 +291,19 @@ final class AddToMediaManagerTest extends TestCase
         self::assertSame(ItemResolution::Failed, $outcome->resolution);
     }
 
+    /** Lidarr adds whole artists, so an album is skipped for its artist, whether or not Lidarr has the album. */
+    public function testAnAlbumIsSkippedBecauseItsArtistIsHeldAlready(): void
+    {
+        $album = $this->title('album', 'Kid A', '/music/Radiohead/Kid A (2000)', artistId: 'artist-1', releaseGroup: 'rg-2');
+        $this->file($album, '/music/Radiohead/Kid A (2000)/01.flac', '2026-11-01 00:00:00');
+        $this->heldBy($album, 'lidarr', 'Lossless', true, artistId: 'artist-1', releaseGroup: 'rg-2', artistName: 'Radiohead');
+        $this->answer = Result::noOp('Fake Main holds Radiohead already.');
+        $task = $this->task(['/music']);
+        $this->provide($task);
+
+        self::assertSame('Fake Main holds this artist already', $this->summary($task->settledOutcome('/music/Radiohead/Kid A (2000)/01.flac')));
+    }
+
     public function testADryRunAddsNothingAndReportsWhatWouldChange(): void
     {
         $show = $this->title('series', 'Show', '/tv/Show', tvdbId: 1);

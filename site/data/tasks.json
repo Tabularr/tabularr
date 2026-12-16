@@ -6207,7 +6207,11 @@
                 },
                 {
                     "reason": "{manager} holds this title already",
-                    "when": "The media manager holds the title already, or for music the artist. Nothing about it changes."
+                    "when": "The media manager holds the title already. Nothing about it changes."
+                },
+                {
+                    "reason": "{manager} holds this artist already",
+                    "when": "Lidarr holds the artist of the album already. Nothing about the artist or the album changes."
                 },
                 {
                     "reason": "The title was not monitored when its media manager last held it",

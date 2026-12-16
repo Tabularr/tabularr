@@ -81,6 +81,9 @@ final class TaskWorkerServiceCoverageTest extends TestCase
     /** @var list<bool> Whether a log file took the process's lines as each run's events were stored. */
     private array $savedWhileLoggingToFile = [];
 
+    /** @var list<list<string>> The errors logged by the time each run's events were stored. */
+    private array $errorsWhenStored = [];
+
     /** @var list<string|false> what each run told the processes it starts about its log file */
     private array $saidToChildren = [];
 
@@ -170,6 +173,7 @@ final class TaskWorkerServiceCoverageTest extends TestCase
         $eventFlusher = self::createStub(EventFlusher::class);
         $eventFlusher->method('flush')->willReturnCallback(function (): void {
             $this->savedWhileLoggingToFile[] = $this->runOptions?->logsToFile() ?? false;
+            $this->errorsWhenStored[] = $this->logger->messagesAt(LogLevel::Error);
         });
         $this->deadline = new TaskDeadline(new SettableMonotonicClock());
         $this->worker = new TaskWorkerService(
@@ -262,12 +266,12 @@ final class TaskWorkerServiceCoverageTest extends TestCase
     }
 
     /**
-     * The worker logs each run's result after the run's log scope closed, so the failure of a run
-     * with its log file off comes back as a debug line and stays out of Tabularr's log.
+     * A run logs its failure before its events are stored, so the row belongs to the run, and once,
+     * so the failure of a run with its log file off stays out of Tabularr's log.
      */
     #[\PHPUnit\Framework\Attributes\TestWith([false])]
     #[\PHPUnit\Framework\Attributes\TestWith([true])]
-    public function testTheFailureOfARunWithItsLogFileOffStaysOutOfTheLog(bool $writes): void
+    public function testARunLogsItsFailureOnceAndAsItsOwn(bool $writes): void
     {
         $this->definition = (new TaskRegistry())->get(TaskKeys::of(FindMixedResolution::class));
         $this->runOptions = new RunOptions([], ['formatting' => false]);
@@ -277,7 +281,8 @@ final class TaskWorkerServiceCoverageTest extends TestCase
         $result = $this->worker->runJob(1);
 
         self::assertTrue($result->isFailure());
-        self::assertSame($writes, $result->getLogLevel() !== LogLevel::Debug);
+        self::assertSame([['Invalid target.']], $this->errorsWhenStored);
+        self::assertSame(['Invalid target.'], $this->logger->messagesAt(LogLevel::Error));
         self::assertSame('failed', $this->db->querySingle('SELECT status FROM jobs WHERE id = 1'));
     }
 
