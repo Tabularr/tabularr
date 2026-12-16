@@ -485,8 +485,10 @@ All notable changes to this project are documented here. The format follows
   them files, and Tabularr read only the first file of each episode, so a second copy was never looked
   at. A series with a copy of S01E03 that held S01E05 said "8 files" and "8 of 8", and a media server's
   cell said *All correct*. The cell now says "8 episodes", and so do its heading's tooltip, the
-  *Closest* tooltips, and the line under a card's title, such as "2 episodes are to review in TMDB
-  Aired". *Compare Episodes* lists each further copy of an episode in a row of its own under the
+  *Closest* tooltips, and the line under a card's title in each of its forms, such as "2 episodes
+  are to review in TMDB Aired" and "No order has every episode at the same episode number. In the
+  closest, TVDB Aired, 5 episodes are at another number, 2 are to review, and 1 is not in this
+  order." *Compare Episodes* lists each further copy of an episode in a row of its own under the
   episode's file, tagged *Copy*, with the episode title its file name gives and the whole file name in
   the tooltip. A copy whose file name gives another episode's title, or numbers another episode, makes
   its episode one to review in every order, so the order no longer reads "8 of 8" and the server's cell

@@ -219,6 +219,55 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
         self::assertLessThanOrEqual($owedAt, time(), 'The test ran before the owed read 5 minutes after the change.');
     }
 
+    /**
+     * A series that holds a copy of an episode, a second file Plex plays on the episode's item, is
+     * counted at a read between the owed reads as at an owed read: both find the same files still
+     * waiting, and the copy adds no file to them, because it waits or moves with the item that plays it.
+     */
+    public function testASeriesWithACopyCountsTheSameAtAReadBetweenAsAtAnOwedRead(): void
+    {
+        $this->dbFile(1022, 102, 'S01E02 - 720p.mkv', 5102);
+        $shown = $this->orders->shown['900'];
+        $shown[1] = new ServerEpisode('5102', 1, 2, 'plex://b', 'Title of plex://b', paths: ['/data/Some Show/S01E02.mkv', '/data/Some Show/S01E02 - 720p.mkv']);
+        $this->orders->shown['900'] = array_values($shown);
+        $this->setLagging();
+        self::assertSame(1, $this->service()->run(), 'The read a minute after the change finds the files not moved.');
+        $first = $this->waitingLabels();
+        self::assertNotSame([], $first);
+        self::assertSame(count($first), count(array_unique($first)), 'The copy adds no file to those that wait.');
+        $this->exec('CREATE TABLE runtime.kept_follow_up AS SELECT * FROM runtime.mediaserver_order_follow_ups');
+        $this->moveFiles(['5102']);
+
+        $this->betweenDue(120);
+        self::assertSame(1, $this->service()->run());
+        $between = $this->waitingLabels();
+
+        $this->exec('DELETE FROM runtime.mediaserver_order_follow_ups');
+        $this->exec('INSERT INTO runtime.mediaserver_order_follow_ups SELECT * FROM runtime.kept_follow_up');
+        $this->due();
+        self::assertSame(1, $this->service()->run());
+
+        self::assertSame($this->waitingLabels(), $between, 'A read between and an owed read find the same files waiting.');
+        self::assertNotContains('S01E02 Two', $between, 'The episode whose item plays the copy moved, with both its files.');
+        self::assertSame(count($first) - 1, count($between));
+    }
+
+    /**
+     * The files of the series' follow-up that still wait, by their labels.
+     *
+     * @return list<string>
+     */
+    private function waitingLabels(): array
+    {
+        $text = $this->db->querySingle('SELECT waiting_json FROM runtime.mediaserver_order_follow_ups');
+        self::assertIsString($text);
+        $kept = json_decode($text, true);
+        self::assertIsArray($kept);
+        self::assertIsArray($kept['files'] ?? null);
+
+        return array_values(array_map(static fn(mixed $file): string => is_array($file) ? RowCast::string($file['label'] ?? null) : '', $kept['files']));
+    }
+
     /** While the server is still applying the order, the card names the owed read 5 minutes after the change, not a read between. */
     public function testTheCardNamesTheOwedReadNotAReadBetween(): void
     {

@@ -483,7 +483,7 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = $render($noMatch);
         self::assertStringContainsString($callout, $html);
-        self::assertStringContainsString('No order has every file at the same episode number. In the closest, <span class="order-name">TVDB Aired</span>, 5 files are at another number, 2 are to review, and 1 matches no episode.', $html);
+        self::assertStringContainsString('No order has every episode at the same episode number. In the closest, <span class="order-name">TVDB Aired</span>, 5 episodes are at another number, 2 are to review, and 1 is not in this order.', $html);
         self::assertLessThan(strpos($html, 'class="pm-seasons-box"'), strpos($html, 'data-card-reason'), 'The callout stands under the title, before the season table.');
         self::assertStringContainsString($callout, $render($noMatch, 'thetvdb|aired:'), 'A card open on an order keeps it.');
 

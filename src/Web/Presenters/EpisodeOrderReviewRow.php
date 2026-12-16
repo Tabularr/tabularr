@@ -914,11 +914,11 @@ final readonly class EpisodeOrderReviewRow
     /**
      * What the card's info callout says of the series that its season table cannot show: that TVDB
      * lists the series in a random order while files of that order wait for it, then what keeps the
-     * closest order from fitting, each kind of file counted apart, or the files to review in the
-     * order that has every other file at its number. An order that has every file at its number
-     * gets no sentence, because the table shows its count, its Closest tag, and the icon of each
-     * app that uses it, and what each media server shows is in that server's column, through {@see
-     * seasonTable()}. '' when nothing is left to say.
+     * closest order from fitting, each kind of episode counted apart, or the episodes to review in
+     * the order that has every other episode at its number, so every form of it counts episodes. An
+     * order that has every episode at its number gets no sentence, because the table shows its count,
+     * its Closest tag, and the icon of each app that uses it, and what each media server shows is in
+     * that server's column, through {@see seasonTable()}. '' when nothing is left to say.
      */
     public function reason(): OrderNamedText
     {
@@ -960,11 +960,11 @@ final readonly class EpisodeOrderReviewRow
             $kinds = array_values(array_filter([
                 [$score->other, 'is at another number', 'are at another number'],
                 [$score->toReview(), 'is to review', 'are to review'],
-                [$score->missing, 'matches no episode', 'match no episode'],
+                [$score->missing, 'is not in this order', 'are not in this order'],
             ], static fn(array $kind): bool => $kind[0] > 0));
-            $parts = array_map(static fn(array $kind, int $index): string => ($index === 0 ? CountFormatter::withNoun($kind[0], 'file', 'files') : CountFormatter::format($kind[0])) . ' ' . CountFormatter::noun($kind[0], $kind[1], $kind[2]), $kinds, array_keys($kinds));
+            $parts = array_map(static fn(array $kind, int $index): string => ($index === 0 ? CountFormatter::withNoun($kind[0], 'episode', 'episodes') : CountFormatter::format($kind[0])) . ' ' . CountFormatter::noun($kind[0], $kind[1], $kind[2]), $kinds, array_keys($kinds));
 
-            return OrderNamedText::of('No order has every file at the same episode number. In the closest, ', OrderNamedText::name($best->name()), ', ' . ListWords::joined($parts) . '.');
+            return OrderNamedText::of('No order has every episode at the same episode number. In the closest, ', OrderNamedText::name($best->name()), ', ' . ListWords::joined($parts) . '.');
         }
         $review = $fitting->score?->toReview() ?? 0;
         if ($review > 0) {

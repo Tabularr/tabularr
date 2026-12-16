@@ -1703,7 +1703,8 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
 - An Episode Matching card holds one order at a time, the card's order, which nothing remembers. A
   card opens with none, and its info callout says only what the season table cannot show, from
   `EpisodeOrderReviewRow::reason()`, `noteText()`, and `wrongOnServers()`, the same whichever order
-  the card is open on. Clicking an order's name in the
+  the card is open on. Every form of `reason()` counts episodes, as the On Disk cell does, while a
+  server's line counts the files the server shows. Clicking an order's name in the
   season table draws the card again open on that order through `GET
   /partials/title/{id}/episode-order-card` with `card_order`, the order's `service|value`, and
   clicking it again draws it closed. The article carries `card_order` in its `hx-vals`, which htmx

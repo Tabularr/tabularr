@@ -542,7 +542,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
         $short = self::row(EpisodeOrderGroup::Needs, [1 => 3], [self::line('Aired', 'aired:', [1 => 3], new EpisodeOrderScore(1, 2, 0, 0, null), best: true)]);
 
         self::assertSame('', (string) $fits->reason());
-        self::assertSame('No order has every file at the same episode number. In the closest, TMDB Aired, 2 files are at another number.', (string) $short->reason());
+        self::assertSame('No order has every episode at the same episode number. In the closest, TMDB Aired, 2 episodes are at another number.', (string) $short->reason());
     }
 
     /**

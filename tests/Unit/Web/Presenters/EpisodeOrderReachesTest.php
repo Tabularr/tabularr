@@ -28,28 +28,34 @@ use PHPUnit\Framework\TestCase;
 final class EpisodeOrderReachesTest extends TestCase
 {
     /**
-     * The reason says what keeps the closest order from having every file at its number, each kind
-     * of file counted apart, and the files to review in an order that has every other file at its
-     * number. An order that has every file at its number gets no sentence, TMDB's or TheTVDB's,
+     * The reason says what keeps the closest order from having every episode at its number, each kind
+     * of episode counted apart, and the episodes to review in an order that has every other episode at
+     * its number, so every form of it counts episodes, one and many alike (OPEN_PICKS 687 1, option A).
+     * An order that has every file at its number gets no sentence, TMDB's or TheTVDB's,
      * because the card's season table shows it by its count and its Closest tag.
      */
     public function testTheReasonSaysWhatKeepsTheClosestFromEveryFileAndNothingOfAnOrderThatFits(): void
     {
         self::assertSame('', (string) self::row([self::dvd(), self::aired(), self::tvdb()])->reason(), 'A TMDB order that fits gets no sentence.');
         self::assertSame(
-            'No order has every file at the same episode number. In the closest, TMDB Aired, 3 files are at another number.',
+            'No order has every episode at the same episode number. In the closest, TMDB Aired, 3 episodes are at another number.',
             (string) self::row([self::aired(best: true), self::tvdb(new EpisodeOrderScore(6, 4, 0, 0, null))])->reason(),
         );
         self::assertSame('', (string) self::row([self::aired(best: true), self::tvdb()])->reason(), 'TheTVDB\'s order that fits where no TMDB order does gets no sentence either.');
         self::assertSame('', (string) self::row([])->reason(), 'A series with no counted order says nothing.');
         self::assertSame(
-            'No order has every file at the same episode number. In the closest, TVDB Aired, 5 files are at another number, 2 are to review, and 1 matches no episode.',
+            'No order has every episode at the same episode number. In the closest, TVDB Aired, 5 episodes are at another number, 2 are to review, and 1 is not in this order.',
             (string) self::row([self::tvdb(new EpisodeOrderScore(2, 5, 2, 1, null))])->reason(),
-            'Each kind of file that keeps the closest order from fitting is counted apart.',
+            'Each kind of episode that keeps the closest order from fitting is counted apart.',
         );
         self::assertSame(
-            'No order has every file at the same episode number. In the closest, TVDB Aired, 1 file matches no episode.',
+            'No order has every episode at the same episode number. In the closest, TVDB Aired, 1 episode is not in this order.',
             (string) self::row([self::tvdb(new EpisodeOrderScore(9, 0, 0, 1, null))])->reason(),
+        );
+        self::assertSame(
+            'No order has every episode at the same episode number. In the closest, TVDB Aired, 1 episode is at another number, 1 is to review, and 2 are not in this order.',
+            (string) self::row([self::tvdb(new EpisodeOrderScore(6, 1, 1, 2, null))])->reason(),
+            'One episode and many are counted as episodes alike.',
         );
         self::assertSame(
             '4 episodes are to review in TVDB Aired, which has every other episode at its number.',
