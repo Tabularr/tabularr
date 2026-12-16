@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Process;
 
 use App\Config\AppDataRoot;
+use App\Config\Cli\RunEnvironment;
 use App\Core\Process\DetachedProcess;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -23,6 +25,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  */
 final class DetachedProcessTest extends TestCase
 {
+    use AssertsResults;
     use CreatesTemporaryDirectories;
 
     /** Generous enough for a cold CreateProcess, far below the child's sleep. */
@@ -101,6 +104,30 @@ final class DetachedProcessTest extends TestCase
             $this->waitForFile($marker, self::MAX_OUTPUT_WAIT_SECONDS),
             'The child never wrote its marker, so nothing was actually spawned.',
         );
+    }
+
+    /**
+     * A detached process outlives the run that started it, so it learns nothing of that run. One that
+     * learned that the run writes no log file would keep its own errors out of every log file.
+     */
+    public function testAProcessARunStartsLearnsNothingOfTheRun(): void
+    {
+        $marker = $this->tempDir . '/run.txt';
+        $script = $this->tempDir . '/run.php';
+        file_put_contents($script, '<?php file_put_contents(' . var_export($marker . '.part', true) . ", json_encode([getenv('TASK_JOB_ID'), getenv('TASK_WRITES_LOG_FILE')])); rename(" . var_export($marker . '.part', true) . ', ' . var_export($marker, true) . ');');
+        putenv('TASK_JOB_ID=77');
+        putenv(RunEnvironment::WRITES_LOG_FILE . '=0');
+        try {
+            self::assertSucceeded(DetachedProcess::spawnWindows('"' . PHP_BINARY . '" -f "' . $script . '"', $this->tempDir . '/run.log'));
+        } finally {
+            putenv('TASK_JOB_ID');
+            putenv(RunEnvironment::WRITES_LOG_FILE);
+        }
+
+        self::assertTrue($this->waitForFile($marker, self::MAX_OUTPUT_WAIT_SECONDS), 'The child never wrote its marker.');
+        $told = json_decode((string) file_get_contents($marker), true);
+        self::assertIsArray($told);
+        self::assertSame([], array_filter($told), 'Each variable is empty, which the process reads as not set.');
     }
 
     public function testEnvironmentIsLayeredOverTheParentRatherThanReplacingIt(): void

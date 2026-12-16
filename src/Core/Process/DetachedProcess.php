@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Process;
 
+use App\Config\Cli\RunEnvironment;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
@@ -47,7 +48,9 @@ use App\Core\Utils\ProcessUtils;
  *  - the environment is merged rather than replaced, because `proc_open` with an explicit
  *    `$env` array replaces the child's whole environment and would drop `PATH`. Merging over
  *    `getenv()` also carries a `putenv()` value set at runtime, which is how `TABULARR_DATA_DIR`
- *    reaches a child, as tests/Visual/prepare-fixture.php relies on.
+ *    reaches a child, as tests/Visual/prepare-fixture.php relies on. The variables a run hands to
+ *    its own processes, {@see RunEnvironment}, are the exception and arrive blank, because the child
+ *    outlives the run.
  *
  * On POSIX, {@see spawnPosix()} runs the shell command
  * {@see ProcessUtils::detachedShellCommand()} composed, which backgrounds the child and
@@ -133,6 +136,7 @@ final class DetachedProcess
      */
     public static function spawnWindowsReturningPid(string $command, string $logFile, array $env = [], bool $inheritHandles = true): Result
     {
+        $env += RunEnvironment::blank();
         if (!$inheritHandles || self::needsNonInheritingSpawn(PHP_SAPI)) {
             return NonInheritingSpawn::spawn($command, $logFile, $env);
         }
@@ -231,7 +235,7 @@ final class DetachedProcess
      */
     public static function spawnPosix(string $shellCommand, #[\SensitiveParameter] array $env = []): Result
     {
-        $environment = ProcessEnvironment::forChild($env);
+        $environment = ProcessEnvironment::forChild($env + RunEnvironment::blank());
         if ($environment->isFailure()) {
             return Result::commandFailure($environment->getMessage())->withCategory(LogCategory::forClass(self::class));
         }

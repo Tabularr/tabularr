@@ -78,8 +78,8 @@ artist list Lidarr could not read. It is the same for Sonarr, Radarr, and Lidarr
 genres, and the IDs into `mediamanager_released_titles`, so
 [Add Titles Back](#adding-a-title-back) can add the title the way it was. No other code reads that
 table, so the title counts as unmanaged everywhere else. The row goes when the connection holds the
-title again, when the connection is deleted or its type changes, and when the title is purged, and a
-merge of two titles moves it along.
+title again, when the connection is deleted or its type changes, and when the title is purged. A
+merge of two titles moves it to the kept title, unless a media manager holds that title.
 
 A scan of some folders asks only the managers a library path over them is assigned to, so Lidarr
 takes no part in a scan of a movie folder. The decision reads the assignments and sends no

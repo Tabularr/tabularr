@@ -187,8 +187,10 @@ A run whose worker died is kept the same way when the reconciler ends it. The co
 most `SettingsRegistry::STOPPED_RUN_LOG_MAX_BYTES` of the newest lines, under a line saying
 the start is cut.
 
-A worker or a notification sender started while a run goes outlives the run, so its launcher passes
-`RunEnvironment::blank()` and it never counts as a child of that run.
+A worker, a notification sender, or any other process `DetachedProcess` starts while a run goes
+outlives the run, so it gets `RunEnvironment::blank()` and never counts as a child of that run. The
+fault that keeps a quiet run's saved log or events from being stored is Tabularr's own, so the worker
+ends the run's choice before it stores them, and a fatal error ends it too.
 
 Every PHP child sets `ConsoleOutput::ENV_VAR` itself. `"0"` is for a child whose output the
 parent reads, which is Read Missing MediaInfo's child alone, and `"1"` for every other, because an
