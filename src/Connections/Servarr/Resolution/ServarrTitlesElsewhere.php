@@ -37,7 +37,7 @@ use WeakMap;
 class ServarrTitlesElsewhere
 {
     /** @var WeakMap<ServarrCatalog, array<int, list<string>>> each catalog's item paths by provider ID */
-    private WeakMap $indexes;
+    private readonly WeakMap $indexes;
 
     public function __construct(
         private readonly MediaIdentityRepository $identities,
