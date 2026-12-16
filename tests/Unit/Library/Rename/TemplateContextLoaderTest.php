@@ -644,8 +644,8 @@ final class TemplateContextLoaderTest extends TestCase
 
         $values = $this->loader($db)->load([1])->getValue()[1];
 
-        $expected = ['seriescleantitle' => "The $clean", 'seriescleantitleyear' => "The $clean (2010)", 'seriescleantitlewithoutyear' => "The $clean",
-            'seriescleantitlethe' => "$clean, The", 'seriescleantitletheyear' => "$clean, The (2010)", 'seriescleantitlethewithoutyear' => "$clean, The",
+        $expected = ['seriescleantitle' => "The $clean", 'seriescleantitleyear' => "The $clean 2010", 'seriescleantitlewithoutyear' => "The $clean",
+            'seriescleantitlethe' => "$clean, The", 'seriescleantitletheyear' => "$clean, The 2010", 'seriescleantitlethewithoutyear' => "$clean, The",
             'moviecleantitle' => "The $clean", 'moviecleantitlethe' => "$clean, The", 'moviecleancollectionthe' => "$clean, The", 'episodecleantitle' => $clean,
             'seriestitle' => 'The Café Ðuß & Œuvre', 'movietitle' => 'The Café Ðuß & Œuvre', 'moviecollection' => 'The Café Ðuß & Œuvre', 'episodetitle' => 'Café Ðuß & Œuvre'];
         if ($holder !== null) {
@@ -671,6 +671,40 @@ final class TemplateContextLoaderTest extends TestCase
         yield 'Radarr holds the movie' => [MediaKind::Movie, 'radarr', '7.0.3.10918', null, $radarr];
         yield 'an early Radarr holds the movie' => [MediaKind::Movie, 'radarr', '4.7.5.7809', null, $radarr];
         yield 'no media manager has the movie' => [MediaKind::Movie, null, null, null, $radarr];
+    }
+
+    /**
+     * Every series title token of a title is the text Sonarr 4 and Sonarr 5 wrote for it in the lab,
+     * with an article, a year in the title, and signs.
+     *
+     * @param array<string, string> $written What Sonarr wrote for each token.
+     */
+    #[DataProvider('seriesTitleTokensOfSonarr')]
+    public function testASeriesTitleIsWrittenAsSonarrWritesIt(string $version, int $year, string $title, array $written): void
+    {
+        $db = $this->openDatabase();
+        $this->insertSeriesFile($db, 1, 'Show.mkv');
+        $db->exec("INSERT INTO mediamanager_titles (id, media_title_id, connection_id, service) VALUES (1, 1, 1, 'sonarr')");
+        $db->exec("INSERT INTO connection_versions VALUES ('main', '$version')");
+        $db->exec("UPDATE media_titles SET release_year = $year, title = '" . \SQLite3::escapeString($title) . "'");
+        $context = $this->loader($db)->load([1])->getValue()[1];
+
+        foreach ($written as $token => $expected) {
+            // An empty token takes the brackets around it along.
+            self::assertStringEndsWith($expected === '' ? ' xx' : " x[{$expected}]x", FilenameTemplateEngine::render('S{season:00}E{episode:00} x[{' . $token . '}]x', $context)->stem ?? '', $token);
+        }
+    }
+
+    /** @return iterable<string, array{string, int, string, array<string, string>}> */
+    public static function seriesTitleTokensOfSonarr(): iterable
+    {
+        $versions = json_decode((string) file_get_contents(dirname(__DIR__, 3) . '/Fixtures/sonarr-series-title-tokens.json'), true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($versions);
+        foreach ($versions as $version => $answers) {
+            foreach ($answers['titles'] as $title => $written) {
+                yield $version . ' ' . $title => [(string) $version, $answers['year'], (string) $title, $written];
+            }
+        }
     }
 
     /** The core field list stays aligned with the values buildContext sets directly. */

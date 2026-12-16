@@ -487,7 +487,7 @@ final class TemplateContextLoader implements TemplateContextSource
         $values['seriescleantitle'] = $title === '' ? null : ArrNameFormatter::cleanTitle($title, $letters);
         $values['moviecleantitle'] = $values['seriescleantitle'];
         $values['seriestitleyear'] = $title === '' ? null : ArrNameFormatter::titleYear($title, $year);
-        $values['seriescleantitleyear'] = $title === '' ? null : ArrNameFormatter::titleYear(ArrNameFormatter::cleanTitle($title, $letters), $year);
+        $values['seriescleantitleyear'] = $title === '' ? null : ArrNameFormatter::cleanTitle(ArrNameFormatter::titleYear($title, $year), $letters);
         $values['seriestitlewithoutyear'] = $title === '' ? null : ArrNameFormatter::titleWithoutYear($title);
         $values['seriescleantitlewithoutyear'] = $title === '' ? null : ArrNameFormatter::cleanTitle(ArrNameFormatter::titleWithoutYear($title), $letters);
         $values['seriestitlethe'] = $title === '' ? null : ArrNameFormatter::titleThe($title);
@@ -495,7 +495,7 @@ final class TemplateContextLoader implements TemplateContextSource
         $values['movietitlethe'] = $values['seriestitlethe'];
         $values['moviecleantitlethe'] = $values['seriescleantitlethe'];
         $values['seriestitletheyear'] = $title === '' ? null : ArrNameFormatter::titleYear(ArrNameFormatter::titleThe($title), $year);
-        $values['seriescleantitletheyear'] = $title === '' ? null : ArrNameFormatter::titleYear(ArrNameFormatter::cleanTitleThe($title, $letters), $year);
+        $values['seriescleantitletheyear'] = $title === '' ? null : ArrNameFormatter::cleanTitleThe(ArrNameFormatter::titleYear($title, $year), $letters);
         $values['seriestitlethewithoutyear'] = $title === '' ? null : ArrNameFormatter::titleWithoutYear(ArrNameFormatter::titleThe($title));
         $values['seriescleantitlethewithoutyear'] = $title === '' ? null : ArrNameFormatter::cleanTitleThe(ArrNameFormatter::titleWithoutYear($title), $letters);
         $values['seriestitlefirstcharacter'] = $title === '' ? null : ArrNameFormatter::titleFirstCharacter(ArrNameFormatter::titleThe($title));

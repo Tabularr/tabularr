@@ -364,7 +364,8 @@ All notable changes to this project are documented here. The format follows
   in its name write `Cafe` for "Café" and `Strasse` for "Straße". Rename from Template kept such letters
   before, so it would have given them back to files that Sonarr or Radarr had named without them. In a
   library that Sonarr 4 manages, the clean titles keep the letters, because Sonarr 4 does. The other
-  title tokens keep them too.
+  title tokens keep them too. `{Series CleanTitleYear}` and `{Series CleanTitleTheYear}` now write the
+  year without parentheses, as `The Show 2015`, which is how Sonarr writes it.
 - **Connections — Add Titles Back to Media Manager gives a series the type it had.** A daily series
   came back to Sonarr as Standard, and an anime series came back as Anime only when its genres
   included Anime. A series now comes back as the Standard, Daily, or Anime series it was. Only a

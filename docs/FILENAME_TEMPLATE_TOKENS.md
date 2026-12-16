@@ -216,13 +216,13 @@ a modifier outside the list above.
 | `{Series Title}` | `seriestitle` | `title.title` | Raw title. |
 | `{Series CleanTitle}` | `seriescleantitle` | `title.title` | Sonarr CleanTitle. |
 | `{Series TitleYear}` | `seriestitleyear` | `title.title`, `title.release_year` | Title (Year). |
-| `{Series CleanTitleYear}` | `seriescleantitleyear` | `title.title`, `title.release_year` | CleanTitle (Year). |
+| `{Series CleanTitleYear}` | `seriescleantitleyear` | `title.title`, `title.release_year` | CleanTitle and the year, without parentheses. |
 | `{Series TitleWithoutYear}` | `seriestitlewithoutyear` | `title.title` | Trailing (Year) stripped. |
 | `{Series CleanTitleWithoutYear}` | `seriescleantitlewithoutyear` | `title.title` | CleanTitle without year. |
 | `{Series TitleThe}` | `seriestitlethe` | `title.title` | The X becomes X, The. |
 | `{Series CleanTitleThe}` | `seriescleantitlethe` | `title.title` | CleanTitle plus The. |
 | `{Series TitleTheYear}` | `seriestitletheyear` | `title.title`, `title.release_year` | TitleThe (Year). |
-| `{Series CleanTitleTheYear}` | `seriescleantitletheyear` | `title.title`, `title.release_year` | CleanTitleThe Year. |
+| `{Series CleanTitleTheYear}` | `seriescleantitletheyear` | `title.title`, `title.release_year` | CleanTitleThe and the year, without parentheses. |
 | `{Series TitleTheWithoutYear}` | `seriestitlethewithoutyear` | `title.title` | TitleThe without year. |
 | `{Series CleanTitleTheWithoutYear}` | `seriescleantitlethewithoutyear` | `title.title` | CleanTitleThe without year. |
 | `{Series TitleFirstCharacter}` | `seriestitlefirstcharacter` | `title.title` | First alphanumeric. |
