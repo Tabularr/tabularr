@@ -229,7 +229,8 @@ What needs the room of several processes waits for it, and what comes after it w
 A landing does not depend on the shell that started it. On Windows its programs get the environment
 Windows gives a new logon of the user, with these differences.
 
-- Git's own programs come first on `PATH`, as in Git Bash, so `sh` is Git's.
+- Git's own programs come first on `PATH`, as in Git Bash, so `sh` is Git's: the one folder of
+  Git's platform that holds its `git.exe`, `ucrt64` since Git for Windows 2.56, and then its Unix tools.
 - `GIT_EDITOR`, `GIT_TERMINAL_PROMPT`, and `XDEBUG_MODE` have fixed values.
 - The privileges are those a logon enables. Git Bash also enables the ones to read and write every
   file, and the app never runs with them.
