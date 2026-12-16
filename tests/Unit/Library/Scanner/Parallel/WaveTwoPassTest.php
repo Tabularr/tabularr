@@ -124,7 +124,7 @@ final class WaveTwoPassTest extends TestCase
             'skipped' => 2,
             'failed' => 1,
             'firstFailures' => [['title' => 'Album', 'reason' => 'Lidarr did not answer.']],
-            'unlisted' => ['notListed:Lidarr' => 2, 'listsNothing:Lidarr' => 1, 'listsOthers:Lidarr' => 1, 'folder:["Lidarr","/media/Music"]' => 12],
+            'unlisted' => ['notListed:["Lidarr","/media/Music"]' => 2, 'listsNothing:["Lidarr"]' => 1, 'listsOthers:["Lidarr"]' => 1, 'folder:["Lidarr","/media/Music"]' => 1, 'elsewhere:["Lidarr","/media/Music","/music"]' => 2],
             'firstNotListed' => ['Lidarr' => ['Another Album', 'A Third Album']],
             'leftOpen' => 1,
             'syncedTitleIds' => [3, 4],

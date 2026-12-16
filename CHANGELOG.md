@@ -907,9 +907,13 @@ All notable changes to this project are documented here. The format follows
   not have a title.** One such title ended every run with errors, as "1 could not be refreshed". The
   closing line now says how many titles each connection does not have, such as "3 titles are not in
   Sonarr", which it never said of Lidarr, and the log names them. The run still finishes with errors when
-  a connection did not answer or Tabularr could not save what it read. When a connection has none of the
-  titles it was asked about, or none of the titles in a library folder of at least ten, the line and a
-  warning on the Events page say so and where to check its path mappings. A series or movie that Sonarr
+  a connection did not answer or Tabularr could not save what it read. When Sonarr or Radarr has none of
+  the titles it was asked about, or none of the titles in a library folder of at least ten, but its own
+  list holds them by their TheTVDB or TMDB ID under another path, the line and a warning on the Events
+  page name that path and say to check its path mappings, and the titles stay managed by it. When its
+  list does not hold them, because nobody added them there or they were deleted there, no path mapping
+  is named and they count as any title it does not have. When none of them has such an ID, and for
+  Lidarr, the line and the warning say a path mapping is the usual cause. A series or movie that Sonarr
   or Radarr does not have but finds by the ID in its folder name is no longer shown as managed by it, and
   Add Titles Back to Media Manager still adds it back the way it was. A connection that
   could not be asked in the run no longer counts as having been asked about the whole library.
