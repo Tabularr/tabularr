@@ -18,6 +18,7 @@ use App\Core\Files\PathAnswerWait;
 use App\Core\Logging\LoggerFactory;
 use App\Core\Logging\ProcessLogRouter;
 use App\Core\Logging\TaskLogCapture;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
@@ -258,6 +259,26 @@ final class TaskWorkerServiceCoverageTest extends TestCase
         self::assertSame([false, true], $this->loggedToFile);
         self::assertSame(['0', '1'], $this->saidToChildren, 'The processes a run starts learn its choice.');
         self::assertFalse(getenv(RunEnvironment::WRITES_LOG_FILE), 'The choice ends with the run.');
+    }
+
+    /**
+     * The worker logs each run's result after the run's log scope closed, so the failure of a run
+     * with its log file off comes back as a debug line and stays out of Tabularr's log.
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([false])]
+    #[\PHPUnit\Framework\Attributes\TestWith([true])]
+    public function testTheFailureOfARunWithItsLogFileOffStaysOutOfTheLog(bool $writes): void
+    {
+        $this->definition = (new TaskRegistry())->get(TaskKeys::of(FindMixedResolution::class));
+        $this->runOptions = new RunOptions([], ['formatting' => false]);
+        $this->db->exec('UPDATE jobs SET options_json = \'{"write_log_file":' . ($writes ? 'true' : 'false') . '}\' WHERE id = 1');
+        $this->buildWorker('invalid');
+
+        $result = $this->worker->runJob(1);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame($writes, $result->getLogLevel() !== LogLevel::Debug);
+        self::assertSame('failed', $this->db->querySingle('SELECT status FROM jobs WHERE id = 1'));
     }
 
     /** @return iterable<string, array{string, string, string}> */
