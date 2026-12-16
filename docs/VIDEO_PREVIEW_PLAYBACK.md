@@ -312,6 +312,13 @@ stall. `mountVideoPlayer()` notes where the video was and whether it played befo
 stream away, and a load that replaces one still under way takes both over, so the video goes on from
 the same place, playing or paused as it was. A place picked on the time bar counts as a seek too.
 
+The recovery from a stall loads the stream again, and a probe the server refuses with a 404 says
+the file is gone from under the player, as a file copied over, renamed, or moved while it played
+is, whose row a scan retired. The player then shows the server's sentence, which
+`PlayableFileLocator` writes from the row's delete reason, as in "The file changed on disk after
+the player opened it. Open it again to play it as it is now." Any other refusal, such as a share
+that does not answer, may pass at the next kick, so it keeps the player as it was.
+
 A copied video is opened at a time of the file with `-seek_timestamp`. Without that option ffmpeg
 counts from the first time in the file, which is just below 0 in an MKV whose sound was made by
 ffmpeg as AC-3, E-AC-3, or Opus, and a restart then began one keyframe early.
