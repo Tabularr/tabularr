@@ -15,6 +15,7 @@ use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Library\Cleanup\TitleNfoFiles;
 use App\Library\Cleanup\TrashFileMover;
 use App\Library\Cleanup\TrashFolder;
 use App\Library\Files\TrashMoveRecords;
@@ -41,8 +42,8 @@ use App\Tasks\Contracts\Task;
 use App\Tasks\Execution\TaskRunOptions;
 
 /**
- * Deletes a whole title. Every file under it goes to the trash, and when the option is on
- * the series, movie or album is removed from Sonarr, Radarr or Lidarr. An import-list
+ * Deletes a whole title. Every file under it goes to the trash with the NFO files of its folders,
+ * and when the option is on the series, movie or album is removed from Sonarr, Radarr or Lidarr. An import-list
  * exclusion is a separate, off-by-default subsetting of that removal.
  *
  * This does not delete identity. `media_titles`, `media_volumes`, `media_entries` and
@@ -69,7 +70,7 @@ use App\Tasks\Execution\TaskRunOptions;
     label        : 'Delete Title',
     writesFiles  : true,
     schedulable  : Schedulable::RemovesPickedFiles,
-    description  : 'Every file the library holds of a title goes to the trash, and the folders left empty are removed. The series, movie, or album can also be removed from its media manager so it is not downloaded again.',
+    description  : 'Every file the library holds of a title goes to the trash with the NFO files of its folders, and the folders left empty are removed. The series, movie, or album can also be removed from its media manager so it is not downloaded again.',
     changeVerb   : 'deleted',
     icon         : 'fa-folder-minus',
     category     : 'manage',
@@ -150,9 +151,10 @@ class DeleteTitle extends AbstractBatchProcessor
     private array $removals = [];
 
     /**
-     * Each file this batch moved, by `spl_object_id()`, with the trash folders its move created.
+     * Each file this batch moved, by `spl_object_id()`, with the trash folders its move created,
+     * its row, and its title's folder.
      *
-     * @var array<int, array{realPath: string, trashFile: string, folders: list<string>}>
+     * @var array<int, array{realPath: string, trashFile: string, folders: list<string>, mediaFileId: int, titlePath: string}>
      */
     private array $trashed = [];
 
@@ -333,6 +335,9 @@ class DeleteTitle extends AbstractBatchProcessor
                 $this->finishRemoval($batch, $plan, $titles[$key]['files'] ?? [], $titles[$key]['titlePath'] ?? $plan->titlePath());
             }
         }
+        if (!$this->runOptions->isDryRun()) {
+            $this->trashNfoFiles();
+        }
         $removed = array_column($this->trashed, 'realPath');
         $this->trashed = [];
 
@@ -444,6 +449,51 @@ class DeleteTitle extends AbstractBatchProcessor
         }
     }
 
+    /**
+     * Moves the NFO files each title's folders hold to the trash, after its files went and stayed
+     * there, as {@see TitleNfoFiles} decides: every NFO file of a folder in which no video stays,
+     * and in a folder that holds another title's files only the NFO files named for a video this
+     * batch moved. Each is recorded as a copy of the video it goes with, so restoring that video
+     * puts it back. A title whose files were put back keeps its NFO files, and an NFO file that
+     * cannot move stays while the title's delete stands. The folders it empties are removed with
+     * the rest afterwards.
+     */
+    private function trashNfoFiles(): void
+    {
+        $titles = [];
+        foreach ($this->trashed as $key => $entry) {
+            if ($entry['titlePath'] !== '') {
+                $titles[PathNormalizer::onDiskKey($entry['titlePath'])][$key] = $entry;
+            }
+        }
+        foreach ($titles as $entries) {
+            $videos = [];
+            $ids = [];
+            $folders = [];
+            foreach ($entries as $key => $entry) {
+                $videos[] = $entry['realPath'];
+                $ids[PathNormalizer::onDiskKey($entry['realPath'])] = $entry['mediaFileId'];
+                array_push($folders, ...array_values($this->emptiedDirectories[$key] ?? []));
+            }
+            foreach (TitleNfoFiles::leftBy($videos, $folders) as [$nfoPath, $videoPath]) {
+                $this->trashNfoFile($nfoPath, $ids[PathNormalizer::onDiskKey($videoPath)] ?? 0);
+            }
+        }
+    }
+
+    /** Moves one NFO file of a deleted title to the trash as a copy of the file `$mediaFileId`. */
+    private function trashNfoFile(string $nfoPath, int $mediaFileId): void
+    {
+        $target = $this->trashFileMover->resolveTarget($nfoPath, TrashFolder::of(self::class))->log($this->resultHandler, __METHOD__);
+        $moved = $target->isFailure()
+            ? $target
+            : $this->trashFileMover->moveToTrash($nfoPath, $target->getValue(), $this->transferOptions('trash', $nfoPath), new TrashRecordHint(mediaFileId: $mediaFileId, originalPath: $nfoPath))
+                ->log($this->resultHandler, __METHOD__);
+        if ($moved->isFailure()) {
+            $this->logger->warning(LogText::path($nfoPath) . ' stays where it is, because it could not go to the trash with its title. ' . $moved->getMessage(), LogCategory::forClass(self::class));
+        }
+    }
+
     /** Lets the files held for a title stay in the trash once its removal went out. */
     private function releaseHeldFiles(string $titlePath): void
     {
@@ -552,7 +602,13 @@ class DeleteTitle extends AbstractBatchProcessor
         }
 
         // Recorded here, while $realPath still holds the original location.
-        $this->trashed[spl_object_id($taskRunFile)] = ['realPath' => $realPath, 'trashFile' => $trashFile, 'folders' => $moved->getValue()];
+        $this->trashed[spl_object_id($taskRunFile)] = [
+            'realPath'    => $realPath,
+            'trashFile'   => $trashFile,
+            'folders'     => $moved->getValue(),
+            'mediaFileId' => $taskRunFile->getMediaFileId() ?? 0,
+            'titlePath'   => $titlePath,
+        ];
         $this->rememberEmptiedDirectories($taskRunFile, $realPath);
 
         return Result::successWithObject(

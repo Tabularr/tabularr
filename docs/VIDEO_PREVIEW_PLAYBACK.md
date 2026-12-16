@@ -349,7 +349,10 @@ the segments ffmpeg 5.1, 7.1, and 9.1 cut:
   of such a run a wrong time when the filter is there. A first run starts where the first keyframe
   is shown, which the Cues name, and a file without Cues names it by the time of its first video
   block, which `MatroskaKeyframeFrames::firstVideoTicks()` reads from the first cluster that holds
-  video and stops there, so an MKV without Cues whose video starts late gets no filter either. The
+  video and stops there, so an MKV without Cues whose video starts late gets no filter either. It
+  reads no further than `FIRST_VIDEO_SEARCH_SECONDS` past the first cluster, because every start and
+  every seek reads it again, and a file whose video track held no block took a minute to read on a
+  gigabit share; a video that starts later starts at 0.0 as before. The
   first run of a converted video and of one with burned-in subtitles gets them too, because the
   B-frames of libx264 and the first AAC packet put it below 0 as well. Its encoder then counts in the
   90 kHz ticks of a segment rather than in frames, so that the least decode time the filter gives is a

@@ -91,10 +91,12 @@ final class TitleFolderCut
     }
 
     /**
-     * The first of the media manager's titles that the folder's name holds at byte `$start`,
-     * followed by the end of the name or a space, or null when none is there or the titles hold no
-     * brace or bracket. A title with neither is found by the tags alone, which keeps a year that
-     * ends a title, as `Doctor Who (2005)`, whole.
+     * The text of the folder's name at byte `$start` that is one of the media manager's titles, in
+     * any case, followed by the end of the name or a space, or null when none is there or the
+     * titles hold no brace or bracket. The case may differ, because a folder named before the
+     * media manager changed a title's case keeps its own, and the text is the folder's own, so the
+     * name keeps its case. A title with neither a brace nor a bracket is found by the tags alone,
+     * which keeps a year that ends a title, as `Doctor Who (2005)`, whole.
      *
      * @param list<string> $managerTitles
      */
@@ -102,12 +104,16 @@ final class TitleFolderCut
     {
         foreach ($managerTitles as $written) {
             $written = trim($written);
-            if ($written === '' || strpbrk($written, '{}[]') === false || substr_compare($folderName, $written, $start, strlen($written)) !== 0) {
+            if ($written === '' || strpbrk($written, '{}[]') === false) {
+                continue;
+            }
+            $found = substr($folderName, $start, strlen($written));
+            if (mb_strtolower($found, 'UTF-8') !== mb_strtolower($written, 'UTF-8')) {
                 continue;
             }
             $after = substr($folderName, $start + strlen($written), 1);
             if ($after === '' || ctype_space($after)) {
-                return $written;
+                return $found;
             }
         }
 

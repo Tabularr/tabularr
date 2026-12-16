@@ -329,7 +329,7 @@ class FileRestoreService
             $this->edgeHashFiller->fill($version->id, $destination, $version->fileSize, $version->fileMtime);
         }
         $sidecarIds = $this->restoredSidecars->renameBack($displaced['path'] ?? $destination, $destination);
-        // The NFO files Move to Trash took with the video come back with it.
+        // The NFO files Move to Trash or Delete Title took with the file come back with it.
         $this->restoredNfoFiles->putBackWith($version);
         $subtitles = $this->filesBackWith($version, $displaced['split_subtitles'] ?? [], $trashFolder, $alongside);
         $this->finishRestore($version, $displaced['media_file_id'] ?? null, $sidecarIds, queueCompletion: !$alongside);
@@ -498,6 +498,8 @@ class FileRestoreService
         }
         // The run that stopped had not brought a split's subtitles back yet, because that comes
         // after the record change.
+        // Nor had it put back the NFO files a trash move took with the file.
+        $this->restoredNfoFiles->putBackWith($version);
         $split = $alongside ? null : $this->mediaFileEventRepository->findSplit($version->id)->log($this->resultHandler, __METHOD__);
         $subtitles = $this->filesBackWith($version, $split !== null && $split->isSuccess() ? $split->getValue()->subtitles : [], $trashFolder, $alongside);
         $this->finishRestore($version, null, queueCompletion: !$alongside);

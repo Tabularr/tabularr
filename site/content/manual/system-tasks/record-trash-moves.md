@@ -18,7 +18,7 @@ You do not start it. It shows on the {page:Tasks} within a minute after a task t
 
 ## What it does
 
-A task notes each move into the trash before the file moves, and records the file in the trash once it is there. A task that is stopped between the two cannot record it. This task finds those files and records them, so [the trash](../tasks/trash.md) lists each one and *Restore* can put it back. It deletes no file.
+A task notes each move into the trash before the file moves, and records the file in the trash once it is there. A task that is stopped between the two cannot record it. This task finds those files and records them, so [the trash](../tasks/trash.md) lists each one and *Restore* can put it back. It also records the NFO files that {task:cb0081ea} and {task:b03d51b3} take to the trash with a file, a few seconds after their run ends, so restoring that file brings them back. It deletes no file.
 
 ## How it works
 
