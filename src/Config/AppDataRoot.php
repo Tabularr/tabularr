@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Config;
 
 use App\Core\Platform\HostPlatform;
+use App\Core\Utils\Json;
 
 /**
  * The single authority for where the app keeps its user data, which is the data root.
@@ -160,7 +161,8 @@ final class AppDataRoot
         if (!is_string($text)) {
             return '';
         }
-        $document = json_decode(str_starts_with($text, "\xEF\xBB\xBF") ? substr($text, 3) : $text, true);
+        // A file that does not decode holds no key, which the root alone then stands in for.
+        $document = Json::decodeValue(str_starts_with($text, "\xEF\xBB\xBF") ? substr($text, 3) : $text, $error);
         $key = is_array($document) && is_array($document['global_config'] ?? null) ? ($document['global_config']['mercure_subscriber_jwt_key'] ?? '') : '';
 
         return is_string($key) ? trim($key) : '';
