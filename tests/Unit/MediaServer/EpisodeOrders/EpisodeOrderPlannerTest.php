@@ -138,7 +138,7 @@ final class EpisodeOrderPlannerTest extends EpisodeOrderDatabaseTest
             self::assertSame([false, false, false, false], array_map(static fn(PlannedEpisode $episode): bool => $episode->onDisk, $of->all()), 'No old path is on disk, by ' . $which . '.');
         }
         $cell = EpisodeServerShows::ofKeptRead($shownNow, 'Plex', 'Plex');
-        self::assertSame([0, 0, 0, 5], [$cell->files, $cell->unknown, $cell->another, $cell->missing()], 'Each file is counted once, as missing, and no old path as not known.');
+        self::assertSame([0, 0, 0, 5], [$cell->files, $cell->unknown, $cell->another, $cell->notHeld], 'Each file is counted once, as missing, and no old path as not known.');
     }
 
     /** A server episode at a path Tabularr's index holds a live file at is on disk. */

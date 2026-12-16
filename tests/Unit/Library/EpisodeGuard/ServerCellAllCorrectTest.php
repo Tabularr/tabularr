@@ -60,7 +60,7 @@ final class ServerCellAllCorrectTest extends LibraryMutationDatabaseTest
 
     public function testTheBaselineCellCountsTheTwoWrongFiles(): void
     {
-        self::assertSame(['1 wrong', '1 missing'], $this->cell(), 'The control: with every match sure by a name and a date, the cell names both wrong files and nothing else.');
+        self::assertSame(['1 wrong', '1 not matched'], $this->cell(), 'The control: with every match sure by a name and a date, the cell names both wrong files and nothing else.');
     }
 
     /**
@@ -72,21 +72,21 @@ final class ServerCellAllCorrectTest extends LibraryMutationDatabaseTest
     {
         $this->exec("UPDATE metadataprovider_entry_matches SET state = 'review', proofs_json = '[\"Number\"]'");
 
-        self::assertSame(['1 missing', '3 not known'], $this->cell(), 'Tabularr cannot tell which episode any of the four files holds, so the cell says Not known, never All correct.');
+        self::assertSame(['1 not matched', '3 not known'], $this->cell(), 'Tabularr cannot tell which episode any of the four files holds, so the cell says Not known, never All correct.');
     }
 
     /** Settings, Metadata turns the lists and notifications of a kind off, never the cell's count of it. */
     public function testAKindTurnedOffInSettingsDoesNotMakeTheCellAllCorrect(): void
     {
         $this->showRight(102);
-        self::assertSame(['1 missing'], $this->cell(), 'Plex shows only S01E03 wrong, with no match.');
+        self::assertSame(['1 not matched'], $this->cell(), 'Plex shows only S01E03 wrong, with no match.');
 
         $config = self::createStub(Config::class);
         $config->method('settingBool')->willReturn(false);
         $review = new WrongEpisodeReview($this->repository(), self::createStub(MediaRowEnricher::class), $config, self::createStub(SharedCounts::class));
         self::assertSame([], $review->kinds(), 'Both kinds are off in Settings.');
         $row = $review->seriesOnServers([1])->getValue()[1][0];
-        self::assertSame(['1 missing'], self::plain(EpisodeOrderReviewRow::shownCell(EpisodeServerShows::of($row, false, 'Plex'), 'plex-2', 'Plex')['values']), 'Plex shows S01E03 with no match, which is not every file right, whatever Settings lists.');
+        self::assertSame(['1 not matched'], self::plain(EpisodeOrderReviewRow::shownCell(EpisodeServerShows::of($row, false, 'Plex'), 'plex-2', 'Plex')['values']), 'Plex shows S01E03 with no match, which is not every file right, whatever Settings lists.');
     }
 
     /** Media Server Matching's Hide takes a file off the lists, and the cell still counts it. */
@@ -95,7 +95,7 @@ final class ServerCellAllCorrectTest extends LibraryMutationDatabaseTest
         $this->check();
         self::assertSame(2, $this->repository()->hide(ShownEpisodeKind::cases(), null, 1)->getValue(), 'Both files Plex shows wrong are hidden.');
 
-        self::assertSame(['1 wrong', '1 missing'], $this->cell(), 'Hiding a file from a list does not make Plex show it right.');
+        self::assertSame(['1 wrong', '1 not matched'], $this->cell(), 'Hiding a file from a list does not make Plex show it right.');
     }
 
     /**
@@ -315,7 +315,7 @@ final class ServerCellAllCorrectTest extends LibraryMutationDatabaseTest
     public function testTwoFilesOfOneEpisodeCountAsTwoOnPlex(): void
     {
         $this->secondVersion('103');
-        self::assertSame(['1 wrong', '2 missing'], $this->cell(), 'Plex matched S01E03 to nothing, which is two files.');
+        self::assertSame(['1 wrong', '2 not matched'], $this->cell(), 'Plex matched S01E03 to nothing, which is two files.');
 
         $this->showEveryFileRight();
         self::assertSame([EpisodeOrderReviewRow::ALL_CORRECT], $this->cell());

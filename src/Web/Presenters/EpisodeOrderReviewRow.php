@@ -754,8 +754,8 @@ final readonly class EpisodeOrderReviewRow
 
     /**
      * The cell of a media server on the row of the order it shows the series in, from what it shows
-     * of the series' files: how many it shows as the wrong episode, how many are missing because it
-     * shows them as no episode or holds no episode of them, and how many it shows as an episode
+     * of the series' files: how many it shows as the wrong episode, how many it has not matched to an
+     * episode, how many are missing because it holds no episode of them, and how many it shows as an episode
      * Tabularr cannot tell, each on a line of its own. All correct stands only where it shows every
      * file right, and Not read yet where Tabularr holds no read of the series there. While the
      * server is still applying the order Set Episode Order set, the cell shows the busy icon and
