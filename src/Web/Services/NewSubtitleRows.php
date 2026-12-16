@@ -477,12 +477,6 @@ readonly class NewSubtitleRows implements NewSubtitleReads
      */
     public const string TRACK_READ_FAILED = 'Tabularr could not read the text of this track from the video, so the cleaner, the checks for long lines and text errors, and the language check have not run on it. The Review button opens the track in Edit Subtitles, which reads it again once ' . (SettingsRegistry::EMBEDDED_TEXT_FAILURE_RETRY_SECONDS / 60) . ' minutes have passed since the read failed.';
 
-    /**
-     * Why the cues of a track whose read from its video failed are not counted, and what the person
-     * can do, for the cue fact of a row whose length MediaInfo does not know.
-     */
-    public const string TRACK_READ_FAILED_CUES = 'The read of this track from the video failed. The Review button opens the track in Edit Subtitles, which reads it again once ' . (SettingsRegistry::EMBEDDED_TEXT_FAILURE_RETRY_SECONDS / 60) . ' minutes have passed since the read failed.';
-
     /** Why the cleaner and the checks of the text cannot run on a text track whose text no tool can extract. */
     public const string TRACK_UNREADABLE = 'Tabularr could not read the text of this track from the video, so the cleaner, the checks for long lines and text errors, and the language check cannot run on it.';
 
@@ -524,13 +518,8 @@ readonly class NewSubtitleRows implements NewSubtitleReads
         }
 
         if ($lengthMs === null || $lengthMs <= 0) {
-            // Neither MediaInfo nor the track's own cues say where it ends, so the row says that its
-            // text cannot be read, or that the read of it failed, and otherwise that it waits.
-            return match (true) {
-                $unreadable => new SubtitleContentFacts(0, null, null, null, $note, self::TRACK_NO_TEXT),
-                $readFailed => new SubtitleContentFacts(0, null, null, null, $note, self::TRACK_READ_FAILED_CUES),
-                default     => null,
-            };
+            // Neither MediaInfo nor the track's own cues say where it ends, and nothing ever will.
+            return $unreadable ? new SubtitleContentFacts(0, null, null, null, $note, self::TRACK_NO_TEXT) : null;
         }
 
         return new SubtitleContentFacts($cues ?? 1, 0, $lengthMs, null, $note, '');

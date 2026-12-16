@@ -484,9 +484,7 @@ All notable changes to this project are documented here. The format follows
 - **Processing — A subtitle track whose text Tabularr failed to read says so.** Its Not all checked
   tooltip in New Subtitles said that Tabularr reads the text when it checks the track against the audio,
   as if no read had been tried. It now says that the read failed, and that the Review button opens the
-  track in Edit Subtitles, which reads it again once 5 minutes have passed since the failure. A track
-  whose length MediaInfo does not know says Cues unreadable with the same words, where it said Not read
-  yet.
+  track in Edit Subtitles, which reads it again once 5 minutes have passed since the failure.
 - **UI — An MKV without Cues whose video starts late shows the right first picture.** With ffmpeg 5.1,
   which Debian 12 ships, the first picture of such a video carried a wrong time in the player. Tabularr
   now reads where the video starts from its first video block, as it reads it from the Cues of other

@@ -151,7 +151,7 @@ An alert you can press is a button, with the corners of the buttons beside it an
 | Language not checked | The subtitle's tag names a language whose text Tabularr cannot recognize, so it could not check the language. It is muted and takes the place of the green check |
 | No cues | The subtitle holds no lines at all |
 | Not read yet | Tabularr has not read the subtitle's lines yet, which it does in the background as [When the alerts are worked out](#when-the-alerts-are-worked-out) describes |
-| Cues unreadable | Tabularr could not read the subtitle's lines, and the tooltip says why. A track whose read from its video failed, and whose length MediaInfo does not know, shows this, with the same advice about the *Review* button |
+| Cues unreadable | Tabularr could not read the subtitle's lines, and the tooltip says why |
 | Video not measured | Tabularr does not know the video's length yet |
 | "Video changed", "Video cut", "File replaced", or "Timing changed" | A subtitle you checked waits again, and the tooltip says what happened, as [When a checked subtitle waits again](#when-a-checked-subtitle-waits-again) describes |
 

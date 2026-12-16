@@ -47,21 +47,6 @@ final class NewSubtitleRowsTrackFactsTest extends TestCase
         self::assertStringNotContainsString('checks the track against the audio', $alerts->alerts[0]->sentence);
     }
 
-    /**
-     * A track whose length MediaInfo does not know is one New Subtitles reads, so its failed read
-     * says so too, rather than that its cues are not read yet.
-     */
-    public function testATrackWithNoLengthWhoseReadFailedSaysSo(): void
-    {
-        $facts = SubtitleRowFacts::describe(NewSubtitleRows::trackFacts(null, null, readFailed: true), self::VIDEO_MS, 23.976);
-
-        $labels = array_column($facts->facts(), 'label');
-        self::assertNotContains(SubtitleRowFacts::NOT_READ_LABEL, $labels);
-        self::assertContains('Cues unreadable', $labels);
-        $alerts = NewSubtitleAlerts::of(NewSubtitleReason::New, $facts, SpeechCheckExamples::late(40));
-        self::assertContains('Tabularr could not read the cues of this subtitle. ' . NewSubtitleRows::TRACK_READ_FAILED_CUES, array_map(static fn(NewSubtitleAlert $alert): string => $alert->sentence, $alerts->alerts));
-    }
-
     public function testATrackThatStopsEarlySaysWhere(): void
     {
         $facts = SubtitleRowFacts::describe(NewSubtitleRows::trackFacts(1_820_000, 240), self::VIDEO_MS, 23.976);

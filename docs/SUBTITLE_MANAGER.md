@@ -1283,9 +1283,9 @@ Not all checked says `NewSubtitleRows::TRACK_READ_FAILED`: the read failed, and 
 opens the track in Edit Subtitles, which reads it again once `EMBEDDED_TEXT_FAILURE_RETRY_SECONDS`
 have passed since the failure, because `EmbeddedTextCache::lookup()` reports the failure until then.
 New Subtitles itself starts the read again after that time too, for a first failure, when it lists a
-track whose cues it reads. A track whose length MediaInfo does not know has nothing to measure, so its
-facts hold no cue and `TRACK_READ_FAILED_CUES` as the reason, and its row says Cues unreadable with
-the same advice rather than Not read yet. A read that fails twice is lasting, and
+track whose cues it reads. A track whose length MediaInfo does not know has nothing to measure, so
+after a first failure it still says Not read yet, because that read comes again, and only a lasting
+failure says what could not run. A read that fails twice is lasting, and
 its comparison then ends with no line read, so the row says `TRACK_UNREADABLE` instead. An image track holds no text, so its row says why with
 `IMAGE_NOT_CHECKED` and never shows the green check. MediaInfo reads no time for the first cue, so a length that is short can
 mean a first cue that comes late as well as cues that stop early. A track whose length is under
