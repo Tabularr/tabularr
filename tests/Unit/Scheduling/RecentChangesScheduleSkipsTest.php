@@ -61,6 +61,7 @@ final class RecentChangesScheduleSkipsTest extends TestCase
 
         $reason = $this->skips([$waiting->getValue()], [self::connection()])->reasonFor($this->schedule(ScheduleSeeder::RECENT_CHANGES));
 
+        self::assertTrue($reason->isSuccess(), $reason->getMessage());
         self::assertSame('Skipped while a library scan is active.', $reason->getValue());
     }
 
