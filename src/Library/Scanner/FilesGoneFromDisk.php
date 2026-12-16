@@ -8,7 +8,6 @@ use App\Config\Registry\LibraryRegistry;
 use App\Core\Files\DiskOps;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Utils\PathNormalizer;
-use App\Core\Utils\PathReachability;
 
 /**
  * Which of some paths hold no file because the file is gone, told apart from a path Tabularr
@@ -53,29 +52,34 @@ final class FilesGoneFromDisk
             $questions['file' . "\0" . $path] = [DiskOps::IS_FILE, $path];
             $questions[$vouching[$path]] = $question;
         }
-        if ($questions === []) {
-            return [];
-        }
+        $answers = $this->answers($questions);
+        $missing = array_values(array_filter($paths, static fn(string $path): bool => ($answers['file' . "\0" . $path] ?? null) === false && ($answers[$vouching[$path]] ?? false) === true));
 
-        $answers = [];
+        // A file below a folder this account may not open answers as a missing one does. One file
+        // answers for its whole folder.
+        $closed = [];
+        foreach ($missing as $path) {
+            $closed[dirname($path)] ??= [DiskOps::CLOSED_ABOVE, $path];
+        }
+        $refused = $this->answers($closed);
+
+        return array_fill_keys(array_filter($missing, static fn(string $path): bool => ($refused[dirname($path)] ?? null) === false), true);
+    }
+
+    /**
+     * What the disk answers to each question, by its key. A question that got no answer is left out.
+     *
+     * @param array<array-key, array{0: string, 1: string}> $questions
+     * @return array<array-key, mixed>
+     */
+    private function answers(array $questions): array
+    {
         $keys = array_keys($questions);
-        foreach ($this->rootGuard->ask(array_values($questions)) as $index => $answer) {
+        $answers = [];
+        foreach ($questions === [] ? [] : $this->rootGuard->ask(array_values($questions)) as $index => $answer) {
             $answers[$keys[$index]] = $answer;
         }
-        $gone = [];
-        $closed = [];
-        foreach ($paths as $path) {
-            if (($answers['file' . "\0" . $path] ?? null) !== false || ($answers[$vouching[$path]] ?? false) !== true) {
-                continue;
-            }
-            // A file below a folder this account may not open answers as a missing one does.
-            $folder = dirname($path);
-            $closed[$folder] ??= PathReachability::blockingFolder($path) !== null;
-            if (!$closed[$folder]) {
-                $gone[$path] = true;
-            }
-        }
 
-        return $gone;
+        return $answers;
     }
 }

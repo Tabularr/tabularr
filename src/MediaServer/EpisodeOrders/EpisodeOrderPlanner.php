@@ -217,7 +217,7 @@ final class EpisodeOrderPlanner
                 return $held;
             }
             $onDisk += $held->getValue();
-            $planned[$show->remoteId] = self::planned($episodes->getValue(), [], $held->getValue(), $this->gone($paths, $held->getValue()), $mapper, false, $show->numbersByFile);
+            $planned[$show->remoteId] = self::planned($episodes->getValue(), [], $held->getValue(), $this->gone($target, $episodes->getValue(), $held->getValue(), $mapper, $read), $mapper, false, $show->numbersByFile);
         }
         $notHeld = $this->filesNotHeld($target, $planned, $onDisk, $mapper, $read);
         if ($notHeld->isFailure()) {
@@ -418,7 +418,7 @@ final class EpisodeOrderPlanner
         }
         $onDisk += $held->getValue();
 
-        return Result::successWithArray(self::planned($episodes->getValue(), $lists[$effective], $held->getValue(), $this->gone($paths, $held->getValue()), $mapper, $show->marksFollowEpisode, $show->numbersByFile), '', LogLevel::Debug);
+        return Result::successWithArray(self::planned($episodes->getValue(), $lists[$effective], $held->getValue(), $this->gone($target, $episodes->getValue(), $held->getValue(), $mapper, $read), $mapper, $show->marksFollowEpisode, $show->numbersByFile), '', LogLevel::Debug);
     }
 
     /**
@@ -548,21 +548,46 @@ final class EpisodeOrderPlanner
     }
 
     /**
-     * The paths of `$paths` the server lists a file at that is gone from disk, such as its old file
-     * name after Rename in Sonarr or its old folder after Sonarr moved the series to another library
-     * folder, {@see FilesGoneFromDisk}. An episode all of whose files are gone is not on disk. Every
-     * other path may hold its file, because a drive or share that is not mounted, a connection that
-     * lacks a path mapping, and a file the folder watcher has not added yet say nothing of one that
-     * is gone. Only a path Tabularr's index holds no live file at is looked at, so a series whose
-     * files the index knows costs no look at the disk.
+     * The local paths of these episodes the server lists a file at that is gone from disk, such as
+     * its old file name after Rename in Sonarr or its old folder after Sonarr moved the series to
+     * another library folder, {@see FilesGoneFromDisk}. An episode all of whose files are gone is not
+     * on disk. Every other path may hold its file, because a drive or share that is not mounted, a
+     * connection that lacks a path mapping, and a file the folder watcher has not added yet say
+     * nothing of one that is gone. A path that names a file of the series in another spelling names a
+     * file that is there: a server on a Mac may write an accent in another Unicode form than the
+     * disk, and one on Windows may list any letter case. Only a path Tabularr's index holds no live
+     * file at is looked at, so a series whose files the index knows costs no look at the disk.
      *
-     * @param list<string> $paths
+     * @param list<ServerEpisode> $episodes
      * @param array<string, list<HeldEpisode>> $held The episodes of the files the index holds, by path.
      * @return array<string, true>
      */
-    private function gone(array $paths, array $held): array
+    private function gone(OrderTarget $target, array $episodes, array $held, PathMapper $mapper, HeldEpisodesRead $read): array
     {
-        return $this->filesGone->among(array_values(array_filter($paths, static fn(string $path): bool => !isset($held[$path]))));
+        $gone = $this->filesGone->among(array_values(array_filter(self::localPaths($episodes, $mapper), static fn(string $path): bool => !isset($held[$path]))));
+        if ($gone === []) {
+            return [];
+        }
+        $own = $read->ofTitle($target->titleId, $this->held->ofTitle(...))->log($this->resultHandler, __METHOD__);
+        if ($own->isFailure()) {
+            return [];
+        }
+        $composed = [];
+        $folded = [];
+        foreach (array_keys($own->getValue()) as $path) {
+            $composed[PathNormalizer::composed((string) $path)] = true;
+            $folded[PathNormalizer::remoteMatchKey((string) $path)] = true;
+        }
+        foreach ($episodes as $episode) {
+            foreach ($episode->paths as $remote) {
+                $local = PathNormalizer::normalize($mapper->toLocal($remote) ?? '');
+                if (isset($composed[PathNormalizer::composed($local)]) || (PathNormalizer::isWindowsPath(PathNormalizer::normalize($remote)) && isset($folded[PathNormalizer::remoteMatchKey($local)]))) {
+                    unset($gone[$local]);
+                }
+            }
+        }
+
+        return $gone;
     }
 
     /**

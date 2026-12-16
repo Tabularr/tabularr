@@ -190,6 +190,26 @@ final class EpisodeOrderPlannerTest extends EpisodeOrderDatabaseTest
         self::assertSame([], $away->notHeldFiles);
     }
 
+    /**
+     * A server on a Mac lists an accent in another Unicode form than the disk of a Linux host holds
+     * it in, so its path names no file there and the file is there all the same. A file that was
+     * renamed to another file name is gone.
+     */
+    public function testAFileTheServerSpellsInAnotherUnicodeFormIsNotGone(): void
+    {
+        $this->localRoot = PathNormalizer::normalize($this->createTemporaryDirectory('planner-accent'));
+        mkdir($this->localRoot . '/Some Show');
+        $this->exec("UPDATE media_files SET file_path = REPLACE(file_path, '/tv/', '" . $this->localRoot . "/')");
+        $this->exec("UPDATE media_files SET file_path = '" . $this->localRoot . "/Some Show/\u{c9}t\u{e9}.mkv' WHERE id = 101");
+        $this->exec("UPDATE media_files SET file_path = '" . $this->localRoot . "/Some Show/New Name.mkv' WHERE id = 102");
+        $this->orders->shown['900'][0] = $this->shows('5101', 1, 1, 'plex://a', "E\u{301}te\u{301}.mkv");
+
+        self::assertSame(
+            ['5101' => true, '5102' => false, '5201' => true, '5202' => true],
+            array_column(array_map(static fn(PlannedEpisode $episode): array => [$episode->now->remoteId, $episode->onDisk], $this->shownNow()->all()), 1, 0),
+        );
+    }
+
     /** Sonarr renamed the files of seasons one and two, and Tabularr's index has them under their new file names. */
     private function renameOnDisk(): void
     {

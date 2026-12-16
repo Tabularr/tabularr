@@ -82,6 +82,33 @@ final class FilesGoneFromDiskTest extends TestCase
         self::assertSame([], $gone->among(['//nas/media/Series/Some Show/Season 01/Some Show - S01E01.mkv']));
     }
 
+    /**
+     * Every look at a share goes through the guard, the one for a folder this account may not open
+     * included, so a share that stops answering between two looks says nothing and holds no page.
+     */
+    public function testNoLookAtAShareGoesPastTheGuard(): void
+    {
+        $moved = '//nas/media/Series/Some Show/Season 01/Some Show - S01E01.mkv';
+        $other = '//nas/media/Series/Some Show/Season 01/Some Show - S01E02.mkv';
+        $disk = new InProcessDiskQuestions();
+        $disk->answers = [$moved => false, $other => false, '//nas/media/Series' => true];
+        $guard = new UnreachableRootGuard(new SpyLogger(), new SettableMonotonicClock(), $disk, new MountTable(sys_get_temp_dir() . '/tabularr-no-such-mounts-file'));
+
+        self::assertSame([$moved => true, $other => true], (new FilesGoneFromDisk($guard, self::registry(['//nas/media/Series'])))->among([$moved, $other]));
+        self::assertSame(['//nas/media', '//nas/media'], $disk->asked);
+    }
+
+    /** A library folder inside another one answers for its own files, so the outer folder says nothing of a share that is away from the inner one. */
+    public function testALibraryFolderInsideAnotherAnswersForItsOwnFiles(): void
+    {
+        mkdir($this->library . '/Another Show');
+        mkdir($this->library . '/Kids');
+        $file = $this->library . '/Kids/Some Show/Season 01/Some Show - S01E01.mkv';
+
+        self::assertSame([], $this->gone(libraries: [$this->library, $this->library . '/Kids'])->among([$file]));
+        self::assertSame([$file => true], $this->gone()->among([$file]), 'Without a library of its own the folder is a part of the outer one.');
+    }
+
     /** The connection may lack a path mapping, so a path in no library folder whose folder is gone says nothing. */
     public function testAPathNoLibraryFolderHoldsSaysNothingWhereItsFolderIsGone(): void
     {
