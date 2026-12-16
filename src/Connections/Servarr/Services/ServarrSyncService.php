@@ -150,8 +150,8 @@ use App\MetadataProvider\Models\TvdbId;
  * }
  * @phpstan-type TitlesJudged = array{
  *     none: bool,
- *     found: array<int, string>|null,
- *     folders: array<string, array{titles: array<int, string>, found: array<int, string>|null}>
+ *     found: array<int, array{path: string, id: int}>|null,
+ *     folders: array<string, array{titles: array<int, string>, found: array<int, array{path: string, id: int}>|null}>
  * }
  * @phpstan-type MappedTitleData = array{
  *     connection_id: int|null,
@@ -1474,6 +1474,7 @@ class ServarrSyncService implements MediaManagerScanSync
                 // Its row shows what the manager held, such as the monitored state, which no merge changes.
                 $stats->changedRows()->title($releasedTitleId);
             }
+            $this->keepTitlesUnderAnotherPath($heldUnderAnotherPath, $stats);
             $this->logger->verbose(sprintf(
                 'Recorded %s title(s) as probed with no Servarr match.',
                 CountFormatter::format(count($unmatchedTitleIds)),
@@ -1613,6 +1614,50 @@ class ServarrSyncService implements MediaManagerScanSync
     }
 
     /**
+     * Gives each title a connection has under another path the connection's own ID of the item it
+     * has it as, where Tabularr held the title by another one, as after the manager's database was
+     * built anew and gave its items new IDs. The title stays managed by the connection, and a change
+     * Tabularr later sends the manager by that ID, such as an edit of the title or its tags, then
+     * reaches the item the manager has the title as and no other.
+     *
+     * @param array<int, array{int, int}> $kept the connection and its own ID of the item, by title
+     */
+    private function keepTitlesUnderAnotherPath(array $kept, MediaManagerSyncStats $stats): void
+    {
+        $kept = array_filter($kept, static fn(array $held): bool => $held[0] > 0 && $held[1] > 0);
+        if ($kept === []) {
+            return;
+        }
+        /** @var list<int> $changed */
+        $changed = [];
+        $written = $this->mediaWriteTransaction->run(function () use ($kept, &$changed): Result {
+            // A retried transaction starts its list again, because the rollback undid its writes.
+            $changed = [];
+            foreach ($kept as $titleId => [$connectionId, $remoteId]) {
+                $result = $this->servarrTitleRepository->adoptRemoteId($titleId, $connectionId, (string) $remoteId);
+                if ($result->isFailure()) {
+                    return $result;
+                }
+                if ($result->getValue() === true) {
+                    $changed[] = $titleId;
+                }
+            }
+
+            return Result::successWithInt(count($changed), 'The titles kept under another path name the items their managers hold them as.', LogLevel::Debug)
+                ->withCategory(LogCategory::forClass(self::class));
+        });
+        if (!$written instanceof Result) {
+            return;
+        }
+        $written->log($this->resultHandler, __METHOD__);
+        if ($written->isSuccess()) {
+            foreach ($changed as $titleId) {
+                $stats->changedRows()->title($titleId);
+            }
+        }
+    }
+
+    /**
      * Warns that a connection listed none of the titles it holds, so the sync kept all of them,
      * and names the connection and how many titles it kept.
      */
@@ -1748,9 +1793,9 @@ class ServarrSyncService implements MediaManagerScanSync
      *
      * @param array<int, TitleVerdicts> $titleVerdicts
      * @param list<string> $libraryFolders
-     * @return array{array<int, true>, array<int, true>} The connections whose titles need no
-     *         further word when they are all kept, by connection, and the titles a connection has
-     *         under another path, by title.
+     * @return array{array<int, true>, array<int, array{int, int}>} The connections whose titles need
+     *         no further word when they are all kept, by connection, and for each title a connection
+     *         has under another path, that connection and its own ID of the item, by title.
      */
     private function warnIfNoTitleMatched(array $titleVerdicts, array $libraryFolders, MediaManagerSyncStats $stats): array
     {
@@ -1780,7 +1825,7 @@ class ServarrSyncService implements MediaManagerScanSync
                 } elseif ($found !== []) {
                     $stats->unlisted()->noteNone($label)->noteElsewhere($label, '', count($found), self::foldersAbove($found));
                     $this->warnOfTitlesElsewhere($context, self::libraryPathsOf(array_values($verdicts['unmatched']), $libraryFolders), count($verdicts['unmatched']), $found);
-                    $heldElsewhere += array_fill_keys(array_keys($found), true);
+                    $heldElsewhere += self::heldBy($connectionId, $found);
                 }
             }
             foreach ($judged['folders'] as $folder => ['titles' => $titles, 'found' => $found]) {
@@ -1796,7 +1841,7 @@ class ServarrSyncService implements MediaManagerScanSync
                     continue;
                 }
                 $stats->unlisted()->noteElsewhere($label, $folder, count($found), self::foldersAbove($found));
-                $heldElsewhere += array_fill_keys(array_keys($found), true);
+                $heldElsewhere += self::heldBy($connectionId, $found);
                 if (!$judged['none']) {
                     $this->warnOfTitlesElsewhere($context, [$folder], count($titles), $found);
                 }
@@ -1878,7 +1923,7 @@ class ServarrSyncService implements MediaManagerScanSync
      *
      * @param list<string> $folders the library folders Tabularr has the titles in
      * @param int $of how many titles of those folders the connection has none of at their folders
-     * @param array<int, string> $found the connection's path of each title it has elsewhere, by title
+     * @param array<int, array{path: string, id: int}> $found the connection's item of each title it has elsewhere, by title
      */
     private function warnOfTitlesElsewhere(ServarrContext $context, array $folders, int $of, array $found): void
     {
@@ -1903,14 +1948,26 @@ class ServarrSyncService implements MediaManagerScanSync
     }
 
     /**
+     * The connection and its own ID of the item of each title it has under another path, by title.
+     *
+     * @param array<int, array{path: string, id: int}> $found
+     * @return array<int, array{int, int}>
+     */
+    private static function heldBy(int $connectionId, array $found): array
+    {
+        return array_map(static fn(array $item): array => [$connectionId, $item['id']], $found);
+    }
+
+    /**
      * The folders a manager keeps these items in, which are the folders above each item's own,
      * spelled as the manager shows them, so a Windows manager's folder keeps its backslashes.
      *
-     * @param array<int, string> $servicePaths
+     * @param array<int, array{path: string, id: int}> $items
      * @return list<string>
      */
-    private static function foldersAbove(array $servicePaths): array
+    private static function foldersAbove(array $items): array
     {
+        $servicePaths = array_column($items, 'path');
         $folders = array_values(array_unique(array_map(static function (string $path): string {
             $folder = PathNormalizer::normalize(dirname(PathNormalizer::normalize($path)));
 

@@ -554,6 +554,29 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
     }
 
     /**
+     * A Radarr whose database was built anew gave its films other IDs, so the ID Tabularr stored for
+     * each title now names another film there. A title kept under another path takes the ID of the
+     * film Radarr has it as, found by its TMDB ID, so a later change sent to Radarr by that ID, such
+     * as an edit of the title or its tags, reaches that film and no other.
+     */
+    public function testATitleKeptUnderAnotherPathTakesTheIdRadarrHoldsItBy(): void
+    {
+        $this->seedSecondFolder(10);
+        $this->holdKidsAt('/movies/Kids', range(101, 110));
+        $this->execute('UPDATE mediamanager_titles SET remote_id = CAST(CAST(remote_id AS INTEGER) + 1 AS TEXT) WHERE media_title_id > 100');
+
+        $stats = $this->service()->syncForceForDirectories('radarr', $this->libraries, preferBulkPathLookup: true);
+
+        self::assertSame([10, ['/movies/Kids']], $stats->unlisted()->elsewhere('Movies', '/lib/Movies/Kids'));
+        $ids = [];
+        $rows = $this->db->query('SELECT media_title_id, remote_id FROM mediamanager_titles WHERE media_title_id > 100 ORDER BY media_title_id');
+        while ($rows !== false && ($row = $rows->fetchArray(SQLITE3_NUM)) !== false) {
+            $ids[Cast::toInt($row[0])] = Cast::toString($row[1]);
+        }
+        self::assertSame(array_combine(range(101, 110), array_map(static fn(int $id): string => (string) (500 + $id), range(101, 110))), $ids);
+    }
+
+    /**
      * A record in Radarr's list that carries no ID of Radarr's own is no movie it holds, as a record
      * it only looked up is none, so no row without that ID is written for a title, and such a row
      * cannot go while the connection keeps every other title.

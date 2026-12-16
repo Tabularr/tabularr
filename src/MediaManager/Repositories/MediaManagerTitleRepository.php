@@ -351,6 +351,33 @@ class MediaManagerTitleRepository
     }
 
     /**
+     * Gives the row of a title that a connection holds the connection's own ID of the item it holds
+     * the title as, where the row names another. A manager gives its IDs out again once its database
+     * is built anew, so a row written before then names another item, and a change sent by that ID
+     * would reach it. A title with no row of the connection is left as it is.
+     *
+     * @return Result<bool> whether the row changed
+     */
+    public function adoptRemoteId(int $mediaTitleId, int $connectionId, string $remoteId): Result
+    {
+        $updated = $this->sqliteStatementRunner->execute(
+            'UPDATE mediamanager_titles SET remote_id = :remote_id WHERE media_title_id = :media_title_id AND connection_id = :connection_id AND remote_id IS NOT :remote_id',
+            [
+                ':remote_id' => [$remoteId, SQLITE3_TEXT],
+                ':media_title_id' => [$mediaTitleId, SQLITE3_INTEGER],
+                ':connection_id' => [$connectionId, SQLITE3_INTEGER],
+            ],
+            'give a held title the ID its manager holds it by',
+            LogCategory::forClass(self::class),
+        );
+        if ($updated->isFailure()) {
+            return $updated;
+        }
+
+        return Result::successWithBool((int) $updated->getValue() > 0, 'The title names the item its manager holds it as.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * The titles a connection holds, which a sync compares with the titles it would
      * {@see release()}, so an answer that lists none of them releases nothing. A row without an ID
      * of the manager's own is no holding, see {@see keepFactsOfTheHolding()}.

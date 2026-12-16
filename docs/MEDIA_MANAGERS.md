@@ -87,7 +87,9 @@ That gives three cases:
 - The manager has some of the titles under another path, one or more. The mapping is wrong, so those
   titles stay managed by it, and the pass logs a warning that names the folder it has them under, as
   the manager spells it, such as "Lab Radarr has 9 of the 12 titles in /media/Kids under another
-  folder, /movies/Kids, so Tabularr keeps those 9 as managed by Lab Radarr".
+  folder, /movies/Kids, so Tabularr keeps those 9 as managed by Lab Radarr". A title kept so takes
+  the manager's own ID of the item it was found as, because that ID changes once the manager's
+  database is built anew, and an edit or a tag Tabularr sends by the old one would reach another item.
 - The manager has none of them. Nobody added them there, or a person deleted them, so no warning is
   written, and the titles count as any title the manager does not have. A title it held is let go.
 - No title holds an ID, a read failed, or the disk did not answer. Nothing can be told, so the pass

@@ -30,6 +30,9 @@ final class ServarrTitlesElsewhereTest extends TestCase
 
     private bool $readFails = false;
 
+    /** @var array<string, int> the manager's own ID of each item of the last catalog, by path */
+    private static array $itemIds = [];
+
     /** Sonarr finds a series by its TheTVDB ID, and the ID in the folder name wins over the one the title's sources agreed on. */
     public function testSonarrFindsASeriesByItsTheTvdbIdAndTheFolderNameWins(): void
     {
@@ -97,8 +100,13 @@ final class ServarrTitlesElsewhereTest extends TestCase
         $identities->method('findProviderIdsOfTitles')->willReturnCallback(fn(): Result => $this->readFails ? Result::databaseFailure('locked') : Result::successWithArray($this->stored));
         $identities->method('findTitleIdentitiesByPaths')->willReturnCallback(fn(): Result => Result::successWithArray($this->titles));
 
-        return (new ServarrTitlesElsewhere($identities, ProbeGuardFactory::probesEverything(), new ResultHandler(new SpyLogger())))
+        $found = (new ServarrTitlesElsewhere($identities, ProbeGuardFactory::probesEverything(), new ResultHandler(new SpyLogger())))
             ->find($context, $mapper ?? new PathMapper([]), $catalog, $titles);
+        foreach ($found ?? [] as $titleId => $item) {
+            self::assertSame(self::$itemIds[$item['path']] ?? 0, $item['id'], 'The manager\'s own ID of the item comes with its path.');
+        }
+
+        return $found === null ? null : array_map(static fn(array $item): string => $item['path'], $found);
     }
 
     /** @param array<int, string> $paths item paths by provider ID */
@@ -108,6 +116,7 @@ final class ServarrTitlesElsewhereTest extends TestCase
         foreach ($paths as $id => $path) {
             $items['key' . $id] = ['id' => 100 + $id, $field => $id, 'path' => $path];
         }
+        self::$itemIds = array_combine(array_values($paths), array_map(static fn(int $id): int => 100 + $id, array_keys($paths)));
 
         return ServarrCatalog::fromItems($items);
     }

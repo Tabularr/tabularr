@@ -36,7 +36,7 @@ use WeakMap;
  */
 class ServarrTitlesElsewhere
 {
-    /** @var WeakMap<ServarrCatalog, array<int, list<string>>> each catalog's item paths by provider ID */
+    /** @var WeakMap<ServarrCatalog, array<int, list<array{path: string, id: int}>>> each catalog's items, their paths and the manager's own IDs, by provider ID */
     private readonly WeakMap $indexes;
 
     public function __construct(
@@ -48,13 +48,14 @@ class ServarrTitlesElsewhere
     }
 
     /**
-     * The path of the manager's own under which it has each of these titles, by title, for the
-     * titles it has under another path, spelled as the manager spells it. An empty list means it has none of them, and null means
-     * nothing can be told, because no title holds an ID of the manager's metadata provider, a read
-     * failed, or the disk did not answer about a folder an item leads to.
+     * The item under which the manager has each of these titles, by title, for the titles it has
+     * under another path: its path, spelled as the manager spells it, and the manager's own ID of
+     * it, which a title the manager holds is changed through. An empty list means it has none of
+     * them, and null means nothing can be told, because no title holds an ID of the manager's
+     * metadata provider, a read failed, or the disk did not answer about a folder an item leads to.
      *
      * @param array<int, string> $titles the title paths, by title
-     * @return array<int, string>|null
+     * @return array<int, array{path: string, id: int}>|null
      */
     public function find(ServarrContext $context, PathMapper $mapper, ServarrCatalog $catalog, array $titles): ?array
     {
@@ -80,14 +81,14 @@ class ServarrTitlesElsewhere
         }
 
         $index = $this->indexOf($catalog, $idType . 'Id');
-        /** @var array<int, list<string>> $heldAt the manager's paths of each title it lists by ID */
+        /** @var array<int, list<array{path: string, id: int}>> $heldAt the manager's items of each title it lists by ID */
         $heldAt = [];
         /** @var array<string, list<string>> $locals each such path's local paths */
         $locals = [];
         foreach ($providerIds as $titleId => $id) {
-            foreach ($index[$id] ?? [] as $servicePath) {
-                $heldAt[$titleId][] = $servicePath;
-                $locals[$servicePath] ??= array_values(array_unique(array_map(PathNormalizer::normalize(...), $mapper->toLocalCandidates($servicePath))));
+            foreach ($index[$id] ?? [] as $item) {
+                $heldAt[$titleId][] = $item;
+                $locals[$item['path']] ??= array_values(array_unique(array_map(PathNormalizer::normalize(...), $mapper->toLocalCandidates($item['path']))));
             }
         }
         if ($heldAt === []) {
@@ -102,10 +103,10 @@ class ServarrTitlesElsewhere
 
         /** @var list<string> $folders the local paths left to look at on disk */
         $folders = [];
-        foreach ($heldAt as $paths) {
-            foreach ($paths as $servicePath) {
-                if (!$leadsToATitle($servicePath)) {
-                    array_push($folders, ...$locals[$servicePath]);
+        foreach ($heldAt as $items) {
+            foreach ($items as $item) {
+                if (!$leadsToATitle($item['path'])) {
+                    array_push($folders, ...$locals[$item['path']]);
                 }
             }
         }
@@ -122,10 +123,10 @@ class ServarrTitlesElsewhere
         }
 
         $elsewhere = [];
-        foreach ($heldAt as $titleId => $paths) {
-            foreach ($paths as $servicePath) {
-                if (!$leadsToATitle($servicePath) && !array_any($locals[$servicePath], static fn(string $local): bool => isset($seen[$local]))) {
-                    $elsewhere[$titleId] = $servicePath;
+        foreach ($heldAt as $titleId => $items) {
+            foreach ($items as $item) {
+                if (!$leadsToATitle($item['path']) && !array_any($locals[$item['path']], static fn(string $local): bool => isset($seen[$local]))) {
+                    $elsewhere[$titleId] = $item;
                     break;
                 }
             }
@@ -135,10 +136,11 @@ class ServarrTitlesElsewhere
     }
 
     /**
-     * The catalog's item paths by the ID in `$field`, built once for each catalog, because a pass
-     * asks about every folder of a connection against the same catalog.
+     * The catalog's items, their paths and the manager's own IDs, by the ID in `$field`, built once
+     * for each catalog, because a pass asks about every folder of a connection against the same
+     * catalog.
      *
-     * @return array<int, list<string>>
+     * @return array<int, list<array{path: string, id: int}>>
      */
     private function indexOf(ServarrCatalog $catalog, string $field): array
     {
@@ -150,7 +152,7 @@ class ServarrTitlesElsewhere
             $id = Cast::toInt($item[$field] ?? 0);
             $path = Cast::toString($item['path'] ?? '');
             if ($id > 0 && $path !== '') {
-                $index[$id][] = $path;
+                $index[$id][] = ['path' => $path, 'id' => Cast::toInt($item['id'] ?? 0)];
             }
         }
 

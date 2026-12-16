@@ -87,6 +87,24 @@ final class MediaManagerTitleRepositoryTest extends TestCase
         self::assertNull($row['artwork_flags'], 'An absent claim must round-trip as unknown, not zero.');
     }
 
+    /** A held title takes the ID its manager holds it by now, and a title the connection does not hold gets no row. */
+    public function testAHeldTitleTakesTheIdItsManagerHoldsItBy(): void
+    {
+        $db = $this->db();
+        $db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'radarr-1', 'Radarr', 'radarr')");
+        $db->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at) VALUES (1, '/lib/Movie', '{$this->now}', '{$this->now}'), (2, '/lib/Other', '{$this->now}', '{$this->now}')");
+        $repo = $this->repository();
+        self::assertTrue($repo->upsertTitle(1, 1, ['remote_id' => 55, 'title' => 'Inception'], $this->now)->isSuccess());
+
+        self::assertSame([true, false, false], [
+            $repo->adoptRemoteId(1, 1, '77')->getValue(),
+            $repo->adoptRemoteId(1, 1, '77')->getValue(),
+            $repo->adoptRemoteId(2, 1, '88')->getValue(),
+        ]);
+        self::assertSame('77', $this->row($db)['remote_id']);
+        self::assertSame(1, (int) $db->querySingle('SELECT COUNT(*) FROM mediamanager_titles'));
+    }
+
     public function testATitleForAConnectionOfAnotherRoleIsRefused(): void
     {
         $db = $this->db();
