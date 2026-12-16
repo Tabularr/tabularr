@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Files;
 
+use App\Core\Platform\HostPlatform;
 use App\Core\Process\WindowsLongPath;
 
 /**
@@ -217,7 +218,7 @@ final class DiskOps
         if (function_exists('posix_access')) {
             $errno = @posix_access($path, POSIX_F_OK) ? 0 : posix_get_last_error();
 
-            return $errno === 13 || ($errno === 1 && PHP_OS_FAMILY === 'Darwin');
+            return $errno === 13 || ($errno === 1 && HostPlatform::current() === HostPlatform::MacOs);
         }
         for ($folder = dirname($path); !file_exists($folder); $folder = $above) {
             $above = dirname($folder);

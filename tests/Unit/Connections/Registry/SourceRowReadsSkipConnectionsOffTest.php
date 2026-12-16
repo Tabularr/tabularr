@@ -78,7 +78,7 @@ final class SourceRowReadsSkipConnectionsOffTest extends TestCase
         'src/MediaManager/Repositories/MediaManagerLibraryFillRepository.php' => [1, self::OWN_WORK],
         'src/MediaManager/Repositories/MediaManagerOwedReadRepository.php' => [3, self::OWN_WORK],
         'src/MediaManager/Repositories/MediaManagerSatelliteRepository.php' => [12, self::OWN_WORK],
-        'src/MediaManager/Repositories/MediaManagerTitleRepository.php' => [5, self::OWN_WORK],
+        'src/MediaManager/Repositories/MediaManagerTitleRepository.php' => [4, self::OWN_WORK],
         'src/MediaManager/Repositories/UpgradeReplacementRepository.php' => [1, "It follows the file a media manager's own webhook names, which only a connection in use sends."],
         'src/MediaProcessing/Subtitles/Downloads/SubtitleDownloadRepository.php' => [1, self::OWN_WORK],
         'src/MediaServer/EpisodeOrders/KeptOrderRepository.php' => [1, 'It reads when the one connection a card names last stored the series, to tell whether a kept read of Set Episode Order is newer, and the card asks only for a connection in use.'],
