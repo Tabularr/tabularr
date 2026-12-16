@@ -109,7 +109,7 @@ final class TaskQueueRepositoryTest extends TestCase
         $config = self::createStub(\App\Config\Config::class);
         $config->method('maxParallelTasks')->willReturn(4);
         $logger = self::createStub(LoggerInterface::class);
-        $gate = new \App\Tasks\Execution\QueuedJobGate($this->repo, $registry, $config, new ResultHandler($logger), $logger);
+        $gate = new \App\Tasks\Execution\QueuedJobGate($this->repo, $registry, $config, new ResultHandler($logger), $logger, self::createStub(\App\Library\Libraries\LibraryRepository::class));
 
         $claimed = $gate->claimNextEligible(array_keys($registry->all()), 4321);
 
@@ -1124,6 +1124,44 @@ final class TaskQueueRepositoryTest extends TestCase
 
         self::assertSucceeded($this->repo->releaseFileClaim(1, 200, '/media/v.mkv', ['/media/v.en.srt']));
         self::assertTrue(self::assertSucceeded($this->repo->tryClaimFileForProcessing(3, 901, '/media/v.en.srt')));
+    }
+
+    /** A folder's claim names files alone, and another run can claim none of them until it ends. */
+    public function testAClaimOfFilesAloneHoldsThem(): void
+    {
+        $this->db->exec("INSERT INTO media_files (id, file_path, filename) VALUES (901, '/media/Show/a.mkv', 'a.mkv'), (902, '/media/Show/b.mkv', 'b.mkv')");
+        $this->insertLiveJob(1);
+        $this->insertLiveJob(2);
+        $this->listFiles([1, 901, '', 'queued'], [2, 902, '', 'processing'], [2, 901, '', 'queued']);
+
+        self::assertFalse(self::assertSucceeded($this->repo->tryClaimFileForProcessing(1, 0, null, ['/media/Show/a.mkv', '/media/Show/b.mkv'])), 'One file is in work.');
+        self::assertTrue(self::assertSucceeded($this->repo->tryClaimFileForProcessing(1, 0, null, ['/media/Show', '/media/Show/a.mkv'])));
+        self::assertFalse(self::assertSucceeded($this->repo->tryClaimFileForProcessing(2, 901, '/media/Show/a.mkv')));
+
+        self::assertSucceeded($this->repo->releaseFolderClaim(1, ['/media/Show', '/media/Show/a.mkv']));
+        self::assertTrue(self::assertSucceeded($this->repo->tryClaimFileForProcessing(2, 901, '/media/Show/a.mkv')));
+        self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM "runtime"."job_listed_files" WHERE job_id = 1'));
+    }
+
+    /**
+     * The rows of a title's files move with its folder, so the release finds each file the run lists
+     * by its mark. A file left marked would keep every other run waiting until this run reached it.
+     */
+    public function testAFolderThatMovedLeavesNoFileOfTheRunMarked(): void
+    {
+        $this->db->exec("INSERT INTO media_files (id, file_path, filename) VALUES (901, '/media/Show/a.mkv', 'a.mkv'), (902, '/media/Show/b.mkv', 'b.mkv')");
+        $this->insertLiveJob(1);
+        $this->insertLiveJob(2);
+        $this->listFiles([1, 901, '', 'queued'], [1, 902, '', 'queued'], [2, 902, '', 'queued']);
+        $held = ['/media/Show', '/media/Show/a.mkv', '/media/Show/b.mkv', '/media/Show/poster.jpg'];
+        self::assertTrue(self::assertSucceeded($this->repo->tryClaimFileForProcessing(1, 0, null, $held)));
+
+        $this->db->exec("UPDATE media_files SET file_path = replace(file_path, '/media/Show/', '/media/Show (2020)/')");
+        self::assertSucceeded($this->repo->releaseFolderClaim(1, $held));
+
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM "runtime"."job_listed_files" WHERE job_id = 1 AND state = 1'));
+        self::assertSame(2, $this->db->querySingle('SELECT COUNT(*) FROM "runtime"."job_listed_files" WHERE job_id = 1'));
+        self::assertTrue(self::assertSucceeded($this->repo->tryClaimFileForProcessing(2, 902, '/media/Show (2020)/b.mkv')));
     }
 
     /** A move waits while another run changes a file it would take along, and holds nothing meanwhile. */
@@ -2279,7 +2317,7 @@ final class TaskQueueRepositoryTest extends TestCase
         }
         $sameFile = new SameFileOnDisk(null, $platform);
         $repo = ($this->onHost)($platform);
-        $waitKey = new \ReflectionMethod(TaskQueueRepository::class, 'waitKey');
+        $waitKey = new \ReflectionMethod(\App\Tasks\Jobs\PathHolds::class, 'waitKey');
 
         foreach ($bases as $wanted) {
             $plainForPath = 0;

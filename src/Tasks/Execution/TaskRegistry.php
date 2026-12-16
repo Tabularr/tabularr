@@ -478,6 +478,7 @@ class TaskRegistry implements TaskLabels
             sharedOptionDescriptions: $attr->sharedOptionDescriptions,
             resultListsRemovedFiles: $attr->resultListsRemovedFiles,
             removesFiles: $attr->removesFiles,
+            movesFiles: $attr->movesFiles,
             targetNotices: $attr->targetNotices,
             toolsFor: $attr->toolsFor,
             mediaServerType: $change === null ? null : ConnectionTypeCatalog::onlyTypeOffering($change),

@@ -193,6 +193,24 @@ final class JobListedFileRepositoryTest extends TestCase
     }
 
     /**
+     * A run that ends while it holds a title folder leaves the list of the files it was given: the
+     * folder and the files the claim alone listed, with a status no other row has, are none of them.
+     */
+    public function testWhatAClaimListedIsNoFileOfAnEndedRun(): void
+    {
+        self::assertSucceeded($this->list->seed(7, [['mediaFileId' => 10, 'path' => ''], ['mediaFileId' => 0, 'path' => '/tv/x.mkv']]));
+        foreach ([3 => '/tv/Show', 4 => '/tv/Show/.tmp/x.mp4'] as $seq => $path) {
+            $this->db->exec("INSERT INTO runtime.job_files (job_id, media_file_id, file_path, status, created_at) VALUES (7, 0, '$path', 'processing', '2026-12-15 00:00:00')");
+            $this->db->exec("INSERT INTO runtime.job_listed_files (job_id, seq, media_file_id, state, job_file_id) VALUES (7, $seq, 0, 1, (SELECT id FROM runtime.job_files WHERE file_path = '$path'))");
+        }
+
+        self::assertSame(2, self::assertSucceeded($this->list->resolveUnreached(7, JobListedFileRepository::CANCELED_REASON)));
+
+        self::assertSame([[1, 4], [2, 4]], $this->rows('SELECT seq, state FROM runtime.job_listed_files WHERE job_id = 7 ORDER BY seq'));
+        self::assertSame([['/tv/x.mkv']], $this->rows('SELECT file_path FROM runtime.job_files WHERE job_id = 7'));
+    }
+
+    /**
      * The Task Monitor's header counts the files a canceled run never reached apart from the files
      * it skipped, so a run canceled at a third does not read as done.
      */

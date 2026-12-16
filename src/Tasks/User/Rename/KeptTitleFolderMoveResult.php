@@ -14,6 +14,7 @@ final readonly class KeptTitleFolderMoveResult
         public bool $moved,
         public string $newTitlePath,
         public string $keptReason,
+        public bool $isUnfinished = false,
     ) {}
 
     public static function moved(string $newTitlePath): self
@@ -29,6 +30,12 @@ final readonly class KeptTitleFolderMoveResult
     public static function kept(string $reason): self
     {
         return new self(false, '', $reason);
+    }
+
+    /** The media manager took the request and had not finished the move when the run stopped waiting for it. */
+    public static function unfinished(string $reason): self
+    {
+        return new self(false, '', $reason, true);
     }
 
     /** Whether the folder keeps its name, for {@see $keptReason}. */

@@ -8,9 +8,12 @@ use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\Library\Libraries\LibraryRepository;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\QueuedJobGate;
 use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Jobs\PathHolds;
+use App\Tasks\Jobs\RunReach;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\System\DatabaseOptimizeSystemTask;
@@ -65,7 +68,7 @@ final class QueuedJobGateTest extends TestCase
         $this->registry->method('get')->willReturn($this->userDefinition(allowDuplicate: false));
         $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$this->queuedJob()]));
         $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
-        $this->repo->method('hasActiveJobForPath')->willReturn(Result::successWithBool(false));
+        $this->repo->method('runningPathHolds')->willReturn(Result::successWithObject(new PathHolds()));
         $this->repo->expects(self::once())->method('claimQueuedJobWithPathLocks')->willReturn(Result::successWithBool(true));
         self::assertSame(10, $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99)?->id);
     }
@@ -120,12 +123,16 @@ final class QueuedJobGateTest extends TestCase
 
     private function gate(): QueuedJobGate
     {
+        $libraries = self::createStub(LibraryRepository::class);
+        $libraries->method('listPathStrings')->willReturn(Result::successWithArray(['/media']));
+
         return new QueuedJobGate(
             $this->repo,
             $this->registry,
             $this->config,
             new ResultHandler(self::createStub(LoggerInterface::class)),
             self::createStub(LoggerInterface::class),
+            $libraries,
         );
     }
 
@@ -168,6 +175,14 @@ final class QueuedJobGateTest extends TestCase
         );
     }
 
+    private function heldBy(int $jobId, string $path): PathHolds
+    {
+        $holds = new PathHolds();
+        $holds->hold($jobId, [$path], RunReach::ofEverything());
+
+        return $holds;
+    }
+
     private function queuedJob(int $id = 10, string $path = '/media/a.mkv'): TaskJob
     {
         return self::assertSucceeded(TaskJob::fromRow([
@@ -185,7 +200,7 @@ final class QueuedJobGateTest extends TestCase
         $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$job]));
         $this->repo->method('countRunningByTaskKey')->willReturn(Result::successWithInt(0));
         $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
-        $this->repo->method('hasActiveJobForPath')->willReturn(Result::successWithBool(false));
+        $this->repo->method('runningPathHolds')->willReturn(Result::successWithObject(new PathHolds()));
 
         // Mutating task to claims the job AND its per-file lock atomically.
         $this->repo->expects($this->once())
@@ -241,7 +256,7 @@ final class QueuedJobGateTest extends TestCase
         $this->repo->method('countRunningByTaskKey')->willReturn(Result::successWithInt(0));
         $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
         // Another job is already active on this path to conflict.
-        $this->repo->method('hasActiveJobForPath')->willReturn(Result::successWithBool(true));
+        $this->repo->method('runningPathHolds')->willReturn(Result::successWithObject($this->heldBy(5, '/media/a.mkv')));
 
         $this->repo->expects($this->never())->method('claimQueuedJob');
 
@@ -249,13 +264,11 @@ final class QueuedJobGateTest extends TestCase
     }
 
     /**
- * Regression guard for the lost-update bug: two file-mutating tasks on the SAME
- * file must not run at once (each trashes the original and installs its own
- * remux. Last writer wins, the other's work is lost). The check is scoped to
- * MUTATING task ids, matches the EXACT file (last arg true), excludes the job's
- * own id, and only counts RUNNING/STARTING jobs.
- */
-    public function testMutatingTaskChecksExactFileAgainstOtherMutatingJobs(): void
+     * Two file-mutating tasks on one file never run at once: each trashes the original and
+     * installs its own copy, so the last writer would win and the other's work would be lost.
+     * The held paths are read once for the sweep, and only those of mutating tasks.
+     */
+    public function testMutatingTaskChecksItsPathsAgainstTheRunningMutatingJobs(): void
     {
         $job = $this->queuedJob(10, '/media/a.mkv');
         $this->registry->method('get')->willReturn($this->userDefinition());
@@ -263,13 +276,10 @@ final class QueuedJobGateTest extends TestCase
         $this->repo->method('countRunningByTaskKey')->willReturn(Result::successWithInt(0));
         $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
 
-        // A mutating job holds the exact file to not eligible. The argument shape
-        // (mutating scope, exclude self, runningOnly=true, exactPathMatch=true) is
-        // asserted so a regression in the scoping/matching fails loudly.
         $this->repo->expects($this->once())
-            ->method('hasActiveJobForPath')
-            ->with('/media/a.mkv', [TaskKeys::of(CleanSubtitleFiles::class)], [10], true, true)
-            ->willReturn(Result::successWithBool(true));
+            ->method('runningPathHolds')
+            ->with([TaskKeys::of(CleanSubtitleFiles::class)])
+            ->willReturn(Result::successWithObject($this->heldBy(5, '/media/a.mkv')));
 
         $this->repo->expects($this->never())->method('claimQueuedJob');
 
@@ -284,10 +294,7 @@ final class QueuedJobGateTest extends TestCase
         $this->repo->method('countRunningByTaskKey')->willReturn(Result::successWithInt(0));
         $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
 
-        $this->repo->expects($this->once())
-            ->method('hasActiveJobForPath')
-            ->with('/media/a.mkv', [TaskKeys::of(CleanSubtitleFiles::class)], [10], true, true)
-            ->willReturn(Result::successWithBool(false));
+        $this->repo->method('runningPathHolds')->willReturn(Result::successWithObject($this->heldBy(5, '/media/b.mkv')));
 
         // Mutating task to atomic claim-with-lock is the real arbiter.
         $this->repo->expects($this->once())
@@ -300,6 +307,18 @@ final class QueuedJobGateTest extends TestCase
         $this->assertSame(10, $claimed->id);
     }
 
+    /** Held paths that cannot be read start nothing, so a moment's error never starts a second run on a file. */
+    public function testHeldPathsThatCannotBeReadClaimNothing(): void
+    {
+        $this->registry->method('get')->willReturn($this->userDefinition());
+        $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$this->queuedJob()]));
+        $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
+        $this->repo->method('runningPathHolds')->willReturn(Result::databaseFailure('busy'));
+        $this->repo->expects($this->never())->method('claimQueuedJobWithPathLocks');
+
+        $this->assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99));
+    }
+
     public function testFileSafeTaskSkipsPerFileExclusivityEntirely(): void
     {
         // A read-only / produce-new task never touches the exclusivity query. No
@@ -310,7 +329,7 @@ final class QueuedJobGateTest extends TestCase
         $this->repo->method('countRunningByTaskKey')->willReturn(Result::successWithInt(0));
         $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
 
-        $this->repo->expects($this->never())->method('hasActiveJobForPath');
+        $this->repo->expects($this->never())->method('runningPathHolds');
         $this->repo->expects($this->once())
             ->method('claimQueuedJob')
             ->with(10, 99)
@@ -355,7 +374,7 @@ final class QueuedJobGateTest extends TestCase
         // 2 already running, limit is 2, so no capacity (grouped map).
         $this->runningByTaskKey = [TaskKeys::of(CleanSubtitleFiles::class) => 2];
         $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(2));
-        $this->repo->method('hasActiveJobForPath')->willReturn(Result::successWithBool(false));
+        $this->repo->method('runningPathHolds')->willReturn(Result::successWithObject(new PathHolds()));
 
         $this->repo->expects($this->never())->method('claimQueuedJob');
 
@@ -368,7 +387,7 @@ final class QueuedJobGateTest extends TestCase
         $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$this->queuedJob()]));
         $this->runningByTaskKey = [TaskKeys::of(CleanSubtitleFiles::class) => 1];
         $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(1));
-        $this->repo->method('hasActiveJobForPath')->willReturn(Result::successWithBool(false));
+        $this->repo->method('runningPathHolds')->willReturn(Result::successWithObject(new PathHolds()));
 
         $this->repo->expects($this->never())->method('claimQueuedJob');
 
@@ -382,7 +401,7 @@ final class QueuedJobGateTest extends TestCase
         $this->repo->method('countRunningByTaskKey')->willReturn(Result::successWithInt(0));
         // Global cap is 4 (see setUp); 4 workers already running everywhere.
         $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(4));
-        $this->repo->method('hasActiveJobForPath')->willReturn(Result::successWithBool(false));
+        $this->repo->method('runningPathHolds')->willReturn(Result::successWithObject(new PathHolds()));
 
         $this->repo->expects($this->never())->method('claimQueuedJob');
 

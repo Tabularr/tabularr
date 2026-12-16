@@ -99,9 +99,12 @@ All notable changes to this project are documented here. The format follows
   to each title.** When a show or film is moved to another drive, which copies its files and then
   deletes the old ones, the next scan makes the title at the old folder and the title at the new
   folder one title, with your tags, matches, choices, and each file's history. Tabularr merges only
-  when every video and audio file has a copy at the new folder that arrived at most 7 days before
-  the old one was deleted, or when Sonarr, Radarr, or Lidarr lists it there, so deleting one of two
-  copies you keep on purpose merges nothing, and nothing merges while a drive or share is away.
+  when every video and audio file that left with the move has a copy at the new folder that arrived
+  at most 7 days before the old file was deleted, or when Sonarr, Radarr, or Lidarr lists the title
+  there, so deleting one of two copies you keep on purpose merges nothing, and nothing merges while
+  a drive or share is away. An episode you deleted more than 7 days before the move does not stop
+  the merge, and a show that had lost most of its files by then merges only into one with the same
+  ID or folder name.
   Title History, beside History on a title folder's menu and on a file's View menu, lists each
   folder move, merge, and choice you made on the title, newest first, and Split Apart on a merge
   gives both titles back as they were.
@@ -420,6 +423,36 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A task on a file and a task on its folder no longer change files at the same time.** A
+  task started on one episode could run beside a task that was renaming the episode's whole series,
+  so the file could move while the first task was about to work on it. The two now take turns, and
+  the waiting run says on the Tasks page which run it waits for. A task on a whole library takes
+  turns with the tasks on what is in that library only when it renames, moves, or deletes files, so a
+  long conversion of a library holds back no import. A dry run and every task that only reads still
+  run beside the others, and so does a library scan.
+- **Tasks — Renaming a title folder waits for a file in it that another task is changing.** While a
+  task worked through a whole library, a rename of a title folder could move the file it was
+  converting. Rename Title Folders to Match Media Manager, Rename Title Folders from Template,
+  Rename from Template, and Shorten Long Paths for Windows now wait for that one file, and keep the
+  other files of the title free of other tasks until the folder has moved. When the file is not done
+  after the time set as File Lock Wait, the folder keeps its name, and the result names the file.
+- **Tasks — A run works on a file that was renamed or moved while the run was going.** A run lists its
+  files when it starts. When another task, Sonarr, or Radarr renamed a file or its title folder before
+  the run got to it, the run left the file as it was and said "File not found". It now looks up where
+  Tabularr has the file, works on it there, and shows it once in the Task Monitor. A file that went to
+  the trash, to a read only library, or out of the folders you chose is skipped, and the result says
+  where it is.
+- **Tasks — Rename Title Folders to Match Media Manager says when Sonarr or Radarr did not finish.** A
+  folder that Sonarr or Radarr did not move counted as renamed, and each title after it waited up to
+  10 minutes more. That title now fails with the reason, and the later titles of the run are left for
+  Retry Deferred. Tabularr's own records follow the folder as soon as it has moved, so no library scan
+  is needed first.
+- **Tasks — A background runner that stops while it starts is started again soon.** The runner starts
+  schedules, checks connections, and watches folders. When it stopped while it was starting, Tabularr
+  started no other for 30 minutes. It now starts another after a minute, and after a longer wait each
+  time when that one stops too, up to 30 minutes, and the Events page then says that the runner stops
+  each time it starts and why. A runner that is only slow to start, as with a large database on a
+  slow disk, is left to finish.
 - **Tasks — A queued run no longer works on the folders of a command someone typed.** When a system
   task was started with `bin/run.php`, such as a library scan with `--dir`, the same program then took
   the runs that waited in the queue, and each of them got the folders and files of the command line on

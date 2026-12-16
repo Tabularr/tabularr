@@ -45,6 +45,9 @@ class TitleFolderShortening
     /** @var array<string, string> Each folder this run moved, by its normalized old path, with its new path. */
     private array $moved = [];
 
+    /** @var array<string, string> The folder each media manager had not finished moving when the run stopped waiting, by the media manager's name. */
+    private array $unfinished = [];
+
     public function __construct(
         private readonly TitlePathResolver $titlePaths,
         private readonly MediaManagerPathContexts $pathContexts,
@@ -61,6 +64,17 @@ class TitleFolderShortening
     {
         $this->plans = [];
         $this->moved = [];
+        $this->unfinished = [];
+    }
+
+    /**
+     * The folder of this run that the media manager did not finish moving in time, or null when it
+     * finished every one. It makes one move at a time, so a request for another would only wait
+     * behind that one.
+     */
+    public function unfinishedMove(string $manager): ?string
+    {
+        return $this->unfinished[$manager] ?? null;
     }
 
     /** @return list<TitleFolderPlan> Each title planned this run, in the order it was planned. */
@@ -139,6 +153,9 @@ class TitleFolderShortening
         }
         $plan->asked = true;
         $result = $this->folderMove->move($plan->titlePath, $plan->newName, MediaTitleFolderChoice::REASON_SHORTENED, $plan->manager, $dryRun, $askMediaServers);
+        if ($result->isUnfinished) {
+            $this->unfinished[$plan->manager] = $plan->oldName();
+        }
         if ($result->keepsName()) {
             return $plan->keptBecause($result->keptReason);
         }

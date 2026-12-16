@@ -207,7 +207,7 @@ final class BatchTaskAdapter implements ExecutableTask
             $launchPaths = $planDto->targetPaths();
             $resolvedPaths = $launchPaths;
             if ($definition->resolvesStaleTargets()) {
-                $resolvedPaths = $this->resolveStalePlanPaths($planDto, $processorInterface, $taskKey, $staleJobId);
+                $resolvedPaths = $this->resolveStalePlanPaths($planDto, $processorInterface, $taskKey, $staleJobId, $definition->removesFiles());
             }
 
             $entriesByResolvedPath = [];
@@ -228,7 +228,7 @@ final class BatchTaskAdapter implements ExecutableTask
         // re-resolved its entry paths above.
         if (!$planSeeded && $definition->resolvesStaleTargets()) {
             $staleJobId = (int) trim((string) getenv('TASK_JOB_ID'));
-            $targetPaths = $this->staleTargetResolver->resolve($targetPaths, $taskKey, $staleJobId);
+            $targetPaths = $this->staleTargetResolver->resolve($targetPaths, $taskKey, $staleJobId, $definition->removesFiles());
         }
 
         // Expand raw targets into the concrete files this task runs on, with opt-in sidecar
@@ -425,7 +425,7 @@ final class BatchTaskAdapter implements ExecutableTask
      *
      * @return list<string>
      */
-    private function resolveStalePlanPaths(PlanInterface $plan, object $processor, string $taskKey, int $jobId): array
+    private function resolveStalePlanPaths(PlanInterface $plan, object $processor, string $taskKey, int $jobId, bool $removesFiles): array
     {
         $launchPaths = array_values($plan->targetPaths());
         $entries = [];
@@ -438,7 +438,7 @@ final class BatchTaskAdapter implements ExecutableTask
         foreach ($launchPaths as $path) {
             $resolved[] = $processor instanceof RelocatesSourcesInterface && $processor->relocatedSource($path) !== null
                 ? $path
-                : ($this->staleTargetResolver->resolve([$path], $taskKey, $jobId)[0] ?? $path);
+                : ($this->staleTargetResolver->resolve([$path], $taskKey, $jobId, $removesFiles)[0] ?? $path);
         }
 
         return $resolved;

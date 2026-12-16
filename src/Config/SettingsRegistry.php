@@ -4224,6 +4224,15 @@ final class SettingsRegistry
      * next renewal. See {@see \App\Core\Background\BackgroundSupervisor}.
      */
     public const int BACKGROUND_UNRESPONSIVE_SECONDS = 1800;
+    /**
+     * How long after its launch a background runner that has ended is replaced, in seconds, when it
+     * ended while it started. The wait doubles after each such start in a row, up to
+     * {@see self::BACKGROUND_UNRESPONSIVE_SECONDS}. A runner that still runs is never replaced for
+     * being slow to start. A runner that kept its lease for longer than this had started, and one
+     * that ends after that is replaced at the next check. See
+     * {@see \App\Core\Background\BackgroundSupervisor}.
+     */
+    public const int BACKGROUND_START_SECONDS = 60;
     /** The shortest time between two checks that the background runner is alive. */
     public const int BACKGROUND_MIN_CHECK_INTERVAL_SECONDS = 60;
 

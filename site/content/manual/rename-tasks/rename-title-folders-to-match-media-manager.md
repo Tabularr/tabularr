@@ -39,15 +39,16 @@ The task reads the folder name Sonarr or Radarr would give the title today, and 
 5. It uses that name as Sonarr or Radarr spell it, accents and symbols included, but writes a year that appears twice, such as `(2019) (2019)`, only once. [Replace Special Characters](#replace-special-characters) and [Shorten Long Titles](#shorten-long-titles) then change that name when you turn them on. A name that is not a single folder name, such as one with a slash or `..`, is refused, and the folder keeps its name. A backslash counts as a slash only when Sonarr, Radarr, or Tabularr runs on Windows, so on Linux a name such as `AC\DC` stays one folder name.
 6. When the ID in the folder's name differs from the title Sonarr or Radarr holds, it looks that ID up too. If it finds a different, live title, it refuses the folder and explains how to fix the title there, because the suggested name belongs to the other title and would name the folder after the wrong show.
 7. A folder that already has the name is left alone. So is a title whose path in Sonarr or Radarr already is the new one, while it waits for them to move it. A folder whose new name another folder or a file beside it already has keeps its name too, and Sonarr or Radarr is not asked, because they would move the files into the folder that is there and replace any file of the same name. The result names the folder in the way, so you can merge or rename the two yourself. A dry run says the same.
-8. Before it asks, it checks every file in the folder for use, the files outside the run's selection included, because the whole folder moves. When one is in use, every file of the title is deferred with a reason that names it, and Sonarr or Radarr is not asked. *Retry Deferred* asks them once the file is free.
-9. It sends Sonarr or Radarr the new path and tells them to move the files. They move the whole folder with every file in it, whether or not the run selected that file. A folder that holds a file protected by a [safety policy](/manual/settings/title-tags#safety-policies) is skipped.
-10. With *Ask Connections to Rescan* on, and a media server whose *Scan Requests* accepts Tabularr's changes, it waits up to 10 minutes for Sonarr or Radarr to finish the move. Then it asks Plex, Jellyfin, and Emby to scan the new folder. Plex is also asked to refresh what the folder holds, so the subtitle files beside the videos keep playing.
+8. When another task is changing a file in the folder, such as a conversion of the whole library that has reached this title, the run waits for that file, up to {setting:tasks.file_lock_timeout_seconds}, and keeps every other file of the title free of other tasks until the folder has moved. When the file is not done by then, every file of the title is deferred with a reason that names it, and Sonarr or Radarr is not asked.
+9. Before it asks, it checks every file in the folder for use by another program, the files outside the run's selection included, because the whole folder moves. When one is in use, every file of the title is deferred with a reason that names it, and Sonarr or Radarr is not asked. *Retry Deferred* asks them once the file is free.
+10. It sends Sonarr or Radarr the new path, tells them to move the files, and waits up to 10 minutes for them to finish. They move the whole folder with every file in it, whether or not the run selected that file. A folder that holds a file protected by a [safety policy](/manual/settings/title-tags#safety-policies) is skipped.
+11. With *Ask Connections to Rescan* on, and a media server whose *Scan Requests* accepts Tabularr's changes, it then asks Plex, Jellyfin, and Emby to scan the new folder. Plex is also asked to refresh what the folder holds, so the subtitle files beside the videos keep playing.
 
-When there is no media server to ask, the task does not wait, and Sonarr or Radarr moves the folder after the task finishes. The next scan finds the files in the new folder.
+Tabularr's records of the title and its files follow the folder as soon as the move is done, so each file keeps its history.
 
 ### Undo
 
-The task keeps no record to undo. To go back, change the folder back in the title's edit dialog in Sonarr or Radarr and let them move the files. Nothing goes to [the trash](/manual/tasks/trash). Each file's [File History](/manual/tasks/file-history) shows it as *Moved* once the next scan finds it in the new folder.
+The task keeps no record to undo. To go back, change the folder back in the title's edit dialog in Sonarr or Radarr and let them move the files. Nothing goes to [the trash](/manual/tasks/trash). Each file's [File History](/manual/tasks/file-history) shows the run, with the folder's new name.
 
 ## What it needs
 
@@ -95,9 +96,9 @@ Music folders cannot be renamed this way, so an album is skipped. So is a copy o
 
 ### The move takes time
 
-Sonarr or Radarr moves the folder itself, which can take minutes for a large series on a slow share, so it may still be moving when the task ends. Wait for it to finish before you run another task on the title.
+Sonarr or Radarr moves the folder itself, which can take minutes for a large series on a slow share. The run waits for the move, up to 10 minutes, and no other task changes a file of the title meanwhile.
 
-When the move fails or takes longer than 10 minutes, no media server is asked to scan, and the file's result says why.
+When the move takes longer than 10 minutes, the title fails and its result says that Sonarr or Radarr did not finish. The run then defers every later title that the same Sonarr or Radarr manages, because it makes one move at a time and would not reach them. Wait for it to finish, and then choose *Retry Deferred*. When the move fails and the folder keeps its name, the result says that too. No media server is asked to scan in either case.
 
 ### Subtitles do not play in Plex after the move
 

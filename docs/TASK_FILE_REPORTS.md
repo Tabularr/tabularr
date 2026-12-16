@@ -83,7 +83,8 @@ each, and the wording rule.
   a share found silent stays silent for the rest of the run, so the share is not waited for once
   per file.
 - The engine words its own refusals, and a task returns them as they are: the mutation claim
-  finding the file gone, `FileReport::REASON_GONE_BEFORE_CHANGE`, a claim timeout, the
+  finding the file gone, `FileReport::REASON_GONE_BEFORE_CHANGE`, a file that moved to a place the
+  run leaves alone, with a detail that says where it is, a claim timeout, the
   file-in-use deferral with the program that holds the file, the read only refusal, the safety
   policy that protects the file, and the time limits.
 - A bare no-op that still reaches the engine records an evaluated outcome with no report, and

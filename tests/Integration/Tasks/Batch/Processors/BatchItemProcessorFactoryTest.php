@@ -104,6 +104,10 @@ final class BatchItemProcessorFactoryTest extends TestCase
             self::createStub(\App\Tasks\SubtitleChecks\TaskSubtitleCheckFollower::class),
             self::createStub(\App\Tasks\SubtitleChecks\TaskTrackCheckFollower::class),
             self::createStub(\App\Tasks\Batch\DetailedMediaInfoCheck::class),
+            new \App\Tasks\Execution\Support\StaleTargetResolver(self::createStub(\App\Library\Files\MediaFileRepository::class), self::createStub(\App\Library\Files\MediaFileEventRepository::class), $queue, self::createStub(\App\Library\TitleHistory\TitleHistoryRepository::class), $logger, $handler),
+            self::createStub(\App\Config\Registry\LibraryRegistry::class),
+            self::createStub(\App\Library\Exclusions\ScanExclusionPolicyFactory::class),
+            new \App\Tasks\Plans\TaskPlanRegistry(),
         );
     }
 

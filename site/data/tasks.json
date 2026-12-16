@@ -5609,6 +5609,10 @@
                     "when": "The run is over several series, and the marks of this one could not be read again right before its turn, so it is left as it is. The cause follows the reason."
                 },
                 {
+                    "reason": "The series changed after the run began",
+                    "when": "The files or the title folder of the series moved or changed after the run began, so what the run planned and saved for the series no longer fits it. A new run takes the series as it is now."
+                },
+                {
                     "reason": "The series could not be read",
                     "when": "The library could not be read, so no file of the series is renamed."
                 },
@@ -20707,6 +20711,10 @@
                 {
                     "reason": "Its watch history could not be read again",
                     "when": "An undo of a rename to an episode order over several series cannot read the marks of this one again, so it is left as it is. The cause follows the reason."
+                },
+                {
+                    "reason": "The series changed after the run began",
+                    "when": "The files or the title folder of the series moved or changed after the run began, so what the run saved for the series no longer fits it. A new run takes the series as it is now."
                 },
                 {
                     "reason": "No plan entry for this file",

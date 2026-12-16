@@ -195,7 +195,7 @@ final class TitleHistoryPresenter
                 'away'    => 'its files were found here while their drive was away.',
                 'manager' => 'Sonarr, Radarr, or Lidarr lists it here.',
                 'person'  => 'you merged them again.',
-                default   => 'every file moved here.',
+                default   => 'every file it still had moved here.',
             },
             TitleEventAction::MergedInto => 'Merged into the title at ' . $otherFolder . '.',
             TitleEventAction::Split      => 'Split apart from the title at ' . $otherFolder . '.',

@@ -108,6 +108,7 @@ final class OutputIdentityChainIntegrationTest extends TestCase
             $this->mediaFileRepository($db),
             $events,
             $this->noContentionJobs(),
+            self::createStub(\App\Library\TitleHistory\TitleHistoryRepository::class),
             self::createStub(LoggerInterface::class),
             new ResultHandler(self::createStub(LoggerInterface::class)),
         );
@@ -138,6 +139,7 @@ final class OutputIdentityChainIntegrationTest extends TestCase
             $this->mediaFileRepository($db),
             $events,
             $this->noContentionJobs(),
+            self::createStub(\App\Library\TitleHistory\TitleHistoryRepository::class),
             self::createStub(LoggerInterface::class),
             new ResultHandler(self::createStub(LoggerInterface::class)),
         );

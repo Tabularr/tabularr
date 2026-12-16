@@ -9,31 +9,29 @@ use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionRunWatch;
 use App\Connections\Registry\ConnectionTypes;
-use App\Core\Files\FileTransfer;
-use App\Core\Files\RemoteRenameWait;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
-use App\Core\Process\WindowsLongPath;
+use App\Core\Models\ResultStatus;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Library\FileUse\FileUseCause;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaManager\MediaManagerFolderRenamer;
 use App\MediaManager\MediaManagerFolderRenamers;
 use App\MediaManager\MediaManagerNoItemReason;
 use App\MediaManager\MediaManagerPathContexts;
 use App\MediaManager\MediaManagerPathRouter;
-use App\MediaManager\Models\MediaManagerFolderRename;
 use App\MediaManager\Models\MediaManagerFolderRenameState;
 use App\MediaManager\Models\MediaManagerFolderSuggestion;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository;
 use App\MediaManager\TitleFolders\WrongTitleHeldNotice;
-use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
@@ -54,6 +52,7 @@ use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Logging\BatchLogPresenter;
+use App\Tasks\User\Manage\MovedAlong;
 
 #[ReadsConnections(through: [ConnectionRunWatch::class])]
 #[Task(
@@ -150,6 +149,14 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
      */
     private array $suggestions = [];
 
+    /**
+     * The title folder each media manager had not finished renaming when the run stopped waiting for
+     * it, by the media manager's name, so the run does not wait as long again for every other title.
+     *
+     * @var array<string, string>
+     */
+    private array $unfinished = [];
+
     public function __construct(
         Config                                      $config,
         LoggerInterface                             $logger,
@@ -158,14 +165,13 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
         private readonly MediaManagerPathRouter     $router,
         private readonly MediaManagerFolderRenamers $folderRenamers,
         BatchLogPresenter                           $presenter,
-        private readonly LibraryChangeBroadcaster   $libraryChangeBroadcaster,
         private readonly MediaManagerPathContexts $pathContexts,
-        private readonly RemoteRenameWait $remoteRenameWait,
         private readonly MediaTitleFolderChoiceRepository $keeps,
         private readonly TaskRunOptions $taskRunOptions,
         private readonly TitleFolderFileUse $fileUse,
         private readonly TitleFolderNameOptions $nameOptions,
         private readonly KeptTitleFolderMove $folderMove,
+        private readonly MovedTitleFolder $movedTitleFolder,
         private readonly ShorterFolderNameId $shorterNameId,
         private readonly TaskDeadline $deadline,
     ) {
@@ -184,6 +190,8 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
     {
         $this->sharedNames = SharedFolderNames::none();
         $this->suggestions = [];
+        // The task object outlives a run, and Sonarr may have finished since the last one.
+        $this->unfinished = [];
         if (!$this->nameOptions->any()) {
             return;
         }
@@ -281,8 +289,81 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
             return;
         }
 
-        // The media manager moves every file of the folder, so each is checked for use before it
-        // is asked, the files outside the run's selection included, and one in use defers the title.
+        // What the options make of the name is worked out first, because a title they leave as it is
+        // waits for no file and asks for no move.
+        $planned = $this->nameOptions->any() ? $this->planByOptions($renamer, $titlePath, $source, $context->type) : null;
+        if ($planned instanceof ProcessOutcome) {
+            $this->setOutcomes($batch, $planned, $titlePath);
+            return;
+        }
+
+        $unfinished = $this->runOptions->isDryRun() ? null : ($this->unfinished[$source] ?? null);
+        if ($unfinished !== null) {
+            $this->setOutcomes($batch, $planned === null && $this->alreadyMatches($renamer, $titlePath)
+                ? ProcessOutcome::unchanged(TaskSkip::of(self::ALREADY_MATCHES, manager: $source))
+                : ProcessOutcome::deferred(FileUseCause::Other, reason: sprintf('%s had not finished the rename of "%s", an earlier title folder of this run, so this one was not asked for. Retry it once %s has finished.', $source, $unfinished, $source))
+                    ->withReport(FileReport::summary('Deferred: ' . $source . ' has not finished an earlier rename')), $titlePath);
+            return;
+        }
+
+        // The media manager moves every file of the folder, the files outside the run's selection
+        // included, so the run holds each of them until the move is done, and waits for one another
+        // run is changing. A title whose folder keeps its name waits for nothing.
+        $filesBelow = static fn(): array => MovedAlong::filesBelow($titlePath);
+        $claimed = $this->claimFolder($titlePath, $filesBelow, false);
+        if ($claimed->isSuccess() && !$claimed->getValue()->isHeld()) {
+            if ($planned === null && $this->alreadyMatches($renamer, $titlePath)) {
+                $this->setOutcomes($batch, ProcessOutcome::unchanged(TaskSkip::of(self::ALREADY_MATCHES, manager: $source)), $titlePath);
+                return;
+            }
+            $claimed = $this->claimFolder($titlePath, $filesBelow);
+        }
+        if ($claimed->isFailure()) {
+            $this->setOutcomes($batch, ProcessOutcome::failed()->withReport(FileReport::failure($claimed)), $titlePath);
+            return;
+        }
+        $claim = $claimed->getValue();
+        if (!$claim->isHeld()) {
+            $this->logger->info('Deferred the title folder ' . LogText::path($titlePath) . ': ' . TitleFolderFileUse::heldSentence($titlePath, $claim), LogCategory::forClass(self::class));
+            $this->setOutcomes($batch, TitleFolderFileUse::heldByAnotherRun($titlePath, $claim), $titlePath);
+            return;
+        }
+        try {
+            $this->askForRename($batch, $renamer, $titlePath, $itemsForTitle, $source, $planned);
+        } finally {
+            $this->releaseFolder($claim);
+        }
+    }
+
+    /**
+     * Whether the folder already has the name the media manager suggests for it. Only a title the
+     * options do not rename is asked about, because one they do rename can have that name already.
+     */
+    private function alreadyMatches(MediaManagerFolderRenamer $renamer, string $titlePath): bool
+    {
+        $suggested = $this->suggestionFor($renamer, $titlePath);
+        $suggestion = $suggested->isSuccess() ? $suggested->getValue() : null;
+
+        return $suggestion !== null && !$suggestion->holdsAnotherTitle() && $suggestion->suggestedFolder === $suggestion->currentFolder;
+    }
+
+    /** @return Result<MediaManagerFolderSuggestion> What the media manager suggests for the title, asked once while an option changes names. */
+    private function suggestionFor(MediaManagerFolderRenamer $renamer, string $titlePath): Result
+    {
+        return $this->suggestions[PathNormalizer::onDiskKey($titlePath)] ?? $renamer->suggestTitleFolder($titlePath)->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
+     * Asks the media manager to rename the folder the run holds, and waits until it has moved it and
+     * the library follows it.
+     *
+     * @param list<TaskRunFile> $itemsForTitle
+     * @param ?array{name: string, reason: string} $planned The name the options give the folder and the reason it is kept for, or null when the media manager's own name is asked for.
+     */
+    private function askForRename(BatchContext $batch, MediaManagerFolderRenamer $renamer, string $titlePath, array $itemsForTitle, string $source, ?array $planned): void
+    {
+        // Each file is checked for use by another program before the media manager is asked, and
+        // one in use defers the title.
         if ($this->runOptions->isCheckFileUse()) {
             $inUse = $this->fileUse->firstInUse($titlePath);
             if ($inUse !== null) {
@@ -296,12 +377,9 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
 
         $this->presenter->setShowItemPath(false);
 
-        if ($this->nameOptions->any()) {
-            $settled = $this->renameByOptions($renamer, $titlePath, $source, $context->type);
-            if ($settled !== null) {
-                $this->setOutcomes($batch, $settled['outcome'], $titlePath, $settled['newFolder']);
-                return;
-            }
+        if ($planned !== null) {
+            $this->renameByOptions($batch, $titlePath, $source, $planned['name'], $planned['reason']);
+            return;
         }
 
         $renamed = $renamer->renameTitleFolder($titlePath, $itemsForTitle)->log($this->resultHandler, __METHOD__);
@@ -341,42 +419,57 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
             return;
         }
         $report = FileReport::summary('Asked ' . $source . ' to rename the title folder to ' . $rename->targetFolder);
-        $unfinished = $this->askMediaServers($renamer, $rename, $titlePath);
+        $asks = $this->runOptions->isAskConnectionsToRescan();
+        $moved = $this->movedTitleFolder->settle($renamer, $rename, $titlePath, $rename->newTitlePath, $asks)->log($this->resultHandler, __METHOD__);
+        if ($moved->isFailure()) {
+            if ($moved->isRuntimeFailure()) {
+                $this->unfinished[$source] = basename($titlePath);
+            }
+            $this->setOutcomes($batch, ProcessOutcome::failed()->withReport(
+                FileReport::summary($source . ' did not finish the rename of the title folder')->withDetail(FileReportDetail::text($moved->getMessage())),
+            ), $titlePath);
+            return;
+        }
+        // getStatus() rather than isNoOp(): the isFailure() guard above narrows the Result past a
+        // no-op for PHPStan.
+        if ($moved->getStatus() === ResultStatus::NoOp) {
+            $report = $report->withDetail(FileReportDetail::text(($asks ? 'The media servers were not asked to scan the new folder. ' : '') . $moved->getMessage()));
+        }
         $this->setOutcomes($batch, (new ProcessOutcomeBuilder())
             ->recordMetadataChange(MetadataChangeFact::mediaManagerTitlePathUpdated($rename->targetFolder))
-            ->report($unfinished === '' ? $report : $report->withDetail(FileReportDetail::text('The media servers were not asked to scan the new folder. ' . $unfinished)))
+            ->report($report)
             ->build(), $titlePath, $rename->targetFolder);
     }
 
     /**
-     * Renames the title folder to the name the options make of the one the media manager suggests,
-     * and answers the title's outcome with the folder's new name, or null when the options change
+     * The name the options make of the one the media manager suggests, with the reason it is kept
+     * for, the title's outcome when its folder is not renamed, or null when the options change
      * nothing in this title's name, so the media manager renames it as it does without them.
      *
      * The name is kept on purpose with the option that gave it, also when the folder has it
      * already, so a later run that has the option off does not give the suggested name back.
      *
-     * @return array{outcome: ProcessOutcome, newFolder: ?string}|null
+     * @return ProcessOutcome|array{name: string, reason: string}|null
      */
-    private function renameByOptions(MediaManagerFolderRenamer $renamer, string $titlePath, string $source, string $managerType): ?array
+    private function planByOptions(MediaManagerFolderRenamer $renamer, string $titlePath, string $source, string $managerType): ProcessOutcome|array|null
     {
-        $suggested = $this->suggestions[PathNormalizer::onDiskKey($titlePath)] ?? $renamer->suggestTitleFolder($titlePath)->log($this->resultHandler, __METHOD__);
+        $suggested = $this->suggestionFor($renamer, $titlePath);
         if ($suggested->isNoOp() && $suggested->getFailureReason() === MediaManagerNoItemReason::HeldAtAnotherFolder) {
-            return ['outcome' => self::heldElsewhere($source, $suggested->getMessage()), 'newFolder' => null];
+            return self::heldElsewhere($source, $suggested->getMessage());
         }
         if (!$suggested->isSuccess()) {
             $this->presenter->setShowItemPath(true);
             $failure = Result::commandFailure("The media manager did not rename the title folder\n" . $source)->withCause($suggested);
             $failure->log($this->resultHandler, __METHOD__);
 
-            return ['outcome' => ProcessOutcome::failed()->withReport(FileReport::failure($failure)), 'newFolder' => null];
+            return ProcessOutcome::failed()->withReport(FileReport::failure($failure));
         }
         $suggestion = $suggested->getValue();
         if (!$suggestion->supported) {
-            return ['outcome' => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_FOLDER_FORMAT, manager: $source)), 'newFolder' => null];
+            return ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_FOLDER_FORMAT, manager: $source));
         }
         if ($suggestion->holdsAnotherTitle()) {
-            return ['outcome' => self::holdsAnotherTitle($source, $suggestion), 'newFolder' => null];
+            return self::holdsAnotherTitle($source, $suggestion);
         }
         $given = $suggestion->suggestedFolder;
         if ($given === null) {
@@ -385,8 +478,8 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
         $name = $this->nameOptions->nameFor($given);
         $other = $this->sharedNames->otherThan($titlePath);
         if ($other !== null) {
-            return ['outcome' => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::SAME_NEW_NAME)
-                ->withDetail(FileReportDetail::text(sprintf('This folder and the folder %s would both be named %s.', $other, $name)))), 'newFolder' => null];
+            return ProcessOutcome::skipped()->withReport(TaskSkip::of(self::SAME_NEW_NAME)
+                ->withDetail(FileReportDetail::text(sprintf('This folder and the folder %s would both be named %s.', $other, $name))));
         }
         $reason = $this->nameOptions->reasonFor($given);
         $dryRun = $this->runOptions->isDryRun();
@@ -401,32 +494,42 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
                 $this->keeps->keepGivenName($titlePath, $name, $managerId, $reason, DbClock::now())->log($this->resultHandler, __METHOD__);
             }
 
-            return ['outcome' => ProcessOutcome::unchanged(TaskSkip::of(self::HAS_OPTION_NAME)), 'newFolder' => null];
+            return ProcessOutcome::unchanged(TaskSkip::of(self::HAS_OPTION_NAME));
         }
 
         $noId = $this->noIdToShorten($titlePath, $name, $reason, $managerType);
         if ($noId !== null) {
             $advice = $this->shorterNameId->adviceFor(PathNormalizer::join(dirname($titlePath), $name), $managerType, $source);
 
-            return ['outcome' => ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_ID_TO_SHORTEN)
-                ->withDetail(FileReportDetail::text('The title folder keeps its name, because ' . $noId . '.' . ($advice === null ? '' : ' ' . $advice . '.')))), 'newFolder' => null];
+            return ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_ID_TO_SHORTEN)
+                ->withDetail(FileReportDetail::text('The title folder keeps its name, because ' . $noId . '.' . ($advice === null ? '' : ' ' . $advice . '.'))));
         }
 
+        return ['name' => $name, 'reason' => $reason];
+    }
+
+    /** Has the media manager give the folder the run holds the name the options made, and keeps that name on purpose for `$reason`. */
+    private function renameByOptions(BatchContext $batch, string $titlePath, string $source, string $name, string $reason): void
+    {
+        $dryRun = $this->runOptions->isDryRun();
         $moved = $this->folderMove->move($titlePath, $name, $reason, $source, $dryRun, $this->runOptions->isAskConnectionsToRescan());
+        if ($moved->isUnfinished) {
+            $this->unfinished[$source] = basename($titlePath);
+        }
         if ($moved->keepsName()) {
             $this->presenter->setShowItemPath(true);
-
-            return ['outcome' => ProcessOutcome::failed()->withReport(FileReport::summary('The title folder was not renamed')
-                ->withDetail(FileReportDetail::text('The title folder keeps its name, because ' . rtrim($moved->keptReason, '.') . '.'))), 'newFolder' => null];
+            $this->setOutcomes($batch, ProcessOutcome::failed()->withReport(FileReport::summary('The title folder was not renamed')
+                ->withDetail(FileReportDetail::text('The title folder keeps its name, because ' . rtrim($moved->keptReason, '.') . '.'))), $titlePath);
+            return;
         }
         if ($dryRun) {
-            return ['outcome' => ProcessOutcome::wouldChange()->withReport(FileReport::summary('Would ask ' . $source . ' to rename the title folder')), 'newFolder' => $name];
+            $this->setOutcomes($batch, ProcessOutcome::wouldChange()->withReport(FileReport::summary('Would ask ' . $source . ' to rename the title folder')), $titlePath, $name);
+            return;
         }
-
-        return ['outcome' => new ProcessOutcomeBuilder()
+        $this->setOutcomes($batch, new ProcessOutcomeBuilder()
             ->recordMetadataChange(MetadataChangeFact::mediaManagerTitlePathUpdated($name))
             ->report(FileReport::summary('Asked ' . $source . ' to rename the title folder to ' . $name))
-            ->build(), 'newFolder' => $name];
+            ->build(), $titlePath, $name);
     }
 
     /**
@@ -468,31 +571,6 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
                 ->withDetail(FileReportDetail::text(WrongTitleHeldNotice::summary($suggestion, $source)))
                 ->withDetail(FileReportDetail::text(WrongTitleHeldNotice::fix($suggestion, $source))),
         );
-    }
-
-    /**
-     * Asks the media servers about the new folder once the media manager has moved it and this
-     * host sees it there, and returns why they were not asked. A request sent while the old folder
-     * is going makes Plex remove the title and add it again, without its added date and collections.
-     *
-     * The media manager is not asked, because the rename was its own.
-     */
-    private function askMediaServers(MediaManagerFolderRenamer $renamer, MediaManagerFolderRename $rename, string $titlePath): string
-    {
-        if (!$this->runOptions->isAskConnectionsToRescan() || !$this->libraryChangeBroadcaster->mediaServerTakesChanges($titlePath)) {
-            return '';
-        }
-        $moved = $renamer->awaitTitleFolderMove($rename)->log($this->resultHandler, __METHOD__);
-        if (!$moved->isSuccess()) {
-            return $moved->getMessage();
-        }
-        $sameFolder = FileTransfer::isCaseOnlyRename($titlePath, $rename->newTitlePath);
-        if ($sameFolder ? !is_dir(WindowsLongPath::forPhp($rename->newTitlePath)) : !$this->remoteRenameWait->untilSeen($titlePath, $rename->newTitlePath)) {
-            return 'The media manager finished, and the folder is not at its new path.';
-        }
-        $this->libraryChangeBroadcaster->afterMediaManagerMovedFolder($titlePath, $rename->newTitlePath);
-
-        return '';
     }
 
     /**

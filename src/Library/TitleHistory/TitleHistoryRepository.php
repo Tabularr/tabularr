@@ -71,6 +71,39 @@ class TitleHistoryRepository
     }
 
     /**
+     * Where the title that had each of these folders has its folder now, by the old folder, for a
+     * path whose title folder was renamed. A folder that two titles had is left out, because it
+     * names neither.
+     *
+     * @param list<string> $folders
+     * @return Result<array<string, string>>
+     */
+    public function foldersNow(array $folders): Result
+    {
+        $json = Json::encodeValue($folders);
+        if ($json === null) {
+            return Result::invalidJsonFailure('The folders could not be written as JSON: ' . json_last_error_msg())->withCategory(LogCategory::forClass(self::class));
+        }
+        $read = $this->runner->fetchAll(
+            "/* plan-audit-allow */ SELECT e.value AS old_folder, MIN(t.title_path) AS folder
+               FROM media_title_events e JOIN media_titles t ON t.id = e.media_title_id
+              WHERE e.action = :folder AND e.value IN (SELECT value FROM json_each(:folders)) AND t.title_path <> ''
+              GROUP BY e.value HAVING COUNT(DISTINCT e.media_title_id) = 1",
+            [':folder' => [TitleEventAction::Folder->value, SQLITE3_INTEGER], ':folders' => [$json, SQLITE3_TEXT]],
+            'titleFoldersNow',
+            LogCategory::forClass(self::class),
+        );
+        if ($read->isFailure()) {
+            return $read;
+        }
+
+        return Result::successWithArray(array_column(array_map(static fn(array $row): array => [
+            'old' => RowCast::string($row['old_folder'] ?? null),
+            'now' => RowCast::string($row['folder'] ?? null),
+        ], $read->getValue()), 'now', 'old'));
+    }
+
+    /**
      * What the dialog says of each of these titles: its name, year, folder, when Tabularr found
      * it, the title it is merged into, and whether it holds a live file.
      *

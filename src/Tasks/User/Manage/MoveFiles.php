@@ -89,6 +89,7 @@ use App\Tasks\Plans\TaskPlanRegistry;
     // through the normal option chain and the user's tasks.default_check_file_use stays the
     // authority when no checkbox value is sent.
     acceptedSharedOptions: ['check_file_use'],
+    movesFiles: true,
 )]
 class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessorInterface, RelocatesSourcesInterface, RestoresPlannedSourcesInterface
 {

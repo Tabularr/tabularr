@@ -38,6 +38,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\FileRowLookup;
 use Tests\Support\FileTransferFactory;
+use Tests\Support\Tasks\HoldsFolderClaims;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -49,6 +50,8 @@ final class RenameFromTemplateTest extends TestCase
     use \Tests\Support\Tasks\GuardsTemporaryTransfers;
 
     use CreatesTemporaryDirectories;
+    use HoldsFolderClaims;
+
     /** @var list<list<string>|null> the fields each load of the run's contexts asked for */
     private array $askedFields = [];
 
@@ -228,6 +231,28 @@ final class RenameFromTemplateTest extends TestCase
         self::assertTrue($outcome?->changed);
         $details = $outcome->report->details ?? [];
         self::assertSame('Renamed the title folder to Show (2020).', end($details)->text ?? null);
+    }
+
+    /** A file beside the run's own that another run keeps in work leaves the folder where it is, and the files keep their new names. */
+    public function testTheTitleFolderStaysWhileAnotherRunWorksOnAFileInIt(): void
+    {
+        $item = $this->taskRunFile($this->makeFile('old.mkv'), 13);
+        $this->makeFile('other.mkv');
+        $this->inWork = ['other.mkv'];
+        $folders = $this->createMock(TitleFolderTemplateRename::class);
+        $folders->method('titlePathOf')->willReturn($this->tmp);
+        $folders->method('plan')->willReturn(new TitleFolderTemplatePlan($this->tmp, TitleFolderTemplateState::Changes, 'Show (2020)'));
+        $folders->method('holdIfInUse')->willReturn(false);
+        $folders->expects(self::never())->method('move');
+        $task = $this->task(['template' => '{Series Title}', RenameFromTemplate::OPTION_RENAME_TITLE_FOLDERS => true], [13 => TemplateContext::fromArray(['seriestitle' => 'Show'], MediaKind::Series)], folders: $folders);
+        self::assertTrue($task->prepareDiscovery()->isSuccess());
+        $batch = $this->claimsFiles(new BatchContext([$item]));
+
+        $task->processBatch($batch);
+
+        $details = $batch->getOutcome($item)->report->details ?? [];
+        self::assertStringStartsWith('The title folder keeps its name. The title folder moves only when no other task works on a file in it, and another task still worked on the file other.mkv', end($details)->text ?? '');
+        self::assertSame([], $this->claimed);
     }
 
     /** An empty format gives its built-in format, and a file of a kind no format names keeps its name. */

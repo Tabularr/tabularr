@@ -113,7 +113,7 @@ Every setting here is advanced.
 | Setting | What it does |
 |---|---|
 | {setting:tasks.max_parallel_workers} | How many tasks of any kind can run at once. A task over the limit waits in the queue. *Automatic* runs one per CPU core, from 2 up to 4, and fewer on a machine short of memory, so a 2-core NAS runs two at once. |
-| {setting:tasks.file_lock_timeout_seconds} | How long a task that changes files waits for another task to finish with a file before it records the file as failed. The default is 900 seconds, and the field takes 30 to 86,400. |
+| {setting:tasks.file_lock_timeout_seconds} | How long a task that changes files waits for another task to finish with a file before it records the file as failed. A task that renames a title folder waits as long for a file in the folder, and then leaves the folder as it is for *Retry Deferred*. The default is 900 seconds, and the field takes 30 to 86,400. |
 
 ## Task History
 

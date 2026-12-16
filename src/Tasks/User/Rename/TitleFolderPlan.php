@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Rename;
 
+use App\Tasks\Batch\Results\ProcessOutcome;
+
 /**
  * What the Shorten the Title Folder option of Shorten Long Paths for Windows decided for one title
  * in one run: the folder's shorter name, and whether Sonarr or Radarr moved it, or why it keeps its
@@ -27,6 +29,13 @@ final class TitleFolderPlan
 
     /** @var list<string> */
     public array $fitted = [];
+
+    /**
+     * The outcome of each file of the title that needs the shorter folder, while a file in the
+     * folder is in use or in work, or null when nothing keeps the folder waiting. A retry then
+     * takes all of them.
+     */
+    public ?ProcessOutcome $waits = null;
 
     /** Whether the media manager was asked, or in a dry run asked whether it holds the title. */
     public bool $asked = false;
