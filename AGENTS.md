@@ -215,8 +215,8 @@ lists what each namespace holds.
 
 ### Load-bearing invariants
 
-Each has a full doc and a PHPStan rule. The guide's "Load-bearing invariants" states each in
-full.
+Each has a full doc and a PHPStan rule or, where the rule is about what a page shows at run
+time, a test that guards it. The guide's "Load-bearing invariants" states each in full.
 
 - Errors are values, not exceptions. Return `Result<T>` and `->log()` every `Result`.
   Catch third-party exceptions only at the adapter boundary. (`docs/RESULT_FLOW.md`)
@@ -270,6 +270,11 @@ full.
   name says it goes somewhere leaves the page. A reload or a redirect happens only where the
   whole app changed under the page, from one reasoned allowlist, which `PageStaysInPlaceTest`
   enforces. See CODING_STANDARDS "The page stays where the person left it".
+- A queued run that waits for a start time set on it, its `not_before` still ahead, is not
+  supposed to run yet, so nothing that shows what is running or about to run shows or counts it
+  until that time, while a run that waits behind a concurrency limit or another run keeps its
+  card. `StartTimeWait` decides it, `ActiveNowCardsTest` and `TaskPartialsControllerTest` guard
+  it, and `docs/TASK_ENGINE.md` "A run that waits for its start time" holds it in full.
 - The Episode Matching card keeps its law, which no change reopens. An order changes on a card in
   two steps and no other way: a click on the order's name, then an action in a panel below the
   season table. Every panel below the table is about the clicked order alone, so it never names
@@ -282,9 +287,10 @@ full.
   that order's row and the panels below the table, so the label, the title and its line, the
   warning, and Compare Episodes and Choose Episodes, which open on no order, stay the same whichever
   order is clicked. METADATA_PROVIDERS.md "The rules of an Episode Matching card" holds the law in
-  full. `EpisodeOrderCardRulesTest`, `EpisodeMatchingCardWordsTest`, and
-  `tests/js/review-matches-seasons.test.js` guard it in place of a PHPStan rule, because the law is
-  about the card a view draws and what its buttons send, which only a test that draws the card reads.
+  full. `EpisodeOrderCardRulesTest`, `EpisodeMatchingCardWordsTest`,
+  `tests/js/review-matches-seasons.test.js`, and `tests/js/review-matches-card-order-click.test.js`
+  guard it in place of a PHPStan rule, because the law is about the card a view draws and what its
+  buttons send, which only a test that draws the card reads.
 - Developer-facing surfaces are gated on `development_mode`, read with
   `Config::fileSettingBool()`. A new developer-only surface gets the same gate.
 - A task's knobs are declared options that resolve through one precedence chain, and a tier

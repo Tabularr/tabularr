@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\Tasks\Jobs\RunsDueNow;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Staging\StagedOutputRepository;
 use App\Web\Config\AppDestination;
@@ -30,6 +31,9 @@ final class TopbarCountsTest extends TestCase
     /** @var array<string, bool> Each feature switch's value, on unless a test turns it off. */
     private array $switches = [];
 
+    /** When the first run that waits for its start time starts, which the task count reads. */
+    private ?int $nextStartAt = null;
+
     /**
      * @param Result<int> $staged
      * @param Result<int> $active
@@ -46,7 +50,8 @@ final class TopbarCountsTest extends TestCase
         $stagedOutputs = self::createStub(StagedOutputRepository::class);
         $stagedOutputs->method('countWaiting')->willReturn($staged);
         $jobs = self::createStub(TaskJobRepository::class);
-        $jobs->method('countActiveJobs')->willReturn($active);
+        $jobs->method('countActiveJobs')->willReturn(Result::successWithInt(99));
+        $jobs->method('countRunsDueNow')->willReturn($active->isSuccess() ? Result::successWithObject(new RunsDueNow($active->getValue(), $this->nextStartAt)) : $active);
 
         return new TopbarCounts($stagedOutputs, $jobs, $overview, $newSubtitles, new FeatureSwitches($config), new ResultHandler(self::createStub(LoggerInterface::class)));
     }
@@ -55,14 +60,29 @@ final class TopbarCountsTest extends TestCase
     {
         $counts = $this->counts(Result::successWithInt(12), Result::successWithInt(3));
 
-        self::assertSame([12, 3], [$counts->stagedFiles(), $counts->activeTasks()]);
+        self::assertSame([12, 3], [$counts->stagedFiles(), $counts->activeTasks()->count]);
+    }
+
+    /**
+     * The rule: the count leaves out a run that waits for its start time,
+     * because it is not supposed to run yet, and says when the first such run starts. Every
+     * unfinished run, which countActiveJobs() still counts, is not what the bar shows.
+     */
+    public function testTheTaskCountLeavesOutARunThatWaitsForItsStartTime(): void
+    {
+        $this->nextStartAt = 1_800_000_600;
+
+        $active = $this->counts(Result::successWithInt(0), Result::successWithInt(3))->activeTasks();
+
+        self::assertSame(3, $active->count);
+        self::assertSame(600_000, $active->msUntilNextStart(1_800_000_000));
     }
 
     public function testAFailedReadCountsAsZero(): void
     {
         $counts = $this->counts(Result::databaseFailure('No count.'), Result::databaseFailure('No count.'));
 
-        self::assertSame([0, 0], [$counts->stagedFiles(), $counts->activeTasks()]);
+        self::assertSame([0, 0], [$counts->stagedFiles(), $counts->activeTasks()->count]);
     }
 
     /**

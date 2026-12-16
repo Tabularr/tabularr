@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use App\Core\Utils\Cast;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Progress;
 use App\Web\Presenters\ValueTitle;
@@ -23,18 +24,23 @@ use App\Web\Presenters\ViewEscape;
  *     percent?: int,         // 0–100
  *     lines?:   array<int, array{label?: string, value?: string}>
  * }> $cards
- *     Active task cards. An empty list hides the widget.
+ *     Active task cards. An empty list hides the widget. A queued run that waits for its start
+ *     time has none, because it is not supposed to run yet.
+ * @param int $nextStartMs How long until the first run that waits for its start time starts, or 0
+ *     when none waits, which app/task-activity-refresh reads the widget again after.
  */
 
 $cards = is_array($cards ?? null) ? array_values($cards) : [];
 $show = count($cards) > 0;
+$nextStartMs = max(0, Cast::toInt($nextStartMs ?? 0));
 ?>
 <div class="sidebar-scan-activity"
      id="sidebar-scan-activity"
      hx-get="/partials/scan-activity"
-     hx-target="this" hx-disinherit="hx-target" hx-trigger="refresh"
+     hx-target="this" hx-disinherit="hx-target" hx-trigger="refresh, run-start-time-came"
      hx-swap="outerHTML"
      data-live-morph
+        <?= $nextStartMs > 0 ? 'data-next-start-ms="' . $nextStartMs . '"' : '' ?>
         <?= $show ? '' : 'style="display:none"' ?>>
     <?php if ($show): ?>
         <div class="sidebar-scan-activity-header">

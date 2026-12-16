@@ -117,12 +117,21 @@ describe('initMercureHook() attaches to the browser\'s connection', () => {
 });
 
 describe('active task count transitions', () => {
-    it('refreshes for entry and exit but not progress within the active states', () => {
+    it('refreshes for entry and exit but not progress within the working states', () => {
         expect(activeTaskCountMayHaveChanged({task_job_id: 91001, status: 'queued'})).toBe(true);
-        expect(activeTaskCountMayHaveChanged({task_job_id: 91001, status: 'starting'})).toBe(false);
+        expect(activeTaskCountMayHaveChanged({task_job_id: 91001, status: 'starting'})).toBe(true);
         expect(activeTaskCountMayHaveChanged({task_job_id: 91001, status: 'running'})).toBe(false);
         expect(activeTaskCountMayHaveChanged({task_job_id: 91001, status: 'running', percent: 42})).toBe(false);
         expect(activeTaskCountMayHaveChanged({task_job_id: 91001, status: 'completed'})).toBe(true);
+    });
+
+    // The count leaves out a run that waits for its start time, so a run that goes back to the
+    // queue to wait, or starts after waiting, may change it.
+    it('refreshes when a run moves into or out of the queue', () => {
+        expect(activeTaskCountMayHaveChanged({task_job_id: 91003, status: 'running'})).toBe(true);
+        expect(activeTaskCountMayHaveChanged({task_job_id: 91003, status: 'queued'})).toBe(true);
+        expect(activeTaskCountMayHaveChanged({task_job_id: 91003, status: 'queued'})).toBe(false);
+        expect(activeTaskCountMayHaveChanged({task_job_id: 91003, status: 'starting'})).toBe(true);
     });
 
     it('refreshes conservatively when an event carries no job id', () => {

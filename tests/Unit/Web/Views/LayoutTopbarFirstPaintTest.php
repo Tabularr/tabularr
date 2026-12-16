@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\Tasks\Jobs\RunsDueNow;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Staging\StagedOutputRepository;
 use App\Web\Config\AppDestination;
@@ -69,7 +70,7 @@ final class LayoutTopbarFirstPaintTest extends TestCase
         $stagedOutputs = self::createStub(StagedOutputRepository::class);
         $stagedOutputs->method('countWaiting')->willReturn(Result::successWithInt($staged));
         $jobs = self::createStub(TaskJobRepository::class);
-        $jobs->method('countActiveJobs')->willReturn(Result::successWithInt($active));
+        $jobs->method('countRunsDueNow')->willReturn(Result::successWithObject(new RunsDueNow($active)));
 
         $waiting = match (true) {
             !($this->switches[Feature::TitleMatching->switches()[0]->key] ?? true) => ['count' => $offSeries, 'name' => $offSeries > 0 ? 'Metadata Matches, ' . $offSeries . ' series wait under Episode Matching' : 'Metadata Matches, nothing waits'],
@@ -316,7 +317,7 @@ final class LayoutTopbarFirstPaintTest extends TestCase
             'hx-trigger="staged-outputs-changed from:body delay:150ms, provider-matches-changed from:body delay:150ms, scan-state-changed from:body delay:500ms, new-subtitles-changed from:body delay:150ms, topbar-pages-changed from:body delay:150ms"',
             $this->element($html, 'topbar-alerts'),
         );
-        self::assertStringContainsString('hx-trigger="active-task-count-changed from:body delay:150ms, live-updates-opened from:body"', $this->element($html, 'topbar-task-count'));
+        self::assertStringContainsString('hx-trigger="active-task-count-changed from:body delay:150ms, live-updates-opened from:body, run-start-time-came"', $this->element($html, 'topbar-task-count'));
     }
 
     /** The alerts' refresh patches the menu's rows too, which sit outside it so an open menu stays open. */

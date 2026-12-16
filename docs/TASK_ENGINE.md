@@ -418,7 +418,7 @@ different scan action behind a running one.
 | `active_count` | Another run of this task is active and `allowDuplicateWhileRunning` is off |
 | `parallel_limit` | The task's running count reached its `parallelLimit` |
 | `global_worker_cap` | `tasks.max_parallel_workers` workers are already running |
-| `not_before` | The launch is delayed through `launchDelayed()`, by at most `TASK_LAUNCH_DELAY_LIMIT_SECONDS`, a day. A wait farther ahead was set while the clock ran ahead, and the queue starts the job |
+| `not_before` | The launch is delayed through `launchDelayed()`, by at most `TASK_LAUNCH_DELAY_LIMIT_SECONDS`, a day. A wait farther ahead was set while the clock ran ahead, and the queue starts the job. Until its start the run shows nowhere that shows what runs now, see [A run that waits for its start time](#a-run-that-waits-for-its-start-time) |
 
 A system task's `TaskDefinition` declares its conflicts in `conflictsWith`, and the registry
 makes each one symmetric. Optimize Databases conflicts with every other task, built-in or
@@ -434,6 +434,46 @@ Dates #6000 to finish.", which `QueuedRunWaits` works out from the active runs e
 is drawn, so the line follows the queue as runs end. The atomic queue claim in
 `QueuedJobGate` repeats the conflict check, so concurrent drains cannot start both jobs.
 Queued jobs do not block one another.
+
+#### A run that waits for its start time
+
+A queued run whose `not_before` is still ahead waits for a start time set on it, such as the run
+the Task Dashboard's history shows as Queued with "Starts at 12:55 AM", a run held for the end of
+[the startup wait](#the-startup-wait), or a run that went back to the queue to look again later.
+It is not supposed to run yet, so nothing that shows what is running or about to run shows it: it
+has no card in the Task Dashboard's Active Now and is not in Active Now's count, the top bar's
+task count leaves it out, and so do the sidebar's Task Activity, the task chips of the Media Table,
+and the scan button. A schedule that runs at midnight must never sit on every page all day as a
+queued run.
+
+A run that waits only because of a concurrency limit, a conflicting task, or another run, a queue
+reason other than `not_before` in the table above, is really waiting to run, so it keeps its card
+and its count. A start time the clock left farther ahead than `TASK_LAUNCH_DELAY_LIMIT_SECONDS` is
+no wait, because the queue starts that run at once.
+
+`StartTimeWait` is the one authority. Its `aheadSql()` and `overSql()` are the two sides of one
+condition, and `TaskQueueRepository` claims by `overSql()`, so a page never shows a run as waiting
+that the queue would start, nor the reverse. `ActiveNowCards` draws the card of a waiting run
+hidden and marked, so the run's events find it, and gives its start as the next moment Active Now
+changes. `TaskJobRepository::countRunsDueNow()` counts for the top bar and names the first start,
+and the chips' and the sidebar's answers and the scan button carry that start too. Each place reads
+itself again then, through `scheduleStartTimeReads()` in `web/assets/js/app/task-activity-refresh.js` for the regions that carry
+`data-next-start-ms`, because a run whose time comes while a concurrency limit holds it sends no
+event, and nothing polls. A run that starts sends its own event, which shows it at once everywhere.
+
+A run brought forward, such as the runs whose line says "Starts now, because ...", shows at once.
+`TaskHandler::wakeWaitingRuns()` moves its start and announces it with a `queued` event, which the
+pages take as a change, even when the run then waits behind another run. A run that goes back to
+the queue sends a `queued` event too, and the pages read themselves again, so its card leaves while
+it waits.
+
+Only what is shown changes. `TaskJobRepository::listActiveJobs()` and `countActiveJobs()` still
+return every unfinished run, so `ScanScheduleSkips`, `RecentChangesScheduleSkips`,
+`ActiveLibraryScans`, and `FirstScanRuns` still see a run that waits and queue no second one, and
+`ConnectionReadCheck` reads only runs that start or run, as before. The history keeps the run's
+row with its start time, and its Active filter lists it, because the filter names the runs that
+have not ended and is where a person finds a waiting run to stop it. The API's system summary still
+counts it in `tasks.queued`.
 
 #### Which runs take turns on a path
 
@@ -766,11 +806,13 @@ checklist the same way, for a run stored before this rule. The write changes the
 the run is `running` with no stop asked, so a Stop that came first ends the run as usual. The
 worker then publishes the `queued` progress event with that checklist, which changes the run's
 row and its Stages list in place on every open page, and the run holds no worker and no place
-under Max Parallel Workers while it waits. The drain
+under Max Parallel Workers while it waits. While it waits it has no card or count on any page,
+as [A run that waits for its start time](#a-run-that-waits-for-its-start-time) says. The drain
 claims it again once `not_before` passes. Work that falls due before that time moves the wait
-sooner through `TaskQueueRepository::wakeWaitingRuns()`, which changes only a queued run with no
-stop asked that would look later, as `FinishMediaServerReadsDuty` does for a series read, see
-SCHEDULING.md "Media server follow-up reads".
+sooner through `TaskHandler::wakeWaitingRuns()`, which changes only a queued run with no stop
+asked that would look later and announces each run it changed, as `FinishMediaServerReadsDuty`
+does for a series read through `AfterStartupLauncher::moveStartSooner()`, see SCHEDULING.md
+"Media server follow-up reads".
 
 A run claimed again keeps its first `started_at`, because `markClaimedRunning()` writes it only
 when it is empty, and `RunWait::beginRun()` tells the worker and the task that the run is looking

@@ -282,7 +282,13 @@ import {setValueTitle} from "app/value-title";
     /** @type {Map<string, TaskCard>} */
     const chipCards = new Map();
 
-    // Fetch the active cards from the API.
+    // The wait until the first run that waits for its start time starts, which has no chip until then.
+    /** @type {number | null} */
+    let nextStartTimer = null;
+
+    // Fetch the active cards from the API. The answer leaves out a run that waits for its start
+    // time and says how long until the first such run starts, and the chips are read again then,
+    // because a run that cannot start at once when its time comes sends no event.
     /** @returns {Promise<TaskCard[]>} */
     function fetchCards() {
         return requestJson("/ui/tasks/active-cards", {cache: "no-store"})
@@ -290,11 +296,41 @@ import {setValueTitle} from "app/value-title";
                 return r.ok ? r.data : {ok: false, cards: []};
             })
             .then(/** @param {*} d */ function (d) {
+                scheduleNextStart(Number(d.next_start_ms) || 0);
                 return Array.isArray(d.cards) ? d.cards : [];
             })
             .catch(function () {
                 return [];
             });
+    }
+
+    // Reads the chips again when the first run that waits for its start time starts.
+    /** @param {number} ms */
+    function scheduleNextStart(ms) {
+        if (nextStartTimer !== null) {
+            window.clearTimeout(nextStartTimer);
+            nextStartTimer = null;
+        }
+        if (ms > 0) {
+            nextStartTimer = window.setTimeout(function () {
+                nextStartTimer = null;
+                refetchChips();
+            }, ms);
+        }
+    }
+
+    // Reads every chip from the server, which decides which runs have one.
+    function refetchChips() {
+        fetchCards().then(/** @param {TaskCard[]} cards */ function (cards) {
+            renderChips(cards);
+            cards.forEach(/** @param {TaskCard} c */ function (c) {
+                const cid = String(c.id);
+                if (!cardCache[cid]) {
+                    cardCache[cid] = {title: c.title, scope: c.scope, lastPercent: c.percent};
+                }
+            });
+        }).catch(function () { /* best-effort fetch; ignore network errors */
+        });
     }
 
     // Render the chips, and update the ones already there.
@@ -820,6 +856,13 @@ import {setValueTitle} from "app/value-title";
             return;
         }
         const existingWrap = chipArea.querySelector('.task-chip-wrap[data-job-id="' + id + '"]');
+        // A run that goes back to the queue, or is queued again, may wait for its start time now,
+        // which has no chip, and only the server can tell, so the chips are read again.
+        const shownStatus = String(chipCards.get(id)?.status || "");
+        if (status === "queued" && (!existingWrap || (shownStatus !== "" && shownStatus !== "queued"))) {
+            refetchChips();
+            return;
+        }
         if (existingWrap) {
             updateChip(/** @type {HTMLElement} */ (existingWrap), card);
             if (activePopupId === id) {
@@ -837,16 +880,7 @@ import {setValueTitle} from "app/value-title";
         } else {
             // The job is unknown, which a job queued before the page loaded is, so one fetch
             // gets its title and scope.
-            fetchCards().then(/** @param {TaskCard[]} cards */ function (cards) {
-                renderChips(cards);
-                cards.forEach(/** @param {TaskCard} c */ function (c) {
-                    const cid = String(c.id);
-                    if (!cardCache[cid]) {
-                        cardCache[cid] = {title: c.title, scope: c.scope, lastPercent: c.percent};
-                    }
-                });
-            }).catch(function () { /* best-effort fetch; ignore network errors */
-            });
+            refetchChips();
         }
     }
 

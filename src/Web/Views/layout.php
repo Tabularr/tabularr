@@ -509,8 +509,11 @@ $__pageLayout = match (true) {
             <i class="<?= ViewEscape::escape(AppDestination::Tasks->icon()->classes()) ?>" aria-hidden="true"></i>
             <?php
             // The indexed count, read here so the badge is in the first paint. Task lifecycle
-            // events refresh the same partial, and progress ticks do not.
-            $activeTaskCount = $__topbarCounts?->activeTasks() ?? 0;
+            // events refresh the same partial, and progress ticks do not. It leaves out a run that
+            // waits for its start time, and reads itself again when the first such run starts.
+            $activeRuns = $__topbarCounts?->activeTasks();
+            $activeTaskCount = $activeRuns->count ?? 0;
+            $activeTaskNextStartMs = $activeRuns?->msUntilNextStart(time()) ?? 0;
             require __DIR__ . '/partials/topbar-task-count.php';
             ?>
             <span class="topbar-btn-label"><?= ViewEscape::escape(AppDestination::Tasks->shortLabel()) ?></span>

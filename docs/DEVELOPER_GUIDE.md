@@ -398,7 +398,7 @@ enforces.
   `App\Core\AppAddress`. [NOTIFICATIONS.md](NOTIFICATIONS.md) covers the whole path.
 - `App\Config`, `App\Scheduling`, and `App\Tools` hold the rest.
 
-## Load-bearing invariants (each has a full doc + a PHPStan rule)
+## Load-bearing invariants (each has a full doc and a PHPStan rule or a test)
 
 - Errors are values, not exceptions. Return `Result<T>`, and every `Result` is `->log()`'d
   before it dies. Catch third-party exceptions only at the adapter boundary.
@@ -427,6 +427,16 @@ enforces.
   sign-in, a restore, a migration, or the server back after a restart. `PageStaysInPlaceTest`
   holds the reasoned allowlist of those places and the live regions.
   ([CODING_STANDARDS.md](CODING_STANDARDS.md#the-page-stays-where-the-person-left-it))
+- A queued run that waits for a start time set on it, its `not_before` still ahead, is not
+  supposed to run yet, so nothing that shows what is running or about to run shows or counts it
+  until that time: the Task Dashboard's Active Now and its count, the top bar's task count, the
+  sidebar's Task Activity, the Media Table's task chips, and the scan button. Each reads itself
+  again when the first such run starts, and a run brought forward shows at once. A run that waits
+  behind a concurrency limit or another run is really waiting to run, so it keeps its card.
+  `StartTimeWait` is the one authority, shared with the queue's claim, and the history keeps the
+  run's row so a person can stop it. No PHPStan rule can see what a page shows at run time, so
+  `ActiveNowCardsTest`, `TaskPartialsControllerTest`, and `TopbarCountsTest` guard each place.
+  ([TASK_ENGINE.md](TASK_ENGINE.md#a-run-that-waits-for-its-start-time))
 - The Episode Matching card keeps its law, which no change reopens, because each
   time a change let a panel act for another order than the one a person clicked, the card set an
   order nobody chose. A series' order changes on a card in two steps: a click on the order's name
@@ -438,7 +448,8 @@ enforces.
   no longer shows while the card is drawn again. `EpisodeOrderCardRulesTest` draws the card open on
   each order of many series and checks what each panel says and what each of its buttons sends,
   `EpisodeMatchingCardWordsTest` reads the words of the card's code and docs, and
-  `tests/js/review-matches-seasons.test.js` checks the click. No PHPStan rule can read a drawn card,
+  `tests/js/review-matches-seasons.test.js` and `tests/js/review-matches-card-order-click.test.js`
+  check the click. No PHPStan rule can read a drawn card,
   so these tests stand in its place.
   ([METADATA_PROVIDERS.md](METADATA_PROVIDERS.md#the-rules-of-an-episode-matching-card))
 - A CSS class belongs to one stylesheet listed in `tools/css-ownership.json`. A feature class is

@@ -528,7 +528,7 @@ $allTile = static fn(string $sizeClass): string => '<span class="icon-tile' . ($
                 <div class="settings-detail-actions">
                     <div class="toolbar-scan-split toolbar-scan-split--sm">
                         <span id="scan-libraries-btn-wrap" hx-get="/partials/scan-button?size=sm"
-                              hx-trigger="load, scan-state-changed from:body, refresh-scan-button from:body, live-updates-opened from:body"
+                              hx-trigger="load, scan-state-changed from:body, refresh-scan-button from:body, live-updates-opened from:body, run-start-time-came"
                               hx-target="this" hx-swap="innerHTML">
                             <?php $scanActive = false; $scanCount = 0; $scanQueuedCount = 0; $scanPresetState = []; $scanSmall = true; include __DIR__ . '/../../scan-button.php'; ?>
                         </span>
