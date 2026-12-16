@@ -103,6 +103,19 @@ final class EnrichmentOutcomeTest extends TestCase
         self::assertNull($sum->changed);
     }
 
+    /** The titles each connection does not have travel in a lane's counts under the connection's name, and add up by it. */
+    public function testTheTitlesAConnectionDoesNotHaveTravelByItsName(): void
+    {
+        $outcome = new EnrichmentOutcome(ScanPhases::of('sonarr'), 2, 0, 0, notListed: ['Attic: Sonarr' => 3], listsNothing: ['Den' => true]);
+        $lane = EnrichmentOutcome::fromLaneCounts(ScanPhases::of('sonarr'), ['updated' => 0, 'unchanged' => 2, 'failed' => 0, ...$outcome->connectionCounts()]);
+
+        self::assertEquals($outcome, $lane);
+        $sum = $lane->plus(new EnrichmentOutcome(ScanPhases::of('sonarr'), 0, notListed: ['Attic: Sonarr' => 1, 'Den' => 12]));
+        self::assertSame(['Attic: Sonarr' => 4, 'Den' => 12], $sum->notListed);
+        self::assertSame(['Den' => true], $sum->listsNothing);
+        self::assertTrue((new EnrichmentOutcome(ScanPhases::of('sonarr'), 0, notListed: ['Den' => 1]))->touchedAnything());
+    }
+
     public function testAFailureAloneCountsAsTouched(): void
     {
         self::assertTrue((new EnrichmentOutcome(ScanPhases::of('sonarr'), 0, 1, 0))->touchedAnything());

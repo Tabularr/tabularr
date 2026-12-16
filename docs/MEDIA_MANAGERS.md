@@ -57,7 +57,25 @@ the same section says.
 
 A pass that could not read some titles names them in one info line after its closing counts,
 the first `MediaManagerSyncStats::FAILURES_NAMED` with the reason for each, such as that the
-manager lists no title in the folder or did not answer, and then counts the rest.
+manager did not answer, and then counts the rest.
+
+A title the manager answered that it does not have is no failure, because it answered. The pass
+counts it apart, by the name of the connection, since another Sonarr may have the series, and names
+it in an info line of its own, `MediaManagerSyncStats::notListedLines()`. An album Lidarr holds no
+track file of counts the same way, and so does a title whose folder ID only the manager's metadata
+service knows, because a lookup by ID answers a record with no ID of the manager's own for a title
+it does not have. The count travels in the lane's counts and in `EnrichmentOutcome::$notListed` to
+the closing line, which says "3 titles are not in Sonarr", and a run with no other fault finishes
+as completed. It finishes with errors where a manager did not answer or where Tabularr could not
+save what it read. Nothing else differs for such a title: it keeps its absence row, and it leaves a
+library that had no first fill open for the next plain scan,
+`MediaManagerSyncStats::settledEveryTitle()`, as a title that failed does.
+
+A manager that answers that it has none of at least
+`SettingsRegistry::SERVARR_NO_MATCH_WARNING_TITLES` titles, or none of the two or more titles Tabularr
+holds for it, nearly always has a wrong path mapping. The pass logs a warning, and the run's closing line
+says so with where to look and closes at warning level, `EnrichmentOutcome::$listsNothing`, so the run
+does not read as one with nothing wrong.
 
 A manager that answers that it lists no title in a title's folder no longer manages the title, so
 the pass removes that connection's rows of the title through `MediaManagerTitleRepository::release()`,

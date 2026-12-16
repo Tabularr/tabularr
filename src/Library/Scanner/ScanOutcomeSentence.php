@@ -112,6 +112,9 @@ final class ScanOutcomeSentence
             // A media server that left a page unanswered left its library unread in part too,
             // and its rows as they were, so it is said with the folders the walk could not enter.
             self::unreadServerPagesClause($stats),
+            // A media manager that has none of the titles it was asked about is nearly always a
+            // wrong path mapping, so it is said with its fix beside what the run could not read.
+            self::listsNothingClause($stats),
             self::unownedFilesClause($stats),
             self::unreadableFilesClause($stats),
             // Last, because it is the least severe. Where the clause above names files that
@@ -177,6 +180,7 @@ final class ScanOutcomeSentence
             // provider that stopped before its first answer is not such a source.
             $nothing = $outcome->refreshed === 0 && $outcome->changed === 0 && $outcome->failed === 0 && $outcome->endedBy === null;
             if ($outcome->phase === ScanPhase::mediaInfo() || $outcome->changed === null || $nothing) {
+                array_push($parts, ...self::notListedParts($outcome));
                 continue;
             }
             $unit = $outcome->phase === ScanPhase::nfo() ? ['file', 'files'] : ['title', 'titles'];
@@ -200,10 +204,26 @@ final class ScanOutcomeSentence
             if ($outcome->endedBy !== null) {
                 $part .= ', and the rest were not checked' . self::endedEarly($outcome, 'them');
             }
-            $parts[] = $part;
+            array_push($parts, $part, ...self::notListedParts($outcome));
         }
 
         return $parts === [] ? 'no source had anything to check' : implode('; ', $parts);
+    }
+
+    /**
+     * How many titles each media manager answered that it does not have, such as "3 titles are not
+     * in Sonarr". Each is named by its connection, because another Sonarr may have the title.
+     *
+     * @return list<string>
+     */
+    private static function notListedParts(EnrichmentOutcome $outcome): array
+    {
+        $parts = [];
+        foreach ($outcome->notListed as $connection => $count) {
+            $parts[] = sprintf('%s not in %s', CountFormatter::withNoun($count, 'title is', 'titles are'), $connection);
+        }
+
+        return $parts;
     }
 
     /**
@@ -278,7 +298,10 @@ final class ScanOutcomeSentence
             $unit = $outcome->phase === ScanPhase::mediaInfo() ? ['file', 'files'] : ['title', 'titles'];
             $source = $outcome->phase->shortLabel();
             if ($outcome->refreshed === 0) {
-                $parts[] = sprintf('%s could not be refreshed from %s', CountFormatter::withNoun($outcome->failed, $unit[0], $unit[1]), $source);
+                if ($outcome->failed > 0 || $outcome->notListed === []) {
+                    $parts[] = sprintf('%s could not be refreshed from %s', CountFormatter::withNoun($outcome->failed, $unit[0], $unit[1]), $source);
+                }
+                array_push($parts, ...self::notListedParts($outcome));
                 continue;
             }
 
@@ -289,7 +312,7 @@ final class ScanOutcomeSentence
             if ($outcome->failed > 0) {
                 $part .= sprintf(', %s could not be refreshed', CountFormatter::format($outcome->failed));
             }
-            $parts[] = $part;
+            array_push($parts, $part, ...self::notListedParts($outcome));
         }
 
         if ($parts !== []) {
@@ -815,6 +838,31 @@ final class ScanOutcomeSentence
         }
 
         return $parts === [] ? null : implode(' ', $parts);
+    }
+
+    /**
+     * The media managers that answered that they have none of the titles they were asked about. The
+     * count of the titles alone would read as titles a person never added there, where a wrong path
+     * mapping is nearly always why, as the sync's own warning on the Events page says.
+     */
+    private static function listsNothingClause(ScanStats $stats): ?string
+    {
+        $connections = [];
+        foreach ($stats->getEnrichmentOutcomes() as $outcome) {
+            $connections += $outcome->listsNothing;
+        }
+        if ($connections === []) {
+            return null;
+        }
+        $one = count($connections) === 1;
+
+        return sprintf(
+            '%s %s none of the titles Tabularr asked %s about. The usual cause is a missing or wrong path mapping. Check %s.',
+            ListWords::joined(array_map(strval(...), array_keys($connections))),
+            $one ? 'has' : 'have',
+            $one ? 'it' : 'them',
+            SettingsPath::Connections->then('Path Mappings'),
+        );
     }
 
     private static function unplacedAlbumsClause(ScanStats $stats): ?string

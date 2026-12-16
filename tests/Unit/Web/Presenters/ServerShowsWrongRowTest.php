@@ -286,7 +286,7 @@ final class ServerShowsWrongRowTest extends TestCase
         $preview = new OrderPreview(1, 'Some Show', [$show], '', '', $plan);
 
         $cell = EpisodeServerShows::ofKeptRead($plan, 'Lab Jellyfin', 'Jellyfin');
-        self::assertSame([1, 0, 0, 1], [$cell->files, $cell->unknown, $cell->another, $cell->missing()], 'The renamed file is missing once, and its old path is no file.');
+        self::assertSame([1, 0, 0, 1], [$cell->files, $cell->unknown, $cell->another, $cell->notHeld], 'The renamed file is missing once, and its old path is no file.');
         self::assertSame(["1\u{a0}missing"], $cell->problemValues());
         $rows = ServerShowsWrongRow::allOf($preview);
         self::assertSame([
@@ -312,23 +312,22 @@ final class ServerShowsWrongRowTest extends TestCase
     }
 
     /**
-     * Where the server shows a file as no episode beside a file it holds no episode of, both are
-     * marked Missing, so the sentence that names what puts the files right names the files the
-     * server shows as no episode as the ones it has not matched, which the server's column says of
-     * them, and never a file it holds no episode of, which no order puts right.
+     * A file the server lists and has matched to no episode is marked Not matched, and a file it
+     * holds no episode of is marked Missing, so the sentence that names what puts the files right
+     * names the first by its mark and never the second, which no order puts right.
      */
     public function testTheRightSentenceNamesTheFilesTheServerHasNotMatchedApartFromTheFilesItDoesNotHold(): void
     {
         $rows = [
             new ServerShowsWrongRow('S01E01', 'One', 'One', 'Two', 'Wrong episode', 'TV'),
-            new ServerShowsWrongRow('S01E02', 'Two', 'Two', 'Not matched', ServerShowsWrongRow::MISSING, 'TV', identified: false),
+            new ServerShowsWrongRow('S01E02', 'Two', 'Two', 'Not matched', ServerShowsWrongRow::NOT_MATCHED, 'TV', identified: false),
             new ServerShowsWrongRow('S01E03', 'Three', 'Three', 'No episode', ServerShowsWrongRow::MISSING, '', identified: false, onServer: false),
         ];
 
-        self::assertSame('the files marked Wrong episode and the files Plex has not matched', ServerShowsWrongRow::shownWrongFiles($rows, 'Plex'));
-        self::assertSame('these files', ServerShowsWrongRow::shownWrongFiles(array_slice($rows, 0, 2), 'Plex'));
-        self::assertSame('the files Plex has not matched', ServerShowsWrongRow::shownWrongFiles(array_slice($rows, 1), 'Plex'));
-        self::assertSame('', ServerShowsWrongRow::shownWrongFiles(array_slice($rows, 2), 'Plex'));
+        self::assertSame('the files marked Wrong episode or Not matched', ServerShowsWrongRow::shownWrongFiles($rows));
+        self::assertSame('these files', ServerShowsWrongRow::shownWrongFiles(array_slice($rows, 0, 2)));
+        self::assertSame('the files marked Not matched', ServerShowsWrongRow::shownWrongFiles(array_slice($rows, 1)));
+        self::assertSame('', ServerShowsWrongRow::shownWrongFiles(array_slice($rows, 2)));
     }
 
     /** A server finds the episode of a file named by its air date by that date, so the sentence under the list names no order for it. */

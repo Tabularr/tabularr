@@ -405,7 +405,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
         $wrong = static fn(array $values, string $connection, string $type): array => ['values' => $values, 'connection' => $connection, 'type' => $type, 'wrong' => true];
         $plain = static fn(string $value): array => ['values' => [$value], 'connection' => '', 'type' => '', 'wrong' => false];
 
-        self::assertSame([null, $wrong(["20\u{a0}wrong", "1\u{a0}missing"], 'plex_main', 'Plex'), null, null], array_column($table['rows'], 'plexShows'));
+        self::assertSame([null, $wrong(["20\u{a0}wrong", "1\u{a0}not\u{a0}matched"], 'plex_main', 'Plex'), null, null], array_column($table['rows'], 'plexShows'));
         self::assertSame([
             [null, null, null],
             [null, $wrong(["21\u{a0}wrong"], 'emby_attic', 'Emby'), null],
@@ -421,7 +421,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
      * Plex unmatched 180 episodes and on 19-2's TVDB DVD row, whose Jellyfin cell said All correct
      * while 30 of its 38 files were Not known in Set Episode Order. The cell says All correct only
      * where the server shows every file on disk as the right episode. It counts the files it shows as
-     * no episode and the files it holds no episode of as missing, and the files whose episode
+     * no episode as not matched, the files it holds no episode of as missing, and the files whose episode
      * Tabularr cannot tell as not known, as the dialog says Not known, on Plex, Jellyfin, and Emby alike.
      */
     public function testACellSaysAllCorrectOnlyWhereTheServerShowsEveryFileRight(): void
@@ -439,10 +439,20 @@ final class EpisodeOrderReviewRowTest extends TestCase
         $wrong = static fn(array $values, string $connection, string $type): array => ['values' => $values, 'connection' => $connection, 'type' => $type, 'wrong' => true];
 
         $dvd = array_values(array_filter($table['rows'], static fn(array $line): bool => ($line['plexShows'] ?? null) !== null))[0] ?? self::fail('no row of the order the servers use');
-        self::assertSame($wrong(["20\u{a0}missing"], 'plex_main', 'Plex'), $dvd['plexShows'], 'Plex shows 2 files as no episode and holds no episode of 18 others.');
+        self::assertSame($wrong(["2\u{a0}not\u{a0}matched", "18\u{a0}missing"], 'plex_main', 'Plex'), $dvd['plexShows'], 'Plex shows 2 files as no episode and holds no episode of 18 others.');
         self::assertSame([$wrong(["30\u{a0}not\u{a0}known"], 'jellyfin_den', 'Jellyfin'), $wrong(["3\u{a0}wrong", "1\u{a0}not\u{a0}known"], 'emby_attic', 'Emby')], $dvd['displayShows']);
         self::assertSame("Den shows 8 files as the right episode, and Tabularr cannot tell which episode it shows for the other 30", 'Den ' . $row->servers[1]->sentence());
         self::assertSame('Plex Main shows 2 files as no episode and holds no episode of 18 files', 'Plex Main ' . $row->servers[0]->sentence());
+    }
+
+    /** A cell with every kind says each on a line of its own, from the files shown wrong to those Tabularr cannot tell. */
+    public function testACellSaysEachKindOfFileNotShownRightApart(): void
+    {
+        $shows = new EpisodeServerShows(2, 'Plex Main', 'plex', 30, 2, 7, true, 'Plex', unknown: 3, notHeld: 1);
+
+        self::assertSame(["2\u{a0}wrong", "7\u{a0}not\u{a0}matched", "1\u{a0}missing", "3\u{a0}not\u{a0}known"], $shows->problemValues());
+        self::assertFalse((new EpisodeServerShows(2, 'Plex Main', 'plex', 30, 0, 1))->allCorrect(), 'A file that is not matched is not right.');
+        self::assertFalse((new EpisodeServerShows(2, 'Plex Main', 'plex', 30, 0, 0, notHeld: 1))->allCorrect(), 'Neither is one that is missing.');
     }
 
     /**

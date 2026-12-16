@@ -12,6 +12,7 @@ use App\Core\Logging\LogText;
 use App\Core\Utils\CountFormatter;
 use App\Library\Identity\ChangedRows;
 use App\Library\Merge\DeferredMerge;
+use App\Library\Models\EnrichmentOutcome;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaManager\MediaManagerScanSyncs;
 use App\MediaManager\MediaManagerSyncStats;
@@ -190,6 +191,7 @@ final class EnrichmentLaneRunner
             'unchanged' => $stats->getUnchanged(),
             'skipped' => $stats->getSkipped(),
             'failed' => $stats->getFailed(),
+            ...(new EnrichmentOutcome($scope->lane->phase(), 0, notListed: $stats->getNotListed(), listsNothing: $stats->getListsNothing()))->connectionCounts(),
         ];
     }
 

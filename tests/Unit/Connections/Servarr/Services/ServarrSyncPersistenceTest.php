@@ -255,7 +255,8 @@ final class ServarrSyncPersistenceTest extends RecordedSyncDatabaseTest
         $this->removed = true;
         $stats = $service->syncForceForDirectories($product, [$this->titlePath], preferBulkPathLookup: true);
 
-        self::assertSame([0, 0, 0, 1], $this->counts($stats));
+        self::assertSame([0, 0, 0, 0], $this->counts($stats));
+        self::assertSame([$product => 1], $stats->getNotListed(), 'The manager answered, so the title is no failure.');
         self::assertSame([], $stats->getUpdatedTitleIds());
         self::assertSame([], $stats->getUpsertedFileIds());
         self::assertSame(2, $this->db->querySingle('SELECT count(*) FROM media_titles'));
@@ -283,7 +284,8 @@ final class ServarrSyncPersistenceTest extends RecordedSyncDatabaseTest
 
         $stats = $service->syncForceForDirectories($product, [], preferBulkPathLookup: true);
 
-        self::assertSame([0, 0, 0, 2], $this->counts($stats));
+        self::assertSame([0, 0, 0, 0], $this->counts($stats));
+        self::assertSame([[$product => 2], [$product => true]], [$stats->getNotListed(), $stats->getListsNothing()]);
         self::assertSame('1,2', $this->db->querySingle('SELECT group_concat(media_title_id ORDER BY media_title_id) FROM mediamanager_titles'));
         self::assertSame($filesBefore, $this->db->querySingle('SELECT count(*) FROM mediamanager_files'));
         $titles = $product === 'sonarr' ? '2 series' : '2 movies';
@@ -331,7 +333,8 @@ final class ServarrSyncPersistenceTest extends RecordedSyncDatabaseTest
         $stats = $service->syncForceForDirectories($product, [dirname($this->titlePath), dirname(Cast::toString(self::recordedRows($product, 'bulk-catalog')[1]['path']))]);
 
         self::assertGreaterThan(0, $this->failures->count(), 'The stored ID of title 1 went unanswered.');
-        self::assertSame(2, $stats->getFailed());
+        self::assertSame([1, 1], [$stats->getFailed(), $stats->countNotListed()], 'The title that went unanswered failed, and the other is one the manager answered that it does not have.');
+        self::assertSame([], $stats->getListsNothing(), 'An answer in part says nothing of every title.');
         self::assertSame('1,2', $this->db->querySingle('SELECT group_concat(media_title_id ORDER BY media_title_id) FROM mediamanager_titles'));
     }
 

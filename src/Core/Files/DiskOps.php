@@ -31,6 +31,9 @@ final class DiskOps
     /** The folder's entry names, without `.` and `..`, or false when it cannot be listed. */
     public const string LIST = 'list';
 
+    /** Whether the folder lists at least one entry, false for one that is empty or cannot be listed. */
+    public const string HOLDS_ENTRIES = 'holds_entries';
+
     /** The first `limit` bytes of the file, or false when it cannot be read. */
     public const string READ = 'read';
 
@@ -59,7 +62,7 @@ final class DiskOps
     private const int MAX_LINK_HOPS = 63;
 
     /** Every question, for the child to refuse anything else. */
-    public const array ALL = [self::IS_FILE, self::IS_DIR, self::STAT, self::IDENTITY, self::LIST, self::READ, self::REALPATH, self::FINAL_PATH, self::READABLE, self::IS_LINK, self::FREE, self::COUNT];
+    public const array ALL = [self::IS_FILE, self::IS_DIR, self::STAT, self::IDENTITY, self::LIST, self::HOLDS_ENTRIES, self::READ, self::REALPATH, self::FINAL_PATH, self::READABLE, self::IS_LINK, self::FREE, self::COUNT];
 
     private function __construct() {}
 
@@ -84,6 +87,7 @@ final class DiskOps
             self::STAT => self::stat($path),
             self::IDENTITY => self::identity($path),
             self::LIST => self::listFolder($path),
+            self::HOLDS_ENTRIES => FolderListing::holdsEntries($path),
             self::READ => @file_get_contents($path, false, null, 0, max(0, $limit)),
             self::REALPATH => realpath($path),
             self::FINAL_PATH => self::finalPath($path),

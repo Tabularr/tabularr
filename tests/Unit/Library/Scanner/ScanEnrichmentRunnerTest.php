@@ -2649,6 +2649,27 @@ final class ScanEnrichmentRunnerTest extends TestCase
     }
 
     /**
+     * A title Sonarr answered it does not have leaves its library open, so the next plain scan asks
+     * about it as it did before such a title stopped counting as failed.
+     */
+    public function testATitleSonarrDoesNotHaveLeavesItsLibraryForTheNextScan(): void
+    {
+        $this->servarrSyncService->method('syncForceForDirectories')->willReturnCallback(static function (): MediaManagerSyncStats {
+            $stats = new MediaManagerSyncStats();
+            $stats->noteNotListed('Lab Daily Talk (2021)', 'Lab Sonarr');
+
+            return $stats;
+        });
+        $managers = $this->createMock(\App\MediaManager\MediaManagerLibraryFills::class);
+        $managers->expects(self::once())->method('closeReadUnder')->with([]);
+        $state = new ScanState();
+
+        $this->runEnrichment(ScanGates::forcePopulateServarr(), rawDirs: ['/lib'], cleanupDirs: [], state: $state, coversEveryLibrary: true, mediaManagerLibraryFills: $managers);
+
+        self::assertSame(['Lab Sonarr' => 1], $state->stats()->getEnrichmentOutcomes()[0]->notListed);
+    }
+
+    /**
      * A run that was given no paths and could not open one library path still reads as a scan of
      * every library, because the person chose no paths, so the fence it hands its passes and its
      * read of the change feeds holds every library and not only the folders it could open.
@@ -5439,6 +5460,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
     {
         $stats = self::createStub(MediaManagerSyncStats::class);
         $stats->method('changedRows')->willReturn(new ChangedRows());
+        $stats->method('settledEveryTitle')->willReturn(true);
 
         return $stats;
     }

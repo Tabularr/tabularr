@@ -198,6 +198,7 @@ final class ServarrSyncServiceTest extends TestCase
 
         self::assertSame(2, $stats->getSkipped());
         self::assertSame(0, $stats->getFailed());
+        self::assertFalse($stats->settledEveryTitle(), 'Nobody asked about the two titles, so their library is not settled.');
         self::assertSame(
             UnbrokenTimes::in('Lab Radarr was left out, so nothing was read from it, because it has been unavailable since 2026-12-10 16:46:39. Lab Radarr did not answer at 192.168.1.201:7878; nothing is accepting connections there.'),
             $watch->sentences('nothing was read from it', 'nothing was read from them'),
@@ -1655,6 +1656,8 @@ final class ServarrSyncServiceTest extends TestCase
         self::assertSame(1, $stats->getSkipped(), 'the album with no matched trackfile is skipped');
         self::assertSame([100], $stats->getUpdatedTitleIds());
         self::assertSame(0, $stats->getFailed());
+        self::assertSame(['Lidarr' => 1], $stats->getNotListed(), 'Lidarr answered that it has no file in the folder of the other album.');
+        self::assertTrue($stats->settledEveryTitle(), 'An album Lidarr does not have is settled, as before.');
         self::assertSame([
             [0, 2, ''],
             [2, 2, 'Lidarr artists synced: 1 of 1'],
@@ -3484,11 +3487,11 @@ final class ServarrSyncServiceTest extends TestCase
             ->syncChangedTitles('radarr', [$moviePath, $seriesPath], null, null);
 
         self::assertSame(['radarr'], array_values(array_unique($lookedUp)), 'the Sonarr title cost no call');
-        self::assertSame(1, $stats->getFailed(), 'the unmatched movie is this pass\'s only title');
+        self::assertSame([0, 1], [$stats->getFailed(), $stats->countNotListed()], 'the unmatched movie is this pass\'s only title');
         self::assertSame(0, $stats->getSkipped());
-        // The pass names its failed title and the reason at the info level, so the task log says which title it was.
+        // The pass names the title at the info level, so the task log says which one Radarr does not have.
         self::assertContains(
-            'Radarr could not read 1 title in this pass: "Example (2026) {tmdb-123}", because Radarr lists no title in this folder.',
+            'Radarr does not have 1 title: "Example (2026) {tmdb-123}".',
             $logger->messagesAt(\App\Core\Models\LogLevel::Info),
         );
     }
@@ -3554,7 +3557,7 @@ final class ServarrSyncServiceTest extends TestCase
 
         self::assertSame([$seriesPath], $queried, 'the Sonarr pass reads only the owed series');
         self::assertSame(['sonarr'], array_values(array_unique($lookedUp)), 'the Radarr title is not the Sonarr pass\'s work');
-        self::assertSame(1, $stats->getFailed(), 'the unmatched series is the pass\'s only title');
+        self::assertSame([0, 1], [$stats->getFailed(), $stats->countNotListed()], 'the unmatched series is the pass\'s only title');
         self::assertContains('Owed read of 1 title(s) a previous scan changed and the media manager has not answered for.', $verbose);
     }
 
@@ -3699,6 +3702,40 @@ final class ServarrSyncServiceTest extends TestCase
             'http://sonarr.test/api/v3/series/lookup?term=tvdb:12345',
             'http://sonarr.test/api/v3/series/101',
         ], $requests);
+    }
+
+    /**
+     * Sonarr answers a lookup by ID from its metadata service, so a series it does not have comes back
+     * as a record with no ID of Sonarr's own. The closing line counts that series as not in Sonarr and
+     * never as refreshed from it.
+     */
+    public function testASeriesSonarrOnlyLooksUpCountsAsNotInSonarr(): void
+    {
+        $path = '/library/Series/Example {tvdb-12345}';
+        $meta = ServarrTypeMeta::forType('sonarr');
+        self::assertNotNull($meta);
+        $contexts = self::createStub(ServarrContextProcessor::class);
+        $contexts->method('create')->willReturn(new ServarrContext($meta, $path, 'http://sonarr.test', 'key', 1, 'Lab Sonarr'));
+        $contexts->method('extractExternalId')->willReturn('12345');
+        $bulk = self::createStub(ServarrBulkClient::class);
+        $bulk->method('getAllItemsByPath')->willReturn(new ServarrCatalog());
+        $media = self::createStub(MediaManagerSatelliteRepository::class);
+        $media->method('findTitlesNeedingSync')->willReturn([$this->unmatchedTitleRow(42, $path)]);
+        $media->method('upsertMediaTags')->willReturn(Result::successWithInt(0));
+        $media->method('refreshMediaTagTitleCounts')->willReturn(Result::successWithInt(0));
+        $probes = self::createStub(MediaManagerTitleAbsenceRepository::class);
+        $probes->method('forget')->willReturn(Result::success());
+        $failures = new ServarrFetchFailureTracker();
+        $logger = self::createStub(LoggerInterface::class);
+        $http = self::createStub(HttpClient::class);
+        $http->method('get')->willReturn(['ok' => true, 'status' => 200, 'body' => '[{"title":"Example","tvdbId":12345}]', 'error' => null, 'content_type' => 'application/json']);
+        $lookup = new ServarrLookupClient($logger, $http, $failures, new ServarrItemClient($logger, $http, $failures));
+
+        $stats = $this->makeProbeService($contexts, $bulk, $media, $probes, $failures, $logger, $lookup)->syncQuick('sonarr');
+
+        self::assertSame(['Lab Sonarr' => 1], $stats->getNotListed());
+        self::assertSame([0, 0, 0], [$stats->getUpdated(), $stats->getUnchanged(), $stats->getFailed()]);
+        self::assertSame([42], $stats->changedRows()->titleIds(), 'What Tabularr keeps of the title changed, so its row is drawn again as before.');
     }
 
     public function testADeferredTitleIsNeverRecordedAsProbed(): void

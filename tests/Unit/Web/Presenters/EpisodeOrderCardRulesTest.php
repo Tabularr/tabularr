@@ -26,7 +26,7 @@ use Tests\Support\Web\CheckedViewRenderer;
  * the order a server already shows, and a server's count opens the dialog of the files it shows wrong instead.
  *
  * It draws the panels of every order of many cards, with Tabularr, Sonarr, Plex, Jellyfin, and Emby
- * each on one order or another, servers that show files wrong, missing, and not known, a Sonarr that
+ * each on one order or another, servers that show files wrong, not matched, missing, and not known, a Sonarr that
  * names files otherwise, a rename the task would stop, and orders of TMDB and TheTVDB, and checks each panel against its card. The
  * counts are chosen apart from each other, so a count a panel says is one the table shows only when
  * the panel repeats it.
@@ -64,7 +64,7 @@ final class EpisodeOrderCardRulesTest extends TestCase
     /**
      * Set Episode Order opens only to change an order: no panel of any order, no cell of the season
      * table, and no server's line in the warning above it opens the dialog on the order a server
-     * already shows, and each server's count of files it shows wrong, missing, or not known opens
+     * already shows, and each server's count of files it shows wrong, not matched, missing, or not known opens
      * the dialog of the files that server shows wrong.
      */
     public function testNothingOnACardOpensSetEpisodeOrderOnTheOrderAServerAlreadyShows(): void

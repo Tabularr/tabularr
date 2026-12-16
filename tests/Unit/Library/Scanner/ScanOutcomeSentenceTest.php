@@ -969,6 +969,53 @@ final class ScanOutcomeSentenceTest extends TestCase
         $this->assertSame('Completed: 1 title could not be refreshed from Radarr.', $sentence);
     }
 
+    /**
+     * A title the media manager answered it does not have is no failure, and each connection is named
+     * with its own count, because another Sonarr may have the series.
+     */
+    public function testTheTitlesEachMediaManagerDoesNotHaveAreCounted(): void
+    {
+        $sentence = ScanOutcomeSentence::forStats($this->statsWithoutAWalk([
+            new EnrichmentOutcome(ScanPhases::of('sonarr'), 40, 2, 3, notListed: ['Lab Sonarr' => 1, 'Anime Sonarr' => 1200]),
+            new EnrichmentOutcome(ScanPhases::of('radarr'), 0, 0, 0, notListed: ['Radarr' => 1]),
+            new EnrichmentOutcome(ScanPhases::of('lidarr'), 0, 1, 0, notListed: ['Lidarr' => 5]),
+        ]));
+
+        self::assertSame(
+            'Completed: 1 title is not in Radarr; 40 titles refreshed from Sonarr, 3 changed, 2 could not be refreshed;'
+            . ' 1 title is not in Lab Sonarr; 1,200 titles are not in Anime Sonarr;'
+            . ' 1 title could not be refreshed from Lidarr; 5 titles are not in Lidarr.',
+            $sentence,
+        );
+    }
+
+    /** A wrong path mapping has a connection answer that it has none of the titles, which the line says with where to look. */
+    public function testAConnectionThatHasNoneOfItsTitlesIsSaidWithItsCause(): void
+    {
+        $sentence = ScanOutcomeSentence::forStats($this->statsWithoutAWalk([
+            new EnrichmentOutcome(ScanPhases::of('sonarr'), 0, 0, 0, notListed: ['Lab Sonarr' => 12], listsNothing: ['Lab Sonarr' => true]),
+        ]));
+
+        self::assertSame(
+            'Completed: 12 titles are not in Lab Sonarr, but Lab Sonarr has none of the titles Tabularr asked it about.'
+            . ' The usual cause is a missing or wrong path mapping. Check ' . SettingsPath::Connections->then('Path Mappings') . '.',
+            $sentence,
+        );
+    }
+
+    public function testARecheckCountsTheTitlesAMediaManagerDoesNotHaveApart(): void
+    {
+        $stats = new ScanStats();
+        $stats->recordRecheck();
+        $stats->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('sonarr'), 120, 1, 0, notListed: ['Sonarr' => 3]));
+        $stats->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('radarr'), 0, 0, 0, notListed: ['Radarr' => 1]));
+
+        self::assertSame(
+            'Completed: 1 title is not in Radarr; 120 titles checked against Sonarr, none corrected, 1 could not be checked; 3 titles are not in Sonarr.',
+            ScanOutcomeSentence::forStats($stats),
+        );
+    }
+
     public function testPhasesThatAllFoundNothingAreNamed(): void
     {
         $sentence = ScanOutcomeSentence::forStats($this->statsWithoutAWalk([

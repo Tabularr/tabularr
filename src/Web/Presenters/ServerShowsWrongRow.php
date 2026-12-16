@@ -15,7 +15,7 @@ use App\MetadataProvider\EpisodeMap\EpisodeTitleAgreement;
 /**
  * One file of the dialog of the files a media server shows wrong: a file outside the specials that
  * a media server shows as the wrong episode, as no episode, which the season table's cell counts as
- * missing, or as an episode Tabularr cannot tell, in the order the server shows the series in now.
+ * not matched, or as an episode Tabularr cannot tell, in the order the server shows the series in now.
  * Any other file the server does not show by the ID a proved match of that provider names is one
  * Tabularr cannot tell too, even where the server shows it as the episode its file name gives,
  * because nothing compared what the server shows with what Tabularr knows the file holds. The cell
@@ -40,7 +40,10 @@ final readonly class ServerShowsWrongRow
     /** What the Shown As column says of a file the server shows as its right episode, which only All Files lists. */
     public const string RIGHT = 'Right episode';
 
-    /** What the Shown As column says of a file the server shows as no episode, or a file on disk it holds no episode of. */
+    /** What the Shown As column says of a file the server lists and has matched to no episode. */
+    public const string NOT_MATCHED = 'Not matched';
+
+    /** What the Shown As column says of a file on disk the server holds no episode of. */
     public const string MISSING = 'Missing';
 
     /** What the Shown As column says of a file the server lists at a path that is no longer on disk. */
@@ -59,7 +62,7 @@ final readonly class ServerShowsWrongRow
      *                            Sonarr gives it none, or null where Sonarr has no record of the file.
      * @param string $shows What the server shows for the file, "Not matched", or "No episode" for a file
      *                      the server holds no episode of.
-     * @param string $shownAs Wrong episode, Missing, Not known, Not on disk, or Right episode.
+     * @param string $shownAs Wrong episode, Not matched, Missing, Not known, Not on disk, or Right episode.
      * @param string $library The server's library that lists the file, '' for a file the server holds no episode of.
      * @param string $why Why Tabularr cannot tell a Not known file, {@see HeldEpisode::TO_CHECK},
      *                    {@see HeldEpisode::BY_NUMBER}, {@see HeldEpisode::UNCOMPARED}, or
@@ -96,7 +99,7 @@ final readonly class ServerShowsWrongRow
     ) {}
 
     /**
-     * The files the server shows wrong, missing, or not known, library by library, each file once
+     * The files the server shows wrong, not matched, missing, or not known, library by library, each file once
      * by its path, because two libraries over one folder list the same file.
      *
      * @return list<self>
@@ -337,32 +340,23 @@ final readonly class ServerShowsWrongRow
     /**
      * The files the sentence under the list speaks of, which are the ones the server shows as the
      * wrong episode or as none: "these files" where the list holds no other, else the files by
-     * their mark, such as "the files marked Wrong episode or Missing", because the sentence was
+     * their mark, such as "the files marked Wrong episode or Not matched", because the sentence was
      * worked out for them and says nothing of a file that is not known, a file the server holds no
-     * episode of, or a file at a path that is no longer on disk, which no order puts right. A file
-     * the server holds no episode of is marked Missing too, so where the list holds one, the files
-     * the server shows as no episode are named as the files it has not matched, such as "the files
-     * Plex has not matched", which its column says of them, and never by the mark they share. ''
-     * where the list holds none of them, so no sentence stands under it.
+     * episode of, which is marked Missing, or a file at a path that is no longer on disk, which no
+     * order puts right. '' where the list holds none of them, so no sentence stands under it.
      *
      * @param list<self> $rows
-     * @param string $typeLabel The type of the server, such as Plex.
      */
-    public static function shownWrongFiles(array $rows, string $typeLabel = ''): string
+    public static function shownWrongFiles(array $rows): string
     {
-        $others = array_map(static fn(self $row): string => $row->shownAs, array_filter($rows, static fn(self $row): bool => !$row->isShownWrong()));
-        if ($others === [] && $rows !== []) {
-            return 'these files';
-        }
-        $marks = array_values(array_unique(array_map(static fn(self $row): string => $row->shownAs, array_filter($rows, static fn(self $row): bool => $row->isShownWrong()))));
-        $shared = array_values(array_intersect($marks, $others));
-        $named = array_values(array_diff($marks, $shared));
-        $parts = $named === [] ? [] : ['the files marked ' . implode(' or ', $named)];
-        if (in_array(self::MISSING, $shared, true) && $typeLabel !== '') {
-            $parts[] = 'the files ' . $typeLabel . ' has not matched';
+        $shownWrong = array_filter($rows, static fn(self $row): bool => $row->isShownWrong());
+        if ($shownWrong === []) {
+            return '';
         }
 
-        return implode(' and ', $parts);
+        return count($shownWrong) === count($rows)
+            ? 'these files'
+            : 'the files marked ' . implode(' or ', array_unique(array_map(static fn(self $row): string => $row->shownAs, $shownWrong)));
     }
 
     /**
@@ -403,7 +397,7 @@ final readonly class ServerShowsWrongRow
         return match (true) {
             !$episode->onDisk => [self::NOT_ON_DISK, ''],
             $episode->shownNow === ShownAs::Another => ['Wrong episode', ''],
-            $episode->shownNow === ShownAs::Unmatched => [self::MISSING, ''],
+            $episode->shownNow === ShownAs::Unmatched => [self::NOT_MATCHED, ''],
             $why !== null => [self::NOT_KNOWN, $why],
             $episode->shownNow === ShownAs::Unknown => [self::NOT_KNOWN, $episode->held->unproved ?? ''],
             default => [self::RIGHT, ''],
