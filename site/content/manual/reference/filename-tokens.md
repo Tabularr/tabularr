@@ -26,7 +26,7 @@ A template is text with tokens in braces, such as `{Series Title} - S{season:00}
 - `{{` writes `{` and `}}` writes `}`.
 - A token with no value for the file prints nothing, and neither does the text around its name inside the braces, such as the brackets in `{[Quality Full]}`.
 
-Each value is cleaned up the way Sonarr cleans a name. A colon becomes a dash, so `Missing: Dead or Alive?` prints `Missing - Dead or Alive!`. A question mark becomes an exclamation mark, an asterisk a dash, and a slash or a backslash a plus sign, and `<`, `>`, `|`, and `"` are removed. Then:
+Each value is cleaned up the way Sonarr cleans a name. A colon becomes a dash, so `Missing: Dead or Alive?` prints `Missing - Dead or Alive!`. A question mark becomes an exclamation mark, an asterisk a dash, and a slash or a backslash a plus sign, and `<`, `>`, `|`, and `"` are removed. An episode's title loses the question marks, dots, and spaces at its end before that, so `Who?` prints `Who`. Then:
 
 1. Empty brackets are removed.
 2. A separator doubled up by an empty token becomes one.

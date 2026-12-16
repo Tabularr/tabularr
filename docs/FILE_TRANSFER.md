@@ -295,6 +295,10 @@ points at the old file, and a rename onto a name the client believes is the same
 no-op it reports as success. The engine therefore waits, up to
 `TRANSFER_CASE_RENAME_WAIT_SECONDS`, until the client stops answering for that spelling.
 
+A task that has a title folder moved, by itself or through Sonarr or Radarr, asks
+`isTakenByAnother()` first. The names alone do not tell, because on a file system that tells case
+apart `Show` beside `show` is another title's folder, and a move onto it would merge the two.
+
 `RemoteRenameWait` waits for a rename another host made. It opens the parent directory before
 each probe, because an NFS client drops the names it cached in a directory when that
 directory is opened.
