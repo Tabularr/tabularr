@@ -3704,6 +3704,40 @@ final class ServarrSyncServiceTest extends TestCase
         ], $requests);
     }
 
+    /**
+     * Sonarr answers a lookup by ID from its metadata service, so a series it does not have comes back
+     * as a record with no ID of Sonarr's own. The closing line counts that series as not in Sonarr and
+     * never as refreshed from it.
+     */
+    public function testASeriesSonarrOnlyLooksUpCountsAsNotInSonarr(): void
+    {
+        $path = '/library/Series/Example {tvdb-12345}';
+        $meta = ServarrTypeMeta::forType('sonarr');
+        self::assertNotNull($meta);
+        $contexts = self::createStub(ServarrContextProcessor::class);
+        $contexts->method('create')->willReturn(new ServarrContext($meta, $path, 'http://sonarr.test', 'key', 1, 'Lab Sonarr'));
+        $contexts->method('extractExternalId')->willReturn('12345');
+        $bulk = self::createStub(ServarrBulkClient::class);
+        $bulk->method('getAllItemsByPath')->willReturn(new ServarrCatalog());
+        $media = self::createStub(MediaManagerSatelliteRepository::class);
+        $media->method('findTitlesNeedingSync')->willReturn([$this->unmatchedTitleRow(42, $path)]);
+        $media->method('upsertMediaTags')->willReturn(Result::successWithInt(0));
+        $media->method('refreshMediaTagTitleCounts')->willReturn(Result::successWithInt(0));
+        $probes = self::createStub(MediaManagerTitleAbsenceRepository::class);
+        $probes->method('forget')->willReturn(Result::success());
+        $failures = new ServarrFetchFailureTracker();
+        $logger = self::createStub(LoggerInterface::class);
+        $http = self::createStub(HttpClient::class);
+        $http->method('get')->willReturn(['ok' => true, 'status' => 200, 'body' => '[{"title":"Example","tvdbId":12345}]', 'error' => null, 'content_type' => 'application/json']);
+        $lookup = new ServarrLookupClient($logger, $http, $failures, new ServarrItemClient($logger, $http, $failures));
+
+        $stats = $this->makeProbeService($contexts, $bulk, $media, $probes, $failures, $logger, $lookup)->syncQuick('sonarr');
+
+        self::assertSame(['Lab Sonarr' => 1], $stats->getNotListed());
+        self::assertSame([0, 0, 0], [$stats->getUpdated(), $stats->getUnchanged(), $stats->getFailed()]);
+        self::assertSame([42], $stats->changedRows()->titleIds(), 'What Tabularr keeps of the title changed, so its row is drawn again as before.');
+    }
+
     public function testADeferredTitleIsNeverRecordedAsProbed(): void
     {
         // The invariant. A probe row is permanent and retires the title's owed read;

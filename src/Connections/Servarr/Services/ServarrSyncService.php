@@ -1218,7 +1218,18 @@ class ServarrSyncService implements MediaManagerScanSync
             } else {
                 $this->logger->debug('No source diff detected; the source row already holds it: ' . LogText::name(basename($titlePath)), LogCategory::forClass(self::class));
             }
-            $stats->recordSyncedTitle($mediaTitleId, $isChanged || $rowChanged);
+            if (Cast::toInt($apiItem['id'] ?? 0) > 0) {
+                $stats->recordSyncedTitle($mediaTitleId, $isChanged || $rowChanged);
+            } else {
+                // A lookup by ID answers from the metadata service, so a series or movie the manager
+                // does not have comes back as a record with no ID of the manager's own. What the pass
+                // keeps of the title is the same, and the closing line counts it as one the manager
+                // does not have rather than as refreshed from it.
+                $stats->noteNotListed(basename($titlePath), self::connectionLabel($context), leavesLibraryOpen: false);
+                if ($isChanged || $rowChanged) {
+                    $stats->changedRows()->title($mediaTitleId);
+                }
+            }
             if ($stats->carriesRenamedTag($resolvedConnectionId, Cast::toPositiveIntList($mappedData['tags'] ?? null))) {
                 $stats->changedRows()->title($mediaTitleId);
             }
