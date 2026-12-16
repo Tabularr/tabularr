@@ -72,6 +72,10 @@ final class ExtractSubtitlesTest extends TestCase
     use \Tests\Support\Tasks\GuardsTemporaryTransfers;
 
     use CreatesTemporaryDirectories;
+    use \Tests\Support\Streaming\AnswersSourceProbes;
+
+    /** What ffprobe answers of the video's clock and tracks. */
+    private string $probeAnswer = '{"format":{"start_time":"0.000000"},"streams":[{"codec_type":"video","codec_name":"h264"}]}';
 
     private Config&Stub $config;
     private SubtitleTrackProvider&Stub $trackProvider;
@@ -119,6 +123,7 @@ final class ExtractSubtitlesTest extends TestCase
             $this->ffmpegExtractor,
             $this->publisher(),
             $this->mediaFiles,
+            self::sourceProbe($this->probeAnswer),
         );
     }
 
@@ -246,6 +251,30 @@ final class ExtractSubtitlesTest extends TestCase
         self::assertSame(OutputKind::Add, $output->kind);
         self::assertSame('Extracted 1 subtitle', $outcome->report?->summary);
         self::assertSame('Movie.en.srt', $outcome->report->details[0]->items[0]['title'] ?? null);
+    }
+
+    /**
+     * 694 7: an MKV cut out of a longer recording, whose clock starts at 599.979 seconds as ffprobe
+     * read it on lab guest 1374, has its tracks written from 0 for the file beside it, and one whose
+     * clock starts at 0.021 seconds keeps the times it holds.
+     */
+    public function testTheTracksOfAnMkvWhoseClockStartsFarFromZeroAreWrittenFromZero(): void
+    {
+        $subtitlePath = self::DIR . DIRECTORY_SEPARATOR . 'Movie.en.srt';
+        $starts = [];
+        $this->extractor->method('extractSubtitles')->willReturnCallback(static function ($file, $tracks, float $clockStart = 0.0) use (&$starts): Result {
+            $starts[] = $clockStart;
+
+            return Result::success();
+        });
+        foreach (['599.979000', '0.021000'] as $start) {
+            $this->primeTracks(new SubtitleTrackCollection([$this->trackAt($subtitlePath)]));
+            $this->probeAnswer = '{"format":{"start_time":"' . $start . '"},"streams":[{"codec_type":"video","codec_name":"h264"}]}';
+
+            self::assertTrue($this->task()->processItem(new TaskRunFile(self::DIR . DIRECTORY_SEPARATOR . 'Movie.mkv'))->isSuccess(), $start);
+        }
+
+        self::assertSame([599.979, 0.0], $starts);
     }
 
     /**

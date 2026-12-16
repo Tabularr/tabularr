@@ -79,13 +79,13 @@ final class SqlFragmentTest extends TestCase
     }
 
     /**
-     * A float binds as text on the `Pdo\Sqlite` engine, and an expression with no affinity
-     * compares that text with a number as unequal. The cast keeps a float list matching.
+     * A float binds as a real number, so a float in the list matches an expression with no
+     * affinity, which compares a number with text as unequal.
      */
     public function testAFloatInAnInListMatchesAnExpressionWithoutAffinity(): void
     {
         $fragment = SqlFragment::inList('(t.v * 1)', [1.5, 'x', 3], new SqlPlaceholderAllocator());
-        self::assertSame('(t.v * 1) IN (CAST(:v1 AS REAL), :v2, :v3)', $fragment->sql);
+        self::assertSame('(t.v * 1) IN (:v1, :v2, :v3)', $fragment->sql);
 
         $db = new SqliteConnection(':memory:');
         $db->exec('CREATE TABLE t (id INTEGER PRIMARY KEY, v REAL)');
@@ -111,7 +111,7 @@ final class SqlFragmentTest extends TestCase
 
         self::assertSame(':v1, :v2', $first->sql);
         self::assertSame([':v1' => [4, SQLITE3_INTEGER], ':v2' => ['a', SQLITE3_TEXT]], $first->bindings);
-        self::assertSame('CAST(:v3 AS REAL)', $second->sql);
+        self::assertSame(':v3', $second->sql);
         self::assertSame([':v3' => [2.5, SQLITE3_FLOAT]], $second->bindings);
     }
 

@@ -224,6 +224,16 @@ produced any bytes. A partial copy announces the full duration in its header whi
 still arriving, so the last second will not decode. It answers for the copy that the other
 evidence cannot separate from an edit that finished seconds ago.
 
+`-sseof` seeks back from the length ffmpeg reads, which ffmpeg adds to the time the file's clock
+starts at. An MKV that ffmpeg cut out of a longer recording holds its length on its own clock,
+from 0, so one whose clock starts at 10 minutes says 19:35 for 9:35 of film, and the seek lands
+10 minutes past its end. mkvmerge writes the length of the same film as 9:35. When the last second
+of an MKV whose clock starts 0.5 seconds or more from 0 decodes nothing, the inspector reads the
+file's Cues, as the player does: Cues that end within the length mean the length counts from 0, and
+the last second before that length is decoded once more, which spends a second check of the budget,
+and with no check left the verdict is `Unknown`. A copy still being written has no Cues yet, because
+both muxers write them last, so it stays `Incomplete`.
+
 | Verdict | Effect |
 |---|---|
 | `Incomplete` | The file is deferred with the cause `IncompleteTail`. |

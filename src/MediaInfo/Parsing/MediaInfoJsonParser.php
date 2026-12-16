@@ -9,6 +9,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
+use App\MediaInfo\LateClockLength;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoGeneral;
 use App\MediaInfo\Models\MediaInfoMusic;
@@ -115,6 +116,7 @@ class MediaInfoJsonParser
             $sourceSize,
         ), LogCategory::forClass(self::class));
 
+        LateClockLength::apply($mediainfoRecord);
         $mediainfoRecord = $mediainfoRecord->build();
         return $mediainfoRecord;
     }
