@@ -176,6 +176,20 @@ describe('task chips of runs that wait for their start time', () => {
         expect(chipWrap()).toBeNull();
     });
 
+    it('reads the chips again when the start of a queued run moves later, and drops it while it waits', async () => {
+        answer({cards: [{...CARD, status: 'queued', percent: 0}]});
+        window.dispatchEvent(new CustomEvent('task-progress-event', {detail: {event_type: 'task.progress', task_job_id: JOB_ID, status: 'queued', percent: 0}}));
+        await settle();
+        expect(chipWrap()).not.toBeNull();
+        answer({cards: [], next_start_ms: 600000});
+
+        window.dispatchEvent(new CustomEvent('task-progress-event', {detail: {event_type: 'task.progress', task_job_id: JOB_ID, status: 'queued', percent: 0, start_moved: true}}));
+        await settle();
+
+        expect(globalThis.fetch).toHaveBeenCalled();
+        expect(chipWrap()).toBeNull();
+    });
+
     it('reads the chips again when the first run that waits for its start time starts', async () => {
         answer({cards: [], next_start_ms: 5});
         document.dispatchEvent(new CustomEvent('htmx:afterSettle', {detail: {target: document.getElementById('media-table-wrapper')}}));

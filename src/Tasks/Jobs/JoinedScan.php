@@ -6,12 +6,14 @@ namespace App\Tasks\Jobs;
 
 /**
  * The queued scan a launch joined, from {@see TaskQueueRepository::joinQueuedScan()}. `$jobId` is
- * 0 when none took the launch in, and `$grew` says whether the job took a folder it did not cover.
+ * 0 when none took the launch in, `$grew` says whether the job took a folder it did not cover, and
+ * `$startMoved` whether a delayed launch moved the job's start later, which the open pages are told.
  */
 final readonly class JoinedScan
 {
     public function __construct(
         public int $jobId = 0,
         public bool $grew = false,
+        public bool $startMoved = false,
     ) {}
 }

@@ -98,7 +98,16 @@ final class EmbeddedTextManifestTest extends TestCase
 
         self::assertNull(EmbeddedTextManifest::fromJson('', $key, $jsonProblem));
         self::assertNull(EmbeddedTextManifest::fromJson('{"version":1', $key, $jsonProblem));
-        self::assertNull(EmbeddedTextManifest::fromJson('{"version":3,"entry":"3-100-200","extracted_at":1,"tracks":[]}', $key, $jsonProblem));
+        self::assertNull(EmbeddedTextManifest::fromJson('{"version":' . (EmbeddedTextManifest::VERSION + 1) . ',"entry":"3-100-200","extracted_at":1,"tracks":[]}', $key, $jsonProblem));
+    }
+
+    /**
+     * 694: version 2 kept the times mkvextract gives an MKV, which for an MKV whose clock starts
+     * far from 0 are not the player's, so such an extraction is made again when asked for.
+     */
+    public function testAManifestOfTheVersionThatKeptAnMkvsOwnTimesIsRefused(): void
+    {
+        self::assertNull(EmbeddedTextManifest::fromJson('{"version":2,"entry":"3-100-200","extracted_at":1,"tracks":[]}', new EmbeddedTextKey(3, 100, 200), $jsonProblem));
     }
 
     public function testAManifestOfTheVersionThatKeptNoPgsStreamIsRefused(): void

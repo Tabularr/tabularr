@@ -1357,7 +1357,7 @@ describe("the real end of a converted stream", () => {
     let media;
     /** @type {Array<[number, number]>} */
     let ranges;
-    /** @type {(segment: {startTime: number, endTime: number}, holds: [number, number], isLast?: boolean) => void} */
+    /** @type {(segment: {startTime: number, endTime: number}, holds: [number, number], isLast?: boolean, isEarlier?: boolean) => void} */
     let take;
     const moved = vi.fn();
 
@@ -1381,8 +1381,8 @@ describe("the real end of a converted stream", () => {
                 listeners[name] = listener;
             },
         }, media, moved);
-        take = (segment, holds, isLast = false) => {
-            filter(1, {headers: isLast ? {"x-tabularr-last-segment": "1"} : {}}, {segment});
+        take = (segment, holds, isLast = false, isEarlier = false) => {
+            filter(1, {headers: {...(isLast ? {"x-tabularr-last-segment": "1"} : {}), ...(isEarlier ? {"x-tabularr-earlier-segment": "1"} : {})}}, {segment});
             ranges = [holds];
             listeners.segmentappended({start: segment.startTime, end: segment.endTime});
         };
@@ -1417,6 +1417,20 @@ describe("the real end of a converted stream", () => {
 
         expect(media.currentTime).toBe(1184);
         expect(moved).toHaveBeenCalledTimes(1);
+    });
+
+    it("takes a seek past what has been copied back to the newest part, and keeps the stream open", () => {
+        media.currentTime = 600;
+        const newest = {startTime: 600, endTime: 604};
+
+        take(newest, [160, 170], false, true);
+
+        expect(media.currentTime).toBe(160);
+        expect(moved).toHaveBeenCalledTimes(1);
+        expect(newest.endTime).toBe(604);
+        media.currentTime = 900;
+        take({startTime: 900, endTime: 904}, [160, 500]);
+        expect(media.currentTime).toBe(900);
     });
 
     it("goes on past a segment that was the last one before another seek and is not now", () => {

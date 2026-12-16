@@ -535,7 +535,8 @@ All notable changes to this project are documented here. The format follows
   until its start time comes, and then shows by itself, without a reload. Its row in the task
   history still says when it starts, so you can find it and cancel it there. A run that waits only
   for another run to finish shows as before, and a run at work keeps its card however many runs
-  wait for a later start.
+  wait for a later start. A run whose start comes again later, as when Bazarr or a folder's webhook
+  reports more files in the same folder, leaves the page at once.
 - **UI — An MP4 or a MOV plays from the moment you choose.** When the browser cannot play the sound
   of a video, such as AC-3 or DTS, Tabularr converts the sound and copies the picture. In an MP4, an
   M4V, or a MOV, a click on a subtitle's line or on the time bar could then play the video from
@@ -544,7 +545,9 @@ All notable changes to this project are documented here. The format follows
   now usually does too, and its time bar shows its real length. When it goes on from another moment,
   the player says so for a few seconds, as in "This video can only start at certain points, so it
   plays from 1:46 instead of 1:21." A click in the last minutes of such a file, or past its end,
-  plays the end of the video, where it showed nothing before.
+  plays the end of the video, where it showed nothing before. While such a file is still being
+  copied, a click past what has been copied plays the end of that part, and a later click plays
+  what has been copied by then, without opening the player again.
 - **UI — A video plays at its true times from the first second.** While Tabularr converted only the
   sound of an MKV or a WebM, or converted the picture of a video your browser cannot play, or burned
   a subtitle into it, its picture and sound ran 0.08 seconds late against its subtitles until the
@@ -555,11 +558,16 @@ All notable changes to this project are documented here. The format follows
   time bar did not start at 0:00 and their subtitles did not meet the picture. Such a file now
   plays from 0:00, as in any other player, and so does a recording whose clock starts again at 0 in
   its middle, as one does after about 26.5 hours. A transport stream that FFmpeg wrote, whose
-  subtitles showed 1.4 seconds early, now meets its subtitles too. Sync to Audio and the check of
-  New Subtitles read the speech of such a file on the same clock.
+  subtitles showed 1.4 seconds early, now meets its subtitles too. Sync to Audio, the check of New
+  Subtitles, Edit Subtitles, and Retime Embedded Subtitles read such a file and the subtitles inside
+  an MKV on the same clock. The speech and the checks kept from before for such a file are read
+  again the next time something asks for them, so its row on New Subtitles shows Audio Not Checked
+  until its check runs again, which happens by itself while Check New Subtitles Against the Audio is
+  For Every New Subtitle.
 - **UI — An MP4 or a MOV with a still picture before its film plays the film.** A video whose first
   video track is a picture, such as a cover stored in front of the film, could not be previewed. The
-  player now plays the film, and moves to the moment you choose in it. A file whose video tracks
+  player now plays the film, and moves to the moment you choose in it, also when the cover is kept
+  in the file's tags in front of the film. A file whose video tracks
   are all pictures, such as an audiobook with its cover, plays its sound.
 - **UI — The video player keeps your place when its stream changes.** When you burned a subtitle in,
   a click made at that moment was lost and a playing video stopped, and changing the sound track

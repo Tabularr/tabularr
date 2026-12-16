@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Streaming;
 
+use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -11,6 +12,7 @@ use App\Core\Platform\HostPlatform;
 use App\Core\Process\CommandRedactor;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
+use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
 
 /**
@@ -70,6 +72,13 @@ final class HlsSessionManager
      */
     public const string SOURCE_FILE = '.source';
 
+    /**
+     * The session file holding the size and the modified time the source had when the last run
+     * started, which {@see lastRun()} compares with the file's own to tell a file still being
+     * copied, whose end is not final while it grows.
+     */
+    public const string SOURCE_STAMP_FILE = '.source_stamp';
+
     /** How close to the length of the file a run that read it to its end stops, in seconds. */
     public const float NEAR_END_SECONDS = 15.0;
 
@@ -92,6 +101,7 @@ final class HlsSessionManager
         private readonly Mp4KeyframeIndex        $mp4KeyframeIndex,
         private readonly SourceProbe             $sourceProbe,
         private readonly MatroskaKeyframeFrames  $keyframeFrames,
+        private readonly UnreachableRootGuard    $rootGuard,
     ) {}
 
     /**
@@ -151,7 +161,7 @@ final class HlsSessionManager
             $durationPath = $hlsDir . DIRECTORY_SEPARATOR . self::DURATION_FILE;
             @unlink($layoutPath);
             @unlink($durationPath);
-            foreach ([self::RUN_LIST_FILE, self::RESTART_FILE, self::SERVED_PLAYLIST_FILE, self::SOURCE_FILE] as $name) {
+            foreach ([self::RUN_LIST_FILE, self::RESTART_FILE, self::SERVED_PLAYLIST_FILE, self::SOURCE_FILE, self::SOURCE_STAMP_FILE] as $name) {
                 @unlink($hlsDir . DIRECTORY_SEPARATOR . $name);
             }
             @file_put_contents(
@@ -203,6 +213,7 @@ final class HlsSessionManager
                 . ' layout_segments=' . ($layout?->count() ?? 'none')
                 . ' cmd=' . CommandRedactor::redact($ffmpegCmd->render()), LogChannel::HLS);
 
+            $this->stampSource($hlsDir, $realFilePath);
             $this->processSupervisor->launchDetached($ffmpegCmd, $lockPath, $lockHandle);
             if (HostPlatform::current()->isPosix()) {
                 $writtenPid = $this->processSupervisor->readPidFromLock($lockPath);
@@ -243,7 +254,7 @@ final class HlsSessionManager
         $index = $read->isSuccess() ? $read->getValue() : null;
 
         if ($index === null) {
-            return $read->isSuccess() && $shift === 0.0 ? $this->planMp4Layout($realFilePath, $totalDuration, $source->videoTrack) : null;
+            return $read->isSuccess() && $shift === 0.0 ? $this->planMp4Layout($realFilePath, $totalDuration, $source->trackInFile() ?? 0) : null;
         }
         if ($source->videoTrack !== 0) {
             return null;
@@ -353,6 +364,12 @@ final class HlsSessionManager
      * service. So a run that stopped well short of the file's length is believed only when it was a
      * restart that wrote little, which is what one does that was sent on from there and found no
      * more. The file of such a session is cut short.
+     *
+     * A file still being copied ends where the copy had got to when ffmpeg read it, which is not
+     * the end of the file. So a run of a file whose size or modified time has changed since the run
+     * started has not reached the end either, and a request past it starts a run that plays what
+     * has been copied by then. A file that stops growing ends as any other, at the first run that
+     * starts after its last change.
      */
     public function lastRun(string $hlsDir): HlsEncodeRun
     {
@@ -379,8 +396,43 @@ final class HlsSessionManager
             || ($first > 0 && $end - $start <= self::SEARCH_FOR_END_SECONDS);
 
         $isClosed = $ended && $list['isFinished'];
+        // Asked only of a run that has ended, so a run at work never waits on the disk.
+        $isFinal = $isClosed && $isTheEnd && !$this->sourceChangedSinceTheRun($hlsDir);
 
-        return new HlsEncodeRun($first, $last, $lastStart, $end, $isClosed && $isTheEnd, $isClosed && !$isTheEnd);
+        return new HlsEncodeRun($first, $last, $lastStart, $end, $isFinal, $isClosed && !$isFinal);
+    }
+
+    /**
+     * Notes the size and the modified time the source has as a run starts, which
+     * {@see lastRun()} compares with the file's own once the run has ended. The disk is asked
+     * through {@see UnreachableRootGuard}, so a share that went silent costs no wait, and a file
+     * that gives no answer keeps no note, which leaves the run's end as final as before.
+     */
+    public function stampSource(string $hlsDir, string $realFilePath): void
+    {
+        $path = $hlsDir . DIRECTORY_SEPARATOR . self::SOURCE_STAMP_FILE;
+        $stat = $this->rootGuard->stat($realFilePath);
+        $stamp = is_array($stat) ? Json::encodeStored(['path' => $realFilePath, 'size' => $stat['size'], 'mtime' => $stat['mtime']]) : null;
+        if ($stamp === null || @file_put_contents($path, $stamp) === false) {
+            @unlink($path);
+        }
+    }
+
+    /**
+     * Whether the source has a size or a modified time other than the one it had when the last run
+     * started, as a file still being copied has. A file that is gone, or that gives no answer, is
+     * taken for unchanged.
+     */
+    private function sourceChangedSinceTheRun(string $hlsDir): bool
+    {
+        $text = @file_get_contents($hlsDir . DIRECTORY_SEPARATOR . self::SOURCE_STAMP_FILE);
+        $stamp = $text === false ? [] : Json::decodeArrayOrEmpty($text);
+        if (!is_string($stamp['path'] ?? null) || !is_int($stamp['size'] ?? null) || !is_int($stamp['mtime'] ?? null)) {
+            return false;
+        }
+        $now = $this->rootGuard->stat($stamp['path']);
+
+        return is_array($now) && ($now['size'] !== $stamp['size'] || $now['mtime'] !== $stamp['mtime']);
     }
 
     /**

@@ -23,6 +23,7 @@ use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\History\JobFileState;
 use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Jobs\QueuedJobDeferral;
 use App\Tasks\Jobs\QueuedWatchScanHandover;
 use App\Tasks\Jobs\RunningScanIntakeReader;
 use App\Tasks\Jobs\RunWorkerLiveness;
@@ -2674,7 +2675,7 @@ final class TaskQueueRepositoryTest extends TestCase
         $extended = $this->repo->deferQueuedJob(65, $this->inSeconds(135), 540);
 
         $this->assertTrue($extended->isSuccess());
-        $this->assertTrue($extended->getValue());
+        $this->assertSame(QueuedJobDeferral::Moved, $extended->getValue());
         $this->assertNotNull($before);
         $this->assertGreaterThan($before, (string) $this->storedNotBefore(65));
     }
@@ -2710,7 +2711,7 @@ final class TaskQueueRepositoryTest extends TestCase
         $this->insertQueuedJob(66, TaskKeys::of(CleanSubtitleFiles::class), 300);
         $before = $this->storedNotBefore(66);
 
-        $this->assertTrue($this->repo->deferQueuedJob(66, $this->inSeconds(10), 540)->getValue());
+        $this->assertSame(QueuedJobDeferral::Kept, $this->repo->deferQueuedJob(66, $this->inSeconds(10), 540)->getValue());
 
         $this->assertSame($before, $this->storedNotBefore(66));
     }
@@ -2724,7 +2725,7 @@ final class TaskQueueRepositoryTest extends TestCase
         $latest = $this->inSeconds(30);
 
         for ($i = 0; $i < 20; $i++) {
-            $this->assertTrue($this->repo->deferQueuedJob(67, $this->inSeconds(135), 30)->getValue());
+            $this->assertTrue($this->repo->deferQueuedJob(67, $this->inSeconds(135), 30)->getValue()->joins());
         }
 
         $stored = $this->storedNotBefore(67);
@@ -2744,7 +2745,7 @@ final class TaskQueueRepositoryTest extends TestCase
         $extended = $this->repo->deferQueuedJob(68, $this->inSeconds(135), 540);
 
         $this->assertTrue($extended->isSuccess());
-        $this->assertFalse($extended->getValue());
+        $this->assertSame(QueuedJobDeferral::NotWaiting, $extended->getValue());
         $this->assertNull($this->storedNotBefore(68));
     }
 
@@ -2753,7 +2754,7 @@ final class TaskQueueRepositoryTest extends TestCase
         $this->insertQueuedJob(69, TaskKeys::of(CleanSubtitleFiles::class), 60);
         $this->db->exec("UPDATE \"jobs\" SET status = 'running' WHERE id = 69");
 
-        $this->assertFalse($this->repo->deferQueuedJob(69, $this->inSeconds(135), 540)->getValue());
+        $this->assertSame(QueuedJobDeferral::NotWaiting, $this->repo->deferQueuedJob(69, $this->inSeconds(135), 540)->getValue());
     }
 
     /** Two connections sharing a listed job preserve the first claim. */

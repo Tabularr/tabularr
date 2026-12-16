@@ -63,6 +63,7 @@ use Tests\Support\ToolPaths;
 /** Pins subtitle capability decisions at the callers that consume them. */
 final class SubtitleCapabilitiesCharacterizationTest extends TestCase
 {
+    use \Tests\Support\Streaming\AnswersSourceProbes;
     use BuildsHardLinkGuard;
     use CreatesTemporaryDirectories;
 
@@ -178,7 +179,7 @@ final class SubtitleCapabilitiesCharacterizationTest extends TestCase
         $runner->method('run')->willReturn(Result::success());
         $runner->method('output')->willReturn((string) json_encode(['tracks' => $rows]));
         $logger = self::createStub(LoggerInterface::class);
-        $extractor = new EmbeddedTextExtractor($runner, self::createStub(FfprobeClient::class), new PgsTimingReader(), ToolPaths::offPath(), new ResultHandler($logger), $logger);
+        $extractor = new EmbeddedTextExtractor($runner, self::createStub(FfprobeClient::class), new PgsTimingReader(), ToolPaths::offPath(), new ResultHandler($logger), $logger, self::sourceProbe());
         /** @var Result<list<array{track: EmbeddedTextTrack, tool: string, codec: string}>> $result */
         $result = (new ReflectionMethod(EmbeddedTextExtractor::class, 'planMatroska'))->invoke($extractor, '/media/Video.mkv');
         self::assertTrue($result->isSuccess());

@@ -157,6 +157,10 @@ through the file.
   Completion on `MercureTopics::embeddedText($id)` includes the source `cache_key`.
 - A PGS track keeps its timing and its `.sup` stream up to 64 MiB, so the preview can draw
   it. VobSub and DVB give no cues.
+- Every time it keeps is one of the clock the player shows the video on, which counts from 0. ffmpeg
+  writes such times, and mkvextract writes the times an MKV holds, so every track of an MKV whose
+  clock starts far from 0 is read with ffmpeg. Manifest version 3 marks extractions made under this
+  rule, and one of an earlier version is made again when asked for.
 - An extraction past `EMBEDDED_TEXT_EXTRACTION_MAX_BYTES`, 4 GB, is stopped and fails, because a
   small video can hold far more once it is unpacked.
 - `EmbeddedTextCachePruner` deletes entries unread for 7 days, then the least recently read
@@ -603,8 +607,11 @@ another part's line comes after, and the offset and factor ranges above.
 
 - The speech profile is read on the clock the player shows the video on, which counts from 0, so a
   recording whose own clock starts far from 0 is read from that start, as
-  [VIDEO_PREVIEW_PLAYBACK.md](VIDEO_PREVIEW_PLAYBACK.md#a-file-whose-clock-starts-far-from-0) says. A
-  profile read before that rule of such a file is on the file's own clock.
+  [VIDEO_PREVIEW_PLAYBACK.md](VIDEO_PREVIEW_PLAYBACK.md#a-file-whose-clock-starts-far-from-0) says.
+  Runtime step 119 took away the profiles and the settled checks read before that rule of such a
+  file, so each is read again on this clock when asked for. Retime Embedded Subtitles retimes a
+  track of an MKV whose clock starts far from 0 on the same clock and writes it back on the MKV's
+  own, because mkvextract and mkvmerge work on the times the MKV holds.
 - `SpeechAligner` hands its answer over as such parts, one for each piece of the subtitle that
   moves alike, through `SpeechAlignment::change()`, which Sync to Audio and the method Against the
   Audio of both sync tasks write.
