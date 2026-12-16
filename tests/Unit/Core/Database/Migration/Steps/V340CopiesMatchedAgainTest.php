@@ -11,6 +11,7 @@ use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -81,7 +82,7 @@ final class V340CopiesMatchedAgainTest extends TestCase
         self::assertNotFalse($result);
         $rows = [];
         while (($row = $result->fetchArray(SQLITE3_NUM)) !== false) {
-            $rows[] = [(int) $row[0], $row[1] === null ? null : (string) $row[1]];
+            $rows[] = [RowCast::int($row[0]), RowCast::nullableString($row[1])];
         }
 
         return $rows;

@@ -184,7 +184,8 @@ final class EpisodeOrderCardRulesTest extends TestCase
                 // Compare Episodes and Choose Episodes open on no order, so neither names one, and the card's own order, which a press inherits, is no order of theirs.
                 foreach ($document->querySelectorAll('[data-row-action="compare"], [data-row-action="choose"]') as $button) {
                     self::assertSame([], array_intersect_key(self::query($button->getAttribute('hx-get') ?? '') + self::vals($button), ['pick' => true, 'service' => true, 'order' => true]), $where . ': ' . $button->outerHTML);
-                    $opens[$button->getAttribute('data-row-action')] = ($opens[$button->getAttribute('data-row-action')] ?? 0) + 1;
+                    $action = $button->getAttribute('data-row-action') ?? '';
+                    $opens[$action] = ($opens[$action] ?? 0) + 1;
                 }
                 self::assertSame([], array_diff(array_keys(self::vals($document->querySelector('article') ?? $document->createElement('article'))), ['card_order', 'view_group']), $where . ': a press inherits nothing that names an order but the card\'s own.');
                 $open = self::withoutRowAndPanels($document, $row->lines[$card]->name());

@@ -1371,33 +1371,49 @@ each item. Where an item holds several, the entry's file is the one whose record
 of the item's episodes names, else one Sonarr keeps a record of, else the first, because the first
 file in the database need not be Sonarr's, and Sonarr's rescan keeps the record of a file it imported
 onto an episode whose file was gone, on no episode, once the episode's own file is imported again.
-Each other video file of the item is an `EpisodeCopy` under every entry the item is on. A subtitle
-beside the file is no copy, and neither is a part of an episode split in parts or a file of two
-episodes, because each of those is an item of its own, nor a file Sonarr has on another episode,
-which `SonarrFilePlacer` puts on that episode.
+Each other video file of the item is an `EpisodeCopy` of its entry, but only where the item holds
+that one episode alone and the episode has no other item, because only then is each file the whole
+episode. A subtitle beside the file is no copy, and neither is a file beside one part of an episode
+split in parts or beside a file of two episodes, nor a file Sonarr has on another episode, which
+`SonarrFilePlacer` puts on that episode.
 
-- The match rests on the entry's file alone, so a copy changes no match by itself. A copy whose
-  name numbers an episode its item does not hold, or whose title names another episode,
-  `FileNamedOtherwise::copyNamesOther()`, makes its episode a review with the `Conflict` proof on
-  every order, `EpisodeMapBuilder::copyDoubts()`, so the order no longer holds every file,
-  `episodes_to_review` counts it, and a media server's cell counts the copy, and each file of the
-  episode Sonarr does not manage, as not known, because the match no longer proves the episode.
-- A copy whose title agrees with the title in the entry's file's name holds the same episode, so
-  two copies named alike are no doubt, even where the name is out of date and Sonarr gives the
-  episode another title since, as on Ted Lasso S04E10 of a library of 11,000 series. The two file
-  titles are compared both ways, so either may be cut short. Any other copy's title is compared with
-  Sonarr's title of the episode, because Sonarr's placement is the check, and with the entry's
-  file's title where Sonarr gives none. A copy whose name gives no title, a placeholder such as
-  "Episode 7", or a title cut short is no doubt.
+- The match rests on the entry's file alone, so a copy changes no match by itself. A copy is judged
+  by the rule the entry's own file is judged by, `FileNamedOtherwise::copyNamesOther()`: its name
+  numbers another episode than the one Sonarr has the entry at, `numbersOther()`, or gives another
+  title than the episode's, `namesOther()`. Such a copy makes its episode a review with the
+  `Conflict` proof on every order, `EpisodeMapBuilder::copyDoubts()`, so the order no longer holds
+  every file, `episodes_to_review` counts it, and a media server's cell counts the copy, and each
+  file of the episode Sonarr does not manage, as not known, because the match no longer proves the
+  episode. `CopyNamedOtherwiseTest` holds the copy's rule against the card's warning on a file Sonarr
+  manages, `FileNamedOtherwise::ofRows()`, for every name it combines.
+- The episode's title is Sonarr's, because Sonarr's placement is the check. Where Sonarr gives none,
+  or only a placeholder such as "TBA", it is the provider's title of the episode the entry is matched
+  to in the order Tabularr numbers the series by, `MetadataProviderNumberingRow`, as the card's notice
+  for a series no media manager manages compares a file. That match is the one stored from the map's
+  last build, so a series whose numbering order holds no match yet, as at its first build, has
+  `EpisodeFiles::$waits` set, and `EpisodeMapBuilder::rebuild()` builds it once more after the build
+  that wrote the matches.
+- Two exceptions name no other episode. A copy whose title agrees with the title in the entry's
+  file's name names what that file names, so two copies named alike are no doubt, even where the name
+  is out of date and Sonarr gives the episode another title since, as on Ted Lasso S04E10 of a library
+  of 11,000 series, and the two file titles are compared both ways, so either may be cut short. A
+  copy whose name gives no title, or a placeholder such as "Episode 7", is no doubt either.
 - A person's answer stands, so a person who chose the episode in Choose Episodes is not asked
   again. A file Sonarr manages takes no answer, so such an episode stays a review until the copy is
   renamed or deleted.
 - The copies are part of the map's key only where a series has one, so the map of every other
-  series keeps its key and an update builds none of them again. A series that had a copy before the
-  update is matched again at its next merge.
-- Compare Episodes lists each copy in a row of its own under its episode's row, with its own file
-  name and the episode's match, and Named Otherwise lists a copy named for another episode until a
-  person answers for the episode.
+  series keeps its key. Schema step V340 clears the key of each series a media item of which holds
+  two live video files, so Rebuild Episode Matches builds those series alone again after the update
+  and a copy from before it is judged then.
+- Compare Episodes lists each copy in a row of its own under its episode's row, with the episode
+  title the copy's file name gives, as a file Sonarr does not manage goes by, its whole file name in
+  the cell's tooltip, and the episode's match, and its CSV file names the copy by its whole file
+  name. Named Otherwise lists a copy named for another episode until a person answers for the
+  episode.
+- A media server's cell and the dialog of what a server shows wrong judge a file Sonarr keeps a
+  record of on no episode, beside the file Sonarr has on the episode, by its own name, as they judge
+  a file Sonarr keeps no record of, `SonarrFilePlacement::besideTheEpisodesFile()`, because Sonarr has
+  only the other file on the episode.
 
 ### A file Sonarr manages
 
