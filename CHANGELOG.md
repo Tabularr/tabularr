@@ -539,9 +539,10 @@ All notable changes to this project are documented here. The format follows
   its middle, as one does after about 26.5 hours. A transport stream that FFmpeg wrote, whose
   subtitles showed 1.4 seconds early, now meets its subtitles too. Sync to Audio, the check of New
   Subtitles, Edit Subtitles, and Retime Embedded Subtitles read such a file and the subtitles inside
-  an MKV on the same clock, and the speech and the checks kept from before for such a file are read
-  again the next time something asks for them, so until then its row on New Subtitles says Audio
-  Not Checked.
+  an MKV on the same clock. The speech and the checks kept from before for such a file are read
+  again the next time something asks for them, so its row on New Subtitles shows Audio Not Checked
+  until its check runs again, which happens by itself while Check New Subtitles Against the Audio is
+  For Every New Subtitle.
 - **UI — An MP4 or a MOV with a still picture before its film plays the film.** A video whose first
   video track is a picture, such as a cover stored in front of the film, could not be previewed. The
   player now plays the film, and moves to the moment you choose in it, also when the cover is kept
