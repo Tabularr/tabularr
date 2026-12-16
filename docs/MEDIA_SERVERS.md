@@ -1387,7 +1387,10 @@ while another step shows, so Back keeps its scroll and every check and choice.
   show it forgets a kept answer that says otherwise, so the next sync takes the GUID. A card asks Plex
   nothing, and a run asks only for the series' items, so both name another show only where a sync found
   one (`EpisodeOrderPlanner::shows()`), and say otherwise that the ID is new and that the next sync
-  checks it. A new GUID under
+  checks it. Where Tabularr keeps fewer than three episodes of the series of every provider no sync can
+  check it, so the card, a run, and the dialog say the same: that Tabularr could not check and why, and to
+  look at the series in Plex (`EpisodeOrderPlanner::tooFewToCheck()`). Jellyfin and Emby number the
+  episodes by the files and hold no new ID back, so they have no such case. A new GUID under
   the same title, year, and IDs is written, as when Plex gives a show a new GUID of its own, so a sync does not see a move between two shows of one title and one year,
   and `EpisodeOrderPlanner::plan()` sees it instead: the list of an order a Plex server reads for
   the show is the new show's, and `EpisodeOrderPlanner::listsAnotherShow()` refuses the series where

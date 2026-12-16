@@ -706,10 +706,22 @@ All notable changes to this project are documented here. The format follows
   episode of its new number, whether Sonarr, Tabularr, or you renamed it. Its File History, the
   subtitles renamed with it, and the episode you chose for it go along, and another version that keeps
   its name stays where it is.
+- **Library — Each file is on the episode Sonarr has it on, in the whole app.** A file whose name says
+  S01E02 that Sonarr has on S01E03 was right on its Episode Matching card, while the Media Table showed
+  Episode 2, Rename from Template named it as S01E02, and Write NFO Files wrote the title of S01E02 into
+  its NFO file. Every read of Sonarr now puts each file on Sonarr's episode, whatever its name says, and
+  its File History, its subtitles, and the episode you chose for it go along. A file that replaces it
+  under the same name stays there. A file that Sonarr does not have, or that you renamed since Sonarr
+  last read it, goes by its name. The first Get Latest from Media Managers after the update puts your
+  whole library right, and **Settings → Libraries** offers to run it.
+- **Library — A daily episode named by its air date is on its episode when Sonarr has it.** Tabularr
+  reads no episode number in such a file name, so the file was on no episode. It is now on the episode
+  Sonarr has it on.
 - **Connections — Set Episode Order says only what Tabularr checked of a new Plex ID.** A run said that
   Plex now matches a series to another show when Plex had only given the series a new ID, which it also
   does for the same show. It now says that the ID is new and that the next sync checks it, and it names
-  another show only once a sync found one.
+  another show only once a sync found one. For a series of which Tabularr knows fewer than three
+  episodes, no sync can check the ID, so it says that and to look at the series in Plex.
 - **Connections — The result of Set Episode Order names only the reads still to come.** After the read a
   minute after the change, it still said that Tabularr reads the series again within a minute. It now
   says 5 and 15 minutes after the change, and then 15 minutes.

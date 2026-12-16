@@ -323,7 +323,8 @@ else. A series that lacks the episode of the new name gets it, as it does for a 
   Where they swapped their whole names, each path holds the other's bytes, so the scan tells the two
   apart by their content hashes.
 - File History goes with the file, because it follows the file's rows and paths. A subtitle renamed
-  with the video goes along, and one that kept its name stays on the episode that name gives.
+  with the video goes along, and one that kept its name stays on the episode that name gives, because
+  its name no longer belongs to the video.
 - The episode a person chose for the file in Choose Episodes goes with it
   (`RenumberedFileAnswers`). It stays where another video remains on the episode the file left,
   because the choice is of the episode, and it replaces nothing where the new episode already holds
@@ -333,14 +334,52 @@ A task moves its files' choices once its batch ends, in `RenumberedFilesFollowUp
 stopped midway runs too, and a scan once every file of the walk is in its place, in
 `ScannedFilePipeline::carryRenumberedAnswers()`. A plain scan, Scan & Update, and the scans the folder
 watcher starts do the same. No scan looks again at a file whose name did not change, so a file that an
-earlier version left on its old episode moves at its next rename.
+earlier version left on its old episode moves at its next rename, or at the next full read of Sonarr,
+as [A file on the episode Sonarr has it on](#a-file-on-the-episode-sonarr-has-it-on) says.
+
+### A file on the episode Sonarr has it on
+
+A file Sonarr manages is on the episode Sonarr has it on, whatever its name says, also when its name
+holds no number, as a daily file named by its air date. A scan has only the name to go by, so it puts a
+new file on the episode the name numbers, or on none, and the Sonarr read of the same scan then puts it
+on Sonarr's episode. `SonarrFilePlacer` is the one place that moves a file for this, and
+`SonarrFilePlacement` the one that says which episode it is, for the placer and for every reader. The
+placer runs at the end of each series in every sync that stores Sonarr's files and episodes, asks
+Sonarr nothing, and writes nothing for a file that is on its episode already, so a second sync and a
+second scan move nothing. No file on disk changes, so the folder watcher sees nothing either.
+
+- Only a file this read found at the path Sonarr lists is moved. A record of an earlier read never moves
+  one, so a file renamed or moved outside Sonarr goes by its new name until Sonarr has read it again.
+  Two files that swapped their names outside Sonarr are each found at a path Sonarr still lists for the
+  other, so `SonarrFilePlacer::withAnotherFilesRecord()` leaves such a record out: its size is that of
+  the file that was at the path before, and the bytes there now came from another path of the series.
+- A file Sonarr does not list, a series no Sonarr manages, and a Sonarr that is off, gone, or does not
+  answer move nothing. The file stays where it is.
+- The file joins the item its episodes already have, as another version of it, and otherwise its own item
+  moves to them, `RenumberedItems::putOn()`, which Reorder Files and Rename Files in Media Manager use
+  too. Another video of the episode it leaves stays there, and the episode keeps its rows.
+- What belongs to the file goes along: its earlier versions, the subtitle checks a person made on it, the
+  episode a person chose for it (`RenumberedFileAnswers::carryPlaced()`), and the media servers' rows of
+  it (`MediaServerEntryRepository::followFile()`), so a server's cell still counts what the server shows.
+  A row a server also plays another video of the old episode for stays there.
+- Its subtitles and other side files go along too. A side file belongs to the video whose name starts its
+  own, or, when it names only the episode, to the one video of its folder that numbers that episode,
+  `MediaItemIdentityResolver::itemOfItsPlacedVideo()`. So a subtitle that arrives later, named with the
+  old number, joins the video and not the episode of that number.
+
+A file whose name holds no number and that no Sonarr lists stays on no episode.
 
 ### A file replaced under its own name keeps its item
 
 A file replaced under the same name, so that its size or its time changes, is a changed file: the
 scan closes the old row as `changed` and inserts a new row, which takes the item of the row it
-replaces. An episode, a track, a film, and an extra find that item again by their numbers, their
-part, or their key. A file whose item is one of its own, of the kind `dedicated`, finds nothing by
+replaces. A track, a film, and an extra find that item again by their numbers, their
+part, or their key, and so does an episode that is on the episode its name numbers. An episode file that
+Sonarr, Reorder Files, or a person put on another episode stays there too
+(`LiveFileRegistrar::keptByReplacement()`), because an upgrade under the same name is a new version of the
+same episode, and Sonarr's next read moves it where Sonarr says otherwise. Two files that swapped their
+whole names are no replacement: the bytes at each path came from the other, so each goes by its new name.
+A file whose item is one of its own, of the kind `dedicated`, finds nothing by
 those, so `LiveFileRegistrar::insertNewFileRow()` passes the replaced row on, and
 `MediaItemIdentityResolver` gives the new row that row's dedicated item wherever it would
 otherwise make a dedicated item. That covers every file on a path of the Other type, a file on a
