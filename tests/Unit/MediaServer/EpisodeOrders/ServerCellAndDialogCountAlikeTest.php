@@ -175,6 +175,34 @@ final class ServerCellAndDialogCountAlikeTest extends LibraryMutationDatabaseTes
     }
 
     /**
+     * 681 2 A-COPY-SONARR-KEEPS-ON-NO-EPISODE-READS-RIGHT-IN-A-SERVER-CELL: Sonarr keeps a record of both
+     * files of S01E02, and its episode row names the first, so the second is a copy Sonarr keeps on no
+     * episode. The episode waits for a person because the copy's name gives another episode's title, so
+     * the copy is judged by its own name and is not known, though the server shows Sonarr's title for it,
+     * and the file Sonarr has on the episode stays right by Sonarr's title (lab guest 1356, Goedam S01E04).
+     */
+    #[DataProvider('servers')]
+    public function testACopySonarrKeepsOnNoEpisodeIsJudgedByItsOwnName(string $service): void
+    {
+        $this->exec("INSERT INTO connections (id, config_key, name, type, enabled) VALUES (6, 'sonarr-6', 'Sonarr', 'sonarr', 1)");
+        $this->exec("INSERT INTO mediamanager_entries (media_entry_id, connection_id, service, remote_id, title, remote_file_id, created_at, updated_at) VALUES (2, 6, 'sonarr', '602', 'Salt and Copper', '502', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (2, 6, 'sonarr', '502', '" . self::NOW . "', '" . self::NOW . "'), (22, 6, 'sonarr', '522', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("UPDATE media_files SET filename = 'Some Show - S01E02 - Ember.mkv' WHERE id = 22");
+        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'review', proofs_json = '[\"Sonarr\",\"Conflict\"]' WHERE media_entry_id = 2");
+        $right = [1 => ['The Amber Gate', '1', '2024-01-01'], 2 => ['Salt and Copper', '2', '2024-02-01'], 3 => ['A Quiet Harbor', '3', '2024-03-01'], 4 => ['Landfall', '4', '2024-04-01'], 5 => ['Ember', '5', '2024-05-01']];
+        $items = $service === 'plex'
+            ? [[1, [1], ...$right[1]], [2, [2, 22], ...$right[2]], [3, [3], ...$right[3]], [4, [3], ...$right[4]], [5, [5], ...$right[5]]]
+            : [[1, [1], ...$right[1]], [2, [2], ...$right[2]], [2, [22], ...$right[2]], [3, [3], ...$right[3]], [5, [5], ...$right[5]]];
+        $expected = ['another' => 0, 'notMatched' => 0, 'missing' => 0, 'unknown' => $service === 'plex' ? 1 : 2];
+
+        self::assertSame($expected, $this->afterSync($service, $items), 'After a sync.');
+        $plan = $this->afterRead($service, $items);
+        self::assertSame($expected, self::counts(EpisodeServerShows::ofKeptRead($plan, 'Attic', $service)), 'After a read.');
+        $marks = array_map(static fn(ServerShowsWrongRow $row): array => [$row->code, $row->shownAs], ServerShowsWrongRow::allOf(new OrderPreview(1, 'Some Show', $plan->shows, '', '', $plan)));
+        self::assertSame([['S01E02', 'Right episode'], ['S01E02', 'Not known']], array_values(array_filter($marks, static fn(array $mark): bool => $mark[0] === 'S01E02')), 'The file Sonarr has on the episode is right, and the copy is not known.');
+    }
+
+    /**
      * Jellyfin gives a file whose name it cannot read no season and no number, as one named by its air date. That
      * is no special, so the file counts in both, by the season Tabularr has it in.
      */

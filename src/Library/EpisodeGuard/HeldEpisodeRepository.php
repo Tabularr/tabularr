@@ -160,7 +160,8 @@ class HeldEpisodeRepository
             $manager = $of['sonarrDiffers'] ? ['name' => '', 'date' => ''] : ['name' => RowCast::string($row['manager_name'] ?? null), 'date' => RowCast::string($row['release_date'] ?? null)];
             $names = self::filled([$manager['name'], ...$of['names']]);
             $other = array_values(array_diff($disputed->getValue()[$matchesOf] ?? [], $names));
-            $managed = ($row['manager_id'] ?? null) !== null && RowCast::int($row['listed'] ?? null) === 1;
+            // A file Sonarr keeps a record of on no episode, beside the file Sonarr has on the episode, is judged by its own name.
+            $managed = ($row['manager_id'] ?? null) !== null && RowCast::int($row['listed'] ?? null) === 1 && !$placement->getValue()->besideTheEpisodesFile($fileId, $entryId);
             $held[RowCast::string($row['file_path'] ?? null)][] = new HeldEpisode(
                 $managed ? $names[0] ?? '' : $other[0] ?? $names[0] ?? '',
                 $names,
