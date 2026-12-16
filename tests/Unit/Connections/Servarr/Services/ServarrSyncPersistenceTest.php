@@ -54,6 +54,10 @@ final class ServarrSyncPersistenceTest extends RecordedSyncDatabaseTest
     private array $item;
     private string $titlePath;
     private bool $removed = false;
+
+    /** The ID in the folder name of title 1, or null for a folder without one. */
+    private ?string $folderId = null;
+    private bool $lookupFails = false;
     private bool $filesFail = false;
     private bool $bulkFailure = false;
     private bool $detailFailure = false;
@@ -256,7 +260,7 @@ final class ServarrSyncPersistenceTest extends RecordedSyncDatabaseTest
         $stats = $service->syncForceForDirectories($product, [$this->titlePath], preferBulkPathLookup: true);
 
         self::assertSame([0, 0, 0, 0], $this->counts($stats));
-        self::assertSame([$product => 1], $stats->getNotListed(), 'The manager answered, so the title is no failure.');
+        self::assertSame([$product => 1], $stats->unlisted()->byConnection(), 'The manager answered, so the title is no failure.');
         self::assertSame([], $stats->getUpdatedTitleIds());
         self::assertSame([], $stats->getUpsertedFileIds());
         self::assertSame(2, $this->db->querySingle('SELECT count(*) FROM media_titles'));
@@ -264,6 +268,97 @@ final class ServarrSyncPersistenceTest extends RecordedSyncDatabaseTest
         self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM mediamanager_files'));
         self::assertSame('1', $this->db->querySingle('SELECT group_concat(media_title_id) FROM mediamanager_title_absences'));
         self::assertSame([[1], [1]], $this->merged);
+    }
+
+    /**
+     * Sonarr and Radarr answer a lookup by the ID in a folder name from their metadata service, also
+     * for a title they do not have. Such an answer is no match on any route: the title is recorded as
+     * one the manager does not have, what it was held with moves to the released titles, the next
+     * sync asks nothing more about it than it asks about a folder without an ID, and once the title
+     * is back in the manager the next sync holds it.
+     */
+    #[DataProvider('productsAndRoutes')]
+    public function testATitleItsManagerOnlyLooksUpIsLetGoAndHeldAgainOnceItIsBack(string $product, bool $preferBulkPathLookup): void
+    {
+        $service = $this->service($product);
+        $this->folderId = '4242';
+        $service->syncChangedTitles($product, [$this->titlePath]);
+        $this->holdTitle(2, $product);
+        $this->execute("UPDATE mediamanager_titles SET quality_profile = 'HD-1080p', monitored = 0 WHERE media_title_id = 1");
+        $files = $this->db->querySingle('SELECT count(*) FROM media_files');
+        $remoteId = $this->db->querySingle('SELECT remote_id FROM mediamanager_titles WHERE media_title_id = 1');
+        $this->removed = true;
+
+        $stats = $service->syncForceForDirectories($product, [$this->titlePath], preferBulkPathLookup: $preferBulkPathLookup);
+
+        self::assertSame([[0, 0, 0, 0], [$product => 1]], [$this->counts($stats), $stats->unlisted()->byConnection()]);
+        self::assertSame([1], $stats->changedRows()->titleIds(), 'The title lost its rows, so it is drawn again.');
+        self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM mediamanager_titles WHERE media_title_id = 1'));
+        self::assertSame(
+            [$product, 'HD-1080p', 0],
+            array_values((array) $this->db->querySingle('SELECT service, quality_profile, monitored FROM mediamanager_released_titles WHERE media_title_id = 1', true)),
+        );
+        self::assertSame([2, $files], [$this->db->querySingle('SELECT count(*) FROM media_titles'), $this->db->querySingle('SELECT count(*) FROM media_files')]);
+        self::assertSame('1', $this->db->querySingle('SELECT group_concat(media_title_id) FROM mediamanager_title_absences'));
+
+        $again = $service->syncForceForDirectories($product, [$this->titlePath], preferBulkPathLookup: $preferBulkPathLookup);
+        self::assertSame([], $again->changedRows()->titleIds(), 'The same answer again changes nothing.');
+        self::assertSame(1, $this->db->querySingle('SELECT count(*) FROM mediamanager_released_titles'));
+
+        $this->removed = false;
+        self::assertSame([1, 0, 0, 0], $this->counts($service->syncForceForDirectories($product, [$this->titlePath], preferBulkPathLookup: $preferBulkPathLookup)));
+        self::assertSame($remoteId, $this->db->querySingle('SELECT remote_id FROM mediamanager_titles WHERE media_title_id = 1'));
+        self::assertSame([0, 0], [$this->db->querySingle('SELECT count(*) FROM mediamanager_released_titles'), $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences')]);
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function productsAndRoutes(): iterable
+    {
+        foreach (['sonarr', 'radarr'] as $product) {
+            yield $product . ', catalog first' => [$product, true];
+            yield $product . ', lookup first' => [$product, false];
+        }
+    }
+
+    /** A lookup its manager could not answer, as while its metadata service is down, keeps the title and its rows. */
+    #[DataProvider('productsAndRoutes')]
+    public function testALookupTheManagerCouldNotAnswerLetsNoTitleGo(string $product, bool $preferBulkPathLookup): void
+    {
+        $service = $this->service($product);
+        $this->folderId = '4242';
+        $service->syncChangedTitles($product, [$this->titlePath]);
+        $this->holdTitle(2, $product);
+        $this->removed = true;
+        $this->lookupFails = true;
+
+        $stats = $service->syncForceForDirectories($product, [$this->titlePath], preferBulkPathLookup: $preferBulkPathLookup);
+
+        self::assertSame([1, []], [$stats->getFailed(), $stats->unlisted()->byConnection()]);
+        self::assertSame('1,2', $this->db->querySingle('SELECT group_concat(media_title_id ORDER BY media_title_id) FROM mediamanager_titles'));
+        self::assertSame([0, 0], [$this->db->querySingle('SELECT count(*) FROM mediamanager_released_titles'), $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences')]);
+    }
+
+    /**
+     * An earlier version kept a row for a title the manager only looked up, with no ID of the
+     * manager's own. The row is no holding: it goes with the next sync, and it neither counts as a
+     * title the manager holds nor goes against one the manager keeps.
+     */
+    #[DataProvider('products')]
+    public function testARowOfATitleOnlyLookedUpGoesWhileTheTitlesOfAnEmptyAnswerStay(string $product): void
+    {
+        $service = $this->service($product);
+        $this->execute('INSERT INTO mediamanager_titles (media_title_id, connection_id, service, title, created_at, updated_at) VALUES (1, 1, :service, \'Looked up\', \'2000-01-01\', \'2000-01-01\')', [':service' => $product]);
+        $root = dirname($this->titlePath);
+        foreach ([3, 4] as $id) {
+            $this->seedTrackedFile($id, $root . '/Gone ' . $id . '/gone.mkv', 'Gone ' . $id, $product === 'sonarr' ? 'series' : 'movie');
+            $this->holdTitle($id, $product);
+        }
+        $this->removed = true;
+
+        $service->syncForceForDirectories($product, [$root], preferBulkPathLookup: true);
+
+        self::assertSame('3,4', $this->db->querySingle('SELECT group_concat(media_title_id ORDER BY media_title_id) FROM mediamanager_titles'));
+        self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM mediamanager_released_titles'));
     }
 
     /**
@@ -285,7 +380,7 @@ final class ServarrSyncPersistenceTest extends RecordedSyncDatabaseTest
         $stats = $service->syncForceForDirectories($product, [], preferBulkPathLookup: true);
 
         self::assertSame([0, 0, 0, 0], $this->counts($stats));
-        self::assertSame([[$product => 2], [$product => true]], [$stats->getNotListed(), $stats->getListsNothing()]);
+        self::assertSame([[$product => 2], [$product => 2]], [$stats->unlisted()->byConnection(), $stats->unlisted()->connectionsWithoutAny()]);
         self::assertSame('1,2', $this->db->querySingle('SELECT group_concat(media_title_id ORDER BY media_title_id) FROM mediamanager_titles'));
         self::assertSame($filesBefore, $this->db->querySingle('SELECT count(*) FROM mediamanager_files'));
         $titles = $product === 'sonarr' ? '2 series' : '2 movies';
@@ -333,8 +428,8 @@ final class ServarrSyncPersistenceTest extends RecordedSyncDatabaseTest
         $stats = $service->syncForceForDirectories($product, [dirname($this->titlePath), dirname(Cast::toString(self::recordedRows($product, 'bulk-catalog')[1]['path']))]);
 
         self::assertGreaterThan(0, $this->failures->count(), 'The stored ID of title 1 went unanswered.');
-        self::assertSame([1, 1], [$stats->getFailed(), $stats->countNotListed()], 'The title that went unanswered failed, and the other is one the manager answered that it does not have.');
-        self::assertSame([], $stats->getListsNothing(), 'An answer in part says nothing of every title.');
+        self::assertSame([1, 1], [$stats->getFailed(), $stats->unlisted()->total()], 'The title that went unanswered failed, and the other is one the manager answered that it does not have.');
+        self::assertSame([], $stats->unlisted()->connectionsWithoutAny(), 'An answer in part says nothing of every title.');
         self::assertSame('1,2', $this->db->querySingle('SELECT group_concat(media_title_id ORDER BY media_title_id) FROM mediamanager_titles'));
     }
 
@@ -393,8 +488,8 @@ final class ServarrSyncPersistenceTest extends RecordedSyncDatabaseTest
     private function holdTitle(int $titleId, string $product): void
     {
         $this->execute(
-            'INSERT INTO mediamanager_titles (media_title_id, connection_id, service, created_at, updated_at) VALUES (:id, 1, :service, \'2000-01-01 00:00:00\', \'2000-01-01 00:00:00\')',
-            [':id' => $titleId, ':service' => $product],
+            'INSERT INTO mediamanager_titles (media_title_id, connection_id, service, remote_id, created_at, updated_at) VALUES (:id, 1, :service, :remote, \'2000-01-01 00:00:00\', \'2000-01-01 00:00:00\')',
+            [':id' => $titleId, ':service' => $product, ':remote' => 9000 + $titleId],
         );
     }
 
@@ -1041,18 +1136,28 @@ final class ServarrSyncPersistenceTest extends RecordedSyncDatabaseTest
             $fixture = self::fixture($product, 'episodes');
             $fixtures[$fixture->url] = $fixture;
         }
-        $http = $this->http(function (string $url) use ($fixtures): array {
+        $http = $this->http(function (string $url) use ($fixtures, $product): array {
             if (str_ends_with($url, '/customformat')) {
                 return [$this->catalogFailure ? 503 : 200, json_encode($this->catalog, JSON_THROW_ON_ERROR)];
             }
+            if (str_ends_with($url, '/system/status')) {
+                return [200, json_encode(['appName' => ucfirst($product)], JSON_THROW_ON_ERROR)];
+            }
+            if (str_contains($url, '/lookup?term=')) {
+                // The metadata service knows the title either way, and only a held one has an ID of the manager's own.
+                return $this->lookupFails ? [503, ''] : [200, json_encode([$this->removed ? array_diff_key($this->item, ['id' => 1, 'path' => 1]) : $this->item], JSON_THROW_ON_ERROR)];
+            }
             $fixture = $fixtures[$url] ?? null;
+            if (preg_match('~/90\d\d$~', $url) === 1 || ($this->removed && !$this->detailFailure && $fixture?->case === 'item-detail')) {
+                return [404, ''];
+            }
             if ($fixture === null) {
                 return [503, ''];
             }
             if (($this->filesFail && $fixture->case === 'files') || ($this->bulkFailure && $fixture->case === 'bulk-catalog') || ($this->detailFailure && $fixture->case === 'item-detail')) {
                 return [503, ''];
             }
-            if ($this->removed && in_array($fixture->case, ['bulk-catalog', 'item-detail'], true)) {
+            if ($this->removed && $fixture->case === 'bulk-catalog') {
                 return [200, '[]'];
             }
 
@@ -1072,7 +1177,7 @@ final class ServarrSyncPersistenceTest extends RecordedSyncDatabaseTest
             self::fail('The fixture product has no Servarr type.');
         }
         $contexts->method('create')->willReturnCallback(static fn(string $path): ServarrContext => new ServarrContext($meta, $path, 'http://' . $product . '.fixture', 'fixture-token', 1, $product));
-        $contexts->method('extractExternalId')->willReturn(null);
+        $contexts->method('extractExternalId')->willReturnCallback(fn(string $path): ?string => $path === $this->titlePath ? $this->folderId : null);
         $contexts->method('coveredLibraryPaths')->willReturn([dirname($this->titlePath)]);
         $merge = self::createStub(MetadataMergeService::class);
         $merge->method('mergeTitles')->willReturnCallback($this->recordMerge(...));

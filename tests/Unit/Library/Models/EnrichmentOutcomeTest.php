@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Library\Models;
 
 use App\Library\Models\EnrichmentOutcome;
+use App\MediaManager\UnlistedTitles;
 use App\MetadataProvider\MetadataProviderFailure;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Scanner\ScanPhases;
@@ -106,14 +107,15 @@ final class EnrichmentOutcomeTest extends TestCase
     /** The titles each connection does not have travel in a lane's counts under the connection's name, and add up by it. */
     public function testTheTitlesAConnectionDoesNotHaveTravelByItsName(): void
     {
-        $outcome = new EnrichmentOutcome(ScanPhases::of('sonarr'), 2, 0, 0, notListed: ['Attic: Sonarr' => 3], listsNothing: ['Den' => true]);
-        $lane = EnrichmentOutcome::fromLaneCounts(ScanPhases::of('sonarr'), ['updated' => 0, 'unchanged' => 2, 'failed' => 0, ...$outcome->connectionCounts()]);
+        $outcome = new EnrichmentOutcome(ScanPhases::of('sonarr'), 2, 0, 0, unlisted: (new UnlistedTitles())->add('Attic: Sonarr', 3)->add('Den')->noteNone('Den'));
+        $lane = EnrichmentOutcome::fromLaneCounts(ScanPhases::of('sonarr'), ['updated' => 0, 'unchanged' => 2, 'failed' => 0, ...$outcome->unlisted->toCounts()]);
 
         self::assertEquals($outcome, $lane);
-        $sum = $lane->plus(new EnrichmentOutcome(ScanPhases::of('sonarr'), 0, notListed: ['Attic: Sonarr' => 1, 'Den' => 12]));
-        self::assertSame(['Attic: Sonarr' => 4, 'Den' => 12], $sum->notListed);
-        self::assertSame(['Den' => true], $sum->listsNothing);
-        self::assertTrue((new EnrichmentOutcome(ScanPhases::of('sonarr'), 0, notListed: ['Den' => 1]))->touchedAnything());
+        $sum = $lane->plus(new EnrichmentOutcome(ScanPhases::of('sonarr'), 0, unlisted: (new UnlistedTitles())->add('Attic: Sonarr')->add('Den', 11)));
+        self::assertSame(['Attic: Sonarr' => 4, 'Den' => 12], $sum->unlisted->byConnection());
+        self::assertSame(['Den' => 12], $sum->unlisted->connectionsWithoutAny());
+        self::assertSame(['Attic: Sonarr' => 3, 'Den' => 1], $outcome->unlisted->byConnection(), 'The sum leaves the outcomes it adds as they were.');
+        self::assertTrue((new EnrichmentOutcome(ScanPhases::of('sonarr'), 0, unlisted: (new UnlistedTitles())->add('Den')))->touchedAnything());
     }
 
     public function testAFailureAloneCountsAsTouched(): void

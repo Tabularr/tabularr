@@ -34,14 +34,11 @@ class MediaManagerSyncStats
      */
     private array $firstFailures = [];
 
-    /** @var array<array-key, int> connection name to how many titles it answered that it does not have */
-    private array $notListed = [];
+    /** The titles the connections answered that they do not have. */
+    private readonly UnlistedTitles $unlisted;
 
     /** @var array<array-key, list<string>> connection name to the first of those titles */
     private array $firstNotListed = [];
-
-    /** @var array<array-key, true> the names of the connections that answered that they have none of the titles asked about */
-    private array $listsNothing = [];
 
     /** How many titles the pass left for a library's next first fill, see {@see settledEveryTitle()}. */
     private int $leftOpen = 0;
@@ -67,6 +64,7 @@ class MediaManagerSyncStats
     public function __construct()
     {
         $this->changedRows = new ChangedRows();
+        $this->unlisted = new UnlistedTitles();
     }
 
     /**
@@ -275,7 +273,7 @@ class MediaManagerSyncStats
      */
     public function noteNotListed(string $title, string $connection, bool $leavesLibraryOpen = true): void
     {
-        $this->notListed[$connection] = ($this->notListed[$connection] ?? 0) + 1;
+        $this->unlisted->add($connection);
         if (count($this->firstNotListed[$connection] ?? []) < self::FAILURES_NAMED) {
             $this->firstNotListed[$connection][] = $title;
         }
@@ -291,35 +289,17 @@ class MediaManagerSyncStats
         $this->leftOpen++;
     }
 
-    /** Records that a connection answered that it has none of the titles it was asked about, as one with a wrong path mapping does. */
-    public function noteListsNothing(string $connection): void
+    /** The titles the connections answered that they do not have, for a reader and for a pass that notes what they have in common. */
+    public function unlisted(): UnlistedTitles
     {
-        $this->listsNothing[$connection] = true;
-    }
-
-    /** @return array<array-key, int> connection name to how many titles it answered that it does not have */
-    public function getNotListed(): array
-    {
-        return $this->notListed;
-    }
-
-    /** @return array<array-key, true> the names of the connections that have none of the titles they were asked about */
-    public function getListsNothing(): array
-    {
-        return $this->listsNothing;
-    }
-
-    /** How many titles a connection answered that it does not have, over every connection. */
-    public function countNotListed(): int
-    {
-        return array_sum($this->notListed);
+        return $this->unlisted;
     }
 
     /** @return list<string> a line for each connection that names the titles it does not have, and counts the rest */
     public function notListedLines(): array
     {
         $lines = [];
-        foreach ($this->notListed as $connection => $count) {
+        foreach ($this->unlisted->byConnection() as $connection => $count) {
             $lines[] = sprintf(
                 '%s does not have %s: %s.',
                 $connection,
@@ -394,9 +374,8 @@ class MediaManagerSyncStats
             'skipped' => $this->skipped,
             'failed' => $this->failed,
             'firstFailures' => $this->firstFailures,
-            'notListed' => $this->notListed,
+            'unlisted' => $this->unlisted->toCounts(),
             'firstNotListed' => $this->firstNotListed,
-            'listsNothing' => $this->listsNothing,
             'leftOpen' => $this->leftOpen,
             'syncedTitleIds' => array_keys($this->syncedTitleIds),
             'changedTitleIds' => array_keys($this->changedTitleIds),
@@ -438,12 +417,10 @@ class MediaManagerSyncStats
                 $stats->firstFailures[] = ['title' => Cast::toString($failure['title'] ?? ''), 'reason' => Cast::toString($failure['reason'] ?? '')];
             }
         }
-        foreach (is_array($summary['notListed'] ?? null) ? $summary['notListed'] : [] as $connection => $count) {
-            $titles = is_array($summary['firstNotListed'] ?? null) ? $summary['firstNotListed'][$connection] ?? null : null;
-            $stats->notListed[$connection] = Cast::toInt($count);
+        $stats->unlisted->absorb(UnlistedTitles::fromCounts($summary['unlisted'] ?? null));
+        foreach (is_array($summary['firstNotListed'] ?? null) ? $summary['firstNotListed'] : [] as $connection => $titles) {
             $stats->firstNotListed[$connection] = is_array($titles) ? array_values(array_map(Cast::toString(...), $titles)) : [];
         }
-        $stats->listsNothing = array_fill_keys(array_keys(is_array($summary['listsNothing'] ?? null) ? $summary['listsNothing'] : []), true);
         $stats->leftOpen = Cast::toInt($summary['leftOpen'] ?? 0);
         $stats->syncedTitleIds = array_fill_keys(Cast::toPositiveIntList($summary['syncedTitleIds'] ?? null), true);
         $stats->changedTitleIds = array_fill_keys(Cast::toPositiveIntList($summary['changedTitleIds'] ?? null), true);

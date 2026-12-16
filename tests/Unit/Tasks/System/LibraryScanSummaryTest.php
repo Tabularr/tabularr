@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\System;
 
 use App\Library\Models\EnrichmentOutcome;
 use App\Library\Models\ScanStats;
+use App\MediaManager\UnlistedTitles;
 use App\Tasks\System\LibraryScanSummary;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Scanner\ScanPhases;
@@ -177,7 +178,7 @@ final class LibraryScanSummaryTest extends TestCase
     {
         $stats = new ScanStats();
         $stats->recordEnrichmentOnly();
-        $stats->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('sonarr'), 8, 0, 0, notListed: ['Sonarr' => 1]));
+        $stats->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('sonarr'), 8, 0, 0, unlisted: (new UnlistedTitles())->add('Sonarr')));
 
         $summary = LibraryScanSummary::fromStats($stats);
 
@@ -195,12 +196,13 @@ final class LibraryScanSummaryTest extends TestCase
     {
         $stats = new ScanStats();
         $stats->recordEnrichmentOnly();
-        $stats->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('sonarr'), 0, 0, 0, notListed: ['Sonarr' => 12], listsNothing: ['Sonarr' => true]));
+        $stats->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('sonarr'), 0, 0, 0, unlisted: (new UnlistedTitles())->add('Sonarr', 12)->noteNone('Sonarr')));
 
         $summary = LibraryScanSummary::fromStats($stats);
 
         self::assertSame(['completed', 0, true], [$summary->terminalStatus(), $summary->failed, $summary->scopeIncomplete]);
-        self::assertStringContainsString('Sonarr has none of the titles Tabularr asked it about', $summary->terminalMessage());
+        self::assertSame(12, $summary->total);
+        self::assertStringContainsString('Sonarr has none of the 12 titles Tabularr asked it about', $summary->terminalMessage());
     }
 
     /**

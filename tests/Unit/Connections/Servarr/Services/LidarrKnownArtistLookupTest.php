@@ -74,6 +74,9 @@ final class LidarrKnownArtistLookupTest extends RecordedSyncDatabaseTest
 
     private SpyLogger $spy;
 
+    /** @var list<string> The library folders Lidarr covers */
+    private array $libraries = [self::MUSIC];
+
     /** @var list<array<string, mixed>> The history records Lidarr answers */
     private array $history = [];
 
@@ -161,6 +164,39 @@ final class LidarrKnownArtistLookupTest extends RecordedSyncDatabaseTest
         self::assertSame(1, $this->artistListDownloads());
         self::assertSame('1', $this->db->querySingle('SELECT artist_remote_id FROM mediamanager_titles WHERE media_title_id = 1'));
         self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences'));
+    }
+
+    /**
+     * A library folder of ten albums of which Lidarr has none gets the warning a folder of movies
+     * gets, where Lidarr has the albums of another folder, and the same pass that Lidarr stops
+     * answering says nothing.
+     */
+    public function testALibraryFolderWithoutAnAlbumInLidarrWarns(): void
+    {
+        $this->libraries = [self::MUSIC, '/lib/Rips'];
+        $folders = $this->folders();
+        for ($id = 11; $id <= 20; $id++) {
+            $folders[] = $folder = '/lib/Rips/Artist ' . $id . '/Album ' . $id;
+            $this->seedTrackedFile($id, $folder . '/01.flac', 'Album ' . $id, 'album');
+        }
+
+        $service = $this->service(owedReads: true);
+        // The folders each artist's files were read in, by which Lidarr's answer about an album without one is whole.
+        $this->execute('CREATE TABLE runtime.mediamanager_artist_folders (connection_id INTEGER NOT NULL, folder_path TEXT NOT NULL, remote_artist_id INTEGER NOT NULL, checked_at TEXT NOT NULL, PRIMARY KEY (connection_id, folder_path, remote_artist_id)) WITHOUT ROWID');
+        $stats = $service->syncChangedTitles('lidarr', $folders);
+
+        self::assertSame([2, ['Music' => ['/lib/Rips' => 10]]], [$stats->getUpdated(), $stats->unlisted()->foldersWithoutAny()]);
+        $about = fn(): array => array_values(array_filter($this->spy->messagesAt(LogLevel::Warning), static fn(string $line): bool => str_contains($line, 'matched none of')));
+        self::assertCount(1, $about());
+        self::assertStringStartsWith('Music matched none of the 10 titles in /lib/Rips. It answered every request', $about()[0]);
+
+        $requests = count($this->requests);
+        $this->forgetWrittenRows();
+        $this->requests = [];
+        $this->unansweredFrom = $requests;
+        $cut = $this->service(owedReads: true)->syncChangedTitles('lidarr', $folders);
+        self::assertFalse($cut->unlisted()->hintsAtAPathMapping());
+        self::assertSame([], $about());
     }
 
     /** An album whose folder the history names under two artists goes to the full walk. */
@@ -607,7 +643,7 @@ final class LidarrKnownArtistLookupTest extends RecordedSyncDatabaseTest
         $contexts = self::createStub(ServarrContextProcessor::class);
         $contexts->method('create')->willReturnCallback(static fn(string $path): ServarrContext => new ServarrContext($meta, $path, 'http://lidarr.fixture', 'fixture-token', 1, 'Music'));
         $contexts->method('extractExternalId')->willReturn(null);
-        $contexts->method('coveredLibraryPaths')->willReturn([self::MUSIC]);
+        $contexts->method('coveredLibraryPaths')->willReturnCallback(fn(): array => $this->libraries);
         $merge = self::createStub(MetadataMergeService::class);
         $merge->method('mergeTitles')->willReturn(Result::successWithInt(0));
         $failures = new ServarrFetchFailureTracker();

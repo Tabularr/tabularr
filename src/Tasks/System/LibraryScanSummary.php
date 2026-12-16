@@ -39,8 +39,9 @@ final class LibraryScanSummary
      * title, or file for media info, an enrichment phase refreshed or could not refresh, the
      * ones whose values changed, and the ones it could not refresh as failed. A title a media
      * manager answered that it does not have is checked and no failure. A connection that has none
-     * of the titles it was asked about closes the run at warning level, because a wrong path mapping
-     * answers so, and the run would otherwise read as one with nothing to look at.
+     * of the titles it was asked about, or none of a library folder's, closes the run at warning
+     * level, because a wrong path mapping answers so, and the run would otherwise read as one with
+     * nothing to look at.
      */
     public static function fromStats(ScanStats $stats): TaskRunSummary
     {
@@ -65,7 +66,7 @@ final class LibraryScanSummary
             scopeIncomplete: $stats->getUnreadableDirectories() !== []
                 || $stats->getSkippedRoots() !== []
                 || self::leftServerPagesUnread($stats)
-                || self::askedAConnectionThatListsNothing($stats),
+                || self::hintsAtAPathMapping($stats),
         );
     }
 
@@ -111,7 +112,7 @@ final class LibraryScanSummary
         $failed = 0;
         $changed = 0;
         foreach ($stats->getEnrichmentOutcomes() as $outcome) {
-            $total += $outcome->refreshed + $outcome->failed + $outcome->countNotListed();
+            $total += $outcome->refreshed + $outcome->failed + $outcome->unlisted->total();
             $failed += $outcome->failed;
             $changed += $outcome->changed ?? 0;
         }
@@ -123,7 +124,7 @@ final class LibraryScanSummary
             skipped        : 0,
             changed        : $changed,
             closingSentence: ScanOutcomeSentence::forStats($stats),
-            scopeIncomplete: $stats->getSkippedRoots() !== [] || self::leftServerPagesUnread($stats) || self::askedAConnectionThatListsNothing($stats),
+            scopeIncomplete: $stats->getSkippedRoots() !== [] || self::leftServerPagesUnread($stats) || self::hintsAtAPathMapping($stats),
         );
     }
 
@@ -142,9 +143,9 @@ final class LibraryScanSummary
         return false;
     }
 
-    /** Whether a media manager answered that it has none of the titles the run asked it about. */
-    private static function askedAConnectionThatListsNothing(ScanStats $stats): bool
+    /** Whether a media manager answered that it has none of the titles the run asked it about, or none of a library folder's. */
+    private static function hintsAtAPathMapping(ScanStats $stats): bool
     {
-        return array_any($stats->getEnrichmentOutcomes(), static fn(EnrichmentOutcome $outcome): bool => $outcome->listsNothing !== []);
+        return array_any($stats->getEnrichmentOutcomes(), static fn(EnrichmentOutcome $outcome): bool => $outcome->unlisted->hintsAtAPathMapping());
     }
 }

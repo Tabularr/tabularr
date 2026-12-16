@@ -73,7 +73,7 @@ final class EnrichmentLaneRunnerTest extends TestCase
                 $stats = new MediaManagerSyncStats();
                 $stats->recordSyncedTitle(11, true);
                 $stats->noteNotListed('Show B', 'Lab Sonarr');
-                $stats->noteListsNothing('Lab Sonarr');
+                $stats->unlisted()->noteNone('Lab Sonarr');
                 return $stats;
             });
         $scope = $this->scope(ScanPhases::lane('sonarr'), titlePaths: ['/media/Series/Show']);

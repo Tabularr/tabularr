@@ -151,8 +151,8 @@ final class MediaManagerSyncStatsTest extends TestCase
         $this->stats->noteNotListed('Show B', 'Lab Sonarr');
         $this->stats->noteNotListed('Show C', 'Anime Sonarr');
 
-        self::assertSame([0, 3], [$this->stats->getFailed(), $this->stats->countNotListed()]);
-        self::assertSame(['Lab Sonarr' => 2, 'Anime Sonarr' => 1], $this->stats->getNotListed());
+        self::assertSame([0, 3], [$this->stats->getFailed(), $this->stats->unlisted()->total()]);
+        self::assertSame(['Lab Sonarr' => 2, 'Anime Sonarr' => 1], $this->stats->unlisted()->byConnection());
         self::assertSame('', $this->stats->failureLine('Sonarr'));
         self::assertSame(['Lab Sonarr does not have 2 titles: "Show A"; and "Show B".', 'Anime Sonarr does not have 1 title: "Show C".'], $this->stats->notListedLines());
         for ($i = 0; $i < 12; $i++) {

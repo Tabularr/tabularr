@@ -503,6 +503,41 @@ class MediaManagerSatelliteRepository
     }
 
     /**
+     * The title folders at or under a folder that have a live media file, which a pass compares
+     * with the titles it asked a media manager about, to tell whether it asked about every one.
+     *
+     * @return Result<list<string>>
+     */
+    public function titlePathsWithFilesUnder(string $folder): Result
+    {
+        $scope = PathScopeCondition::chunks([$folder], [], PathScopeColumn::TitlePath)[0] ?? null;
+        if ($scope === null) {
+            return Result::successWithArray([]);
+        }
+
+        // It carries `/* bulk-read-allow */` because it returns one path per title of one library
+        // folder. The rows stream.
+        $titlePaths = [];
+        $read = $this->sqliteStatementRunner->fetchUntil(
+            /* sql-identifier: the scope is a path predicate with every value bound */
+            'SELECT /* bulk-read-allow */ title_path FROM media_titles
+              WHERE (' . $scope->sql . ')
+                AND EXISTS (SELECT 1 FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id
+                             WHERE mi.media_title_id = media_titles.id AND mf.deleted_at IS NULL)',
+            $scope->bindings,
+            'titlePathsWithFilesUnder',
+            static function (array $row) use (&$titlePaths): bool {
+                $titlePaths[] = RowCast::string($row['title_path'] ?? null);
+
+                return true;
+            },
+            LogCategory::forClass(self::class),
+        );
+
+        return $read->isFailure() ? $read : Result::successWithArray($titlePaths);
+    }
+
+    /**
      * The titles a connection of `$services` holds by a remote id that have a live media file
      * among `$mediaFileIds` the connection lists no file row for, with that connection's
      * config key. A file that accompanies the media, such as a sidecar subtitle, never gets a

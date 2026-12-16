@@ -2666,7 +2666,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
 
         $this->runEnrichment(ScanGates::forcePopulateServarr(), rawDirs: ['/lib'], cleanupDirs: [], state: $state, coversEveryLibrary: true, mediaManagerLibraryFills: $managers);
 
-        self::assertSame(['Lab Sonarr' => 1], $state->stats()->getEnrichmentOutcomes()[0]->notListed);
+        self::assertSame(['Lab Sonarr' => 1], $state->stats()->getEnrichmentOutcomes()[0]->unlisted->byConnection());
     }
 
     /**
