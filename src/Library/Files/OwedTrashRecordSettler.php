@@ -153,7 +153,7 @@ class OwedTrashRecordSettler
             $record->taskKey !== '' ? $record->taskKey : $taskKey,
             $record->anchorPath,
             [[
-                'role'          => $record->role !== '' ? $record->role : ($sourceGone ? TrashCopyRole::TRASHED : TrashCopyRole::UNFINISHED),
+                'role'          => self::copyRole($record->role, $sourceGone),
                 'filename'      => $record->trashPath,
                 'original_path' => $original,
             ]],
@@ -166,6 +166,19 @@ class OwedTrashRecordSettler
         $this->logger->info('Recorded the copy ' . LogText::path($record->trashPath) . ' of ' . LogText::path($record->sourcePath) . '.', LogCategory::forClass(self::class));
 
         return self::outcome(OwedTrashSettlement::RecordedCopy);
+    }
+
+    /**
+     * The role of a copy recorded from the disk. A file that went with another keeps that role
+     * only once it left its place, because one that stayed was never trashed with anything.
+     */
+    private static function copyRole(string $role, bool $sourceGone): string
+    {
+        return match (true) {
+            $role === TrashCopyRole::TRASHED_WITH => $sourceGone ? $role : TrashCopyRole::UNFINISHED,
+            $role !== '' => $role,
+            default => $sourceGone ? TrashCopyRole::TRASHED : TrashCopyRole::UNFINISHED,
+        };
     }
 
     /** @return Result<OwedTrashSettlement> */

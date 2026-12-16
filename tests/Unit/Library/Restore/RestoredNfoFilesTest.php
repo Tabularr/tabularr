@@ -27,7 +27,7 @@ final class RestoredNfoFilesTest extends TestCase
 
     private static function copy(int $id, string $originalPath, string $trashPath): TrashCopy
     {
-        return new TrashCopy($id, 7, $originalPath, null, 3, 'cb0081ea', TrashCopyRole::TRASHED, $trashPath, $originalPath, null, null, 10, '2026-12-16 10:00:00');
+        return new TrashCopy($id, 7, $originalPath, null, 3, 'cb0081ea', TrashCopyRole::TRASHED_WITH, $trashPath, $originalPath, null, null, 10, '2026-12-16 10:00:00');
     }
 
     private static function video(int $id, string $path): MediaFile

@@ -8,6 +8,7 @@ use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\SettingsPath;
 use App\Library\Files\DeleteReason;
+use App\Library\Files\TrashCopyRole;
 use App\Library\Files\TrashRemovalReason;
 use App\Web\Models\TrashLedgerEntry;
 use App\Web\Presenters\TrashCopyRoleVocabulary;
@@ -203,6 +204,57 @@ final class SettingsTrashViewTest extends TestCase
         self::assertStringNotContainsString('reason_x9', $html);
         self::assertSame('Backup copy', TrashCopyRoleVocabulary::of('role_x9')['label']);
         self::assertSame('Backup copy', TrashCopyRoleVocabulary::of('')['label']);
+    }
+
+    /**
+     * An NFO file that went to the trash with a video says so under its name, and its role says
+     * that restoring the video puts it back. A copy of any other role still says Copy of.
+     */
+    public function testAFileTrashedWithAVideoNamesTheVideo(): void
+    {
+        $nfo = new TrashLedgerEntry(
+            mediaFileId: 42,
+            trashedPath: '/trash/movie.nfo.trashed',
+            removedAt: null,
+            removedReason: null,
+            filename: 'movie.nfo.trashed',
+            filePath: '/library/Sintel (2010)/Sintel (2010).mkv',
+            fileSize: 12,
+            deletedAt: '2026-12-16 10:00:00',
+            deletedReason: '',
+            kind: TrashLedgerEntry::KIND_COPY,
+            rowId: 5,
+            role: TrashCopyRole::TRASHED_WITH,
+        );
+        $other = new TrashLedgerEntry(
+            mediaFileId: 42,
+            trashedPath: '/trash/ep.mkv.trashed',
+            removedAt: null,
+            removedReason: null,
+            filename: 'ep.mkv.trashed',
+            filePath: '/library/Show/ep.mkv',
+            fileSize: 12,
+            deletedAt: '2026-12-16 10:00:00',
+            deletedReason: '',
+            kind: TrashLedgerEntry::KIND_COPY,
+            rowId: 6,
+            role: TrashCopyRole::TRASHED,
+        );
+
+        $text = preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($this->renderTable([$nfo, $other]))));
+
+        self::assertIsString($text);
+        self::assertStringContainsString('Trashed with Sintel (2010).mkv', $text);
+        self::assertStringNotContainsString('Copy of Sintel (2010).mkv', $text);
+        self::assertStringContainsString('Copy of ep.mkv', $text);
+        self::assertSame(
+            'A file that went to the trash with the video or audio file it belongs to. Restoring that file puts this one back.',
+            TrashCopyRoleVocabulary::of(TrashCopyRole::TRASHED_WITH)['explanation'],
+        );
+        self::assertSame(
+            'A file a task moved to the trash before it stopped, recorded once it ended.',
+            TrashCopyRoleVocabulary::of(TrashCopyRole::TRASHED)['explanation'],
+        );
     }
 
     /** State 1: the ledger points at a file that is really there. */
