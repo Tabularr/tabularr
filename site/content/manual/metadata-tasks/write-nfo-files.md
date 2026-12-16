@@ -88,9 +88,9 @@ The values are the ones in the media table and in the media panel, so a source y
 
 ### The episode each file names
 
-A video's file names the episode the video holds. Where Sonarr manages the series, that is the episode Sonarr put the video on, with one exception for a series whose files are named in another order than Sonarr numbers it.
+A video's file names the episode the video holds. Where Sonarr has the video, that is the episode Sonarr has it on, whatever number the video's name holds. Plex reads an episode's NFO file only when its numbers match the video's name, so give such a video its new name first, with [Rename in Sonarr](/manual/media-table/episode-orders#files-named-for-other-episodes-than-sonarrs).
 
-Take `Wonderfalls - S01E03 - Karma Chameleon.mkv`, named in the DVD order, while Sonarr numbers the episodes in the order they aired and puts this video on another episode. The name holds the title of another episode of the series, so the file names the episode Karma Chameleon, with its summary and air date. This happens only when no media server shows a third episode for the video.
+A video that Sonarr doesn't have is the episode at its number in Sonarr's order, with one exception for a series whose files are named in another order. Take `Wonderfalls - S01E03 - Karma Chameleon.mkv`, named in the DVD order, while Sonarr numbers the episodes in the order they aired and has another episode at S01E03. The name holds the title of another episode of the series, so the file names the episode Karma Chameleon, with its summary and air date. This happens only when no media server shows a third episode for the video.
 
 Sonarr's episode stays in these cases:
 

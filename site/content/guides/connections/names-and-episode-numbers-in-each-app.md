@@ -109,7 +109,7 @@ Tabularr takes a title from Sonarr or Radarr first, then from NFO files where a 
 
 ### The episodes have the wrong names
 
-Sonarr names your files in its own order, and Tabularr and each media server find an episode by the number in the file's name. When Tabularr or a media server uses another order, such as TMDB's where Sonarr uses TVDB's, it shows another episode or none.
+Sonarr names your files in its own order, and each media server finds an episode by the number in the file's name. Tabularr takes the episode Sonarr has the file on, and the number in the file's name only for a file that Sonarr doesn't have. When Tabularr or a media server uses another order, such as TMDB's where Sonarr uses TVDB's, it shows another episode or none.
 
 Set the order that matches the files, because the files are named already. The *Episode Matching* area of {page:ReviewMatches} lists the series whose files are not at the same episode numbers in the order Tabularr uses, and the *Media Server Matching* area lists the series a media server shows with files at the wrong episode. A series' card names the order of TMDB or TVDB that has every file at its number. Click that order's name on the card, and set it in each place:
 

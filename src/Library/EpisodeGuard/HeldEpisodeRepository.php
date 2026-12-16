@@ -133,6 +133,12 @@ class HeldEpisodeRepository
         if ($placement->isFailure()) {
             return $placement;
         }
+        $provedAt = [];
+        foreach ($proved->getValue() as $provedEntryId => $of) {
+            if ($of['ids'] !== []) {
+                $provedAt[$of['place']] = ['entry' => $provedEntryId, 'ids' => $of['ids']];
+            }
+        }
         $primary = array_fill_keys(FileTypeService::primaryMediaExtensions(), true);
         $held = [];
         foreach ($files->getValue() as $row) {
@@ -172,6 +178,8 @@ class HeldEpisodeRepository
                 $entryId,
                 $managed,
                 FileNamedOtherwise::numbersOther(RowCast::string($row['filename'] ?? null), $placement->getValue()->ofFile($fileId)),
+                $provedAt,
+                $matchesOf,
             );
         }
 
@@ -300,17 +308,19 @@ class HeldEpisodeRepository
      * file no match is sure of. Beside it, the ids of the matches that prove the episode and why
      * each provider's match that proves nothing does not, {@see HeldEpisode::TO_CHECK} for one that
      * waits for a person before {@see HeldEpisode::BY_NUMBER}, by scheme, which
-     * {@see HeldEpisode::whyNotKnown()} compares with what a server shows.
+     * {@see HeldEpisode::whyNotKnown()} compares with what a server shows, and the episode's place in
+     * the library, such as `1:2`.
      *
-     * @return Result<array<int, array{why: string, ids: array<string, list<string>>, whyNot: array<string, string>}>> by entry
+     * @return Result<array<int, array{why: string, ids: array<string, list<string>>, whyNot: array<string, string>, place: string}>> by entry
      */
     private function proved(int $titleId): Result
     {
         $rows = $this->runner->fetchAll(
             /* sql-identifier: PROVED is a literal constant */
-            "SELECT m.media_entry_id, m.service, m.provider_id, m.provider_ids_json, CASE WHEN " . ShownEpisodeRepository::PROVED . " THEN 1 ELSE 0 END AS proved,
+            "SELECT m.media_entry_id, mv.number || ':' || me.number AS place, m.service, m.provider_id, m.provider_ids_json, CASE WHEN " . ShownEpisodeRepository::PROVED . " THEN 1 ELSE 0 END AS proved,
                     CASE WHEN m.joined = 1 AND m.state IN ('sure', 'person') THEN 1 ELSE 0 END AS sure
                FROM media_entries me
+               JOIN media_volumes mv ON mv.id = me.media_volume_id
                JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.provider_id IS NOT NULL
               WHERE me.media_title_id = :title_id",
             [':title_id' => [$titleId, SQLITE3_INTEGER]] + ShownEpisodeRepository::provedBindings(),
@@ -324,7 +334,7 @@ class HeldEpisodeRepository
         foreach ($rows->getValue() as $row) {
             $entryId = RowCast::int($row['media_entry_id'] ?? null);
             $scheme = $this->titles->forType(RowCast::string($row['service'] ?? null))?->idScheme()->value ?? '';
-            $of = $proved[$entryId] ?? ['proved' => false, 'sure' => false, 'ids' => [], 'whyNot' => []];
+            $of = $proved[$entryId] ?? ['proved' => false, 'sure' => false, 'ids' => [], 'whyNot' => [], 'place' => RowCast::string($row['place'] ?? null)];
             $isProved = RowCast::int($row['proved'] ?? null) === 1;
             $isSure = RowCast::int($row['sure'] ?? null) === 1;
             $of['proved'] = $of['proved'] || $isProved;
@@ -344,6 +354,7 @@ class HeldEpisodeRepository
             'why'    => $of['proved'] ? '' : ($of['sure'] ? HeldEpisode::BY_NUMBER : HeldEpisode::TO_CHECK),
             'ids'    => $of['ids'],
             'whyNot' => array_diff_key($of['whyNot'], $of['ids']),
+            'place'  => $of['place'],
         ], $proved), '', LogLevel::Debug);
     }
 

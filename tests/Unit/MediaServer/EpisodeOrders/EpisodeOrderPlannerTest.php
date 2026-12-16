@@ -53,6 +53,18 @@ final class EpisodeOrderPlannerTest extends EpisodeOrderDatabaseTest
         self::assertTrue($plan->isSuccess(), 'The series\' own show lists episodes Tabularr knows of the series: ' . $plan->getMessage());
     }
 
+    /** Plex lists none of TheTVDB's alternate orders, so the closest order may be one it does not offer, and the refusal says what that order is and not that it fits. */
+    public function testAClosestOrderTheServerDoesNotOfferIsNamedByItsFiles(): void
+    {
+        $target = new \App\MediaServer\EpisodeOrders\OrderTarget(1, 'Some Show', ['900'], 'alternate', ExternalIdScheme::Tvdb);
+        $show = new \App\MediaServer\EpisodeOrders\ServerShow('900', 'plex://show/a1', 'Some Show', 2018, '1', 'TV', 'tmdbAiring', [], 'tmdbAiring', null, 4);
+
+        $refused = $this->planner()->resolve($target, [$show], \App\MediaServer\EpisodeOrders\OrderWish::of('best') ?? self::fail(), null, false, 'Plex');
+
+        self::assertFailed($refused);
+        self::assertSame('Plex does not offer the TVDB order with the most files of this series at their own episode numbers.', $refused->getMessage());
+    }
+
     public function testAListOfAnotherShowIsRefusedWithTheStepThatMatchesTheSeriesAgain(): void
     {
         $this->knowsFiles();

@@ -69,6 +69,7 @@ use App\MediaManager\Models\TitleFileSpellings;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaManager\Repositories\MediaManagerTitleAbsenceRepository;
 use App\MediaManager\Repositories\MediaManagerTitleRepository;
+use App\MediaManager\SonarrFilePlacer;
 use App\MetadataProvider\Models\TvdbId;
 
 /**
@@ -187,6 +188,7 @@ class ServarrSyncService implements MediaManagerScanSync
         private readonly ServarrOwedPathSender   $owedPaths,
         private readonly MediaManagerOwedReads   $owedReads,
         private readonly AbsoluteEpisodeLinks    $absoluteLinks,
+        private readonly SonarrFilePlacer        $filePlacer,
         private readonly ServarrHistoryLookup    $historyLookup,
         ?HostPlatform $hostPlatform = null,
         /**
@@ -1232,7 +1234,10 @@ class ServarrSyncService implements MediaManagerScanSync
             }
             $listed = isset($apiItem['id']) ? $this->syncFiles($context, (int) $apiItem['id'], $stats, mediaTitleId: $mediaTitleId) : null;
             if ($context->isSonarr() && $listed !== null && $this->fetchFailures->count() === $fetchFailuresBefore) {
-                $this->dropFilesNoLongerListed($mediaTitleId, $resolvedConnectionId, $listed, $stats, basename($titlePath));
+                if ($listed['whole']) {
+                    $this->dropFilesNoLongerListed($mediaTitleId, $resolvedConnectionId, $listed, $stats, basename($titlePath));
+                }
+                $this->placeFiles($mediaTitleId, $titlePath, $listed['files'], $stats);
             }
             $this->withdrawStampIfFetchFailed($mediaTitleId, $resolvedConnectionId, $fetchFailuresBefore, $titlePath);
             if ($this->fetchFailures->count() !== $fetchFailuresBefore) {
@@ -2446,10 +2451,10 @@ class ServarrSyncService implements MediaManagerScanSync
      * @param array<int, int> $titleIdByRemoteFileId remote file id to media_title_id, for Lidarr's artist-wide files.
      * @param list<int> $spellingTitleIds the titles a letter-case lookup searches, the artist's for Lidarr, else the record's own.
      * @param array<string, TitleFileSpellings> $spellings title files the caller already read for that lookup.
-     * @return array{files: list<int>, records: list<string>}|null The media file ids of the files the
-     *         service listed and the ids of every file record it listed, or null when the read or the
-     *         write failed, or a file record was not looked up, as an excluded one is not, so the list
-     *         may lack a file. A record Tabularr has no live file at the path of, as one Sonarr
+     * @return array{files: list<int>, records: list<string>, whole: bool}|null The media file ids of the
+     *         files the service listed and the ids of every file record it listed, or null when the read
+     *         or the write failed. `whole` is false when a file record was not looked up, as an excluded
+     *         one is not, so the list may lack a file. A record Tabularr has no live file at the path of, as one Sonarr
      *         renamed or moved since the last library scan, is among the records, so the file row it
      *         has under its old path stays.
      */
@@ -2472,7 +2477,7 @@ class ServarrSyncService implements MediaManagerScanSync
         }
         $records = array_values(array_unique(array_map(static fn(ServarrApiFile $file): string => (string) $file->id, $files)));
         if ($files === []) {
-            return ['files' => [], 'records' => []];
+            return ['files' => [], 'records' => [], 'whole' => true];
         }
 
         // Collect and bulk-upsert the custom format definitions.
@@ -2490,7 +2495,7 @@ class ServarrSyncService implements MediaManagerScanSync
         // transaction.
         $pathMapper = $this->pathMapperFor($context);
         $now = DbClock::now();
-        /** @var list<array{id: int, title_id: int, data: array<string, mixed>}> $fileWrites */
+        /** @var list<array{id: int, size: int, title_id: int, data: array<string, mixed>}> $fileWrites */
         $fileWrites = [];
         $whole = true;
         foreach ($files as $file) {
@@ -2577,7 +2582,7 @@ class ServarrSyncService implements MediaManagerScanSync
                 }
             }
 
-            $fileWrites[] = ['id' => $mediaFileId, 'title_id' => $titleIdByRemoteFileId[$file->id] ?? $mediaTitleId, 'data' => [
+            $fileWrites[] = ['id' => $mediaFileId, 'size' => $file->size, 'title_id' => $titleIdByRemoteFileId[$file->id] ?? $mediaTitleId, 'data' => [
                 'remote_file_id'         => (string) $file->id,
                 'remote_added_at'        => $this->normalizeProviderInstant(
                     $file->dateAdded ?: null,
@@ -2591,7 +2596,8 @@ class ServarrSyncService implements MediaManagerScanSync
             ]];
         }
 
-        $listed = $whole ? ['files' => array_values(array_unique(array_column($fileWrites, 'id'))), 'records' => $records] : null;
+        $fileWrites = $this->withoutRecordsOfOtherFiles($context, $fileWrites);
+        $listed = ['files' => array_values(array_unique(array_column($fileWrites, 'id'))), 'records' => $records, 'whole' => $whole];
         if ($customFormatsToUpsert === [] && $fileWrites === []) {
             return $listed;
         }
@@ -2647,6 +2653,48 @@ class ServarrSyncService implements MediaManagerScanSync
     }
 
     /**
+     * Leaves out the files whose path Sonarr still lists for the file that was there before a rename
+     * outside Sonarr, see {@see SonarrFilePlacer::withAnotherFilesRecord()}, so nothing takes that
+     * record for theirs until Sonarr has read the folder again.
+     *
+     * @param list<array{id: int, size: int, title_id: int, data: array<string, mixed>}> $fileWrites
+     * @return list<array{id: int, size: int, title_id: int, data: array<string, mixed>}>
+     */
+    private function withoutRecordsOfOtherFiles(ServarrContext $context, array $fileWrites): array
+    {
+        $others = $context->isSonarr() ? $this->filePlacer->withAnotherFilesRecord(array_column($fileWrites, 'size', 'id'))->log($this->resultHandler, __METHOD__) : null;
+        if ($others === null || $others->isFailure() || $others->getValue() === []) {
+            return $fileWrites;
+        }
+        $this->logger->verbose(sprintf(
+            'Sonarr has not read %s since a rename outside Sonarr, so each goes by its own name until then.',
+            CountFormatter::withNoun(count($others->getValue()), 'file', 'files'),
+        ), LogCategory::forClass(self::class));
+
+        return array_values(array_filter($fileWrites, static fn(array $write): bool => !in_array($write['id'], $others->getValue(), true)));
+    }
+
+    /**
+     * Puts the files this read of Sonarr found on the episodes Sonarr has them on, {@see SonarrFilePlacer},
+     * and records what moved, so the merge after the sync matches the series again.
+     *
+     * @param list<int> $fileIds
+     */
+    private function placeFiles(int $mediaTitleId, string $titlePath, array $fileIds, MediaManagerSyncStats $stats): void
+    {
+        $placed = $this->filePlacer->place($mediaTitleId, $titlePath, $fileIds)->log($this->resultHandler, __METHOD__);
+        if ($placed->isFailure()) {
+            return;
+        }
+        foreach ($placed->getValue()['files'] as $fileId) {
+            $stats->recordChangedFile($fileId, $mediaTitleId);
+        }
+        foreach ($placed->getValue()['entries'] as $entryId) {
+            $stats->changedRows()->entry($entryId);
+        }
+    }
+
+    /**
      * Deletes the file rows of a series that Sonarr no longer lists, after a read of the series
      * whole, so a file whose record Sonarr dropped while the file stays on disk is one Sonarr does
      * not manage again: its own file name is its evidence, and Choose Episodes offers it. A row whose
@@ -2655,7 +2703,7 @@ class ServarrSyncService implements MediaManagerScanSync
      * Each file counts as changed, so the merge after the sync matches the series again. Only the
      * `mediamanager_files` rows go.
      *
-     * @param array{files: list<int>, records: list<string>} $listed The media file ids of the files Sonarr
+     * @param array{files: list<int>, records: list<string>, whole: bool} $listed The media file ids of the files Sonarr
      *        listed and the ids of every file record it listed.
      * @param string $folderName The series folder's name, for the log.
      */

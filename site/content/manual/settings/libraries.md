@@ -155,7 +155,7 @@ Some files don't give any values. The *NFO* column and filter of the {page:Media
 | The column says | Why |
 |---|---|
 | *Read* | The file was read and its values count |
-| *Numbers Differ* | The file has a different season or episode number from the video's name |
+| *Numbers Differ* | The file has a different season or episode number from the video's episode, which is the one Sonarr has the video on, or the one in the video's name when Sonarr doesn't have it |
 | *Unreadable* | The file is broken, too large, or describes something other than what its location and name suggest |
 | *Written by Tabularr* | Tabularr wrote it, so it says nothing the library doesn't already know |
 | *Not an NFO* | A release's text file, which is common and not a problem |
@@ -170,7 +170,7 @@ Some files don't give any values. The *NFO* column and filter of the {page:Media
 | `album.nfo` in an album's folder | The album |
 | `artist.nfo` in an artist's folder, above the albums | The artist |
 
-The files are read even when `nfo` is in {setting:library.exclude.ignore_extensions} on {page:Settings.Scanning}, which keeps them out of the library's file list. An episode's file is only used when its season and episode number match the video's name. A file that is a symbolic link is only read when it points to a file inside a library.
+The files are read even when `nfo` is in {setting:library.exclude.ignore_extensions} on {page:Settings.Scanning}, which keeps them out of the library's file list. An episode's file is only used when its season and episode number match the video's episode. A file that is a symbolic link is only read when it points to a file inside a library.
 
 The IDs in a movie's or a series' file also help TVDB and TMDB find the title. They are tried when Sonarr, Radarr, your media servers, and the folder's name have no ID that leads there.
 

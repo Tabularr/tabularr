@@ -52,6 +52,9 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
     /** @var list<list<string>> the folders read again after each change */
     protected array $readAgain = [];
 
+    /** Whether the series' TMDB episodes are read as TMDB's, which {@see knowsEnoughEpisodes()} asks for. */
+    private bool $readsTmdb = false;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -99,7 +102,7 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
             $this->providerOrders = $fetch;
         }
 
-        return new EpisodeOrderPlanner(new HeldEpisodeRepository($this->main, $this->logger, $this->factory, $this->providerTitles()), $this->targets(), new ResultHandler($this->logger), $this->providerOrders);
+        return new EpisodeOrderPlanner(new HeldEpisodeRepository($this->main, $this->logger, $this->factory, $this->providerTitles()), $this->targets(), new ResultHandler($this->logger), $this->providerOrders, $this->sameShowAnswers());
     }
 
     protected function targets(): OrderTargetRepository
@@ -140,6 +143,16 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
             $handler ?? new ResultHandler($this->logger),
             $this->sameShowAnswers(),
         );
+    }
+
+    /** Gives the series three episodes at TMDB, as many as a sync needs to check whether a new GUID names the same show. */
+    protected function knowsEnoughEpisodes(): void
+    {
+        $this->readsTmdb = true;
+        foreach ([1, 2, 3] as $number) {
+            $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, fetched_at, created_at, updated_at)
+                VALUES (1, 0, 'themoviedb', 1, {$number}, 'T{$number}', 'Episode T{$number}', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+        }
     }
 
     protected function sameShowAnswers(): SameShowAnswerRepository
@@ -223,7 +236,13 @@ abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
 
     protected function providerTitles(): MetadataProviderTitlesRegistry
     {
-        return new MetadataProviderTitlesRegistry([]);
+        if (!$this->readsTmdb) {
+            return new MetadataProviderTitlesRegistry([]);
+        }
+        $tmdb = self::createStub(\App\MetadataProvider\MetadataProviderTitles::class);
+        $tmdb->method('idScheme')->willReturn(\App\MetadataProvider\Models\ExternalIdScheme::Tmdb);
+
+        return new MetadataProviderTitlesRegistry(['themoviedb' => $tmdb]);
     }
 
     /** Which provider connections can be used: none, unless a test says otherwise. */

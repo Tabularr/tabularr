@@ -1439,8 +1439,8 @@ class JellyfinFamilyApiClient
     }
 
     /**
-     * Every episode of a series as a user sees it, each with the IDs of its providers, its files,
-     * and the day it first aired. Both servers answer `/Shows/{id}/Episodes` whole, in one page.
+     * Every episode of a series as a user sees it, or as the server holds it where `$userId` is
+     * empty, each with the IDs of its providers, its files, and the day it first aired. Both servers answer `/Shows/{id}/Episodes` whole, in one page.
      * Where the server matched two folders to the same show, Jellyfin answers either series with
      * the episodes of both, each naming its own series, so an episode that names another series
      * is left out.
@@ -1450,7 +1450,7 @@ class JellyfinFamilyApiClient
     public function getSeriesEpisodes(string $baseUrl, #[\SensitiveParameter] string $token, string $userId, string $seriesId): Result
     {
         $result = $this->getJson($baseUrl, $token, '/Shows/' . rawurlencode($seriesId) . '/Episodes?' . http_build_query([
-            'UserId'         => $userId,
+            ...($userId === '' ? [] : ['UserId' => $userId]),
             'Fields'         => 'ProviderIds,Path,MediaSources,PremiereDate',
             'EnableImages'   => 'false',
             'EnableUserData' => 'false',

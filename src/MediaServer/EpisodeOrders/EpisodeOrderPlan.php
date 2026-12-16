@@ -117,6 +117,28 @@ final readonly class EpisodeOrderPlan
     }
 
     /**
+     * Each file of every library once, by the worst of what the server shows for it now, which a
+     * server's cell counts and the dialog it opens lists. An episode of two versions is two files, and
+     * a file of two episodes, or one that two libraries hold, is one.
+     *
+     * @return array<string, PlannedEpisode> By {@see fileKey()}.
+     */
+    public function eachFile(): array
+    {
+        $files = [];
+        foreach ($this->all() as $episode) {
+            foreach ($episode->asFiles() as $file) {
+                $key = self::fileKey($file);
+                if (!isset($files[$key]) || $file->isShownWorseThan($files[$key])) {
+                    $files[$key] = $file;
+                }
+            }
+        }
+
+        return $files;
+    }
+
+    /**
      * The key a file is counted once by: its path, which two libraries over one folder share, else
      * the server's item, for an episode the server names no file of.
      */

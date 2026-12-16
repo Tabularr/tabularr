@@ -22,6 +22,8 @@ final readonly class ServerEpisode
      * @param bool $byFile Whether the server numbers it by its file, as Jellyfin and Emby do, so an
      *                     ID such as IMDb's, or its title at its number, tells which episode it shows
      *                     where it holds no GUID of a provider.
+     * @param bool $seriesHasNoIds Whether the server gives no episode of the series in its library an ID
+     *                     of a provider, so that this one has none says nothing of it, {@see tellsNothing()}.
      */
     public function __construct(
         public string $remoteId,
@@ -33,7 +35,33 @@ final readonly class ServerEpisode
         public array $ids = [],
         public array $paths = [],
         public bool $byFile = false,
+        public bool $seriesHasNoIds = false,
     ) {}
+
+    /**
+     * The episodes of one library of a server, each knowing whether the server gives any of them an ID.
+     *
+     * @param list<self> $episodes
+     * @return list<self>
+     */
+    public static function ofOneLibrary(array $episodes): array
+    {
+        $noIds = !array_any($episodes, static fn(self $episode): bool => array_any($episode->ids, static fn(array $ids): bool => $ids !== []));
+
+        return $noIds ? array_map(static fn(self $episode): self => $episode->ofASeriesWithoutIds(), $episodes) : $episodes;
+    }
+
+    /** The same episode of a series the server gives no episode of an ID, {@see $seriesHasNoIds}. */
+    public function ofASeriesWithoutIds(): self
+    {
+        return clone($this, ['seriesHasNoIds' => true]);
+    }
+
+    /** The episode as the item of this one of its files. */
+    public function ofFile(string $path): self
+    {
+        return clone($this, ['paths' => [$path]]);
+    }
 
     /**
      * Whether the server knows which episode it is: Plex by a GUID of its own, and Jellyfin and Emby
@@ -61,6 +89,18 @@ final readonly class ServerEpisode
                 || ($this->date ?? '') !== ''
                 || (($this->season !== 0 || $this->number !== 0) && !EpisodeName::read($this->title)->generic)
             ));
+    }
+
+    /**
+     * Whether the server neither tells which episode it shows nor says that it shows none, so nobody
+     * can tell, as of an episode Jellyfin shows as "Episode 4" with no ID and no air date where it gives no
+     * episode of the series an ID. Plex says itself that it matched an episode to nothing, by a GUID
+     * of its own for one, and a server that gives the other episodes of the series their IDs says so
+     * by giving this one none. A server's cell and the dialog it opens both go by this.
+     */
+    public function tellsNothing(): bool
+    {
+        return !$this->identified() && $this->seriesHasNoIds && ($this->byFile || !str_starts_with($this->guid, 'local://'));
     }
 
     /**
@@ -179,11 +219,12 @@ final readonly class ServerEpisode
     /**
      * What a person reads for it: its name, its number where the server or the stored order gives it
      * no name, and "Not matched" where the server does not tell which episode it is, see
-     * {@see identified()}.
+     * {@see identified()}. Where the server says nothing at all of its episodes, {@see tellsNothing()}, it
+     * is the title the server shows, because "Not matched" would say more than the server does.
      */
     public function shownName(): string
     {
-        if (!$this->identified()) {
+        if (!$this->identified() && ($this->title === '' || !$this->tellsNothing())) {
             return 'Not matched';
         }
 
@@ -198,12 +239,12 @@ final readonly class ServerEpisode
 
     /**
      * The number of the file a person reads beside it: the server's, or, where the server gives the
-     * file none, as Jellyfin and Emby do for a file they match to no episode, the season and episode
-     * in its file name, such as "S01E09". '' where neither has one, because no file is S00E00.
+     * file no episode number, as every server does for a daily series' file, the one in its file name,
+     * {@see codeInFileName()}. '' where neither has one, because no file is S01E00 for want of a number.
      */
     public function fileCode(): string
     {
-        if ($this->season !== 0 || $this->number !== 0) {
+        if ($this->number !== 0) {
             return $this->code();
         }
         foreach ($this->paths as $path) {
@@ -216,11 +257,18 @@ final readonly class ServerEpisode
         return '';
     }
 
-    /** The season and episode a file name gives, such as "S01E09", or '' where it gives none. */
+    /**
+     * The season and episode a file name gives, such as "S01E09", or the air date a daily series' file is
+     * named by, such as "2020-08-21", or '' where it gives neither.
+     */
     public static function codeInFileName(string $path): string
     {
-        return preg_match('/(?<![a-z\d])s(\d{1,4})e(\d{1,4})(?!\d)/i', basename(str_replace('\\', '/', $path)), $match) === 1
-            ? EpisodeCode::episode((int) $match[1], (int) $match[2])
-            : '';
+        $name = basename(str_replace('\\', '/', $path));
+        if (preg_match('/(?<![a-z\d])s(\d{1,4})e(\d{1,4})(?!\d)/i', $name, $match) === 1) {
+            return EpisodeCode::episode((int) $match[1], (int) $match[2]);
+        }
+        $dated = preg_match('/(?<!\d)([12]\d{3})[-._ ](\d{2})[-._ ](\d{2})(?!\d)/', $name, $match) === 1;
+
+        return $dated && checkdate((int) $match[2], (int) $match[3], (int) $match[1]) ? $match[1] . '-' . $match[2] . '-' . $match[3] : '';
     }
 }

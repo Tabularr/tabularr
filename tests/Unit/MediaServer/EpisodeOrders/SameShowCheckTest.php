@@ -86,7 +86,7 @@ final class SameShowCheckTest extends EpisodeOrderDatabaseTest
             self::assertSucceeded($this->followUps()->owe(new OrderFollowUp(2, 1, 'server-a', $followUp, 0, [], '', '')));
             $this->syncWrite();
             self::assertNotNull(self::assertSucceeded($this->changes()->find(2, 'server-a', self::NEW)), "Stopped {$stop}, Undo finds the change by the GUID Plex shows.");
-            $this->assertRefused();
+            $this->assertRefused(checked: false);
 
             self::assertTrue($this->check()->settle($this->connection(), 2, 'http://plex:32400', 1, $this->incoming(), self::NOW), "Stopped {$stop}, the next sync settles the GUID.");
 
@@ -128,7 +128,7 @@ final class SameShowCheckTest extends EpisodeOrderDatabaseTest
 
         self::assertSame([], $this->orders->reads, 'A list that could tell nothing is not read.');
         self::assertSame([self::OLD, 'Some Show', 2018], $this->stored());
-        $this->assertRefused();
+        $this->assertRefused(checked: false, tells: false);
     }
 
     public function testAListPlexCannotGiveKeepsTheGuidAndSaysWhy(): void
@@ -294,7 +294,13 @@ final class SameShowCheckTest extends EpisodeOrderDatabaseTest
         }
     }
 
-    private function assertRefused(): void
+    private const string TOO_FEW = 'Plex shows this series under a new ID, and Tabularr could not check whether it is still the same show, because it knows the episode IDs of too few episodes of the series. Look at the series in Plex to see which show it is.';
+
+    /**
+     * @param bool $checked Whether a sync read the list of the new GUID and found another show, so the refusal says so and not only that the ID is new.
+     * @param bool $tells Whether Tabularr knows enough episodes of the series for a sync to check the GUID.
+     */
+    private function assertRefused(bool $checked = true, bool $tells = true): void
     {
         $target = self::assertSucceeded($this->targets()->targets($this->connection(), [1]))[0];
         self::assertInstanceOf(OrderTarget::class, $target);
@@ -302,7 +308,9 @@ final class SameShowCheckTest extends EpisodeOrderDatabaseTest
         self::assertNotNull($server);
         $shows = $this->planner()->shows($server, $target);
         self::assertFailed($shows);
-        self::assertSame('Plex now matches this series to another show. If that show is wrong, choose Fix Match on the series in Plex.', $shows->getMessage());
+        self::assertSame($checked
+            ? 'Plex now matches this series to another show. If that show is wrong, choose Fix Match on the series in Plex.'
+            : ($tells ? 'Plex shows this series under a new ID. The next sync of Plex checks whether it is still the same show.' : self::TOO_FEW), $shows->getMessage());
     }
 
     /** @return list<OrderFollowUp> */

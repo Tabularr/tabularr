@@ -51,15 +51,19 @@ final readonly class PlannedEpisode
      * @param list<HeldEpisode> $fileHolds The episodes of a file that holds more of them than the server
      *                                     shows it as, where `$held` is null because no one of them is the
      *                                     episode the server shows.
+     * @param list<array{path: string, held: HeldEpisode|null, onDisk: bool, fileHolds: list<HeldEpisode>}> $files
+     *                                     What is known of each file of an episode the server lists several
+     *                                     files of, such as two versions, none where it lists one, {@see asFiles()}.
      */
     public function __construct(
         public ServerEpisode $now,
         public ?HeldEpisode $held,
         public ?ServerEpisode $then,
         public array $origins,
-        bool $byFile = false,
+        private bool $byFile = false,
         public bool $onDisk = true,
         public array $fileHolds = [],
+        public array $files = [],
     ) {
         $this->unlisted = $byFile && $then === null;
         $shownNow = ShownAs::of($held, $now);
@@ -82,6 +86,52 @@ final readonly class PlannedEpisode
     private static function unchecked(ShownAs $shown, ?HeldEpisode $held, ServerEpisode $episode): ?string
     {
         return $shown === ShownAs::Right && $held !== null ? $held->whyNotKnown($episode->ids, $episode->title) : null;
+    }
+
+    /**
+     * The episode once for each of its files, each judged by what Tabularr knows of that file, because
+     * a server's cell and the dialog it opens count files, and Plex shows two versions of an episode as
+     * one item. The episode itself where the server lists one file of it, or none.
+     *
+     * @return non-empty-list<self>
+     */
+    public function asFiles(): array
+    {
+        $files = array_map(
+            fn(array $file): self => new self($this->now->ofFile($file['path']), $file['held'], $this->then, $this->origins, $this->byFile, $file['onDisk'], $file['fileHolds']),
+            $this->files,
+        );
+
+        return $files === [] ? [$this] : $files;
+    }
+
+    /**
+     * Whether the server shows the file in the specials, which its cell counts apart. An item the server
+     * gives no season and no number, as Jellyfin does for a file whose name it cannot read, is a special only
+     * where Tabularr has the file in them too, or knows nothing of it.
+     */
+    public function isSpecial(): bool
+    {
+        $of = $this->held ?? $this->fileHolds[0] ?? null;
+
+        return $this->now->season === 0 && ($this->now->number !== 0 || $of === null || $of->season === 0);
+    }
+
+    /**
+     * Whether the server shows this file worse than `$other` shows the same file, as for a file of two
+     * episodes that Plex shows as two items: another episode before none, none before not known, and not
+     * known before right. An item outside the specials stands for the file before one in them.
+     */
+    public function isShownWorseThan(self $other): bool
+    {
+        $rank = static fn(self $episode): int => ($episode->isSpecial() ? 10 : 0) + match ($episode->shownNow) {
+            ShownAs::Another   => 0,
+            ShownAs::Unmatched => 1,
+            ShownAs::Unknown   => 2,
+            ShownAs::Right     => 3,
+        };
+
+        return $rank($this) < $rank($other);
     }
 
     /**

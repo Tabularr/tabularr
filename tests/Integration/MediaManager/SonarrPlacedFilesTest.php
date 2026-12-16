@@ -1,0 +1,474 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration\MediaManager;
+
+use App\Connections\Servarr\Clients\ServarrFilesClient;
+use App\Connections\Servarr\Clients\SonarrEpisodeClient;
+use App\Connections\Servarr\Models\ServarrContext;
+use App\Connections\Servarr\Models\ServarrTypeMeta;
+use App\Connections\Servarr\Services\ServarrContextProcessor;
+use App\Connections\Servarr\Services\ServarrSyncService;
+use App\Core\Http\HttpClient;
+use App\Core\Utils\RowCast;
+use App\MediaManager\MediaManagerSyncStats;
+use App\MediaManager\SonarrFilePlacer;
+use PHPUnit\Framework\Attributes\CoversClass;
+use Tests\Support\Library\EpisodeLibraryTest;
+use Tests\Support\Library\StandInSonarr;
+
+/**
+ * A file is on the episode Sonarr has it on, whatever its name says, as soon as a sync has read it there, and
+ * it stays there. A file Sonarr does not have, or has not read since a person renamed it, goes by its name.
+ *
+ * The scans and the syncs run over the application's container, with a Sonarr that answers from this process.
+ */
+#[CoversClass(SonarrFilePlacer::class)]
+final class SonarrPlacedFilesTest extends EpisodeLibraryTest
+{
+    private const string GUEST = 'Goedam.S01E02.Bluray-1080p.mkv';
+
+    private ?StandInSonarr $sonarr = null;
+    private int $connection = 1;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->db()->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr-1', 'Sonarr', 'sonarr'), (2, 'sonarr-2', 'Sonarr 4K', 'sonarr'), (3, 'plex-1', 'Plex', 'plex')");
+        $this->season();
+    }
+
+    #[\Override]
+    protected function definitions(): array
+    {
+        $this->sonarr = new StandInSonarr($this->series . '/Goedam (2020)', [
+            'S00E01' => 'Making Of', 'S01E01' => 'Nightmare', 'S01E02' => 'Destination', 'S01E03' => 'Special Guest', 'S01E04' => 'Birth', 'S01E05' => 'Crack', 'S2020E03' => 'Daily',
+        ]);
+        $contexts = self::createStub(ServarrContextProcessor::class);
+        $contexts->method('create')->willReturnCallback($this->context(...));
+        $http = self::createStub(HttpClient::class);
+        $answer = function (string $url): array {
+            [$status, $body] = $this->sonarr()->answer($url);
+
+            return ['ok' => $status === 200, 'status' => $status, 'body' => $body, 'error' => null, 'errno' => CURLE_OK, 'content_type' => 'application/json', 'headers' => []];
+        };
+        $http->method('get')->willReturnCallback($answer);
+        $http->method('getToStream')->willReturnCallback(static function (string $url, mixed $sink) use ($answer): array {
+            self::assertIsResource($sink);
+            $result = $answer($url);
+            fwrite($sink, $result['body']);
+
+            return ['body' => ''] + $result;
+        });
+
+        return [ServarrContextProcessor::class => $contexts, HttpClient::class => $http];
+    }
+
+    public function testASyncPutsAFileOnTheEpisodeSonarrHasItOnWhateverItsNameSays(): void
+    {
+        $this->add(self::GUEST, 'guest');
+        $this->scan();
+        self::assertSame([self::GUEST => ['S01E02']], $this->places(), 'A scan alone has only the name to go by.');
+
+        $this->has(self::GUEST, ['S01E03']);
+        $stats = $this->sync();
+
+        self::assertSame([self::GUEST => ['S01E03']], $this->places());
+        self::assertContains('S01E02', $this->episodes(), 'The episode the file leaves keeps its row.');
+        self::assertContains($this->entry('S01E02'), $stats->changedRows()->entryIds(), 'The series is matched again by the episode the file left.');
+        self::assertContains($this->entry('S01E03'), $stats->changedRows()->entryIds());
+    }
+
+    public function testItAsksSonarrNothingMoreThanTheSyncDoes(): void
+    {
+        $this->add(self::GUEST, 'guest');
+        $this->scan();
+        $this->has(self::GUEST, ['S01E02']);
+        $this->sync();
+        $this->sonarr()->asked = [];
+        $this->sync();
+        $plain = count($this->sonarr()->asked);
+        $this->has(self::GUEST, ['S01E03']);
+        $this->sonarr()->asked = [];
+
+        $this->sync();
+
+        self::assertCount($plain, $this->sonarr()->asked);
+    }
+
+    public function testASecondSyncAndASecondScanMoveNothing(): void
+    {
+        $this->add(self::GUEST, 'guest');
+        $this->scan();
+        $this->has(self::GUEST, ['S01E03']);
+        $this->sync();
+        $item = $this->item(self::GUEST);
+        $before = $this->rows('SELECT * FROM media_entry_items ORDER BY media_item_id, position');
+
+        $stats = $this->sync();
+        $this->scan();
+        $this->scan(files: [$this->season . '/' . self::GUEST]);
+
+        self::assertSame([], $stats->changedRows()->entryIds());
+        self::assertSame($item, $this->item(self::GUEST));
+        self::assertSame($before, $this->rows('SELECT * FROM media_entry_items ORDER BY media_item_id, position'));
+    }
+
+    public function testAFileOfTwoEpisodesIsOnBoth(): void
+    {
+        $this->add(self::GUEST, 'two episodes');
+        $this->scan();
+        $this->has(self::GUEST, ['S01E03', 'S01E04']);
+        $this->sync();
+        self::assertSame([self::GUEST => ['S01E03', 'S01E04']], $this->places());
+
+        $this->has(self::GUEST, ['S01E04']);
+        $this->sync();
+        self::assertSame([self::GUEST => ['S01E04']], $this->places());
+    }
+
+    /** Sonarr has each on an episode of its own, though both names say S01E02. */
+    public function testOneOfTwoFilesNamedForAnEpisodeMovesAndTheOtherStays(): void
+    {
+        $this->add('Goedam - S01E02 - Destination.mkv', 'destination');
+        $this->add(self::GUEST, 'guest');
+        $this->scan();
+        $this->answer('S01E02', 'destination');
+        $this->has('Goedam - S01E02 - Destination.mkv', ['S01E02']);
+        $this->has(self::GUEST, ['S01E03']);
+
+        $this->sync();
+
+        self::assertSame(['Goedam - S01E02 - Destination.mkv' => ['S01E02'], self::GUEST => ['S01E03']], $this->places());
+        self::assertSame(['S01E02' => 'destination'], $this->answers(), 'The match a person chose stays with the file that stayed.');
+    }
+
+    /** A copy Sonarr does not have stays where it is, and the file Sonarr has joins it as a version of one item. */
+    public function testAFileJoinsTheOtherFileOfItsEpisodeAsAVersion(): void
+    {
+        $this->add('Goedam - S01E03 - Special Guest.mkv', 'a copy');
+        $this->add(self::GUEST, 'guest');
+        $this->scan();
+        $this->has(self::GUEST, ['S01E03']);
+
+        $this->sync();
+
+        self::assertSame(['Goedam - S01E03 - Special Guest.mkv' => ['S01E03'], self::GUEST => ['S01E03']], $this->places());
+        self::assertSame($this->item('Goedam - S01E03 - Special Guest.mkv'), $this->item(self::GUEST));
+    }
+
+    public function testTwoFilesOnEachOthersEpisodesSwapAndTakeTheirChosenMatchesAlong(): void
+    {
+        $this->add('Goedam - S01E02.mkv', 'guest');
+        $this->add('Goedam - S01E03.mkv', 'destination');
+        $this->scan();
+        $this->answer('S01E02', 'guest');
+        $this->answer('S01E03', 'destination');
+        $this->has('Goedam - S01E02.mkv', ['S01E03']);
+        $this->has('Goedam - S01E03.mkv', ['S01E02']);
+
+        $this->sync();
+
+        self::assertSame(['Goedam - S01E02.mkv' => ['S01E03'], 'Goedam - S01E03.mkv' => ['S01E02']], $this->places());
+        self::assertSame(['S01E02' => 'destination', 'S01E03' => 'guest'], $this->answers());
+        $this->sync();
+        self::assertSame(['Goedam - S01E02.mkv' => ['S01E03'], 'Goedam - S01E03.mkv' => ['S01E02']], $this->places());
+    }
+
+    public function testASpecialIsOnTheSpecialSonarrHasItOn(): void
+    {
+        $this->add(self::GUEST, 'making of');
+        $this->scan();
+        $this->has(self::GUEST, ['S00E01']);
+        $this->sync();
+
+        self::assertSame([self::GUEST => ['S00E01']], $this->places());
+    }
+
+    public function testTheSubtitlesOfTheFileGoAlongAlsoWhenTheirNamesHoldTheOldNumber(): void
+    {
+        $this->add('Goedam - S01E02 - Destination.mkv', 'destination');
+        $this->add('Goedam - S01E02 - Destination.en.srt', 'of destination');
+        $this->add(self::GUEST, 'guest');
+        $this->add('Goedam.S01E02.Bluray-1080p.en.srt', 'of the guest');
+        $this->scan();
+        $this->has('Goedam - S01E02 - Destination.mkv', ['S01E02']);
+        $this->has(self::GUEST, ['S01E03']);
+        $this->sync();
+        $expected = [
+            'Goedam - S01E02 - Destination.en.srt' => ['S01E02'],
+            'Goedam - S01E02 - Destination.mkv'    => ['S01E02'],
+            'Goedam.S01E02.Bluray-1080p.en.srt'    => ['S01E03'],
+            self::GUEST                            => ['S01E03'],
+        ];
+        self::assertSame($expected, $this->places());
+
+        // One that arrives later rides the video of its name, not the episode its number gives.
+        $this->add('Goedam.S01E02.Bluray-1080p.ko.srt', 'korean');
+        $this->add('Goedam - S01E02 - Destination.ko.srt', 'korean destination');
+        $this->scan();
+        self::assertSame(['S01E03'], $this->places()['Goedam.S01E02.Bluray-1080p.ko.srt']);
+        self::assertSame(['S01E02'], $this->places()['Goedam - S01E02 - Destination.ko.srt']);
+    }
+
+    /** A subtitle that names only the episode belongs to the one video of that number in its folder. */
+    public function testASubtitleOfTheNumberAloneGoesWithTheOnlyVideoOfThatNumber(): void
+    {
+        $this->add(self::GUEST, 'guest');
+        $this->scan();
+        $this->has(self::GUEST, ['S01E03']);
+        $this->sync();
+
+        $this->add('Goedam.S01E02.en.srt', 'english');
+        $this->add('Subs/Goedam.S01E02.Bluray-1080p.ko.srt', 'korean');
+        $this->scan();
+
+        self::assertSame([['S01E03'], ['S01E03']], [$this->places()['Goedam.S01E02.en.srt'], $this->places()['Goedam.S01E02.Bluray-1080p.ko.srt']]);
+    }
+
+    public function testAFileThatReplacesItAtItsPathStaysOnTheEpisode(): void
+    {
+        $this->add(self::GUEST, 'guest');
+        $this->scan();
+        $this->has(self::GUEST, ['S01E03']);
+        $this->sync();
+        $item = $this->item(self::GUEST);
+
+        $this->add(self::GUEST, 'a better version of the guest');
+        $this->scan();
+        self::assertSame([self::GUEST => ['S01E03']], $this->places(), 'It never goes to the episode of its name and back.');
+        self::assertSame($item, $this->item(self::GUEST), 'Its history goes on.');
+
+        // Sonarr still lists the size of the version before.
+        $this->sync();
+        self::assertSame([self::GUEST => ['S01E03']], $this->places());
+
+        $this->has(self::GUEST, ['S01E04']);
+        $this->sync();
+        self::assertSame([self::GUEST => ['S01E04']], $this->places(), 'Sonarr says otherwise.');
+    }
+
+    /** A person's rename counts until Sonarr has read the file again, and an old record never puts it back. */
+    public function testAFileRenamedOutsideSonarrGoesByItsNewNameUntilSonarrHasReadItAgain(): void
+    {
+        $this->add(self::GUEST, 'guest');
+        $this->scan();
+        $this->has(self::GUEST, ['S01E03']);
+        $this->sync();
+
+        $this->move(self::GUEST, 'Goedam - S01E04.mkv');
+        $this->scan();
+        $this->sync();
+        self::assertSame(['Goedam - S01E04.mkv' => ['S01E04']], $this->places());
+
+        $this->sonarr()->forget($this->season . '/' . self::GUEST);
+        $this->has('Goedam - S01E04.mkv', ['S01E05']);
+        $this->sync();
+        self::assertSame(['Goedam - S01E04.mkv' => ['S01E05']], $this->places());
+    }
+
+    /** Each path still holds a file Sonarr lists, and its record is of the file that was there before. */
+    public function testTwoFilesWhoseNamesAPersonSwappedGoByTheirNewNames(): void
+    {
+        $this->add('Goedam S01E02.mkv', 'the special guest');
+        $this->add('Goedam S01E03.mkv', 'destination');
+        $this->scan();
+        $this->has('Goedam S01E02.mkv', ['S01E03']);
+        $this->has('Goedam S01E03.mkv', ['S01E02']);
+        $this->sync();
+        self::assertSame(['Goedam S01E02.mkv' => ['S01E03'], 'Goedam S01E03.mkv' => ['S01E02']], $this->places());
+
+        $this->move('Goedam S01E02.mkv', 'between.tmp');
+        $this->move('Goedam S01E03.mkv', 'Goedam S01E02.mkv');
+        $this->move('between.tmp', 'Goedam S01E03.mkv');
+        $this->scan();
+        $byName = ['Goedam S01E02.mkv' => ['S01E02'], 'Goedam S01E03.mkv' => ['S01E03']];
+        self::assertSame($byName, $this->places());
+        $this->sync();
+        self::assertSame($byName, $this->places(), 'The old records put neither back.');
+
+        $this->has('Goedam S01E02.mkv', ['S01E02']);
+        $this->has('Goedam S01E03.mkv', ['S01E03']);
+        $this->sync();
+        self::assertSame($byName, $this->places());
+    }
+
+    public function testAFileSonarrDoesNotHaveAndASonarrThatDoesNotAnswerMoveNothing(): void
+    {
+        $this->add(self::GUEST, 'guest');
+        $this->add('Goedam - S01E05.mkv', 'not in Sonarr');
+        $this->scan();
+        $this->has(self::GUEST, ['S01E03']);
+        $this->sync();
+        $places = ['Goedam - S01E05.mkv' => ['S01E05'], self::GUEST => ['S01E03']];
+        self::assertSame($places, $this->places());
+
+        $this->has(self::GUEST, ['S01E04']);
+        $this->sonarr()->down = true;
+        $this->sync();
+        self::assertSame($places, $this->places());
+
+        $this->sonarr()->down = false;
+        $this->sonarr()->forget($this->season . '/' . self::GUEST);
+        $this->sync();
+        self::assertSame($places, $this->places(), 'A file Sonarr let go of stays where it is.');
+    }
+
+    /** A connection that is off gives no episode, though its rows stay. */
+    public function testASonarrThatIsOffMovesNothing(): void
+    {
+        $this->add(self::GUEST, 'guest');
+        $this->scan();
+        $this->has(self::GUEST, ['S01E03']);
+        $this->db()->exec('UPDATE connections SET enabled = 0 WHERE id = 1');
+        $this->sync();
+
+        self::assertSame([self::GUEST => ['S01E02']], $this->places());
+    }
+
+    /** A library folder has one Sonarr, so of two that hold the series that one decides, and what the other said moves nothing. */
+    public function testOfTwoSonarrsTheOneOfTheLibraryFolderDecides(): void
+    {
+        $this->add(self::GUEST, 'guest');
+        $this->scan();
+        $this->has(self::GUEST, ['S01E03']);
+        $this->sync();
+        $this->connection = 2;
+        $this->has(self::GUEST, ['S01E04']);
+        foreach (['the folder was given the other Sonarr', 'a second sync'] as $when) {
+            $this->sync();
+            self::assertSame([self::GUEST => ['S01E04']], $this->places(), $when);
+        }
+    }
+
+    /** A daily file named by its air date holds no number Tabularr reads. */
+    public function testAFileWhoseNameHoldsNoNumberIsOnTheEpisodeSonarrHasItOn(): void
+    {
+        $this->add('Goedam.2020.12.04.Guest.mkv', 'daily');
+        $this->add('Goedam.2020.12.04.Guest.en.srt', 'english');
+        $this->add('Goedam.2020.12.05.Guest.mkv', 'two days');
+        $this->scan();
+        self::assertSame(['S00E00'], $this->places()['Goedam.2020.12.04.Guest.mkv'], 'The file is on no episode.');
+
+        $this->has('Goedam.2020.12.04.Guest.mkv', ['S2020E03']);
+        $this->has('Goedam.2020.12.05.Guest.mkv', ['S01E04', 'S01E05']);
+        $this->sync();
+
+        $expected = ['Goedam.2020.12.04.Guest.en.srt' => ['S2020E03'], 'Goedam.2020.12.04.Guest.mkv' => ['S2020E03'], 'Goedam.2020.12.05.Guest.mkv' => ['S01E04', 'S01E05']];
+        self::assertSame($expected, $this->places());
+        $this->sync();
+        $this->scan();
+        self::assertSame($expected, $this->places());
+    }
+
+    /** What the media servers show of a file goes along, so a cell shows it before the server is read again. */
+    public function testWhatAMediaServerShowsOfTheFileGoesAlong(): void
+    {
+        $this->add('Goedam - S01E02 - Destination.mkv', 'destination');
+        $this->add(self::GUEST, 'guest');
+        $this->add('Goedam - S01E05.mkv', 'nightmare');
+        $this->scan();
+        $this->serverShows('Goedam - S01E05.mkv', 'S01E05', 'alone');
+        $this->serverShows('Goedam - S01E02 - Destination.mkv', 'S01E02', 'both');
+        $this->serverShows(self::GUEST, null, 'both');
+        $this->has('Goedam - S01E02 - Destination.mkv', ['S01E02']);
+        $this->has(self::GUEST, ['S01E03']);
+        $this->has('Goedam - S01E05.mkv', ['S01E01']);
+
+        $this->sync();
+
+        self::assertSame([
+            ['remote_id' => 'alone', 'media_entry_id' => $this->entry('S01E01')],
+            ['remote_id' => 'both', 'media_entry_id' => $this->entry('S01E02')],
+        ], $this->rows('SELECT remote_id, media_entry_id FROM mediaserver_entries ORDER BY remote_id'), 'The row of two files stays with the one that stayed.');
+    }
+
+    /** What an NFO file says is of the episode its video is on, so the file that says S01E03 speaks for it now. */
+    public function testWhatTheNfoFileBesideTheVideoSaysGoesToItsEpisode(): void
+    {
+        $this->add(self::GUEST, 'guest');
+        $this->scan();
+        $nfo = $this->season . '/Goedam.S01E02.Bluray-1080p.nfo';
+        $this->db()->exec("INSERT INTO nfo_files (id, file_path, role_kind, media_title_id, file_size, file_mtime, state_kind, read_owed, created_at, updated_at) VALUES (1, '{$nfo}', 'episode', 1, 1, 1, 'read', 0, 'n', 'n')");
+        $this->db()->exec("INSERT INTO nfo_entries (nfo_file_id, position, media_title_id, numbers_fit, volume_number, entry_number, title, created_at, updated_at) VALUES (1, 1, 1, 0, 1, 3, 'Special Guest', 'n', 'n')");
+        $this->has(self::GUEST, ['S01E03']);
+        $this->sync();
+
+        self::assertSame([['media_entry_id' => $this->entry('S01E03'), 'numbers_fit' => 1, 'is_winner' => 1]], $this->rows('SELECT media_entry_id, numbers_fit, is_winner FROM nfo_entries'));
+    }
+
+    /** A person marks a subtitle checked against its video, and another version of the episode may stay. */
+    public function testTheSubtitleChecksOfAFileThatLeavesAnotherVersionGoAlong(): void
+    {
+        $this->add('Goedam - S01E02 - Destination.mkv', 'destination');
+        $this->add(self::GUEST, 'guest');
+        $this->scan();
+        $from = $this->item(self::GUEST);
+        $this->db()->exec("INSERT INTO media_subtitle_checks (media_item_id, subtitle_kind, subtitle_hash, video_edge_hash, video_size, check_kind, checked_at)
+            SELECT media_item_id, 'track', filename, edge_hash, file_size, 'person', 'n' FROM media_files");
+        $this->has('Goedam - S01E02 - Destination.mkv', ['S01E02']);
+        $this->has(self::GUEST, ['S01E03']);
+        $this->sync();
+
+        self::assertNotSame($from, $this->item(self::GUEST));
+        self::assertSame([['subtitle_hash' => self::GUEST]], $this->rows('SELECT subtitle_hash FROM media_subtitle_checks WHERE media_item_id = ' . $this->item(self::GUEST)));
+    }
+
+    private function sonarr(): StandInSonarr
+    {
+        self::assertNotNull($this->sonarr);
+
+        return $this->sonarr;
+    }
+
+    private function context(): ServarrContext
+    {
+        $meta = ServarrTypeMeta::forType('sonarr');
+        self::assertNotNull($meta);
+
+        return new ServarrContext($meta, $this->series . '/Goedam (2020)', 'http://sonarr.fixture', 'fixture-token', $this->connection, 'Sonarr');
+    }
+
+    private function add(string $name, string $bytes): void
+    {
+        $this->write($this->season . '/' . $name, $bytes);
+    }
+
+    /** @param list<string> $episodes */
+    private function has(string $name, array $episodes): void
+    {
+        clearstatcache();
+        $this->sonarr()->has($this->season . '/' . $name, (int) filesize($this->season . '/' . $name), $episodes);
+    }
+
+    private function sync(): MediaManagerSyncStats
+    {
+        $service = $this->container()->get(ServarrSyncService::class);
+        self::assertInstanceOf(ServarrSyncService::class, $service);
+        // Each client keeps an answer for the process, which a later run of the app does not have.
+        $files = $this->container()->get(ServarrFilesClient::class);
+        self::assertInstanceOf(ServarrFilesClient::class, $files);
+        $files->invalidate($this->context(), 7);
+        $episodes = $this->container()->get(SonarrEpisodeClient::class);
+        self::assertInstanceOf(SonarrEpisodeClient::class, $episodes);
+        $episodes->invalidate($this->context(), 7);
+
+        return $service->syncForce(onlyType: 'sonarr');
+    }
+
+    private function entry(string $episode): int
+    {
+        self::assertSame(2, sscanf($episode, 'S%dE%d', $season, $number));
+
+        return $this->number("SELECT e.id FROM media_entries e JOIN media_volumes v ON v.id = e.media_volume_id WHERE v.number = {$season} AND e.number = {$number}");
+    }
+
+    private function serverShows(string $name, ?string $episode, string $remoteId): void
+    {
+        $this->db()->exec(sprintf("INSERT INTO mediaserver_files (media_file_id, connection_id, service, remote_id, remote_file_id, created_at, updated_at) VALUES (%d, 3, 'plex', '%s', '%s', 'n', 'n')", $this->fileId($name), $remoteId, RowCast::string($name)));
+        if ($episode !== null) {
+            $this->db()->exec(sprintf("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_id, created_at, updated_at) VALUES (%d, 3, 'plex', '%s', 'n', 'n')", $this->entry($episode), $remoteId));
+        }
+    }
+}

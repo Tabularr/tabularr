@@ -116,7 +116,7 @@ final class MatchesViewName
                 self::NO_MATCH                          => 'The order Tabularr numbers the series by does not match every file of the series at its episode number. The page has two halves, Wrong Order and No Perfect Match.',
                 EpisodeOrderGroup::Switch->label()     => 'Another order of TMDB or of TVDB matches every file of the series at its episode number.',
                 EpisodeOrderGroup::Needs->label()      => 'No order of TMDB or of TVDB matches every file of the series at its episode number.',
-                EpisodeOrderGroup::NoEpisodeNumber->label() => 'A file of the series has no episode number in its name, so no episode is matched to it.',
+                EpisodeOrderGroup::NoEpisodeNumber->label() => 'A file of the series has no episode number in its name, and Sonarr has it on no episode, so no episode is matched to it.',
                 EpisodeOrderGroup::NotMatched->label() => 'The series has no match on TMDB or on TVDB yet.',
                 EpisodeOrderGroup::NotFetched->label() => 'The series\' episodes have not been fetched from TMDB or TVDB yet.',
                 EpisodeOrderGroup::NotOnTmdb->label()  => 'The provider the series is matched on lists no episodes for it, or you marked it as not on that provider.',

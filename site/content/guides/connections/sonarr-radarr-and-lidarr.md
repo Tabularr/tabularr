@@ -37,7 +37,7 @@ help:
 Sonarr, Radarr, and Lidarr each know things about a title that its files do not:
 
 - Whether the title is monitored, and its quality profile.
-- Each episode's title and air date.
+- Each episode's title and air date, and which file holds it. Tabularr puts each file on the episode Sonarr has it on, whatever its file name says.
 - Each file's quality, release group, and custom format score.
 
 A connection reads all of it into the *Media Table*, where it becomes columns, filters, and the title's *Sources* tab.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Services;
 
+use App\Config\Model\MediaKind;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -13,6 +14,7 @@ use App\Core\Utils\DbClock;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
+use App\Library\Extensions\FileTypeService;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaWriteTransaction;
@@ -89,8 +91,9 @@ class LiveFileRegistrar
      * A set $relocatedFileId names the row a rename or move superseded, and a film extra then
      * keeps that row's item, whose key follows the new path. See
      * {@see MediaItemIdentityResolver::extraItemKeptByRelocation()} and {@see FilmExtraKeyFollower}.
-     * A set $replacedFileId names the row of the file this one replaced under the same name, whose
-     * dedicated item it keeps, see {@see MediaItemIdentityResolver::resolveItemIdForEntries()}.
+     * A set $replacedFileId names the row of the file this one replaced under the same name. An episode
+     * file then stays on that file's episodes, see {@see keptByReplacement()}, and any other file keeps
+     * its dedicated item, see {@see MediaItemIdentityResolver::resolveItemIdForEntries()}.
      *
      * @return Result<RegisteredFileRow>
      */
@@ -160,8 +163,11 @@ class LiveFileRegistrar
      * The item a task's move gives the file it moved from row $relocatedFileId to $filePath.
      *
      * A move into a title the library already holds at $titlePath, other than the source item's
-     * own, resolves the item there by the scan's rules in {@see resolveItem()}. Every other move
-     * keeps $sourceItemId, so a rename or a move inside a title stays one history timeline.
+     * own, resolves the item there by the scan's rules in {@see resolveItem()}. So does a rename
+     * inside the title that takes the file to other episodes, as
+     * {@see MediaItemIdentityResolver::takesOtherEpisodes()} decides, because the item would keep
+     * the file on the episode its old name gave. Every other move keeps $sourceItemId, so a rename
+     * or a move inside a title stays one history timeline.
      *
      * A title is found here and never created. A task that renames a whole title folder moves
      * its files one by one and re-points the title at the new folder once the run ends, so a
@@ -187,14 +193,20 @@ class LiveFileRegistrar
             return $sourceItemId;
         }
         $sourceTitle = $this->mediaItemIdentityResolver->titleIdOfItem($sourceItemId)->log($this->resultHandler, __METHOD__);
-        if ($sourceTitle->isFailure() || $titleId === $sourceTitle->getValue()) {
+        if ($sourceTitle->isFailure()) {
             return $sourceItemId;
+        }
+        if ($titleId === $sourceTitle->getValue()) {
+            $moves = $this->mediaItemIdentityResolver->takesOtherEpisodes($sourceItemId, $oldFilePath, $filePath)->log($this->resultHandler, __METHOD__);
+            if ($moves->isFailure() || !$moves->getValue()) {
+                return $sourceItemId;
+            }
         }
 
         $scanned = $this->buildScannedFile($filePath, $titlePath, false);
         [$mediaItemId] = $scanned === null ? [0] : $this->resolveItem($scanned, $titleId, $relocatedFileId);
         if ($mediaItemId < 1) {
-            $this->logger->warning('Kept the source item of a file moved into another title, because no item resolved there: ' . LogText::path($filePath), LogCategory::forClass(self::class));
+            $this->logger->warning('Kept the source item of a moved file, because no item resolved at its new place: ' . LogText::path($filePath), LogCategory::forClass(self::class));
             return $sourceItemId;
         }
         $this->logger->verbose(sprintf('A moved file joins title %d as item %d: %s', $titleId, $mediaItemId, LogText::path($filePath)), LogCategory::forClass(self::class));
@@ -206,6 +218,10 @@ class LiveFileRegistrar
      * The item $scanned resolves to in title $titleId, and the extra item it kept across a
      * relocation, or null when it kept none.
      *
+     * An episode file renamed or moved inside its title keeps its item too while its new name takes
+     * it to no other episode, see {@see keptByName()}, and so does one that replaces another at its path,
+     * see {@see keptByReplacement()}.
+     *
      * @return array{int, ?int}
      */
     private function resolveItem(ScannedFile $scanned, int $titleId, ?int $relocatedFileId, ?int $replacedFileId = null): array
@@ -215,7 +231,13 @@ class LiveFileRegistrar
         $keptItemId = $relocatedFileId === null
             ? null
             : $this->mediaItemIdentityResolver->extraItemKeptByRelocation($titleId, $relocatedFileId, $scanned->filePath, $scanned->titlePath);
-        $mediaItemId = $keptItemId ?? $this->mediaItemIdentityResolver->resolveItemIdForEntries(
+        $stays = match (true) {
+            $keptItemId !== null      => null,
+            $relocatedFileId !== null => $this->keptByName($scanned, $titleId, $relocatedFileId),
+            $replacedFileId !== null  => $this->keptByReplacement($scanned, $titleId, $replacedFileId),
+            default                   => null,
+        };
+        $mediaItemId = $keptItemId ?? $stays ?? $this->mediaItemIdentityResolver->resolveItemIdForEntries(
             $titleId,
             $scanned->mediaKind,
             $scanned->volumeNumber,
@@ -229,6 +251,71 @@ class LiveFileRegistrar
         );
 
         return [$mediaItemId, $keptItemId];
+    }
+
+    /**
+     * The item of the file an episode file replaced at its own path, or null when its name decides the
+     * item, and 0 when the database did not answer.
+     *
+     * An upgrade under the same name is a new version of the same episode, also where Sonarr or a person
+     * had put the file on an episode its name never gave, so it stays there until Sonarr says otherwise.
+     * Two files that swapped their names are found at each other's path too, and there the bytes came
+     * from another path, so each goes by its new name, as any rename does.
+     */
+    private function keptByReplacement(ScannedFile $scanned, int $titleId, int $replacedFileId): ?int
+    {
+        if ($scanned->mediaKind !== MediaKind::Series) {
+            return null;
+        }
+        $renamed = $this->mediaItemIdentityResolver->cameFromAnotherPath($titleId, $scanned->filePath, $scanned->edgeHash, $scanned->fileSize)->log($this->resultHandler, __METHOD__);
+        if ($renamed->isFailure()) {
+            return 0;
+        }
+
+        return $renamed->getValue() ? null : $this->keptByName($scanned, $titleId, $replacedFileId);
+    }
+
+    /**
+     * The item an episode file keeps across a rename or move inside its title, or null when its
+     * name decides the item. 0 says the database did not answer, so the file is not registered now.
+     *
+     * A name whose numbers stay the same, or that holds none any more, says nothing new about the
+     * episode, and Sonarr or a person may have placed the file on an episode its name never gave.
+     * The name still decides where it gives the very episodes the file is on, because the part is
+     * read from the folder then, and for a side file whose name holds no number, which belongs to
+     * the series.
+     */
+    private function keptByName(ScannedFile $scanned, int $titleId, int $earlierFileId): ?int
+    {
+        if ($scanned->mediaKind !== MediaKind::Series) {
+            return null;
+        }
+        $read = $this->mediaFileRepository->findFileById($earlierFileId)->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return 0;
+        }
+        $itemId = $read->getValue()->mediaItemId ?? 0;
+        $title = $this->mediaItemIdentityResolver->titleIdOfItem($itemId)->log($this->resultHandler, __METHOD__);
+        if ($title->isFailure()) {
+            return 0;
+        }
+        if ($itemId < 1 || $title->getValue() !== $titleId) {
+            return null;
+        }
+        $numbered = $scanned->volumeNumber !== null && $scanned->entryNumbers !== [];
+        if (!$numbered && $scanned->fileExtension !== '' && !FileTypeService::isPrimaryMediaExtension($scanned->fileExtension)) {
+            return null;
+        }
+        $moves = $this->mediaItemIdentityResolver->takesOtherEpisodes($itemId, $read->getValue()->filePath ?? '', $scanned->filePath)->log($this->resultHandler, __METHOD__);
+        if ($moves->isFailure()) {
+            return 0;
+        }
+        $isOnThem = $numbered ? $this->mediaItemIdentityResolver->isOnEpisodes($itemId, $scanned->volumeNumber, $scanned->entryNumbers)->log($this->resultHandler, __METHOD__) : null;
+        if ($isOnThem?->isFailure() === true) {
+            return 0;
+        }
+
+        return $moves->getValue() || $isOnThem?->getValue() === true ? null : $itemId;
     }
 
     /**

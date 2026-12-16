@@ -56,6 +56,12 @@ final class SetEpisodeOrderRefusalTest extends EpisodeOrderDatabaseTest
         $this->read('order:tvdbDvd');
         $this->exec("UPDATE mediaserver_titles SET guid = 'plex://show/feedface' WHERE remote_id = '900'");
 
+        self::assertSame(
+            'Plex shows this series under a new ID, and Tabularr could not check whether it is still the same show, because it knows the episode IDs of too few episodes of the series. Look at the series in Plex to see which show it is.',
+            $this->onTheCard(),
+            'With fewer than three episodes of the series no sync can check the ID, so the card promises none.',
+        );
+        $this->knowsEnoughEpisodes();
         self::assertSame('Plex shows this series under a new ID. The next sync of Plex checks whether it is still the same show.', $this->onTheCard());
 
         self::assertSucceeded($this->sameShowAnswers()->keep(2, '900', $this->orders->guid, 'tmdb:1', \App\MediaServer\EpisodeOrders\SameShowAnswerRepository::FAILED));

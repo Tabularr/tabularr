@@ -1306,7 +1306,7 @@ final class RenameFilesTest extends TestCase
         $merge->method('mergeTitles')->willReturn(Result::success());
         $items = $this->createMock(RenumberedItems::class);
         $items->method('itemOf')->willReturn(Result::successWithInt(0));
-        $items->expects(self::atMost(1))->method('follow')->with(1, $this->tmp . '/Season 02/Show - S02E01.mkv')->willReturn(Result::successWithArray(['before' => [9], 'after' => [4]]));
+        $items->expects(self::atMost(1))->method('follow')->with(1, $this->tmp . '/Season 02/Show - S02E01.mkv')->willReturn(Result::successWithArray(['before' => [9], 'after' => [4], 'shared' => false]));
 
         return new EpisodeRenameRunFactory($repository, $items, $map, $merge, $service, $broadcaster, new ResultHandler(FileTransferFactory::silentLogger()), $planner ?? self::createStub(EpisodeRenamePlanner::class), $this->writers(), $this->plexmatchNumbers());
     }
