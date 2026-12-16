@@ -126,6 +126,7 @@ final class ReadNewSubtitlesExtractionWaitTest extends TestCase
         $logger = self::createStub(LoggerInterface::class);
         $checks = self::createStub(SubtitleChecks::class);
         $checks->method('settings')->willReturn(new NewSubtitleSettings(true, ['EN'], true, true));
+        $checks->method('readOwedLanguages')->willReturn(Result::successWithArray([]));
         $checks->method('listingsByIds')->willReturnCallback(static fn(array $ids): Result => Result::successWithArray(array_map(
             static function (mixed $id): NewSubtitleListing {
                 $id = RowCast::int($id);

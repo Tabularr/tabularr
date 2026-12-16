@@ -1207,12 +1207,11 @@ class SubtitleCheckRepository
      */
     public static function scope(NewSubtitleSettings $settings): SqlFragment
     {
+        $languages = SubtitleLanguageList::holdsOneOf('n.language', ':scope_languages', array_values($settings->languages));
+
         return new SqlFragment(
-            '((n.language IS NULL AND :scope_no_language = 1) OR ' . SubtitleLanguageList::holdsOneOf('n.language', ':scope_languages') . ')',
-            [
-                ':scope_no_language' => [$settings->listNoLanguage ? 1 : 0, SQLITE3_INTEGER],
-                ':scope_languages' => [Json::encodeValue(array_values($settings->languages)) ?? '[]', SQLITE3_TEXT],
-            ],
+            '((n.language IS NULL AND :scope_no_language = 1) OR ' . $languages->sql . ')',
+            [':scope_no_language' => [$settings->listNoLanguage ? 1 : 0, SQLITE3_INTEGER], ...$languages->bindings],
         );
     }
 
@@ -1247,8 +1246,9 @@ class SubtitleCheckRepository
         };
         if ($withLanguages && $filter->languages !== []) {
             $codes = array_values(array_filter($filter->languages, static fn(string $code): bool => $code !== NewSubtitleFilter::NO_LANGUAGE));
-            $where .= ' AND (' . SubtitleLanguageList::holdsOneOf('n.language', ':filter_languages') . ' OR (:filter_no_language = 1 AND n.language IS NULL))';
-            $bindings[':filter_languages'] = [Json::encodeValue($codes) ?? '[]', SQLITE3_TEXT];
+            $languages = SubtitleLanguageList::holdsOneOf('n.language', ':filter_languages', $codes);
+            $where .= ' AND (' . $languages->sql . ' OR (:filter_no_language = 1 AND n.language IS NULL))';
+            $bindings = [...$bindings, ...$languages->bindings];
             $bindings[':filter_no_language'] = [in_array(NewSubtitleFilter::NO_LANGUAGE, $filter->languages, true) ? 1 : 0, SQLITE3_INTEGER];
         }
         if ($filter->search !== '') {
