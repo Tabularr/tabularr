@@ -99,8 +99,8 @@ final readonly class TitleFolderNameOptions
         ],
     ];
 
-    /** A tag that holds an ID, in brackets or braces, in any spelling a media server or a media manager reads. */
-    private const string ID_TAG = '/([\[{](?:tvdb|tmdb|imdb|tvmaze|anidb|anilist|mal)(?:id)?[-=][^\[\]{}]*[\]}])/i';
+    /** A tag that holds an ID, in brackets, braces, or parentheses, in any spelling a media server or a media manager reads. */
+    private const string ID_TAG = '/([\[{](?:tvdb|tmdb|imdb|tvmaze|anidb|anilist|mal)(?:id)?[-=][^\[\]{}]*[\]}]|' . TitleFolderCut::ID_TAG_IN_PARENTHESES . ')/i';
 
     public function __construct(
         private TaskRunOptions $taskRunOptions,

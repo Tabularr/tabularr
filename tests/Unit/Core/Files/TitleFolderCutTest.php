@@ -51,16 +51,25 @@ final class TitleFolderCutTest extends TestCase
         );
     }
 
-    /** A folder with nothing after its title would end in a dot, which Windows keeps in no folder name, so it is never cut. */
-    public function testAFolderWithNothingAfterItsTitleIsNeverCut(): void
+    /** Windows keeps no folder name that ends in a dot, so the cut of a folder with nothing after its title has no three dots. */
+    public function testAFolderWithNothingAfterItsTitleIsCutWithoutDots(): void
     {
-        self::assertNull(TitleFolderCut::cut('Some Long Folder Name Without a Year or Any Tag', 5, 5));
+        self::assertSame('Some Long Folder Name Without a Year or Any', TitleFolderCut::cut('Some Long Folder Name Without a Year or Any Tag', 4, 5));
+        self::assertSame('Some Long Folder Name', TitleFolderCut::cut('Some Long Folder Name - Without', 5, 5), 'no loose dash is left at the end');
+        self::assertNull(TitleFolderCut::cut('Some Long Folder Name', 5, 20), 'its floor still holds');
         self::assertSame(['Some Long Folder Name', ''], TitleFolderCut::split('Some Long Folder Name'), 'its title is the whole name');
     }
 
     public function testATitleNoLongerThanItsFloorIsNeverCut(): void
     {
         self::assertNull(TitleFolderCut::cut('Short Title Here (2020) {tmdb-1}', 1, 20));
+    }
+
+    public function testAnIdTagInParenthesesStays(): void
+    {
+        self::assertSame('A Journey Through... (tvdb-442839)', TitleFolderCut::cut('A Journey Through Another World (tvdb-442839)', 10, 5));
+        self::assertSame(['A Journey', ' (2024) (tmdbid=7)'], TitleFolderCut::split('A Journey (2024) (tmdbid=7)'));
+        self::assertSame(['A Journey (Mal-Adjusted)', ''], TitleFolderCut::split('A Journey (Mal-Adjusted)'));
     }
 
     public function testSplitSeparatesTheTitleFromTheYearAndTags(): void

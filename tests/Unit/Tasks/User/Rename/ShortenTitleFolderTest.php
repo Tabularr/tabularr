@@ -466,6 +466,17 @@ final class ShortenTitleFolderTest extends TestCase
         self::assertSame(['move A Journey Through Another World - Raising Kids... (2024)'], $this->asked);
     }
 
+    /** It is cut also when its name holds nothing but its title, and then has no three dots at its end. */
+    public function testAFolderWithNothingButItsTitleIsCut(): void
+    {
+        [$one, , $batch] = $this->twoEpisodes('A Journey Through Another World - Raising Kids While Adventuring Again');
+
+        $this->runTask($batch, true, ['shorten_title_folder' => true]);
+
+        self::assertTrue($batch->getOutcome($one)?->wouldChange, $this->text($batch, $one));
+        self::assertSame(['move A Journey Through Another World - Raising Kids While'], $this->asked);
+    }
+
     public function testATitleNoMediaManagerHoldsKeepsItsFolderAndItsFilesFail(): void
     {
         [$one, , $batch] = $this->twoEpisodes();
