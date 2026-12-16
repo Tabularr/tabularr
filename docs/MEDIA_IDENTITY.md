@@ -321,7 +321,8 @@ else. A series that lacks the episode of the new name gets it, as it does for a 
 - A file of two episodes moves to both episodes of its new name.
 - Two files that swap their numbers each move to the other's episode in the one scan that finds them.
   Where they swapped their whole names, each path holds the other's bytes, so the scan tells the two
-  apart by their content hashes.
+  apart by their content hashes: a file came from another path where the newest row with its bytes is at
+  another path, so two names swapped back are told apart too.
 - File History goes with the file, because it follows the file's rows and paths. A subtitle renamed
   with the video goes along, and one that kept its name stays on the episode that name gives, because
   its name no longer belongs to the video.
@@ -352,7 +353,11 @@ second scan move nothing. No file on disk changes, so the folder watcher sees no
   one, so a file renamed or moved outside Sonarr goes by its new name until Sonarr has read it again.
   Two files that swapped their names outside Sonarr are each found at a path Sonarr still lists for the
   other, so `SonarrFilePlacer::withAnotherFilesRecord()` leaves such a record out: its size is that of
-  the file that was at the path before, and the bytes there now came from another path of the series.
+  a file that was at the path before, and a file that had been at another path of the series came there
+  since. That still holds after a task rewrote the file at its new path, and for two names swapped back.
+  A file that was only rewritten at its own path keeps its record, whatever its size is now. Two files
+  of the very same size cannot be told apart this way, so they stay where Sonarr has their paths. When
+  the database does not answer which files these are, the sync places none of the series.
 - A file Sonarr does not list, a series no Sonarr manages, and a Sonarr that is off, gone, or does not
   answer move nothing. The file stays where it is.
 - The file joins the item its episodes already have, as another version of it, and otherwise its own item
@@ -367,6 +372,14 @@ second scan move nothing. No file on disk changes, so the folder watcher sees no
   own, or, when it names only the episode, to the one video of its folder that numbers that episode,
   `MediaItemIdentityResolver::itemOfItsPlacedVideo()`. So a subtitle that arrives later, named with the
   old number, joins the video and not the episode of that number.
+
+A sync can move a file while a task works. Nothing a task writes speaks of the episode the file left:
+
+- Rename from Template reads the values of all its files at the first one, so it reads a file's own again
+  right before its rename, once it holds the file, and makes the name anew where they changed.
+- Write NFO Files asks again which episodes the video is on once it holds the file, and plans anew.
+- The write that records a rename, a move, or a converted file reads the file's item under the write lock,
+  so the new row is on the episode the file is on then.
 
 A file whose name holds no number and that no Sonarr lists stays on no episode.
 
@@ -888,7 +901,9 @@ whatever number the server gives it, because that entry is the episode the serve
 row keeps the server's own season and episode numbers, which an NFO file or an absolute order makes
 differ from the file's name, and changes no number of the episode itself. A file of several episodes,
 or an episode whose entry holds a second item, takes no row the server numbers differently, so no
-episode carries another episode's name. A server such as Plex lists a file of two episodes, such
+episode carries another episode's name. A server gives a file named by its air date no episode number at
+all where it finds no episode by that date, and such a row names no other episode, so a file of several
+episodes keeps it on the first. A server such as Plex lists a file of two episodes, such
 as `S01E01E02`, as two leaves that share the file, and when the app reads that name as one episode,
 the leaf of the second episode finds the file's single entry. It takes that entry only while no row
 of the same connection on it names the entry's own number, and the leaf that names the entry by its

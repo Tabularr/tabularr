@@ -845,7 +845,9 @@ describes, so no episode carries another episode's name.
   it sorts an anime series kept under absolute numbers into seasons.
 - A file of several episodes, or an episode whose entry holds a second item, such as the second
   part of a split episode, is skipped when the server's numbers name no entry of its item,
-  because the row could name only one of the episodes.
+  because the row could name only one of the episodes. Where the server gives the file no episode number
+  at all, as Plex, Jellyfin, and Emby do for a file named by its air date whose date they find no episode
+  of, the row names no other episode, so a file of several episodes keeps it on the first of them.
 - Plex lists a file of two episodes, such as `S01E01E02`, as two leaves that share the file, and
   when the app reads that name as one episode, the second leaf's numbers name no entry of the
   file, which has a single entry. That leaf attaches there only while no row of the same connection on the

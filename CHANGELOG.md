@@ -796,7 +796,8 @@ All notable changes to this project are documented here. The format follows
   S01E02 on its Episode Matching card and in the Media Table. Every rename now moves the file to the
   episode of its new number, whether Sonarr, Tabularr, or you renamed it. Its File History, the
   subtitles renamed with it, and the episode you chose for it go along, and another version that keeps
-  its name stays where it is.
+  its name stays where it is. Rename from Template and Write NFO Files use the episode a file is on when
+  they come to it, also when a read of Sonarr moved it after the run began.
 - **Library — Each file is on the episode Sonarr has it on, in the whole app.** A file whose name says
   S01E02 that Sonarr has on S01E03 was right on its Episode Matching card, while the Media Table showed
   Episode 2, Rename from Template named it as S01E02, and Write NFO Files wrote the title of S01E02 into
@@ -809,7 +810,9 @@ All notable changes to this project are documented here. The format follows
   reads no episode number in such a file name, so the file was on no episode. It is now on the episode
   Sonarr has it on. For a file that it finds before Sonarr has it, Tabularr asks Sonarr again an hour
   and a day later. The dialogs of the *In Plex*, *In Emby*, and *In Jellyfin*
-  columns of an Episode Matching card give its air date in place of S01E00.
+  columns of an Episode Matching card give its air date in place of S01E00, and the episode title its
+  file name gives. That title also counts for its match, and the card offers Rename in Sonarr when
+  Sonarr has another title for the episode.
 - **Connections — Set Episode Order says only what Tabularr checked of a new Plex ID.** A run said that
   Plex now matches a series to another show when Plex had only given the series a new ID, which it also
   does for the same show. It now says that the ID is new and that the next sync checks it, and it names

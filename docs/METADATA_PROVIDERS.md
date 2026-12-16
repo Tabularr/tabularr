@@ -1165,8 +1165,8 @@ file's series, because the read names the files by their old names, and a media 
 kept read through `MediaServerKeptReadWatch` when it sees a file of the series at a path the read does
 not hold, as after Sonarr renamed the file on its own.
 
-A file's own episode title, the words after its number with the release's tags taken off, decides
-its match where it names exactly one of the provider's episodes, by the same name or one at least
+A file's own episode title, the words after its number, or after the air date a daily series' file has in
+place of a number (`AirDateName`), with the release's tags taken off, decides its match where it names exactly one of the provider's episodes, by the same name or one at least
 0.85 alike, such as "The End" for "The End?", but a title that is a name and a Roman numeral, such
 as Atomic Puppet's "AP vs. Disastro II", names the second of that name where another file's title
 names it whole. `EpisodeMatchRun::titleTarget()` reads it. The title
@@ -1711,7 +1711,9 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   the table's. It counts files, as the dialog of the cell lists them, each once by the worst of what
   the server shows for it: wrong before missing, and missing before not known. A second file of an
   episode counts beside the first, and a file of two episodes, or one that two libraries of the
-  server hold, counts once. An episode a server shows with no ID, no air date, and no title of its own,
+  server hold, counts once. A file the server holds whose item the sync kept on no episode, as that of a
+  file of two episodes the server numbers as neither, is not known and not missing
+  (`ShownEpisodeRepository::filesHeldWithoutARow()`). An episode a server shows with no ID, no air date, and no title of its own,
   where it gives no episode of the series an ID, as Jellyfin does that could not look the series up,
   is not known in the cell and in the dialog alike (`ServerEpisode::tellsNothing()`). It is missing
   where the server gives the series' other episodes their IDs, or says itself that it matched the
