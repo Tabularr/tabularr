@@ -535,7 +535,7 @@ final class EpisodeOrderReaches
             return $panel($no[0], $no[1]);
         }
         if ($line->fitsEvery()) {
-            return $panel(EpisodeOrderReach::NOT_NEEDED, 'Every file has its own episode number in this order.');
+            return $panel(EpisodeOrderReach::NOT_NEEDED, 'Every episode is at its own episode number in this order.');
         }
         if ($line->waitsForAPerson()) {
             return $panel(EpisodeOrderReach::NOT_KNOWN, self::waitsForAPerson($row, $line, 'Tabularr cannot tell yet whether the files need a rename to this order'));

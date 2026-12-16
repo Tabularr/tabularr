@@ -1694,7 +1694,8 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   group whose order in Tabularr has every episode there is Episode: Matched. Every text about that
   count says episodes, the line under a card's title, the tooltips of Wrong Order, No Perfect Match,
   and Matched, the Episode Matching lines of the Metadata Matches overview, and a provider's panel
-  alike, while the Files on Disk and `.plexmatch` Files panels speak of the files. The code keeps the names
+  and the Files on Disk panel alike, while the `.plexmatch` Files panel, which says Not needed only
+  where Plex also shows every file right, speaks of the files. The code keeps the names
   `Fits` and `EpisodeOrderFit`.
 - A series whose files are not counted yet is in none. The view's count leaves Episode: Not Fetched, Shows
   Right, and Hidden out. The overview counts Episode: No Match, both of its halves, as what waits in the

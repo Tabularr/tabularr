@@ -607,7 +607,8 @@ final class EpisodeOrderReachesTest extends TestCase
         self::assertSame('Correct the episodes of this series on TMDB, so this order has every episode at its own number.', $at(0)->why);
         self::assertSame('Correct this episode group on TMDB, so it has every episode at its own number.', $at(1)->why);
         self::assertSame('Correct the episodes of this order on TVDB, so it has every episode at its own number.', $at(2)->why);
-        self::assertSame('Every episode is at its own episode number in this order.', self::row([self::dvd()], [self::tabularr(0)])->reaches(0, new DateFormatter())[2]->why);
+        $fits = self::row([self::dvd()], [self::tabularr(0)])->reaches(0, new DateFormatter());
+        self::assertSame(['Every episode is at its own episode number in this order.', 'Every episode is at its own episode number in this order.'], [$fits[1]->why, $fits[2]->why], 'The Files on Disk and provider panels say alike that no episode is at another number.');
     }
 
     /**
