@@ -25,10 +25,20 @@ use ReflectionUnionType;
  */
 final class TasksThatReadConnectionsTest extends TestCase
 {
+    /** Why a task that only adds files to the library reads no connection. */
+    private const string FOLLOWS_A_FOLDER = 'it reads nothing for its own work, and only a file of a title folder the library does not hold has LiveFileRegistrar ask whether a title moved there, where no answer adds the file as a new one';
+
     /**
      * The tasks the walk reaches a connection's client from although they read none, each with why.
      */
     private const array READ_NONE = [
+        \App\Tasks\System\BackupCopyRestoreSystemTask::class => self::FOLLOWS_A_FOLDER,
+        \App\Tasks\System\FileRestoreSystemTask::class => self::FOLLOWS_A_FOLDER,
+        \App\Tasks\User\Convert\EditTracks::class => self::FOLLOWS_A_FOLDER,
+        \App\Tasks\User\Manage\AcceptStagedOutput::class => self::FOLLOWS_A_FOLDER,
+        \App\Tasks\User\Manage\JoinVideoParts::class => self::FOLLOWS_A_FOLDER,
+        \App\Tasks\User\Manage\SplitMultiEpisodeFile::class => self::FOLLOWS_A_FOLDER,
+        \App\Tasks\User\Metadata\WritePlexmatchFiles::class => self::FOLLOWS_A_FOLDER,
         \App\Tasks\System\BackUpDatabaseSystemTask::class => 'a backup restores nothing, and the walk passes through the settings restore, which a restore task runs',
         \App\Tasks\System\ChangeMediaLocationSystemTask::class => 'it rewrites stored paths and library settings, and a media server is read by the sync it starts',
         \App\Tasks\System\PurgeScannedDataSystemTask::class => 'it deletes stored rows, and a media server is read by the sync it starts',
