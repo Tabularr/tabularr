@@ -31,6 +31,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
 use App\Library\Exclusions\ScanExclusionPolicy;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
@@ -479,7 +480,13 @@ final class LidarrKnownArtistLookupTest extends RecordedSyncDatabaseTest
         foreach (['first', 'second', 'third'] as $sync) {
             $stats = $service->syncForce(preferBulkPathLookup: true);
             self::assertSame(1, $stats->unlisted()->total(), "The $sync sync counts the album as one Lidarr does not have.");
-            self::assertSame([self::MUSIC], array_map(static fn(string $name): string => (string) (json_decode(substr($name, strlen('notListed:')), true)[1] ?? ''), array_keys(array_filter($stats->unlisted()->toCounts(), static fn(string $name): bool => str_starts_with($name, 'notListed:'), ARRAY_FILTER_USE_KEY))), "The $sync sync counts it in its library folder.");
+            $folders = [];
+            foreach (array_keys($stats->unlisted()->toCounts()) as $name) {
+                if (str_starts_with($name, 'notListed:')) {
+                    $folders[] = Cast::toString(Json::decodeArrayOrEmpty(substr($name, strlen('notListed:')))[1] ?? '');
+                }
+            }
+            self::assertSame([self::MUSIC], $folders, "The $sync sync counts it in its library folder.");
             self::assertSame(0, $stats->getFailed(), "The $sync sync fails no title.");
             self::assertSame([], $stats->getUnplacedTitleIds(), "The $sync sync leaves the album to no later scan.");
         }
