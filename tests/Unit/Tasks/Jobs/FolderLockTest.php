@@ -23,6 +23,7 @@ use App\Tasks\Jobs\RunReach;
 use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\Jobs\WholeLibraryFolders;
 use App\Tasks\User\Convert\ConvertToMkv;
+use App\Tasks\User\Convert\ConvertToMp4;
 use App\Tasks\User\Convert\RemoveImageTracks;
 use App\Tasks\User\Manage\MoveFiles;
 use App\Tasks\User\Rename\RenameFromMediaInfo;
@@ -317,13 +318,62 @@ final class FolderLockTest extends TestCase
         $this->job(2, MoveFiles::class, 'running', ['/tv/Other/b.mkv'], getmypid() ?: 0);
         $this->startedAgo(2, 30);
         $this->job(3, RenameFromMediaInfo::class, 'queued', ['/tv']);
-        $this->job(4, ConvertToMkv::class, 'queued', ['/tv/Other']);
+        $this->job(4, CleanSubtitleFiles::class, 'queued', ['/tv/Other']);
         $this->job(5, CleanSubtitleFiles::class, 'queued', ['/tv/Other/c.mkv']);
         $this->job(6, CleanSubtitleFiles::class, 'queued', ['/tv/Third/d.mkv']);
 
         self::assertSame(6, $this->next($repo), 'The run on the folder waits for a short one, so the run on its file waits behind it.');
         $this->end(2);
         self::assertSame(4, $this->next($repo));
+    }
+
+    /**
+     * A conversion never goes ahead of a waiting run on its files, also once that one gave up its
+     * turn, because conversions that start one after another would keep it waiting for as long as
+     * their whole line takes. Every other run goes ahead of both, and a conversion of other files
+     * starts as it always did.
+     */
+    public function testAConversionNeverGoesAheadOfAWaitingRunOnItsFiles(): void
+    {
+        $repo = $this->repo(HostPlatform::Linux);
+        $this->job(1, ConvertToMkv::class, 'running', ['/tv/Show/a.mp4'], getmypid() ?: 0);
+        $this->startedAgo(1, SettingsRegistry::QUEUE_TURN_YIELD_SECONDS + 60);
+        $this->job(2, RenameFromMediaInfo::class, 'queued', ['/tv']);
+        $this->job(3, ConvertToMkv::class, 'queued', ['/tv/Show/b.mp4']);
+        $this->job(4, ConvertToMp4::class, 'queued', ['/tv/Other/c.mkv']);
+        $this->job(5, ConvertToMkv::class, 'queued', ['/movies/d.mp4']);
+        $this->job(6, MoveFiles::class, 'queued', ['/tv/Third/e.mkv']);
+        $this->job(7, CleanSubtitleFiles::class, 'queued', ['/tv/Show/b.mp4']);
+
+        self::assertSame(5, $this->next($repo), 'A conversion of a movie is held back by nothing.');
+        self::assertSame(6, $this->next($repo));
+        self::assertSame(7, $this->next($repo), 'A conversion that waits holds back no other run on its file.');
+        self::assertNull($this->next($repo), 'Neither conversion in the library starts.');
+
+        $this->end(1);
+        self::assertNull($this->next($repo));
+        $this->end(6);
+        $this->end(7);
+        self::assertSame(2, $this->next($repo), 'The rename starts as soon as nothing at work holds its files.');
+        self::assertNull($this->next($repo));
+        $this->end(2);
+        self::assertSame(3, $this->next($repo));
+        self::assertSame(4, $this->next($repo));
+    }
+
+    /** A conversion that waits for a short run too gives its turn up with the run before it, so a later import is not kept behind both. */
+    public function testAConversionBehindARunThatGaveUpItsTurnHoldsBackNoImport(): void
+    {
+        $repo = $this->repo(HostPlatform::Linux);
+        $this->job(1, ConvertToMkv::class, 'running', ['/tv/Show/a.mp4'], getmypid() ?: 0);
+        $this->startedAgo(1, SettingsRegistry::QUEUE_TURN_YIELD_SECONDS + 60);
+        $this->job(2, MoveFiles::class, 'running', ['/tv/Other/b.mkv'], getmypid() ?: 0);
+        $this->startedAgo(2, 30);
+        $this->job(3, RenameFromMediaInfo::class, 'queued', ['/tv']);
+        $this->job(4, ConvertToMkv::class, 'queued', ['/tv/Other']);
+        $this->job(5, CleanSubtitleFiles::class, 'queued', ['/tv/Other/c.mkv']);
+
+        self::assertSame(5, $this->next($repo));
     }
 
     /** A run that waits for its own task's limit holds no turn, so it keeps nothing else from starting. */

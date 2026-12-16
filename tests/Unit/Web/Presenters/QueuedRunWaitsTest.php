@@ -12,6 +12,7 @@ use App\Tasks\Jobs\WholeLibraryFolders;
 use App\Tasks\System\RebuildFileAddedDatesSystemTask;
 use App\Tasks\System\RebuildTitleMetadataSystemTask;
 use App\Tasks\User\Convert\ConvertToMkv;
+use App\Tasks\User\Convert\ConvertToMp4;
 use App\Tasks\User\Rename\RenameFromMediaInfo;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use App\Web\Presenters\QueuedRunWaits;
@@ -124,6 +125,24 @@ final class QueuedRunWaitsTest extends TestCase
         $old = [$converting(SettingsRegistry::QUEUE_TURN_YIELD_SECONDS), $waits, $later];
         self::assertSame('Waiting for Convert to MKV #40 to finish.', self::lineFor($old, $waits));
         self::assertSame(self::STORED, self::lineFor($old, $later));
+    }
+
+    /** A conversion names the run it stays behind, also once that run gave up its turn, and a later run on its file names neither. */
+    public function testAConversionNamesTheWaitingRunItStaysBehind(): void
+    {
+        $converting = self::job(50, TaskKeys::of(ConvertToMkv::class), 'running', null, ['/tv/Show/a.mp4'], [], DbClock::fromTimestamp(time() - SettingsRegistry::QUEUE_TURN_YIELD_SECONDS));
+        $renames = self::job(51, TaskKeys::of(RenameFromMediaInfo::class), 'queued', null, ['/tv']);
+        $conversion = self::job(52, TaskKeys::of(ConvertToMp4::class), 'queued', null, ['/tv/Other/b.mkv']);
+        $repeat = self::job(53, TaskKeys::of(ConvertToMkv::class), 'queued', null, ['/tv/Other/b.mkv']);
+        $elsewhere = self::job(54, TaskKeys::of(ConvertToMkv::class), 'queued', null, ['/movies/c.mp4']);
+        $cleans = self::job(55, TaskKeys::of(CleanSubtitleFiles::class), 'queued', null, ['/tv/Other/b.mkv']);
+        $active = [$converting, $renames, $conversion, $repeat, $elsewhere, $cleans];
+
+        self::assertSame('Waiting for Convert to MKV #50 to finish.', self::lineFor($active, $renames));
+        self::assertSame('Waiting for Rename from MediaInfo #51 to finish.', self::lineFor($active, $conversion));
+        self::assertSame('Waiting for Convert to MP4 #52 to finish.', self::lineFor($active, $repeat));
+        self::assertSame(self::STORED, self::lineFor($active, $elsewhere));
+        self::assertSame(self::STORED, self::lineFor($active, $cleans));
     }
 
     /** @param list<TaskJob> $active */

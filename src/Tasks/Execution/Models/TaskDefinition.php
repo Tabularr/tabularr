@@ -98,6 +98,7 @@ class TaskDefinition
      * @param bool $resultListsRemovedFiles Whether the results view lists every file the run settled, removed ones included.
      * @param bool $removesFiles Whether the task takes its files out of the library and puts nothing made from them in their place.
      * @param bool $movesFiles Whether the task declares that it renames, moves, or deletes the files it is given.
+     * @param bool $neverGoesAhead Whether a run of the task never starts ahead of an earlier run that waits on the same files.
      * @param bool $targetNotices Whether the Run Task panel asks what to say of the chosen files above the options.
      * @param string $fixedTarget What a task that ignores files and folders covers, as Run Task names it, or empty.
      * @param array<string, list<ExternalTool>> $toolsFor The tools the task runs for some files only, keyed by those files.
@@ -172,6 +173,7 @@ class TaskDefinition
         private readonly bool $targetsTableView = false,
         private readonly bool $removesFiles = false,
         private readonly bool $movesFiles = false,
+        private readonly bool $neverGoesAhead = false,
         private readonly bool $targetNotices = false,
         private readonly string $fixedTarget = '',
         array $toolsFor = [],
@@ -418,6 +420,15 @@ class TaskDefinition
     public function movesFiles(): bool
     {
         return $this->movesFiles || $this->renamesOnly || $this->removesFiles;
+    }
+
+    /**
+     * Whether a run of the task never starts ahead of an earlier run that waits on the same files,
+     * also once that run gave up its turn, as {@see \App\Tasks\Execution\QueuedJobGate} says.
+     */
+    public function neverGoesAhead(): bool
+    {
+        return $this->neverGoesAhead;
     }
 
     public function writesFiles(): bool

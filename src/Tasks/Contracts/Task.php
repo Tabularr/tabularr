@@ -306,6 +306,14 @@ class Task
         // and any other run on a library works beside them. TaskMovesFilesInventoryTest names
         // each task's answer. See docs/TASK_ENGINE.md "Which runs take turns on a path".
         public readonly bool               $movesFiles = false,
+        // neverGoesAhead: whether a run of the task never starts ahead of an earlier run that
+        // waits on the same files. A waiting run gives up its turn once a run it waits for has
+        // been at work for ten minutes, so that a new import does not wait for hours. A task
+        // whose runs each take long and may overlap, such as a conversion, declares this,
+        // because a line of its runs would otherwise keep the waiting run from ever starting.
+        // TaskNeverGoesAheadInventoryTest names the built-in tasks that declare it. See
+        // docs/TASK_ENGINE.md "Which runs take turns on a path".
+        public readonly bool               $neverGoesAhead = false,
         // targetNotices: whether App\Web\Services\TaskTargetNotices has something to say of the
         // chosen files before the run, such as a title a media manager would name back. The Run
         // Task panel asks for it above the options.
