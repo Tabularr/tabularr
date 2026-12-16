@@ -4713,6 +4713,18 @@ final class SettingsRegistry
     public const int MEDIASERVER_ORDER_FOLLOW_UP_HOLD_SECONDS = 30;
 
     /**
+     * When Finish Media Server Reads reads a series again between its owed reads after Set Episode
+     * Order changed its order, in seconds after the change: 2, 3, and 4 minutes, between the owed
+     * reads 1 and 5 minutes after it. A server that moves no file in the first minute and then moves
+     * them all so has its counts on the series' card within a minute, rather than at the read 5
+     * minutes after the change. Each read asks the server for the one series, and a read that finds
+     * nothing new changes nothing, see {@see \App\MediaServer\EpisodeOrders\OrderFollowUps::run()}.
+     *
+     * @var list<int>
+     */
+    public const array MEDIASERVER_ORDER_FOLLOW_UP_BETWEEN_READS_SECONDS = [120, 180, 240];
+
+    /**
      * How many days a sync of Plex goes by what it found of a new GUID Plex gave a series before it
      * reads Plex's list again, because Plex can change the list while the GUID stays. One read takes
      * about 0.2 seconds, see {@see \App\MediaServer\EpisodeOrders\SameShowCheck}.

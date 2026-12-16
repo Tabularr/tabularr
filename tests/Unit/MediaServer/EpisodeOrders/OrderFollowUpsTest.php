@@ -183,6 +183,58 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
         self::assertSame([['topic' => MercureTopics::tasks(), 'event' => (new ProviderMatchesChangedEvent([1], redraw: true))->toArray()]], $this->publisher->events);
     }
 
+    /**
+     * A server that moves no file in the first minute after the change and then moves them all has the
+     * series' card count them at the next read between the owed reads 1 and 5 minutes after the
+     * change, 2, 3, and 4 minutes after it, rather than at the read 5 minutes after it. A read between
+     * that finds nothing new counts no owed read, changes neither the card nor its outcome, and tells
+     * no page, and the card still names the owed read as the next one.
+     */
+    public function testASeriesTheServerMovesAfterTheFirstMinuteIsCountedWithinAMinute(): void
+    {
+        $this->setLagging();
+        self::assertSame(1, $this->service()->run(), 'The read a minute after the change finds the files not moved.');
+        self::assertSame('warning', $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue()?->outcomeKind);
+        self::assertSame(120, $this->nextReadAfterChange(), 'The next read is 2 minutes after the change.');
+        $owedAt = time() + \App\Config\SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS[1];
+
+        $this->publisher->events = [];
+        $this->betweenDue(120);
+        self::assertSame(1, $this->service()->run());
+        self::assertSame(1, (int) $this->db->querySingle('SELECT reads FROM runtime.mediaserver_order_follow_ups'), 'A read between counts no owed read.');
+        self::assertSame(180, $this->nextReadAfterChange(), 'The next read is 3 minutes after the change.');
+        self::assertSame([], $this->publisher->events, 'A read that finds nothing new tells no page.');
+        self::assertSame('warning', $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue()?->outcomeKind);
+        $card = parent::followUps()->nextReads([1])->getValue();
+        self::assertSame([], $card, 'The stopped follow-up gives the card no next read, as before.');
+
+        $this->betweenDue(180);
+        $this->orders->catchUp();
+        self::assertSame(1, $this->service()->run());
+
+        self::assertSame(0, $this->owed(), 'The server shows every file in the new order, so the follow-up ends.');
+        $change = $this->changes()->find(2, 'server-a', $this->orders->guid)->getValue();
+        self::assertSame(['', ''], [$change?->outcome, $change?->outcomeKind]);
+        self::assertSame([['topic' => MercureTopics::tasks(), 'event' => (new ProviderMatchesChangedEvent([1], redraw: true))->toArray()]], $this->publisher->events);
+        self::assertLessThanOrEqual($owedAt, time(), 'The test ran before the owed read 5 minutes after the change.');
+    }
+
+    /** While the server is still applying the order, the card names the owed read 5 minutes after the change, not a read between. */
+    public function testTheCardNamesTheOwedReadNotAReadBetween(): void
+    {
+        $this->setLagging();
+        $this->moveFiles(['5102']);
+        self::assertSame(1, $this->service()->run());
+        self::assertSame(120, $this->nextReadAfterChange());
+
+        $next = $this->applying()[1] ?? [];
+
+        self::assertNotSame([], $next);
+        foreach ($next as $at) {
+            self::assertGreaterThanOrEqual(time() + \App\Config\SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS[1] - 5, $at);
+        }
+    }
+
     /** A server that moves files again after the card stopped waiting for them has the card say Updating again. */
     public function testFilesTheServerMovesAfterTheCardStoppedWaitingShowUpdatingAgain(): void
     {
@@ -431,9 +483,28 @@ final class OrderFollowUpsTest extends EpisodeOrderDatabaseTest
         );
     }
 
+    /** Makes the next owed read due, as the time of it passing does, past every read between. */
     private function due(): void
     {
-        $this->exec("UPDATE runtime.mediaserver_order_follow_ups SET next_read_at = '2000-01-01 00:00:00'");
+        $this->exec("UPDATE runtime.mediaserver_order_follow_ups SET next_read_at = '2000-01-01 00:00:00', waiting_json = json_remove(waiting_json, '$.owedAt')");
+    }
+
+    /**
+     * Makes the read between two owed reads `$seconds` after the change due, as the time of it passing
+     * does, by moving the change that far back, while the owed read is still to come.
+     */
+    private function betweenDue(int $seconds): void
+    {
+        $this->exec("UPDATE runtime.mediaserver_order_follow_ups SET next_read_at = '2000-01-01 00:00:00', set_at = '" . \App\Core\Utils\DbClock::fromTimestamp(time() - $seconds) . "'");
+    }
+
+    /** How many seconds after the change the follow-up's next read is due. */
+    private function nextReadAfterChange(): int
+    {
+        $row = $this->db->querySingle('SELECT set_at, next_read_at FROM runtime.mediaserver_order_follow_ups', true);
+        self::assertIsArray($row);
+
+        return (int) (\App\Core\Utils\DbClock::parse((string) $row['next_read_at']) - \App\Core\Utils\DbClock::parse((string) $row['set_at']));
     }
 
     private function owed(): int

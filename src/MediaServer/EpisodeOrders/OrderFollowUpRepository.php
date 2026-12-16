@@ -23,8 +23,10 @@ use App\Core\Utils\RowCast;
  * Keeps the series whose new order a media server did not show yet in
  * `runtime.mediaserver_order_follow_ups`. Each row is read again at the times of
  * {@see SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS} after the change, as an owed read of
- * a file is, and ends at the last of them. A row's `waiting_json` holds the files that wait and
- * whether the follow-up is stopped, see {@see OrderFollowUp}, because only the follow-up reads and
+ * a file is, and ends at the last of them, and between its owed reads at the times of
+ * {@see SettingsRegistry::MEDIASERVER_ORDER_FOLLOW_UP_BETWEEN_READS_SECONDS} after the change, which
+ * count no owed read. A row's `waiting_json` holds the files that wait, whether the follow-up is
+ * stopped, and the time of the next owed read while a read between comes first, see {@see OrderFollowUp}, because only the follow-up reads and
  * the card's question about it need the mark. Everything here can be lost, because the series' other
  * reads still follow what the server shows.
  */
@@ -107,6 +109,7 @@ class OrderFollowUpRepository
             RowCast::string($row['outcome_kind'] ?? null),
             DbClock::parse(RowCast::string($row['set_at'] ?? null)) ?? 0,
             $kept['stopped'],
+            $kept['owedAt'],
         );
     }
 
@@ -182,7 +185,7 @@ class OrderFollowUpRepository
         $titles = SqlBoundList::in('media_title_id', array_values(array_unique($titleIds)), new SqlPlaceholderAllocator());
         /* sql-identifier: the bound list is a placeholder list of this method */
         $rows = $this->runner->fetchAll(
-            'SELECT media_title_id, connection_id, set_at, reads, next_read_at FROM "runtime"."mediaserver_order_follow_ups"
+            'SELECT media_title_id, connection_id, set_at, reads, next_read_at, waiting_json FROM "runtime"."mediaserver_order_follow_ups"
               WHERE ' . $titles->sql . ' AND COALESCE(json_extract(CASE WHEN json_valid(waiting_json) THEN waiting_json END, \'$.stopped\'), 0) = 0',
             $titles->bindings,
             'episode order follow-ups of series',
@@ -194,7 +197,9 @@ class OrderFollowUpRepository
         $next = [];
         $now = time();
         foreach ($rows->getValue() as $row) {
-            $nextReadAt = DbClock::parse(RowCast::string($row['next_read_at'] ?? null)) ?? 0;
+            // A read between the owed reads is not one the card names, so the card names the owed read after it.
+            $owedAt = self::waitingOf(RowCast::string($row['waiting_json'] ?? null))['owedAt'];
+            $nextReadAt = $owedAt > 0 ? $owedAt : DbClock::parse(RowCast::string($row['next_read_at'] ?? null)) ?? 0;
             $setAt = DbClock::parse(RowCast::string($row['set_at'] ?? null));
             $next[RowCast::int($row['media_title_id'] ?? null)][RowCast::int($row['connection_id'] ?? null)] = $setAt === null
                 ? $nextReadAt
@@ -231,20 +236,70 @@ class OrderFollowUpRepository
     public function read(OrderFollowUp $followUp, array $waiting, bool $stopped = false): Result
     {
         $reads = $followUp->reads + 1;
+        $now = time();
+        $owedAt = self::owedReadAt($reads, $now);
+        $nextAt = self::betweenReadAt($followUp->setAt, $now, $owedAt);
 
         return $this->runner->execute(
             'UPDATE "runtime"."mediaserver_order_follow_ups" SET reads = :reads, next_read_at = :next_read_at, waiting_json = :waiting
               WHERE connection_id = :connection_id AND media_title_id = :media_title_id',
             [
                 ':reads'          => [$reads, SQLITE3_INTEGER],
-                ':next_read_at'   => [self::nextReadAt($reads), SQLITE3_TEXT],
-                ':waiting'        => [self::waitingText($waiting, $stopped), SQLITE3_TEXT],
+                ':next_read_at'   => [DbClock::fromTimestamp($nextAt ?? $owedAt), SQLITE3_TEXT],
+                ':waiting'        => [self::waitingText($waiting, $stopped, $nextAt === null ? 0 : $owedAt), SQLITE3_TEXT],
                 ':connection_id'  => [$followUp->connectionId, SQLITE3_INTEGER],
                 ':media_title_id' => [$followUp->titleId, SQLITE3_INTEGER],
             ],
             'note an episode order follow-up read',
             LogCategory::forClass(self::class),
         );
+    }
+
+    /**
+     * Notes a read between two owed reads, which counts no owed read: the files that still wait,
+     * whether the follow-up is stopped, and the next read, which is the next time of
+     * {@see SettingsRegistry::MEDIASERVER_ORDER_FOLLOW_UP_BETWEEN_READS_SECONDS} before the owed read, or the owed read.
+     *
+     * @param list<OrderWaitingFile> $waiting
+     * @return Result<int>
+     */
+    public function readBetween(OrderFollowUp $followUp, array $waiting, bool $stopped): Result
+    {
+        $nextAt = self::betweenReadAt($followUp->setAt, time(), $followUp->owedAt);
+
+        return $this->runner->execute(
+            'UPDATE "runtime"."mediaserver_order_follow_ups" SET next_read_at = :next_read_at, waiting_json = :waiting
+              WHERE connection_id = :connection_id AND media_title_id = :media_title_id AND reads = :reads',
+            [
+                ':next_read_at'   => [DbClock::fromTimestamp($nextAt ?? $followUp->owedAt), SQLITE3_TEXT],
+                ':waiting'        => [self::waitingText($waiting, $stopped, $nextAt === null ? 0 : $followUp->owedAt), SQLITE3_TEXT],
+                ':connection_id'  => [$followUp->connectionId, SQLITE3_INTEGER],
+                ':media_title_id' => [$followUp->titleId, SQLITE3_INTEGER],
+                ':reads'          => [$followUp->reads, SQLITE3_INTEGER],
+            ],
+            'note an episode order follow-up read between its owed reads',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * The first time of {@see SettingsRegistry::MEDIASERVER_ORDER_FOLLOW_UP_BETWEEN_READS_SECONDS}
+     * after the change at `$setAt` that is past `$now` and before the owed read at `$owedAt`, as a
+     * Unix time, or null when none is.
+     */
+    public static function betweenReadAt(int $setAt, int $now, int $owedAt): ?int
+    {
+        if ($setAt <= 0) {
+            return null;
+        }
+        foreach (SettingsRegistry::MEDIASERVER_ORDER_FOLLOW_UP_BETWEEN_READS_SECONDS as $seconds) {
+            $at = $setAt + $seconds;
+            if ($at > $now && $at < $owedAt) {
+                return $at;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -262,7 +317,7 @@ class OrderFollowUpRepository
             'UPDATE "runtime"."mediaserver_order_follow_ups" SET waiting_json = :waiting
               WHERE connection_id = :connection_id AND media_title_id = :media_title_id AND reads = :reads',
             [
-                ':waiting'        => [self::waitingText($waiting, $followUp->stopped), SQLITE3_TEXT],
+                ':waiting'        => [self::waitingText($waiting, $followUp->stopped, $followUp->owedAt), SQLITE3_TEXT],
                 ':connection_id'  => [$followUp->connectionId, SQLITE3_INTEGER],
                 ':media_title_id' => [$followUp->titleId, SQLITE3_INTEGER],
                 ':reads'          => [$followUp->reads, SQLITE3_INTEGER],
@@ -309,13 +364,22 @@ class OrderFollowUpRepository
     /** When the read after `$reads` reads falls due, counted from now. */
     private static function nextReadAt(int $reads): string
     {
-        $delays = SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS;
-
-        return DbClock::fromTimestamp(time() + ($delays[$reads] ?? $delays[array_key_last($delays)]));
+        return DbClock::fromTimestamp(self::owedReadAt($reads, time()));
     }
 
-    /** @param list<OrderWaitingFile> $waiting */
-    private static function waitingText(array $waiting, bool $stopped): string
+    /** When the owed read after `$reads` reads falls due, as a Unix time, counted from `$now`. */
+    private static function owedReadAt(int $reads, int $now): int
+    {
+        $delays = SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS;
+
+        return $now + ($delays[$reads] ?? $delays[array_key_last($delays)]);
+    }
+
+    /**
+     * @param list<OrderWaitingFile> $waiting
+     * @param int $owedAt When the next owed read falls due while a read between comes first, 0 otherwise.
+     */
+    private static function waitingText(array $waiting, bool $stopped, int $owedAt = 0): string
     {
         $rows = array_map(static fn(OrderWaitingFile $file): array => [
             'remoteId' => $file->remoteId,
@@ -330,7 +394,7 @@ class OrderFollowUpRepository
             ],
         ], $waiting);
 
-        return Json::encodeStored(['files' => $rows, 'stopped' => $stopped]) ?? '{"files":[],"stopped":false}';
+        return Json::encodeStored(['files' => $rows, 'stopped' => $stopped] + ($owedAt > 0 ? ['owedAt' => $owedAt] : [])) ?? '{"files":[],"stopped":false}';
     }
 
     /**
@@ -338,16 +402,17 @@ class OrderFollowUpRepository
      * before the stopped mark was stored holds, reads as a follow-up that is not stopped, and a row
      * whose files do not read back whole holds none.
      *
-     * @return array{files: list<OrderWaitingFile>, stopped: bool}
+     * @return array{files: list<OrderWaitingFile>, stopped: bool, owedAt: int}
      */
     private static function waitingOf(string $text): array
     {
         $error = null;
         $kept = Json::decodeStored($text, $error);
         $stopped = is_array($kept) && ($kept['stopped'] ?? null) === true;
+        $owedAt = is_array($kept) && is_int($kept['owedAt'] ?? null) ? $kept['owedAt'] : 0;
         $rows = is_array($kept) && array_key_exists('files', $kept) ? $kept['files'] : $kept;
 
-        return ['files' => self::filesOf($rows) ?? [], 'stopped' => $stopped];
+        return ['files' => self::filesOf($rows) ?? [], 'stopped' => $stopped, 'owedAt' => $owedAt];
     }
 
     /** @return list<OrderWaitingFile>|null null when a file does not read back whole */

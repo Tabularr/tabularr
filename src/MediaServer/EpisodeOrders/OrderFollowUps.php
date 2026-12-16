@@ -73,7 +73,9 @@ class OrderFollowUps
     }
 
     /**
-     * Reads every series whose follow-up is due, and returns how many it read.
+     * Reads every series whose follow-up is due, and returns how many it read. A follow-up is due at
+     * each of its owed reads, and between the first two at the times of
+     * {@see SettingsRegistry::MEDIASERVER_ORDER_FOLLOW_UP_BETWEEN_READS_SECONDS}, see {@see readBetween()}.
      *
      * @param ChangedRows|null $changes Takes every row the reads changed.
      */
@@ -135,18 +137,60 @@ class OrderFollowUps
         }
         $server = $identified->getValue();
         $read = [];
+        $unchanged = [];
+        $now = time();
         foreach ($due as $followUp) {
             if ($followUp->serverId !== $server->id) {
                 // Another server answers at the address now, and the change belongs to the first one.
                 $this->followUps->forget($followUp->connectionId, $followUp->titleId)->log($this->resultHandler, __METHOD__);
                 continue;
             }
-            $this->readSeries($server, $followUp);
+            if ($followUp->readsBetween($now)) {
+                if (!$this->readBetween($server, $followUp)) {
+                    // A read between that found nothing new leaves the series' card and its tables as they are.
+                    $unchanged[] = $followUp->titleId;
+                    continue;
+                }
+            } else {
+                $this->readSeries($server, $followUp);
+            }
             $read[] = $followUp;
         }
         $this->syncRead($connection, $read, $changes);
+        $changed = array_values(array_diff(array_map(static fn(OrderFollowUp $followUp): int => $followUp->titleId, $due), $unchanged));
 
-        return [count($due), array_map(static fn(OrderFollowUp $followUp): int => $followUp->titleId, $due)];
+        return [count($due), $changed];
+    }
+
+    /**
+     * Reads a series between two owed reads, which counts no owed read, so the times the card names
+     * stay those of the owed reads, and returns whether the server moved a file since the read before
+     * it, which has the card count what the server shows now. A server that shows every file in the
+     * new order ends the follow-up, as an owed read does, and one that moved some files says it is
+     * still applying the order. A read that finds the same files waiting, or no answer, only waits
+     * for the next read.
+     */
+    private function readBetween(OrderServer $server, OrderFollowUp $followUp): bool
+    {
+        $target = $this->targets->targets($server->connection, [$followUp->titleId])->log($this->resultHandler, __METHOD__);
+        $first = $target->isSuccess() ? ($target->getValue()[0] ?? null) : null;
+        $still = $first === null ? null : $this->stillWaiting($server, $first, $followUp)->log($this->resultHandler, __METHOD__);
+        if ($still === null || $still->isFailure() || self::sameFiles($still->getValue(), $followUp->waiting)) {
+            $this->followUps->readBetween($followUp, $followUp->waiting, $followUp->stopped)->log($this->resultHandler, __METHOD__);
+
+            return false;
+        }
+        $waiting = $still->getValue();
+        if ($waiting === []) {
+            $this->followUps->forget($followUp->connectionId, $followUp->titleId)->log($this->resultHandler, __METHOD__);
+            $this->note($followUp, '', $followUp->outcomeKind);
+
+            return true;
+        }
+        $this->followUps->readBetween($followUp, $waiting, false)->log($this->resultHandler, __METHOD__);
+        $this->note($followUp, (new OrderShown(LogText::name($server->connection->name), [], $waiting))->waitingText($followUp->reads), $followUp->outcomeKind);
+
+        return true;
     }
 
     /**
