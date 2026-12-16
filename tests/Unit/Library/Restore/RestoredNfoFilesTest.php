@@ -97,10 +97,9 @@ final class RestoredNfoFilesTest extends TestCase
         mkdir($folder . '/film');
         mkdir($folder . '/trash');
         file_put_contents($folder . '/trash/movie.nfo.trashed', 'trashed');
-        $recorded = [];
-        $owed = new class ($recorded) implements OwedTrashMovesOfFile {
-            /** @param list<int> $recorded */
-            public function __construct(private array &$recorded) {}
+        $owed = new class implements OwedTrashMovesOfFile {
+            /** @var list<int> */
+            public array $recorded = [];
 
             #[\Override]
             public function record(int $mediaFileId): void
@@ -110,14 +109,12 @@ final class RestoredNfoFilesTest extends TestCase
         };
         $copy = self::copy(1, $folder . '/film/movie.nfo', $folder . '/trash/movie.nfo.trashed');
         $repository = self::createStub(TrashCopyRepository::class);
-        $repository->method('trashedWith')->willReturnCallback(static function () use (&$recorded, $copy): Result {
-            return Result::successWithArray($recorded === [] ? [] : [$copy]);
-        });
+        $repository->method('trashedWith')->willReturnCallback(static fn(): Result => Result::successWithArray($owed->recorded === [] ? [] : [$copy]));
         $repository->method('delete')->willReturn(Result::successWithInt(1));
 
         $back = $this->nfoFiles([], $repository, $owed)->putBackWith(self::video(7, $folder . '/film/Sintel (2010).mkv'));
 
-        self::assertSame([7], $recorded);
+        self::assertSame([7], $owed->recorded);
         self::assertSame([$folder . '/film/movie.nfo'], $back);
     }
 
