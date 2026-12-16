@@ -832,7 +832,7 @@ class ServarrSyncService implements MediaManagerScanSync
             // holds unavailable, is asked nothing, and the run's closing line names it once. Its
             // titles keep what they hold, and the next scan that may ask it reads them.
             if ($this->runWatch !== null && !$this->runWatch->mayAsk($context->getConnectionKey())) {
-                $stats->incrementSkipped();
+                $stats->noteNotAsked();
                 continue;
             }
 
@@ -1118,7 +1118,7 @@ class ServarrSyncService implements MediaManagerScanSync
                     $releasedConnectionOf[(int) $titleRow['id']] = $verdictConnectionId;
                     $releasingContexts[$verdictConnectionId] = $context;
                     $titleVerdicts[$verdictConnectionId]['unmatched'][] = $titlePath;
-                    $reason = $service . ' lists no title in this folder';
+                    $stats->noteNotListed(basename($titlePath), $service);
                 } else {
                     $titleVerdicts[$verdictConnectionId]['failed']++;
                     $answeredInPart[$verdictConnectionId] = true;
@@ -1128,8 +1128,8 @@ class ServarrSyncService implements MediaManagerScanSync
                         $lookupSkipped => $service . ' was asked no more lookups in this pass after one went unanswered',
                         default => $service . ' did not answer',
                     };
+                    $stats->noteFailure(basename($titlePath), $reason);
                 }
-                $stats->noteFailure(basename($titlePath), $reason);
                 $completeTitle(basename($titlePath));
                 continue;
             }
@@ -1256,7 +1256,7 @@ class ServarrSyncService implements MediaManagerScanSync
                 LogText::name($name),
             ), LogCategory::forClass(self::class));
         }
-        $warnedNoMatch = $this->warnIfNoTitleMatched($titleVerdicts);
+        $warnedNoMatch = $this->warnIfNoTitleMatched($titleVerdicts, $stats);
         $this->warnIfItemsSitBelowATitle($titleVerdicts, $bulkMaps, $bulkMapFailed);
         // Read every connection this pass resolved, the Lidarr ones included, for the title
         // folder warning. The recorder skips a connection it read within its interval.
@@ -1347,7 +1347,9 @@ class ServarrSyncService implements MediaManagerScanSync
                 heldElsewhereTitleIds: $heldElsewhereTitleIds,
                 timing: $timing,
             );
+            $albumFolders = array_column($bucketTitles, 'title_path', 'id');
             foreach (array_slice($unmatchedTitleIds, $unmatchedBefore) as $albumTitleId) {
+                $stats->noteNotListed(basename((string) ($albumFolders[$albumTitleId] ?? '')), self::connectionLabel($bucket['context']), leavesLibraryOpen: false);
                 $releasedConnectionOf[$albumTitleId] = $bucket['context']->getDbId() ?? 0;
                 $releasingContexts[$bucket['context']->getDbId() ?? 0] = $bucket['context'];
             }
@@ -1401,7 +1403,7 @@ class ServarrSyncService implements MediaManagerScanSync
                 static fn(int $connectionId, int $titleId): bool => $connectionId > 0 && !isset($syncedTitleIds[$titleId]) && !isset($answeredInPart[$connectionId]),
                 ARRAY_FILTER_USE_BOTH,
             );
-            foreach ($this->releaseTitles($releasing, $releasingContexts, $warnedNoMatch) as $releasedTitleId) {
+            foreach ($this->releaseTitles($releasing, $releasingContexts, $stats, $warnedNoMatch) as $releasedTitleId) {
                 $syncedTitleIds[$releasedTitleId] = true;
             }
             $this->logger->verbose(sprintf(
@@ -1436,12 +1438,13 @@ class ServarrSyncService implements MediaManagerScanSync
         }
 
         $this->logger->verbose(sprintf(
-            'Done. Total=%s Updated=%d Unchanged=%d Skipped=%d Failed=%s Files=%d/%d matched',
+            'Done. Total=%s Updated=%d Unchanged=%d Skipped=%d Failed=%s NotListed=%s Files=%d/%d matched',
             CountFormatter::format($total),
             $stats->getUpdated(),
             $stats->getUnchanged(),
             $stats->getSkipped(),
             CountFormatter::format($stats->getFailed()),
+            CountFormatter::format($stats->countNotListed()),
             $stats->getFilesMatched(),
             $stats->getFilesFetched(),
         ), LogCategory::forClass(self::class));
@@ -1449,6 +1452,9 @@ class ServarrSyncService implements MediaManagerScanSync
         $failures = $stats->failureLine($onlyType !== null ? ConnectionTypeCatalog::label($onlyType) : 'The media managers');
         if ($failures !== '') {
             $this->logger->info($failures, LogCategory::forClass(self::class));
+        }
+        foreach ($stats->notListedLines() as $line) {
+            $this->logger->info($line, LogCategory::forClass(self::class));
         }
         $this->warnIfNoFileMatched($stats);
         $this->warnOfUnansweredLookups($unansweredLookups);
@@ -1480,7 +1486,7 @@ class ServarrSyncService implements MediaManagerScanSync
      * @param array<int, true> $warned the connections the pass already warned matched no title, by connection
      * @return list<int>
      */
-    private function releaseTitles(array $releasing, array $contexts, array $warned = []): array
+    private function releaseTitles(array $releasing, array $contexts, MediaManagerSyncStats $stats, array $warned = []): array
     {
         /** @var array<int, array<int, true>> $byConnection */
         $byConnection = [];
@@ -1498,7 +1504,7 @@ class ServarrSyncService implements MediaManagerScanSync
             $heldIds = array_fill_keys($held->getValue(), true);
             if (count($heldIds) > 1 && array_diff_key($heldIds, $titleIds) === []) {
                 if (!isset($warned[$connectionId])) {
-                    $this->warnEveryTitleKept($contexts[$connectionId] ?? null, $connectionId, count($heldIds));
+                    $this->warnEveryTitleKept($contexts[$connectionId] ?? null, $connectionId, count($heldIds), $stats);
                 }
                 continue;
             }
@@ -1540,9 +1546,10 @@ class ServarrSyncService implements MediaManagerScanSync
      * Warns that a connection listed none of the titles it holds, so the sync kept all of them,
      * and names the connection and how many titles it kept.
      */
-    private function warnEveryTitleKept(?ServarrContext $context, int $connectionId, int $held): void
+    private function warnEveryTitleKept(?ServarrContext $context, int $connectionId, int $held, MediaManagerSyncStats $stats): void
     {
         $name = $context !== null ? self::connectionName($context) : 'Connection ' . $connectionId;
+        $stats->noteListsNothing($context !== null ? self::connectionLabel($context) : $name);
         $singular = match (true) {
             $context === null => 'title',
             $context->isLidarr() => 'album',
@@ -1655,7 +1662,7 @@ class ServarrSyncService implements MediaManagerScanSync
      * @param array<int, array{context: ServarrContext, matched: int, failed: int, unmatched: list<string>}> $titleVerdicts
      * @return array<int, true> The connections it warned of, by connection.
      */
-    private function warnIfNoTitleMatched(array $titleVerdicts): array
+    private function warnIfNoTitleMatched(array $titleVerdicts, MediaManagerSyncStats $stats): array
     {
         $warned = [];
         foreach ($titleVerdicts as $connectionId => $verdicts) {
@@ -1666,6 +1673,7 @@ class ServarrSyncService implements MediaManagerScanSync
             $warned[$connectionId] = true;
 
             $context = $verdicts['context'];
+            $stats->noteListsNothing(self::connectionLabel($context));
             $this->logger->warning(sprintf(
                 '%s matched none of the %s titles this scan asked it about, under %s. It answered every request, '
                 . 'so the usual cause is a missing or wrong path mapping. The connection reports paths from its '

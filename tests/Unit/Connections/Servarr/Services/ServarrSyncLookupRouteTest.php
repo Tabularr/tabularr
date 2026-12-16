@@ -177,8 +177,9 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
             $this->seedTitle($id);
         }
 
-        $this->service()->syncChangedTitles('radarr', $this->titlePaths(10));
+        $stats = $this->service()->syncChangedTitles('radarr', $this->titlePaths(10));
 
+        self::assertSame([0, ['Movies' => 10], ['Movies' => true]], [$stats->getFailed(), $stats->getNotListed(), $stats->getListsNothing()], 'The closing line of the run says so too.');
         $warnings = $this->noMatchWarnings();
         self::assertCount(1, $warnings);
         self::assertStringStartsWith('Movies matched none of the 10 titles this scan asked it about, under /lib/Movies.', $warnings[0]);
@@ -210,7 +211,8 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
 
         $stats = $this->service()->syncChangedTitles('radarr', $this->titlePaths(11));
 
-        self::assertSame(11, $stats->getFailed());
+        self::assertSame([1, 10], [$stats->getFailed(), $stats->countNotListed()]);
+        self::assertSame([], $stats->getListsNothing());
         self::assertSame(1, $this->failures->count());
         self::assertSame(10, $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences'));
         self::assertSame([], $this->noMatchWarnings());
@@ -226,7 +228,8 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
 
         $stats = $this->service()->syncChangedTitles('radarr', $this->titlePaths(11));
 
-        self::assertSame(10, $stats->getFailed());
+        self::assertSame([0, 10], [$stats->getFailed(), $stats->countNotListed()]);
+        self::assertSame([], $stats->getListsNothing());
         self::assertSame([], $this->noMatchWarnings());
     }
 
@@ -240,7 +243,7 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
 
         $stats = $this->service()->syncChangedTitles('radarr', [self::LIBRARY . '/Collections']);
 
-        self::assertSame(1, $stats->getFailed());
+        self::assertSame([0, 1], [$stats->getFailed(), $stats->countNotListed()]);
         self::assertSame([
             'Movies holds 3 movies below /lib/Movies/Collections, such as Star Wars/A New Hope (1977), and Tabularr '
             . 'reads that folder as one title. Set where its titles are with a Title Folder Exception on its library '
@@ -409,7 +412,7 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
 
         self::assertSame(1, $this->catalogDownloads());
         self::assertSame(1, $stats->getUpdated() + $stats->getUnchanged());
-        self::assertSame(2, $stats->getFailed());
+        self::assertSame([0, 2], [$stats->getFailed(), $stats->countNotListed()]);
         self::assertSame('101', $this->db->querySingle('SELECT remote_id FROM mediamanager_titles WHERE media_title_id = 1'));
         self::assertSame(2, $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences'));
         self::assertSame(['http://radarr.fixture/api/v3/movie/102', 'http://radarr.fixture/api/v3/movie/103'], $this->itemReads());
@@ -432,7 +435,7 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
         self::assertSame(1, $this->catalogDownloads());
         self::assertSame(1, $this->historyReads());
         self::assertSame(1, $stats->getUpdated() + $stats->getUnchanged());
-        self::assertSame(1, $stats->getFailed());
+        self::assertSame([0, 1], [$stats->getFailed(), $stats->countNotListed()]);
         self::assertSame(1, $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences'));
     }
 

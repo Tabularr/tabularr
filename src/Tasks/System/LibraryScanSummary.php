@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\System;
 
 use App\Core\Models\Result;
+use App\Library\Models\EnrichmentOutcome;
 use App\Library\Models\ScanStats;
 use App\Library\Scanner\ScanOutcomeSentence;
 use App\Tasks\Execution\Models\TaskRunSummary;
@@ -36,7 +37,10 @@ final class LibraryScanSummary
      *
      * A run that walked no files counts what its closing sentence counts instead: every
      * title, or file for media info, an enrichment phase refreshed or could not refresh, the
-     * ones whose values changed, and the ones it could not refresh as failed.
+     * ones whose values changed, and the ones it could not refresh as failed. A title a media
+     * manager answered that it does not have is checked and no failure. A connection that has none
+     * of the titles it was asked about closes the run at warning level, because a wrong path mapping
+     * answers so, and the run would otherwise read as one with nothing to look at.
      */
     public static function fromStats(ScanStats $stats): TaskRunSummary
     {
@@ -60,7 +64,8 @@ final class LibraryScanSummary
             closingSentence: ScanOutcomeSentence::forStats($stats),
             scopeIncomplete: $stats->getUnreadableDirectories() !== []
                 || $stats->getSkippedRoots() !== []
-                || self::leftServerPagesUnread($stats),
+                || self::leftServerPagesUnread($stats)
+                || self::askedAConnectionThatListsNothing($stats),
         );
     }
 
@@ -106,7 +111,7 @@ final class LibraryScanSummary
         $failed = 0;
         $changed = 0;
         foreach ($stats->getEnrichmentOutcomes() as $outcome) {
-            $total += $outcome->refreshed + $outcome->failed;
+            $total += $outcome->refreshed + $outcome->failed + $outcome->countNotListed();
             $failed += $outcome->failed;
             $changed += $outcome->changed ?? 0;
         }
@@ -118,7 +123,7 @@ final class LibraryScanSummary
             skipped        : 0,
             changed        : $changed,
             closingSentence: ScanOutcomeSentence::forStats($stats),
-            scopeIncomplete: $stats->getSkippedRoots() !== [] || self::leftServerPagesUnread($stats),
+            scopeIncomplete: $stats->getSkippedRoots() !== [] || self::leftServerPagesUnread($stats) || self::askedAConnectionThatListsNothing($stats),
         );
     }
 
@@ -135,5 +140,11 @@ final class LibraryScanSummary
         }
 
         return false;
+    }
+
+    /** Whether a media manager answered that it has none of the titles the run asked it about. */
+    private static function askedAConnectionThatListsNothing(ScanStats $stats): bool
+    {
+        return array_any($stats->getEnrichmentOutcomes(), static fn(EnrichmentOutcome $outcome): bool => $outcome->listsNothing !== []);
     }
 }

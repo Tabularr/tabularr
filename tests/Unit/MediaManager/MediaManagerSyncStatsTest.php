@@ -143,6 +143,48 @@ final class MediaManagerSyncStatsTest extends TestCase
         self::assertStringNotContainsString('Show 11', $line);
     }
 
+    /** A title a connection answered it does not have is counted and named by its connection, and never as failed. */
+    public function testATitleAConnectionDoesNotHaveIsNoFailure(): void
+    {
+        self::assertSame([], $this->stats->notListedLines());
+        $this->stats->noteNotListed('Show A', 'Lab Sonarr');
+        $this->stats->noteNotListed('Show B', 'Lab Sonarr');
+        $this->stats->noteNotListed('Show C', 'Anime Sonarr');
+
+        self::assertSame([0, 3], [$this->stats->getFailed(), $this->stats->countNotListed()]);
+        self::assertSame(['Lab Sonarr' => 2, 'Anime Sonarr' => 1], $this->stats->getNotListed());
+        self::assertSame('', $this->stats->failureLine('Sonarr'));
+        self::assertSame(['Lab Sonarr does not have 2 titles: "Show A"; and "Show B".', 'Anime Sonarr does not have 1 title: "Show C".'], $this->stats->notListedLines());
+        for ($i = 0; $i < 12; $i++) {
+            $this->stats->noteNotListed('Film ' . $i, 'Radarr');
+        }
+        self::assertStringEndsWith('"Film 9"; and 2 more titles not named here.', $this->stats->notListedLines()[2]);
+    }
+
+    /**
+     * Get Latest from Media Managers records a library as asked about only where every title of it was
+     * answered for good, so a title that failed, one not asked about, and one a corrected path mapping
+     * may still find each keep the library open for the next plain scan.
+     */
+    public function testOnlyAPassThatSettledEveryTitleClosesItsLibraries(): void
+    {
+        self::assertTrue($this->stats->settledEveryTitle());
+        $this->stats->noteNotListed('Album', 'Lidarr', leavesLibraryOpen: false);
+        self::assertTrue($this->stats->settledEveryTitle(), 'Lidarr finds an album by its track files, so its answer stands.');
+
+        $openers = [
+            static fn(MediaManagerSyncStats $stats) => $stats->noteNotListed('Show', 'Sonarr'),
+            static fn(MediaManagerSyncStats $stats) => $stats->noteFailure('Show', 'Sonarr did not answer'),
+            static fn(MediaManagerSyncStats $stats) => $stats->noteNotAsked(),
+        ];
+        foreach ($openers as $open) {
+            $stats = new MediaManagerSyncStats();
+            $open($stats);
+            self::assertFalse($stats->settledEveryTitle());
+            self::assertFalse(MediaManagerSyncStats::fromSummary($stats->toSummary())->settledEveryTitle());
+        }
+    }
+
     public function testStaleFilesAreCountedApartFromMatchedOnes(): void
     {
         $this->stats->incrementFilesFetched();

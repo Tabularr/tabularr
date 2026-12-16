@@ -1614,7 +1614,7 @@ class ScanEnrichmentRunner
         $this->progress->setParentLane($phase, $name, $passesLeft);
         $recoveryStats = $sync->syncOwedTitles($type, $this->fence, $this->progress, $this->deferredMerge);
         $this->publishServarrUpdates($recoveryStats, $phase);
-        $recovered = $recoveryStats->getUpdated() + $recoveryStats->getUnchanged() + $recoveryStats->getFailed();
+        $recovered = $recoveryStats->getUpdated() + $recoveryStats->getUnchanged() + $recoveryStats->getFailed() + $recoveryStats->countNotListed();
         if ($recovered > 0) {
             $this->logger->verbose(sprintf(
                 '%s owed reads covered %s title(s) a previous scan left unanswered.',
@@ -3132,7 +3132,7 @@ class ScanEnrichmentRunner
             deferredMerge: $this->deferredMerge,
         );
 
-        $this->forcedServarrReads[$type] = $syncStats->getFailed() === 0;
+        $this->forcedServarrReads[$type] = $syncStats->settledEveryTitle();
         $this->progress->note('publishing updates');
         $this->publishServarrUpdates($syncStats, $phase);
     }
@@ -3191,7 +3191,7 @@ class ScanEnrichmentRunner
         $recoveryStats = $sync->syncOwedTitles($type, $this->fence, $this->progress, $this->deferredMerge);
         $this->publishServarrUpdates($recoveryStats, $phase);
 
-        $recovered = $recoveryStats->getUpdated() + $recoveryStats->getUnchanged() + $recoveryStats->getFailed();
+        $recovered = $recoveryStats->getUpdated() + $recoveryStats->getUnchanged() + $recoveryStats->getFailed() + $recoveryStats->countNotListed();
         if ($changedTitlePaths === [] && $recovered === 0) {
             $this->progress->note('nothing changed, skipping');
             return true;
@@ -3222,6 +3222,8 @@ class ScanEnrichmentRunner
             refreshed: $syncStats->getUpdated() + $syncStats->getUnchanged(),
             failed: $syncStats->getFailed(),
             changed: $syncStats->getUpdated(),
+            notListed: $syncStats->getNotListed(),
+            listsNothing: $syncStats->getListsNothing(),
         ));
     }
 

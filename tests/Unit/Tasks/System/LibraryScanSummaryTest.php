@@ -170,6 +170,40 @@ final class LibraryScanSummaryTest extends TestCase
     }
 
     /**
+     * A title Sonarr answered it does not have is checked and no failure, so the run finishes
+     * normally, where one such series ended every run with errors.
+     */
+    public function testATitleAMediaManagerDoesNotHaveIsNoFailure(): void
+    {
+        $stats = new ScanStats();
+        $stats->recordEnrichmentOnly();
+        $stats->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('sonarr'), 8, 0, 0, notListed: ['Sonarr' => 1]));
+
+        $summary = LibraryScanSummary::fromStats($stats);
+
+        self::assertSame([9, 9, 0, 0], [$summary->total, $summary->evaluated, $summary->changed, $summary->failed]);
+        self::assertSame('completed', $summary->terminalStatus());
+        self::assertFalse($summary->scopeIncomplete);
+        self::assertSame('Completed: 8 titles refreshed from Sonarr, none changed; 1 title is not in Sonarr.', $summary->terminalMessage());
+    }
+
+    /**
+     * A wrong path mapping has Sonarr answer that it has none of a library's titles. No title failed,
+     * so the run completes, and it closes at warning level, which keeps its sentence on the run's row.
+     */
+    public function testAConnectionThatHasNoneOfItsTitlesClosesTheRunAtWarningLevel(): void
+    {
+        $stats = new ScanStats();
+        $stats->recordEnrichmentOnly();
+        $stats->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('sonarr'), 0, 0, 0, notListed: ['Sonarr' => 12], listsNothing: ['Sonarr' => true]));
+
+        $summary = LibraryScanSummary::fromStats($stats);
+
+        self::assertSame(['completed', 0, true], [$summary->terminalStatus(), $summary->failed, $summary->scopeIncomplete]);
+        self::assertStringContainsString('Sonarr has none of the titles Tabularr asked it about', $summary->terminalMessage());
+    }
+
+    /**
      * A media server read whose page went unanswered keeps the rows that page held and reads the
      * library again next run, so the run says so and closes at warning level, where it said
      * "Completed: 286 titles refreshed from Plex." with a green status, as Get Latest from Plex

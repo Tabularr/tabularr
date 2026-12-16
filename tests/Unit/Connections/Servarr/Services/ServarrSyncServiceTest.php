@@ -198,6 +198,7 @@ final class ServarrSyncServiceTest extends TestCase
 
         self::assertSame(2, $stats->getSkipped());
         self::assertSame(0, $stats->getFailed());
+        self::assertFalse($stats->settledEveryTitle(), 'Nobody asked about the two titles, so their library is not settled.');
         self::assertSame(
             UnbrokenTimes::in('Lab Radarr was left out, so nothing was read from it, because it has been unavailable since 2026-12-10 16:46:39. Lab Radarr did not answer at 192.168.1.201:7878; nothing is accepting connections there.'),
             $watch->sentences('nothing was read from it', 'nothing was read from them'),
@@ -1655,6 +1656,8 @@ final class ServarrSyncServiceTest extends TestCase
         self::assertSame(1, $stats->getSkipped(), 'the album with no matched trackfile is skipped');
         self::assertSame([100], $stats->getUpdatedTitleIds());
         self::assertSame(0, $stats->getFailed());
+        self::assertSame(['Lidarr' => 1], $stats->getNotListed(), 'Lidarr answered that it has no file in the folder of the other album.');
+        self::assertTrue($stats->settledEveryTitle(), 'An album Lidarr does not have is settled, as before.');
         self::assertSame([
             [0, 2, ''],
             [2, 2, 'Lidarr artists synced: 1 of 1'],
@@ -3484,11 +3487,11 @@ final class ServarrSyncServiceTest extends TestCase
             ->syncChangedTitles('radarr', [$moviePath, $seriesPath], null, null);
 
         self::assertSame(['radarr'], array_values(array_unique($lookedUp)), 'the Sonarr title cost no call');
-        self::assertSame(1, $stats->getFailed(), 'the unmatched movie is this pass\'s only title');
+        self::assertSame([0, 1], [$stats->getFailed(), $stats->countNotListed()], 'the unmatched movie is this pass\'s only title');
         self::assertSame(0, $stats->getSkipped());
-        // The pass names its failed title and the reason at the info level, so the task log says which title it was.
+        // The pass names the title at the info level, so the task log says which one Radarr does not have.
         self::assertContains(
-            'Radarr could not read 1 title in this pass: "Example (2026) {tmdb-123}", because Radarr lists no title in this folder.',
+            'Radarr does not have 1 title: "Example (2026) {tmdb-123}".',
             $logger->messagesAt(\App\Core\Models\LogLevel::Info),
         );
     }
@@ -3554,7 +3557,7 @@ final class ServarrSyncServiceTest extends TestCase
 
         self::assertSame([$seriesPath], $queried, 'the Sonarr pass reads only the owed series');
         self::assertSame(['sonarr'], array_values(array_unique($lookedUp)), 'the Radarr title is not the Sonarr pass\'s work');
-        self::assertSame(1, $stats->getFailed(), 'the unmatched series is the pass\'s only title');
+        self::assertSame([0, 1], [$stats->getFailed(), $stats->countNotListed()], 'the unmatched series is the pass\'s only title');
         self::assertContains('Owed read of 1 title(s) a previous scan changed and the media manager has not answered for.', $verbose);
     }
 
