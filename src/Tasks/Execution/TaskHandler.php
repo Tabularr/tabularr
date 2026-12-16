@@ -33,6 +33,7 @@ use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\Support\TaskRunEventRecorder;
 use App\Tasks\Jobs\FirstScanHold;
+use App\Tasks\Jobs\QueuedJobDeferral;
 use App\Tasks\Jobs\QueuedScanJoin;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
@@ -805,7 +806,7 @@ class TaskHandler
                 ->log($this->resultHandler, __METHOD__);
             $existingJobId = $exactDupResult->isSuccess() ? $exactDupResult->getValue() : 0;
 
-            if ($existingJobId > 0 && !$this->foldsInto($existingJobId, $scanPreset, $origin, $handsOver)) {
+            if ($existingJobId > 0 && !$this->foldsInto($existingJobId, $taskKey, $scanPreset, $origin, $handsOver)) {
                 $existingJobId = 0;
             }
 
@@ -846,7 +847,7 @@ class TaskHandler
                 ->findQueuedJobForPath($targetPaths[0], [$taskKey], $validatedPlan, $jobOptions, $mayJoin)
                 ->log($this->resultHandler, __METHOD__);
             $existingJobId = $dupResult->isSuccess() ? $dupResult->getValue() : 0;
-            if ($existingJobId > 0 && $this->foldsInto($existingJobId, $scanPreset, $origin, $handsOver)) {
+            if ($existingJobId > 0 && $this->foldsInto($existingJobId, $taskKey, $scanPreset, $origin, $handsOver)) {
                 $this->logger->verbose(sprintf('Reused queued job #%3$d for %1$s because the same work is already queued for %2$s.', LogText::name($definition->getLabel()), $targetPaths[0], $existingJobId), LogCategory::forClass(self::class));
                 return Result::successWithArray([
                     'job_id' => $existingJobId,
@@ -881,6 +882,9 @@ class TaskHandler
             ))->log($this->resultHandler, __METHOD__);
             $joinedScan = $joined->isSuccess() ? $joined->getValue() : null;
             if ($joinedScan !== null && $joinedScan->jobId > 0) {
+                if ($joinedScan->startMoved) {
+                    $this->announceLaterStart($joinedScan->jobId, $taskKey);
+                }
                 $this->logger->verbose(sprintf(
                     '%s %s to queued job #%d for %s.',
                     $joinedScan->grew ? 'Added' : 'Found',
@@ -1294,6 +1298,22 @@ class TaskHandler
     }
 
     /**
+     * Tells the open pages that a run's start moved later. A run whose start had come while it
+     * waited behind another run has a card in Active Now, a chip, and a place in the top bar's
+     * count, which each page drops once it reads itself again, so the run is gone from them at
+     * once rather than at the next read. A launch made while a page renders announces nothing,
+     * because such a launch sends no live update at all.
+     */
+    private function announceLaterStart(int $jobId, string $taskKey): void
+    {
+        if ($this->deferDrainAndPublish) {
+            return;
+        }
+        $this->mercurePublisher->publishJobQueued($jobId, $taskKey, JobLifecycle::Queued->value)
+            ->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
      * Whether a queued job waits for a start that is still ahead, as a run Tabularr queued for after
      * the startup wait does. A person's or a schedule's launch joins no such job, because joining it
      * would hold their run until the job's start.
@@ -1326,14 +1346,17 @@ class TaskHandler
      * A person's scan takes the job over, so the bulk-deletion guard judges it as theirs. A launch
      * queues its own job where the job cannot take that, such as when it has just started.
      */
-    private function foldsInto(int $jobId, ?string $scanPreset, string $origin, bool $handsOver): bool
+    private function foldsInto(int $jobId, string $taskKey, ?string $scanPreset, string $origin, bool $handsOver): bool
     {
         if ($this->notBefore !== null) {
             $extended = $this->taskQueueRepository
                 ->deferQueuedJob($jobId, $this->notBefore, SettingsRegistry::WEBHOOK_DIRECTORY_SETTLE_CAP_SECONDS)
                 ->log($this->resultHandler, __METHOD__);
-            if ($extended->isFailure() || !$extended->getValue()) {
+            if ($extended->isFailure() || !$extended->getValue()->joins()) {
                 return false;
+            }
+            if ($extended->getValue() === QueuedJobDeferral::Moved) {
+                $this->announceLaterStart($jobId, $taskKey);
             }
         }
         if ($handsOver) {

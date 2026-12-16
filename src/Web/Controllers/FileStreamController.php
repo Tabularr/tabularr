@@ -335,6 +335,7 @@ final class FileStreamController
 
                             $this->logger->debug('hlsAsset() seek-restart launching ffmpeg cmd=' . CommandRedactor::redact($ffmpegCmd->render()), LogChannel::HLS);
 
+                            $this->hlsSessionManager->stampSource($hlsDir, $realFilePath);
                             $this->processSupervisor->launchDetached($ffmpegCmd, $lockPath, $sessionLock);
                             if (HostPlatform::current()->isPosix()) {
                                 $newPid = $this->processSupervisor->readPidFromLock($lockPath);

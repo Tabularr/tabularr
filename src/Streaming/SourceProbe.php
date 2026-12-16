@@ -64,14 +64,29 @@ final class SourceProbe
             return null;
         }
         $played = null;
+        $covers = 0;
         foreach ($videos as $index => $video) {
             if (!self::isPicture($video)) {
                 $played = $index;
                 break;
             }
+            $covers += self::isCover($video) ? 1 : 0;
         }
 
-        return new SourceFacts(is_finite($start) ? $start : 0.0, $played);
+        return new SourceFacts(is_finite($start) ? $start : 0.0, $played, $played === null ? 0 : $covers);
+    }
+
+    /**
+     * Whether a video track is a cover flagged as one, which a file holds outside its tracks, as
+     * an MP4 holds its cover in its tags and an MKV as an attachment.
+     *
+     * @param array<mixed> $video
+     */
+    private static function isCover(array $video): bool
+    {
+        $disposition = is_array($video['disposition'] ?? null) ? $video['disposition'] : [];
+
+        return Cast::toInt($disposition['attached_pic'] ?? 0) === 1;
     }
 
     /**

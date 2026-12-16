@@ -24,6 +24,7 @@ use App\Core\Database\Migration\RuntimeSteps\R115ReportUnitRows;
 use App\Core\Database\Migration\RuntimeSteps\R116TitleTagChanges;
 use App\Core\Database\Migration\RuntimeSteps\R117ComparisonsWithTracksOnly;
 use App\Core\Database\Migration\RuntimeSteps\R118SameShowChecks;
+use App\Core\Database\Migration\RuntimeSteps\R119SpeechReadOnTheClockFromZero;
 use App\Core\Database\Migration\RuntimeSteps\R11JobFileEffect;
 use App\Core\Database\Migration\RuntimeSteps\R12JobFileReport;
 use App\Core\Database\Migration\RuntimeSteps\R13JobSettings;
@@ -139,7 +140,7 @@ use App\Core\Models\Result;
 final class RuntimeSchemaMigrator
 {
     /** The runtime schema version, stamped in `PRAGMA runtime.user_version`. */
-    public const int SCHEMA_VERSION = 118;
+    public const int SCHEMA_VERSION = 119;
 
     /**
      * The oldest runtime schema version that can be brought current. It is the runtime version
@@ -264,6 +265,7 @@ final class RuntimeSchemaMigrator
             new R116TitleTagChanges(),
             new R117ComparisonsWithTracksOnly(),
             new R118SameShowChecks(),
+            new R119SpeechReadOnTheClockFromZero(),
         ];
     }
 

@@ -58,6 +58,26 @@ final class SourceProbeTest extends TestCase
         self::assertEquals($facts, SourceFacts::parse($facts->serialize()));
     }
 
+    /**
+     * 694: ffmpeg counts a cover in an MP4's tags among the video tracks, before the film when the
+     * tags come first, though the MP4 lists no track for it, so the film is the file's own first
+     * track. A still picture that is a track of its own counts in both.
+     */
+    public function testACoverBeforeTheFilmIsNoTrackOfTheFile(): void
+    {
+        $cover = '{"codec_name":"mjpeg","codec_type":"video","disposition":{"attached_pic":1}}';
+        $still = '{"codec_name":"mjpeg","codec_type":"video","nb_frames":"1","disposition":{"attached_pic":0}}';
+        $film = '{"codec_name":"h264","codec_type":"video","nb_frames":"28771"}';
+
+        $covered = SourceProbe::parse('{"streams":[' . $cover . ',' . $still . ',' . $film . '],"format":{}}');
+
+        self::assertNotNull($covered);
+        self::assertSame([2, 1], [$covered->videoTrack, $covered->trackInFile()]);
+        self::assertEquals($covered, SourceFacts::parse($covered->serialize()));
+        self::assertNull(SourceProbe::parse('{"streams":[' . $cover . '],"format":{}}')?->trackInFile());
+        self::assertSame(0, SourceFacts::parse('start:1.500000 video:0')?->coversBefore, 'A session kept before the count still reads.');
+    }
+
     /** A file ffprobe cannot read plays as before, on its own clock from its first video track. */
     public function testAnUnreadableFileIsPlayedAsBefore(): void
     {

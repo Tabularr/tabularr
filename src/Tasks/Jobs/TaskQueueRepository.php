@@ -1230,7 +1230,8 @@ class TaskQueueRepository
 
                         return false;
                     }
-                    $joined = new JoinedScan($job->id, $grew);
+                    // The same comparison as the join's write of `not_before`.
+                    $joined = new JoinedScan($job->id, $grew, $join->notBefore !== '' && strcmp($job->notBefore ?? '', $join->notBefore) < 0);
 
                     return true;
                 }
@@ -2208,16 +2209,31 @@ class TaskQueueRepository
      * is what makes one run cover the whole burst. The ceiling stops a steady stream of
      * notifications from postponing that run for ever.
      *
-     * It returns false, changing nothing, for a job that is not queued and for one with no
-     * `not_before`, because a job nobody delayed is not this mechanism's to delay. The
-     * caller queues its own job instead.
+     * It changes nothing, and answers {@see QueuedJobDeferral::NotWaiting}, for a job that is
+     * not queued and for one with no `not_before`, because a job nobody delayed is not this
+     * mechanism's to delay. The caller queues its own job instead. Otherwise it says whether the
+     * start moved, which the caller announces to the open pages.
      *
      * @param string $notBefore   The earliest instant this caller will accept, as canonical naive-UTC text.
      * @param int    $capSeconds  How far past `queued_at` the wait may ever reach.
-     * @return Result<bool> Whether a row was extended.
+     * @return Result<QueuedJobDeferral>
      */
     public function deferQueuedJob(int $jobId, string $notBefore, int $capSeconds): Result
     {
+        $category = LogCategory::forClass(self::class);
+        $read = $this->sqliteStatementRunner->fetchOne(
+            "SELECT not_before FROM \"jobs\" WHERE id = :id AND status = 'queued' AND not_before IS NOT NULL",
+            [':id' => [$jobId, SQLITE3_INTEGER]],
+            'TaskQueueRepository deferQueuedJob(read)',
+            $category,
+        );
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $before = $read->getValue();
+        if ($before === null) {
+            return Result::successWithObject(QueuedJobDeferral::NotWaiting, 'The job does not wait for a start.', LogLevel::Debug)->withCategory($category);
+        }
         $stmt = $this->db->prepare("UPDATE \"jobs\"
             SET not_before = MIN(
                     COALESCE(datetime(queued_at, :cap_offset), :not_before),
@@ -2238,8 +2254,22 @@ class TaskQueueRepository
             )->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::successWithBool($this->db->changes() > 0, 'Queued job deferral attempted.', LogLevel::Debug)
-            ->withCategory(LogCategory::forClass(self::class));
+        if ($this->db->changes() === 0) {
+            return Result::successWithObject(QueuedJobDeferral::NotWaiting, 'The job left the queue.', LogLevel::Debug)->withCategory($category);
+        }
+        $after = $this->sqliteStatementRunner->fetchOne(
+            'SELECT not_before FROM "jobs" WHERE id = :id',
+            [':id' => [$jobId, SQLITE3_INTEGER]],
+            'TaskQueueRepository deferQueuedJob(after)',
+            $category,
+        );
+        if ($after->isFailure()) {
+            return $after;
+        }
+        $moved = ($after->getValue()['not_before'] ?? null) !== $before['not_before'];
+
+        return Result::successWithObject($moved ? QueuedJobDeferral::Moved : QueuedJobDeferral::Kept, 'Queued job deferral attempted.', LogLevel::Debug)
+            ->withCategory($category);
     }
 
     /**

@@ -195,6 +195,39 @@ final class TaskHandlerJoinTest extends TestCase
     }
 
     /**
+     * 690 1: a folder's run whose start has come, waiting behind another run, has a card in Active
+     * Now, a chip, and a place in the top bar's count. A repeat call for the folder moves its start
+     * later, so the open pages are told at once and leave it out until then.
+     */
+    public function testARepeatThatMovesTheStartOfADueRunTellsTheOpenPages(): void
+    {
+        $running = $this->launchNow([self::FOLDER]);
+        self::assertTrue($this->db->exec("UPDATE jobs SET status = 'running' WHERE id = " . $running));
+        $waiting = $this->launchAfterTheWait();
+        self::assertTrue($this->db->exec(sprintf("UPDATE jobs SET not_before = '%s' WHERE id = %d", DbClock::fromTimestamp(time() - 5), $waiting)));
+        $this->published = [];
+
+        self::assertSame($waiting, $this->launchAfterTheWait());
+
+        $startsAt = DbClock::parse(Cast::toString($this->db->querySingle('SELECT not_before FROM jobs WHERE id = ' . $waiting)));
+        self::assertNotNull($startsAt);
+        self::assertGreaterThan(time(), $startsAt, 'The repeat did not move the run\'s start.');
+        self::assertSame([[$waiting, 'queued', null]], $this->published, 'The open pages were not told the run waits again.');
+    }
+
+    /** A repeat that leaves the start where it was changes nothing a page shows, so nothing is sent. */
+    public function testARepeatThatKeepsTheStartTellsNothing(): void
+    {
+        $waiting = $this->launchAfterTheWait();
+        self::assertTrue($this->db->exec(sprintf("UPDATE jobs SET not_before = '%s' WHERE id = %d", DbClock::fromTimestamp(time() + SettingsRegistry::WEBHOOK_DIRECTORY_SETTLE_SECONDS + 60), $waiting)));
+        $this->published = [];
+
+        self::assertSame($waiting, $this->launchAfterTheWait());
+
+        self::assertSame([], $this->published);
+    }
+
+    /**
      * The cap starts a job before a late call's files settle, so that call is a job of its own,
      * and the calls after it join that one.
      */

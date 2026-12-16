@@ -57,6 +57,7 @@ final class HlsSessionManagerTest extends TestCase
             new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
             self::sourceProbe(),
             new MatroskaKeyframeFrames(self::createStub(LoggerInterface::class)),
+            \Tests\Support\Files\ProbeGuardFactory::probesEverything(),
         );
     }
 
@@ -80,6 +81,7 @@ final class HlsSessionManagerTest extends TestCase
             new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
             self::sourceProbe(),
             new MatroskaKeyframeFrames(self::createStub(LoggerInterface::class)),
+            \Tests\Support\Files\ProbeGuardFactory::probesEverything(),
         );
 
         $manager->prepareHlsSession(
@@ -118,6 +120,7 @@ final class HlsSessionManagerTest extends TestCase
             new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
             self::sourceProbe('{"streams":[{"codec_type":"video","codec_name":"mjpeg","nb_frames":"1"},{"codec_type":"video","codec_name":"h264"}],"format":{"start_time":"40001.400000"}}'),
             new MatroskaKeyframeFrames(self::createStub(LoggerInterface::class)),
+            \Tests\Support\Files\ProbeGuardFactory::probesEverything(),
         );
 
         $manager->prepareHlsSession(HlsSubject::mediaFile(1, $sessionDir . '/rec.ts', static fn(): float => 1200.0), 0, 'sid', $sessionDir, $sessionDir . '/playlist.m3u8', $sessionDir . '/.hls.lock', null, 'full');
@@ -153,6 +156,8 @@ final class HlsSessionManagerTest extends TestCase
         file_put_contents($folder . '/picture.mp4', Mp4Fixture::bytes([1, 49, 241], samples: 480, lengths: [[480, 1001]], pictureFirst: true));
         self::assertEqualsWithDelta([0.0, 2.002, 10.01], $this->manager->planSegmentLayout($folder . '/picture.mp4', 30.0, null, HlsVideoMode::Copy, new SourceFacts(0.0, 1))?->starts, 1e-9);
         self::assertNull($this->manager->planSegmentLayout($folder . '/picture.mp4', 30.0, null, HlsVideoMode::Copy, new SourceFacts(0.0, 2)));
+        // 694: ffmpeg counts a cover in the tags before the film's track, and the MP4 lists the film first.
+        self::assertEqualsWithDelta([0.0, 2.002, 10.01], $this->manager->planSegmentLayout($folder . '/late.mp4', 30.0, null, HlsVideoMode::Copy, new SourceFacts(0.0, 1, 1))?->starts, 1e-9);
         self::assertEqualsWithDelta(-1.0, $this->manager->inputFor($folder . '/cut.mkv', new SourceFacts(1.0))->firstKeyframe, 1e-9);
         self::assertSame(1.0, $this->manager->inputFor($folder . '/cut.mkv', new SourceFacts(1.0))->shift);
     }
@@ -181,6 +186,7 @@ final class HlsSessionManagerTest extends TestCase
                 new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
                 self::sourceProbe('{"streams":[{"codec_type":"video","codec_name":"h264"}],"format":{"start_time":"' . $start . '"}}'),
                 new MatroskaKeyframeFrames(self::createStub(LoggerInterface::class)),
+                \Tests\Support\Files\ProbeGuardFactory::probesEverything(),
             );
             $manager->prepareHlsSession(HlsSubject::mediaFile(1, $folder . '/' . $file, static fn(): float => $duration), 0, 'sid', $session, $session . '/playlist.m3u8', $session . '/.hls.lock', 2, 'full');
 
@@ -247,6 +253,7 @@ final class HlsSessionManagerTest extends TestCase
             new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
             self::sourceProbe(),
             new MatroskaKeyframeFrames(self::createStub(LoggerInterface::class)),
+            \Tests\Support\Files\ProbeGuardFactory::probesEverything(),
         );
 
         self::assertNull($manager->planSegmentLayout($source, 30.0, null, HlsVideoMode::Copy));
@@ -537,6 +544,37 @@ final class HlsSessionManagerTest extends TestCase
     }
 
     /**
+     * 685 1: a run that read a file still being copied ended where the copy had got to. While the
+     * file grows that end is not the file's, so the run has not reached the end and a request past
+     * it starts another run. The run that starts after the file stopped growing ends as any other.
+     */
+    public function testTheEndOfARunIsNotFinalWhileItsFileGrows(): void
+    {
+        $folder = $this->createTemporaryDirectory('hls_growing');
+        $source = $this->createTemporaryDirectory('hls_growing_source') . '/recording.ts';
+        file_put_contents($source, str_repeat("\x47", 188 * 100));
+        file_put_contents($folder . '/.hls.lock', "pid:42\nstart:gone");
+        file_put_contents($folder . '/' . HlsSessionManager::DURATION_FILE, '1200.0');
+        // A click at 10:00 found the last keyframe of what was copied at 2:40 and read to 2:50.
+        file_put_contents($folder . '/' . HlsSessionManager::RESTART_FILE, 'idx:150 seek:160.000');
+        file_put_contents($folder . '/' . HlsSessionManager::RUN_LIST_FILE, self::runList(150, [10.0], true));
+        $manager = $this->managerFor(new FakeHlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class))));
+        $manager->stampSource($folder, $source);
+
+        self::assertTrue($manager->lastRun($folder)->reachedTheEnd, 'A file that has not changed ends where its run ended.');
+
+        file_put_contents($source, str_repeat("\x47", 188 * 50), FILE_APPEND);
+        $growing = $manager->lastRun($folder);
+
+        self::assertFalse($growing->reachedTheEnd, 'The end of a file still being copied was taken for its end.');
+        self::assertTrue($growing->endedEarly, 'A request past the run would not start another.');
+
+        $manager->stampSource($folder, $source);
+
+        self::assertTrue($manager->lastRun($folder)->reachedTheEnd, 'A run of the file as it is now does not end where it ended.');
+    }
+
+    /**
      * A session keeps the length it started with, because a trash copy's length comes from
      * running MediaInfo, which a playlist merge on every segment request would repeat.
      */
@@ -575,6 +613,7 @@ final class HlsSessionManagerTest extends TestCase
             new Mp4KeyframeIndex(self::createStub(LoggerInterface::class)),
             self::sourceProbe(),
             new MatroskaKeyframeFrames(self::createStub(LoggerInterface::class)),
+            \Tests\Support\Files\ProbeGuardFactory::probesEverything(),
         );
     }
 

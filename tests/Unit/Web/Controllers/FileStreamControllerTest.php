@@ -82,6 +82,9 @@ final class FileStreamControllerTest extends TestCase
 
     private string $libDir = '';
     private string $insideFile = '';
+
+    /** The session manager of the controller {@see controller()} built last. */
+    private HlsSessionManager $sessionManager;
     private string $outsideDir = '';
     private string $outsideFile = '';
     private string $siblingDir = '';
@@ -160,7 +163,7 @@ final class FileStreamControllerTest extends TestCase
         $ffmpegCommandBuilder = new HlsFfmpegCommandBuilder(self::createStub(FfmpegCapabilities::class), ToolPaths::offPath());
         $processSupervisor ??= new HlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class)));
         // Real session manager (final). Its pure param parsers run; ffmpeg launch is never reached.
-        $sessionManager = new HlsSessionManager(
+        $sessionManager = $this->sessionManager = new HlsSessionManager(
             $logger,
             $resultHandler,
             $playlistBuilder,
@@ -170,6 +173,7 @@ final class FileStreamControllerTest extends TestCase
             new Mp4KeyframeIndex($logger),
             self::sourceProbe(),
             new MatroskaKeyframeFrames($logger),
+            \Tests\Support\Files\ProbeGuardFactory::probesEverything(),
         );
 
         $locator = new PlayableFileLocator(
@@ -783,6 +787,29 @@ final class FileStreamControllerTest extends TestCase
         self::assertSame('1', $last->getHeaders()[FileStreamController::LAST_SEGMENT_HEADER] ?? null);
         self::assertArrayNotHasKey(FileStreamController::LAST_SEGMENT_HEADER, $earlier->getHeaders());
         self::assertSame([], $supervisor->commands);
+    }
+
+    /**
+     * 685 1: while the file is still being copied, the end of what ffmpeg read is not the end of
+     * the file, so no segment is marked the last one, and a request past it starts a run that plays
+     * what has been copied by then rather than the end of the old run.
+     */
+    public function testNoSegmentIsTheLastOneWhileTheFileGrows(): void
+    {
+        $this->mediaFileRepository->method('findFileById')->willReturn(FileLookup::found($this->mediaFile($this->insideFile)));
+        $supervisor = new FakeHlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class)));
+        $controller = $this->controller(processSupervisor: $supervisor, ffprobe: $this->filmProbe(1200.0));
+        $folder = $this->guessedSession($controller, [600.0, 580.0, 20.0], self::ENDED_LOCK, true);
+        $this->sessionManager->stampSource($folder, $this->insideFile);
+        file_put_contents($this->insideFile, 'more of the copy', FILE_APPEND);
+
+        $last = $this->segment($controller, 2);
+        $past = $this->segment($controller, 297);
+        $this->forgetSession($folder);
+
+        self::assertArrayNotHasKey(FileStreamController::LAST_SEGMENT_HEADER, $last->getHeaders());
+        self::assertArrayNotHasKey(FileStreamController::LAST_SEGMENT_HEADER, $past->getHeaders());
+        self::assertCount(1, $supervisor->commands, 'The request past the end started no run.');
     }
 
     /** @return iterable<string, array{string, bool, list<float>}> */

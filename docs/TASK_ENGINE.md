@@ -469,6 +469,15 @@ it waits. Every `queued` event counts as a change, a second one of the same run 
 moving the start of a run that went back to the queue, as a series read that falls due sooner does,
 sends one while the run stays queued.
 
+A run whose start moves later goes the other way, and is announced the same way. A delayed launch
+that joins a waiting run, as Bazarr's folder webhook does for each file it writes into one folder,
+moves the run's start out through `TaskQueueRepository::deferQueuedJob()`, or through
+`joinQueuedScan()` for a scan, and a run whose start had come while it waited behind another run
+had a card, a chip, and a place in the top bar's count. `TaskHandler` sends a `queued` event when
+that write moved the start, which `QueuedJobDeferral::Moved` and `JoinedScan::$startMoved` say, so
+the pages read themselves again and leave the run out until its new start. A repeat that leaves the
+start where it was sends nothing, and a launch made while a page renders sends no event at all.
+
 Only what is shown changes. `TaskJobRepository::listActiveJobs()` and `countActiveJobs()` still
 return every unfinished run, so `ScanScheduleSkips`, `RecentChangesScheduleSkips`,
 `ActiveLibraryScans`, and `FirstScanRuns` still see a run that waits and queue no second one, and

@@ -27,6 +27,7 @@ use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
 use App\MediaProcessing\Subtitles\Timing\SubtitleRetimer;
 use App\MediaProcessing\Subtitles\Timing\SubtitleRetiming;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSyncChange;
+use App\Streaming\SourceProbe;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\ItemResult;
@@ -56,6 +57,13 @@ use App\Tasks\TrackSelection\TrackTaskOption;
  *
  * The options are Retime Subtitle Files' schema and defaults, so a preset or a preview means
  * the same for a sidecar and an embedded track.
+ *
+ * Every track is retimed on the clock the player shows the video on, which counts from 0, as the
+ * audio's speech profile and every preview do. mkvextract gives the times an MKV holds, which for
+ * an MKV whose clock starts far from 0, as one cut out of a longer recording, are later by that
+ * start, so such a track is moved to the player's clock before it is retimed and back after,
+ * because mkvmerge writes the times it is given. A line that ends before the video starts plays
+ * nowhere, and it is taken out as any sync takes out a line it moves before the start.
  */
 #[Task(
     key: 'b3fc5052',
@@ -128,6 +136,7 @@ class SyncEmbeddedSubtitles extends AbstractBatchProcessor
         private readonly VideoSubtitlePlanAdmission $planAdmission,
         private readonly SubtitleTrackSelectionFactory $trackSelection,
         private readonly SpeechSyncedTrack $speechTrack,
+        private readonly SourceProbe $sourceProbe,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -207,6 +216,8 @@ class SyncEmbeddedSubtitles extends AbstractBatchProcessor
             return $claim;
         }
 
+        // mkvextract and mkvmerge work on the times the MKV holds, and ffmpeg on the player's clock.
+        $startMs = strtolower($taskRunFile->getExtension()) === 'mkv' ? (int) round($this->sourceProbe->read($realPath)->shift() * 1000) : 0;
         /** @var list<SubtitleRetiming> $retimings */
         $retimings = [];
         /** @var list<SubtitleSyncChange> $changes */
@@ -215,7 +226,14 @@ class SyncEmbeddedSubtitles extends AbstractBatchProcessor
             $taskRunFile,
             $tracks,
             $planned,
-            function (SubtitleTrack $track, string $text) use ($change, $speech, $videoId, $planned, &$retimings, &$changes): Result {
+            function (SubtitleTrack $track, string $text) use ($change, $speech, $videoId, $planned, $startMs, &$retimings, &$changes): Result {
+                if ($startMs !== 0) {
+                    $played = $this->retimer->retime($text, 'srt', SubtitleSyncChange::window($startMs, null))->log($this->resultHandler, __METHOD__);
+                    if ($played->isFailure()) {
+                        return SubtitleRetimer::trackResult($played);
+                    }
+                    $text = $played->getValue()->text;
+                }
                 if ($speech) {
                     $found = $this->speechTrack->change(
                         $videoId,
@@ -237,8 +255,12 @@ class SyncEmbeddedSubtitles extends AbstractBatchProcessor
                 if ($written->isSuccess() && $retimed->isSuccess()) {
                     $retimings[] = $retimed->getValue();
                 }
+                if ($startMs === 0 || !$written->isSuccess()) {
+                    return $written;
+                }
+                $back = $this->retimer->retime($written->getValue(), 'srt', SubtitleSyncChange::window(-$startMs, null))->log($this->resultHandler, __METHOD__);
 
-                return $written;
+                return $back->isSuccess() ? Result::successWithString($back->getValue()->text) : SubtitleRetimer::trackResult($back);
             },
             retimes: true,
         )->log($this->resultHandler, __METHOD__);

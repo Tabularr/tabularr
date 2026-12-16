@@ -24,6 +24,8 @@ use App\MediaProcessing\Metadata\MkvMergeIdentifyProblem;
 use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
 use App\MediaProcessing\Pipeline\Services\FfmpegStreamMap;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
+use App\Streaming\SourceFacts;
+use App\Streaming\SourceProbe;
 
 /**
  * Extracts every subtitle track of one video in one read of the file.
@@ -33,6 +35,12 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
  * WebVTT codec mkvextract refuses, and ffmpeg for every other container. PGS tracks are
  * read for their timing, and the stream is kept for the player when it is small enough.
  * Codecs with neither text nor readable timing are listed without a file.
+ *
+ * Every time in what it writes is one of the clock the player shows the video on, which counts
+ * from 0. ffmpeg writes such times, because it takes the video's first time off them. mkvextract
+ * writes the times the file holds, which are the same for nearly every MKV, but not for one whose
+ * clock starts far from 0, as {@see SourceFacts} tells, such as an MKV cut out of a longer
+ * recording, so ffmpeg writes every track of such an MKV.
  *
  * It is non-final so a test of {@see EmbeddedTextExtractionRunner} can replace the tools.
  */
@@ -62,6 +70,7 @@ class EmbeddedTextExtractor
         private readonly ToolPathResolver $toolPaths,
         private readonly ResultHandler    $resultHandler,
         private readonly LoggerInterface  $logger,
+        private readonly SourceProbe      $sourceProbe,
         private readonly int              $maxImageBytes = SettingsRegistry::EMBEDDED_TEXT_CACHE_MAX_IMAGE_TRACK_BYTES,
         private readonly int              $maxBytes = SettingsRegistry::EMBEDDED_TEXT_EXTRACTION_MAX_BYTES,
     ) {}
@@ -75,7 +84,7 @@ class EmbeddedTextExtractor
     public function extract(string $videoPath, string $outputDirectory): Result
     {
         $isMatroska = TrashDirectoryNames::extensionOf($videoPath) === 'mkv';
-        $planned = $isMatroska ? $this->planMatroska($videoPath) : $this->planOther($videoPath);
+        $planned = $isMatroska ? $this->planMatroska($videoPath, $this->sourceProbe->read($videoPath)->shift()) : $this->planOther($videoPath);
         if ($planned->isFailure()) {
             return self::failed($planned->getMessage(), $planned)->withCategory(LogCategory::forClass(self::class));
         }
@@ -130,7 +139,7 @@ class EmbeddedTextExtractor
      *
      * @return Result<list<array{track: EmbeddedTextTrack, tool: string, codec: string, index: int}>>
      */
-    private function planMatroska(string $videoPath): Result
+    private function planMatroska(string $videoPath, float $shift = 0.0): Result
     {
         $command = $this->toolPaths->commandLine(ExternalTool::MkvMerge)->with('-J', $videoPath);
         $identified = $this->runner->run($command, logDebug: false, timeoutSeconds: SettingsRegistry::TOOL_IDENTIFY_TIMEOUT_SECONDS)->log($this->resultHandler, __METHOD__);
@@ -152,7 +161,7 @@ class EmbeddedTextExtractor
             $extension = SubtitleFormat::resolveExtension($codec);
             $tool = match (true) {
                 strtoupper($codec) === self::FFMPEG_WEBVTT_CODEC => 'ffmpeg',
-                SubtitleFormat::fromExtension($extension)->canCacheText(), $extension === 'sup' => 'mkvextract',
+                SubtitleFormat::fromExtension($extension)->canCacheText(), $extension === 'sup' => $shift === 0.0 ? 'mkvextract' : 'ffmpeg',
                 default => '',
             };
 
