@@ -60,8 +60,7 @@ import "app/task-dashboard-choices";
 import {installStagedFiles} from "app/staged-files";
 import {installSubtitleArrivalToast} from "app/subtitle-arrival-toast";
 import {installSubtitleRequestToast} from "app/subtitle-request-toast";
-import {installTaskDashboardResync, installTaskStalenessWatch, openDashboardJobFromQuery} from "app/task-activity-refresh";
-import {installStartTimeReads} from "app/start-time-reads";
+import {installStartTimeReads, installTaskDashboardResync, installTaskStalenessWatch, openDashboardJobFromQuery} from "app/task-activity-refresh";
 
 import {installActionDelegation} from "app/actions";
 import {installPictureFailure} from "app/picture-failure";

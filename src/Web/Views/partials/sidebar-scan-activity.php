@@ -27,7 +27,7 @@ use App\Web\Presenters\ViewEscape;
  *     Active task cards. An empty list hides the widget. A queued run that waits for its start
  *     time has none, because it is not supposed to run yet.
  * @param int $nextStartMs How long until the first run that waits for its start time starts, or 0
- *     when none waits, which app/start-time-reads reads the widget again after.
+ *     when none waits, which app/task-activity-refresh reads the widget again after.
  */
 
 $cards = is_array($cards ?? null) ? array_values($cards) : [];

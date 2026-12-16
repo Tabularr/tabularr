@@ -172,7 +172,7 @@ A queued run that waits for its start time shows nowhere that shows what runs no
 "A run that waits for its start time" says, and a run whose time comes while a concurrency limit
 holds it sends no event. So the top bar's task count, the sidebar's Task Activity, and the scan
 button carry `data-next-start-ms`, the time until the first such run starts, and
-`app/start-time-reads` fires their `run-start-time-came` trigger then. The task chips read their
+`app/task-activity-refresh` fires their `run-start-time-came` trigger then. The task chips read their
 `next_start_ms` the same way. A `queued` event, which a run brought forward or a run that goes back
 to the queue sends, makes the top bar's count, the sidebar, and the chips read themselves again,
 because only the server can tell whether that run now waits for a start time.

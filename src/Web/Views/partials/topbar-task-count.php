@@ -14,7 +14,7 @@ use App\Web\Presenters\ViewEscape;
  * swap always has a node to replace.
  *
  * A queued run that waits for its start time is not counted, because it is not supposed to run
- * yet, so the count names when the first such run starts and app/start-time-reads reads it again
+ * yet, so the count names when the first such run starts and app/task-activity-refresh reads it again
  * then, because no event announces a run that cannot start at once when its time comes.
  *
  * @param int $activeTaskCount Queued, starting and running tasks, without the runs that wait for their start time.

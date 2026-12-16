@@ -458,7 +458,7 @@ that the queue would start, nor the reverse. `ActiveNowCards` draws the card of 
 hidden and marked, so the run's events find it, and gives its start as the next moment Active Now
 changes. `TaskJobRepository::countRunsDueNow()` counts for the top bar and names the first start,
 and the chips' and the sidebar's answers and the scan button carry that start too. Each place reads
-itself again then, through `web/assets/js/app/start-time-reads.js` for the regions that carry
+itself again then, through `scheduleStartTimeReads()` in `web/assets/js/app/task-activity-refresh.js` for the regions that carry
 `data-next-start-ms`, because a run whose time comes while a concurrency limit holds it sends no
 event, and nothing polls. A run that starts sends its own event, which shows it at once everywhere.
 

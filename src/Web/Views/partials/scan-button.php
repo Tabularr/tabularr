@@ -24,7 +24,7 @@ use App\Web\Presenters\ViewEscape;
  * Variables:
  * A queued scan that waits for its start time is not active, because it is not supposed to run
  * yet, so the button names when the first such scan starts in `data-next-start-ms`, and
- * app/start-time-reads has the wrapper read it again then.
+ * app/task-activity-refresh has the wrapper read it again then.
  *
  * @param bool  $scanActive       true when any scan-family job is queued, running or starting,
  *        without the scans that wait for their start time
