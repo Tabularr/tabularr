@@ -30,7 +30,7 @@ final class EpisodeOrderReachesTest extends TestCase
     /**
      * The reason says what keeps the closest order from having every episode at its number, each kind
      * of episode counted apart, and the episodes to review in an order that has every other episode at
-     * its number, so every form of it counts episodes, one and many alike (OPEN_PICKS 687 1, option A).
+     * its number, so every form of it counts episodes, one and many alike.
      * An order that has every file at its number gets no sentence, TMDB's or TheTVDB's,
      * because the card's season table shows it by its count and its Closest tag.
      */
