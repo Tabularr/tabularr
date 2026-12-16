@@ -42,7 +42,7 @@ use App\MediaManager\Models\MediaManagerTitleState;
  *     remote_id?: int|null, title?: string|null, slug?: string|null,
  *     title_sort?: string|null, original_title?: string|null, collection?: string|null,
  *     names?: list<TitleName>,
- *     episode_order?: string|null, episode_order_name?: string|null, metadata_language?: string|null,
+ *     series_type?: string|null, episode_order?: string|null, episode_order_name?: string|null, metadata_language?: string|null,
  *     status?: string|null, year?: int|null, release_date?: string|null, home_release_date?: string|null,
  *     duration?: float|null, tvdb_id?: int|null, tmdb_id?: int|null, imdb_id?: string|null,
  *     tvmaze_id?: int|null,
@@ -119,6 +119,7 @@ class MediaManagerTitleRepository
         'musicbrainz_release_group_id' => ':musicbrainz_release_group_id',
         'musicbrainz_artist_id'        => ':musicbrainz_artist_id',
         'artwork_flags'                => ':artwork_flags',
+        'series_type'                  => ':series_type',
         'episode_order'                => ':episode_order',
         'episode_order_name'           => ':episode_order_name',
         'metadata_language'            => ':metadata_language',
@@ -152,6 +153,11 @@ class MediaManagerTitleRepository
         if ($mediaTitleId < 1 || $connectionId < 1) {
             return Result::invalidArgumentFailure('Positive media title and connection IDs are required.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
         }
+        $kept = $this->withFactsOfTheLastHolding($mediaTitleId, $connectionId, $data);
+        if ($kept->isFailure()) {
+            return $kept;
+        }
+        $data = $kept->getValue();
         $summaryId = SharedStrings::intern($this->sqliteStatementRunner, SharedStrings::KIND_OVERVIEW, $data['summary'] ?? null);
         if ($summaryId->isFailure()) {
             return $summaryId;
@@ -165,7 +171,7 @@ class MediaManagerTitleRepository
                  monitored, quality_profile, rating_imdb, rating_tmdb, rating_metacritic, rating_rt_critic,
                  rating_community, remote_added_at,
                  album_type, artist_title, artist_remote_id, musicbrainz_release_group_id, musicbrainz_artist_id, artwork_flags,
-                 episode_order, episode_order_name, metadata_language,
+                 series_type, episode_order, episode_order_name, metadata_language,
                  remote_updated_at, created_at, updated_at)
              VALUES
                 (:media_title_id, :connection_id, (SELECT type FROM connections WHERE id = :connection_id AND type IN (' . ConnectionRole::MediaManager->sqlLiteral() . ')), :remote_id, :title, :slug,
@@ -174,7 +180,7 @@ class MediaManagerTitleRepository
                  :monitored, :quality_profile, :rating_imdb, :rating_tmdb, :rating_metacritic, :rating_rt_critic,
                  :rating_community, :remote_added_at,
                  :sub_type, :artist_title, :artist_remote_id, :musicbrainz_release_group_id, :musicbrainz_artist_id, :artwork_flags,
-                 :episode_order, :episode_order_name, :metadata_language,
+                 :series_type, :episode_order, :episode_order_name, :metadata_language,
                  :remote_updated_at, :created_at, :updated_at)
              ON CONFLICT(media_title_id, connection_id) DO UPDATE SET
                 remote_id = excluded.remote_id,
@@ -212,6 +218,7 @@ class MediaManagerTitleRepository
                 musicbrainz_release_group_id = excluded.musicbrainz_release_group_id,
                 musicbrainz_artist_id = excluded.musicbrainz_artist_id,
                 artwork_flags = excluded.artwork_flags,
+                series_type = excluded.series_type,
                 episode_order = excluded.episode_order,
                 episode_order_name = excluded.episode_order_name,
                 metadata_language = excluded.metadata_language,
@@ -265,6 +272,51 @@ class MediaManagerTitleRepository
         }
 
         return Result::success('Source title saved.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * `$data` with the quality profile, the monitoring, and the series type the media manager last
+     * held the title with, when it holds the title no more.
+     *
+     * A sync looks a title its manager lost up by the ID in the folder name, and the answer is a
+     * record the manager holds nowhere: it has no ID of its own, no quality profile, and the series
+     * type Sonarr gives a new series. Add Titles Back to Media Manager adds a title the way it was
+     * held, so those three outlive every such answer, until the manager holds the title again.
+     *
+     * @param MediaManagerTitleData $data
+     * @return Result<MediaManagerTitleData>
+     */
+    private function withFactsOfTheLastHolding(int $mediaTitleId, int $connectionId, array $data): Result
+    {
+        if (!in_array(trim(Cast::toString($data['remote_id'] ?? '')), ['', '0'], true)) {
+            return Result::successWithArray($data, 'The media manager holds the title.', LogLevel::Debug);
+        }
+        $row = $this->sqliteStatementRunner->fetchOne(
+            'SELECT remote_id, quality_profile, monitored, series_type FROM mediamanager_titles
+              WHERE media_title_id = :media_title_id AND connection_id = :connection_id',
+            [
+                ':media_title_id' => [$mediaTitleId, SQLITE3_INTEGER],
+                ':connection_id'  => [$connectionId, SQLITE3_INTEGER],
+            ],
+            'read what a title was last held with',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure()) {
+            return $row;
+        }
+        $last = $row->getValue();
+        // A row written for a title the manager never held has none of the three.
+        $held = $last !== null && array_filter(
+            [$last['remote_id'] ?? null, $last['quality_profile'] ?? null, $last['series_type'] ?? null],
+            static fn(mixed $value): bool => trim(RowCast::string($value)) !== '',
+        ) !== [];
+        $data['series_type'] = $held ? RowCast::nullableString($last['series_type'] ?? null) : null;
+        if ($held) {
+            $data['quality_profile'] = RowCast::nullableString($last['quality_profile'] ?? null);
+            $data['monitored'] = RowCast::bool($last['monitored'] ?? null);
+        }
+
+        return Result::successWithArray($data, 'The media manager does not hold the title.', LogLevel::Debug);
     }
 
     /**
@@ -332,6 +384,11 @@ class MediaManagerTitleRepository
      */
     public function holdsTitle(int $mediaTitleId, int $connectionId, array $data): Result
     {
+        $kept = $this->withFactsOfTheLastHolding($mediaTitleId, $connectionId, $data);
+        if ($kept->isFailure()) {
+            return $kept;
+        }
+        $data = $kept->getValue();
         $conditions = [];
         foreach (self::DATA_COLUMNS as $column => $key) {
             $value = SharedStrings::referenceKind('mediamanager_titles', $column) === null ? $column : SharedStrings::valueSql($column);
@@ -537,7 +594,7 @@ class MediaManagerTitleRepository
             'UPDATE mediamanager_titles
                 SET monitored = :monitored, quality_profile = :quality_profile,
                     metadata_language = :metadata_language, episode_order = :episode_order,
-                    episode_order_name = :episode_order_name, updated_at = :now
+                    episode_order_name = :episode_order_name, series_type = :series_type, updated_at = :now
               WHERE connection_id = :connection_id AND remote_id = :remote_id',
             [
                 ':monitored'          => self::intOrNull($state->monitored === null ? null : (int) $state->monitored),
@@ -545,6 +602,7 @@ class MediaManagerTitleRepository
                 ':metadata_language'  => self::textOrNull($state->metadataLanguage),
                 ':episode_order'      => self::textOrNull($state->episodeOrder),
                 ':episode_order_name' => self::textOrNull($state->episodeOrderName),
+                ':series_type'        => self::textOrNull($state->seriesType),
                 ':now'                => [$now, SQLITE3_TEXT],
                 ':connection_id'      => [$connectionId, SQLITE3_INTEGER],
                 ':remote_id'          => [$remoteId, SQLITE3_TEXT],
@@ -598,6 +656,7 @@ class MediaManagerTitleRepository
             ':musicbrainz_release_group_id' => self::textOrNull($data['musicbrainz_release_group_id'] ?? null),
             ':musicbrainz_artist_id'        => self::textOrNull($data['musicbrainz_artist_id'] ?? null),
             ':artwork_flags'     => self::intOrNull($data['artwork_flags'] ?? null),
+            ':series_type'        => self::textOrNull($data['series_type'] ?? null),
             ':episode_order'      => self::textOrNull($data['episode_order'] ?? null),
             ':episode_order_name' => self::textOrNull($data['episode_order_name'] ?? null),
             ':metadata_language'  => self::textOrNull($data['metadata_language'] ?? null),

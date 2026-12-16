@@ -174,6 +174,17 @@ All notable changes to this project are documented here. The format follows
   whole folder moves with every file in it, so every file is checked for use first, and Tabularr's
   records and the media servers that show the library follow the folder. Rename Season Folders, in
   the Advanced section and off at first, renames the numbered season folders too.
+- **Library — Title folders can get simpler and shorter names.** Rename Title Folders to Match Media
+  Manager and Rename Title Folders from Template have two new options, both off at first. Replace
+  Special Characters replaces the symbols in the new folder name, as Replace Special Characters in
+  Filenames does in a file name. Shorten Long Titles cuts a title longer than Most Characters in the
+  Title, 50 at first, after a whole word, with three dots. The year and the tags, such as
+  `{tvdb-371980}`, are never cut, and an ID tag never changes. A title is cut only when its folder
+  name holds an ID that each media server showing it reads, because a media server could match a
+  shorter name without an ID to another series or movie. Sonarr or Radarr moves the folder of a
+  title it manages, so it holds the new name too. The folder keeps the name an option gave it in later
+  runs, schedules, and Find Renamed Title Folders, which say which option gave it, and Rename Kept
+  Folder Names gives the full name back.
 - **Connections — A rule's tags reach Plex, Jellyfin, and Emby too.** Send to Connections in an Auto
   Tagging rule lists every Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby connection that is on,
   the same connections a tag's own Link a Connection Tag lists. A checked Plex, Jellyfin, or Emby
@@ -319,13 +330,31 @@ All notable changes to this project are documented here. The format follows
   formats start empty, so the version tag and the shortening of long names work as before. Prune
   History and Logs, which refreshes the Automatic formats, says how many media managers it read them
   from.
-- **Library — Rename from Template names files with the Naming Formats when no template is
-  chosen.** With neither a Template Preset nor a Filename Template, an episode takes the Standard
-  Episode Format and a movie the Standard Movie Format, or the built-in format while one is empty,
-  and a file that is neither keeps its name. Rename Title Folders, in the Advanced section and off at
-  first, renames each title folder too after its files, as Rename Title Folders from Template does,
-  and Undo Rename then gives the files their names back in the renamed folder, which keeps its new
-  name, as Undo's confirmation says.
+- **Library — Rename from Template names files with the Naming Formats when no template is chosen.**
+  With neither a Template Preset nor a Filename Template, a movie takes the Standard Movie Format
+  and an episode the format Sonarr would name it with: the Standard, Daily, or Anime Episode Format
+  by the series' type in Sonarr, and the Standard one for a series no Sonarr manages. A special of a
+  daily series and an anime episode with no absolute number take the Standard Episode Format, as in
+  Sonarr. A file that holds two or more episodes keeps its name when the Daily Episode Format would
+  name it by the first air date alone, because Sonarr would then count the other episodes as missing.
+  An empty format stands for the built-in one, and a file that is neither keeps its name.
+  Rename Title Folders, in the Advanced section and off at first, renames each title folder too
+  after its files, as Rename Title Folders from Template does, and Undo Rename then gives the files
+  their names back in the renamed folder, which keeps its new name, as Undo's confirmation says.
+- **Library — An episode title in a file name ends as in Sonarr.** Rename from Template writes
+  `{Episode Title}` and `{Episode CleanTitle}` without the dots, question marks, and spaces at the end
+  of the title, so `Let it R.I.P.` becomes `Let it R.I.P` and `Who?` becomes `Who`, where it kept the
+  dot and wrote `Who!` before. Split Multi-Episode Files ends the titles of its new files the same
+  way. Files you named before get the new name the next time you rename them.
+- **Connections — Add Titles Back to Media Manager gives a series the type it had.** A daily series
+  came back to Sonarr as Standard, and an anime series came back as Anime only when its genres
+  included Anime. A series now comes back as the Standard, Daily, or Anime series it was. Only a
+  series whose type Tabularr never read still goes by its genres.
+- **Library — The version tag and Long Name Handling follow the format of each series' type.** An
+  episode of a daily or anime series gets its version tag where the Daily or Anime Episode Format holds
+  Custom Formats, and a long name of it is shortened by that format, where both followed the Standard
+  Episode Format before. Tabularr reads the type of each series from Sonarr by itself, and the first
+  Prune History and Logs after the update reads the types of the series you already have.
 - **Tasks — A task that counts in its own words reads its result as a sentence.** The closing line
   of a run names what it counts in its first count, as "Completed: 4 title folders checked, 4
   changed." in place of "Completed: of 4 title folders, 4 were checked and 4 changed.", and a Task
@@ -391,6 +420,31 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A queued run no longer works on the folders of a command someone typed.** When a system
+  task was started with `bin/run.php`, such as a library scan with `--dir`, the same program then took
+  the runs that waited in the queue, and each of them got the folders and files of the command line on
+  top of its own. A task meant for one file could so rename, change, or delete files in a folder it
+  was never given. `--dry-run` carried over too, and a scan of other folders could start again without
+  end. Each queued run now works on its own folders and files with its own options, and what you write
+  on the command line holds for the run it starts.
+- **Connections — Add Titles Back to Media Manager still works after a sync noticed that a title is
+  gone.** A sync looks such a title up in Sonarr or Radarr by the ID in its folder name, and the
+  answer, which has no quality profile, replaced what Tabularr remembered. The task then skipped the
+  title with "Tabularr has no quality profile for this title". Tabularr now keeps the quality profile,
+  the monitoring, and the series type a title was last held with, and Details shows them too. A title
+  that lost them before this update has to be added by hand.
+- **Library — A title folder is never moved onto another one whose folder name differs only in letter
+  case.** On a disk that tells upper and lower case apart, as most Linux disks do, a task that renames
+  title folders took such a folder for the title's own. Sonarr or Radarr would then have moved the
+  files into it and replaced files of the same name. The folder now keeps its name, with the reason.
+- **Tasks — A title folder renamed just before Time Limit Per Run is shown as renamed.** A run that
+  reached its time limit while it renamed a title folder listed the files of that title under "Not
+  reached before the time limit per run", although the folder had its new name. The same held for
+  every task that works on a whole title or season at once.
+- **UI — A button no longer does the work of the button whose place it took.** When a page updates
+  while you watch it, one button can take the place of another. The new button then also sent the
+  request of the old one, and did not ask first. In a Task Monitor, Open Task could so ask a second
+  time to run a dry run for real or to retry a task. Each button now does only what its label says.
 - **UI — The preview plays an AVI whose video it could not copy.** An AVI with HEVC or H.264 video
   and B-frames, as most encoders write it, showed "Cannot read properties of null" in place of the
   video, because an AVI does not store when each picture is shown. The preview now asks to convert
@@ -400,6 +454,7 @@ All notable changes to this project are documented here. The format follows
 - **Processing — Embed Subtitles no longer loses a track when it converts a video to MKV.** With
   Convert Video to MKV on, a MOV whose own text subtitles cannot be copied into an MKV was replaced
   by an MKV without them. The video now stays as it is, and the run says why and what to do next.
+  A VobSub subtitle file with several languages beside the video no longer hides the lost track.
 - **Tasks — A file beside a video that a task moves to the trash is recorded with its run.** Embed
   Subtitles moved each subtitle file it embedded to the trash without recording it, and Tabularr
   started Record Trash Moves afterward to do that. Each subtitle file is now listed with the run
@@ -647,6 +702,9 @@ All notable changes to this project are documented here. The format follows
   files is in use.** Every file of the title, the ones outside the run's selection included, is
   checked for use before Sonarr or Radarr is asked, and a file in use defers the whole title with a
   reason that names the file. Retry Deferred moves it once the file is free.
+- **Library — Rename Title Folders from Template writes a year only once.** A folder format that adds
+  the year to a title that already ends in it gave a name such as `Ghosts (2019) (2019)`. Rename Title
+  Folders to Match Media Manager already wrote the year once, and both now do.
 - **Library — A scan or Get Latest says when Plex, Jellyfin, or Emby did not answer part of its
   read.** The run kept what that part held and read the library again next time, but its result
   said only how many titles it refreshed, and the Task Monitor showed it as a clean run. The result
@@ -741,6 +799,10 @@ All notable changes to this project are documented here. The format follows
 - **UI — The download box of the Updates section no longer touches the card's top edge.** While an
   update downloads and once it is downloaded, the box at the top of the Updates card sits as far
   from the card's top edge as from its sides.
+- **Library — Status never shows a wrong share of files for libraries on hold.** When Tabularr was
+  stopped while it recorded that config.json would remove most of the library, the Status page
+  could show the count of one start as a share of the total of another. Both are now recorded
+  together.
 
 ## [0.2.0-beta] - 2026-12-12
 

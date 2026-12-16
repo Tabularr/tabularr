@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Files;
 
 use App\Config\Model\MountMap;
+use App\Config\Model\NamingFormat;
 use App\Core\Files\FittedFileName;
 use App\Core\Files\LongNameFailure;
 use App\Core\Files\LongNameMode;
@@ -208,5 +209,30 @@ final class LongNamePolicyTest extends TestCase
 
         self::assertStringContainsString('is 256 bytes, past the 255', LongNamePolicy::exactNameRefusal('//nas/media/' . $name, HostPlatform::Windows));
         self::assertStringContainsString('is 256 bytes, past the 255', LongNamePolicy::exactNameRefusal('\\\\nas\\media\\' . $name, HostPlatform::Windows));
+    }
+
+    /**
+     * A long name of a daily series is cut in its episode title, which the Daily Episode Format
+     * finds, where a name no format matches loses the longest text in it, here its custom formats.
+     */
+    public function testADailyEpisodesNameIsCutByTheFormatOfItsSeries(): void
+    {
+        $config = new FixedLongNameConfig([
+            'library.long_names' => 'fit_file_names',
+            'library.sonarr_daily_episode_format' => '{Series Title} - {Air-Date} - {Episode Title} [{Quality Full}] {Custom Formats}',
+        ]);
+        $formats = trim(str_repeat('Studio Cut ', 14));
+        $path = '/tv/Show/Late Show - 2024-03-15 - ' . trim(str_repeat('Guest ', 20)) . ' [WEBDL-1080p] ' . $formats . '.mkv';
+        $cut = static function (?NamingFormat $format) use ($config, $path): string {
+            $result = FixedLongNameConfig::policyOver($config, HostPlatform::Linux, format: $format)->fit($path);
+            self::assertTrue($result->isSuccess(), $result->getMessage());
+            self::assertLessThanOrEqual(255, strlen(basename($result->getValue())));
+
+            return $result->getValue();
+        };
+
+        self::assertStringStartsWith('/tv/Show/Late Show - 2024-03-15 - Guest', $cut(NamingFormat::DailyEpisode));
+        self::assertStringEndsWith(' [WEBDL-1080p] ' . $formats . '.mkv', $cut(NamingFormat::DailyEpisode));
+        self::assertStringNotContainsString($formats, $cut(null));
     }
 }

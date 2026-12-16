@@ -163,8 +163,8 @@ class TitleFoldRepository
     public function carryFolderChoice(int $fromTitleId, int $toTitleId): Result
     {
         return $this->runner->execute(
-            'INSERT OR IGNORE INTO media_title_folder_choices (media_title_id, folder_name, manager_id, kept_at)
-             SELECT :to, folder_name, manager_id, kept_at FROM media_title_folder_choices WHERE media_title_id = :from',
+            'INSERT OR IGNORE INTO media_title_folder_choices (media_title_id, folder_name, manager_id, kept_at, reason)
+             SELECT :to, folder_name, manager_id, kept_at, reason FROM media_title_folder_choices WHERE media_title_id = :from',
             [':from' => [$fromTitleId, SQLITE3_INTEGER], ':to' => [$toTitleId, SQLITE3_INTEGER]],
             'carryTitleFolderChoice',
             LogCategory::forClass(self::class),

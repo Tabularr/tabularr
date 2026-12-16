@@ -108,7 +108,7 @@ final class BulkDeletionGuardHealthCheckTest extends TestCase
     public function testAnUnreadableSettingsStoreIsNotChecked(): void
     {
         $settings = self::createStub(AppSettingsRepository::class);
-        $settings->method('getByKey')->willReturn(Result::databaseFailure('app_settings unreadable'));
+        $settings->method('getByKeys')->willReturn(Result::databaseFailure('app_settings unreadable'));
 
         self::assertNotChecked($this->checkOver($settings)->issues(), BulkDeletionGuardHealthCheck::KEY);
     }
@@ -117,13 +117,7 @@ final class BulkDeletionGuardHealthCheckTest extends TestCase
     private function check(array $stored): BulkDeletionGuardHealthCheck
     {
         $settings = self::createStub(AppSettingsRepository::class);
-        $settings->method('getByKey')->willReturnCallback(
-            static fn(string $key): Result => Result::successWithArray(
-                array_key_exists($key, $stored) ? ['value' => $stored[$key]] : [],
-                '',
-                LogLevel::Debug,
-            ),
-        );
+        $settings->method('getByKeys')->willReturn(Result::successWithArray($stored, '', LogLevel::Debug));
 
         return $this->checkOver($settings);
     }

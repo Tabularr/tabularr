@@ -167,7 +167,7 @@ final readonly class ServarrTypeMeta
             // the orders TVDB offers in `seasonTypes` and the per-language `translations`;
             // see {@see SonarrSeriesFields} and {@see ServarrTitleNames}.
             'itemKeys'           => [
-                ...self::TITLE_ITEM_KEYS, 'firstAired', 'seasons',
+                ...self::TITLE_ITEM_KEYS, 'firstAired', 'seasons', 'seriesType',
                 'language', 'seasonType', 'seasonTypes', 'translations',
             ],
             'itemNestedKeys'     => [

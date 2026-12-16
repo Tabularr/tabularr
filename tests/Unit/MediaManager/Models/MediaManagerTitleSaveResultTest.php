@@ -23,7 +23,7 @@ final class MediaManagerTitleSaveResultTest extends TestCase
             [new MediaManagerTitleRefusal('seasonType', 'Episode order', 'official', 'Aired order')],
             [$tag],
             [],
-            new MediaManagerTitleState(true, 'HD', null, null, null, ['44']),
+            new MediaManagerTitleState(true, 'HD', null, null, null, 'daily', ['44']),
             false,
             ['monitored' => true, 'seasonType' => 'official'],
         );

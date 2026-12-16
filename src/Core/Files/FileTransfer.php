@@ -1868,7 +1868,19 @@ class FileTransfer
      */
     public function sameFileUnderAnotherCase(string $source, string $destination): bool
     {
-        return self::isCaseOnlyRename($source, $destination) && $this->isOneFileOnDisk($source, $destination);
+        return self::isCaseOnlyRename($source, $destination) && self::isOneFileOnDisk($source, $destination);
+    }
+
+    /**
+     * True when another file or folder already stands at `$destination`, so a move of `$source`
+     * there would merge the two or replace it. The source itself, which a file system that
+     * ignores case answers for its own name in another letter case, is not another one, and on a
+     * file system that tells case apart `Show` beside `show` is.
+     */
+    public static function isTakenByAnother(string $source, string $destination): bool
+    {
+        return file_exists(WindowsLongPath::forPhp($destination))
+            && !(self::isCaseOnlyRename($source, $destination) && self::isOneFileOnDisk($source, $destination));
     }
 
     /**
@@ -1896,7 +1908,7 @@ class FileTransfer
      * through to `realpath()`, which on Windows returns the canonical on-disk casing for
      * either spelling.
      */
-    private function isOneFileOnDisk(string $source, string $destination): bool
+    private static function isOneFileOnDisk(string $source, string $destination): bool
     {
         clearstatcache(true, WindowsLongPath::forPhp($source));
         clearstatcache(true, WindowsLongPath::forPhp($destination));

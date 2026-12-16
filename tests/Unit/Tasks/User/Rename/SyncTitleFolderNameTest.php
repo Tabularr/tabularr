@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\User\Rename;
 
 use App\Config\Config;
+use App\Config\Registry\LibraryRegistry;
+use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Servarr\Models\ServarrLanguageMapper;
 use App\Connections\Servarr\Services\ServarrTitleRecords;
 use App\Connections\Servarr\Updates\ServarrProcessor;
@@ -18,9 +20,13 @@ use App\Core\Logging\TaskLogCapture;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\StringUtils;
+use App\Library\Files\MediaWriteTransaction;
 use App\Library\FileUse\FileUseInspector;
 use App\Library\FileUse\FileUseProbe;
 use App\Library\FileUse\FileUseVerdict;
+use App\Library\Libraries\Location\MediaLocationMove;
+use App\Library\Libraries\Location\MediaLocationMoveRepository;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaManager\MediaManagerFolderRenamers;
 use App\MediaManager\Models\MediaManagerFolderRename;
@@ -29,6 +35,7 @@ use App\MediaManager\Models\MediaManagerFolderSuggestion;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaServer\MediaServerFolderIds;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
@@ -37,15 +44,22 @@ use App\Tasks\Batch\Processors\ReportUnitTracker;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\MetadataChangeKind;
+use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Logging\BatchLogPresenter;
+use App\Tasks\User\Rename\KeptTitleFolderMove;
 use App\Tasks\User\Rename\RenameReport;
+use App\Tasks\User\Rename\ShorterFolderNameId;
+use App\Tasks\User\Rename\SpecialCharacterOptions;
 use App\Tasks\User\Rename\SyncTitleFolderName;
 use App\Tasks\User\Rename\TitleFolderFileUse;
+use App\Tasks\User\Rename\TitleFolderNameOptions;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\MediaManager\MediaManagerPorts;
 use Tests\Support\RunOptionsFactory;
 use Tests\Support\Tasks\TaskKeys;
@@ -71,6 +85,9 @@ final class SyncTitleFolderNameTest extends TestCase
 
     /** @var RemoteRenameWait&MockObject */
     private RemoteRenameWait $remoteRenameWait;
+
+    /** @var list<string> What the media manager, the kept names, and the stored paths were asked, in order. */
+    private array $asked = [];
 
     /** @var list<FileUseProbe> The checks Check File Use asks, none unless a test adds one. */
     private array $fileUseProbes = [];
@@ -545,8 +562,220 @@ final class SyncTitleFolderNameTest extends TestCase
     {
         $definition = (new TaskRegistry())->get(TaskKeys::of(SyncTitleFolderName::class));
         self::assertNotNull($definition);
-        self::assertSame(['rename_kept'], array_column($definition->getOptionsSchema(), 'key'));
+        self::assertContains('rename_kept', array_column($definition->getOptionsSchema(), 'key'));
         self::assertFalse($definition->getDefaultOptions()['rename_kept']);
+    }
+
+    /**
+     * With an option on, the media manager moves the folder to the name the option makes of the one
+     * it suggests, the name is kept on purpose before it is asked, with the ID once it answers, and
+     * the stored paths follow the folder.
+     */
+    public function testAnOptionHasTheMediaManagerMoveTheFolderToItsNameAndKeepsIt(): void
+    {
+        $title = $this->suggestsFor('/media/Series/Old', 'Café ★ A Title (2002) {tvdb-1}');
+        $this->servarrProcessor->expects(self::never())->method('renameTitleDirectory');
+        $this->movesTo('Café _ A Title (2002) {tvdb-1}');
+        $batch = new BatchContext([$file = new TaskRunFile($title . '/S01/e01.mkv')]);
+
+        $this->processor(options: ['replace_special_characters' => true])->processBatch($batch);
+
+        self::assertTrue($batch->getOutcome($file)?->changed);
+        self::assertSame([
+            'keep Café _ A Title (2002) {tvdb-1}  characters',
+            'move Café _ A Title (2002) {tvdb-1}',
+            'keep Café _ A Title (2002) {tvdb-1} tvdb-1 characters',
+            'library Old > Café _ A Title (2002) {tvdb-1}',
+        ], $this->asked);
+    }
+
+    /** A dry run shows the name each folder would get, and neither keeps a name nor moves a stored path. */
+    public function testADryRunShowsTheNameTheOptionsGive(): void
+    {
+        $title = $this->suggestsFor('/media/Series/Old', 'Alpha Beta Gamma Delta (2002) {tvdb-1}');
+        $this->movesTo('Alpha... (2002) {tvdb-1}');
+        $file = new TaskRunFile($title . '/S01/e01.mkv');
+        $batch = new BatchContext([$file]);
+        $this->trackUnit($batch);
+
+        $this->processor(dryRun: true, options: ['shorten_long_titles' => true, 'most_title_characters' => 12])->processBatch($batch);
+
+        self::assertTrue($batch->getOutcome($file)?->wouldChange);
+        self::assertSame(['move Alpha... (2002) {tvdb-1}'], $this->asked);
+        self::assertNotNull($this->unitReport);
+        self::assertSame([RenameReport::NEW_NAME => 'Alpha... (2002) {tvdb-1}'], self::tags($this->unitReport));
+    }
+
+    /**
+     * A title is never cut in a folder name with no ID, because a media server would match the
+     * shorter name by its words. The folder keeps its name, nothing is asked, and the details say
+     * where the ID is added.
+     */
+    public function testATitleIsNotCutInANameWithNoId(): void
+    {
+        $title = $this->suggestsFor('/media/Series/Old', 'Garden Stories from the Old Farm House (2019)');
+        $this->servarrProcessor->expects(self::never())->method('moveTitleDirectory');
+        $this->servarrProcessor->expects(self::never())->method('renameTitleDirectory');
+        $file = new TaskRunFile($title . '/S01/e01.mkv');
+        $task = $this->processor(options: ['shorten_long_titles' => true, 'most_title_characters' => 12]);
+
+        $task->beforeRun([$file->getRealPath()]);
+        $task->processBatch($batch = new BatchContext([$file]));
+
+        $report = $batch->getOutcome($file)?->report;
+        self::assertSame('The title is not shortened, because the folder name holds no ID a media server reads', $report?->summary);
+        self::assertSame(['The title folder keeps its name, because its folder name holds no ID, so a media server could match the shorter folder name to another work. Add the ID to the Series Folder Format in Main\'s Media Management settings, such as {tvdb-{TvdbId}}.'], self::texts($report));
+        self::assertSame([], $this->asked);
+    }
+
+    /** A name neither option changes goes to the media manager as it does without them, and nothing is kept. */
+    public function testANameTheOptionsDoNotChangeIsRenamedAsWithoutThem(): void
+    {
+        $title = $this->suggestsFor('/media/Series/Old', 'Plain (2002) {tvdb-1}');
+        $this->servarrProcessor->expects(self::once())->method('renameTitleDirectory')
+            ->willReturn(Result::successWithObject(new MediaManagerFolderRename('Plain (2002) {tvdb-1}', MediaManagerFolderRenameState::Requested)));
+        $batch = new BatchContext([new TaskRunFile($title . '/S01/e01.mkv')]);
+
+        $this->processor(options: ['replace_special_characters' => true, 'shorten_long_titles' => true])->processBatch($batch);
+
+        self::assertSame([], $this->asked);
+    }
+
+    /** A folder that has the option's name already is left, and its name is kept, so a run without the option does not rename it. */
+    public function testAFolderThatHasTheOptionsNameIsKeptWithoutARequest(): void
+    {
+        $title = $this->suggestsFor('/media/Series/A _ B (2002)', 'A ★ B (2002)');
+        $this->servarrProcessor->expects(self::never())->method('moveTitleDirectory');
+        $batch = new BatchContext([$file = new TaskRunFile($title . '/S01/e01.mkv')]);
+
+        $this->processor(options: ['replace_special_characters' => true])->processBatch($batch);
+
+        self::assertSame('The folder already has the name the options give it', $batch->getOutcome($file)?->report?->summary);
+        self::assertSame(['keep A _ B (2002) tvdb-1 characters'], $this->asked);
+    }
+
+    /** @return iterable<string, array{string, array<string, mixed>, string}> */
+    public static function optionMarks(): iterable
+    {
+        yield 'both off' => [MediaTitleFolderChoice::REASON_CHARACTERS_AND_LENGTH, [], 'Replace Special Characters and Shorten Long Titles'];
+        yield 'the characters off' => [MediaTitleFolderChoice::REASON_CHARACTERS, ['shorten_long_titles' => true], 'Replace Special Characters'];
+        yield 'one of two off' => [MediaTitleFolderChoice::REASON_CHARACTERS_AND_LENGTH, ['replace_special_characters' => true], 'Replace Special Characters and Shorten Long Titles'];
+        yield 'the length off' => [MediaTitleFolderChoice::REASON_TITLE_LENGTH, [], 'Shorten Long Titles'];
+    }
+
+    /**
+     * A later run with the option off, as a schedule has it, leaves the folder its name and says
+     * which option gave it, without a request.
+     *
+     * @param array<string, mixed> $options
+     */
+    #[DataProvider('optionMarks')]
+    public function testALaterRunWithTheOptionOffKeepsItsName(string $reason, array $options, string $named): void
+    {
+        $this->titlePathResolver->method('getTitlePath')->willReturn('/media/Series/Show');
+        $this->servarrProcessor->expects(self::never())->method('renameTitleDirectory');
+        $this->servarrProcessor->expects(self::never())->method('suggestTitleDirectory');
+        $batch = new BatchContext([$file = new TaskRunFile('/media/Series/Show/S01/e01.mkv')]);
+
+        $task = $this->processor(keep: 'Show', reason: $reason, options: $options);
+        $task->beforeRun([$file->getRealPath()]);
+        $task->processBatch($batch);
+
+        self::assertFalse($batch->getOutcome($file)?->changed);
+        self::assertSame($named . ' gave the folder name, which is kept on purpose', $batch->getOutcome($file)->report?->summary);
+    }
+
+    /** With the option on, a title renamed at its provider gets its new name, though the option's old name is kept. */
+    public function testARunWithTheOptionOnWorksOutTheNameAgain(): void
+    {
+        $title = $this->suggestsFor('/media/Series/Old _ Name (2002)', 'New ★ Name (2002)');
+        $this->movesTo('New _ Name (2002)');
+        $batch = new BatchContext([$file = new TaskRunFile($title . '/S01/e01.mkv')]);
+
+        $this->processor(keep: 'Old _ Name (2002)', reason: MediaTitleFolderChoice::REASON_CHARACTERS, options: ['replace_special_characters' => true])->processBatch($batch);
+
+        self::assertTrue($batch->getOutcome($file)?->changed);
+        self::assertContains('move New _ Name (2002)', $this->asked);
+    }
+
+    /** A name a person kept stays with the options on, because Rename Kept Folder Names is off. */
+    public function testAPersonsKeptNameStaysWithTheOptionsOn(): void
+    {
+        $this->titlePathResolver->method('getTitlePath')->willReturn('/media/Series/Mine');
+        $this->servarrProcessor->expects(self::never())->method('suggestTitleDirectory');
+        $batch = new BatchContext([$file = new TaskRunFile('/media/Series/Mine/S01/e01.mkv')]);
+
+        $this->processor(keep: 'Mine', options: ['replace_special_characters' => true, 'shorten_long_titles' => true])->processBatch($batch);
+
+        self::assertSame('The folder name is kept on purpose', $batch->getOutcome($file)?->report?->summary);
+    }
+
+    /** Two titles of one run that the cut would give one name both keep their own, and each names the other. */
+    public function testTwoTitlesThatWouldGetOneNameAreBothLeft(): void
+    {
+        $this->titlePathResolver->method('getTitlePath')->willReturnCallback(static fn(string $path): string => dirname($path));
+        $this->servarrProcessor->method('suggestTitleDirectory')->willReturnCallback(static fn(string $path): Result => Result::successWithObject(new MediaManagerFolderSuggestion(
+            basename($path),
+            ['one' => 'Alpha Beta Gamma First (2002) {tvdb-1}', 'two' => 'Alpha Beta Gamma Second (2002) {tvdb-1}', 'three' => 'Other Title of Its Own (2002) {tvdb-3}'][basename($path)],
+            true,
+        )));
+        $this->movesTo('Other Title of... (2002) {tvdb-3}');
+        $files = array_map(static fn(string $name): TaskRunFile => new TaskRunFile('/media/Series/' . $name . '/e01.mkv'), ['one', 'two', 'three']);
+        $task = $this->processor(options: ['shorten_long_titles' => true, 'most_title_characters' => 19]);
+
+        $lines = [];
+        $task->beforeRun(array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $files), static function (string $line) use (&$lines): void {
+            $lines[] = $line;
+        });
+        self::assertSame('Reading the suggested folder name of title 1 of 3…', $lines[0] ?? null);
+        self::assertCount(3, $lines, 'a person sees the run move while Sonarr and Radarr are asked');
+        $reports = [];
+        foreach ($files as $file) {
+            $task->processBatch($batch = new BatchContext([$file]));
+            $reports[] = $batch->getOutcome($file);
+        }
+
+        self::assertSame('Another title of this run would get the same folder name', $reports[0]?->report?->summary);
+        self::assertSame(['This folder and the folder two would both be named Alpha Beta Gamma... (2002) {tvdb-1}.'], self::texts($reports[0]->report));
+        self::assertSame(['This folder and the folder one would both be named Alpha Beta Gamma... (2002) {tvdb-1}.'], self::texts($reports[1]?->report));
+        self::assertTrue($reports[2]?->changed);
+        self::assertNotContains('move Alpha Beta Gamma... (2002) {tvdb-1}', $this->asked);
+    }
+
+    /** A new name the media manager refuses, as one another folder has, fails the title and gives back the mark it had. */
+    public function testARefusedNameFailsTheTitleAndKeepsNoMark(): void
+    {
+        $title = $this->suggestsFor('/media/Series/Old', 'A ★ B (2002)');
+        $this->servarrProcessor->method('moveTitleDirectory')->willReturn(Result::fileSystemFailure('A folder or file named "A _ B (2002)" is already there.'));
+        $batch = new BatchContext([$file = new TaskRunFile($title . '/S01/e01.mkv')]);
+
+        $this->processor(options: ['replace_special_characters' => true])->processBatch($batch);
+
+        self::assertTrue($batch->getOutcome($file)?->isFailed());
+        self::assertSame(['The title folder keeps its name, because Main did not move it: A folder or file named "A _ B (2002)" is already there.'], self::texts($batch->getOutcome($file)->report));
+        self::assertSame(['keep A _ B (2002)  characters', 'forget A _ B (2002) characters'], $this->asked);
+    }
+
+    /** The media manager suggests `$suggested` for the title folder `$titlePath`, whose path this answers. */
+    private function suggestsFor(string $titlePath, string $suggested): string
+    {
+        $this->titlePathResolver->method('getTitlePath')->willReturn($titlePath);
+        $this->servarrProcessor->method('suggestTitleDirectory')->willReturn(Result::successWithObject(new MediaManagerFolderSuggestion(basename($titlePath), $suggested, true, 'tvdb', '1')));
+
+        return $titlePath;
+    }
+
+    /** The media manager moves a folder to `$name`, which is the only name it may be asked for, and this host then sees it there. */
+    private function movesTo(string $name): void
+    {
+        $this->servarrProcessor->method('moveTitleDirectory')->willReturnCallback(function (string $titlePath, string $asked) use ($name): Result {
+            self::assertSame($name, $asked);
+            $this->asked[] = 'move ' . $asked;
+
+            return Result::successWithObject(new MediaManagerFolderRename($asked, MediaManagerFolderRenameState::Requested, newTitlePath: dirname($titlePath) . '/' . $asked, itemId: 5, managerId: 'tvdb-1'));
+        });
+        $this->servarrProcessor->method('awaitTitleFolderMove')->willReturn(Result::success());
+        $this->remoteRenameWait->method('untilSeen')->willReturn(true);
     }
 
     /** @return array<string, string> Each tag detail's label and first item. */
@@ -577,6 +806,7 @@ final class SyncTitleFolderNameTest extends TestCase
 
     // helpers
 
+    /** @param array<string, mixed> $options The options of the run that change a folder name. */
     private function processor(
         ?LibraryChangeBroadcaster $broadcaster = null,
         bool                      $notifyMediaServers = false,
@@ -585,6 +815,7 @@ final class SyncTitleFolderNameTest extends TestCase
         ?string $keep = null,
         bool $renameKept = false,
         string $reason = '',
+        array $options = [],
     ): SyncTitleFolderName {
         // A real RunOptions rather than a mock: the task reads the flag through the same
         // setScriptDefaults() path a live run uses, so an override key this codebase does
@@ -598,23 +829,51 @@ final class SyncTitleFolderNameTest extends TestCase
             $keep === null ? null : new MediaTitleFolderChoice(7, $keep, 'tvdb-1', '2026-11-30 00:00:00', $reason),
             MediaTitleFolderChoice::class,
         ));
-        $options = new TaskRunOptions();
-        $options->initialize(['rename_kept' => $renameKept]);
+        $keeps->method('keepGivenName')->willReturnCallback(function (string $titlePath, string $name, string $managerId, string $reason): Result {
+            $this->asked[] = 'keep ' . $name . ' ' . $managerId . ' ' . $reason;
+
+            return Result::successWithInt(1);
+        });
+        $keeps->method('forgetGivenName')->willReturnCallback(function (string $titlePath, string $name, string $reason): Result {
+            $this->asked[] = 'forget ' . $name . ' ' . $reason;
+
+            return Result::successWithInt(1);
+        });
+        $keeps->method('keep')->willReturn(Result::successWithInt(1));
+        $runOptions = new TaskRunOptions();
+        $runOptions->initialize([...TitleFolderNameOptions::DEFAULTS, 'rename_kept' => $renameKept, ...$options]);
+        $logger = self::createStub(LoggerInterface::class);
+        $router = MediaManagerPorts::router($logger, $type);
+        $renamers = new MediaManagerFolderRenamers(MediaManagerPorts::keyed(new ServarrTitleRecords($this->servarrProcessor, new ServarrLanguageMapper(new LanguageUtils()))));
+        $broadcaster ??= self::createStub(LibraryChangeBroadcaster::class);
+        $locations = self::createStub(MediaLocationMoveRepository::class);
+        $locations->method('conflictsUnder')->willReturn(Result::successWithArray(['live_files' => 0, 'titles' => 0, 'library_paths' => 0]));
+        $locations->method('rewrite')->willReturnCallback(function (MediaLocationMove $move): Result {
+            $this->asked[] = 'library ' . basename($move->oldPrefix) . ' > ' . basename($move->newPrefix);
+
+            return Result::successWithArray([]);
+        });
+        $writes = self::createStub(MediaWriteTransaction::class);
+        $writes->method('run')->willReturnCallback(static fn(callable $operation): mixed => $operation());
 
         return new SyncTitleFolderName(
             $config,
-            self::createStub(LoggerInterface::class),
+            $logger,
             self::createStub(ResultHandler::class),
             $this->titlePathResolver,
-            MediaManagerPorts::router(self::createStub(LoggerInterface::class), $type),
-            new MediaManagerFolderRenamers(MediaManagerPorts::keyed(new ServarrTitleRecords($this->servarrProcessor, new ServarrLanguageMapper(new LanguageUtils())))),
+            $router,
+            $renamers,
             $this->presenter(),
-            $broadcaster ?? self::createStub(LibraryChangeBroadcaster::class),
+            $broadcaster,
             MediaManagerPorts::pathContexts($type),
             $this->remoteRenameWait,
             $keeps,
-            $options,
+            $runOptions,
             new TitleFolderFileUse(new FileUseInspector($this->fileUseProbes)),
+            new TitleFolderNameOptions($runOptions, new SpecialCharacterOptions($runOptions, new StringUtils($logger), $logger)),
+            new KeptTitleFolderMove($router, $renamers, $this->remoteRenameWait, $broadcaster, $keeps, $locations, $writes, self::createStub(ResultHandler::class), $logger),
+            new ShorterFolderNameId(new MediaServerFolderIds(self::createStub(LibraryRegistry::class), self::createStub(ConnectionRegistry::class))),
+            new TaskDeadline(new SettableMonotonicClock()),
         );
     }
 

@@ -78,6 +78,19 @@ final class FilenameTemplateTokenTable
      */
     public const array NEEDED_NUMBER_KEYS = ['season', self::EPISODE_KEY];
 
+    /** The key of the air date token, which stands for the episode's number in a format such as Sonarr's Daily one. */
+    public const string AIR_DATE_KEY = 'airdate';
+
+    /**
+     * The tokens that number an episode. A template that names its air date and none of these
+     * tells the episodes apart by the date alone, so a file with no air date skips, and so does a
+     * file of two or more episodes, whose name would hold the first date alone. A season is the
+     * same for many episodes, so it is not among them.
+     *
+     * @var list<string>
+     */
+    public const array EPISODE_NUMBER_KEYS = [self::EPISODE_KEY, 'absolute'];
+
     /**
      * Context keys that print a number, which a `:00` formatter pads rather than truncates.
      *

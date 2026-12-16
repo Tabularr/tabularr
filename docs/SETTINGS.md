@@ -201,7 +201,8 @@ never to both.
 
 `AppSettingsRepository::upsertRaw()` writes one `app_settings` row and bumps `APP_SETTINGS`.
 It skips a write whose value is already stored, because every bump makes every worker reload
-every setting, and several callers save state without diffing it.
+every setting, and several callers save state without diffing it. `upsertTogether()` writes
+settings that only mean something together in one statement, and `getByKeys()` reads them in one.
 
 ## Propagation to every worker
 

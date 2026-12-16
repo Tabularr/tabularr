@@ -11,7 +11,7 @@ final class MediaManagerTitleStateTest extends TestCase
 {
     public function testItCarriesTheSatelliteColumnsAndTheTagIds(): void
     {
-        $state = new MediaManagerTitleState(false, 'HD-1080p', 'Japanese', 'dvd', 'DVD Order', ['1', '3']);
+        $state = new MediaManagerTitleState(false, 'HD-1080p', 'Japanese', 'dvd', 'DVD Order', 'daily', ['1', '3']);
 
         self::assertFalse($state->monitored);
         self::assertSame('HD-1080p', $state->qualityProfile);
@@ -23,7 +23,7 @@ final class MediaManagerTitleStateTest extends TestCase
 
     public function testAValueTheAppDoesNotHoldIsNull(): void
     {
-        $state = new MediaManagerTitleState(null, null, null, null, null, []);
+        $state = new MediaManagerTitleState(null, null, null, null, null, 'daily', []);
 
         self::assertNull($state->monitored);
         self::assertNull($state->metadataLanguage);

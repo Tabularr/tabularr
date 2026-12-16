@@ -168,7 +168,7 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
 
     /** Starts the run with no request made. */
     #[\Override]
-    public function beforeRun(array $files): void
+    public function beforeRun(array $files, ?\Closure $report = null): void
     {
         $this->run = null;
         $this->chosen = [];

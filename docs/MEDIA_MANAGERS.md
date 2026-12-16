@@ -95,7 +95,7 @@ and [A scan of a whole library](LIBRARY_SCAN_CONTRACT.md#a-scan-of-a-whole-libra
 
 | Table | One row per | Holds |
 |---|---|---|
-| `mediamanager_titles` | Title and connection, `UNIQUE(media_title_id, connection_id)` | The item's remote ID, names, IDs, monitored state, quality profile, ratings and, for Sonarr 5, `episode_order`, `episode_order_name`, and `metadata_language` |
+| `mediamanager_titles` | Title and connection, `UNIQUE(media_title_id, connection_id)` | The item's remote ID, names, IDs, monitored state, quality profile, ratings, for Sonarr the series type, and, for Sonarr 5, `episode_order`, `episode_order_name`, and `metadata_language` |
 | `mediamanager_volumes` | Volume and connection | The season's or disc's monitored state, its `volume_number` as the media manager numbers it, and for Sonarr the season's `episode_file_count`, `total_episode_count`, and `size_on_disk` |
 | `mediamanager_entries` | Entry and connection | The episode's or track's remote ID, title, dates, monitored state, and MusicBrainz IDs, and its `volume_number` and `entry_number` as the media manager numbers them. A Lidarr track number that is not a number, such as a vinyl side's `A1`, leaves `entry_number` null. For Sonarr, `remote_file_id` is the record of the file Sonarr has on the episode, its `episodeFileId`, which `SonarrFilePlacement` compares with `mediamanager_files.remote_file_id` to tell which episode a file is on |
 | `mediamanager_files` | File, a unique index on `media_file_id` | The file record's remote ID, release group, languages, quality, custom format score, and edition |
@@ -103,7 +103,7 @@ and [A scan of a whole library](LIBRARY_SCAN_CONTRACT.md#a-scan-of-a-whole-libra
 | `mediamanager_auto_tag_rules` | Rule and connection | The connection's auto tagging rules, as the tag refresh last read them. The app never edits a rule. |
 | `mediamanager_title_absences` | Title | That the title was offered to its media manager and came back unmatched, or that the item it would hold is held at the title `held_by_media_title_id` names. A pass that gets the same answer again writes nothing, so `probed_at` says since when the answer has held |
 | `mediamanager_owed_paths` | Title and connection | The new folder of a title that moved while Sonarr or Radarr did not answer, with the folder the service held it at, until the folder is sent |
-| `media_title_folder_choices` | Title | A folder name kept on purpose, with the ID the media manager held then, which Find Renamed Title Folders then lists only when the ID changes, and Rename Title Folders to Match Media Manager skips. `reason` is empty for a name the user kept and `shortened` for a name Shorten Long Paths for Windows gave the folder. It is user data, so no sync or connection purge touches it |
+| `media_title_folder_choices` | Title | A folder name kept on purpose, with the ID the media manager held then, which Find Renamed Title Folders then lists only when the ID changes, and Rename Title Folders to Match Media Manager skips. `reason` is empty for a name the user kept, `shortened` for a name Shorten Long Paths for Windows gave the folder, and `characters`, `title_length`, or `characters_and_title_length` for a name Replace Special Characters, Shorten Long Titles, or both gave it in Rename Title Folders to Match Media Manager or Rename Title Folders from Template. It is user data, so no sync or connection purge touches it |
 | `mediamanager_custom_formats`, `mediamanager_file_custom_formats` | Format and connection, file and format | Custom formats and each file's formats in order |
 | `runtime.mediamanager_artist_folders` | Folder, artist, and connection | Lidarr's artist folder index, a cache |
 | `runtime.mediamanager_owed_reads` | Title folder | A read a scan owes the title after it changed a file of it, until a read answers for every live media file the service can list, with the reads counted and the rescan asked and finished. [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md) states the backoff |
@@ -176,6 +176,37 @@ and [A scan of a whole library](LIBRARY_SCAN_CONTRACT.md#a-scan-of-a-whole-libra
 `mediamanager_titles.collection` is the name of the collection Radarr puts a movie in, `collection.title`
 of a movie's answer, which the app reads anyway. Radarr leaves the title out of some answers, and those
 movies hold none. The bulk catalog keeps the name alone. Sonarr and Lidarr have no collections.
+
+### The series type
+
+`mediamanager_titles.series_type` holds what Sonarr's `seriesType` says of a series, `standard`, `daily`,
+or `anime`, as `App\Config\Model\SonarrSeriesType` spells it. It decides which of the three episode
+formats names a file, by the rule of Sonarr's `FileNameBuilder`: a daily series takes the Daily Episode
+Format except for a file of season 0, an anime series takes the Anime Episode Format when every episode
+of the file has an absolute number, and every other file takes the Standard Episode Format.
+
+- A sync of a series and a save in Edit Title store the type. The column is null for a series no
+  sync has read since the schema step added it.
+- `SeriesTypes::fillOwed()` fills the null rows in each run of Prune History and Logs, with one
+  `GET /series` to each Sonarr that has such a row and none once every type is known. A row Sonarr
+  did not list stays null and is asked about in the next run, because a Sonarr that answers an empty
+  list once may answer rightly the next time.
+- `SeriesTypes::of()` reads the type of one series before Rename from Template names its files. When Sonarr
+  does not answer, the files are skipped, because a guess could give them another name than Sonarr's.
+  They are skipped too when Sonarr does not find a series the library has a record of, because a
+  wrong path mapping or a folder that just moved answers that way.
+- Add Titles Back to Media Manager adds a series with the stored type, and as Anime or Standard by
+  its genres only when no type is stored.
+- A sync looks a title its manager no longer holds up by the ID in its folder name, and writes that
+  answer with no `remote_id`. `MediaManagerTitleRepository` then keeps the `quality_profile`,
+  `monitored`, and `series_type` the title was last held with, because the answer has none of them, or
+  has Sonarr's default for a new series. `SeriesTypeRepository` takes a row with no `remote_id` for a
+  series no Sonarr manages, so its files follow the Standard Episode Format.
+- When two Sonarr connections hold a title, the one the library path of the title folder is bound to
+  decides, and a title no Sonarr holds is Standard.
+- `App\Core\Files\NamingFormatOfFile` is the port through which the version tag and Long Name Handling
+  read the format of one file, and `App\Library\Rename\SeriesNamingFormat` answers it from the database
+  alone, so neither waits for Sonarr. They read the Standard Episode Format while the type is null.
 
 ### The dates
 
@@ -515,8 +546,14 @@ touched, as each connection's Scan Requests choice allows. Delete Title and Rena
 ask the media servers alone, because the media manager did the work and knows of it, and so does
 Shorten the Title Folder of Shorten Long Paths for Windows, which has the media manager move a title
 folder to a name the app chose, through `MediaManagerFolderRenamer::moveTitleFolder()` and the same
-`moveFiles` path update. Sync Title
-Folder Name first waits for the `MoveSeries` or `MoveMovie` command that its path update queued,
+`moveFiles` path update. Rename Title Folders to Match Media Manager goes through the same method when
+Replace Special Characters or Shorten Long Titles changed the name the media manager gives, and marks
+the folder name as kept in `media_title_folder_choices` as Shorten the Title Folder does, through the
+`KeptTitleFolderMove` both share. Neither Sonarr 4 nor Radarr 6 gives such a folder its format's name
+back by itself: a refresh, a rescan, and a rename of the files leave the path, and Radarr's
+`autoRenameFolders` is a stored setting that nothing in its core reads. A person who moves the title
+to another root folder in their editor gives it the format's name again. Rename Title
+Folders to Match Media Manager first waits for the `MoveSeries` or `MoveMovie` command that its path update queued,
 through `ServarrCommandProcessor::awaitMove()`, because a server asked before the move ends reads a
 folder that is going. It waits only when a media server takes this app's changes, and asks none
 when the move failed or did not finish in `SERVARR_COMMAND_WAIT_SECONDS`. Sonarr and Radarr also

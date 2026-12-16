@@ -15,9 +15,9 @@ use App\Config\Model\NamingFormat;
  * always has one. Each format is read when it is asked for, because a long-lived worker must see
  * a saved change on its next run.
  *
- * Tabularr keeps no series type, which Sonarr calls Standard, Daily, or Anime, so an episode is
- * named with the Standard Episode Format. The Daily and Anime formats are held for the day a
- * series' type is known.
+ * An episode is named with the format of the type Sonarr gives its series, as
+ * {@see \App\Config\Model\SonarrSeriesType::episodeFormat()} decides it, and with the Standard
+ * Episode Format in a series no Sonarr manages.
  */
 final readonly class NamingFormats
 {
@@ -31,14 +31,14 @@ final readonly class NamingFormats
         return $stored !== '' ? $stored : $format->fallback();
     }
 
-    /** The file format of a file of this kind, or null for a kind no format names. */
-    public function fileFormatFor(?MediaKind $kind): ?NamingFormat
+    /**
+     * Every format that names a file, which a rename by the Naming Formats can need.
+     *
+     * @return list<NamingFormat>
+     */
+    public static function fileFormats(): array
     {
-        return match ($kind) {
-            MediaKind::Series => NamingFormat::StandardEpisode,
-            MediaKind::Movie  => NamingFormat::StandardMovie,
-            default           => null,
-        };
+        return array_values(array_filter(NamingFormat::cases(), static fn(NamingFormat $format): bool => !$format->namesAFolder()));
     }
 
     /** The folder format of a title of this kind, or null for a kind no format names. */

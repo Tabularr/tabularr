@@ -336,6 +336,7 @@ final class ServarrTitleEditsTest extends TestCase
         self::assertSame([], $outcome->kept);
         self::assertSame('seriesType', $outcome->refused[0]->key);
         self::assertSame('Standard', $outcome->refused[0]->keptLabel);
+        self::assertSame('standard', $this->state($outcome)->seriesType, 'The library stores the type Sonarr kept.');
         self::assertContains('/api/v3/command/9', array_column($this->requests, 1));
     }
 

@@ -419,6 +419,9 @@ and `hx-select-oob` apply as HTMX would apply them, and each `hx-swap-oob` part 
 such as the top bar's health badge or a page's header line, is patched into the element of its ID
 the same way: `true` and `outerHTML` patch the element and `innerHTML` its children. An error, a
 refused swap, and an out-of-band part with no element or with another swap style are left to HTMX.
+An element that sends a request is never patched into one that sends none, such as Run for Real into
+Edit Options in a dry run's Task Monitor. HTMX reads a patched element again only when its new markup
+has a request, so the click it bound before would still send the old one, without its question.
 A patch that takes the control holding the focus gives the focus to its nearest neighbor in its
 list, as `app/focus-place` finds it. Rows without an ID of their own pair by `data-morph-key`, so a
 row that leaves takes no other row's place, and a patch can name rows to `keep`, which stay exactly

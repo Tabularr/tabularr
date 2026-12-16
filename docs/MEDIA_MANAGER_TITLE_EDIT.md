@@ -148,8 +148,8 @@ After a Save the app stored, `MediaManagerTitleEditService` updates the rows her
 answer, in this order. Each step logs its own result, and a failed step does not fail the
 Save, because the app holds the values and the next sync repairs the rows.
 
-1. `monitored`, `quality_profile`, `metadata_language`, `episode_order`, and
-   `episode_order_name` on every row of the remote item on that connection.
+1. `monitored`, `quality_profile`, `metadata_language`, `episode_order`,
+   `episode_order_name`, and `series_type` on every row of the remote item on that connection.
 2. `tags_json` through the tag mirror, when the answered tag IDs differ from the stored ones.
 3. The inbound tag pull, scoped to the title and the connection. The title's tag lane follows
    the app where tag sync for that connection is on and the tag is linked. With sync off, the

@@ -12,7 +12,9 @@ use App\Library\FileUse\FileUseVerdict;
  * folders that change with it, and, once it moved, where it is.
  *
  * `$detail` holds the sentence a state other than a plain one needs, such as the folder that
- * already stands at the new name, and `$manager` the media manager of a managed title.
+ * already stands at the new name, `$manager` the media manager of a managed title, and
+ * `$keepReason` the {@see \App\MediaManager\TitleFolders\MediaTitleFolderChoice} reason of a name an
+ * option of the run changed, or '' when none did.
  */
 final class TitleFolderTemplatePlan
 {
@@ -35,6 +37,7 @@ final class TitleFolderTemplatePlan
         public readonly array $seasons = [],
         public readonly string $detail = '',
         public readonly string $manager = '',
+        public readonly string $keepReason = '',
     ) {}
 
     /** A plan in which the folder keeps its name for `$state`. */

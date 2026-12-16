@@ -21,6 +21,12 @@ use App\Core\Utils\SettingsPath;
  * is no option. A parse-only option such as `list` or `run` carries a null
  * `apply` and `overrideKey` and an empty help text, so it is accepted on the command line
  * and neither pushed into {@see CliOptions} nor shown in help.
+ *
+ * An option belongs to the run the command line started, and the runs the process takes from the
+ * queue after it never see it, see {@see RunOptions::beginRun()}. The few with `ofProcess` describe
+ * the process instead: `silent`, `debug`, `errors-only`, `show-progress`, and `formatting` say what
+ * its console shows, and `defines` names its database file and the pattern its scans read episode
+ * ranges with, which are both read once per process.
  */
 final class OptionSpecRegistry
 {
@@ -169,6 +175,7 @@ final class OptionSpecRegistry
                 },
                 '<string>',
                 'Custom all-purpose parameter (repeatable)',
+                ofProcess: true,
             ),
 
             // Single-value string options.
@@ -229,6 +236,7 @@ final class OptionSpecRegistry
                 $bool(static fn(CliOptions $o, bool $v) => $o->setSilent($v)),
                 '<bool>',
                 'Suppress most output (console output only; file/task logs follow Tabularr\'s minimum_log_level)',
+                ofProcess: true,
             ),
             new OptionSpec(
                 'debug',
@@ -237,6 +245,7 @@ final class OptionSpecRegistry
                 $bool(static fn(CliOptions $o, bool $v) => $o->setDebug($v)),
                 '<bool>',
                 'Enable debug level logging/output (console output only; file/task logs follow Tabularr\'s minimum_log_level)',
+                ofProcess: true,
             ),
             new OptionSpec(
                 'errors-only',
@@ -245,6 +254,7 @@ final class OptionSpecRegistry
                 $bool(static fn(CliOptions $o, bool $v) => $o->setErrorsOnly($v)),
                 '<bool>',
                 'Only show error messages',
+                ofProcess: true,
             ),
             new OptionSpec(
                 'skip-hidden',
@@ -277,6 +287,7 @@ final class OptionSpecRegistry
                 $bool(static fn(CliOptions $o, bool $v) => $o->setShowProgress($v)),
                 '<bool>',
                 'Show progress bar',
+                ofProcess: true,
             ),
             new OptionSpec(
                 'perf-trace',
@@ -341,6 +352,7 @@ final class OptionSpecRegistry
                 $bool(static fn(CliOptions $o, bool $v) => $o->setFormatting($v)),
                 '<bool>',
                 'Format output for clarity',
+                ofProcess: true,
             ),
             new OptionSpec(
                 'run-all',

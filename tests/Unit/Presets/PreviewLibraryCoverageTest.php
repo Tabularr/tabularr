@@ -31,6 +31,9 @@ final class PreviewLibraryCoverageTest extends TestCase
     /** The time the library's ages count back from. Any time does, because every date is an age. */
     private const int NOW = 1_800_000_000;
 
+    /** A time in 2023 for the test that looks for today's date. Counted back from it, no date of the library is ever today. */
+    private const int LONG_AGO = 1_700_000_000;
+
     /**
      * Styles that mark every value their columns can hold, so none is left. Each gives its reason.
      * A preset whose every style asks only for a value, such as a bar or a scale, needs no entry.
@@ -96,7 +99,7 @@ final class PreviewLibraryCoverageTest extends TestCase
     public function testTheLibraryFileHoldsNoDateOfTheClock(): void
     {
         $file = $this->createTemporaryDirectory('preview-library') . '/preview.db';
-        CatalogBuilderFactory::write($file, self::ROOT . '/presets', new StrictLogger(), self::NOW);
+        CatalogBuilderFactory::write($file, self::ROOT . '/presets', new StrictLogger(), self::LONG_AGO);
 
         $today = gmdate('Y-m-d');
         $found = [];

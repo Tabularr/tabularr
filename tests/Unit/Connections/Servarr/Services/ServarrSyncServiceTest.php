@@ -1071,6 +1071,7 @@ final class ServarrSyncServiceTest extends TestCase
             'title_sort'        => 'movie a',
             'original_title'    => 'Un Film',
             'collection'        => 'The Films',
+            'series_type'        => null,
             'episode_order'      => null,
             'episode_order_name' => null,
             'metadata_language'  => null,
@@ -1103,6 +1104,19 @@ final class ServarrSyncServiceTest extends TestCase
         ], $satelliteColumns);
         // The main title is dropped from its own alternates.
         self::assertSame(['original||Un Film', 'alternate||Le Film'], self::nameRows($names));
+    }
+
+    /** The type Sonarr gives a series is stored, and one it does not know is stored as none. */
+    public function testASonarrSeriesMapsItsType(): void
+    {
+        $meta = ServarrTypeMeta::forType('sonarr');
+        self::assertNotNull($meta);
+        self::assertContains('seriesType', $meta->itemKeys, 'the bulk read keeps the field');
+        $context = new ServarrContext($meta, '/tv', 'http://sonarr.test', 'key', 1, 'Sonarr');
+
+        foreach (['standard' => 'standard', 'daily' => 'daily', 'anime' => 'anime', 'weekly' => null] as $answered => $stored) {
+            self::assertSame($stored, $this->mapBothWays($context, ['id' => 1, 'title' => 'Show', 'seriesType' => $answered])[1]['series_type'] ?? null);
+        }
     }
 
     /** Sonarr answers a TVmaze id, and a 0 means it has none. */
@@ -1172,6 +1186,7 @@ final class ServarrSyncServiceTest extends TestCase
             'original_title'    => null,
             'collection'        => null,
             'names'             => [],
+            'series_type'        => null,
             'episode_order'      => null,
             'episode_order_name' => null,
             'metadata_language'  => null,
@@ -1255,7 +1270,7 @@ final class ServarrSyncServiceTest extends TestCase
             [
                 'collection', 'episode_order', 'episode_order_name', 'home_release_date', 'imdb_id', 'metadata_language', 'names',
                 'original_title', 'rating_imdb', 'rating_metacritic', 'rating_rt_critic',
-                'rating_tmdb', 'title_sort', 'tmdb_id', 'tvdb_id', 'tvmaze_id',
+                'rating_tmdb', 'series_type', 'title_sort', 'tmdb_id', 'tvdb_id', 'tvmaze_id',
             ],
             $this->sortedDiff($declared, array_keys($musicRow)),
             'and the music mapper omits the video-only columns — Lidarr answers none of them',

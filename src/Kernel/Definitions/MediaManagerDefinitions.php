@@ -29,6 +29,8 @@ use App\MediaManager\MediaManagerReleaseEditor;
 use App\MediaManager\MediaManagerReleaseEditors;
 use App\MediaManager\MediaManagerScanSync;
 use App\MediaManager\MediaManagerScanSyncs;
+use App\MediaManager\MediaManagerSeriesTypeSource;
+use App\MediaManager\MediaManagerSeriesTypeSources;
 use App\MediaManager\MediaManagerTitleAdder;
 use App\MediaManager\MediaManagerTitleAdders;
 use App\MediaManager\MediaManagerTitleEditor;
@@ -185,6 +187,11 @@ final class MediaManagerDefinitions
             MediaManagerFilenameLayoutSources::class => factory(
                 static fn(Container $container): MediaManagerFilenameLayoutSources => new MediaManagerFilenameLayoutSources(
                     self::keyed($container, MediaManagerFilenameLayoutSource::class),
+                ),
+            ),
+            MediaManagerSeriesTypeSources::class => factory(
+                static fn(Container $container): MediaManagerSeriesTypeSources => new MediaManagerSeriesTypeSources(
+                    self::keyed($container, MediaManagerSeriesTypeSource::class),
                 ),
             ),
             MediaManagerLibraryRescans::class => factory(

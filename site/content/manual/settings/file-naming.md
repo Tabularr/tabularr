@@ -56,24 +56,26 @@ A version tag is a short token in a file's name, such as `TBv1`, that marks the 
 |---|---|
 | {setting:tasks.version_tag.enabled} | When this setting is on, new runs add the tag unless a run turns it off. It is off on a new install, and each run can still turn it on. |
 | {setting:tasks.version_tag.prefix} | The letters before `v` and the number, so `TB` gives `TBv1`. After you change the prefix, Tabularr no longer recognizes a tag written with the earlier one, so that tag stays as it is and the next change adds a tag with the new prefix beside it, as in `[TBv1][CMv1]`. Choose the prefix before the first run. |
-| {setting:tasks.version_tag.wrap} | How the tag is written: *Brackets* as `[TBv1]`, *Parentheses* as `(TBv1)`, *Dotted* between two dots, *Space* on its own, or *Automatic*, which follows the *Custom Formats* token of the Standard format below. |
+| {setting:tasks.version_tag.wrap} | How the tag is written: *Brackets* as `[TBv1]`, *Parentheses* as `(TBv1)`, *Dotted* between two dots, *Space* on its own, or *Automatic*, which follows the *Custom Formats* token of the file's format below. |
 | {setting:tasks.version_tag.placement} | Where a new tag goes: the *Custom Formats Slot*, before or after the quality, before the release group, or at the *End of Filename*. *Automatic* follows the layout. A tag already in the name stays where it is, and only its number goes up. |
 
 The *Sample* under *Placement* shows an episode's file name with the tag, written as these settings and the *Standard Episode Format* below say, so a change to *Wrap* or *Placement* shows right next to it. It includes changes you haven't saved yet.
 
 ## Naming Formats
 
-These are the formats Sonarr and Radarr name files and folders with, one row each, under the names they have there. {task:edf12298} names files with them when the run has no template of its own, {task:dc7f9e6d} names the folders of the titles Sonarr and Radarr do not manage, and the two *Standard* formats also say where the version tag goes and help *Long Name Handling* find the title in a name.
+These are the formats Sonarr and Radarr name files and folders with, one row each, under the names they have there. {task:edf12298} names files with them when the run has no template of its own, {task:dc7f9e6d} names the folders of the titles Sonarr and Radarr do not manage, and the format of a file also says where the version tag goes and helps *Long Name Handling* find the title in its name.
 
 | Format | What it names |
 |---|---|
-| {setting:library.sonarr_episode_filename_layout} | An episode file. Every episode takes this format, because Tabularr does not know which series Sonarr numbers as daily or anime. |
-| {setting:library.sonarr_daily_episode_format} | An episode of a daily series in Sonarr. |
-| {setting:library.sonarr_anime_episode_format} | An episode of an anime series in Sonarr. |
+| {setting:library.sonarr_episode_filename_layout} | An episode file of a series whose *Series Type* in Sonarr is Standard, or of a series no Sonarr manages. |
+| {setting:library.sonarr_daily_episode_format} | An episode file of a series whose *Series Type* in Sonarr is Daily. A special takes the *Standard Episode Format*, as it does in Sonarr. |
+| {setting:library.sonarr_anime_episode_format} | An episode file of a series whose *Series Type* in Sonarr is Anime. An episode Sonarr has no absolute number for, such as a special, takes the *Standard Episode Format*, as it does in Sonarr. |
 | {setting:library.sonarr_series_folder_format} | The folder of a series. |
 | {setting:library.sonarr_season_folder_format} | A numbered season folder inside a series folder. |
 | {setting:library.radarr_movie_filename_layout} | A movie file. |
 | {setting:library.radarr_movie_folder_format} | The folder of a movie. |
+
+Tabularr reads each series' type from Sonarr by itself, with every sync and each time *Prune History and Logs* runs. Until it has read the type of a series, the version tag and *Long Name Handling* use the *Standard Episode Format* for it, and {task:edf12298} asks Sonarr before it names a file. When two Sonarr connections manage the same series, the one whose root folder holds the file decides.
 
 Each format has its own *Automatic* checkbox. While it is checked, Tabularr copies the format from your first usable Sonarr or Radarr connection when the connection is saved and each time *Prune History and Logs* runs, and *Pull Sonarr* or *Pull Radarr* fills every format of Sonarr or Radarr at once. Typing into a format unchecks its box, and the others keep following Sonarr or Radarr.
 

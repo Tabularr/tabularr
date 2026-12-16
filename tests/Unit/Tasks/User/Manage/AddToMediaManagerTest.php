@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\User\Manage;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Config\Model\MediaKind;
+use App\Config\Model\SonarrSeriesType;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Schema\CurrentSchema;
@@ -31,6 +32,7 @@ use App\Tasks\Contracts\Task;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\User\Manage\AddToMediaManager;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;
 
@@ -102,10 +104,27 @@ final class AddToMediaManagerTest extends TestCase
         self::assertSame(81189, $addition->tvdbId);
         self::assertTrue($addition->monitored);
         self::assertFalse($addition->search, 'Search is off by default.');
-        self::assertTrue($addition->anime, 'Sonarr\'s Anime genre marks an anime series.');
+        self::assertSame(SonarrSeriesType::Anime, $addition->seriesType, 'A series whose type was never read goes by its Anime genre.');
         self::assertTrue($addition->seasonFolders);
         self::assertSame(['media_manager' => 'Fake Main'], $task->settledFile($paths[0])?->values);
         self::assertSame([1], $this->destinationsRead);
+    }
+
+    /** The type Sonarr gave the series decides, so one with an Anime genre that was Standard comes back as Standard. */
+    #[TestWith(['standard', SonarrSeriesType::Standard])]
+    #[TestWith(['daily', SonarrSeriesType::Daily])]
+    #[TestWith(['anime', SonarrSeriesType::Anime])]
+    #[TestWith(['', SonarrSeriesType::Anime])]
+    public function testASeriesComesBackWithTheTypeItHad(string $held, SonarrSeriesType $added): void
+    {
+        $show = $this->title('series', 'Show', '/tv/Show', tvdbId: 81189);
+        $this->file($show, '/tv/Show/Season 01/S01E01.mkv', '2026-11-01 00:00:00');
+        $this->heldBy($show, 'sonarr', 'HD-1080p', true, genres: '["Anime"]', seriesType: $held);
+        $task = $this->task(['/tv/Show']);
+
+        $task->settledOutcome($this->provide($task)[0]);
+
+        self::assertSame($added, $this->added[0]->seriesType);
     }
 
     public function testAMovieWithItsFilesInItsFolderAndSearchOnIsAddedThatWay(): void
@@ -406,12 +425,12 @@ final class AddToMediaManagerTest extends TestCase
         return $this->db->lastInsertRowID();
     }
 
-    private function heldBy(int $titleId, string $service, string $profile, bool $monitored, string $genres = '[]', ?string $artistId = null, ?string $releaseGroup = null, string $artistName = ''): void
+    private function heldBy(int $titleId, string $service, string $profile, bool $monitored, string $genres = '[]', ?string $artistId = null, ?string $releaseGroup = null, string $artistName = '', ?string $seriesType = null): void
     {
         $stmt = $this->db->prepare(
             "INSERT INTO mediamanager_titles (media_title_id, connection_id, service, remote_id, quality_profile, monitored, genres_json,
-                 musicbrainz_artist_id, musicbrainz_release_group_id, artist_title, created_at, updated_at)
-             VALUES (:title, 1, :service, '1', :profile, :monitored, :genres, :artist, :rg, :artist_name, '2026-08-13', '2026-08-13')",
+                 musicbrainz_artist_id, musicbrainz_release_group_id, artist_title, series_type, created_at, updated_at)
+             VALUES (:title, 1, :service, '1', :profile, :monitored, :genres, :artist, :rg, :artist_name, :series_type, '2026-08-13', '2026-08-13')",
         );
         self::assertNotFalse($stmt);
         $stmt->bindValue(':title', $titleId, SQLITE3_INTEGER);
@@ -422,6 +441,7 @@ final class AddToMediaManagerTest extends TestCase
         $stmt->bindValue(':artist', $artistId, $artistId === null ? SQLITE3_NULL : SQLITE3_TEXT);
         $stmt->bindValue(':rg', $releaseGroup, $releaseGroup === null ? SQLITE3_NULL : SQLITE3_TEXT);
         $stmt->bindValue(':artist_name', $artistName, SQLITE3_TEXT);
+        $stmt->bindValue(':series_type', $seriesType, $seriesType === null ? SQLITE3_NULL : SQLITE3_TEXT);
         self::assertNotFalse($stmt->execute());
     }
 }

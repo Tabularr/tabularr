@@ -434,7 +434,7 @@ final class SplitSegmentNamerTest extends TestCase
     }
 
     /**
-     * A stored title is cleaned as Sonarr cleans a title token, and an episode with no stored
+     * A stored title is cleaned and ended as Sonarr writes a title token, and an episode with no stored
      * title keeps the title its file name gives it.
      */
     public function testAStoredTitleIsCleanedAndAMissingOneFallsBackToTheFileName(): void
@@ -442,7 +442,7 @@ final class SplitSegmentNamerTest extends TestCase
         $segments = $this->namer->segmentsFor('S01E01-E02 First and Second.mkv', 1, [1, 2], ['', 'Who: The Return?']);
 
         self::assertNotNull($segments);
-        self::assertSame(['First', 'Who - The Return!'], array_column($segments, 'title'));
+        self::assertSame(['First', 'Who - The Return'], array_column($segments, 'title'));
     }
 
     /**
@@ -621,6 +621,17 @@ final class SplitSegmentNamerTest extends TestCase
 
         self::assertNotNull($segments);
         self::assertSame(['S01E01 - First - Fan Edit', 'S01E02 - Second - Fan Edit'], array_map($this->namer->epToString(...), $segments));
+    }
+
+    /** The name may hold the title as Sonarr ends it, or with its question mark, as an older rename wrote it. */
+    public function testATrailingPartIsFoundAfterATitleWhoseMarksTheNameHasOrLacks(): void
+    {
+        foreach (['Second', 'Second!'] as $named) {
+            $segments = $this->namer->segmentsFor("S01E01-E02 - First and {$named} - Fan Edit.mkv", 1, [1, 2], ['First', 'Second?']);
+
+            self::assertNotNull($segments);
+            self::assertSame(['S01E01 - First - Fan Edit', 'S01E02 - Second - Fan Edit'], array_map($this->namer->epToString(...), $segments));
+        }
     }
 
     /**

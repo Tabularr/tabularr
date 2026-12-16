@@ -15,9 +15,12 @@ use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolPathResolver;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\Cast;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\TempPathProvider;
+use App\MediaProcessing\Metadata\MkvMergeIdentifyProblem;
+use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\MkvSourceTracks;
 use App\MediaProcessing\Pipeline\Services\UnreadSource;
@@ -40,6 +43,7 @@ class SubtitleEmbedderUsingMkvMerge
         private readonly MkvSourceTracks $sourceTracks,
         private readonly LanguageUtils $languages,
         private readonly UnreadSource $unreadSource,
+        private readonly MkvMergeProvider $mkvMerge,
     ) {
         $this->execCommand = $execCommand;
     }
@@ -94,8 +98,8 @@ class SubtitleEmbedderUsingMkvMerge
             if (!file_exists(WindowsLongPath::forPhp($subtitlePath))) {
                 return Result::fileNotFoundFailure('Subtitle file does not exist: ' . LogText::path($subtitlePath));
             }
-            if ($track->getExtension() === 'srt' && @filesize(WindowsLongPath::forPhp($subtitlePath)) === 0) {
-                // mkvmerge refuses an empty SRT file, so placeholder cues in the app's scratch space stand in for it.
+            if (self::needsPlaceholder($track)) {
+                // The placeholder cues are written in the app's scratch space.
                 $placeholder = $this->scratch->getProcessTempDir() . '/' . pathinfo($tempFile, PATHINFO_FILENAME) . '.' . count($placeholders) . '.srt';
                 $this->subtitleHelper->addTempFile($placeholder);
                 if (!$this->subtitleHelper->writePlaceholderScratch($placeholder)) {
@@ -123,6 +127,48 @@ class SubtitleEmbedderUsingMkvMerge
         }
 
         return Result::successWithString($tempFile, 'Subtitles embedded.');
+    }
+
+    /**
+     * How many subtitle tracks {@see embed()} adds to the video for these files, as mkvmerge lists
+     * the tracks of each one. A file can hold several, because a VobSub index has one for each of
+     * its languages. It is a failure when mkvmerge lists none for a file, because the caller checks
+     * with this count that no track of the video was lost.
+     *
+     * @return Result<int>
+     */
+    public function addedTrackCount(SubtitleTrackCollection $tracks): Result
+    {
+        $count = 0;
+        foreach ($tracks as $track) {
+            if (self::needsPlaceholder($track)) {
+                $count++;
+                continue;
+            }
+            $path = $track->getSubtitleFile()->getRealPath();
+            $read = $this->mkvMerge->readFresh($path)->log($this->resultHandler, __METHOD__);
+            if ($read->isFailure()) {
+                return $read;
+            }
+            $identified = $read->getValue();
+            $listed = count(array_filter(
+                is_array($identified['tracks'] ?? null) ? $identified['tracks'] : [],
+                static fn(mixed $entry): bool => is_array($entry) && Cast::toString($entry['type'] ?? '') === 'subtitles',
+            ));
+            if ($listed === 0) {
+                return Result::invalidMetadataFailure(MkvMergeIdentifyProblem::of($identified) ?? 'mkvmerge lists no subtitle track in ' . LogText::path($path) . '.')
+                    ->withCategory(LogCategory::forClass(self::class));
+            }
+            $count += $listed;
+        }
+
+        return Result::successWithInt($count, 'Counted the tracks of the subtitle files.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** Whether placeholder cues are embedded in place of the file, because mkvmerge refuses an empty SRT file. */
+    private static function needsPlaceholder(SubtitleTrack $track): bool
+    {
+        return $track->getExtension() === 'srt' && @filesize(WindowsLongPath::forPhp($track->getSubtitleFile()->getRealPath())) === 0;
     }
 
     /**

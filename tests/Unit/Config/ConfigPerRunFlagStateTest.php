@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Config;
 
+use App\Config\Cli\OptionSpec;
+use App\Config\Cli\OptionSpecRegistry;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
+use App\Tasks\Execution\Models\MasterOptions;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\DataRoot\PinsATemporaryDataRoot;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -366,17 +369,93 @@ final class ConfigPerRunFlagStateTest extends TestCase
         self::assertSame($config->runOptions(), $config->runOptions());
     }
 
-    /**
-     * A run boundary must not discard the process's real command line: `--dry-run` on
-     * the CLI outranks every per-run default, for every job the process goes on to run.
-     */
-    public function testARunBoundaryPreservesExplicitCliFlagsForTheWholeProcess(): void
+    /** The run a command line started obeys it over every other tier, whatever the run itself says. */
+    public function testTheRunTheCommandLineStartedObeysIt(): void
     {
-        $config = new Config(['dry-run' => true], $this->configPath);
+        $config = new Config(['dry-run' => true, 'dir' => ['/media/a']], $this->configPath);
 
-        $config->runOptions()->beginRun(['dry_run' => false]);
+        $config->runOptions()->beginRun(['dry_run' => false, 'directories' => ['/media/b']], ofCommandLine: true);
 
-        self::assertTrue($config->runOptions()->isDryRun(), 'An explicit CLI flag must still outrank a per-run default after a reset.');
+        self::assertTrue($config->runOptions()->isDryRun());
+        self::assertSame(['/media/a'], $config->runOptions()->getDirectories());
+        self::assertTrue($config->runOptions()->hasCliOverride('dry_run'));
+    }
+
+    /**
+     * A process takes the runs that wait in the queue after the run it was started for. What the
+     * person wrote is no part of those, so a task that deletes files reaches only its own.
+     */
+    public function testAQueuedRunTakesNothingFromTheCommandLineOfTheProcess(): void
+    {
+        $config = new Config(['dry-run' => true, 'dir' => ['/media/a'], 'file' => ['/media/a/1.mkv'], 'mediainfo-workers' => 9], $this->configPath);
+        $config->runOptions()->beginRun([], ofCommandLine: true);
+
+        $config->runOptions()->beginRun();
+        $config->runOptions()->setScriptDefaults(['files' => ['/media/b/2.mkv'], 'directories' => []]);
+
+        self::assertSame(['/media/b/2.mkv'], $config->runOptions()->getFiles());
+        self::assertSame([], $config->runOptions()->getDirectories());
+        self::assertFalse($config->runOptions()->isDryRun());
+        self::assertFalse($config->runOptions()->hasCliOverride('mediainfo_workers'));
+    }
+
+    /** `--dry-run=false` on the started run must not make a queued dry run change files. */
+    public function testAQueuedDryRunStaysDryAfterARunStartedWithTheFlagOff(): void
+    {
+        $config = new Config(['dry-run' => false], $this->configPath);
+        $config->runOptions()->beginRun([], ofCommandLine: true);
+
+        $config->runOptions()->beginRun(['dry_run' => true]);
+
+        self::assertTrue($config->runOptions()->isDryRun());
+    }
+
+    /** Every option of the registry that is the run's own is gone for the next run, and every other one stays. */
+    public function testOnlyTheOptionsOfTheProcessReachAQueuedRun(): void
+    {
+        $stay = [];
+        foreach ((new OptionSpecRegistry())->all() as $spec) {
+            if ($spec->overrideKey === null) {
+                continue;
+            }
+            $value = match ($spec->type) {
+                OptionSpec::TYPE_BOOL => true,
+                OptionSpec::TYPE_INT => 7,
+                OptionSpec::TYPE_STRING => 'all',
+                default => ['x'],
+            };
+            $run = new RunOptions([$spec->cliKey => $value], []);
+            $run->beginRun([], ofCommandLine: true);
+            self::assertTrue($run->hasCliOverride($spec->overrideKey), $spec->cliKey . ' holds for the run it started.');
+            $run->beginRun();
+            if ($run->hasCliOverride($spec->overrideKey)) {
+                $stay[] = $spec->cliKey;
+            }
+        }
+
+        self::assertSame(['defines', 'silent', 'debug', 'errors-only', 'show-progress', 'formatting'], $stay);
+    }
+
+    /** An option a person sets for one run in Run Task can never belong to the process. */
+    public function testNoOptionOfARunTaskPanelBelongsToTheProcess(): void
+    {
+        foreach ((new OptionSpecRegistry())->all() as $spec) {
+            if ($spec->ofProcess) {
+                self::assertNotContains($spec->overrideKey, MasterOptions::keys());
+            }
+        }
+    }
+
+    /** What a program gives its own start, as the task worker does, holds for every run it takes. */
+    public function testWhatTheProgramSetItselfHoldsForEveryRun(): void
+    {
+        $run = new RunOptions(['write-log-file' => false], ['write-log-file' => true]);
+        $run->beginRun(['write_log_file' => false], ofCommandLine: true);
+        self::assertTrue($run->isWriteLogFile());
+
+        $run->beginRun(['write_log_file' => false]);
+
+        self::assertTrue($run->isWriteLogFile());
     }
 
     /**

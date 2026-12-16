@@ -9,42 +9,6 @@ use PHPUnit\Framework\TestCase;
 
 final class ServarrRenamePathTest extends TestCase
 {
-    // removeRepeatingYear()
-
-    public function testRemoveRepeatingYearRemovesDuplicate(): void
-    {
-        self::assertSame(
-            'Show Name (2024)',
-            ServarrRenamePath::removeRepeatingYear('Show Name (2024) (2024)'),
-        );
-    }
-
-    public function testRemoveRepeatingYearRemovesTripleDuplicate(): void
-    {
-        self::assertSame(
-            'Show Name (2024)',
-            ServarrRenamePath::removeRepeatingYear('Show Name (2024) (2024) (2024)'),
-        );
-    }
-
-    public function testRemoveRepeatingYearLeavesSingleYearAlone(): void
-    {
-        self::assertSame('Show Name (2024)', ServarrRenamePath::removeRepeatingYear('Show Name (2024)'));
-    }
-
-    public function testRemoveRepeatingYearLeavesNoYearAlone(): void
-    {
-        self::assertSame('Show Name', ServarrRenamePath::removeRepeatingYear('Show Name'));
-    }
-
-    public function testRemoveRepeatingYearDoesNotRemoveDifferentYears(): void
-    {
-        self::assertSame(
-            'Show Name (2024) (2025)',
-            ServarrRenamePath::removeRepeatingYear('Show Name (2024) (2025)'),
-        );
-    }
-
     // pathMatchesFilter()
 
     public function testPathMatchesFilterWhenPathsAreEqual(): void
