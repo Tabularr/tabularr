@@ -83,7 +83,7 @@ final class DiscoveredFilesRecorderTest extends TestCase
 
         $recorder = new DiscoveredFilesRecorder($repo, $lifecycle, $publisher, self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class));
 
-        $seen = ['/a.mkv' => true];
+        $seen = ['/a.mkv' => 10];
         $fresh = $recorder->record(5, ['/a.mkv', '/b.mkv'], $seen, 2, 2);
 
         $this->assertSame(1, $fresh);
@@ -100,7 +100,7 @@ final class DiscoveredFilesRecorderTest extends TestCase
 
         $recorder = new DiscoveredFilesRecorder($repo, $lifecycle, $publisher, self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class));
 
-        $seen = ['/a.mkv' => true];
+        $seen = ['/a.mkv' => 10];
         $this->assertSame(0, $recorder->record(5, ['/a.mkv'], $seen, 1, 1));
     }
 

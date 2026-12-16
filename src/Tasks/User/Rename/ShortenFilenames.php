@@ -25,6 +25,7 @@ use App\Core\Utils\MountMapResolver;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
+use App\Library\FileUse\FileUseCause;
 use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\SidecarFiles;
 use App\Library\Rename\SidecarFolderListing;
@@ -660,11 +661,20 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
 
             return Result::successWithObject($refused->getValue());
         }
+        $unfinished = $this->titleFolders->unfinishedMove($plan->manager);
+        if ($unfinished !== null) {
+            $why = sprintf('%s had not finished moving "%s", an earlier title folder of this run', $plan->manager, $unfinished);
+            $plan->waits = ProcessOutcome::deferred(FileUseCause::Other, reason: sprintf('%s, so it was not asked to move this one. Retry it once %s has finished.', $why, $plan->manager))
+                ->withReport(FileReport::summary('Deferred: ' . $plan->manager . ' has not finished an earlier move'));
+            $plan->keptBecause($why);
+
+            return Result::successWithObject($plan->waits);
+        }
         $claimed = $this->claimFolder($plan->titlePath, static fn(): array => MovedAlong::filesBelow($plan->titlePath));
         if ($claimed->isFailure()) {
             $plan->keptBecause('the files in it could not be claimed for the move');
 
-            return $claimed;
+            return Result::databaseFailure('Could not hold the files of the title folder for the move')->withCause($claimed);
         }
         $claim = $claimed->getValue();
         if (!$claim->isHeld()) {

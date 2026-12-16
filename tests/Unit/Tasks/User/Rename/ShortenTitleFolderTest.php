@@ -124,7 +124,7 @@ final class ShortenTitleFolderTest extends TestCase
 
     /**
      * @param array<string, mixed> $options
-     * @param 'moves'|'refuses'|'elsewhere'|'moves unconfirmed'|'unconfirmed'|null $manager what the media manager does, or null when none holds the title
+     * @param 'moves'|'refuses'|'elsewhere'|'moves unconfirmed'|'unconfirmed'|'never finishes'|null $manager what the media manager does, or null when none holds the title
      */
     private function runTask(BatchContext $batch, bool $dryRun, array $options, ?string $manager = 'moves'): void
     {
@@ -194,7 +194,6 @@ final class ShortenTitleFolderTest extends TestCase
             $fitter,
             $sidecarFiles,
             new ResultHandler($logger),
-            $logger,
             $this->folderIds(),
         );
         $this->task = new ShortenFilenames(
@@ -252,14 +251,18 @@ final class ShortenTitleFolderTest extends TestCase
                 return Result::noOp('The media manager holds the title at another folder.');
             }
             $newPath = dirname($titlePath) . '/' . $name;
-            if (!$dryRun && $does !== 'unconfirmed') {
+            if (!$dryRun && !in_array($does, ['unconfirmed', 'never finishes'], true)) {
                 rename($titlePath, $newPath);
             }
 
             return Result::successWithObject(new MediaManagerFolderRename($name, MediaManagerFolderRenameState::Requested, newTitlePath: $newPath, itemId: 5, managerId: 'tvdb-442839'));
         });
         $renamer->method('awaitTitleFolderMove')->willReturn(
-            in_array($does, ['moves unconfirmed', 'unconfirmed'], true) ? Result::commandFailure('Could not read the command queue of Main.') : Result::success(),
+            match (true) {
+                in_array($does, ['moves unconfirmed', 'unconfirmed'], true) => Result::commandFailure('Could not read the command queue of Main.'),
+                $does === 'never finishes'                                   => Result::runtimeFailure('Main did not finish within 10 minutes.'),
+                default                                                      => Result::success(),
+            },
         );
 
         return $renamer;
@@ -268,6 +271,29 @@ final class ShortenTitleFolderTest extends TestCase
     private function text(BatchContext $batch, TaskRunFile $file): string
     {
         return $batch->getOutcome($file)?->report?->toLogLine() ?? '';
+    }
+
+    /**
+     * A media manager makes one move at a time, so when it has not finished one in ten minutes, the
+     * run asks it for no other, or a run over many titles would wait ten minutes for each.
+     */
+    public function testTheRunAsksNoMoreOnceTheMediaManagerDidNotFinish(): void
+    {
+        [$one, , $batch] = $this->twoEpisodes();
+        $second = 'Another Journey Through One More World - Raising Kids W... (2024) {tvdb-442840}';
+        mkdir($this->root . '/' . $second . '/Season 01', 0o777, true);
+        $later = new TaskRunFile($this->root . '/' . $second . '/Season 01/' . self::episode(1));
+        file_put_contents($later->getRealPath(), 'video');
+        $batch->setTaskRunFiles([$one, $later]);
+
+        $this->runTask($batch, false, ['shorten_title_folder' => true], 'never finishes');
+
+        self::assertCount(1, array_filter($this->asked, static fn(string $asked): bool => str_starts_with($asked, 'move ')));
+        self::assertTrue($batch->getOutcome($one)?->isFailed());
+        $left = $batch->getOutcome($later);
+        self::assertNotNull($left);
+        self::assertNotNull($left->deferredReason, $this->text($batch, $later));
+        self::assertStringContainsString('had not finished moving "' . self::FOLDER . '"', $left->deferredReason);
     }
 
     /** An episode whose whole name fits in the shorter folder and does not fit in the long one, however far its title is cut. */

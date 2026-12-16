@@ -11,7 +11,6 @@ use App\Core\Files\TitleCutRules;
 use App\Core\Files\TitleFolderCut;
 use App\Core\Files\WholeWordFit;
 use App\Core\Logging\LogCategory;
-use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
@@ -65,6 +64,9 @@ class TitleFolderShortening
     /** @var array<string, string> Each folder this run moved, by its normalized old path, with its new path. */
     private array $moved = [];
 
+    /** @var array<string, string> The folder each media manager had not finished moving when the run stopped waiting, by the media manager's name. */
+    private array $unfinished = [];
+
     public function __construct(
         private readonly TitlePathResolver $titlePaths,
         private readonly MediaManagerPathRouter $router,
@@ -78,7 +80,6 @@ class TitleFolderShortening
         private readonly RenamedNameFitter $fitter,
         private readonly SidecarFiles $sidecarFiles,
         private readonly ResultHandler $resultHandler,
-        private readonly LoggerInterface $logger,
         private readonly MediaServerFolderIds $folderIds,
     ) {}
 
@@ -87,6 +88,17 @@ class TitleFolderShortening
     {
         $this->plans = [];
         $this->moved = [];
+        $this->unfinished = [];
+    }
+
+    /**
+     * The folder of this run that the media manager did not finish moving in time, or null when it
+     * finished every one. It makes one move at a time, so a request for another would only wait
+     * behind that one.
+     */
+    public function unfinishedMove(string $manager): ?string
+    {
+        return $this->unfinished[$manager] ?? null;
     }
 
     /** @return list<TitleFolderPlan> Each title planned this run, in the order it was planned. */
@@ -238,6 +250,10 @@ class TitleFolderShortening
             // letter case alone shows no difference on a file system that ignores case, so it
             // is kept.
             if (!$done->isSuccess() && ($sameFolder || !$this->remoteRenameWait->seenNow($plan->titlePath, $plan->newTitlePath))) {
+                if ($done->isRuntimeFailure()) {
+                    $this->unfinished[$plan->manager] = $plan->oldName();
+                }
+
                 return $plan->keptBecause($plan->manager . ' was asked to move it, and did not finish: ' . $done->getMessage());
             }
         }

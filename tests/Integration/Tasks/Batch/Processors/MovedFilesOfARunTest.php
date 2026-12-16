@@ -19,7 +19,9 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteConnectionFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Kernel\Definitions;
 use App\Library\Files\MediaFileEventRepository;
@@ -199,7 +201,7 @@ final class MovedFilesOfARunTest extends TestCase
             if (str_ends_with($path, 'S01E01.mkv')) {
                 unlink($this->shows . '/Show (2020)/S01E02.mkv');
                 $this->db()->exec("UPDATE media_files SET deleted_at = CURRENT_TIMESTAMP, deleted_reason = 'processed' WHERE id = $old");
-                $this->service(MediaFileEventRepository::class)->record($old, $new, null, 'other', 'changed');
+                self::assertTrue($this->service(MediaFileEventRepository::class)->record($old, $new, null, 'other', 'changed')->isSuccess());
             }
         });
 
@@ -219,7 +221,7 @@ final class MovedFilesOfARunTest extends TestCase
                 unlink($this->shows . '/Show (2020)/S01E03.mkv');
                 $third = $this->idOf('Show (2020)/S01E03.mkv');
                 $this->db()->exec("UPDATE media_files SET deleted_at = CURRENT_TIMESTAMP, deleted_reason = 'processed' WHERE id = $third");
-                $this->service(MediaFileEventRepository::class)->record($third, $this->idOf('Show (2020)/both.mkv'), null, 'other', 'changed');
+                self::assertTrue($this->service(MediaFileEventRepository::class)->record($third, $this->idOf('Show (2020)/both.mkv'), null, 'other', 'changed')->isSuccess());
             }
         });
 
@@ -385,7 +387,7 @@ final class MovedFilesOfARunTest extends TestCase
         $moved = $this->service(ProcessedFileLineageService::class)->recordFileMoved($old, $this->shows . '/' . $to);
         self::assertTrue($moved->isSuccess(), $moved->getMessage());
         if ($withEvent) {
-            $this->service(MediaFileEventRepository::class)->record($old, $this->idOf($to), null, 'other', 'changed');
+            self::assertTrue($this->service(MediaFileEventRepository::class)->record($old, $this->idOf($to), null, 'other', 'changed')->isSuccess());
         }
     }
 
@@ -404,13 +406,15 @@ final class MovedFilesOfARunTest extends TestCase
         self::assertNotFalse($rows);
         $listed = [];
         while (is_array($row = $rows->fetchArray(SQLITE3_ASSOC))) {
-            $report = is_string($row['report']) ? json_decode($row['report'], true) : null;
-            $path = substr((string) $row['path'], strlen($this->shows) + 1);
+            $report = Json::decodeObjectOrEmpty(RowCast::string($row['report'] ?? null));
+            $state = JobFileState::from(RowCast::int($row['state'] ?? null));
+            $reason = RowCast::string($row['reason'] ?? null);
+            $path = substr(RowCast::string($row['path'] ?? null), strlen($this->shows) + 1);
             self::assertArrayNotHasKey($path, $listed, 'The run lists each file once.');
-            $listed[$path] = match (true) {
-                in_array(JobFileState::from((int) $row['state']), [JobFileState::Skipped, JobFileState::Unchanged], true) => (string) ($row['reason'] ?? $report['summary'] ?? ''),
-                JobFileState::from((int) $row['state']) === JobFileState::Queued                                           => 'not reached',
-                default                                                                                                  => 'done',
+            $listed[$path] = match ($state) {
+                JobFileState::Skipped, JobFileState::Unchanged => $reason !== '' ? $reason : RowCast::string($report['summary'] ?? null),
+                JobFileState::Queued                           => 'not reached',
+                default                                        => 'done',
             };
         }
 
@@ -422,7 +426,7 @@ final class MovedFilesOfARunTest extends TestCase
         $reports = [];
         $rows = $this->db()->query('SELECT report_json FROM runtime.job_files WHERE job_id = ' . self::JOB);
         while ($rows !== false && is_array($row = $rows->fetchArray(SQLITE3_ASSOC))) {
-            $reports[] = (string) $row['report_json'];
+            $reports[] = RowCast::string($row['report_json'] ?? null);
         }
 
         return implode("\n", $reports);
