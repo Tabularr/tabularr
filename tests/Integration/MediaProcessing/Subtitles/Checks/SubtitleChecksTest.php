@@ -1118,7 +1118,7 @@ final class SubtitleChecksTest extends TestCase
     /** A VobSub index with one picture of each language. */
     private static function index(string ...$codes): string
     {
-        return implode('', array_map(static fn(string $code, int $at): string => "id: {$code}, index: {$at}\ntimestamp: 00:00:0{$at}:000, filepos: 00000000{$at}\n", $codes, array_keys($codes)));
+        return implode('', array_map(static fn(string $code, int $at): string => "id: {$code}, index: {$at}\ntimestamp: 00:00:0{$at}:000, filepos: 00000000{$at}\n", array_values($codes), array_keys(array_values($codes))));
     }
 
     /** @return list<string|null> The languages of every row the settings keep, in the order the rows were listed. */
