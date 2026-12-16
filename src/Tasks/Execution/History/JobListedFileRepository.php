@@ -279,7 +279,9 @@ class JobListedFileRepository
 
     /**
      * Marks every file a finished run never reached as skipped, with `$reason` when one is
-     * given. A file's `job_files` row, when it has one, says skipped too.
+     * given. A file's `job_files` row, when it has one, says skipped too. A row that only a claim
+     * listed, such as the title folder a run held when it was canceled, leaves the list, because
+     * the run was never given that file.
      *
      * @return Result<int> How many files were swept.
      */
@@ -296,6 +298,22 @@ class JobListedFileRepository
                     return false;
                 }
                 $reasonId = $interned->getValue();
+            }
+
+            foreach ([
+                'DELETE FROM "runtime"."job_listed_files" WHERE job_id = :job_id AND media_file_id = 0 AND state = 1 AND job_file_id IN (
+                     SELECT id FROM "runtime"."job_files" WHERE job_id = :job_id AND media_file_id = 0 AND status = :claimed
+                 )',
+                'DELETE FROM "runtime"."job_files" WHERE job_id = :job_id AND media_file_id = 0 AND status = :claimed',
+            ] as $sql) {
+                $claimed = $this->runner->execute($sql, [
+                    ':job_id'  => [$jobId, SQLITE3_INTEGER],
+                    ':claimed' => [JobFileState::Processing->statusWord(), SQLITE3_TEXT],
+                ], 'resolveUnreached claimed', LogCategory::forClass(self::class));
+                if ($claimed->isFailure()) {
+                    $failure = $claimed;
+                    return false;
+                }
             }
 
             $details = $this->runner->execute(
