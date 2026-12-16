@@ -20,9 +20,11 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Which media servers showing a library match a title folder by an ID tag in its name. The cases
- * are what Jellyfin 12.4, Jellyfin 10.11, Emby 4.10, and Plex 1.43, signed in, did on a fresh
- * library scan in the lab, Plex on 2026-12-05 and the others on 2026-12-15: a server that reads the
- * tag gives the title the ID the tag holds, and one that passes it over matches the folder's name.
+ * are what Jellyfin 12.4 and 10.11 and Emby 4.10 and 4.9 read from a folder's name in the lab on
+ * 2026-12-15, on a scan with no metadata provider in reach, and what Plex 1.43, signed in, matched on
+ * 2026-12-05. Emby takes a show's TMDB or IMDb ID from the name too, and 4.9 matched the show by its
+ * name all the same, so neither counts. Plex was asked only about its own and Jellyfin's spellings,
+ * and a spelling it was not asked about counts as one it passes over.
  */
 final class MediaServerFolderIdsTest extends TestCase
 {
@@ -30,7 +32,6 @@ final class MediaServerFolderIdsTest extends TestCase
     public static function measured(): iterable
     {
         $plex = ['{tvdb-', '{tmdb-', '{imdb-', '[imdbid-', '[imdbid='];
-        $emby = ['series' => ['{tvdb-', '[tvdbid-', '[tvdbid='], 'movie' => ['{tmdb-', '[tmdbid-', '[tmdbid=', '{imdb-', '[imdbid-', '[imdbid=']];
         foreach (['series' => ['tvdb' => '114921', 'tmdb' => '30977', 'imdb' => 'tt1515996'], 'movie' => ['tmdb' => '1028547', 'imdb' => 'tt22307338']] as $kind => $ids) {
             foreach ($ids as $site => $id) {
                 foreach (['{' => '}', '[' => ']', '(' => ')'] as $open => $close) {
@@ -38,7 +39,7 @@ final class MediaServerFolderIdsTest extends TestCase
                         $tag = $open . $inside . $id . $close;
                         yield 'jellyfin 12 ' . $kind . ' ' . $tag => ['jellyfin', '12.4.0', MediaKind::from($kind), $tag, true];
                         yield 'jellyfin 10.11 ' . $kind . ' ' . $tag => ['jellyfin', '10.11.11', MediaKind::from($kind), $tag, $site === 'imdb' || ($open === '[' && str_contains($inside, 'id'))];
-                        yield 'emby ' . $kind . ' ' . $tag => ['emby', '4.10.3.0', MediaKind::from($kind), $tag, in_array($open . $inside, $emby[$kind], true)];
+                        yield 'emby ' . $kind . ' ' . $tag => ['emby', '4.10.3.0', MediaKind::from($kind), $tag, $kind === 'series' ? $site === 'tvdb' && $open !== '(' : $site === 'imdb' || $open !== '('];
                         yield 'plex ' . $kind . ' ' . $tag => ['plex', '1.43.6.11212', MediaKind::from($kind), $tag, in_array($open . $inside, $plex, true)];
                     }
                 }
@@ -60,7 +61,7 @@ final class MediaServerFolderIdsTest extends TestCase
         $missing = $this->folderIds([['plex', 'Living Room'], ['emby', 'Den']])->serversWithoutAnId('/media/Library/Title (2019)', MediaKind::Series);
 
         self::assertSame(['Living Room', 'Den'], array_column($missing, 'name'));
-        self::assertSame(['{tvdb-', '[tvdbid-', '[tvdbid='], $missing[1]['tags']);
+        self::assertSame(['{tvdb-', '{tvdb=', '{tvdbid-', '{tvdbid=', '[tvdb-', '[tvdb=', '[tvdbid-', '[tvdbid='], $missing[1]['tags']);
     }
 
     /** A version that could not be read, or that no probe has seen yet, counts as the newest Jellyfin. */

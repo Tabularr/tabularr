@@ -830,7 +830,14 @@ reads that version from `connection_versions`, and a connection with none stored
 | Plex 1.43 | `{tvdb-}`, `{tmdb-}`, `{imdb-}`, `[imdbid-]`, `[imdbid=]` | `{tmdb-}`, `{imdb-}`, `[imdbid-]`, `[imdbid=]` |
 | Jellyfin 12.0 and later | TheTVDB, TMDB, and IMDb IDs in every spelling: braces, brackets, or parentheses, with or without `id`, and either separator | TMDB and IMDb IDs in every spelling |
 | Jellyfin 10.11 and earlier | `[tvdbid-]`, `[tvdbid=]`, `[tmdbid-]`, `[tmdbid=]`, and the IMDb ID in every spelling | `[tmdbid-]`, `[tmdbid=]`, and the IMDb ID in every spelling |
-| Emby 4.9 and 4.10 | `{tvdb-}`, `[tvdbid-]`, `[tvdbid=]` | `{tmdb-}`, `[tmdbid-]`, `[tmdbid=]`, `{imdb-}`, `[imdbid-]`, `[imdbid=]` |
+| Emby 4.9 and 4.10 | the TheTVDB ID in braces or brackets, with or without `id`, and either separator | the TMDB ID in the same spellings, and the IMDb ID in every spelling |
+
+Jellyfin 12.4 and 10.11 and Emby 4.9 and 4.10 were measured in the lab with one folder for each
+spelling and no metadata provider in reach, so an ID on a title could only come from the folder's
+name, and `MediaServerFolderIdsTest` holds what they read. Plex 1.43 was measured with folders named for
+one work and tagged with another work's ID, signed in to plex.tv, because its agents match nothing
+until it is. Emby takes the TMDB or IMDb ID from a show's folder too, but 4.9 went on to match the show
+by its name, so the list leaves them out. That part was not tried on 4.10.
 
 A server that finds no tag it reads matches the folder by its name and year, and a name that also has
 no year can match another work. Rename Title Folders from Template therefore refuses a new name that

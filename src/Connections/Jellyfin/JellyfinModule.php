@@ -81,11 +81,17 @@ final class JellyfinModule implements ConnectionModule
     /** An IMDb ID in each spelling of a folder's ID tag. */
     private const array IMDB_TAGS = ['{imdb-', '{imdb=', '{imdbid-', '{imdbid=', '[imdb-', '[imdb=', '[imdbid-', '[imdbid=', '(imdb-', '(imdb=', '(imdbid-', '(imdbid='];
 
-    /** A TMDB ID in each spelling of a folder's ID tag. */
-    private const array TMDB_TAGS = ['{tmdb-', '{tmdb=', '{tmdbid-', '{tmdbid=', '[tmdb-', '[tmdb=', '[tmdbid-', '[tmdbid=', '(tmdb-', '(tmdb=', '(tmdbid-', '(tmdbid='];
+    /** A TMDB ID in each spelling of a folder's ID tag in braces or brackets. */
+    private const array TMDB_TAGS = ['{tmdb-', '{tmdb=', '{tmdbid-', '{tmdbid=', '[tmdb-', '[tmdb=', '[tmdbid-', '[tmdbid='];
 
-    /** A TheTVDB ID in each spelling of a folder's ID tag. */
-    private const array TVDB_TAGS = ['{tvdb-', '{tvdb=', '{tvdbid-', '{tvdbid=', '[tvdb-', '[tvdb=', '[tvdbid-', '[tvdbid=', '(tvdb-', '(tvdb=', '(tvdbid-', '(tvdbid='];
+    /** A TheTVDB ID in each spelling of a folder's ID tag in braces or brackets. */
+    private const array TVDB_TAGS = ['{tvdb-', '{tvdb=', '{tvdbid-', '{tvdbid=', '[tvdb-', '[tvdb=', '[tvdbid-', '[tvdbid='];
+
+    /** A TMDB ID in each spelling of a folder's ID tag in parentheses. */
+    private const array TMDB_TAGS_IN_PARENTHESES = ['(tmdb-', '(tmdb=', '(tmdbid-', '(tmdbid='];
+
+    /** A TheTVDB ID in each spelling of a folder's ID tag in parentheses. */
+    private const array TVDB_TAGS_IN_PARENTHESES = ['(tvdb-', '(tvdb=', '(tvdbid-', '(tvdbid='];
 
     /**
      * The ID tags Jellyfin 12.0 and later matches a show's or a movie's folder by, rather than by
@@ -94,8 +100,8 @@ final class JellyfinModule implements ConnectionModule
      * by a TheTVDB ID. See docs/CONNECTIONS.md "Folder IDs".
      */
     private const array JELLYFIN_FOLDER_ID_TAGS = [
-        'series' => [...self::TVDB_TAGS, ...self::TMDB_TAGS, ...self::IMDB_TAGS],
-        'movie'  => [...self::TMDB_TAGS, ...self::IMDB_TAGS],
+        'series' => [...self::TVDB_TAGS, ...self::TVDB_TAGS_IN_PARENTHESES, ...self::TMDB_TAGS, ...self::TMDB_TAGS_IN_PARENTHESES, ...self::IMDB_TAGS],
+        'movie'  => [...self::TMDB_TAGS, ...self::TMDB_TAGS_IN_PARENTHESES, ...self::IMDB_TAGS],
     ];
 
     /**
@@ -110,12 +116,13 @@ final class JellyfinModule implements ConnectionModule
 
     /**
      * The ID tags Emby matches a folder by, as {@see JELLYFIN_FOLDER_ID_TAGS} are Jellyfin's. A
-     * show's folder is matched only by its TheTVDB ID, in braces or brackets, and a TMDB or IMDb ID
-     * there is passed over, while a movie's folder is matched by its TMDB or IMDb ID in any spelling.
+     * show's folder is matched only by its TheTVDB ID, and a TMDB or IMDb ID there does not keep the
+     * show from being matched by its name, while a movie's folder is matched by its TMDB or IMDb ID.
+     * Emby 4.9 and 4.10 read a TMDB or TheTVDB ID in braces and brackets and pass over one in parentheses.
      */
     private const array EMBY_FOLDER_ID_TAGS = [
-        'series' => ['{tvdb-', '[tvdbid-', '[tvdbid='],
-        'movie'  => ['{tmdb-', '[tmdbid-', '[tmdbid=', '{imdb-', '[imdbid-', '[imdbid='],
+        'series' => self::TVDB_TAGS,
+        'movie'  => [...self::TMDB_TAGS, ...self::IMDB_TAGS],
     ];
 
     /** Both walk from an incremental baseline, which their Get Latest action distrusts, and both write a title's cast. */
