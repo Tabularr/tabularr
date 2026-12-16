@@ -24,8 +24,8 @@ use App\Web\Presenters\ViewEscape;
  * closing the dialog gives the focus back to the cell that opened it, whatever count it shows now.
  *
  * @var array{values: list<string>, connection: string, type: string, wrong: bool, kept?: bool, applying?: bool, tip?: string} $serverShows
- * @var bool $serverOpens Whether the cell may open Set Episode Order, which only a card's may.
- * @var int $seasonTitleId The series the cell's Set Episode Order opens for.
+ * @var bool $serverOpens Whether the cell may open the dialog of the files the server shows wrong, which only a card's may.
+ * @var int $seasonTitleId The series the cell's dialog opens for.
  */
 $kept = $serverShows['kept'] ?? false;
 $keptUrl = '/partials/title/' . $seasonTitleId . '/set-episode-order/shows-now?' . http_build_query(['connection' => $serverShows['connection'], 'opens' => $serverOpens ? '1' : '0'], '', '&', PHP_QUERY_RFC3986);

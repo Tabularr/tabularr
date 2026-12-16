@@ -9,6 +9,7 @@ use App\MetadataProvider\EpisodeMap\EpisodeMatchState;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderFit;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
+use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\EpisodeCompareRow;
 use App\Web\Presenters\EpisodeOrderLine;
@@ -35,10 +36,17 @@ use App\Web\Presenters\ViewEscape;
  * an ellipsis, with the whole text in the cell's tooltip, because a person needs to see that a file
  * has proofs, and reads them only when they ask.
  *
+ * Each further copy of an episode's file, such as a 720p version beside a 1080p one, has a row of its
+ * own right under the episode's row, with a Copy tag and the title its file name gives, its whole file
+ * name in the cell's tooltip, and the episode's match,
+ * so the list may hold more rows than the series has episodes, and each filter counts the rows it
+ * shows. A copy's episode is text in Choose Episodes too, because the episode's own row chooses.
+ *
  * A file whose own name gives another episode title than Sonarr gives the episode is under Named
- * Otherwise, beside the filters by fit: a file Sonarr manages whose name is out of date, and a file
+ * Otherwise, beside the filters by fit: a file Sonarr manages whose name is out of date, a file
  * Sonarr does not manage that is named for another episode than the one Sonarr has at its number,
- * which no person chose yet. The filter pressed stays through `$fit` when an answer draws the list
+ * which no person chose yet, and a copy named for another episode than the episode's own file, until a
+ * person answers for the episode. The filter pressed stays through `$fit` when an answer draws the list
  * again. In Choose Episodes the list of such a file Sonarr does not manage offers first the episode
  * its name gives and Sonarr's, each under its heading, and a Play button before its number opens
  * the file in the player.
@@ -158,16 +166,20 @@ $freeEpisodes = [
     <tbody>
     <?php foreach ($compared['rows'] as $row): ?>
         <tr data-fit="<?= ViewEscape::escape($row->filter()->value ?? '') ?>"<?= $row->namedOtherwise ? ' data-named' : '' ?><?= $row->note() !== '' ? ' class="is-warning"' : '' ?><?= $inFilter($row) ? '' : ' hidden' ?>>
-            <?php $fileTitle = ValueTitle::attribute(trim($row->number . ' ' . LogText::name($row->name))); ?>
+            <?php // A copy's tooltip holds its whole file name, because the title it goes by does not tell it from the episode's own file.?>
+            <?php $fileTitle = ValueTitle::attribute($row->copy ? LogText::name($row->fileName) : trim($row->number . ' ' . LogText::name($row->name))); ?>
             <?php if ($row->play !== null && PreviewableMedia::isPreviewable($row->play['extension'])): ?>
                 <?php // The Play button has a tooltip of its own, so the whole name's tooltip moves from the cell to the name beside it.?>
                 <td class="data-table__main eo-name"><span class="eo-playable"><button type="button" class="btn btn--xs btn--icon btn--ghost eo-play" data-action="preview.open" data-file-id="<?= (int) $row->play['fileId'] ?>" data-ext="<?= ViewEscape::escape($row->play['extension']) ?>" data-label="<?= ViewEscape::escape($row->play['fileName']) ?>" data-tooltip="<?= ViewEscape::escape('Play ' . $row->number) ?>" aria-label="<?= ViewEscape::escape('Play ' . $row->number) ?>"><?= Icon::StagedPlay->html() ?></button><span class="eo-clip"<?= $fileTitle ?>><span class="eo-number"><?= ViewEscape::escape($row->number) ?></span> <?= ViewEscape::name($row->name) ?></span></span></td>
+            <?php elseif ($row->copy): ?>
+                <?php // A further copy of the episode's file stands under the episode's row with the title its file name gives, after a Copy tag that tells it from the episode's own file, as the parts of one line whose title is cut with an ellipsis.?>
+                <td class="data-table__main eo-name"<?= $fileTitle ?>><span class="parts parts--cut eo-copy"><?= LineParts::htmlOf(['<span class="eo-number">' . ViewEscape::escape($row->number) . '</span>', Badge::html('Copy', BadgeTone::Muted, small: true), ViewEscape::name($row->name)]) ?></span></td>
             <?php else: ?>
                 <td class="data-table__main eo-name"<?= $fileTitle ?>><span class="eo-clip"><span class="eo-number"><?= ViewEscape::escape($row->number) ?></span> <?= ViewEscape::name($row->name) ?></span></td>
             <?php endif; ?>
             <?php if ($shown['date']): ?><td class="data-table__muted data-table__end eo-date<?= $row->date === '' ? ' data-table__blank' : '' ?>" data-label="Aired"><?= ViewEscape::escape($row->date) ?></td><?php endif; ?>
-            <?php if (!$isChoosing): ?>
-                <?php // Compare Episodes compares only, so a file's episode is text, with each further episode a person said it holds on a line of its own.?>
+            <?php if (!$isChoosing || $row->copy): ?>
+                <?php // Compare Episodes compares only, so a file's episode is text, with each further episode a person said it holds on a line of its own. A copy's episode is text in Choose Episodes too, because the episode's own row chooses for every file of it.?>
                 <?php $noEpisode = $row->orderNumber === '' && $row->orderName === ''; ?>
                 <td class="eo-episode<?= $noEpisode ? ' data-table__muted' : '' ?>" data-label="<?= ViewEscape::escape($compared['provider']) ?>">
                     <span class="eo-sure-name"><?php if ($noEpisode): ?>No episode<?php else: ?><?= ViewEscape::escape($row->orderNumber) ?><?= $row->orderNumber !== '' && $row->orderName !== '' ? "\u{00A0}" : '' ?><?= $row->orderName !== '' ? ViewEscape::name($row->orderName) : '' ?><?php endif; ?></span>

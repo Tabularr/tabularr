@@ -486,6 +486,31 @@ All notable changes to this project are documented here. The format follows
   set an order on a media server that moved no file in the first minute and then moved them all, the
   card showed the counts of before the change until the read 5 minutes after it. Tabularr now reads the
   series again 2, 3, and 4 minutes after the change too, each read asking for that one series.
+- **Library — A second copy of an episode no longer hides behind the first on an Episode Matching
+  card.** The *On Disk* cell under *Matches on Disk* counted the episodes that have a file and called
+  them files, and Tabularr read only the first file of each episode, so a second copy was never looked
+  at. A series with a copy of S01E03 that held S01E05 said "8 files" and "8 of 8", and a media server's
+  cell said *All correct*. The cell now says "8 episodes", and so do its heading's tooltip, the
+  *Closest* tooltips, and the line under a card's title in each of its forms, such as "2 episodes
+  are to review in TMDB Aired" and "No order has every episode at the same episode number. In the
+  closest, TVDB Aired, 5 episodes are at another number, 2 are to review, and 1 is not in this
+  order." *Compare Episodes* lists each further copy of an episode in a row of its own under the
+  episode's file, tagged *Copy*, with the episode title its file name gives and the whole file name in
+  the tooltip. A copy whose file name gives another episode's title, or numbers another episode, makes
+  its episode one to review in every order, so the order no longer reads "8 of 8" and the server's cell
+  counts the copy as not known, also where Sonarr keeps a record of the copy on no episode. A copy of
+  an episode Sonarr gives no title, such as "TBA", is compared with the provider's title in the order
+  Tabularr numbers the series by. Two copies named alike, a copy whose name gives no title or cuts it
+  short, and a second file beside one part of an episode split in parts or beside a file of two
+  episodes change nothing. The file Sonarr has on the episode is the episode's file, whichever is
+  first. The update matches each series that has two files of one episode again, so a copy there is
+  checked at once.
+- **UI — A click on an order's name on an Episode Matching card never leaves the panels of
+  another order to press.** The order you click under Episode Matching is highlighted at once, and
+  the panels of the order shown before now leave at the same moment, so a button pressed while the
+  card is drawn again can no longer set or write the order you clicked away from. Two quick clicks
+  now open the card as the highlight shows: a second click on the same order closes it, and a click
+  back on the order shown before opens it on that order.
 
 - **Tasks — A run that waits for its start time is no longer shown as active all day.** A run set to
   start later, such as a scheduled task that says "Starts at 12:55 AM", had a card in Active Now on
