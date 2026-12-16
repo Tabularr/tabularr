@@ -287,10 +287,11 @@ time, a test that guards it. The guide's "Load-bearing invariants" states each i
   that order's row and the panels below the table, so the label, the title and its line, the
   warning, and Compare Episodes and Choose Episodes, which open on no order, stay the same whichever
   order is clicked. METADATA_PROVIDERS.md "The rules of an Episode Matching card" holds the law in
-  full. `EpisodeOrderCardRulesTest`, `EpisodeMatchingCardWordsTest`,
-  `tests/js/review-matches-seasons.test.js`, and `tests/js/review-matches-card-order-click.test.js`
-  guard it in place of a PHPStan rule, because the law is about the card a view draws and what its
-  buttons send, which only a test that draws the card reads.
+  full. `EpisodeOrderCardRulesTest`, `EpisodeOrderCardDrawnTest`,
+  `EpisodeMatchingCardWordsTest`, `tests/js/review-matches-seasons.test.js`, and
+  `tests/js/review-matches-card-order-click.test.js` guard it in place of a PHPStan rule, because
+  the law is about the card a view draws and what its buttons send, which only a test that draws
+  the card reads.
 - Developer-facing surfaces are gated on `development_mode`, read with
   `Config::fileSettingBool()`. A new developer-only surface gets the same gate.
 - A task's knobs are declared options that resolve through one precedence chain, and a tier

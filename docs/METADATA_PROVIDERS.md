@@ -1945,10 +1945,16 @@ rules. They are the law of the card, and none is reopened.
   panel of the clicked order and its action, `EpisodeOrderPanelAction`, are named for what they
   are. `EpisodeMatchingCardWordsTest` reads the card's and the dialog's code, styles, scripts,
   tests, this doc, and the manual pages on episode orders, and fails on a word of the old model.
-- `EpisodeOrderCardRulesTest` draws the panels of every order of many cards, and the cards
-  themselves, and fails when a panel names another order, carries a button for another order or for
-  the order its server already shows, repeats a count the card shows, or when a panel, a cell, or a
-  line of the warning opens Set Episode Order on the order a server already shows.
+- `EpisodeOrderCardRulesTest` reads the panels of every order of the cards of
+  `Tests\Support\Web\EpisodeOrderCards`, cards with a copy named for another episode among them,
+  and fails when a panel names another order, carries a button for another order or for the order
+  its server already shows, repeats a count the card shows, or when a panel, a cell, or a line of
+  the warning opens Set Episode Order on the order a server already shows.
+  `EpisodeOrderCardDrawnTest` draws each of those cards open on each of its orders and fails when a
+  drawn button sends another order than the clicked one, when anything but the clicked order's row
+  and the panels differs from the closed card, or when Compare Episodes or Choose Episodes names an
+  order. It is a class of its own because it draws the card about 15,000 times, so the merge gate
+  runs it in a process of its own.
 - A server's cell says All correct only when the server shows every file on disk as the right
   episode and a match proves the episode of each, or Sonarr's title agrees for a file Sonarr manages
   that the server shows under IDs Tabularr cannot link, and what Tabularr cannot tell is Not known,

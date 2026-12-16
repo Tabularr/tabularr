@@ -445,8 +445,9 @@ enforces.
   open a dialog of what is wrong that changes nothing, and a click changes only that order's row
   and the panels below the table, so everything above the table stays as it was. The click takes
   the panels of the order drawn before away at once, so no press acts for an order the highlight
-  no longer shows while the card is drawn again. `EpisodeOrderCardRulesTest` draws the card open on
-  each order of many series and checks what each panel says and what each of its buttons sends,
+  no longer shows while the card is drawn again. `EpisodeOrderCardRulesTest` checks what each panel
+  of each order of many series says, `EpisodeOrderCardDrawnTest` draws the card open on each order
+  and checks what each of its buttons sends and that a click changes only the clicked row,
   `EpisodeMatchingCardWordsTest` reads the words of the card's code and docs, and
   `tests/js/review-matches-seasons.test.js` and `tests/js/review-matches-card-order-click.test.js`
   check the click. No PHPStan rule can read a drawn card,
