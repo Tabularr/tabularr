@@ -415,6 +415,130 @@ final class SonarrPlacedFilesTest extends EpisodeLibraryTest
         self::assertSame([['subtitle_hash' => self::GUEST]], $this->rows('SELECT subtitle_hash FROM media_subtitle_checks WHERE media_item_id = ' . $this->item(self::GUEST)));
     }
 
+    /** The bytes of a file a person renamed and Tabularr then rewrote are new at every path, and the record is still of the file before both. */
+    public function testAFileRenamedOutsideSonarrAndThenRewrittenGoesByItsNewNameUntilSonarrHasReadItAgain(): void
+    {
+        $this->swappedOutsideSonarr();
+        $this->add('Goedam S01E02.mkv', 'destination with a track removed');
+        $this->scan();
+        $this->sync();
+
+        $byName = ['Goedam S01E02.mkv' => ['S01E02'], 'Goedam S01E03.mkv' => ['S01E03']];
+        self::assertSame($byName, $this->places(), 'The record of the special guest puts the rewritten file nowhere.');
+
+        $this->add('Goedam S01E02.mkv', 'destination with a track removed and its subtitles cleaned');
+        $this->scan();
+        $this->sync();
+        self::assertSame($byName, $this->places(), 'A second rewrite changes nothing of it.');
+
+        $this->has('Goedam S01E02.mkv', ['S01E04']);
+        $this->sync();
+        self::assertSame(['S01E04'], $this->places()['Goedam S01E02.mkv'], 'Sonarr has read it again.');
+    }
+
+    public function testAFileRewrittenAndThenRenamedOutsideSonarrGoesByItsNewName(): void
+    {
+        $this->add('Goedam S01E02.mkv', 'the special guest');
+        $this->add('Goedam S01E03.mkv', 'destination');
+        $this->scan();
+        $this->has('Goedam S01E02.mkv', ['S01E03']);
+        $this->has('Goedam S01E03.mkv', ['S01E02']);
+        $this->sync();
+        $this->add('Goedam S01E03.mkv', 'destination with a track removed');
+        $this->scan();
+        $this->sync();
+        self::assertSame(['S01E02'], $this->places()['Goedam S01E03.mkv'], 'A rewrite alone keeps it where Sonarr has it.');
+
+        $this->swap();
+        $this->scan();
+        $this->sync();
+
+        self::assertSame(['Goedam S01E02.mkv' => ['S01E02'], 'Goedam S01E03.mkv' => ['S01E03']], $this->places());
+    }
+
+    /** Sonarr has read the swapped files, and then Tabularr rewrites one, so the record is of the file that is there. */
+    public function testAFileRewrittenAfterSonarrReadItsNewPathStaysWhereSonarrHasIt(): void
+    {
+        $this->swappedOutsideSonarr();
+        $this->has('Goedam S01E02.mkv', ['S01E04']);
+        $this->has('Goedam S01E03.mkv', ['S01E05']);
+        $this->add('Goedam S01E02.mkv', 'destination with a track removed');
+        $this->scan();
+        $this->sync();
+
+        self::assertSame(['Goedam S01E02.mkv' => ['S01E04'], 'Goedam S01E03.mkv' => ['S01E05']], $this->places());
+    }
+
+    /** Two names swapped and swapped back, with Sonarr's read of the folder between the two. */
+    public function testAFileRenamedBackAfterSonarrReadTheFolderGoesByItsName(): void
+    {
+        $this->swappedOutsideSonarr();
+        $this->has('Goedam S01E02.mkv', ['S01E04']);
+        $this->has('Goedam S01E03.mkv', ['S01E05']);
+        $this->sync();
+        $this->swap();
+        $this->scan();
+        $this->sync();
+
+        self::assertSame(['Goedam S01E02.mkv' => ['S01E02'], 'Goedam S01E03.mkv' => ['S01E03']], $this->places());
+    }
+
+    public function testASyncBeforeTheScanOfARenameLeavesTheFilesWhereTheScanThenPutsThem(): void
+    {
+        $this->add('Goedam S01E02.mkv', 'the special guest');
+        $this->add('Goedam S01E03.mkv', 'destination');
+        $this->scan();
+        $this->has('Goedam S01E02.mkv', ['S01E03']);
+        $this->has('Goedam S01E03.mkv', ['S01E02']);
+        $this->sync();
+        $this->swap();
+        // Sonarr reads the folder first and keeps each path on its episode.
+        $this->has('Goedam S01E02.mkv', ['S01E03']);
+        $this->has('Goedam S01E03.mkv', ['S01E02']);
+        $this->sync();
+        $this->scan();
+        $this->sync();
+        $expected = ['Goedam S01E02.mkv' => ['S01E03'], 'Goedam S01E03.mkv' => ['S01E02']];
+        self::assertSame($expected, $this->places());
+        $this->scan();
+        $this->sync();
+        self::assertSame($expected, $this->places());
+    }
+
+    public function testAnUpgradeOfTheSameSizeAtThePathStaysOnTheEpisode(): void
+    {
+        $this->add(self::GUEST, 'version one');
+        $this->scan();
+        $this->has(self::GUEST, ['S01E03']);
+        $this->sync();
+        $this->add(self::GUEST, 'version two');
+        $this->scan();
+        $this->sync();
+
+        self::assertSame([self::GUEST => ['S01E03']], $this->places());
+    }
+
+    private function swappedOutsideSonarr(): void
+    {
+        $this->add('Goedam S01E02.mkv', 'the special guest');
+        $this->add('Goedam S01E03.mkv', 'destination');
+        $this->scan();
+        $this->has('Goedam S01E02.mkv', ['S01E03']);
+        $this->has('Goedam S01E03.mkv', ['S01E02']);
+        $this->sync();
+        $this->swap();
+        $this->scan();
+        $this->sync();
+        self::assertSame(['Goedam S01E02.mkv' => ['S01E02'], 'Goedam S01E03.mkv' => ['S01E03']], $this->places());
+    }
+
+    private function swap(): void
+    {
+        $this->move('Goedam S01E02.mkv', 'between.tmp');
+        $this->move('Goedam S01E03.mkv', 'Goedam S01E02.mkv');
+        $this->move('between.tmp', 'Goedam S01E03.mkv');
+    }
+
     private function sonarr(): StandInSonarr
     {
         self::assertNotNull($this->sonarr);

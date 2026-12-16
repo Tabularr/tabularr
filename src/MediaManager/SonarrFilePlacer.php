@@ -69,11 +69,12 @@ class SonarrFilePlacer
     /**
      * The files among these that the record Sonarr has at their path is not about, because a rename
      * outside Sonarr put another file of the series at the path since Sonarr read it. The size in the
-     * record is then that of the file that was at the path before, and the bytes of the file there now
-     * came from another path. Such a file goes by its own name until Sonarr has read the folder again.
+     * record is then that of a file that was at the path before, and a file that came there after it had
+     * been at another path, see {@see MediaIdentityRepository::anotherFileCameSince()}. Such a file goes
+     * by its own name until Sonarr has read the folder again, also when a task has rewritten it since.
      *
-     * A file a task or a person rewrote at its own path has another size than the record too, and the
-     * record stays about it.
+     * A file a task or a person only rewrote at its own path has another size than the record too, and
+     * the record stays about it.
      *
      * @param array<int, int> $sizes The size in Sonarr's record of each file, by file.
      * @return Result<list<int>>
@@ -81,7 +82,7 @@ class SonarrFilePlacer
     public function withAnotherFilesRecord(array $sizes): Result
     {
         $rows = $sizes === [] ? Result::successWithArray([], '', LogLevel::Debug) : $this->runner->fetchAll(
-            'SELECT mf.id, mf.file_path, mf.edge_hash, mf.file_size, mi.media_title_id
+            'SELECT mf.id, mf.file_path, record.value AS size, mi.media_title_id
                FROM json_each(:sizes) record
               CROSS JOIN media_files mf ON mf.id = CAST(record.key AS INTEGER)
                JOIN media_items mi ON mi.id = mf.media_item_id
@@ -96,11 +97,10 @@ class SonarrFilePlacer
         }
         $others = [];
         foreach ($rows->getValue() as $row) {
-            $moved = $this->identity->cameFromAnotherPath(
+            $moved = $this->identity->anotherFileCameSince(
                 RowCast::int($row['media_title_id'] ?? null),
                 RowCast::string($row['file_path'] ?? null),
-                RowCast::nullableString($row['edge_hash'] ?? null),
-                RowCast::int($row['file_size'] ?? null),
+                RowCast::int($row['size'] ?? null),
             );
             if ($moved->isFailure()) {
                 return $moved;

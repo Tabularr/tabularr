@@ -1545,8 +1545,9 @@ class MediaIdentityRepository
 
     /**
      * Whether a file's bytes came from another path of its title, so that a rename and not a new version
-     * put them at this path: another row of the title, live or removed, holds the same bytes at another
-     * path, and no earlier row at this path does. See docs/MEDIA_IDENTITY.md "A file renamed to another
+     * put them at this path: the newest row of the title that holds the same bytes, beside the live one at
+     * this path, is at another path. A name swapped back counts too, because the file was at the other
+     * path last. See docs/MEDIA_IDENTITY.md "A file renamed to another
      * episode".
      *
      * @param string|null $edgeHash The bytes' binary edge hash, or null for a file that has none.
@@ -1558,10 +1559,12 @@ class MediaIdentityRepository
             return Result::successWithBool(false, '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $row = $this->sqliteStatementRunner->fetchOne(
-            'SELECT SUM(mf.file_path <> :path) AS elsewhere, SUM(mf.file_path = :path AND mf.deleted_at IS NOT NULL) AS here
+            'SELECT mf.file_path <> :path AS elsewhere
                FROM media_items mi
               CROSS JOIN media_files mf ON mf.media_item_id = mi.id
-              WHERE mi.media_title_id = :title_id AND mf.file_size = :size AND mf.edge_hash = :edge',
+              WHERE mi.media_title_id = :title_id AND mf.file_size = :size AND mf.edge_hash = :edge
+                AND (mf.file_path <> :path OR mf.deleted_at IS NOT NULL)
+              ORDER BY mf.id DESC',
             [
                 ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
                 ':path'     => [$filePath, SQLITE3_TEXT],
@@ -1575,7 +1578,44 @@ class MediaIdentityRepository
             return Result::databaseFailure($row->getMessage());
         }
 
-        return Result::successWithBool(RowCast::int($row->getValue()['elsewhere'] ?? null) > 0 && RowCast::int($row->getValue()['here'] ?? null) === 0, '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithBool(RowCast::int($row->getValue()['elsewhere'] ?? null) === 1, '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Whether a rename put another file of the title at this path after the newest earlier version there
+     * that has this size. A version rewritten at the path, by a task or a person, is the same file, so a
+     * file that was renamed and then rewritten is still another one. False where no earlier version at the
+     * path has the size.
+     *
+     * @return Result<bool>
+     */
+    public function anotherFileCameSince(int $mediaTitleId, string $filePath, int $fileSize): Result
+    {
+        $row = $this->sqliteStatementRunner->fetchOne(
+            'SELECT EXISTS (
+                SELECT 1 FROM media_files later
+                 WHERE later.file_path = :path
+                   AND later.id > (SELECT MAX(read.id) FROM media_files read WHERE read.file_path = :path AND read.deleted_at IS NOT NULL AND read.file_size = :size)
+                   AND (SELECT earlier.file_path <> later.file_path
+                          FROM media_items mi
+                         CROSS JOIN media_files earlier ON earlier.media_item_id = mi.id
+                         WHERE mi.media_title_id = :title_id AND earlier.id < later.id
+                           AND earlier.file_size = later.file_size AND earlier.edge_hash = later.edge_hash
+                         ORDER BY earlier.id DESC LIMIT 1) = 1
+             ) AS came',
+            [
+                ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
+                ':path'     => [$filePath, SQLITE3_TEXT],
+                ':size'     => [$fileSize, SQLITE3_INTEGER],
+            ],
+            'anotherFileCameSince',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure()) {
+            return Result::databaseFailure($row->getMessage());
+        }
+
+        return Result::successWithBool(RowCast::int($row->getValue()['came'] ?? null) === 1, '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
