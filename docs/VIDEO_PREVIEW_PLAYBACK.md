@@ -433,8 +433,15 @@ session's `.source` file for the restarts.
   such a file plays on its own clock as before.
 - The speech profile that Sync to Audio and New Subtitles' check compare a subtitle with is read on
   the same clock, by the same rule.
-- An MKV cut from a longer recording keeps its layout, whose cues lose the start. An MP4's list
-  follows its edit list, so a shifted MP4 plays by the guess.
+- An MKV cut from a longer recording keeps its layout, whose cues lose the start. Its Duration counts
+  from 0 of its own clock, so it plays for its Duration less the start, unless its last cue lies past
+  its Duration, which a muxer that wrote the length itself gives. An MP4's list follows its edit
+  list, so a shifted MP4 plays by the guess.
+- A browser plays a file from its serve URL on the file's own clock: Chrome opened an MKV cut at
+  10:00 at 10:00 of a 30:00 time bar, and an MP4 whose edit list starts at 10 seconds at 0:09.98. So
+  `/ui/files/{id}/mediainfo` carries `starts_far_from_zero`, which the earliest delay of the file's
+  video and sound tracks in its MediaInfo says, and `decideVideoPlayback()` streams such a file
+  rather than play it directly.
 
 The clock of a transport stream counts 2^33 ticks of 90 kHz and starts again at 0 after about 26.5
 hours, which a recording can cross in its middle. ffmpeg's reader carries the count on past that
@@ -449,9 +456,19 @@ mapping the first video track gave no picture at all. `SourceProbe` takes a trac
 it is flagged as a cover or a still image, or when it holds a single frame of a picture's codec,
 such as JPEG or PNG. A Motion JPEG film of many frames, or one whose frames are not counted, as in an
 MKV, plays. A file whose video tracks are all pictures, such as an audiobook with its cover, plays
-its sound alone. A file with several films plays the first one, as before, and the layout is read
-only for a file that plays its first video track, because the Matroska and MP4 lists are of that
-one.
+its sound alone. A file with several films plays the first one, as before. `Mp4KeyframeIndex` lists
+the keyframes of the track that plays, so a film after a still picture has its layout, and a
+Matroska file that plays another track than its first plays by the guess.
+
+ffmpeg opens a file at a time by its first video track, and a still picture has one frame, shown
+at 0, so `-ss` opened such a file at its start whatever time it named, and `-discard` comes too late
+to change that. A restart of a file that plays another track than its first therefore reads the
+file from its start at full speed, with `-readrate_initial_burst` reaching past the time, and seeks
+the output, with `-output_ts_offset` putting back the time that seek takes off. A copied video
+starts at the first keyframe decoded at or after the time it is given, so it is given a time halfway
+back to the keyframe before, and a second back at most, which lies between the decode times of the
+two whenever B-frames put decoding less than that ahead. Reading the first ten minutes of a
+1.1 Mbit/s film from the lab's share took 0.6 seconds.
 
 ## How much a preview may write
 
