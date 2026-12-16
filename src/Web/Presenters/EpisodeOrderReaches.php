@@ -39,8 +39,6 @@ final class EpisodeOrderReaches
     /** Why the .plexmatch panel writes no hints for an order Plex does not show, because the hints hold the numbers of the order Plex shows. */
     private const string NOT_SHOWN = 'Plex does not show this series in this order.';
 
-    /** The order Set Episode Order opens on for the order a server shows now, as a season table's cell opens it. */
-
     /** Why the .plexmatch panel writes no hints for a series in a library that reads NFO files. */
     private const string READS_NFO = 'A Plex library that holds this series reads NFO files, which a .plexmatch file turns off.';
 

@@ -843,7 +843,7 @@
 }
 
 /* The words of a media server's line that it shows files as the wrong episode, inside the link
-   button that opens its Set Episode Order. */
+   button that opens the dialog of the files that server shows wrong. */
 .pm-reach__wrong {
     color: var(--warning-text);
     font-weight: 600;

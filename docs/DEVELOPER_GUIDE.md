@@ -427,6 +427,20 @@ enforces.
   sign-in, a restore, a migration, or the server back after a restart. `PageStaysInPlaceTest`
   holds the reasoned allowlist of those places and the live regions.
   ([CODING_STANDARDS.md](CODING_STANDARDS.md#the-page-stays-where-the-person-left-it))
+- The Episode Matching card keeps its law, which the owner set and no change reopens, because each
+  time a change let a panel act for another order than the one a person clicked, the card set an
+  order nobody chose. A series' order changes on a card in two steps: a click on the order's name
+  in the season table, then an action in a panel below it. Every panel is about the clicked order
+  alone, Set Episode Order only changes an order, the table's cells and the warning's server lines
+  open a dialog of what is wrong that changes nothing, and a click changes only that order's row
+  and the panels below the table, so everything above the table stays as it was. The click takes
+  the panels of the order drawn before away at once, so no press acts for an order the highlight
+  no longer shows while the card is drawn again. `EpisodeOrderCardRulesTest` draws the card open on
+  each order of many series and checks what each panel says and what each of its buttons sends,
+  `EpisodeMatchingCardWordsTest` reads the words of the card's code and docs, and
+  `tests/js/review-matches-seasons.test.js` checks the click. No PHPStan rule can read a drawn card,
+  so these tests stand in its place.
+  ([METADATA_PROVIDERS.md](METADATA_PROVIDERS.md#the-rules-of-an-episode-matching-card))
 - A CSS class belongs to one stylesheet listed in `tools/css-ownership.json`. A feature class is
   used only by its feature, a shared class lives in a component file under a name without a
   feature word, and a UI pattern that has a component is used through that component and its size

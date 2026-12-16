@@ -109,7 +109,7 @@ $card = $row->lineOf(isset($cardOrder) && is_string($cardOrder) ? $cardOrder : '
 $cardLine = $card === null ? null : $row->lines[$card];
 $cardKey = $card === null ? '' : $row->cardOrderOf($card);
 $panels = $card === null ? [] : $row->reaches($card, $cardDates);
-// What the season table cannot show: why no order fits, why an order could not be fetched, the newest episode, and each media server the table has no cell for, whose sentence opens that server's Set Episode Order.
+// What the season table cannot show: why no order fits, why an order could not be fetched, the newest episode, and each media server the table has no cell for, whose sentence opens the dialog of the files that server shows wrong.
 $reason = OrderNamedText::joined($row->reason(), $row->noteText());
 $wrongOnServers = $row->wrongOnServers();
 $nextEpisode = $row->nextEpisodeWarning($cardDates);

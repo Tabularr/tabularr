@@ -85,7 +85,7 @@ final class EpisodeOrderLineTest extends TestCase
     }
 
     /**
-     * The order a comparison row opens Set Episode Order in Plex with, as Plex names it: TMDB's own
+     * The order Set in Plex in the panel of a card's order opens Set Episode Order with, as Plex names it: TMDB's own
      * seasons, a TMDB episode group by its id, or one of TheTVDB's three orders. An order Plex has
      * no name for opens nothing.
      */

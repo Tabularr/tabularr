@@ -381,7 +381,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
     /**
      * EPISODE-MATCHING-DIALOG-ROWS m458i: each media server says what it shows in its own column, on
      * the row of the order it uses: how many files it shows as the wrong episode and as none, each
-     * value on a line of its own and the cell opening its Set Episode Order, All correct where it shows
+     * value on a line of its own and the cell opening the dialog of the files it shows wrong, All correct where it shows
      * every file right, and Not read yet where Tabularr holds no read of its episodes. Every other
      * cell keeps whether the server offers the order, and a server so placed has no line in the note.
      */
@@ -512,7 +512,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
     /**
      * EPISODE-MATCHING-DIALOG-ROWS m458i: a server whose order has no row in the table, or whose
      * column the table does not draw because its sync stored no orders, keeps its line in the note,
-     * with its link to Set Episode Order, because the table has no cell for it.
+     * with its link to the dialog of the files it shows wrong, because the table has no cell for it.
      */
     public function testAServerTheTableHasNoCellForKeepsItsLineInTheNote(): void
     {

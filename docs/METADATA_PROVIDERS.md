@@ -1649,16 +1649,17 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
 - `EpisodeOrderGroup` lists the groups in the order a person works through them, which is not the
   order of the rules: the two halves of Episode: No Match come first.
 - An Episode Matching card holds one order at a time, the card's order, which nothing remembers. A
-  card opens with none, and `EpisodeOrderReviewRow::finding()` says in one sentence which order has
-  every file at the same episode number, or that none has and which comes closest, and whether the
-  series already shows right in Tabularr and on every media server. Clicking an order's name in the
+  card opens with none, and its info callout says only what the season table cannot show, from
+  `EpisodeOrderReviewRow::reason()`, `noteText()`, and `wrongOnServers()`, the same whichever order
+  the card is open on. Clicking an order's name in the
   season table draws the card again open on that order through `GET
   /partials/title/{id}/episode-order-card` with `card_order`, the order's `service|value`, and
   clicking it again draws it closed. The article carries `card_order` in its `hx-vals`, which htmx
   adds to every request sent from inside the card, so every action on the card answers with the
   card open on the same order, and `EpisodeOrderController::card()` draws it. The open card's row of
   that order takes the `is-card-order` wash, a mix of `--accent-highlight`, which
-  `washCardOrder()` in `app/review-matches-seasons` moves the moment the name is clicked.
+  `chooseCardOrder()` in `app/review-matches-seasons` moves the moment the name is clicked, as
+  [The rules of an Episode Matching card](#the-rules-of-an-episode-matching-card) says.
 - Under the table, the open card shows what its order would do in each place it reaches, which
   `EpisodeOrderReaches::of()` builds from the row alone as `EpisodeOrderReach` panels, in this
   order: Tabularr, each Plex server, each Jellyfin and Emby server, `.plexmatch` files when a Plex
@@ -1667,7 +1668,8 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   Refresh in the server with its reason, names no other order, and offers a button for the card's order alone,
   and a panel with a button says what pressing it would do, from the score of the order's
   `EpisodeOrderLine`. No panel repeats what the season table shows: how many files a media server
-  shows as the wrong episode is the server's cell, which opens its Set Episode Order, and a Plex
+  shows as the wrong episode is the server's cell, which opens the dialog of the files that server
+  shows wrong and never Set Episode Order, and a Plex
   panel warns when the order would show fewer files right than Plex shows now, or may where only
   the files Tabularr cannot check could make it fewer (`EpisodeOrderReaches::fewer()`), as Files
   on Disk does before Rename Files to Episode Order. A server that shows
@@ -1877,6 +1879,15 @@ rules. They are the law of the card, and none is reopened.
   files the server shows wrong right, which names only those files, worked out from the server's
   own list of the order. It reads that one series on that one server when a person opens it, changes
   nothing, and has no button but Close. `SetEpisodeOrderController::serverShowsWrong()` draws it.
+- A click on an order's name changes only that order's row in the season table and the panels
+  below the table. Nothing above the table changes: the line over the title, the title and the
+  line under it, the info callout and the warnings, and Compare Episodes and Choose Episodes, which
+  open on no order whichever order is clicked. The other rows of the table and what stands between
+  the table and the panels stay the same too. The click washes the row of the order it opens the
+  card on at once, takes the panels of the order drawn before away, and sends the order its wash
+  shows, so while the card is drawn again no panel stands under another order's wash and no press
+  acts for an order the wash does not show. `chooseCardOrder()` in `app/review-matches-seasons`
+  does all three.
 - The panels are the actions of one order, not remedies to try, so nothing in the card's area or
   in Set Episode Order ranks a panel as the best or names a panel's action after a way or a fix. A
   panel of the clicked order and its action, `EpisodeOrderPanelAction`, are named for what they

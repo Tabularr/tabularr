@@ -626,9 +626,8 @@ final class EpisodeOrderReachesTest extends TestCase
                                         self::assertStringNotContainsString($line->name(), $words, $panel->name . ' on ' . $lines[$card]->name());
                                     }
                                 }
-                                // The panel of the order a server shows opens Set Episode Order on the order it shows now, which is the card's.
-                                $now = $panel->state === EpisodeOrderReach::IN_USE && $panel->wish === 'now';
-                                self::assertTrue($panel->wish === '' || $now || in_array($panel->wish, $own, true), $panel->name . ' on ' . $lines[$card]->name() . ' carries ' . $panel->wish);
+                                // A panel opens Set Episode Order only on the card's own order, never on the order a server shows now.
+                                self::assertTrue($panel->wish === '' || in_array($panel->wish, $own, true), $panel->name . ' on ' . $lines[$card]->name() . ' carries ' . $panel->wish);
                                 $checked++;
                             }
                         }
