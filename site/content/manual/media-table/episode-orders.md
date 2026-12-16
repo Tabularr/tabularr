@@ -1,6 +1,6 @@
 ---
 title: Episode orders
-description: See which episode order of TMDB or TVDB has the files of each series at the same episode number, set it in Tabularr and on your media servers, compare episodes side by side, and find the files a media server shows as the wrong episode.
+description: See which episode order of TMDB or TVDB has the episodes of each series at the same episode number, set it in Tabularr and on your media servers, compare episodes side by side, and find the files a media server shows as the wrong episode.
 order: 9
 parent: metadata-matches
 where:
