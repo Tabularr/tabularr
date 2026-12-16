@@ -420,7 +420,9 @@ final class FilenameTemplateEngine
         }
         $text = $context->print($key);
         if ($formatter !== '' && preg_match('/^-?\d+$/', $formatter) === 1 && preg_match('/^0+$/', $formatter) !== 1) {
-            return self::truncate($text, (int) $formatter);
+            $first = $context->print($key . ':first');
+
+            return $first === '' ? self::truncate($text, (int) $formatter) : self::truncateTitles($text, $first, $context->print($key . ':last'), (int) $formatter);
         }
 
         return $text;
@@ -488,6 +490,27 @@ final class FilenameTemplateEngine
         }
 
         return rtrim(mb_substr($input, 0, $keep), ' .') . '{ellipsis}';
+    }
+
+    /**
+     * The joined titles of a file of two or more episodes in at most `$maxLength` bytes, as Sonarr
+     * shortens them: the first and the last title around an ellipsis, else the first title before
+     * one, else as much of the first title as fits. Sonarr reads no negative length here.
+     */
+    private static function truncateTitles(string $joined, string $first, string $last, int $maxLength): string
+    {
+        if ($maxLength <= 0 || strlen($joined) <= $maxLength) {
+            return $joined;
+        }
+        $room = $maxLength - strlen('...');
+        if ($first !== $last && strlen($first) + strlen($last) <= $room) {
+            return rtrim($first, ' .') . '{ellipsis}' . $last;
+        }
+        if ($first !== $last && strlen($first) <= $room) {
+            return rtrim($first, ' .') . '{ellipsis}';
+        }
+
+        return rtrim(mb_strcut($first, 0, max(0, $room), 'UTF-8'), ' .') . '{ellipsis}';
     }
 
     /**

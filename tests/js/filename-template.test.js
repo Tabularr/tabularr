@@ -8,6 +8,7 @@
 
 import {describe, expect, it} from 'vitest';
 import parityFixture from '../Fixtures/filename-template-parity.json';
+import sonarrFixture from '../Fixtures/sonarr-episode-titles.json';
 import {
     BLOCKED_ADDRESS_NAMES,
     BLOCKED_COLUMN_NAMES,
@@ -31,6 +32,18 @@ describe('renderFilenameTemplate — shared parity fixture', () => {
             }
             expect(out.skipReason).toBeNull();
             expect(out.stem).toBe(testCase.expected);
+        });
+    }
+});
+
+describe('renderFilenameTemplate — the episode titles Sonarr writes', () => {
+    // TemplateContextLoaderTest holds the PHP loader and renderer to the same contexts and names.
+    for (const testCase of sonarrFixture.cases) {
+        it(testCase.titles.join(' | '), () => {
+            for (const [token, expected] of Object.entries(testCase.names)) {
+                const out = renderFilenameTemplate('A x[' + token + ']x', testCase.context, {required: []});
+                expect(out.stem ?? 'A xx', token).toBe(expected === '' ? 'A xx' : 'A x[' + expected + ']x');
+            }
         });
     }
 });

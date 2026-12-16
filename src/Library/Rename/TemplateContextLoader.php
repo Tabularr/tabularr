@@ -464,10 +464,10 @@ final class TemplateContextLoader implements TemplateContextSource
         $cert = RowCast::nullableString($row['title_certification'] ?? null)
             ?? RowCast::nullableString($row['mmt_certification'] ?? null);
         $originalTitle = RowCast::nullableString($row['mmt_original_title'] ?? null);
-        $episodeName = count($entries) > 1 ? self::joinedEntryNames($entries) : null;
-        if ($episodeName === null && is_string($values['entry.name'])) {
-            $episodeName = ArrNameFormatter::episodeTitle(trim($values['entry.name']));
-        }
+        $names = count($entries) > 1 ? self::entryNames($entries) : [];
+        $episodeTitles = ArrNameFormatter::episodeTitles($names);
+        $episodeCleanTitles = array_map(ArrNameFormatter::cleanTitle(...), $episodeTitles);
+        $episodeName = is_string($values['entry.name']) ? ArrNameFormatter::episodeTitle(trim($values['entry.name'])) : null;
         $airDate = self::airDateSpaces(is_string($values['entry.release_date'] ?? null) ? $values['entry.release_date'] : null);
 
         $values['seriestitle'] = $title === '' ? null : $title;
@@ -495,13 +495,27 @@ final class TemplateContextLoader implements TemplateContextSource
         $values['absolute'] = self::lowest($entries, 'absolute') ?? $values['entry.absolute_number'];
         [$values['lastepisode'], $values['lastabsolute']] = self::lastNumbers($entries);
         $values['airdate'] = $airDate;
-        $values['episodetitle'] = $episodeName;
-        $values['episodecleantitle'] = is_string($episodeName) ? ArrNameFormatter::cleanTitle($episodeName) : null;
+        // Sonarr joins the titles of a file of two or more episodes with a plus sign and its clean
+        // titles with "and", and it shortens them by the first and the last one.
+        $values['episodetitle'] = $episodeTitles === [] ? $episodeName : implode(' + ', $episodeTitles);
+        $values['episodecleantitle'] = match (true) {
+            $episodeCleanTitles !== [] => implode(' and ', $episodeCleanTitles),
+            $episodeName !== null      => ArrNameFormatter::cleanTitle($episodeName),
+            default                    => null,
+        };
+        if ($episodeTitles !== []) {
+            $values['episodetitle:first'] = $episodeTitles[0];
+            $values['episodetitle:last'] = $episodeTitles[count($episodeTitles) - 1];
+            $values['episodecleantitle:first'] = $episodeCleanTitles[0];
+            $values['episodecleantitle:last'] = $episodeCleanTitles[count($episodeCleanTitles) - 1];
+        }
         $values['artistname'] = RowCast::nullableString($row['title_artist'] ?? null);
         $values['albumtitle'] = $values['seriestitle'];
         $values['medium'] = $values['volume.number'];
         $values['track'] = $values['entry.number'];
-        $values['tracktitle'] = $episodeName;
+        $values['tracktitle'] = $names === []
+            ? $episodeName
+            : implode(' and ', array_values(array_unique(array_map(ArrNameFormatter::episodeTitle(...), $names))));
         $values['releasegroup'] = $releaseGroup;
         $values['qualitytitle'] = $qualityTitle;
         $values['qualityproper'] = $proper;
@@ -782,28 +796,17 @@ final class TemplateContextLoader implements TemplateContextSource
     }
 
     /**
-     * The episode titles of a file holding two or more episodes, in order and each once, joined
-     * with " and " as the media manager names such a file. Each ends as
-     * {@see ArrNameFormatter::episodeTitle()} says before they are compared, as in Sonarr, so `Same?`
-     * and `Same.` give one title, and one of nothing but such characters leaves its joining word.
+     * The stored titles of the file's episodes, in order, without the ones that have none.
      *
      * @param list<array{number: ?int, absolute: ?int, name: ?string, managerAbsolute: ?int}> $entries
+     * @return list<string>
      */
-    private static function joinedEntryNames(array $entries): ?string
+    private static function entryNames(array $entries): array
     {
-        $names = [];
-        foreach ($entries as $entry) {
-            $name = trim($entry['name'] ?? '');
-            if ($name === '') {
-                continue;
-            }
-            $title = ArrNameFormatter::episodeTitle($name);
-            if (!in_array($title, $names, true)) {
-                $names[] = $title;
-            }
-        }
-
-        return $names === [] ? null : implode(' and ', $names);
+        return array_values(array_filter(
+            array_map(static fn(array $entry): string => trim($entry['name'] ?? ''), $entries),
+            static fn(string $name): bool => $name !== '',
+        ));
     }
 
     /**

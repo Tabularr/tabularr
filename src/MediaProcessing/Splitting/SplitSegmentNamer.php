@@ -298,13 +298,18 @@ final class SplitSegmentNamer
     }
 
     /**
-     * One title per episode, from titles joined with " and ".
+     * One title per episode, from titles joined with " + ", as Sonarr's Episode Title token joins
+     * them, or with " and ", as its Episode CleanTitle token does. A plus sign is read as the join
+     * when it parts the text into at most one title per episode, because a title rarely holds one.
      *
      * @return list<string> Exactly $episodeCount entries, padded with blanks.
      */
     private function splitTitles(string $titlesPart, int $episodeCount): array
     {
-        $parts = preg_split('/\s+and\s+/i', trim($titlesPart));
+        $joined = preg_split('/\s+\+\s+/', trim($titlesPart));
+        $parts = is_array($joined) && count($joined) > 1 && count($joined) <= $episodeCount
+            ? $joined
+            : preg_split('/\s+and\s+/i', trim($titlesPart));
         $parts = is_array($parts) ? $parts : [];
 
         $parts = array_values(array_filter(
