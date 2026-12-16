@@ -101,7 +101,7 @@ final class FakePlexmatchReader implements PlexmatchReader
             ($this->afterScan)($serverFolder, $this->places());
         }
 
-        return Result::success();
+        return Result::successWithBool(true);
     }
 
     public function episodes(Connection $connection, string $baseUrl, string $remoteId): Result

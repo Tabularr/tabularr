@@ -9,6 +9,7 @@ use App\Connections\Plex\Clients\PlexApiClient;
 use App\Connections\Plex\Notify\PlexNfoReader;
 use App\Connections\Plex\ProviderSetup\PlexMetadataAgent;
 use App\Connections\Plex\ProviderSetup\PlexMetadataAgentClient;
+use App\Connections\Plex\Services\PlexFolderRefresh;
 use App\Connections\Plex\Services\PlexSectionIndex;
 use App\Connections\Registry\Connection;
 use App\Core\Models\LogLevel;
@@ -18,6 +19,7 @@ use App\MediaServer\NfoReads\NfoReadAnswer;
 use App\MediaServer\NfoReads\NfoReadTitle;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Logging\SpyLogger;
 
 /** Plex refreshes a title in each library that reads NFO files, and scans the folder where it holds none of it. */
 final class PlexNfoReaderTest extends TestCase
@@ -31,6 +33,13 @@ final class PlexNfoReaderTest extends TestCase
     private array $held = ['77', '78'];
 
     private bool $answers = true;
+
+    private SpyLogger $logger;
+
+    protected function setUp(): void
+    {
+        $this->logger = new SpyLogger();
+    }
 
     /**
      * Libraries 1 and 2 hold the shows, 1 on Plex NFO Series and 2 on Plex Series. Library 3 holds them
@@ -70,7 +79,9 @@ final class PlexNfoReaderTest extends TestCase
             new PlexMetadataAgent(10, 'Custom without', 'tv.plex.agents.custom.b', false, [['item' => 3, 'provider' => 1]]),
         ]));
 
-        return new PlexNfoReader($api, new PlexSectionIndex($api, self::createStub(ResultHandler::class), $clock), $agents, $clock, self::createStub(ResultHandler::class));
+        $index = new PlexSectionIndex($api, self::createStub(ResultHandler::class), $clock);
+
+        return new PlexNfoReader($api, $index, new PlexFolderRefresh($api, $index, $this->logger), $agents, $clock, self::createStub(ResultHandler::class));
     }
 
     private static function connection(): Connection
@@ -109,7 +120,8 @@ final class PlexNfoReaderTest extends TestCase
 
     /**
      * A forced scan of a folder is Refresh All Metadata of every item in it, so a movie that shares its folder
-     * with others, or lies in a library's own folder, has the folder scanned as Plex scans for new files.
+     * with others has the folder scanned as Plex scans for new files. A library's own folder is not scanned at
+     * all, because a scan of it walks the whole library.
      */
     public function testAFolderThatIsNotTheTitlesOwnIsScannedWithoutForce(): void
     {
@@ -120,7 +132,9 @@ final class PlexNfoReaderTest extends TestCase
         $this->asked = [];
         $root = new NfoReadTitle(4, MediaKind::Series, '/media/tv', ['/media/tv/tvshow.nfo'], []);
         self::assertTrue($this->reader()->read(self::connection(), 'http://plex', $root)->isSuccess());
-        self::assertSame(['scan 1 /data/tv/', 'scan 3 /data/tv/'], $this->asked, 'A library\'s own folder holds all of it.');
+        self::assertSame([], $this->asked, 'A library\'s own folder holds all of it.');
+        self::assertCount(2, $this->logger->messagesAt(LogLevel::Info));
+        self::assertStringContainsString('The request came from a read of NFO files.', $this->logger->messagesAt(LogLevel::Info)[0]);
     }
 
     public function testAServerWhoseLibrariesReadNoNfoFileIsNotAsked(): void

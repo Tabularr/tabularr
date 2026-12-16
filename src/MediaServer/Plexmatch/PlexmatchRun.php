@@ -416,7 +416,7 @@ class PlexmatchRun
                 // A file that left the series since has no number to go back to.
                 $onServer = array_intersect_key($onServer, $before->getValue());
             }
-            $seen = $asked->isFailure() ? ['placed' => false, 'unmatched' => 0] : $this->wait->until(function () use ($place): ?array {
+            $seen = $asked->isFailure() || $asked->getValue() === false ? ['placed' => false, 'unmatched' => 0] : $this->wait->until(function () use ($place): ?array {
                 $episodes = $place->reader->episodes($place->connection, $place->baseUrl, $place->show->remoteId);
 
                 return $episodes->isSuccess() ? $episodes->getValue() : null;

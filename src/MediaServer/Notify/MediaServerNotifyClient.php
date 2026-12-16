@@ -36,9 +36,11 @@ interface MediaServerNotifyClient extends ConnectionPort
 
     /**
      * The requests that tell one connection's server about the changed directories. A read the
-     * client needs first, such as a cached section listing, happens here and is not paced.
+     * client needs first, such as a cached section listing, happens here and is not paced. A
+     * request for a library's own folder goes through {@see LibraryFolderGuard}, which reads
+     * `$sender`.
      *
      * @param list<MediaServerUpdate> $updates server-side paths, coalesced per directory
      */
-    public function requests(Connection $connection, string $baseUrl, array $updates): MediaServerRequests;
+    public function requests(Connection $connection, string $baseUrl, array $updates, MediaServerSender $sender): MediaServerRequests;
 }

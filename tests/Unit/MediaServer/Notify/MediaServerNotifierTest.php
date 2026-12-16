@@ -194,6 +194,7 @@ final class MediaServerNotifierTest extends TestCase
      * @param (callable(): int)|null $gapSource The pacing gap, re-read on every dispatch.
      * @param (callable(Connection): string)|null $baseUrlSource Defaults to one URL per connection id.
      * @param array<string, string> $serverIds The id each connection's server answered with, by connection id.
+     * @param list<string> $jellyfinFolders The folders of Jellyfin's and Emby's libraries.
      * @return array{MediaServerNotifier, PlexApiClient&MockObject, JellyfinFamilyApiClient&MockObject, Config&Stub, RecordingSleeper}
      */
     private function notifier(
@@ -207,6 +208,7 @@ final class MediaServerNotifierTest extends TestCase
         ?MediaServerItemCopyRepository $copies = null,
         array $serverIds = [],
         ?\App\Connections\Registry\ConnectionRunWatch $runWatch = null,
+        array $jellyfinFolders = [],
     ): array {
         $config = self::createStub(Config::class);
         $runOptions = self::createStub(RunOptions::class);
@@ -237,7 +239,8 @@ final class MediaServerNotifierTest extends TestCase
         $plex = $this->createMock(PlexApiClient::class);
         $jellyfin = $this->createMock(JellyfinFamilyApiClient::class);
         $sleeper = new RecordingSleeper();
-        $jellyfinClient = new JellyfinFamilyNotifyClient($jellyfin, self::createStub(ResultHandler::class), $runWatch);
+        $jellyfin->method('getLibraries')->willReturn(Result::successWithArray($jellyfinFolders === [] ? [] : [['Name' => 'Media', 'Locations' => $jellyfinFolders]]));
+        $jellyfinClient = new JellyfinFamilyNotifyClient(new \App\Connections\Jellyfin\Notify\JellyfinFamilyMediaUpdates($jellyfin, $this->spyLogger, new \Tests\Support\Clock\SettableMonotonicClock()), self::createStub(ResultHandler::class), $runWatch);
         $notifier = new MediaServerNotifier(
             $config,
             $runOptions,
@@ -246,7 +249,8 @@ final class MediaServerNotifierTest extends TestCase
             new MediaServerNotifyClients([
                 'plex' => new PlexNotifyClient(
                     $plex,
-                    new PlexSectionIndex($plex, self::createStub(ResultHandler::class), new \Tests\Support\Clock\SettableMonotonicClock()),
+                    $plexIndex = new PlexSectionIndex($plex, self::createStub(ResultHandler::class), new \Tests\Support\Clock\SettableMonotonicClock()),
+                    new \App\Connections\Plex\Services\PlexFolderRefresh($plex, $plexIndex, $this->spyLogger),
                     $this->spyLogger,
                     self::createStub(ResultHandler::class),
                 ),
@@ -1645,8 +1649,8 @@ final class MediaServerNotifierTest extends TestCase
         self::assertSame([['8', '/srv/media/Anime/Show', true], ['9', '/srv/media/Anime/Show', true], ['7', '/srv/media/TV/Show', false]], $sent->getArrayCopy());
     }
 
-    /** Files moved or renamed one by one need no forced refresh, and neither does a folder Plex holds as a library root. */
-    public function testMovedFilesAndALibraryRootAreAskedForPlainly(): void
+    /** Files moved or renamed one by one need no forced refresh, and a folder Plex holds as a library root is not asked for. */
+    public function testMovedFilesAreAskedForPlainlyAndALibraryRootIsLeftOut(): void
     {
         [$notifier, $plex] = $this->notifier([$this->connection('plex', 'plex')]);
         $sent = $this->plexSections($plex, ['7' => ['/srv/media/TV']]);
@@ -1657,7 +1661,7 @@ final class MediaServerNotifierTest extends TestCase
             ['kind' => 'folder', 'oldPath' => 'C:/media/TV/Box', 'newPath' => 'C:/media/TV'],
         ], true);
 
-        self::assertSame([['7', '/srv/media/TV/Show', false], ['7', '/srv/media/TV/Show/Season 2', false], ['7', '/srv/media/TV', false]], $sent->getArrayCopy());
+        self::assertSame([['7', '/srv/media/TV/Show', false], ['7', '/srv/media/TV/Show/Season 2', false]], $sent->getArrayCopy());
     }
 
     /** A scan's moved titles follow the same rule, and a title files also left is asked for last. */
@@ -2197,7 +2201,62 @@ final class MediaServerNotifierTest extends TestCase
         $plex->method('getSections')->willReturn(Result::successWithArray([
             ['key' => '7', 'Location' => [['path' => '/srv/media/Matched']]],
         ]));
-        $plex->expects(self::once())->method('refreshSectionPath')->with('http://plex', 'token', '7', '/srv/media/Matched')->willReturn(Result::success());
-        $notifier->afterDelete(['C:/media/Unmatched', 'C:/media/Matched'], []);
+        $plex->expects(self::once())->method('refreshSectionPath')->with('http://plex', 'token', '7', '/srv/media/Matched/Show')->willReturn(Result::success());
+        $notifier->afterDelete(['C:/media/Unmatched/Show', 'C:/media/Matched/Show'], []);
+    }
+
+    /**
+     * No sender but a rescan a person asked for has Plex scan a library's own folder, and none has
+     * it refresh one in full, whichever way the folder is reached. Each request left out is logged
+     * with its path and the work that asked for it.
+     */
+    public function testEverySenderButAPersonsRescanLeavesALibrarysOwnFolderOut(): void
+    {
+        [$notifier, $plex] = $this->notifier([$this->connection('plex', 'plex')]);
+        $sent = $this->plexSections($plex, ['7' => ['/srv/media/TV/'], '8' => ['/srv/media/Movies', '/srv/more/Movies']]);
+
+        $notifier->afterCopy(['C:/media/TV/Loose.mkv']);
+        $notifier->afterInPlaceChange(['C:/media/Movies/Loose.mkv']);
+        $notifier->afterScanLedger(['C:/media/TV'], 'watch');
+        self::assertSame([], $notifier->rescanTitlesFor('plex', ['C:/media/Movies']));
+        self::assertFalse($notifier->refreshTitleFor('plex', 'C:/media/TV'));
+        $notifier->afterRenumber(['C:/media/TV']);
+        $notifier->afterMoveOrRename([['kind' => 'folder', 'oldPath' => 'C:/media/TV/Box', 'newPath' => 'C:/media/TV']], true);
+
+        self::assertSame([], $sent->getArrayCopy());
+        $leftOut = array_values(array_filter($this->spyLogger->messagesAt(LogLevel::Info), static fn(string $line): bool => str_contains($line, 'was not asked')));
+        self::assertSame([
+            'Plex was not asked to scan /srv/media/TV, because that folder is a library\'s folder or holds one, so the whole library would be scanned. The request came from a copy of files.',
+            'Plex was not asked to scan /srv/media/Movies, because that folder is a library\'s folder or holds one, so the whole library would be scanned. The request came from a change to files in place.',
+            'Plex was not asked to scan /srv/media/TV, because that folder is a library\'s folder or holds one, so the whole library would be scanned. The request came from a library scan.',
+            'Plex was not asked to scan /srv/media/Movies, because that folder is a library\'s folder or holds one, so the whole library would be scanned. The request came from a check that the server holds the changed files.',
+            'Plex was not asked to scan /srv/media/TV, because that folder is a library\'s folder or holds one, so the whole library would be scanned. The request came from a match decision.',
+            'Plex was not asked to scan /srv/media/TV, because that folder is a library\'s folder or holds one, so the whole library would be scanned. The request came from new episode numbers for files.',
+            'Plex was not asked to scan /srv/media/TV, because that folder is a library\'s folder or holds one, so the whole library would be scanned. The request came from a move or rename of files.',
+        ], $leftOut);
+
+        self::assertSame(['Plex'], $notifier->rescanOnRequest(['C:/media/TV/Loose.mkv']));
+        self::assertSame([['7', '/srv/media/TV', false]], $sent->getArrayCopy(), 'A rescan a person asked for is sent.');
+    }
+
+    /** Jellyfin and Emby are not told of a library's own folder either, except by a rescan a person asked for. */
+    public function testJellyfinAndEmbyAreToldOfALibrarysOwnFolderOnlyByAPersonsRescan(): void
+    {
+        [$notifier, , $jellyfin] = $this->notifier([$this->connection('jellyfin', 'jellyfin'), $this->connection('emby', 'emby')], jellyfinFolders: ['/srv/media/TV', 'D:\\Films']);
+        $told = new \ArrayObject();
+        $jellyfin->method('notifyLibraryUpdates')->willReturnCallback(static function (string $baseUrl, string $token, array $updates) use ($told): Result {
+            /** @var list<array{path: string, type: MediaServerUpdateType}> $updates */
+            $told->append([$baseUrl, array_column($updates, 'path')]);
+
+            return Result::success();
+        });
+
+        $notifier->afterCopy(['C:/media/TV/Loose.mkv', 'C:/media/TV/Show/S01E01.mkv']);
+        self::assertSame([['http://jellyfin', ['/srv/media/TV/Show']], ['http://emby', ['/srv/media/TV/Show']]], $told->getArrayCopy());
+        self::assertCount(2, array_filter($this->spyLogger->messagesAt(LogLevel::Info), static fn(string $line): bool => str_contains($line, 'Jellyfin was not asked to scan /srv/media/TV') || str_contains($line, 'Emby was not asked to scan /srv/media/TV')));
+
+        $told->exchangeArray([]);
+        $notifier->rescanOnRequest(['C:/media/TV/Loose.mkv']);
+        self::assertSame([['http://jellyfin', ['/srv/media/TV']], ['http://emby', ['/srv/media/TV']]], $told->getArrayCopy());
     }
 }

@@ -6,11 +6,13 @@ namespace Tests\Unit\Connections\Plex\Notify;
 
 use App\Connections\Plex\Clients\PlexApiClient;
 use App\Connections\Plex\Notify\PlexNotifyClient;
+use App\Connections\Plex\Services\PlexFolderRefresh;
 use App\Connections\Plex\Services\PlexSectionIndex;
 use App\Connections\Registry\Connection;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\MediaServer\Notify\MediaServerSender;
 use App\MediaServer\Notify\MediaServerUpdateType;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
@@ -41,10 +43,10 @@ final class PlexNotifyClientTest extends TestCase
         $api = $this->createMock(PlexApiClient::class);
         $api->expects(self::once())->method('getSections')->willReturn(Result::successWithArray([
             ['key' => '7', 'Location' => [['path' => '/srv/media']]],
-            ['key' => '8', 'Location' => [['path' => '/srv/media/Show']]],
+            ['key' => '8', 'Location' => [['path' => '/srv']]],
         ]));
         $sent = [];
-        $api->expects(self::exactly(3))->method('refreshSectionPath')
+        $api->expects(self::exactly(4))->method('refreshSectionPath')
             ->willReturnCallback(static function (string $baseUrl, string $token, string $sectionKey, string $path) use (&$sent): Result {
                 $sent[] = [$sectionKey, $path];
                 return Result::success();
@@ -54,18 +56,21 @@ final class PlexNotifyClientTest extends TestCase
             ['path' => '/srv/media/Show', 'type' => MediaServerUpdateType::Deleted],
             ['path' => '/srv/media/Show', 'type' => MediaServerUpdateType::Created],
             ['path' => '/srv/media/Film', 'type' => MediaServerUpdateType::Created],
-        ]);
+        ], MediaServerSender::Copy);
 
-        self::assertCount(3, $requests->now);
+        self::assertCount(4, $requests->now);
         self::assertSame([], $requests->atRunEnd);
         self::assertSame([], $sent, 'Building the requests sends nothing.');
         foreach ($requests->now as $request) {
             $request();
         }
-        self::assertSame([['7', '/srv/media/Show'], ['8', '/srv/media/Show'], ['7', '/srv/media/Film']], $sent);
+        self::assertSame([['7', '/srv/media/Show'], ['8', '/srv/media/Show'], ['7', '/srv/media/Film'], ['8', '/srv/media/Film']], $sent);
     }
 
-    /** A folder that arrived is forced below a section's folder, and plain where it is or holds one. */
+    /**
+     * A folder that arrived is forced below a section's folder. One that is or holds the folder of
+     * any section is asked for in none, forced or plain, and the line says so.
+     */
     public function testAnArrivedFolderIsForcedOnlyBelowASectionsFolder(): void
     {
         $sent = $this->sent([
@@ -74,10 +79,15 @@ final class PlexNotifyClientTest extends TestCase
         ], [
             ['path' => '/srv/media/Show', 'type' => MediaServerUpdateType::Created, 'arrived' => true],
             ['path' => '/srv/media/Show/', 'type' => MediaServerUpdateType::Modified],
-            ['path' => '/srv/media/Film', 'type' => MediaServerUpdateType::Created],
+            ['path' => '/srv/media/Film', 'type' => MediaServerUpdateType::Created, 'arrived' => true],
+            ['path' => '/srv/other/Film/', 'type' => MediaServerUpdateType::Created, 'arrived' => true],
         ]);
 
-        self::assertSame([['7', '/srv/media/Show/', true], ['8', '/srv/media/Show/', false], ['7', '/srv/media/Film', false]], $sent);
+        self::assertSame([['7', '/srv/media/Film', true], ['8', '/srv/other/Film/', true]], $sent);
+        self::assertSame([
+            'Plex was not asked for a full refresh of /srv/media/Show/, because that folder is a library\'s folder or holds one, so the whole library would be read again. The request came from a copy of files.',
+            'Plex was not asked to scan /srv/media/Show/, because that folder is a library\'s folder or holds one, so the whole library would be scanned. The request came from a copy of files.',
+        ], $this->logger->messagesAt(LogLevel::Info));
     }
 
     /** One vacated folder is asked for in the sections that hold none of the folders its files went to. */
@@ -183,7 +193,7 @@ final class PlexNotifyClientTest extends TestCase
 
         $requests = $this->client($api)->requests($this->connection(), 'http://plex', [
             ['path' => $folder, 'type' => MediaServerUpdateType::Deleted, 'removed' => $removed],
-        ]);
+        ], MediaServerSender::Copy);
         foreach ($requests->now as $request) {
             $request();
         }
@@ -210,7 +220,7 @@ final class PlexNotifyClientTest extends TestCase
 
             return Result::success();
         });
-        foreach ($this->client($api)->requests($this->connection(), 'http://plex', $updates)->now as $request) {
+        foreach ($this->client($api)->requests($this->connection(), 'http://plex', $updates, MediaServerSender::Copy)->now as $request) {
             $request();
         }
 
@@ -227,7 +237,7 @@ final class PlexNotifyClientTest extends TestCase
 
         $requests = $this->client($api)->requests($this->connection(), 'http://plex', [
             ['path' => '/srv/media/Show', 'type' => MediaServerUpdateType::Created],
-        ]);
+        ], MediaServerSender::Copy);
 
         self::assertSame([], $requests->now);
         self::assertSame(
@@ -246,9 +256,9 @@ final class PlexNotifyClientTest extends TestCase
             Result::successWithArray([$tv, ['key' => '9', 'Location' => [['path' => '/srv/new']]]]),
         );
         $client = $this->client($api);
-        $client->requests($this->connection(), 'http://plex', [['path' => '/srv/tv/Show', 'type' => MediaServerUpdateType::Created]]);
+        $client->requests($this->connection(), 'http://plex', [['path' => '/srv/tv/Show', 'type' => MediaServerUpdateType::Created]], MediaServerSender::Copy);
 
-        $requests = $client->requests($this->connection(), 'http://plex', [['path' => '/srv/new/Film', 'type' => MediaServerUpdateType::Created]]);
+        $requests = $client->requests($this->connection(), 'http://plex', [['path' => '/srv/new/Film', 'type' => MediaServerUpdateType::Created]], MediaServerSender::Copy);
 
         self::assertSame(["9\0/srv/new/Film"], array_keys($requests->now));
         self::assertTrue($requests->serverAnswered);
@@ -263,11 +273,11 @@ final class PlexNotifyClientTest extends TestCase
             Result::successWithArray([['key' => '7', 'Location' => [['path' => '/srv/tv'], ['path' => '/srv/new']]]]),
         );
         $client = $this->client($api);
-        $client->requests($this->connection(), 'http://plex', [['path' => '/srv/tv/Show', 'type' => MediaServerUpdateType::Created]]);
+        $client->requests($this->connection(), 'http://plex', [['path' => '/srv/tv/Show', 'type' => MediaServerUpdateType::Created]], MediaServerSender::Copy);
 
         $requests = $client->requests($this->connection(), 'http://plex', [
             ['path' => '/srv/tv', 'type' => MediaServerUpdateType::Deleted, 'left' => [['from' => '/srv/tv/Show', 'to' => ['/srv/new/Show']]]],
-        ]);
+        ], MediaServerSender::Copy);
 
         self::assertSame([], $requests->now);
     }
@@ -283,7 +293,7 @@ final class PlexNotifyClientTest extends TestCase
         $api->expects(self::never())->method('refreshSectionPath');
         $api->expects(self::once())->method('refreshSection')->with('http://plex', 'token', '8')->willReturn(Result::success());
         $client = $this->client($api);
-        $built = $client->requests($this->connection(), 'http://plex', [['path' => '/srv/tv/Show', 'type' => MediaServerUpdateType::Created]]);
+        $built = $client->requests($this->connection(), 'http://plex', [['path' => '/srv/tv/Show', 'type' => MediaServerUpdateType::Created]], MediaServerSender::Copy);
         $gone = $client->atRunEnd($this->connection(), 'http://plex', 'section 7');
         $there = $client->atRunEnd($this->connection(), 'http://plex', 'section 8');
         $this->clock->advance(301.0);
@@ -306,10 +316,10 @@ final class PlexNotifyClientTest extends TestCase
         );
         $client = $this->client($api);
         $updates = [['path' => '/srv/tv/Show', 'type' => MediaServerUpdateType::Created]];
-        self::assertTrue($client->requests($this->connection(), 'http://plex', $updates)->serverAnswered);
+        self::assertTrue($client->requests($this->connection(), 'http://plex', $updates, MediaServerSender::Copy)->serverAnswered);
         $this->clock->advance(300.0);
 
-        $requests = $client->requests($this->connection(), 'http://plex', $updates);
+        $requests = $client->requests($this->connection(), 'http://plex', $updates, MediaServerSender::Copy);
 
         self::assertCount(1, $requests->now);
         self::assertFalse($requests->serverAnswered);
@@ -323,14 +333,17 @@ final class PlexNotifyClientTest extends TestCase
 
         self::assertSame([], $this->client($api)->requests($this->connection(), 'http://plex', [
             ['path' => '/srv/media/Show', 'type' => MediaServerUpdateType::Created],
-        ])->now);
+        ], MediaServerSender::Copy)->now);
     }
 
     private function client(PlexApiClient $api): PlexNotifyClient
     {
+        $index = new PlexSectionIndex($api, self::createStub(ResultHandler::class), $this->clock);
+
         return new PlexNotifyClient(
             $api,
-            new PlexSectionIndex($api, self::createStub(ResultHandler::class), $this->clock),
+            $index,
+            new PlexFolderRefresh($api, $index, $this->logger),
             $this->logger,
             self::createStub(ResultHandler::class),
         );

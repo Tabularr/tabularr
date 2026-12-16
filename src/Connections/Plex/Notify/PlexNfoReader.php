@@ -7,6 +7,7 @@ namespace App\Connections\Plex\Notify;
 use App\Config\Model\PathMapper;
 use App\Connections\Plex\Clients\PlexApiClient;
 use App\Connections\Plex\ProviderSetup\PlexMetadataAgentClient;
+use App\Connections\Plex\Services\PlexFolderRefresh;
 use App\Connections\Plex\Services\PlexSectionIndex;
 use App\Connections\Registry\Connection;
 use App\Core\Logging\LogCategory;
@@ -18,6 +19,7 @@ use App\Core\Utils\ResultHandler;
 use App\MediaServer\NfoReads\MediaServerNfoReader;
 use App\MediaServer\NfoReads\NfoReadAnswer;
 use App\MediaServer\NfoReads\NfoReadTitle;
+use App\MediaServer\Notify\MediaServerSender;
 use Override;
 
 /**
@@ -26,8 +28,9 @@ use Override;
  *
  * A refresh of the movie or the show reads its files, the show's with its episodes', where a scan does
  * not (Plex 1.43.3, 2026-11-23). Where Plex holds no item of the title in such a library, a forced scan of
- * the folder adds it and reads its files. A folder the title shares, or one at or above a library's own
- * folder, is scanned without force, because a forced scan refreshes every item in it.
+ * the folder adds it and reads its files. A folder the title shares is scanned without force, because a
+ * forced scan refreshes every item in it, and one at or above a library's own folder is not scanned, as
+ * {@see PlexFolderRefresh} keeps every such request out.
  */
 final class PlexNfoReader implements MediaServerNfoReader
 {
@@ -43,6 +46,7 @@ final class PlexNfoReader implements MediaServerNfoReader
     public function __construct(
         private readonly PlexApiClient $plex,
         private readonly PlexSectionIndex $sectionIndex,
+        private readonly PlexFolderRefresh $folderRefresh,
         private readonly PlexMetadataAgentClient $agents,
         private readonly MonotonicClock $clock,
         private readonly ResultHandler $resultHandler,
@@ -94,7 +98,7 @@ final class PlexNfoReader implements MediaServerNfoReader
             $forced[$key] = in_array((string) $key, PlexSectionIndex::sectionKeysAbove($folder, $sections), true);
         }
         foreach ($holding as $key => $folder) {
-            $scanned = $this->plex->refreshSectionPath($baseUrl, $connection->apiKey, (string) $key, $folder, force: $forced[$key] ?? false)->log($this->resultHandler, __METHOD__);
+            $scanned = $this->folderRefresh->refresh($connection, $baseUrl, (string) $key, $folder, $forced[$key] ?? false, MediaServerSender::NfoRead)->log($this->resultHandler, __METHOD__);
             if ($scanned->isFailure()) {
                 return $scanned;
             }

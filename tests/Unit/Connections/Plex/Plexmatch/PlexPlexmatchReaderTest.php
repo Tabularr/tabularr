@@ -7,13 +7,17 @@ namespace Tests\Unit\Connections\Plex\Plexmatch;
 use App\Connections\Plex\Clients\PlexApiClient;
 use App\Connections\Plex\Plexmatch\PlexPlexmatchReader;
 use App\Connections\Plex\ProviderSetup\PlexMetadataAgentClient;
+use App\Connections\Plex\Services\PlexFolderRefresh;
+use App\Connections\Plex\Services\PlexSectionIndex;
 use App\Connections\Registry\Connection;
 use App\Core\Http\HttpClient;
+use App\Core\Utils\ResultHandler;
 use App\MediaServer\Plexmatch\PlexmatchEpisode;
 use App\MediaServer\Plexmatch\PlexmatchLibrary;
 use App\MediaServer\Plexmatch\PlexmatchShow;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
+use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Logging\SpyLogger;
 
 /** What Plex is asked for, in the shapes measured on 1.43.3. */
@@ -74,11 +78,21 @@ final class PlexPlexmatchReaderTest extends TestCase
 
     public function testTheFolderIsScannedWithForce(): void
     {
-        $this->answers = ['/library/sections/2/refresh' => []];
+        $this->answers = ['/library/sections/2/refresh' => [], '/library/sections' => ['Directory' => [['key' => '2', 'Location' => [['path' => '/data']]]]]];
 
-        self::assertSucceeded($this->reader()->scanFolder(self::connection(), 'http://plex', '2', '/data/Some Show'));
+        self::assertTrue(self::assertSucceeded($this->reader()->scanFolder(self::connection(), 'http://plex', '2', '/data/Some Show')));
 
-        self::assertSame(['/library/sections/2/refresh?path=/data/Some Show&force=1'], $this->asked);
+        self::assertSame(['/library/sections', '/library/sections/2/refresh?path=/data/Some Show&force=1'], $this->asked);
+    }
+
+    /** A series folder that is a library's own folder is not refreshed in full, because the whole library would be. */
+    public function testASeriesFolderThatIsALibrarysFolderIsNotRefreshed(): void
+    {
+        $this->answers = ['/library/sections/2/refresh' => [], '/library/sections' => ['Directory' => [['key' => '2', 'Location' => [['path' => '/data/Some Show/']]]]]];
+
+        self::assertFalse(self::assertSucceeded($this->reader()->scanFolder(self::connection(), 'http://plex', '2', '/data/Some Show')));
+
+        self::assertSame(['/library/sections'], $this->asked);
     }
 
     public function testEveryFileIsReadWithItsNumberPageAfterPage(): void
@@ -119,7 +133,9 @@ final class PlexPlexmatchReaderTest extends TestCase
         $http->method('get')->willReturnCallback(static fn(string $url): array => $answer($url));
         $http->method('request')->willReturnCallback(static fn(string $method, string $url): array => $answer($url));
 
-        return new PlexPlexmatchReader(new PlexApiClient(new SpyLogger(), $http), new PlexMetadataAgentClient($http));
+        $api = new PlexApiClient(new SpyLogger(), $http);
+
+        return new PlexPlexmatchReader($api, new PlexMetadataAgentClient($http), new PlexFolderRefresh($api, new PlexSectionIndex($api, self::createStub(ResultHandler::class), new SettableMonotonicClock()), new SpyLogger()));
     }
 
     private static function connection(): Connection
