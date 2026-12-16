@@ -231,8 +231,9 @@ and nothing is asked, because Sonarr and Radarr move a folder onto one that is t
 files into it and replacing any file of the same name. `ServarrFolderRenameProcessor` refuses that
 move for Rename Title Folders to Match Media Manager too, in a dry run as well, unless the two
 names differ only in letter case. Two titles of one run whose shorter names would be the same
-cannot both take it, so the second keeps its name. The run then waits for the move and moves every stored path
-under the old folder to the new one with `MediaLocationMoveRepository::rewrite()` in one
+cannot both take it, so the second keeps its name. The run holds the folder and its files from before
+it asks until the move is done, as TASK_ENGINE.md "Files that move along" says. `MovedTitleFolder`
+waits for the move and moves every stored path under the old folder to the new one with `MediaLocationMoveRepository::rewrite()` in one
 transaction, so the title and its files keep their IDs, their history, and the kept mark. It does
 that before it tells the media servers, because a media server's answer about a folder the library
 does not hold yet would add a second title there. A run stopped between the move and that write
@@ -241,7 +242,10 @@ file names to the folder its media manager lists, as MEDIA_IDENTITY.md "A title 
 outside the app keeps its title" describes. When the media manager took the request and its
 command could not be read to the end, the run looks at the folder itself, and a folder this host
 sees at its new path is followed as a finished move, because a move the media manager made
-without saying so still leaves the title's rows at a folder that is gone. When a title already stands at the new folder the rows stay, and a warning says so.
+without saying so still leaves the title's rows at a folder that is gone. When another title already
+stands at the new folder, the rows stay and a warning says so, and when a library scan has moved the
+title there itself, there is nothing left to move. A media manager that has not finished a move in 10
+minutes is asked for no other folder in that run, and the files that need one are deferred.
 The run then follows the files to the new folder and tells the media servers. Each name the task
 gives a file is recorded in `media_file_shortened_names`, by the file's path, so Rename Files in
 Media Manager leaves it alone until something else renames the file.

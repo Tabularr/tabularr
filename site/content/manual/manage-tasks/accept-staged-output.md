@@ -72,7 +72,7 @@ The check for a file in use follows {setting:tasks.default_check_file_use}. {set
 
 ### A rename after staging stops the Accept
 
-The run looks for each original at the path the staging run read. An original that Sonarr or you renamed or moved after its output was staged is not there, so it is skipped with "File not found", and its row keeps waiting. Run the staging task again on the file to stage a fresh output, and reject the old row.
+The run looks for each original at the path the staging run read. An original that Sonarr or you renamed or moved after its output was staged is not there, so nothing is installed, the result says that the original changed or was not found, and its row keeps waiting. Run the staging task again on the file to stage a fresh output, and reject the old row.
 
 ## Examples
 
