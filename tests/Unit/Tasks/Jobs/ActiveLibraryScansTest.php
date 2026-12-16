@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\Jobs;
 
 use App\Core\Models\Result;
+use App\Core\Utils\DbClock;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\ActiveLibraryScans;
 use App\Tasks\Jobs\TaskJob;
@@ -40,6 +41,24 @@ final class ActiveLibraryScansTest extends TestCase
 
         self::assertTrue($any->isSuccess(), $any->getMessage());
         self::assertSame($active, $any->getValue());
+    }
+
+    /**
+     * A scan that waits for its start time has no card anywhere, but it still runs, so it still
+     * counts here and nothing queues a second one: what this reads is unchanged.
+     */
+    public function testAScanThatWaitsForItsStartTimeStillCounts(): void
+    {
+        $waiting = TaskJob::fromRow([
+            'id' => 7, 'task_key' => TaskKeys::scan('scan'), 'status' => 'queued', 'target_paths_json' => '[]',
+            'not_before' => DbClock::fromTimestamp(time() + 3600), 'trigger_source' => 'schedule',
+            'queued_at' => '2026-12-01 00:00:00', 'created_at' => '2026-12-01 00:00:00', 'updated_at' => '2026-12-01 00:00:00',
+        ]);
+        self::assertTrue($waiting->isSuccess(), $waiting->getMessage());
+        $repository = self::createStub(TaskJobRepository::class);
+        $repository->method('listActiveJobs')->willReturn(Result::successWithArray([$waiting->getValue()]));
+
+        self::assertTrue((new ActiveLibraryScans($repository, new TaskRegistry()))->any()->getValue());
     }
 
     public function testAListThatCannotBeReadIsAFailure(): void

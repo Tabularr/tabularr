@@ -141,6 +141,8 @@ const _fallback = {
     _taskActivityRefreshTrailingTimer: null,
     /** The wait until Active Now's next card shows or leaves, which task-activity-refresh keeps one of. */
     _activeNowChangeTimer: null,
+    /** @type {string} The `data-task-next-change-ms` the pending wait was set from. */
+    _activeNowChangeFor: "",
     _taskDashboardRegionRefreshTimer: null,
     /** True while a read of the task dashboard's regions waits for the dashboard's first answer to settle. */
     _taskDashboardReadAfterLoad: false,

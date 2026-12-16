@@ -25,6 +25,7 @@ use App\Core\Process\ProcessIdentity;
 use App\Core\Progress\StageSnapshot;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\PathNormalizer;
@@ -954,6 +955,38 @@ class TaskJobRepository
             'countActiveJobs',
             LogCategory::forClass(self::class),
         );
+    }
+
+    /**
+     * How many runs are running or waiting to run now, and when the first run that waits for its
+     * start time starts, one seek of the status index. The top bar's count reads it, which leaves
+     * out a run that waits for its start time, as {@see StartTimeWait} decides, because that run
+     * is not supposed to run yet. {@see self::countActiveJobs()} still counts every unfinished run.
+     *
+     * @return Result<RunsDueNow>
+     */
+    public function countRunsDueNow(): Result
+    {
+        $ahead = StartTimeWait::aheadSql();
+        $row = $this->sqliteStatementRunner->fetchOne(
+            /* sql-identifier: lifecycle values come from JobLifecycle enum cases, and the wait condition from StartTimeWait */
+            'SELECT COALESCE(SUM(CASE WHEN ' . $ahead . ' THEN 0 ELSE 1 END), 0) AS due, MIN(CASE WHEN ' . $ahead . ' THEN not_before END) AS next_start
+               FROM "jobs" WHERE status IN (' . JobLifecycle::activeSqlList(includeQueued: true) . ')',
+            [],
+            'countRunsDueNow',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure()) {
+            return $row;
+        }
+        $found = $row->getValue() ?? [];
+        $nextStart = RowCast::nullableString($found['next_start'] ?? null);
+
+        return Result::successWithObject(
+            new RunsDueNow(RowCast::int($found['due'] ?? null), $nextStart === null ? null : DbClock::parse($nextStart)),
+            'Runs due now counted.',
+            LogLevel::Debug,
+        )->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

@@ -12,6 +12,8 @@ import {
     openDashboardJobFromQuery,
     refreshTaskDashboardRegions,
     scheduleActiveNowChange,
+    scheduleStartTimeReads,
+    START_TIME_CAME_EVENT,
     startTaskStalenessWatch,
     stopTaskStalenessWatch,
     triggerTaskActivityRefresh,
@@ -387,6 +389,45 @@ describe('updateTaskActivityProgress()', () => {
 
         expect(window.htmx.trigger).toHaveBeenCalledTimes(1);
         expect(window.htmx.trigger).toHaveBeenCalledWith(activeResults, 'refresh');
+    });
+
+    // The rule: a run that waits for its start time has its card drawn
+    // hidden, so its start, or a change that brings it forward, reads Active Now again, which
+    // shows the card at once.
+    it('reads Active Now again for an event of a run that waits for its start time', () => {
+        activeResults.innerHTML = `
+            <div id="td-active-job-42" class="td-run td-is-queued is-queued" data-task-status="queued" data-task-active-card hidden data-task-waits-for-start>
+                <span class="td-progress-pct">0%</span>
+            </div>`;
+
+        updateTaskActivityProgress({task_job_id: 42, status: 'queued', percent: 0, message: 'Starts now, because a change you made left work for it.'});
+
+        expect(window.htmx.trigger).toHaveBeenCalledWith(activeResults, 'refresh');
+    });
+
+    // A run that goes back to the queue may wait for a start time now, which only the server can
+    // tell, so its card is read again and leaves while it waits.
+    it('reads Active Now again when a working run goes back to the queue', () => {
+        activeResults.innerHTML = `
+            <div id="td-active-job-42" class="td-run td-is-running is-running" data-task-status="running" data-task-active-card>
+                <span class="td-progress-pct">40%</span>
+            </div>`;
+
+        updateTaskActivityProgress({task_job_id: 42, status: 'queued', percent: 0});
+
+        expect(window.htmx.trigger).toHaveBeenCalledWith(activeResults, 'refresh');
+    });
+
+    // A run that waits behind another run keeps its card, and its events change it in place.
+    it('leaves the card of a run that waits behind another run in place', () => {
+        activeResults.innerHTML = `
+            <div id="td-active-job-42" class="td-run td-is-queued is-queued" data-task-status="queued" data-task-active-card>
+                <span class="td-progress-pct">0%</span>
+            </div>`;
+
+        updateTaskActivityProgress({task_job_id: 42, status: 'queued', percent: 0, message: 'Waiting for Library Scan #7 to finish.'});
+
+        expect(window.htmx.trigger).not.toHaveBeenCalled();
     });
 });
 
@@ -844,12 +885,89 @@ describe('Active Now delays', () => {
         expect(window.htmx.trigger).not.toHaveBeenCalled();
     });
 
+    // Every swap on the page asks again, also a swap of the history, so a wait for a start time
+    // hours away must not start over each time, or the card would not show when it is due.
+    it('keeps the pending wait when a later swap asks for the same one', () => {
+        activeResults.dataset.taskNextChangeMs = '4000';
+        scheduleActiveNowChange();
+        vi.advanceTimersByTime(3000);
+        scheduleActiveNowChange();
+
+        vi.advanceTimersByTime(1000);
+        expect(window.htmx.trigger).toHaveBeenCalledWith(activeResults, 'refresh');
+    });
+
     it('asks for no card while Active Now is turned off', () => {
         activeResults.dataset.activeNow = 'off';
 
         updateTaskActivityProgress({task_job_id: 77, status: 'running', percent: 5});
         vi.advanceTimersByTime(1000);
 
+        expect(window.htmx.trigger).not.toHaveBeenCalled();
+    });
+});
+
+describe('scheduleStartTimeReads()', () => {
+    let originalHtmx;
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        originalHtmx = window.htmx;
+        window.htmx = {trigger: vi.fn()};
+    });
+
+    afterEach(() => {
+        document.body.innerHTML = '';
+        scheduleStartTimeReads();
+        vi.useRealTimers();
+        window.htmx = originalHtmx;
+    });
+
+    // A region that leaves out a run that waits for its start time is read again when that run
+    // starts, because a run a concurrency limit then holds sends no event.
+    it('reads a region again when the first run that waits for its start time starts', () => {
+        document.body.innerHTML = '<span id="topbar-task-count" data-next-start-ms="600000"></span>';
+
+        scheduleStartTimeReads();
+        vi.advanceTimersByTime(599_999);
+        expect(window.htmx.trigger).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(1);
+        expect(window.htmx.trigger).toHaveBeenCalledWith(document.getElementById('topbar-task-count'), START_TIME_CAME_EVENT);
+        expect(START_TIME_CAME_EVENT).toBe('run-start-time-came');
+    });
+
+    it('keeps one wait for each region, the one it named last', () => {
+        document.body.innerHTML = '<span id="topbar-task-count" data-next-start-ms="600000"></span>';
+        scheduleStartTimeReads();
+        document.getElementById('topbar-task-count')?.setAttribute('data-next-start-ms', '1000');
+        scheduleStartTimeReads();
+
+        vi.advanceTimersByTime(1000);
+        expect(window.htmx.trigger).toHaveBeenCalledTimes(1);
+        vi.advanceTimersByTime(600_000);
+        expect(window.htmx.trigger).toHaveBeenCalledTimes(1);
+    });
+
+    // Every swap on the page sets the waits, so a swap of another region must not start a wait
+    // over, or a start hours away would move later with each swap and never come.
+    it('keeps the pending wait when a later swap finds the same start', () => {
+        document.body.innerHTML = '<span id="topbar-task-count" data-next-start-ms="171000"></span>';
+        scheduleStartTimeReads();
+        vi.advanceTimersByTime(170_000);
+        scheduleStartTimeReads();
+
+        vi.advanceTimersByTime(1000);
+        expect(window.htmx.trigger).toHaveBeenCalledTimes(1);
+    });
+
+    it('clears the wait of a region that names no start any more', () => {
+        document.body.innerHTML = '<span id="topbar-task-count" data-next-start-ms="1000"></span>';
+        scheduleStartTimeReads();
+        document.getElementById('topbar-task-count')?.removeAttribute('data-next-start-ms');
+        scheduleStartTimeReads();
+
+        vi.advanceTimersByTime(5000);
         expect(window.htmx.trigger).not.toHaveBeenCalled();
     });
 });

@@ -14,6 +14,7 @@ const log = createLogger("mercure", "Mercure connection and event delivery");
 
 /** @type {Map<string, string>} */
 const lastScanJobStatus = new Map();
+/** @type {Map<string, string>} */
 const lastTaskActiveState = new Map();
 const ACTIVE_TASK_STATUSES = new Set(["queued", "starting", "running"]);
 /** The statuses a run ends with. completed_with_errors is one, because the worker emits it last when an item failed. */
@@ -93,8 +94,10 @@ function runEnded(parsed) {
 /**
  * Says whether this event can have changed the number of active tasks.
  *
- * Progress ticks and transitions between active states keep the same membership. They do
- * not spend a database query. The bounded map stops an open tab retaining every task id.
+ * Progress ticks and transitions between working states keep the same membership. They do
+ * not spend a database query. A move into or out of the queue may change it, because the count
+ * leaves out a queued run that waits for its start time, which only the server can tell. The
+ * bounded map stops an open tab retaining every task id.
  *
  * @param {*} parsed the decoded task.progress payload
  * @returns {boolean}
@@ -106,14 +109,14 @@ function activeTaskCountMayHaveChanged(parsed) {
         return false;
     }
 
-    const active = ACTIVE_TASK_STATUSES.has(status);
+    const state = status === "queued" ? "queued" : (ACTIVE_TASK_STATUSES.has(status) ? "working" : "ended");
     if (jobKey === "") {
         return true;
     }
 
     const previous = lastTaskActiveState.get(jobKey);
     lastTaskActiveState.delete(jobKey);
-    lastTaskActiveState.set(jobKey, active);
+    lastTaskActiveState.set(jobKey, state);
     while (lastTaskActiveState.size > ACTIVE_STATE_CACHE_LIMIT) {
         const oldest = lastTaskActiveState.keys().next().value;
         if (oldest === undefined) {
@@ -122,7 +125,7 @@ function activeTaskCountMayHaveChanged(parsed) {
         lastTaskActiveState.delete(oldest);
     }
 
-    return previous === undefined || previous !== active;
+    return previous === undefined || previous !== state;
 }
 
 /**

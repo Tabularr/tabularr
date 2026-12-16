@@ -164,7 +164,18 @@ Every event carries `version` and `timestamp`, except `mem.summary`, which carri
 ### `task.progress`
 
 On the task dashboard it updates `#td-active-job-{id}` and `#td-history-job-{id}` in place.
-The Active Now region is fetched again only when a life-cycle change adds or removes a card.
+The Active Now region is fetched again only when a life-cycle change adds or removes a card, when
+any event comes for a run whose hidden card waits for its start time or for a working run that goes
+back to the queue, and at the moment the region names in `data-task-next-change-ms`.
+
+A queued run that waits for its start time shows nowhere that shows what runs now, as TASK_ENGINE.md
+"A run that waits for its start time" says, and a run whose time comes while a concurrency limit
+holds it sends no event. So the top bar's task count, the sidebar's Task Activity, and the scan
+button carry `data-next-start-ms`, the time until the first such run starts, and
+`app/task-activity-refresh` fires their `run-start-time-came` trigger then. The task chips read their
+`next_start_ms` the same way. A `queued` event, which a run brought forward or a run that goes back
+to the queue sends, makes the top bar's count, the sidebar, and the chips read themselves again,
+because only the server can tell whether that run now waits for a start time.
 
 On every page, a run's own `failed` or `completed_with_errors`, one without a
 `media_file_id`, raises `health-may-have-changed` on the body, and `#topbar-health` fetches

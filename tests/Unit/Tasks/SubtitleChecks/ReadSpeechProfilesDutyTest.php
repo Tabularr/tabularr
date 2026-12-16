@@ -14,7 +14,6 @@ use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\ActiveLibraryScans;
 use App\Tasks\Jobs\TaskJobRepository;
-use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\SubtitleChecks\ReadSpeechProfilesDuty;
 use App\Tasks\System\ReadSpeechProfilesSystemTask;
 use PHPUnit\Framework\TestCase;
@@ -255,13 +254,12 @@ final class ReadSpeechProfilesDutyTest extends TestCase
         $handler->method('startWaitingRuns')->willReturnCallback(function (): void {
             $this->drains++;
         });
-        $queue = $this->createStub(TaskQueueRepository::class);
-        $queue->method('wakeWaitingRuns')->willReturnCallback(function (string $taskKey, string $notBefore, string $line): Result {
+        $handler->method('wakeWaitingRuns')->willReturnCallback(function (string $taskKey, string $notBefore, string $line): Result {
             $this->woken[] = [$taskKey, $line];
 
             return Result::successWithInt($this->active);
         });
 
-        return new ReadSpeechProfilesDuty($asks, $checks, $scans, $this->afterStartupLauncher($handler, $queue), new TaskRegistry(), $jobs, $this->clock, new ResultHandler($this->createStub(LoggerInterface::class)));
+        return new ReadSpeechProfilesDuty($asks, $checks, $scans, $this->afterStartupLauncher($handler), new TaskRegistry(), $jobs, $this->clock, new ResultHandler($this->createStub(LoggerInterface::class)));
     }
 }

@@ -20,7 +20,6 @@ use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\ActiveLibraryScans;
 use App\Tasks\Jobs\TaskJobRepository;
-use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\System\SavePostersDuty;
 use App\Tasks\System\SavePostersSystemTask;
 use PHPUnit\Framework\TestCase;
@@ -393,8 +392,7 @@ final class SavePostersDutyTest extends TestCase
         $config = self::createStub(Config::class);
         $config->method('getDataDir')->willReturn(dirname($this->folder));
         $cache = new ArtworkCacheStore($config, self::createStub(LoggerInterface::class));
-        $queue = self::createStub(TaskQueueRepository::class);
-        $queue->method('wakeWaitingRuns')->willReturnCallback(function (string $taskKey, string $notBefore, string $line): Result {
+        $handler->method('wakeWaitingRuns')->willReturnCallback(function (string $taskKey, string $notBefore, string $line): Result {
             $this->broughtForward[] = $line;
 
             return Result::successWithInt(1);
@@ -406,7 +404,7 @@ final class SavePostersDutyTest extends TestCase
             $ages,
             $cache,
             $scans,
-            $this->afterStartupLauncher($handler, $queue),
+            $this->afterStartupLauncher($handler),
             new TaskRegistry(),
             $jobs,
             $this->clock,

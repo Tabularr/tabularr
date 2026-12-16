@@ -76,6 +76,9 @@ final class TaskHandlerJoinTest extends TestCase
     /** How many times the queue was drained. */
     private int $drains = 0;
 
+    /** @var list<array{int, string, ?string}> Each run's event the open pages were sent, as its id, status, and line. */
+    private array $published = [];
+
     protected function setUp(): void
     {
         $this->db = new SqliteConnection(':memory:');
@@ -99,7 +102,11 @@ final class TaskHandlerJoinTest extends TestCase
         $config = self::createStub(Config::class);
         $config->method('settingInt')->willReturn(4);
         $publisher = self::createStub(MercurePublisher::class);
-        $publisher->method('publishJobQueued')->willReturn(Result::success());
+        $publisher->method('publishJobQueued')->willReturnCallback(function (int $jobId, string $taskKey, string $status, int $percent = 0, ?string $message = null): Result {
+            $this->published[] = [$jobId, $status, $message];
+
+            return Result::success();
+        });
 
         $this->handler = new TaskHandler(
             $registry,
@@ -277,6 +284,9 @@ final class TaskHandlerJoinTest extends TestCase
         self::assertLessThanOrEqual(time(), $startsAt, 'The run still waits for the startup wait.');
         self::assertSame(TaskHandler::BROUGHT_FORWARD_LINE, $this->db->querySingle('SELECT latest_log_line FROM jobs WHERE id = ' . $waiting));
         self::assertGreaterThan(0, $this->drains, 'Nothing started the run that was brought forward.');
+        // A run that waited for its start time had no card or count on any page, so a run brought
+        // forward is announced and shows at once, even when it then waits behind another run.
+        self::assertContains([$waiting, 'queued', TaskHandler::BROUGHT_FORWARD_LINE], $this->published, 'The open pages were not told the run is due.');
     }
 
     /**
