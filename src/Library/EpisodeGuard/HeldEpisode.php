@@ -100,7 +100,8 @@ final readonly class HeldEpisode
      *
      * A file Sonarr manages is on the episode Sonarr has it on, so Tabularr knows its episode and a
      * server that shows it under no ID a proved match names shows it under IDs Tabularr cannot link,
-     * {@see UNCOMPARED}, whatever its matches rest on. The server shows it right where its episode
+     * {@see UNCOMPARED}, whatever its matches rest on, or under no ID at all, '', which tells too little.
+     * The server shows it right where its episode
      * title agrees with Sonarr's, {@see sonarrTitleAgrees()}, and a server's cell counts it so too.
      *
      * @param array<string, list<string>> $shownIds The ids the server shows, by scheme.
@@ -113,7 +114,11 @@ final readonly class HeldEpisode
             return $why;
         }
 
-        return $this->sonarrTitleAgrees($shownTitle) ? null : self::UNCOMPARED;
+        return match (true) {
+            $this->sonarrTitleAgrees($shownTitle)                              => null,
+            array_any($shownIds, static fn(array $ids): bool => $ids !== []) => self::UNCOMPARED,
+            default                                                            => '',
+        };
     }
 
     /**

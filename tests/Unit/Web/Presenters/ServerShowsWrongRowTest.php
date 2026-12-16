@@ -354,6 +354,21 @@ final class ServerShowsWrongRowTest extends TestCase
         self::assertSame('', $text(new ServerShowsWrongRow('S01E01', 'One', 'One', 'Two', 'Wrong episode', 'TV')));
     }
 
+    /**
+     * Emby gives a file of a series it looked up at no provider no episode ID, so the dialog says that, and not
+     * that Emby shows the file under an ID no match names (lab guest 1346, 2026-12-15, Your Home).
+     */
+    public function testTheDialogSaysThatAServerShowsNoIdOfAFileSonarrManages(): void
+    {
+        $held = new HeldEpisode('The Amber Gate', ['The Amber Gate'], [], ['tmdb' => ['1']], 1, provedIds: ['tmdb' => ['1']], sonarrName: 'The Amber Gate', entryId: 1010, managed: true);
+        $html = static fn(array $ids): string => self::dialog(self::preview(new ServerEpisode('e1', 1, 1, $ids === [] ? 'local://e1' : 'tmdb://77', 'Some Show - 2020-12-04', '2020-12-04', $ids, paths: ['/tv/Some Show - 2020-12-04.mkv'], byFile: true), $held), type: 'Emby');
+
+        self::assertStringContainsString('Emby shows no episode ID for these files, so Tabularr cannot check which episode it shows for them.', $html([]));
+        self::assertStringNotContainsString('data-server-shows-uncompared', $html([]));
+        self::assertStringContainsString('data-server-shows-uncompared', $html(['tmdb' => ['77']]));
+        self::assertStringNotContainsString('data-server-shows-no-ids', $html(['tmdb' => ['77']]));
+    }
+
     private static function dialog(OrderPreview $preview, string $shownOrder = '', string $type = 'Plex'): string
     {
         return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/server-shows-wrong-modal.php', [
