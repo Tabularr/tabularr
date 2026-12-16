@@ -81,7 +81,7 @@ Each series with files is in one group, and each group shows how many series it 
 | *Episode: No Match* | The order Tabularr numbers the series by doesn't have every file at the same episode number. A switch at the start of the line that holds *Compare* and the search moves between its two halves, *Wrong Order* and *No Perfect Match*, and each half shows how many series it has |
 | *Wrong Order*, a half of *Episode: No Match* | Another order of TMDB or TVDB has every file at the same episode number, but Tabularr numbers the series by another order. Click that order's name on the series' card to see [what that order would do](#what-an-order-would-do), and *Set in Tabularr* in its *Tabularr* panel numbers the series by it |
 | *No Perfect Match*, a half of *Episode: No Match* | Every order of TMDB and TVDB numbers some of the files differently, so Tabularr shows some of its files as the wrong episode in whichever order it uses. Click an order's name on the series' card to see [what that order would do](#what-an-order-would-do) in Tabularr, on each media server, in your files, and on its provider |
-| *Episode: No Episode Number* | A file of the series has no episode number in its name, such as `Season 01/The Lonely Pride.mkv`, so Tabularr matches it to no episode. The series' card lists each such file with its path. Rename the file with its season and episode, such as S01E03, and Tabularr places it at the next scan. Tabularr never guesses the episode from the episode's title in the name |
+| *Episode: No Episode Number* | A file of the series has no episode number in its name, such as `Season 01/The Lonely Pride.mkv`, and Sonarr has it on no episode, so Tabularr matches it to no episode. The series' card lists each such file with its path. Rename the file with its season and episode, such as S01E03, and Tabularr places it at the next scan. Tabularr never guesses the episode from the episode's title in the name |
 | *Episode: Missing a Match* | The series has no match on TMDB or on TVDB, so Tabularr holds none of its episodes. Match it in the *Title Matching* area of [Metadata Matches](metadata-matches.md), or add the series to TMDB or TVDB if neither has it |
 | *Episode: Not Fetched* | It is matched on TMDB or TVDB, but a scan hasn't fetched its episodes yet. If the last fetch failed, the row says why. If the matched ID is wrong, choose another in the *Title Matching* area |
 | *Episode: No Episodes* | The page of the series on the provider it is matched on lists no episodes, or you marked the series as not on that provider. Add the episodes on the provider, or choose *Clear Decision* on the series' *Overview* tab |
@@ -234,7 +234,7 @@ A media server's count in a card's season table, such as "21 wrong", "1 missing"
 
 | Column | What it says |
 |---|---|
-| *File* | The file's season and episode, such as S01E07 |
+| *File* | The file's season and episode, such as S01E07, or the air date in the file name of a daily episode, such as 2020-08-21 |
 | *Title in Filename* | The episode title the file's own name gives, or, in faded text, that the file name gives none |
 | *Sonarr* | The episode title of the episode Sonarr has the file under, or *Same* when it is the title in the file name. The column shows only for a series Sonarr manages, a file Sonarr does not manage reads *Not in Sonarr*, and a path that is no longer on disk reads *No file* |
 | The server's name, such as *Plex* | The episode title the server shows for the file, *Same* when it is the title in the file name, *Not matched* when the server does not show which episode it is, or *No episode* for a file on disk the server holds no episode of |
@@ -255,7 +255,7 @@ Another sentence says when Tabularr knows a file's episode but the server shows 
 
 ### Files without an episode number
 
-A series with a file whose file name has no episode number shows the file under *Files Without an Episode Number* on its card, in whichever group the series is in. Each file shows its path inside the series' folder, with the whole path in its tooltip, and the sentence "Its file name has no episode number. Rename it with its season and episode, such as S01E03." A file name with a number that names no episode, such as S08E00, is not listed, because it has a number.
+A series with a file whose file name has no episode number, and that Sonarr has on no episode, shows the file under *Files Without an Episode Number* on its card, in whichever group the series is in. Each file shows its path inside the series' folder, with the whole path in its tooltip, and the sentence "Its file name has no episode number. Rename it with its season and episode, such as S01E03." A file name with a number that names no episode, such as S08E00, is not listed, because it has a number.
 
 ### Buttons
 

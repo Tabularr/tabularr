@@ -239,12 +239,12 @@ final readonly class ServerEpisode
 
     /**
      * The number of the file a person reads beside it: the server's, or, where the server gives the
-     * file none, as Jellyfin and Emby do for a file they match to no episode, the season and episode
-     * in its file name, such as "S01E09". '' where neither has one, because no file is S00E00.
+     * file no episode number, as every server does for a daily series' file, the one in its file name,
+     * {@see codeInFileName()}. '' where neither has one, because no file is S01E00 for want of a number.
      */
     public function fileCode(): string
     {
-        if ($this->season !== 0 || $this->number !== 0) {
+        if ($this->number !== 0) {
             return $this->code();
         }
         foreach ($this->paths as $path) {
@@ -257,11 +257,18 @@ final readonly class ServerEpisode
         return '';
     }
 
-    /** The season and episode a file name gives, such as "S01E09", or '' where it gives none. */
+    /**
+     * The season and episode a file name gives, such as "S01E09", or the air date a daily series' file is
+     * named by, such as "2020-08-21", or '' where it gives neither.
+     */
     public static function codeInFileName(string $path): string
     {
-        return preg_match('/(?<![a-z\d])s(\d{1,4})e(\d{1,4})(?!\d)/i', basename(str_replace('\\', '/', $path)), $match) === 1
-            ? EpisodeCode::episode((int) $match[1], (int) $match[2])
-            : '';
+        $name = basename(str_replace('\\', '/', $path));
+        if (preg_match('/(?<![a-z\d])s(\d{1,4})e(\d{1,4})(?!\d)/i', $name, $match) === 1) {
+            return EpisodeCode::episode((int) $match[1], (int) $match[2]);
+        }
+        $dated = preg_match('/(?<!\d)([12]\d{3})[-._ ](\d{2})[-._ ](\d{2})(?!\d)/', $name, $match) === 1;
+
+        return $dated && checkdate((int) $match[2], (int) $match[3], (int) $match[1]) ? $match[1] . '-' . $match[2] . '-' . $match[3] : '';
     }
 }

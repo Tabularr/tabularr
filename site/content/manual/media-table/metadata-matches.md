@@ -121,7 +121,7 @@ Each view is named by a short term for the state of what it lists, and the term 
 | *No Match* | The order Tabularr numbers the series by does not match every file of the series at its episode number. The page has two halves, Wrong Order and No Perfect Match. |
 | *Wrong Order* | Another order of TMDB or of TVDB matches every file of the series at its episode number. |
 | *No Perfect Match* | No order of TMDB or of TVDB matches every file of the series at its episode number. |
-| *No Episode Number* | A file of the series has no episode number in its name, so no episode is matched to it. |
+| *No Episode Number* | A file of the series has no episode number in its name, and Sonarr has it on no episode, so no episode is matched to it. |
 | *Missing a Match* | The series has no match on TMDB or on TVDB yet. |
 | *Not Fetched* | The series' episodes have not been fetched from TMDB or TVDB yet. |
 | *No Episodes* | The provider the series is matched on lists no episodes for it, or you marked it as not on that provider. |
