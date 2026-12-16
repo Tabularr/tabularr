@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\EpisodeOrders;
 
+use App\Config\SettingsRegistry;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 
@@ -111,10 +112,28 @@ final readonly class OrderShown
      * The sentence that says the server does not show the new order yet, '' when it does. It counts
      * no file, because the server is still moving the files and a count of them says nothing until
      * a later read, as the card's cell and the dialog of the files it shows wrong say no count then.
+     * It names only the reads still to come, whose times after the change are the sums of
+     * {@see SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS}, so the outcome a read keeps
+     * never promises that read again.
+     *
+     * @param int $readsMade How many of the owed reads were made, the one this sentence is kept by included.
      */
-    public function waitingText(): string
+    public function waitingText(int $readsMade = 0): string
     {
-        return $this->waiting === [] ? '' : $this->label . ' is still applying the new order, so Tabularr reads the series again within a minute, and 5 and 15 minutes after the change';
+        if ($this->waiting === []) {
+            return '';
+        }
+        $minutes = [];
+        $after = 0;
+        foreach (SettingsRegistry::MEDIASERVER_OWED_READ_DELAYS_SECONDS as $read => $seconds) {
+            $after += $seconds;
+            if ($read > 0 && $read >= $readsMade) {
+                $minutes[] = (string) intdiv($after, 60);
+            }
+        }
+
+        return $this->label . ' is still applying the new order, so Tabularr reads the series again '
+            . ($readsMade === 0 ? 'within a minute, and ' : '') . ListWords::joined($minutes) . ' minutes after the change';
     }
 
     /** The sentence that names the files the server still shows elsewhere after its last read, '' for none. */

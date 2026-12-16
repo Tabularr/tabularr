@@ -854,6 +854,20 @@ final class EpisodeMatchRunTest extends TestCase
         return [$files, $targets, $dvd, $aired];
     }
 
+    /** A daily series' file holds its air date where another file holds its number, and its title follows the date. */
+    public function testTheTitleOfAFileNamedByItsAirDateNamesItsEpisode(): void
+    {
+        $matches = self::match(
+            [
+                self::file(1, 1, fileName: 'Some Show (2020) - 2020-12-04 - [WEBDL-1080p] - Salt and Copper -GRP.mkv'),
+                self::file(1, 2, fileName: 'Some.Show.2020.12.11.The.Amber.Gate.1080p.WEB.h264-GRP.mkv'),
+            ],
+            [self::episode(1, 1, 'The Amber Gate'), self::episode(1, 2, 'Salt and Copper')],
+        );
+
+        self::assertSame([['1x2'], ['1x1']], [$matches[101]->providerIds, $matches[102]->providerIds]);
+    }
+
     /**
      * @param list<FileEpisode> $files
      * @param list<MetadataProviderEpisode> $targets

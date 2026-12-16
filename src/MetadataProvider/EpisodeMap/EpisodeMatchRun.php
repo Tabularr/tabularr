@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MetadataProvider\EpisodeMap;
 
+use App\Library\Scanner\AirDateName;
 use App\Library\Scanner\MediaPartParser;
 use App\MetadataProvider\Models\MetadataProviderEpisode;
 
@@ -921,10 +922,10 @@ final class EpisodeMatchRun
         unset($this->chosen[$e], $this->bits[$e], $this->named[$e], $this->unsure[$e]);
     }
 
-    /** The one target whose name the words of a file name after its number hold, the longest when one holds another. */
+    /** The one target whose name the words of a file name after its number or its air date hold, the longest when one holds another. */
     private function phraseIn(string $fileName): ?int
     {
-        $tail = self::withoutRelease(preg_split('/s\d{1,4}e\d{1,4}(?:[-e]+\d{1,4})*/i', $fileName, 2)[1] ?? '');
+        $tail = self::withoutRelease(self::afterNumber($fileName));
 
         return $this->phrases()->longestIn(EpisodeName::words($tail));
     }
@@ -1134,8 +1135,9 @@ final class EpisodeMatchRun
     }
 
     /**
-     * The words a file name gives after its number, without the release's tags, its group, and the
-     * extension, as "Bo Fight" of `Happy Endings - S01E02 - [Bluray-1080p] - Bo Fight -GROUP.mkv`. The
+     * The words a file name gives after its number, or after the air date a daily series' file is named
+     * by, without the release's tags, its group, and the extension, as "Bo Fight" of
+     * `Happy Endings - S01E02 - [Bluray-1080p] - Bo Fight -GROUP.mkv`. The
      * group follows a dash with no space after it, and its name may hold an underscore, a dash, or a
      * second word, as `-Koten_Gars`, `-F-R`, and `-cYpHer HONE` do. An absolute number or a year that
      * stands before the title on its own, as `S18E44 - 987 - A Dream Encounter!` and
@@ -1145,13 +1147,19 @@ final class EpisodeMatchRun
      */
     public static function titleText(string $fileName): string
     {
-        $tail = self::withoutRelease(preg_split('/s\d{1,4}e\d{1,4}(?:[-e]+\d{1,4})*/i', $fileName, 2)[1] ?? '');
+        $tail = self::withoutRelease(self::afterNumber($fileName));
         $tail = rtrim(preg_replace('/\.\w{2,4}$/', '', rtrim($tail)) ?? $tail);
         $ending = MediaPartParser::partEnding($tail);
         $tail = substr($tail, 0, strlen($tail) - strlen($ending));
         $tail = (preg_replace('/\s-[\p{L}\p{N}][^\s]*(?:\s[\p{L}\p{N}][^\s]*)?$/u', '', rtrim($tail)) ?? $tail) . $ending;
 
         return trim(preg_replace('/^[\s._-]*(?:\d{1,4}\s+-\s+(?:[\s._-]*-\s+)?)?/', '', $tail) ?? $tail);
+    }
+
+    /** What a file name holds after its season and episode number, or after the air date a daily series' file has in its place. */
+    private static function afterNumber(string $fileName): string
+    {
+        return preg_split('/s\d{1,4}e\d{1,4}(?:[-e]+\d{1,4})*/i', $fileName, 2)[1] ?? AirDateName::after($fileName);
     }
 
     /** The text of a file name after its number, without the tags and the group of a release. */

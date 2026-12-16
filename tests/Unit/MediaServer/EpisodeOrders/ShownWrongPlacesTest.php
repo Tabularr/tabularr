@@ -108,6 +108,28 @@ final class ShownWrongPlacesTest extends EpisodeOrderDatabaseTest
         self::assertContains('shows', $this->orders->reads);
     }
 
+    /**
+     * Plex plays two files as versions of one episode, as of two named by the one day both their episodes
+     * aired, and only the second is wrong there. No file shows its episode, so the sync stored no number of
+     * it, and the run reads Plex's own listing, which has it (lab guest 1346, 2026-12-15, Frasier S11E24).
+     */
+    public function testAFilePlexMergedWithAnotherGetsTheNumberOfItsOwnEpisode(): void
+    {
+        $this->storeSwappedSeason('tmdbAiring');
+        $now = self::NOW;
+        $this->exec("DELETE FROM mediaserver_entries WHERE media_entry_id = 2020");
+        $this->exec("UPDATE mediaserver_entries SET guid = 'plex://c', title = 'Three', originally_available_at = '2020-01-03', tmdb_id = 33, shown_episode = NULL, shown_episode_since = NULL WHERE media_entry_id = 2010");
+        $this->exec("UPDATE mediaserver_files SET remote_id = (SELECT remote_id FROM mediaserver_entries WHERE media_entry_id = 2010) WHERE media_file_id = (SELECT id FROM media_files WHERE file_path = '/tv/Some Show/S02E02.mkv')");
+        $this->orders->titles = ['plex://a' => 'One', 'plex://b' => 'Two', 'plex://c' => 'Three', 'plex://e' => 'Four'];
+        $this->orders->lists['tmdbAiring'] = ['S01E01' => 'plex://a', 'S01E02' => 'plex://b', 'S02E01' => 'plex://c', 'S02E02' => 'plex://e'];
+        $this->orders->shown['900'] = [new ServerEpisode('5201', 2, 1, 'plex://c', 'Three', '2020-01-03', ['tmdb' => ['33']], paths: ['/data/Some Show/S02E01.mkv', '/data/Some Show/S02E02.mkv'])];
+
+        $places = self::assertSucceeded($this->shownWrong()->places($this->series(['plex-1' => 1]), [$this->place('tmdbAiring')]));
+
+        self::assertSame(['S02E02.mkv' => [2, 2]], $places, 'The file Plex shows right beside it gets no line.');
+        self::assertContains('shows', $this->orders->reads);
+    }
+
     /** The rows of the swapped season as a sync of Plex stores them, in the order given. */
     private function storeSwappedSeason(string $order): void
     {
@@ -135,9 +157,10 @@ final class ShownWrongPlacesTest extends EpisodeOrderDatabaseTest
         );
     }
 
-    private function series(): PlexmatchSeries
+    /** @param array<string, int> $shownWrong */
+    private function series(array $shownWrong = ['plex-1' => 2]): PlexmatchSeries
     {
-        return new PlexmatchSeries(1, 'Some Show', '/tv/Some Show', true, true, true, false, ['plex-1' => 2]);
+        return new PlexmatchSeries(1, 'Some Show', '/tv/Some Show', true, true, true, false, $shownWrong);
     }
 
     private function place(string $order): PlexmatchPlace

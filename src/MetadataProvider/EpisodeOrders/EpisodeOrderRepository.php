@@ -360,7 +360,7 @@ class EpisodeOrderRepository
               WHERE ' . $in->sql . ' AND p.connection_id = :connection_id AND ' . self::NOT_FITTING . $condition . '
               ORDER BY p.media_title_id',
             $in->bindings + [':connection_id' => [$connectionId, SQLITE3_INTEGER]] + $bindings,
-            'series that do not fit the aired order',
+            'series with a file that is not at its own number in the aired order',
             LogCategory::forClass(self::class),
         );
 

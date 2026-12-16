@@ -56,6 +56,10 @@ final class EpisodeMapNamedOtherwiseTest extends EpisodeOrderDatabaseTest
             'Some Show - S01E02.mkv'                       => [],
             'Some Show - S01E02 - Two Too.mkv'             => [102],
             'Some Show - S01E02 - [Bluray-1080p] - Bo.mkv' => [102],
+            // Sonarr names the files of a daily series by their air dates.
+            'Some Show (2020) - 2020-12-04 - [Bluray-1080p] - Two -GROUP.mkv'    => [],
+            'Some Show (2020) - 2020-12-04 - [Bluray-1080p] - Bo Too -GROUP.mkv' => [102],
+            'Some.Show.2020.12.04.1080p.WEB.h264-GROUP.mkv'                      => [],
         ] as $name => $expected) {
             $this->named(102, $name);
             self::assertSame($expected, $this->files(), $name);

@@ -110,7 +110,7 @@ $siteButton = static function (string $label, Icon $icon, string $url, bool $fol
     ]],
     ReviewMatchesQuery::COMPARE_SEASONS => [MatchesViewName::label(ReviewMatchesQuery::COMPARE_SEASONS), $side === CompareSide::Tvdb ? [
         'Each series listed here has seasons that no TMDB order Tabularr keeps splits as TVDB does.',
-        'An episode group on TMDB with the seasons of TVDB gives every Tabularr user an order that matches their files.',
+        'An episode group on TMDB with the seasons of TVDB gives every Tabularr user that order to choose.',
         'TMDB\'s Episode Groups opens the Episode Groups section of the series\' edit page on TMDB, which asks you to sign in first.',
     ] : [
         'Each series listed here has seasons that TVDB splits differently from TMDB.',
@@ -379,13 +379,13 @@ $siteButton = static function (string $label, Icon $icon, string $url, bool $fol
             $notes[] = [ViewEscape::escape('Open on ' . $lacks . ' opens a record\'s page where Tabularr does not know its edit page yet.'), 'The record\'s page on ' . $lacks . ' has its own Edit.'];
         }
     } else {
-        // The view lists a series by the TMDB order Tabularr uses, so a series whose order that
-        // fits best agrees with TheTVDB counts no season, and the tooltip says why it is listed.
+        // The view lists a series by the TMDB order Tabularr uses, so a series whose closest
+        // order agrees with TheTVDB counts no season, and the tooltip says why it is listed.
         $lastToo = array_filter($review['seasons'], static fn(CompareSeasonsRow $series): bool => $series->differingSeasons() === 0) !== [];
         $notes[] = [
             ViewEscape::escape($side === CompareSide::Tvdb
-                ? 'Tabularr keeps TMDB\'s other orders only of a series whose files fit no order, so an order it never read may already split a series as TVDB does.'
-                : 'Tabularr reads only TVDB\'s aired order, so it cannot tell whether TVDB\'s DVD, absolute, or alternate order splits these series as TMDB does.'),
+                ? 'Tabularr compares only the TMDB orders it has stored, so an order added to TMDB since may already split one of these series as TVDB does.'
+                : 'Tabularr compares only the TVDB order it uses for each series, so another TVDB order, such as DVD, may already split one of these series as TMDB does.'),
             'The series in which the most seasons differ come first, counted between TVDB Aired and Closest TMDB Order, whatever pair the two Compare dropdowns show, and series that tie are listed by series title.'
                 . ($lastToo ? ' A series whose seasons differ from TVDB Aired only in the TMDB order Tabularr uses, and not in Closest TMDB Order, comes last, and the badge above its table names that order.' : ''),
         ];

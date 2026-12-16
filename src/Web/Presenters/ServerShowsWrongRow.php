@@ -75,6 +75,7 @@ final readonly class ServerShowsWrongRow
      * @param bool $onServer Whether the server holds an episode of the file, which is false for a file
      *                       on disk the server holds no episode of.
      * @param bool $numberedOther Whether the file's name numbers another episode than the one Sonarr has it on.
+     * @param bool $byAirDate Whether the file is named by its air date and no number, so the server finds its episode by that date.
      */
     public function __construct(
         public string $code,
@@ -91,6 +92,7 @@ final readonly class ServerShowsWrongRow
         public array $sonarrTitles = [],
         public bool $onServer = true,
         public bool $numberedOther = false,
+        public bool $byAirDate = false,
     ) {}
 
     /**
@@ -106,7 +108,8 @@ final readonly class ServerShowsWrongRow
 
     /**
      * Every file the server holds of the series, library by library and each file once by its
-     * path, the specials included, each with its mark: the files {@see listOf()} lists and the
+     * path and by the worst of what the server shows for it, as the cell counts it, the specials
+     * included, each with its mark: the files {@see listOf()} lists and the
      * files the server shows as the right episode. Each file on disk the server holds no episode of
      * stands after the files of its episode number, so a renamed file stands beside the old path the
      * server still lists it at.
@@ -116,36 +119,41 @@ final readonly class ServerShowsWrongRow
     public static function allOf(OrderPreview $preview): array
     {
         $rows = [];
-        $seen = [];
+        /** @var array<string, PlannedEpisode> $listed The item each file is listed by, by the file's key. */
+        $listed = [];
         $sonarrTitles = self::sonarrTitlesByPath($preview);
         foreach ($preview->plan->shows ?? [] as $show) {
-            foreach ($preview->episodesOf($show) as $episode) {
-                $key = $episode->now->paths[0] ?? $show->remoteId . ':' . $episode->now->remoteId;
-                if (isset($seen[$key])) {
-                    continue;
+            foreach ($preview->episodesOf($show) as $item) {
+                foreach ($item->asFiles() as $episode) {
+                    $path = $episode->now->paths[0] ?? '';
+                    $key = $path !== '' ? $path : $show->remoteId . ':' . $episode->now->remoteId;
+                    if (isset($listed[$key]) && !$episode->isShownWorseThan($listed[$key])) {
+                        continue;
+                    }
+                    $listed[$key] = $episode;
+                    // A file of several episodes the server shows as fewer holds none the server's one can be compared with, and Sonarr's titles of it are still known.
+                    $held = $episode->held ?? $episode->fileHolds[0] ?? null;
+                    [$shownAs, $why] = self::shownAs($episode);
+                    $rows[$key] = new self(
+                        $episode->now->fileCode(),
+                        $path === '' ? '' : EpisodeMatchRun::titleText(basename(str_replace('\\', '/', $path))),
+                        $held?->sonarrName,
+                        $episode->now->shownName(),
+                        $shownAs,
+                        $show->libraryName,
+                        $why,
+                        !$episode->isSpecial() && $shownAs !== self::RIGHT,
+                        $held->entryId ?? 0,
+                        $episode->now->identified(),
+                        $episode->isSpecial(),
+                        $path === '' ? [] : $sonarrTitles[$path] ?? self::titlesIn($episode->fileHolds),
+                        numberedOther: $held->numberedOther ?? false,
+                        byAirDate: ServerEpisode::isNamedByAirDate($path),
+                    );
                 }
-                $seen[$key] = true;
-                // A file of several episodes the server shows as fewer holds none the server's one can be compared with, and Sonarr's titles of it are still known.
-                $held = $episode->held ?? $episode->fileHolds[0] ?? null;
-                [$shownAs, $why] = self::shownAs($episode);
-                $path = $episode->now->paths[0] ?? '';
-                $rows[] = new self(
-                    $episode->now->fileCode(),
-                    $path === '' ? '' : EpisodeMatchRun::titleText(basename(str_replace('\\', '/', $path))),
-                    $held?->sonarrName,
-                    $episode->now->shownName(),
-                    $shownAs,
-                    $show->libraryName,
-                    $why,
-                    $episode->now->season !== 0 && $shownAs !== self::RIGHT,
-                    $held->entryId ?? 0,
-                    $episode->now->identified(),
-                    $episode->now->season === 0,
-                    $path === '' ? [] : $sonarrTitles[$path] ?? self::titlesIn($episode->fileHolds),
-                    numberedOther: $held->numberedOther ?? false,
-                );
             }
         }
+        $rows = array_values($rows);
         $missing = self::notHeld($preview);
         usort($missing, static fn(self $a, self $b): int => strnatcmp($a->code, $b->code));
         foreach ($missing as $row) {
@@ -256,14 +264,16 @@ final readonly class ServerShowsWrongRow
         $titles = [];
         $seen = [];
         foreach ($preview->plan->shows ?? [] as $show) {
-            foreach ($preview->episodesOf($show) as $episode) {
-                $path = $episode->now->paths[0] ?? '';
-                $entry = $episode->held->entryId ?? 0;
-                if ($path === '' || $episode->held?->sonarrName === null || isset($seen[$path][$entry])) {
-                    continue;
+            foreach ($preview->episodesOf($show) as $item) {
+                foreach ($item->asFiles() as $episode) {
+                    $path = $episode->now->paths[0] ?? '';
+                    $entry = $episode->held->entryId ?? 0;
+                    if ($path === '' || $episode->held?->sonarrName === null || isset($seen[$path][$entry])) {
+                        continue;
+                    }
+                    $seen[$path][$entry] = true;
+                    $titles[$path][] = $episode->held->sonarrName;
                 }
-                $seen[$path][$entry] = true;
-                $titles[$path][] = $episode->held->sonarrName;
             }
         }
 
@@ -340,12 +350,11 @@ final readonly class ServerShowsWrongRow
      */
     public static function shownWrongFiles(array $rows, string $typeLabel = ''): string
     {
-        $speaksOf = static fn(self $row): bool => $row->onServer && $row->shownAs !== self::NOT_KNOWN && $row->shownAs !== self::NOT_ON_DISK;
-        $others = array_map(static fn(self $row): string => $row->shownAs, array_filter($rows, static fn(self $row): bool => !$speaksOf($row)));
+        $others = array_map(static fn(self $row): string => $row->shownAs, array_filter($rows, static fn(self $row): bool => !$row->isShownWrong()));
         if ($others === [] && $rows !== []) {
             return 'these files';
         }
-        $marks = array_values(array_unique(array_map(static fn(self $row): string => $row->shownAs, array_filter($rows, $speaksOf))));
+        $marks = array_values(array_unique(array_map(static fn(self $row): string => $row->shownAs, array_filter($rows, static fn(self $row): bool => $row->isShownWrong()))));
         $shared = array_values(array_intersect($marks, $others));
         $named = array_values(array_diff($marks, $shared));
         $parts = $named === [] ? [] : ['the files marked ' . implode(' or ', $named)];
@@ -354,6 +363,24 @@ final readonly class ServerShowsWrongRow
         }
 
         return implode(' and ', $parts);
+    }
+
+    /**
+     * Whether one of the files {@see shownWrongFiles()} names is named by its air date. The server finds the
+     * episode of such a file by that date, so an order with every file at its own number need not put it
+     * right, as of two episodes of one day.
+     *
+     * @param list<self> $rows
+     */
+    public static function namesAFileByItsAirDate(array $rows): bool
+    {
+        return array_any($rows, static fn(self $row): bool => $row->byAirDate && $row->isShownWrong());
+    }
+
+    /** Whether the server holds the file and shows it as another episode than its own, or as none. */
+    private function isShownWrong(): bool
+    {
+        return $this->onServer && $this->shownAs !== self::RIGHT && $this->shownAs !== self::NOT_KNOWN && $this->shownAs !== self::NOT_ON_DISK;
     }
 
     /**
@@ -366,6 +393,8 @@ final readonly class ServerShowsWrongRow
     private static function shownAs(PlannedEpisode $episode): array
     {
         $why = match (true) {
+            // The server gives no ID to compare, whatever Tabularr knows of the file.
+            $episode->now->tellsNothing() => '',
             $episode->held !== null     => $episode->held->whyNotKnown($episode->now->ids, $episode->now->title),
             $episode->fileHolds !== [] => HeldEpisode::SEVERAL,
             default                    => HeldEpisode::TO_CHECK,

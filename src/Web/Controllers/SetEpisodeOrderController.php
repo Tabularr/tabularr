@@ -231,9 +231,10 @@ final class SetEpisodeOrderController
      */
     private function rightSentence(OrderPreview $preview, ?EpisodeOrderReviewRow $row, string $connection, DateFormatter $dates): string
     {
-        $files = $preview->problem === '' ? ServerShowsWrongRow::shownWrongFiles(ServerShowsWrongRow::listOf($preview), $preview->server) : '';
+        $listed = $preview->problem === '' ? ServerShowsWrongRow::listOf($preview) : [];
+        $files = ServerShowsWrongRow::shownWrongFiles($listed, $preview->server);
 
-        return $row === null || $files === '' ? '' : ServerShowsRightSentence::of($row, $connection, $dates, $files);
+        return $row === null || $files === '' ? '' : ServerShowsRightSentence::of($row, $connection, $dates, $files, ServerShowsWrongRow::namesAFileByItsAirDate($listed));
     }
 
     /**

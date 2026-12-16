@@ -163,30 +163,8 @@ class SameShowCheck
             $same->isFailure()          => $label . ' shows this series under a new ID, and Tabularr could not check whether it is still the same show: ' . SentenceEnd::of(ReaderMessage::of($same)),
             $same->getValue() === true  => $label . ' gave this series a new ID of the same show. The next sync of ' . $label . ' takes the new ID, and then the order can be set.',
             $same->getValue() === false => EpisodeOrderPlanner::movedAway($label, $server->connection->type),
-            default                     => $label . ' shows this series under a new ID, and Tabularr could not check whether it is still the same show, because it knows the episode IDs of too few episodes of the series.',
+            default                     => EpisodeOrderPlanner::tooFewToCheck($label),
         };
-    }
-
-    /**
-     * What a card says of a series whose item the server shows under another GUID than the one Tabularr
-     * holds, which asks the server nothing: null where a sync found that the GUID names another show, so
-     * the refusal with the server's control that matches the series again stands, and otherwise only
-     * that the ID is new and that the next sync checks it, because nothing checked it yet.
-     *
-     * @param list<ServerShow> $shows The series' items as the last read of the server showed them.
-     */
-    public function cardSentence(int $connectionId, OrderServer $server, OrderTarget $target, array $shows): ?string
-    {
-        $show = array_find($shows, static fn(ServerShow $show): bool => $target->heldBack($show));
-        if ($show === null) {
-            return null;
-        }
-        $another = $this->answers->namesAnother($connectionId, $show->remoteId, $show->guid)->log($this->resultHandler, __METHOD__);
-        if ($another->isSuccess() && $another->getValue()) {
-            return null;
-        }
-
-        return $server->name() . ' shows this series under a new ID. The next sync of ' . $server->name() . ' checks whether it is still the same show.';
     }
 
     /**

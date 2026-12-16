@@ -295,21 +295,105 @@ A task's move into another title's folder links the new row to that title.
 for the new row's item. When the library holds a title at the destination's title path and it
 is not the source item's title, the item resolves there by the scan's rules, so the file
 belongs to its new title without waiting for a scan. The old row keeps its item as history. A
-move or rename inside one title keeps the item, so its history stays one timeline. Rename to
-Episode Order and its undo also point the item at the episodes of the new name, through
-`RenumberedItems`, and the episode the item leaves stays.
+move or rename inside one title keeps the item, so its history stays one timeline, unless the new
+name numbers another episode, as [A file renamed to another
+episode](#a-file-renamed-to-another-episode) says.
 
 A move into a folder no title owns keeps the item, and no title is created. A title folder
 rename moves its files one by one and points the title at the new folder once the run ends, so
 a title created for its first file would split the title in two. A scan relinks a file a move
 left on the wrong title through `ScannedFilePipeline::applyRelink()`.
 
+### A file renamed to another episode
+
+A file whose new name numbers another episode moves to that episode, whoever renamed it: Rename in
+Sonarr, another task of Tabularr, Sonarr itself, or a person on disk. One rule decides it,
+`MediaItemIdentityResolver::takesOtherEpisodes()`, and a task that records a move
+(`LiveFileRegistrar::itemForRelocation()`), a scan that finds the new name, and `RenumberedItems`,
+which the order renames and their undo use, all ask it. A new name with the same numbers, with no
+number, or with the numbers the file already stands on keeps the item. A name with an absolute number
+alone moves the file only to an episode Sonarr gave that number, because such a name says nothing
+else. A series that lacks the episode of the new name gets it, as it does for a new file.
+
+- The file leaves another file of its old episode where it is, so renaming one of two versions moves
+  that one alone. Rename Files to Episode Order is the exception, because it renames every version of
+  an episode together, so the versions keep one item.
+- A file of two episodes moves to both episodes of its new name.
+- Two files that swap their numbers each move to the other's episode in the one scan that finds them.
+  Where they swapped their whole names, each path holds the other's bytes, so the scan tells the two
+  apart by their content hashes: a file came from another path where the newest row with its bytes is at
+  another path, so two names swapped back are told apart too.
+- File History goes with the file, because it follows the file's rows and paths. A subtitle renamed
+  with the video goes along, and one that kept its name stays on the episode that name gives, because
+  its name no longer belongs to the video.
+- The episode a person chose for the file in Choose Episodes goes with it
+  (`RenumberedFileAnswers`). It stays where another video remains on the episode the file left,
+  because the choice is of the episode, and it replaces nothing where the new episode already holds
+  another video. Title History records the move of the choice as Tabularr's.
+
+A task moves its files' choices once its batch ends, in `RenumberedFilesFollowUp`, which a rename that
+stopped midway runs too, and a scan once every file of the walk is in its place, in
+`ScannedFilePipeline::carryRenumberedAnswers()`. A plain scan, Scan & Update, and the scans the folder
+watcher starts do the same. No scan looks again at a file whose name did not change, so a file that an
+earlier version left on its old episode moves at its next rename, or at the next full read of Sonarr,
+as [A file on the episode Sonarr has it on](#a-file-on-the-episode-sonarr-has-it-on) says.
+
+### A file on the episode Sonarr has it on
+
+A file Sonarr manages is on the episode Sonarr has it on, whatever its name says, also when its name
+holds no number, as a daily file named by its air date. A scan has only the name to go by, so it puts a
+new file on the episode the name numbers, or on none, and the Sonarr read of the same scan then puts it
+on Sonarr's episode. `SonarrFilePlacer` is the one place that moves a file for this, and
+`SonarrFilePlacement` the one that says which episode it is, for the placer and for every reader. The
+placer runs at the end of each series in every sync that stores Sonarr's files and episodes, asks
+Sonarr nothing, and writes nothing for a file that is on its episode already, so a second sync and a
+second scan move nothing. No file on disk changes, so the folder watcher sees nothing either.
+
+- Only a file this read found at the path Sonarr lists is moved. A record of an earlier read never moves
+  one, so a file renamed or moved outside Sonarr goes by its new name until Sonarr has read it again.
+  Two files that swapped their names outside Sonarr are each found at a path Sonarr still lists for the
+  other, so `SonarrFilePlacer::withAnotherFilesRecord()` leaves such a record out: its size is that of
+  a file that was at the path before, and a file that had been at another path of the series came there
+  since. That still holds after a task rewrote the file at its new path, and for two names swapped back.
+  A file that was only rewritten at its own path keeps its record, whatever its size is now. Two files
+  of the very same size cannot be told apart this way, so they stay where Sonarr has their paths. When
+  the database does not answer which files these are, the sync places none of the series.
+- A file Sonarr does not list, a series no Sonarr manages, and a Sonarr that is off, gone, or does not
+  answer move nothing. The file stays where it is.
+- The file joins the item its episodes already have, as another version of it, and otherwise its own item
+  moves to them, `RenumberedItems::putOn()`, which Reorder Files and Rename Files in Media Manager use
+  too. Another video of the episode it leaves stays there, and the episode keeps its rows.
+- What belongs to the file goes along: its earlier versions, the subtitle checks a person made on it, the
+  episode a person chose for it (`RenumberedFileAnswers::carryPlaced()`), what the NFO file beside it
+  says, which is joined again to the episode of its number, and the media servers' rows of
+  it (`MediaServerEntryRepository::followFile()`), so a server's cell still counts what the server shows.
+  A row a server also plays another video of the old episode for stays there.
+- Its subtitles and other side files go along too. A side file belongs to the video whose name starts its
+  own, or, when it names only the episode, to the one video of its folder that numbers that episode,
+  `MediaItemIdentityResolver::itemOfItsPlacedVideo()`. So a subtitle that arrives later, named with the
+  old number, joins the video and not the episode of that number.
+
+A sync can move a file while a task works. Nothing a task writes speaks of the episode the file left:
+
+- Rename from Template reads the values of all its files at the first one, so it reads a file's own again
+  right before its rename, once it holds the file, and makes the name anew where they changed.
+- Write NFO Files asks again which episodes the video is on once it holds the file, and plans anew.
+- The write that records a rename, a move, or a converted file reads the file's item under the write lock,
+  so the new row is on the episode the file is on then.
+
+A file whose name holds no number and that no Sonarr lists stays on no episode.
+
 ### A file replaced under its own name keeps its item
 
 A file replaced under the same name, so that its size or its time changes, is a changed file: the
 scan closes the old row as `changed` and inserts a new row, which takes the item of the row it
-replaces. An episode, a track, a film, and an extra find that item again by their numbers, their
-part, or their key. A file whose item is one of its own, of the kind `dedicated`, finds nothing by
+replaces. A track, a film, and an extra find that item again by their numbers, their
+part, or their key, and so does an episode that is on the episode its name numbers. An episode file that
+Sonarr, Reorder Files, or a person put on another episode stays there too
+(`LiveFileRegistrar::keptByReplacement()`), because an upgrade under the same name is a new version of the
+same episode, and Sonarr's next read moves it where Sonarr says otherwise. Two files that swapped their
+whole names are no replacement: the bytes at each path came from the other, so each goes by its new name.
+A file whose item is one of its own, of the kind `dedicated`, finds nothing by
 those, so `LiveFileRegistrar::insertNewFileRow()` passes the replaced row on, and
 `MediaItemIdentityResolver` gives the new row that row's dedicated item wherever it would
 otherwise make a dedicated item. That covers every file on a path of the Other type, a file on a
@@ -599,7 +683,7 @@ Tabularr and a choice row says a person, and a tag row says what its source says
 `TitleHistory::record()` runs a write and names the cause on the rows it added, as the merge and
 the emptied-title hand-over do, and `TitleHistory::recordOn()` does the same on a repository's
 own runner inside its transaction, which names Tabularr on the choices that Shorten Long Paths
-for Windows keeps, on the episode matches Rename Episodes carries to a file's new episodes, on
+for Windows keeps, on the episode matches a rename carries to a file's new episodes, on
 the answers a provider fetch takes back when a series' record changes, and on the match of an
 episode a purge removes. A provider choice row that holds no choice, as hiding a title and
 showing it again leaves one, writes no row when it is added or deleted. SQLite refuses to drop or
@@ -817,7 +901,9 @@ whatever number the server gives it, because that entry is the episode the serve
 row keeps the server's own season and episode numbers, which an NFO file or an absolute order makes
 differ from the file's name, and changes no number of the episode itself. A file of several episodes,
 or an episode whose entry holds a second item, takes no row the server numbers differently, so no
-episode carries another episode's name. A server such as Plex lists a file of two episodes, such
+episode carries another episode's name. A server gives a file named by its air date no episode number at
+all where it finds no episode by that date, and such a row names no other episode, so a file of several
+episodes keeps it on the first. A server such as Plex lists a file of two episodes, such
 as `S01E01E02`, as two leaves that share the file, and when the app reads that name as one episode,
 the leaf of the second episode finds the file's single entry. It takes that entry only while no row
 of the same connection on it names the entry's own number, and the leaf that names the entry by its

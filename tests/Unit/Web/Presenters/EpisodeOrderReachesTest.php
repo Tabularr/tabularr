@@ -924,6 +924,32 @@ final class EpisodeOrderReachesTest extends TestCase
     }
 
     /**
+     * While Plex is still applying the order Set Episode Order set, the count of the files it shows
+     * wrong is the one from before the change, which the cell shows no longer, so the .plexmatch panel
+     * of that order offers no hints from it and says Not yet with the reason, whether every file has
+     * its own number in the order or not. It offers its action again with the first count after it.
+     */
+    public function testThePlexmatchPanelWaitsWhilePlexIsStillApplyingTheOrder(): void
+    {
+        $lines = [self::dvd(), self::aired(), self::tvdb()];
+        foreach ([1 => 3, 2 => 2] as $card => $another) {
+            $users = [self::tabularr($card), self::plex($card, [0, 1, 2], connectionKey: 'plex_main')];
+            $shows = new EpisodeServerShows(2, 'Plex Main', 'plex', 10, $another, 0, true, 'Plex');
+            $panel = static fn(EpisodeServerShows $now, int $of): EpisodeOrderReach => self::named(self::row($lines, $users, [$now])->reaches($of, new DateFormatter()), '.plexmatch Files');
+
+            $updating = $panel($shows->withApplying('at 10:58 AM'), $card);
+            self::assertSame(
+                [EpisodeOrderReach::NOT_YET, 'Not yet', null, 'Plex Main is still applying this order, so Tabularr cannot tell yet which files it shows wrong.'],
+                [$updating->state, $updating->stateWords(), $updating->action, $updating->why],
+            );
+            self::assertSame(EpisodeOrderPanelAction::WritePlexmatch, $panel($shows, $card)->action, 'The cell says no longer Updating.');
+            self::assertSame(EpisodeOrderReach::NOT_POSSIBLE, $panel($shows->withApplying('at 10:58 AM'), 0)->state, 'An order Plex does not show says so still.');
+        }
+        $none = new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex', applyingAt: 'at 10:58 AM');
+        self::assertSame(EpisodeOrderReach::NOT_YET, self::named(self::row($lines, [self::tabularr(2), self::plex(2, [0, 1, 2])], [$none])->reaches(2, new DateFormatter()), '.plexmatch Files')->state, 'A count from before the change does not say that no hint is needed.');
+    }
+
+    /**
      * m519g: a run of Write .plexmatch Files that found no line for the series is remembered, and the
      * panel keeps its button but shows it off, with the run's reason as its tooltip, on the order
      * whose files Plex shows wrong and on an order with files at other numbers alike.

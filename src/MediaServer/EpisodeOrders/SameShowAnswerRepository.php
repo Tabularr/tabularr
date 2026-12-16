@@ -66,15 +66,19 @@ class SameShowAnswerRepository
 
     /**
      * Whether the last check of an item found that this GUID names another show, whatever else the
-     * answer rests on, for a page that says what was found and asks the server nothing.
+     * answer rests on, for a page or a run that says what was found and asks the server nothing more.
      *
+     * @param string $connection The connection's key in config.json, such as `plex-1`.
      * @return Result<bool>
      */
-    public function namesAnother(int $connectionId, string $remoteId, string $guid): Result
+    public function namesAnother(string $connection, string $remoteId, string $guid): Result
     {
         $row = $this->runner->fetchOne(
-            'SELECT answer FROM "runtime"."mediaserver_same_show_checks" WHERE connection_id = :connection_id AND remote_id = :remote_id AND guid = :guid',
-            [':connection_id' => [$connectionId, SQLITE3_INTEGER], ':remote_id' => [$remoteId, SQLITE3_TEXT], ':guid' => [$guid, SQLITE3_TEXT]],
+            'SELECT k.answer
+               FROM "runtime"."mediaserver_same_show_checks" k
+               JOIN connections c ON c.id = k.connection_id AND c.deleted_at IS NULL
+              WHERE c.config_key = :config_key AND k.remote_id = :remote_id AND k.guid = :guid',
+            [':config_key' => [$connection, SQLITE3_TEXT], ':remote_id' => [$remoteId, SQLITE3_TEXT], ':guid' => [$guid, SQLITE3_TEXT]],
             'what the last same show check of an item found',
             LogCategory::forClass(self::class),
         );

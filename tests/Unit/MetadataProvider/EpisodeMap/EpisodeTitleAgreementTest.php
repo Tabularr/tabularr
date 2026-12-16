@@ -144,6 +144,10 @@ final class EpisodeTitleAgreementTest extends TestCase
     public static function fileNames(): array
     {
         return [
+            'Sonarr\'s name of a daily file' => ['Your Home (2020) - 2020-12-04 - [CMv1][WEBDL-1080p][AAC 2.0][x265] - #YourHomeMud -TorrentResQ.mkv', '#YourHomeMud'],
+            'a daily release'               => ['Some.Talk.2020.08.21.A.Guest.1080p.WEB.h264-GRP.mkv', 'A.Guest.'],
+            'a daily release with no title' => ['Goedam.2020.08.21.Bluray-1080p.mkv', ''],
+            'a date no calendar has'        => ['Some Talk - 2020-13-41 - A Guest.mkv', ''],
             'a group of letters'       => ['Happy Endings - S01E02 - [Bluray-1080p] - Bo Fight -GROUP.mkv', 'Bo Fight'],
             'a group with an underscore' => ['Sailor Moon (1992) - S01E04 - 004 - [DVD][10bit][x265] - Learn How to Be Skinny from Usagi -Koten_Gars.mkv', 'Learn How to Be Skinny from Usagi'],
             'a group with a dash'      => ['Yu-Gi-Oh! Duel Monsters (2000) - S01E01 - 001 - [SDTV][x265] - The Heart of the Cards -F-R.mkv', 'The Heart of the Cards'],

@@ -43,7 +43,8 @@ Open it from the right-click menu: *Rename…* on one file, *Rename Selected Fil
 6. It shortens a name that is too long for the folder if *Long Name Handling* says so, leaving room for the longest sidecar.
 7. When another file already has the name, the file is skipped. A file of the same rename that gives the name up is renamed first, so names that move along, such as episode 1 to 2 and 2 to 3, all land. Files that trade names in a circle, such as 1 to 2 and 2 to 1, are marked in the dialog, and *Rename* stays off until one of them gets a name no file has. In *List* mode with *Auto Resolve Conflicting Names* on, it takes the first free numbered name instead. A numbered name that is too long is shortened in its title, in front of the number, so it keeps the number. When the title cannot be cut short enough, the file is skipped with "The new name is too long".
 8. It writes the file's move down for *Undo Rename*, renames the file, and then renames its sidecars. When it cannot write the move down, such as when the disk that holds Tabularr's data folder is full, the file keeps its name and the result says so. When the rename itself fails, the move is taken out of the list again, so *Undo Rename* never lists a rename that was not made. *Details* in the task monitor lists each sidecar under its video by its new name, with its old name when you point at it, and a long name wraps onto more lines there.
-9. If you checked *Ask Connections to Rescan* in the dialog, it asks the connections that cover the renamed titles to rescan them when the run ends.
+9. A video whose new name has another episode number moves to [that episode](/manual/media-table/episode-orders#why-a-series-can-have-the-wrong-episodes) in Tabularr.
+10. If you checked *Ask Connections to Rescan* in the dialog, it asks the connections that cover the renamed titles to rescan them when the run ends.
 
 ### Undo
 

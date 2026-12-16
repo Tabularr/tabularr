@@ -829,6 +829,7 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
             $this->owedPaths ?? self::createStub(ServarrOwedPathSender::class),
             $this->keepsOwedReads ? $this->owedReads($factory) : self::createStub(\App\MediaManager\MediaManagerOwedReads::class),
             self::createConfiguredStub(\App\Library\Identity\AbsoluteEpisodeLinks::class, ['linkTitle' => \App\Core\Models\Result::successWithArray([])]),
+            self::createConfiguredStub(\App\MediaManager\SonarrFilePlacer::class, ['place' => \App\Core\Models\Result::successWithArray(['files' => [], 'entries' => []]), 'withAnotherFilesRecord' => \App\Core\Models\Result::successWithArray([])]),
             new ServarrHistoryLookup(new ServarrHistoryClient($this->logger, $http, $failures), $this->logger),
         );
     }

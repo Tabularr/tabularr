@@ -1140,9 +1140,9 @@ disagrees with Sonarr's titles of the episodes the file holds, by `EpisodeTitleA
 Sonarr's episode rows name the file's record (`mediamanager_entries.remote_file_id`), those episodes
 are the ones the file holds, so their titles are compared, and a file whose name's season and episode
 numbers, such as S01E02, give none of them is named for another episode whatever its title, as a
-release's own name Sonarr imported onto another episode. Rename in Sonarr gives it Sonarr's name, and
-the scan keeps the renamed file's media item on the episode of its old name, which is why the numbers
-in the name and not the episode the item sits on are compared. That one
+release's own name Sonarr imported onto another episode. Rename in Sonarr gives it Sonarr's name. The
+numbers in the name are compared and not the episode the file's item is on, because the sync puts the
+file on Sonarr's episode whatever its name says. That one
 comparison also gives the Same chips and the rename sentence of the dialog of the files a media server
 shows wrong, so a cell that reads Same never stands beside an offer to rename. Two titles disagree
 when their words differ. Letter case, punctuation, colons, spacing, and accents do not count, because
@@ -1165,8 +1165,8 @@ file's series, because the read names the files by their old names, and a media 
 kept read through `MediaServerKeptReadWatch` when it sees a file of the series at a path the read does
 not hold, as after Sonarr renamed the file on its own.
 
-A file's own episode title, the words after its number with the release's tags taken off, decides
-its match where it names exactly one of the provider's episodes, by the same name or one at least
+A file's own episode title, the words after its number, or after the air date a daily series' file has in
+place of a number (`AirDateName`), with the release's tags taken off, decides its match where it names exactly one of the provider's episodes, by the same name or one at least
 0.85 alike, such as "The End" for "The End?", but a title that is a name and a Roman numeral, such
 as Atomic Puppet's "AP vs. Disastro II", names the second of that name where another file's title
 names it whole. `EpisodeMatchRun::titleTarget()` reads it. The title
@@ -1382,22 +1382,34 @@ disagrees.
   Sonarr keeps a record's ID when it renames or moves the file and the scan sees the new path later. A
   file whose record Sonarr dropped while it stays on disk is then one Sonarr does not manage, so its
   own name is its evidence and Choose Episodes offers it. The file and the identity chain stay.
-  The Sonarr sync keeps on each episode's row the record of the file Sonarr has on it, its
+- The Sonarr sync keeps on each episode's row the record of the file Sonarr has on it, its
   `episodeFileId`, in `mediamanager_entries.remote_file_id`, and `SonarrFilePlacement` gives a file the
-  episode whose row names its record, where that is another episode than the one its file name
-  numbers, as where Sonarr kept a release's own name (its Rename Episodes setting is off) and a
-  person, Reorder Files, or a scene mapping put the file on another episode. The file then takes that
-  episode's numbers, `FileEpisode::sonarrSeason()` and `sonarrNumber()`, and its name and date, and
-  the number in its name counts on no provider's order. A file of several episodes has its entries
-  paired with the episodes that name its record in the order of their numbers, and an entry that
-  holds a file Sonarr has on the entry's own episode stays there, whatever episode another of its
-  files is on. `SonarrFilePlacement` is the one place that reads this, so the matcher, the warning of
-  files named for other episodes, Reorder Files, the wrong episode guard, a server's cell, and the
-  cell's dialog agree. Without it there, a server that shows the episode the file name numbers would
-  count as right. The sync takes the record off the row of an episode Sonarr lists no longer, as after
-  TheTVDB gave the episode another number. A row read before Tabularr kept the record names none until
-  the next Get Latest from Media Managers, and a file no row names is placed by the season and number
-  of its name, which Sonarr's import gave it.
+  episode whose row names its record. That is another episode than the one its file name numbers where
+  Sonarr kept a release's own name (its Rename Episodes setting is off) and a person, Reorder Files, or a
+  scene mapping put the file on another episode, and where the name holds no number, as a daily file named
+  by its air date. The sync then puts the file itself on that episode, `SonarrFilePlacer`, so its media
+  entry, the media table, Rename from Template, Write NFO Files, and the Episode Matching card agree, as
+  [MEDIA_IDENTITY.md "A file on the episode Sonarr has it
+  on"](MEDIA_IDENTITY.md#a-file-on-the-episode-sonarr-has-it-on) says. It does so in every sync that
+  stores a series' files and episodes, and the first full read after the update puts the files of the
+  whole library right. The sync takes the record off the row of an episode Sonarr lists no longer, as
+  after TheTVDB gave the episode another number. A row read before Tabularr kept the record names none
+  until the next Get Latest from Media Managers, which the database update leaves owed, and a file no row
+  names is placed by its name.
+- A file that is not on Sonarr's episode yet, because its rename or its move is newer than Sonarr's read,
+  still takes that episode's numbers, `FileEpisode::sonarrSeason()` and `sonarrNumber()`, and its name and
+  date. A file of several episodes has its entries paired with the episodes that name its record in the
+  order of their numbers, and an entry that holds a file Sonarr has on the entry's own episode stays
+  there, whatever episode another of its files is on. `SonarrFilePlacement` is the one place that reads
+  this, so the matcher, the warning of files named for other episodes, Reorder Files, the wrong episode
+  guard, a server's cell, and the cell's dialog agree.
+- A name that numbers another episode than Sonarr's gives the file no number on any provider's order,
+  before and after the file is placed, because neither the number in its name nor the number of Sonarr's
+  episode is the file's own there (`FileNamedOtherwise::numbersOther()`). The card's warning reads the
+  same comparison, so it still counts such a file and offers Rename in Sonarr.
+- A media server numbers such a file by its name, so it shows the file as another episode, and its cell and
+  dialog say so. A server that plays two files as versions of one episode, where Sonarr has them on two,
+  keeps one row for both, and `ShownEpisodeRepository` counts each file of the row by its own episode.
 - On TheTVDB's aired order, `EpisodeMapTitle::$sonarrOrder`, `EpisodeMatchRun::bySonarr()` gives each
   such file the episode Sonarr has it on before anything else, a person's answer included,
   and the match is `sure` with the `Sonarr` proof and whatever else agrees, Sonarr's name and date
@@ -1659,13 +1671,16 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   panel warns when the order would show fewer files right than Plex shows now, or may where only
   the files Tabularr cannot check could make it fewer (`EpisodeOrderReaches::fewer()`), as Files
   on Disk does before Rename Files to Episode Order. A server that shows
-  the series in the card's order with files wrong says In use and that the server shows the series
+  the series in the card's order with files wrong says Set and that the server shows the series
   in this order, and the panel of a TVDB order Plex uses adds what Plex gets
   from TVDB, as its Done panel does. Such a panel offers no Set of another order, even one the
   server lists that has every file at its number. The `.plexmatch` panel asks
   `PlexmatchRule::refusal()`, the rule `PlexmatchDecider` writes by, over the facts
   `EpisodeOrderReaches::plexmatchFacts()` reads from the stored lists of each Plex server, so the
-  button stands only where the task would write a file. The files panel is Not possible while a
+  button stands only where the task would write a file. While a Plex server is still applying the
+  order Set Episode Order set, the panel of that order says Not yet with the reason
+  (`EpisodeOrderReaches::applyingPlex()`), because the count Tabularr holds is the one from before the
+  change. The files panel is Not possible while a
   media manager manages the series, because the manager would rename the files back, and until the
   order is set in Tabularr, because a rename gives the files the numbers of the order Tabularr uses.
   A manager manages a series while its `mediamanager_titles` row holds the manager's ID of it. A row
@@ -1693,7 +1708,18 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   Shows Another Episode and Not Matched in Settings say, and the files a person hid, because those
   settings and Hide choose what the lists and the notifications show and never what a server
   shows. It leaves the specials out of the files, as the season table does, so a panel's count is
-  the table's. A file the guard marks nothing on counts under `unknown`, and the cell says how
+  the table's. A special is
+  one the server shows in its season 0, as the dialog tells it, so a file Sonarr has on a special that the
+  server numbers by its file name as a regular episode counts. It counts files, as the dialog of the cell lists them, each once by the worst of what
+  the server shows for it: wrong before missing, and missing before not known. A second file of an
+  episode counts beside the first, and a file of two episodes, or one that two libraries of the
+  server hold, counts once. A file the server holds whose item the sync kept on no episode, as that of a
+  file of two episodes the server numbers as neither, is not known and not missing
+  (`ShownEpisodeRepository::filesHeldWithoutARow()`). An episode a server shows with no ID, no air date, and no title of its own,
+  where it gives no episode of the series an ID, as Jellyfin does that could not look the series up,
+  is not known in the cell and in the dialog alike (`ServerEpisode::tellsNothing()`). It is missing
+  where the server gives the series' other episodes their IDs, or says itself that it matched the
+  episode to nothing, as Plex does. `ServerCellAndDialogCountAlikeTest` feeds both the same answers. A file the guard marks nothing on counts under `unknown`, and the cell says how
   many are not known rather than All correct, where the server holds no TMDB, TVDB, or IMDb ID for
   any episode of the series, as Emby does for a series it shows by its file names alone, or where
   the server shows no ID that a proving match of the file names, `ShownEpisodeRepository::shownKnown()`.
@@ -1708,10 +1734,11 @@ outside the list names a half after its page, such as Episode: No Match (Wrong O
   the file everywhere else: in Compare Episodes, in an order's columns, in a panel's Not needed,
   and in Rename Files to Episode Order. `HeldEpisode::whyNotKnown()` carries the same rule to the
   dialog a cell opens, which lists those files as Not known with a sentence for each reason, and
-  `PlexmatchSeriesRepository` counts them through the same `shownKnown()` for the `.plexmatch` tasks, which write no file and say
-  why while Plex shows no file wrong but some are not known (`PlexmatchRefusal::NotKnown`).
+  `PlexmatchSeriesRepository` takes the cell's own counts, `ShownEpisodeRepository::seriesOnServers()`,
+  for the `.plexmatch` tasks, so a task never skips what the card offers it for. They write no file and
+  say why while Plex shows no file wrong but some are not known (`PlexmatchRefusal::NotKnown`).
 - A file of several episodes that a server shows as fewer, as Jellyfin and Emby show a double episode,
-  is not known once in the cell and in its dialog, by `ShownEpisodeRepository::severalAsFewer()` and
+  is not known once in the cell and in its dialog, by `ShownEpisodeRepository::notRight()` and
   `HeldEpisode::SEVERAL`, and its other episodes are not missing. Only a video file holds an episode
   there, so a subtitle beside one is never a file the server misses.
 - The season table of each row has a row for On Disk, each counted TMDB order, and each counted

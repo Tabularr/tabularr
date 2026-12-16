@@ -845,7 +845,9 @@ describes, so no episode carries another episode's name.
   it sorts an anime series kept under absolute numbers into seasons.
 - A file of several episodes, or an episode whose entry holds a second item, such as the second
   part of a split episode, is skipped when the server's numbers name no entry of its item,
-  because the row could name only one of the episodes.
+  because the row could name only one of the episodes. Where the server gives the file no episode number
+  at all, as Plex, Jellyfin, and Emby do for a file named by its air date whose date they find no episode
+  of, the row names no other episode, so a file of several episodes keeps it on the first of them.
 - Plex lists a file of two episodes, such as `S01E01E02`, as two leaves that share the file, and
   when the app reads that name as one episode, the second leaf's numbers name no entry of the
   file, which has a single entry. That leaf attaches there only while no row of the same connection on the
@@ -1229,7 +1231,7 @@ for Jellyfin and Emby, whose differences [Jellyfin and Emby display orders](#jel
 | `OrderOutcome` | Says what a Set did of one series: the watch marks, then what `OrderShown` found. Its `kind` is a warning only for a fault of the run, while its `rowKind()`, the tone Set in Media Servers draws the row in, is a warning also when the server's list puts files at another episode, because a person has to look at those files. |
 | `KeptOrderRepository` | Keeps what the dialog read of each series, and each metadata service listing, in `runtime.db`. |
 | `KeptShowOrders` | Answers the port from a series' kept read, and asks the server only for what the read lacks. |
-| `JellyfinFamilyShowOrders` | Reads a Jellyfin or Emby series' `DisplayOrder` and episodes, sets `DisplayOrder` through `JellyfinFamilyItemEditor`, and reads the series back. |
+| `JellyfinFamilyShowOrders` | Reads a Jellyfin or Emby series' `DisplayOrder` and episodes, sets `DisplayOrder` through `JellyfinFamilyItemEditor`, and reads the series back. It reads Emby's episodes as no user, because Emby folds the versions of an episode into one item for a user, and the others would then read as files Emby does not hold. |
 
 The tasks, the dialogs, Undo, the marks of the Episode Matching card, and the task log are the same for
 every server: `SetEpisodeOrderSystemTask` runs `EpisodeOrderRunner` on the connection the dialog names, and
@@ -1385,8 +1387,12 @@ while another step shows, so Back keeps its scroll and every check and choice.
   another show with the Fix Match step, the same show that the next sync of Plex takes, or that
   Tabularr could not check, with why. It writes nothing of the series, and where it finds the same
   show it forgets a kept answer that says otherwise, so the next sync takes the GUID. A card asks Plex
-  nothing, so its panel names another show only where a sync found one, and says otherwise that the ID
-  is new and that the next sync checks it (`SameShowCheck::cardSentence()`). A new GUID under
+  nothing, and a run asks only for the series' items, so both name another show only where a sync found
+  one (`EpisodeOrderPlanner::shows()`), and say otherwise that the ID is new and that the next sync
+  checks it. Where Tabularr keeps fewer than three episodes of the series of every provider no sync can
+  check it, so the card, a run, and the dialog say the same: that Tabularr could not check and why, and to
+  look at the series in Plex (`EpisodeOrderPlanner::tooFewToCheck()`). Jellyfin and Emby number the
+  episodes by the files and hold no new ID back, so they have no such case. A new GUID under
   the same title, year, and IDs is written, as when Plex gives a show a new GUID of its own, so a sync does not see a move between two shows of one title and one year,
   and `EpisodeOrderPlanner::plan()` sees it instead: the list of an order a Plex server reads for
   the show is the new show's, and `EpisodeOrderPlanner::listsAnotherShow()` refuses the series where
@@ -1570,7 +1576,7 @@ things that write one, and a scan never does. `PlexmatchReader` is the port, and
 | `PlexmatchNoLineRepository` | Keeps in `runtime.mediaserver_plexmatch_no_lines` why a live run of Write .plexmatch Files found no line for a series, one row for each Plex connection that holds it, with a fingerprint of what the run planned from: the series and its episodes as the connection's last sync stored them, and the episode each file holds. The series' card shows Write .plexmatch Files off with the run's reason while the fingerprint matches, so a sync that changes the series or a new answer for a file turns it on again, and a later run that decides otherwise deletes the rows. |
 | `PlexmatchOrderChange` | Empties the app's file of a series whose hints hold another order when Set Episode Order in Media Servers sets an order, because Plex keeps the numbers hints gave after the order changes, and asks Plex to scan the folder. |
 | `PlexmatchSharedFolder` | Names, for the Set Episode Order dialog, the other Plex connections that read the folder of a series whose hints the set empties, and the files the hints number. Such a server shows the series in the order the hints hold, so once they are emptied it shows those files as the wrong episode, and the dialog says so beside the server it sets. It reads only what Tabularr stored. |
-| `PlexmatchShownWrong` | Gives the places of the files a Plex server shows wrong, from the numbers the server's last sync stored for each file in `mediaserver_entries` (`PlexmatchSeriesRepository::listedOn()`), so Write .plexmatch Files plans with no read of the server. Only where the sync stored the series in another order than the one Plex shows it in now does it read Plex's listing, through `EpisodeOrderPlanner`. |
+| `PlexmatchShownWrong` | Gives the places of the files a Plex server shows wrong, from the numbers the server's last sync stored for each file in `mediaserver_entries` (`PlexmatchSeriesRepository::listedOn()`), so Write .plexmatch Files plans with no read of the server. It reads Plex's listing, through `EpisodeOrderPlanner`, only where the sync stored the series in another order than the one Plex shows it in now, and where the stored numbers place fewer files than Plex shows wrong, as for the second of two files Plex plays as versions of one episode, whose own episode no stored row shows. |
 | `PlexmatchUpkeep` | Rewrites the lines of the files the app renames itself, with their numbers where a rename to an order changes those. |
 | `PlexmatchNumbers` | Says which numbers the app's file gives a series' files, and whether another one is there. |
 | `PlexmatchCarry` | Takes the file along when the app moves a whole series folder. |

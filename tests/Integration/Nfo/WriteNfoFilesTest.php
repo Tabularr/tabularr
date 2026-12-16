@@ -29,15 +29,22 @@ use App\MetadataProvider\Models\ExternalIdScheme;
 use App\Nfo\OtherWriters\NfoOtherWriterStatus;
 use App\Nfo\Writing\NfoMark;
 use App\Nfo\Writing\NfoXml;
+use App\Tasks\Batch\Locking\FileMutationClaim;
+use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\ItemResolution;
 use App\Tasks\Batch\Results\MetadataChangeFact;
 use App\Tasks\Batch\Results\MetadataChangeKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\Models\TaskResultProfile;
+use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\User\Metadata\WriteNfoFiles;
+use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\FileTransferFactory;
 use Tests\Support\FixedInstallationId;
 use Tests\Support\NfoWriterDatabaseTest;
 use Tests\Support\RunOptionsFactory;
@@ -291,6 +298,29 @@ final class WriteNfoFilesTest extends NfoWriterDatabaseTest
 
         self::assertTrue($task->processItem($item)->isFailureOrNoOp());
         self::assertFileDoesNotExist($this->episodeFile());
+    }
+
+    /** A sync with Sonarr can put the video on another episode while the run waits for the file, and the NFO file is of that one. */
+    public function testAVideoPutOnAnotherEpisodeWhileTheRunWaitsGetsTheFileOfThatEpisode(): void
+    {
+        $this->sonarr();
+        $task = $this->task();
+        $item = $this->item(substr($this->episodeFile(), 0, -4) . '.mkv');
+        $queue = self::createStub(TaskQueueRepository::class);
+        $queue->method('tryClaimFileForProcessing')->willReturnCallback(function (): Result {
+            $this->exec('UPDATE media_entries SET number = number + 40 WHERE id IN (SELECT media_entry_id FROM media_entry_items)');
+
+            return Result::successWithBool(true);
+        });
+        $batch = new BatchContext([$item]);
+        $batch->setFileMutationClaim(new FileMutationClaim($queue, FileTransferFactory::silentLogger(), 82, new TaskDeadline(new SettableMonotonicClock())));
+        (new \ReflectionProperty(AbstractBatchProcessor::class, 'currentBatch'))->setValue($task, $batch);
+        $before = (int) $this->db->querySingle('SELECT me.number FROM media_entries me JOIN media_entry_items mei ON mei.media_entry_id = me.id');
+
+        $result = $task->processItem($item);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertStringContainsString('<episode>' . ($before + 40) . '</episode>', (string) file_get_contents($this->episodeFile()));
     }
 
     public function testAReadOnlyLibraryKeepsItsSeriesFile(): void

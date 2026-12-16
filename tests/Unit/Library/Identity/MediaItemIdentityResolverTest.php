@@ -190,6 +190,7 @@ final class MediaItemIdentityResolverTest extends TestCase
             $rows[] = ['id' => $index + 1, 'file_path' => $video, 'file_extension' => 'mkv', 'media_item_id' => 900 + $index, 'item_kind' => MediaItemKind::ENTRY, 'item_part' => $index + 1];
         }
         $identity->method('findLiveTitleFiles')->willReturn(Result::successWithArray($rows));
+        $identity->method('findLiveVideosNamed')->willReturn(Result::successWithArray([]));
         $identity->expects(self::once())->method('findExactItemForEntries')
             ->with(600, [81], $part)->willReturn(Result::successWithNullableInt(920));
 
@@ -208,6 +209,7 @@ final class MediaItemIdentityResolverTest extends TestCase
         }
         $identity->method('findMediaVolume')->willReturn(Result::successWithNullableInt(80));
         $identity->method('findMediaEntry')->willReturn(Result::successWithNullableInt(null));
+        $identity->method('findLiveVideosNamed')->willReturn(Result::successWithArray([]));
         $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
         $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Series);
         $resolver = $this->makeResolver($identity, $mediaTypeClassifier);

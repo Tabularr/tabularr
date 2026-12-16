@@ -507,7 +507,7 @@ class OrderTargetRepository
         $fitting = $this->runner->fetchAll(
             'SELECT DISTINCT media_title_id FROM metadataprovider_titles WHERE ' . $in->sql . ' AND service = :service AND episode_order = :aired AND episodes_fit = 1',
             $in->bindings + [':service' => [$service, SQLITE3_TEXT], ':aired' => [EpisodeOrder::Aired->value, SQLITE3_TEXT]],
-            'series that fit the aired order',
+            'series with every file at its own number in the aired order',
             LogCategory::forClass(self::class),
         );
         if ($fitting->isFailure()) {

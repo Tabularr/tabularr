@@ -116,7 +116,7 @@ Plex changes the two files while it runs. A copy taken in the middle of that can
 
 Do nothing for a show that has ended, or whose numbers are the same on TMDB. What Plex has stays.
 
-Plex still lists TVDB's orders for a show, under names such as `Deprecated - TheTVDB (Aired)`, `Deprecated - TheTVDB (DVD)`, and `Deprecated - TheTVDB (Absolute)`, which Plex writes without `Deprecated -` for a show it shows in TMDB's order, and you can still set a show to one of them in Plex or with Tabularr. Whatever Plex calls them, Plex gets no new data for them: episodes added and changes made at TVDB after December 3, 2026 do not reach Plex in those orders. So one of them suits a show that has ended, whose episodes Plex holds already, and not a show that is still running.
+Plex still lists TVDB's orders for a show, under names such as `Deprecated - TheTVDB (Aired)`, `Deprecated - TheTVDB (DVD)`, and `Deprecated - TheTVDB (Absolute)`, which Plex writes without `Deprecated -` for a show it shows in TMDB's order, and you can still set a show to one of them in Plex or with Tabularr. Whatever Plex calls them, Plex gets no new data for them: episodes added and changes made at TVDB after December 3, 2026 do not reach Plex in those orders. So in one of them a show that has ended keeps the episodes Plex holds already, and a show that is still running gets no new ones.
 
 For a show that is still running and that Plex numbers in TVDB's order, come back when a new season starts. Check that its episodes have the right names. If they do not, choose one of the next three.
 
@@ -195,7 +195,7 @@ It is a small text file in the show's folder that tells Plex which episode a vid
 
 <!-- /fold -->
 
-This suits a show whose files are not at their episode numbers in any order Plex lists. Each line names one file and the TMDB episode it holds, so the show stays on TMDB's order and every file with a line shows the right episode.
+Use it for a show whose files are not all at their own episode numbers in any order Plex lists. Each line names one file and the TMDB episode it holds, so the show stays on TMDB's order and every file with a line shows the right episode.
 
 Tabularr writes the file with [Write .plexmatch Files](/manual/metadata-tasks/write-plexmatch-files), for the episodes it is sure of, and takes it away with [Remove .plexmatch Files](/manual/metadata-tasks/remove-plexmatch-files). It saves what you watched first and puts it back after.
 

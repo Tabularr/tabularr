@@ -965,8 +965,7 @@ class MediaFileLifecycleRepository
             return ['ok' => false, 'error' => 'File record not found (id=' . $oldMediaFileId . ').'];
         }
 
-        $mediaItemId = $oldFile->mediaItemId;
-        if ($mediaItemId < 1) {
+        if ($oldFile->mediaItemId < 1) {
             return ['ok' => false, 'error' => 'Invalid media_item_id on source record.'];
         }
 
@@ -986,9 +985,7 @@ class MediaFileLifecycleRepository
         $reason = PathNormalizer::sameFolder($oldFile->filePath, $newPath) ? DeleteReason::RENAMED : DeleteReason::MOVED;
         $movedResult = $this->mediaWriteTransaction->run(function () use (
             $reason,
-            $oldFile,
             $oldMediaFileId,
-            $mediaItemId,
             $newPath,
             $newFilename,
             $newExtension,
@@ -998,6 +995,17 @@ class MediaFileLifecycleRepository
             $edgeHash,
             $itemOf
         ): array|Result {
+            // The row is read again under the write lock, because a sync with Sonarr can put the file on
+            // another episode's item meanwhile, and the new row would go back to the one it left.
+            $current = $this->mediaFileRepository->findFileById($oldMediaFileId);
+            if ($current->isFailure()) {
+                return Result::databaseFailure($current->getMessage())->withCategory(LogCategory::forClass(self::class));
+            }
+            $oldFile = $current->getValue();
+            $mediaItemId = $oldFile->mediaItemId ?? 0;
+            if ($oldFile === null || $mediaItemId < 1) {
+                return Result::databaseFailure('The moved file has no item in the library any more.')->withCategory(LogCategory::forClass(self::class));
+            }
             $deleted = $this->softDeleteFile($oldMediaFileId, $now, $reason);
             if ($deleted->isFailure()) {
                 return $deleted;
