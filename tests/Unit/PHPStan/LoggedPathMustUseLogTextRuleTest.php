@@ -9,14 +9,14 @@ use PHPStan\Testing\RuleTestCase;
 use Tests\PHPStan\Rules\LoggedPathMustUseLogTextRule;
 
 /**
- * extends RuleTestCase<LoggedPathMustUseLogTextRule>
+ * @extends RuleTestCase<LoggedPathMustUseLogTextRule>
  */
 final class LoggedPathMustUseLogTextRuleTest extends RuleTestCase
 {
     private const string MESSAGE = 'A path is written into a log or Result message without LogText::path(), so a Windows path '
         . 'shows with forward slashes. Write it as LogText::path($path). See App\\Core\\Logging\\LogText::path().';
 
-    /** var list<string> */
+    /** @var list<string> */
     private array $exemptNamespaces = [];
 
     protected function getRule(): Rule
