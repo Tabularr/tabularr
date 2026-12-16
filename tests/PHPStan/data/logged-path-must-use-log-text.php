@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\PHPStan\data;
 
+use App\Core\Logging\BootError;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -77,6 +78,11 @@ final class PlainPathMessages
     public function oneOfTwoPaths(string $sourcePath, string $targetPath): void
     {
         $this->logger->info('Moved ' . LogText::path($sourcePath) . ' to ' . $targetPath);
+    }
+
+    public function aStartLog(string $path): void
+    {
+        BootError::log($path . ' did not answer.', 'index', 'WARNING');
     }
 }
 

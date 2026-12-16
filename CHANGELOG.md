@@ -231,16 +231,28 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Connections — No automatic request asks a media server to read a whole library.** Tabularr no
+  longer asks Plex to refresh a library's own folder in full, or a folder that holds one, and no
+  longer asks Plex, Jellyfin, or Emby on its own to scan a library's own folder, because either reads
+  the whole library. A renamed, copied, or changed title folder is still asked for as before. A
+  request left out is written to the log with its folder and the work that asked for it. A rescan you
+  ask for with Ask Connections to Rescan, and the Refresh All Metadata that Plex provider setup sends
+  when you give a library an agent, still reach the whole library. A file that lies in a library's own
+  folder, outside any title folder, is now found by the server's own folder watch or scheduled scan.
 - **Diagnostics — A Windows path is named with backslashes.** On a Tabularr that runs on Windows, the
-  messages on the Events page and the closing lines of a run named a path of Tabularr's own with
-  forward slashes, such as `C:/media/Movies`, where Settings shows `C:\media\Movies`. They now name it
-  as Settings does. Paths on Linux and a Mac do not change.
+  messages on the Events page, the logs, and the closing lines of a run named a path of Tabularr's own
+  with forward slashes, such as `C:/media/Movies`, where Settings shows `C:\media\Movies`, and a
+  message that named two paths could write one each way. Every message now names a path as Settings
+  does. A library on a Windows share, entered as `\\nas\media`, shows as `\\nas\media` in Settings and in
+  messages too, where it showed as `//nas/media`. Paths on Linux and a Mac do not change, and a path
+  that starts with `//` there keeps its slashes, because it is a path of its own.
 - **UI — The media panel shows what a live update changed.** When a sync or a task changes the row you
   selected in the Media Table, such as a new title or a film Radarr let go, the media panel beside it
   now shows the change without a new click. It keeps its open tab, where it is scrolled to, and the
   focus. When the file is no longer in the library, the panel closes as it does when you close it.
   With several rows checked, the open Files or Totals tab of the panel shows what a live update changed
-  in a checked file, such as its size, in the same way.
+  in a checked file, such as its size, in the same way, and the size of the checked files above it
+  changes at the same moment, so the two always agree.
 - **Library — Shorten the Title Folder shortens a folder whatever ID its name holds.** This option of
   Shorten Long Paths for Windows kept a folder's name when it held no ID that each media server reads,
   and it did not know that Jellyfin reads an ID such as `{tvdb-371980}` since 12.0. With the option on,

@@ -2507,6 +2507,19 @@ describe('the warning dot in the master list', () => {
         expect(dotOf('lib1').hidden).toBe(false);
     });
 
+    /** A Windows path is shown with backslashes, so the row is matched by the stored form the code element carries. */
+    it('marks the library by the stored form of a path shown with backslashes', () => {
+        mod.initLibrariesPage();
+        paintList();
+        document.querySelector('.library-reachability-list:not(.library-reachability-list--unchecked)').innerHTML =
+            '<li><code data-stored-path="//nas/media">\\\\nas\\media</code></li>';
+        document.querySelector('.library-path-row[data-path-library-key="lib1"]').dataset.pathPath = '//nas/media';
+
+        settle();
+
+        expect(dotOf('lib1').hidden).toBe(false);
+    });
+
     /** An unchecked path was never observed to be unopenable, so it accuses no library. */
     it('leaves the library whose path was not checked unmarked', () => {
         mod.initLibrariesPage();

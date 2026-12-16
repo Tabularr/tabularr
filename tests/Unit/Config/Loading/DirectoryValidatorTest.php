@@ -339,8 +339,8 @@ final class DirectoryValidatorTest extends TestCase
 
         self::assertTrue($result->isFailure());
         $reported = $this->reported();
-        self::assertStringContainsString('Log folder does not exist: ' . $this->tempRoot . '/no-such-logs', $reported);
-        self::assertStringContainsString('Db folder does not exist: ' . $this->tempRoot . '/no-such-db', $reported);
+        self::assertStringContainsString('Log folder does not exist: ' . PathNormalizer::forDisplay($this->tempRoot . '/no-such-logs'), $reported);
+        self::assertStringContainsString('Db folder does not exist: ' . PathNormalizer::forDisplay($this->tempRoot . '/no-such-db'), $reported);
     }
 
     /**
@@ -473,8 +473,8 @@ final class DirectoryValidatorTest extends TestCase
         self::assertTrue((new DirectoryValidator())->validate($config)->isSuccess());
 
         $reported = $this->reported();
-        self::assertStringContainsString('Library path does not exist: ' . $first, $reported);
-        self::assertStringContainsString('Library path does not exist: ' . $second, $reported);
+        self::assertStringContainsString('Library path does not exist: ' . PathNormalizer::forDisplay($first), $reported);
+        self::assertStringContainsString('Library path does not exist: ' . PathNormalizer::forDisplay($second), $reported);
         self::assertSame(2, substr_count($reported, 'Library path does not exist'), 'one line per path, no more');
         self::assertStringNotContainsString('[ERROR]', $reported, 'a missing library path is never an error');
     }
@@ -504,8 +504,8 @@ systemd-1 {$point} autofs rw,relatime,fd=60,direct 0 0
 
         self::assertTrue($result->isSuccess());
         $reported = $this->reported();
-        self::assertStringContainsString('Library path did not mount: ' . $library . '. The share mounted on demand at ' . $point . ' did not mount', $reported);
-        self::assertStringContainsString('Trash folder did not mount: ' . $trash . '.', $reported);
+        self::assertStringContainsString('Library path did not mount: ' . PathNormalizer::forDisplay($library) . '. The share mounted on demand at ' . PathNormalizer::forDisplay($point) . ' did not mount', $reported);
+        self::assertStringContainsString('Trash folder did not mount: ' . PathNormalizer::forDisplay($trash) . '.', $reported);
         self::assertStringNotContainsString('does not exist', $reported);
         self::assertStringNotContainsString('[ERROR]', $reported);
     }
@@ -553,7 +553,7 @@ systemd-1 {$point} autofs rw,relatime,fd=60,direct 0 0
         self::assertTrue((new DirectoryValidator())->validate($config)->isSuccess());
 
         self::assertStringContainsString(
-            'Library path does not exist: ' . $missing . '. ' . $reason,
+            'Library path does not exist: ' . PathNormalizer::forDisplay($missing) . '. ' . $reason,
             $this->reported(),
         );
     }
@@ -579,7 +579,7 @@ systemd-1 {$point} autofs rw,relatime,fd=60,direct 0 0
         self::assertTrue((new DirectoryValidator())->validate($config)->isSuccess());
 
         $reported = $this->reported();
-        self::assertStringContainsString('Library path does not exist: ' . $missing . '.', $reported);
+        self::assertStringContainsString('Library path does not exist: ' . PathNormalizer::forDisplay($missing) . '.', $reported);
         self::assertStringNotContainsString('probably renamed', $reported);
         self::assertStringContainsString('a share mounted on ' . PathNormalizer::forDisplay(PathNormalizer::normalize($this->tempRoot . '/above')) . ' is not mounted now', $reported);
         self::assertStringContainsString('the next library scan of it says which', $reported);
@@ -671,8 +671,8 @@ systemd-1 {$point} autofs rw,relatime,fd=60,direct 0 0
         self::assertTrue((new DirectoryValidator())->validate($config)->isFailure());
 
         $reported = $this->reported();
-        self::assertStringContainsString('Failed to create folder: ' . $blocker . '/root', $reported);
-        self::assertStringContainsString('Failed to create folder: ' . $blocker . '/root/logs', $reported);
+        self::assertStringContainsString('Failed to create folder: ' . PathNormalizer::forDisplay($blocker . '/root'), $reported);
+        self::assertStringContainsString('Failed to create folder: ' . PathNormalizer::forDisplay($blocker . '/root/logs'), $reported);
         self::assertStringContainsString('[WARNING]', $reported, 'an uncreatable data subdirectory is a warning');
     }
 
@@ -892,7 +892,7 @@ systemd-1 {$point} autofs rw,relatime,fd=60,direct 0 0
         $result = (new DirectoryValidator())->validate($this->buildConfig(['trash_dir' => $trash]));
         self::assertTrue($result->isSuccess());
         self::assertStringContainsString('[WARNING]', $this->reported());
-        self::assertStringContainsString('Trash folder does not exist: ' . $trash, $this->reported());
+        self::assertStringContainsString('Trash folder does not exist: ' . PathNormalizer::forDisplay($trash), $this->reported());
         self::assertDirectoryDoesNotExist($trash);
         $result = (new DirectoryValidator())->validate($this->buildConfig(['log_dir' => $this->tempRoot . '/missing-log']));
         self::assertTrue($result->isFailure());
@@ -920,7 +920,7 @@ systemd-1 {$point} autofs rw,relatime,fd=60,direct 0 0
         $result = $validator->validate($config);
 
         self::assertTrue($result->isSuccess());
-        self::assertSame($silent . ' did not answer within 3 seconds, so this start skipped checking it.', $validator->silenceWarning());
+        self::assertSame(PathNormalizer::forDisplay($silent) . ' did not answer within 3 seconds, so this start skipped checking it.', $validator->silenceWarning());
         $reported = $this->reported();
         self::assertStringNotContainsString('did not answer', $reported);
         self::assertStringNotContainsString('Library path does not exist', $reported);
@@ -958,7 +958,7 @@ systemd-1 {$point} autofs rw,relatime,fd=60,direct 0 0
         self::assertSame('', $third->silenceWarning());
         $reported = $this->reported();
         self::assertSame(2, substr_count($reported, '[NOTICE]'));
-        self::assertSame(2, substr_count($reported, $silent . ' did not answer within 3 seconds,'));
+        self::assertSame(2, substr_count($reported, PathNormalizer::forDisplay($silent) . ' did not answer within 3 seconds,'));
         self::assertStringNotContainsString('[WARNING]', $reported);
 
         LaunchId::overrideForTests('launch-two');
@@ -981,7 +981,7 @@ systemd-1 {$point} autofs rw,relatime,fd=60,direct 0 0
         self::assertTrue($validator->validate($config)->isFailure());
         self::assertSame('', $validator->silenceWarning());
         self::assertStringContainsString('[WARNING]', $this->reported());
-        self::assertStringContainsString($silent . ' did not answer within 3 seconds,', $this->reported());
+        self::assertStringContainsString(PathNormalizer::forDisplay($silent) . ' did not answer within 3 seconds,', $this->reported());
     }
 
     /** A silent path stops the asking, so the paths after it are named and left unchecked too. */
@@ -1004,7 +1004,7 @@ systemd-1 {$point} autofs rw,relatime,fd=60,direct 0 0
         self::assertTrue($validator->validate($config)->isSuccess());
 
         self::assertSame(
-            $first . ' did not answer within 3 seconds, so this start skipped checking it. It also skipped ' . $second . ' and ' . $third
+            PathNormalizer::forDisplay($first) . ' did not answer within 3 seconds, so this start skipped checking it. It also skipped ' . PathNormalizer::forDisplay($second) . ' and ' . PathNormalizer::forDisplay($third)
                 . ', because it checks the paths one after another and stops at the first that does not answer.',
             $validator->silenceWarning(),
             'one line for the whole silence',
@@ -1036,7 +1036,7 @@ systemd-1 {$point} autofs rw,relatime,fd=60,direct 0 0
         self::assertSame(1, substr_count($reported, '[NOTICE]'));
         self::assertMatchesRegularExpression(
             '~This start skipped checking [^
-]*' . preg_quote($path, '~') . ', because the process that asks whether they answer did not start within 3 seconds\.~',
+]*' . preg_quote(PathNormalizer::forDisplay($path), '~') . ', because the process that asks whether they answer did not start within 3 seconds\.~',
             $reported,
         );
         self::assertStringNotContainsString('[WARNING]', $reported);
@@ -1073,7 +1073,7 @@ systemd-1 {$point} autofs rw,relatime,fd=60,direct 0 0
         $result = $validator->validate($config);
 
         self::assertTrue($result->isSuccess());
-        self::assertStringContainsString($asked . ' did not answer within 3 seconds,', $validator->silenceWarning());
+        self::assertStringContainsString(PathNormalizer::forDisplay($asked) . ' did not answer within 3 seconds,', $validator->silenceWarning());
         self::assertStringNotContainsString('Trash folder does not exist', $this->reported());
         self::assertArrayNotHasKey('Trash', $validator->writeProbes());
     }
@@ -1115,7 +1115,7 @@ systemd-1 {$point} autofs rw,relatime,fd=60,direct 0 0
 
         self::assertTrue((new DirectoryValidator(pathAnswerProbe: new HeldPathAnswerProbe()))->validate($config)->isSuccess());
 
-        self::assertStringContainsString('Library path does not exist: ' . $missing, $this->reported());
+        self::assertStringContainsString('Library path does not exist: ' . PathNormalizer::forDisplay($missing), $this->reported());
         self::assertStringNotContainsString('did not answer', $this->reported());
     }
 }

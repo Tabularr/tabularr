@@ -1290,6 +1290,9 @@ services:
             exemptNamespaces:
                 # A test double's message is read by no one.
                 - Tests\
+            staticLogClasses:
+                # The log a start writes before the logger exists.
+                - App\Core\Logging\BootError
         tags:
             - phpstan.rules.rule
     -

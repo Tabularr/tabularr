@@ -920,9 +920,11 @@ both so.
   scan of a whole Plex section at the end of a run that removed a folder while another location of
   the section holds a copy stays too, because a scan of the folder alone would remove the copy's
   item.
-- Jellyfin and Emby scan a path they do not hold yet from the nearest folder they hold, which for a
-  new title folder is the library's own folder. Tabularr cannot ask for less, because the new
-  folder is what the request is for.
+- Jellyfin scans a path it does not hold yet from the nearest folder it holds, which for a new
+  title folder is the library's own folder: told only of a renamed title folder, with its folder
+  watch off, it refreshed the whole library a minute later and dropped the items of the old name
+  (lab, 2026-12-16). Tabularr cannot ask for less, because the new folder is what the request is
+  for. Emby was not measured, because its library there watched the folder itself.
 
 - A renamed folder keeps its modified time, so Plex's plain scan finds the videos and leaves the
   subtitles beside them at the old path. They answer 404 and playing with one burned in answers

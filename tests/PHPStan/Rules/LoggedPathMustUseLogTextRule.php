@@ -31,7 +31,8 @@ use PHPStan\Type\ObjectType;
 
 /**
  * Flags a path written into a log message or a `Result` message without
- * {@see \App\Core\Logging\LogText::path()}.
+ * {@see \App\Core\Logging\LogText::path()}. A log message is the message of a logger's call or of a
+ * static log writer such as `BootError::log()`.
  *
  * Tabularr stores a path with forward slashes, so a Windows path written plainly shows as
  * `C:/media/TV` where Settings shows `C:\media\TV`, and a message that names a second path through
@@ -83,6 +84,7 @@ final class LoggedPathMustUseLogTextRule implements Rule
      * @param list<string> $loggerInterfaces FQCNs whose methods count as logging.
      * @param list<string> $resultClasses FQCNs whose static factories carry a logged message.
      * @param list<string> $allowlistedClasses FQCNs exempt from the rule.
+     * @param list<string> $staticLogClasses FQCNs whose static methods write their `message` to a log, such as BootError.
      * @param list<string> $exemptNamespaces Namespace prefixes exempt from the rule, such as the tests', whose doubles' messages nobody reads.
      */
     public function __construct(
@@ -90,6 +92,7 @@ final class LoggedPathMustUseLogTextRule implements Rule
         private readonly array $resultClasses = [],
         private readonly array $allowlistedClasses = [],
         private readonly array $exemptNamespaces = [],
+        private readonly array $staticLogClasses = [],
     ) {}
 
     public function getNodeType(): string
@@ -137,7 +140,7 @@ final class LoggedPathMustUseLogTextRule implements Rule
         }
         $method = $node->name->toString();
         if ($node instanceof StaticCall) {
-            if (!$node->class instanceof Name || !\in_array($scope->resolveName($node->class), $this->resultClasses, true)) {
+            if (!$node->class instanceof Name || !\in_array($scope->resolveName($node->class), [...$this->resultClasses, ...$this->staticLogClasses], true)) {
                 return null;
             }
             $type = new ObjectType($scope->resolveName($node->class));

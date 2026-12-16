@@ -2046,13 +2046,13 @@ find a shown name and a shown path that skip these helpers, and `NamesInMessages
 name that an `emit()` line, a logger's line, or a `Result` joins without `LogText`, where an echo
 that only looks like one, such as a season number, is allowed by an entry that says why. A plural
 such as `$files` is read as a count, unless it is the list an `implode()` joins.
-`LoggedPathMustUseLogTextRule` finds a path that a logger's line or a `Result` message joins
-without `LogText::path()`, so a Windows path never shows with forward slashes. It knows a path by
+`LoggedPathMustUseLogTextRule` finds a path that a logger's line, a `BootError::log()` line, or a
+`Result` message joins without `LogText::path()`, so a Windows path never shows with forward slashes. It knows a path by
 a name such as `$path`, `$titleFolder`, `$directory`, `->path`, or `['path']`, or by `dirname()`
 or a `PathNormalizer` method that answers a path, and a value whose type is a number is no path.
-It cannot see a path under another name, such as `$target`, or a message built in a variable
-before the call, so a message that names a path that way writes it through `LogText::path()` by
-hand. Text inside an option of a select holds no element, so a name there is written as it is.
+It cannot see a path under another name, such as `$target` or `$answers->unchecked`, or a message
+built in a variable before the call, so a message that names a path that way writes it through
+`LogText::path()` by hand. Text inside an option of a select holds no element, so a name there is written as it is.
 
 ### Names of the views of Metadata Matches
 

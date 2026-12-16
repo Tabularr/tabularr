@@ -204,7 +204,7 @@ final class DatabaseRecoveryTest extends TestCase
         $result = $this->recovery()->restore('../outside.db');
 
         self::assertTrue($result->isFileNotFoundFailure());
-        self::assertSame('No backup named ../outside.db is in ' . $this->backupDir . '.', $result->getMessage());
+        self::assertSame('No backup named ../outside.db is in ' . \App\Core\Utils\PathNormalizer::forDisplay($this->backupDir) . '.', $result->getMessage());
     }
 
     public function testStartNewSetsTheFileAsideAndRecordsTheChoice(): void
