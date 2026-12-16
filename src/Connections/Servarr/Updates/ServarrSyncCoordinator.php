@@ -21,6 +21,13 @@ use App\MediaManager\TitleMoveWatch;
  * a non-title subfolder, goes to {@see ServarrProcessor::rescan()} of the new location. A
  * copy rescans the destination only, and the source is untouched.
  *
+ * Each title is asked once for each call, however many of its files or folders changed, because
+ * Sonarr and Radarr rescan a whole series or movie for each request and Lidarr rescans each folder
+ * it is named. The changed paths are grouped by {@see ServarrProcessor::rescanScope()}, the folder
+ * of the title that holds them, and that folder is rescanned; a path no known title holds is
+ * rescanned on its own, once for each folder. The folder moves go first, so the files that moved
+ * with a title are already covered by its move and ask nothing more.
+ *
  * Before a title folder move, {@see ServarrRefreshPassGuard} waits out a scheduled refresh
  * pass, and after it rescans each moved title once a pass that began meanwhile has ended.
  *
@@ -64,38 +71,40 @@ final class ServarrSyncCoordinator implements MediaManagerChangeSink
      */
     public function afterMoveOrRename(array $pathChanges, bool $updateMediaManager = true, ?TitleMoveWatch $watch = null): void
     {
-        /** @var array<string, true> $rescannedDirs De-dupes file moves that land in the same directory. */
-        $rescannedDirs = [];
+        /** @var array<string, true> $asked The rescans sent, by the folder each covers. */
+        $asked = [];
         /** @var list<string> $syncedTitles */
         $syncedTitles = [];
         $reads = new ServarrRescanReads();
 
         foreach ($pathChanges as $change) {
+            if ($change['kind'] !== 'folder') {
+                continue;
+            }
             try {
-                if ($change['kind'] === 'folder') {
-                    $synced = $this->servarrProcessor->syncTitleFolderPath(
-                        $change['oldPath'],
-                        $change['newPath'],
-                        updateServarr: $updateMediaManager,
-                    );
-                    if ($synced) {
-                        $syncedTitles[] = $change['newPath'];
-                    } elseif ($updateMediaManager) {
-                        $this->servarrProcessor->rescan($change['newPath']);
-                    }
-                    continue;
+                $synced = $this->servarrProcessor->syncTitleFolderPath(
+                    $change['oldPath'],
+                    $change['newPath'],
+                    updateServarr: $updateMediaManager,
+                );
+                if ($synced) {
+                    $syncedTitles[] = $change['newPath'];
+                    $title = $this->servarrProcessor->rescanScope($change['newPath']);
+                    $asked[$title !== '' ? $title : $change['newPath']] = true;
+                } elseif ($updateMediaManager) {
+                    $this->rescanOnce($change['newPath'], $asked);
                 }
+            } catch (\Throwable $e) {
+                $this->logger->error('afterMoveOrRename failed for ' . LogText::path($change['newPath']) . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
+            }
+        }
 
-                if (!$updateMediaManager) {
-                    continue;
-                }
-
-                $scope = dirname($change['newPath']);
-                if (isset($rescannedDirs[$scope])) {
-                    continue;
-                }
-                $rescannedDirs[$scope] = true;
-                $this->servarrProcessor->rescan($change['newPath'], $reads);
+        foreach ($updateMediaManager ? $pathChanges : [] as $change) {
+            if ($change['kind'] === 'folder') {
+                continue;
+            }
+            try {
+                $this->rescanOnce($change['newPath'], $asked, $reads, dirname($change['newPath']));
             } catch (\Throwable $e) {
                 $this->logger->error('afterMoveOrRename failed for ' . LogText::path($change['newPath']) . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
             }
@@ -118,13 +127,7 @@ final class ServarrSyncCoordinator implements MediaManagerChangeSink
      */
     public function afterCopy(array $destinationPaths): void
     {
-        foreach ($destinationPaths as $path) {
-            try {
-                $this->servarrProcessor->rescan($path);
-            } catch (\Throwable $e) {
-                $this->logger->error('afterCopy failed for ' . LogText::path($path) . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
-            }
-        }
+        $this->rescanPaths($destinationPaths, 'afterCopy');
     }
 
     /** @param list<string> $paths */
@@ -144,19 +147,33 @@ final class ServarrSyncCoordinator implements MediaManagerChangeSink
     /** @param list<string> $paths */
     private function rescanPaths(array $paths, string $operation, ?ServarrRescanReads $reads = null): void
     {
-        /** @var array<string, true> $seen */
-        $seen = [];
+        /** @var array<string, true> $asked */
+        $asked = [];
         foreach ($paths as $path) {
-            if (isset($seen[$path])) {
-                continue;
-            }
-            $seen[$path] = true;
             try {
-                $this->servarrProcessor->rescan($path, $reads);
+                $this->rescanOnce($path, $asked, $reads);
             } catch (\Throwable $e) {
                 $this->logger->error($operation . ' failed for ' . LogText::path($path) . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
             }
         }
+    }
+
+    /**
+     * Rescans the title that holds the path, or the path itself when no known title holds it,
+     * unless this call has asked for that rescan already. A path no title holds is known by
+     * `$unheldKey`, the folder of a changed file or the path itself.
+     *
+     * @param array<string, true> $asked the rescans this call sent, by the folder each covers
+     */
+    private function rescanOnce(string $path, array &$asked, ?ServarrRescanReads $reads = null, ?string $unheldKey = null): void
+    {
+        $title = $this->servarrProcessor->rescanScope($path);
+        $key = $title !== '' ? $title : ($unheldKey ?? $path);
+        if (isset($asked[$key])) {
+            return;
+        }
+        $asked[$key] = true;
+        $this->servarrProcessor->rescan($title !== '' ? $title : $path, $reads);
     }
 
     /** Reads again, in one pass per type, each title whose rescan ended. */

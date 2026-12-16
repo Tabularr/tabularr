@@ -226,4 +226,64 @@ final class ServarrSyncCoordinatorTest extends TestCase
 
         (new ServarrSyncCoordinator(self::createStub(ServarrProcessor::class), self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), $titleReads))->afterDelete(['/tv/Show']);
     }
+
+    /**
+     * A rename across three season folders of one series asks Sonarr to rescan the series once, at
+     * its folder, because Sonarr rescans a whole series for each request and three requests read the
+     * series three times.
+     */
+    public function testFileChangesInSeveralFoldersOfOneTitleRescanTheTitleOnce(): void
+    {
+        $processor = $this->createMock(ServarrProcessor::class);
+        $processor->method('rescanScope')->willReturn('/tv/Show (2020) {tvdb-1}');
+        $processor->expects(self::once())->method('rescan')->with('/tv/Show (2020) {tvdb-1}');
+
+        (new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(ServarrSyncService::class)))->afterMoveOrRename([
+            ['kind' => 'file', 'oldPath' => '/tv/Show (2020) {tvdb-1}/Season 01/a.mkv', 'newPath' => '/tv/Show (2020) {tvdb-1}/Season 01/A.mkv'],
+            ['kind' => 'file', 'oldPath' => '/tv/Show (2020) {tvdb-1}/Season 02/b.mkv', 'newPath' => '/tv/Show (2020) {tvdb-1}/Season 02/B.mkv'],
+            ['kind' => 'file', 'oldPath' => '/tv/Show (2020) {tvdb-1}/Season 03/c.mkv', 'newPath' => '/tv/Show (2020) {tvdb-1}/Season 03/C.mkv'],
+        ]);
+    }
+
+    /** A title whose folder moved is rescanned by the move alone, and its files that moved with it send nothing more. */
+    public function testFilesOfATitleWhoseFolderMovedSendNoSecondRescan(): void
+    {
+        $processor = $this->createMock(ServarrProcessor::class);
+        $processor->method('rescanScope')->willReturn('/tv/New (2020) {tvdb-1}');
+        $processor->expects(self::once())->method('syncTitleFolderPath')->willReturn(true);
+        $processor->expects(self::never())->method('rescan');
+
+        (new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(ServarrSyncService::class)))->afterMoveOrRename([
+            ['kind' => 'file', 'oldPath' => '/tv/Old (2020) {tvdb-1}/Season 01/a.mkv', 'newPath' => '/tv/New (2020) {tvdb-1}/Season 01/a.mkv'],
+            ['kind' => 'folder', 'oldPath' => '/tv/Old (2020) {tvdb-1}', 'newPath' => '/tv/New (2020) {tvdb-1}'],
+        ]);
+    }
+
+    /** Files copied into two folders of one movie ask Radarr once, and files of two titles once each. */
+    public function testACopyAsksEachTitleOnce(): void
+    {
+        $processor = $this->createMock(ServarrProcessor::class);
+        $processor->method('rescanScope')->willReturnCallback(static fn(string $path): string => str_starts_with($path, '/movies/A') ? '/movies/A (2020)' : '/movies/B (2021)');
+        $paths = [];
+        $processor->expects(self::exactly(2))->method('rescan')->willReturnCallback(static function (string $path) use (&$paths): bool {
+            $paths[] = $path;
+
+            return true;
+        });
+
+        (new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(ServarrSyncService::class)))
+            ->afterCopy(['/movies/A (2020)/A.mkv', '/movies/A (2020)/Extras/x.mkv', '/movies/A (2020)/A.en.srt', '/movies/B (2021)/B.mkv']);
+        self::assertSame(['/movies/A (2020)', '/movies/B (2021)'], $paths);
+    }
+
+    /** Season folders a trash run emptied ask Sonarr to rescan their series once. */
+    public function testDeletedFoldersOfOneSeriesRescanItOnce(): void
+    {
+        $processor = $this->createMock(ServarrProcessor::class);
+        $processor->method('rescanScope')->willReturn('/tv/Show (2020) {tvdb-1}');
+        $processor->expects(self::once())->method('rescan')->with('/tv/Show (2020) {tvdb-1}', null);
+
+        (new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(ServarrSyncService::class)))
+            ->afterDelete(['/tv/Show (2020) {tvdb-1}/Season 01', '/tv/Show (2020) {tvdb-1}/Season 02']);
+    }
 }
