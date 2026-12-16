@@ -17,7 +17,9 @@ import {clearSelection} from "app/row-selection";
 import {getSelectionCount} from "app/selection-model";
 import {showEmptyOverlay} from "app/table-layout";
 import {isTreeMode} from "app/tree-view";
-import {closeSheet, initMediaPanelSheet} from "app/media-panel-sheet";
+import {carrySheetState, closeSheet, FILLED_PART, initMediaPanelSheet, refreshFilledParts} from "app/media-panel-sheet";
+import {morphChildren} from "app/dom-morph";
+import {markPlace, neighborOf} from "app/focus-place";
 import {watchTitleTagLanes} from "app/title-tag-fit";
 import {appState} from "app/state";
 import {getMediaGrid} from "app/media-grid";
@@ -389,6 +391,148 @@ function reloadDetailPanel() {
         })
         .finally(() => settleDetailRequest(requestId));
 }
+
+/** The live refresh of the open panel: whether one runs, and whether another was asked meanwhile. */
+const liveRefresh = {running: false, again: false};
+
+/**
+ * Shows in the open panel what is true now, once a live update drew again the row it stands for,
+ * as after a sync that changed the selected file's title or that its media manager let go.
+ *
+ * Only a burst that names the panel's row asks, which is the file the panel shows, the file that
+ * replaced it, or for a title's panel a row of that title the grid holds, so a sync that draws
+ * thousands of rows asks nothing for the others. One refresh runs at a time, and the bursts that
+ * name the row while it runs ask for one more after it, so the panel is asked for once at most
+ * for each change and never in a burst.
+ *
+ * @param {Event} event the `media-rows-redrawn` event of app/row-mutation
+ */
+function onRowsRedrawn(event) {
+    const {ids, replacedBy} = /** @type {CustomEvent<{ids: Set<number>, replacedBy: Map<number, number>}>} */ (event).detail;
+    const fileId = Number(appState.activeDetailRowId) || 0;
+    if (fileId > 0) {
+        const replacement = replacedBy.get(fileId);
+        if (replacement !== undefined && activeDetailUrl !== "") {
+            // The file the panel showed is gone, and the one that took its place has its title.
+            appState.activeDetailRowId = replacement;
+            activeDetailUrl = "/media/" + encodeURIComponent(String(replacement)) + "/detail";
+        } else if (!ids.has(fileId)) {
+            return;
+        }
+    } else if (!drewRowOfTitle(ids, Number(appState.activeDetailTitleId) || 0)) {
+        return;
+    }
+    refreshDetailPanelLive();
+}
+
+/**
+ * Whether the grid holds a row of this title among the rows a burst drew again.
+ *
+ * @param {Set<number>} ids
+ * @param {number} titleId
+ */
+function drewRowOfTitle(ids, titleId) {
+    const grid = getMediaGrid();
+    if (titleId < 1 || !grid) {
+        return false;
+    }
+    for (const id of ids) {
+        const index = grid.indexOfId(id);
+        if (index >= 0 && Number(grid.rowAt(index)?.attrs?.title_id) === titleId) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Fetches the open panel again and patches it in place.
+ *
+ * The patch keeps every node the answer leaves the same, so the panel keeps its open tab, its
+ * scroll positions, and the focus, and shows no loading state, and a part of the open tab that
+ * a fetch of its own filled keeps what it shows until its own fresh copy patches it. A panel the
+ * person changed while the request ran, by clicking another row or closing it, takes no answer.
+ * A file or title that is no longer in the library closes the panel, as closeDetailPanel() does,
+ * because the panel has nothing left to show, and a request that fails keeps what it shows.
+ */
+function refreshDetailPanelLive() {
+    const content = document.getElementById("media-detail-panel");
+    const url = activeDetailUrl;
+    if (!content || content.hidden || url === "") {
+        return;
+    }
+    if (liveRefresh.running) {
+        liveRefresh.again = true;
+        return;
+    }
+    liveRefresh.running = true;
+    const requestId = appState.activeDetailRequestId;
+    const current = () => url === activeDetailUrl && requestId === appState.activeDetailRequestId && !content.hidden;
+
+    fetch(url, {method: "GET", credentials: "same-origin", headers: {"HX-Request": "true", "X-Requested-With": "XMLHttpRequest"}})
+        .then((response) => {
+            if (response.status === 404) {
+                return null;
+            }
+            return response.ok ? response.text().then(withArtworkReady) : Promise.reject(new Error("Detail request failed with status " + response.status));
+        })
+        .then((html) => {
+            if (!current()) {
+                return;
+            }
+            if (html === null) {
+                closeDetailPanel();
+                return;
+            }
+            patchDetailPanel(content, html);
+        })
+        .catch((error) => {
+            detailLog.debug("Live detail refresh failed.", {message: String(error?.message || error || "Unknown error"), url});
+        })
+        .finally(() => {
+            liveRefresh.running = false;
+            if (liveRefresh.again) {
+                liveRefresh.again = false;
+                refreshDetailPanelLive();
+            }
+        });
+}
+
+/**
+ * Patches the panel to a fresh render of it, keeping what the person sees in place.
+ *
+ * @param {HTMLElement} content the #media-detail-panel element
+ * @param {string} html
+ */
+function patchDetailPanel(content, html) {
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    carrySheetState(content, template.content);
+    /** @type {Array<[Element, number, number]>} */
+    const scrolled = [];
+    content.querySelectorAll("*").forEach((element) => {
+        if (element.scrollTop !== 0 || element.scrollLeft !== 0) {
+            scrolled.push([element, element.scrollTop, element.scrollLeft]);
+        }
+    });
+    const active = document.activeElement;
+    const place = active instanceof HTMLElement && content.contains(active) ? markPlace(active) : null;
+
+    morphChildren(content, template.content, {opaque: FILLED_PART});
+    processDetailHtmxMounts(content, {reload: true});
+
+    // Showing a pane again can lay it out at its top, so each place goes back where it was.
+    for (const [element, top, left] of scrolled) {
+        if (element.isConnected) {
+            element.scrollTop = top;
+            element.scrollLeft = left;
+        }
+    }
+    neighborOf(place)?.focus({preventScroll: true});
+    void refreshFilledParts(content);
+}
+
+document.addEventListener("media-rows-redrawn", onRowsRedrawn);
 
 /**
  * Activates the HTMX islands a manually fetched detail partial owns, without reprocessing

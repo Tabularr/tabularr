@@ -8,6 +8,7 @@ covers:
   - src/Tasks/Batch/Progress/TaskRowMutationDispatcher.php
   - src/Web/Presenters/RowLaneState.php
   - web/assets/js/app/row-mutation.js
+  - web/assets/js/app/detail-panel.js
   - web/assets/js/app/grid-pending.js
   - web/assets/js/app/row-status.js
   - web/assets/js/app/row-focus.js
@@ -159,6 +160,29 @@ change fetches rows as JSON.
   row does not land behind the overlay.
 - `refreshActiveTaskResultRows()` fetches the held rows of a task result view again when a
   `file.status` event belongs to the run that view shows.
+
+### The media panel
+
+Each pass names, in a `media-rows-redrawn` event on the document, every file the burst changed,
+removed, or replaced, with the file that replaced each one, once for the pass however many rows it
+names. `detail-panel.js` reads it and fetches the open panel again when the pass names the file the
+panel shows, or for a title's panel a row of that title the grid holds, so a sync that changes the
+selected film's title or lets it go from Radarr shows in the panel without a new click, and a pass
+that names only other rows asks for nothing.
+
+- The answer is patched into the panel with `app/dom-morph`, so the panel keeps its open tab, its
+  scroll positions, and the focus, and shows no loading state. `carrySheetState()` in
+  `media-panel-sheet.js` writes the open tab and the filled parts of the open pane onto the fresh
+  render first, and `refreshFilledParts()` then fetches those parts again and patches them in place.
+- One refresh runs at a time. The passes that name the row while it runs ask for one more after it,
+  so a sync that redraws the row many times asks for the panel once at most for each change.
+- A panel the person changed while the request ran, by clicking another row or closing the panel,
+  takes no answer. A file replaced by another, as `add_remove` says, moves the panel to the new file.
+- A file or title the library no longer holds answers 404, and the panel closes as
+  `closeDetailPanel()` closes it. A failed request keeps what the panel shows.
+- With several rows checked, the selection band shows and the detail panel is hidden, so nothing
+  is fetched. With the media panel hidden, the detail is still brought up to date, so it shows
+  what is true when it is shown again.
 
 A rename, a move, or a trash marks its rows pending in the grid's row store as it launches, in
 `app/grid-pending`, so a moved or trashed row leaves the table and a renamed one shows its new

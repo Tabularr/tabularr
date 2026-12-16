@@ -54,6 +54,7 @@ import {openMenu} from "app/menu-controller";
 import {registerPageInit} from "app/page-init";
 import {pinPopoverToAnchor, trackAnchor, unpinPopover} from "app/popover-anchor";
 import {closeFoldMenu, foldLines, foldStrip, toggleFoldMenu, watchStrip} from "app/strip-fold";
+import {morphChildren} from "app/dom-morph";
 import {openTitleTagDialog} from "app/title-tag-panel";
 import {toast} from "app/toast";
 
@@ -496,6 +497,87 @@ function followOpener(menu, button) {
     stopFollowing?.();
     pinPopoverToAnchor(button, menu, {end: true});
     stopFollowing = trackAnchor(button, menu, {end: true});
+}
+
+/** A part of a pane that fetches its body on the pane's first open, once it has. */
+export const FILLED_PART = "[data-pane-src][data-pane-loaded]";
+
+/**
+ * Writes the open tab, the open sheet, and the filled parts of the open pane that the live band
+ * shows onto a fresh render of the band, so that a patch of the live band to the render, as a
+ * live update makes, leaves them as they are. The server renders every pane hidden and every
+ * part empty, because it does not know them.
+ *
+ * A filled part of the open pane keeps what it shows while {@see refreshFilledParts} fetches it
+ * again, so the pane never empties. A part of a closed pane is not carried, so it takes the fresh
+ * render's empty place and fetches its body again when its pane next opens.
+ *
+ * @param {ParentNode} live the panel that holds the live band
+ * @param {ParentNode} next the fresh render
+ */
+export function carrySheetState(live, next) {
+    next.querySelectorAll("[data-tab]").forEach((tab) => {
+        const shown = live.querySelector(`[data-tab="${CSS.escape(tab.getAttribute("data-tab") || "")}"]`);
+        if (shown) {
+            tab.setAttribute("aria-selected", shown.getAttribute("aria-selected") || "false");
+            tab.classList.toggle("is-active", shown.classList.contains("is-active"));
+        }
+    });
+    next.querySelectorAll("[data-pane]").forEach((element) => {
+        const pane = /** @type {HTMLElement} */ (element);
+        const shown = live.querySelector(`[data-pane="${CSS.escape(pane.dataset.pane || "")}"]`);
+        if (!(shown instanceof HTMLElement)) {
+            return;
+        }
+        pane.hidden = shown.hidden;
+        if (shown.hidden) {
+            return;
+        }
+        shown.querySelectorAll(FILLED_PART).forEach((filled) => {
+            pane.querySelector(`[data-pane-src="${CSS.escape(filled.getAttribute("data-pane-src") || "")}"]`)?.setAttribute("data-pane-loaded", "1");
+        });
+    });
+    const sheet = live.querySelector(".media-detail__sheet");
+    const fresh = next.querySelector(".media-detail__sheet");
+    if (sheet instanceof HTMLElement && fresh instanceof HTMLElement) {
+        fresh.hidden = sheet.hidden;
+    }
+}
+
+/**
+ * Fetches again each filled part of the open pane and patches it in place, so the pane keeps its
+ * scroll position, its folded volumes, and the focus. A part whose fetch fails keeps what it
+ * shows, and a part that left the panel while its fetch ran takes nothing.
+ *
+ * @param {ParentNode} content the detail panel
+ * @returns {Promise<void>}
+ */
+export function refreshFilledParts(content) {
+    const parts = Array.from(content.querySelectorAll(FILLED_PART)).filter((part) => {
+        const pane = part.closest("[data-pane]");
+        return pane instanceof HTMLElement && !pane.hidden;
+    });
+    return Promise.all(parts.map((element) => {
+        const part = /** @type {HTMLElement} */ (element);
+        const url = String(part.dataset.paneSrc || "");
+        return fetch(url, {method: "GET", credentials: "same-origin", headers: {"HX-Request": "true", "X-Requested-With": "XMLHttpRequest"}})
+            .then((response) => response.ok ? response.text() : null)
+            .then((html) => {
+                if (html === null || !part.isConnected || part.dataset.paneSrc !== url) {
+                    return;
+                }
+                const template = document.createElement("template");
+                template.innerHTML = html;
+                morphChildren(part, template.content);
+                for (const child of Array.from(part.children)) {
+                    window.htmx?.process(child);
+                }
+                watchVolumes(part);
+            })
+            .catch(() => {
+                // The part keeps what it shows, and the next live update asks again.
+            });
+    })).then(() => undefined);
 }
 
 /**

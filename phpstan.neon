@@ -73,6 +73,7 @@ parameters:
         - tools/gate/check.php
         - tools/gate/renumber.php
         - tools/gate/landing.php
+        - tools/gate/environment.php
         # PreviewServerTest loads the preview launcher's path rules directly.
         - tools/preview-server-core.php
         # SiteAppNamesTest builds the names file with the exporter's own functions.

@@ -93,6 +93,10 @@ const gridPending = {
     gone: new Set(),
     /** Whether a row came that no held row names, which a list grid finds only by a reload. */
     inserted: false,
+    /** Every file the burst names, which the media panel reads to tell whether its row changed. @type {Set<number>} */
+    named: new Set(),
+    /** The file that replaced each file, by the file it replaced. @type {Map<number, number>} */
+    replacedBy: new Map(),
     reload: false,
     /** @type {Map<number, number>} */
     flash: new Map(),
@@ -147,9 +151,14 @@ function scheduleGridMutation(change) {
     const now = performance.now();
     for (const id of change.replace ?? []) {
         gridPending.replace.add(id);
+        gridPending.named.add(id);
     }
     for (const id of change.gone ?? []) {
         gridPending.gone.add(id);
+        gridPending.named.add(id);
+    }
+    for (const id of change.flash ?? []) {
+        gridPending.named.add(id);
     }
     gridPending.inserted = gridPending.inserted || Boolean(change.inserted);
     for (const id of change.flash ?? []) {
@@ -184,14 +193,20 @@ function runGridMutations() {
     const gone = [...gridPending.gone];
     const inserted = gridPending.inserted;
     let reload = gridPending.reload;
+    const redrawn = {ids: new Set(gridPending.named), replacedBy: new Map(gridPending.replacedBy)};
     gridPending.replace.clear();
     gridPending.gone.clear();
+    gridPending.named.clear();
+    gridPending.replacedBy.clear();
     gridPending.inserted = false;
     gridPending.reload = false;
     if (!grid) {
         gridPending.flash.clear();
         return;
     }
+    // The media panel shows a row's file or title, so it reads which rows the burst draws
+    // again, once for the burst however many rows it names.
+    document.dispatchEvent(new CustomEvent("media-rows-redrawn", {detail: redrawn}));
     if (grid.listMode) {
         runListGridMutations(grid, replace, gone, inserted);
         return;
@@ -399,6 +414,9 @@ function executeGridMutation(action, id, ids, oldId) {
         case "add_remove":
         case "add_remove_many": {
             const newIds = action === "add_remove" ? [id] : ids;
+            if (oldId && newIds.length > 0) {
+                gridPending.replacedBy.set(oldId, newIds[0]);
+            }
             if (oldId) {
                 transferRowLane(oldId, newIds);
                 carryRowFocusToReplacement(oldId, newIds[0] ?? 0);

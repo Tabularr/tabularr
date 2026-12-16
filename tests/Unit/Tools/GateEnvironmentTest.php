@@ -55,6 +55,30 @@ final class GateEnvironmentTest extends TestCase
         self::assertStringContainsString('\\usr\\bin', explode(';', $plain['PATH'])[1]);
     }
 
+    /**
+     * Git for Windows 2.56 moved its programs from mingw64 to ucrt64 and keeps a mingw64 folder that
+     * holds only a stand-in for the credential manager, and Git Bash puts only the folder of its own
+     * git.exe before its Unix tools.
+     */
+    public function testGitsProgramsComeFromTheFolderThatHoldsItsGit(): void
+    {
+        $git = $this->createTemporaryDirectory('gate-git');
+        foreach (['bin', 'usr/bin', 'ucrt64/bin', 'mingw64/bin'] as $folder) {
+            mkdir($git . '/' . $folder, 0o777, true);
+        }
+        touch($git . '/ucrt64/bin/git.exe');
+        touch($git . '/mingw64/bin/git-credential-manager.exe');
+        $windows = str_replace('/', '\\', $git);
+
+        self::assertSame([$windows . '\\ucrt64\\bin', $windows . '\\usr\\bin'], \GateEnvironment::programFolders($git));
+
+        unlink($git . '/ucrt64/bin/git.exe');
+        rmdir($git . '/ucrt64/bin');
+        touch($git . '/mingw64/bin/git.exe');
+
+        self::assertSame([$windows . '\\mingw64\\bin', $windows . '\\usr\\bin'], \GateEnvironment::programFolders($git));
+    }
+
     public function testOnlyThePrivilegesOfALogonStayEnabled(): void
     {
         $asked = $this->asked(
