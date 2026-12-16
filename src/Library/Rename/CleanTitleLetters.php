@@ -156,23 +156,30 @@ enum CleanTitleLetters
             return $title;
         }
 
-        return strtr($title, $this === self::Sonarr5 ? [...self::table(), ...self::SONARR_5_ONLY] : self::table());
+        return strtr($title, self::table($this === self::Sonarr5));
     }
 
-    /** @return array<string, string> The plain text of each letter. */
-    private static function table(): array
+    /**
+     * The plain text of each letter, Sonarr 5's or Radarr's, each built once, because a rename over a
+     * library writes a clean title for every file.
+     *
+     * @return array<string, string>
+     */
+    private static function table(bool $sonarr5): array
     {
-        /** @var array<string, string>|null $table */
-        static $table = null;
-        if ($table === null) {
+        /** @var array<int, array<string, string>> $tables */
+        static $tables = [];
+        if (!isset($tables[(int) $sonarr5])) {
             $table = [];
             foreach (self::PLAIN as $plain => $letters) {
                 foreach (mb_str_split($letters) as $letter) {
                     $table[$letter] = $plain;
                 }
             }
+            $tables[0] = $table;
+            $tables[1] = [...$table, ...self::SONARR_5_ONLY];
         }
 
-        return $table;
+        return $tables[(int) $sonarr5];
     }
 }

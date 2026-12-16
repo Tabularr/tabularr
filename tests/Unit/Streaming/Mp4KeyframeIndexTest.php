@@ -48,6 +48,20 @@ final class Mp4KeyframeIndexTest extends TestCase
         self::assertEqualsWithDelta([5.0, 5.0 + 48 * self::FRAME], $this->times($bytes), 1e-9);
     }
 
+    /**
+     * While a file is copied, its moov can be there before its media, with keyframes the file does
+     * not hold yet. Bytes that are no box after a whole file change nothing.
+     */
+    public function testAFileWhoseMediaIsCutShortHasNoList(): void
+    {
+        $whole = Mp4Fixture::bytes([1, 49], moovAtTheEnd: false);
+
+        self::assertNull($this->times(substr($whole, 0, -1)));
+        self::assertNull($this->times(substr($whole, 0, -20000)));
+        self::assertSame([0.0, 48 * self::FRAME], $this->times($whole . str_repeat("\0", 40)));
+        self::assertSame([0.0, 48 * self::FRAME], $this->times($whole . Mp4Fixture::box('free', 'x')));
+    }
+
     public function testAMediaBoxPastFourGigabytesSizeIsSteppedOver(): void
     {
         $bytes = Mp4Fixture::bytes([1, 49], moovAtTheEnd: false);

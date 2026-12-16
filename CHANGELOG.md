@@ -457,8 +457,22 @@ All notable changes to this project are documented here. The format follows
   M4V, or a MOV, a click on a subtitle's line or on the time bar could then play the video from
   seconds or minutes away, or not at all near its end. It now plays from the moment you chose, as an
   MKV does. A file that holds no list of the points its picture can start at, such as a TS or an FLV,
-  can still go on from another moment, and the player then says so for a few seconds, as in "This
-  video can only start at certain points, so it plays from 1:46 instead of 1:21."
+  now usually does too, and its time bar shows its real length. When it goes on from another moment,
+  the player says so for a few seconds, as in "This video can only start at certain points, so it
+  plays from 1:46 instead of 1:21." A click in the last minutes of such a file, or past its end,
+  plays the end of the video, where it showed nothing before.
+- **UI — An MKV plays at its true times from the first second.** While Tabularr converted only the
+  sound of an MKV or a WebM, its picture and sound ran 0.08 seconds late against its subtitles until
+  the first time you moved to another moment. They now match the file from the start.
+- **UI — The video player keeps your place when its stream changes.** When you burned a subtitle in,
+  a click made at that moment was lost and a playing video stopped, and changing the sound track
+  twice in a row sent the video back to its start. The player now goes to the last moment you chose,
+  and goes on playing or stays paused as it was.
+- **UI — A converted video no longer skips a part when you come back to it.** When you moved to
+  another moment and later came back, the video could jump over the part that was being converted
+  when you left, which could be half a minute.
+- **UI — On Windows, moving through a converted video leaves no conversions running.** Each time you
+  moved to another moment, the conversion before it went on to the end of the film in the background.
 - **Library — A title folder gets no empty ID tag.** Sonarr and Radarr write an empty tag, such as
   `{tmdb-}`, into the folder name of a title whose ID they do not know, and Rename Title Folders to
   Match Media Manager gave the folder that name. The tag is now left out, and Find Renamed Title
@@ -472,8 +486,9 @@ All notable changes to this project are documented here. The format follows
 - **Connections — The albums of an artist you deleted in Lidarr are no longer shown as held by Lidarr.**
   They stayed held however often Tabularr synced. Now they are let go once two full syncs in a row find
   neither the album nor its artist in Lidarr. A sync that Lidarr answered only in part, or a sync of some
-  libraries, does not count. Tabularr remembers what each album was held with, so Add Titles Back to
-  Media Manager can bring the artist back.
+  libraries, does not count. The closing line of each full sync counts such an album among the albums
+  Lidarr does not have, the first sync included. Tabularr remembers what each album was held with, so
+  Add Titles Back to Media Manager can bring the artist back.
 - **Connections — A scan while Lidarr is off no longer marks albums as missing from Lidarr.** The scan
   took the artist list it could not read for an empty one, so later scans did not look for a new album
   in Lidarr again until Get Latest from Media Managers ran. The next scan now looks for it again.
@@ -483,7 +498,8 @@ All notable changes to this project are documented here. The format follows
 - **Library — A title keeps its history when a folder rename is stopped partway.** When Rename Title
   Folders to Match Media Manager was canceled just after Sonarr or Radarr had moved a folder, the next
   run of the task added that folder as a second title. The first title was left empty, with the tags and
-  the history of its files. The title and its files now follow to the new folder.
+  the history of its files. The title and its files now follow to the new folder, and a folder that
+  Sonarr or Radarr moved into another library takes its files into that library.
 - **Tasks — A task on a file and a task on its folder no longer change files at the same time.** A
   task started on one episode could run beside a task that was renaming the episode's whole series,
   so the file could move while the first task was about to work on it. The two now take turns, and

@@ -307,6 +307,103 @@ final class HlsSessionManagerTest extends TestCase
         self::assertSame('4', $argv[array_search('-hls_time', $argv, true) + 1]);
     }
 
+    /** An MKV without Cues has no layout, and its first run keeps the times in the file all the same. */
+    public function testACopySessionOfAMatroskaFileWithoutCuesKeepsItsTimes(): void
+    {
+        $sessionDir = $this->createTemporaryDirectory('hls_prepare_nocues');
+        $source = $this->createTemporaryDirectory('hls_prepare_nocues_source') . '/source.mkv';
+        file_put_contents($source, substr(MatroskaFixture::bytes(withSeekHead: true), 0, 60));
+        $supervisor = new FakeHlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class)));
+        foreach ([HlsSessionManager::RUN_LIST_FILE, HlsSessionManager::RESTART_FILE, HlsSessionManager::SERVED_PLAYLIST_FILE] as $name) {
+            file_put_contents($sessionDir . '/' . $name, 'of an earlier session');
+        }
+
+        $this->managerFor($supervisor)->prepareHlsSession(
+            HlsSubject::mediaFile(1, $source, static fn(): float => 30.0),
+            0,
+            'sid',
+            $sessionDir,
+            $sessionDir . '/playlist.m3u8',
+            $sessionDir . '/.hls.lock',
+            null,
+            'full',
+        );
+
+        self::assertFileDoesNotExist($sessionDir . '/' . HlsSessionManager::LAYOUT_FILE);
+        self::assertContains('-bsf:v', $supervisor->commands[0]->argv());
+        self::assertFileDoesNotExist($sessionDir . '/' . HlsSessionManager::RUN_LIST_FILE);
+        self::assertFileDoesNotExist($sessionDir . '/' . HlsSessionManager::RESTART_FILE);
+        self::assertFileDoesNotExist($sessionDir . '/' . HlsSessionManager::SERVED_PLAYLIST_FILE);
+    }
+
+    public function testAFileIsMatroskaByItsFirstBytesAndNotByItsName(): void
+    {
+        $folder = $this->createTemporaryDirectory('hls_matroska');
+        file_put_contents($folder . '/film.avi', MatroskaFixture::bytes(withSeekHead: true));
+        file_put_contents($folder . '/film.mkv', 'RIFF....AVI ');
+        file_put_contents($folder . '/short.mkv', "\x1A\x45");
+
+        self::assertTrue($this->manager->isMatroska($folder . '/film.avi'));
+        self::assertFalse($this->manager->isMatroska($folder . '/film.mkv'));
+        self::assertFalse($this->manager->isMatroska($folder . '/short.mkv'));
+        self::assertFalse($this->manager->isMatroska($folder . '/gone.mkv'));
+    }
+
+    // lastRun()
+
+    /** @return iterable<string, array{string, ?string, string, array{int, int, float, float, bool}}> */
+    public static function runs(): iterable
+    {
+        $gone = "pid:42\nstart:gone";
+        yield 'the first run, read to the end' => [$gone, null, self::runList(0, [58.5, 41.5, 1096.5, 3.5], true), [0, 3, 1196.5, 1200.0, true]];
+        yield 'a restart, read to the end' => [$gone, 'idx:290 seek:1150.300', self::runList(290, [31.0, 18.7], true), [290, 291, 1181.3, 1200.0, true]];
+        yield 'one that still writes' => ['pid:42' . "\nstart:" . FakeHlsProcessSupervisor::START_MARK, 'idx:290 seek:1150.300', self::runList(290, [31.0], false), [290, 290, 1150.3, 1181.3, false]];
+        yield 'one that has written nothing yet' => ['ts:1790000000', 'idx:290 seek:1150.300', '', [290, 289, 1150.3, 1150.3, false]];
+        yield 'one that was stopped, whose list ffmpeg closed' => ['stopped:1790000000', null, self::runList(0, [58.5, 1141.0], true), [0, 1, 58.5, 1199.5, false]];
+        yield 'one that failed before it closed the list' => [$gone, null, self::runList(0, [58.5, 1141.0], false), [0, 1, 58.5, 1199.5, false]];
+        yield 'one that something else ended in the middle of the film' => [$gone, null, self::runList(0, [58.5, 400.0], true), [0, 1, 58.5, 458.5, false]];
+        yield 'a restart that something else ended after it wrote a lot' => [$gone, 'idx:50 seek:200.000', self::runList(50, [350.0], true), [50, 50, 200.0, 550.0, false]];
+        yield 'a restart that looked for more in a film cut short' => [$gone, 'idx:50 seek:440.000', self::runList(50, [18.5], true), [50, 50, 440.0, 458.5, true]];
+    }
+
+    /**
+     * The list of segments ffmpeg keeps, which it closes when it ends.
+     *
+     * @param list<float> $lengths
+     */
+    private static function runList(int $first, array $lengths, bool $isClosed): string
+    {
+        $text = "#EXTM3U\n";
+        foreach ($lengths as $at => $length) {
+            $text .= sprintf("#EXTINF:%.6f,\nseg_%05d.ts\n", $length, $first + $at);
+        }
+
+        return $text . ($isClosed ? "#EXT-X-ENDLIST\n" : '');
+    }
+
+    /** @param array{int, int, float, float, bool} $expected */
+    #[DataProvider('runs')]
+    public function testTheLastRunSaysWhatItWroteAndWhetherItReachedTheEnd(string $lock, ?string $restart, string $list, array $expected): void
+    {
+        $folder = $this->createTemporaryDirectory('hls_last_run');
+        file_put_contents($folder . '/.hls.lock', $lock);
+        file_put_contents($folder . '/' . HlsSessionManager::DURATION_FILE, '1200.0');
+        file_put_contents($folder . '/' . HlsSessionManager::RUN_LIST_FILE, $list);
+        if ($restart !== null) {
+            file_put_contents($folder . '/' . HlsSessionManager::RESTART_FILE, $restart);
+        }
+
+        $run = $this->managerFor(new FakeHlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class))))->lastRun($folder);
+
+        self::assertSame([$expected[0], $expected[1], $expected[4]], [$run->firstIndex, $run->lastIndex, $run->reachedTheEnd]);
+        self::assertEqualsWithDelta($expected[2], $run->lastStart, 0.0001);
+        self::assertEqualsWithDelta($expected[3], $run->end, 0.0001);
+        self::assertSame($expected[1] >= $expected[0], $run->hasSegments());
+        // ffmpeg has gone and its list is closed, so a restart has to say whether more follows.
+        self::assertSame(str_contains((string) $this->dataName(), 'something else ended'), $run->endedEarly);
+        self::assertSame($run->reachedTheEnd || $run->endedEarly, $run->isOver());
+    }
+
     /**
      * A session keeps the length it started with, because a trash copy's length comes from
      * running MediaInfo, which a playlist merge on every segment request would repeat.

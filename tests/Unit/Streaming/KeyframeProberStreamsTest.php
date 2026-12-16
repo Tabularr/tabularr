@@ -65,7 +65,8 @@ final class KeyframeProberStreamsTest extends TestCase
         self::assertTrue($report['returned'] ?? false);
         $debug = $report['debug'] ?? null;
         self::assertIsArray($debug);
-        self::assertCount(1, $debug);
+        // The errors hide the answer, so the prober looks once more, as far back as the file goes.
+        self::assertCount(2, $debug);
         self::assertIsString($debug[0]);
         self::assertStringStartsWith('findPrecedingKeyframeTime() target=20', $debug[0]);
     }

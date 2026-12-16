@@ -41,6 +41,8 @@ final class Mp4BoxReader
     /** @var Result<never>|null */
     private ?Result $failure = null;
 
+    private ?string $cutShort = null;
+
     /** @param resource $handle */
     public function __construct(
         $handle,
@@ -57,6 +59,12 @@ final class Mp4BoxReader
     public function failure(): ?Result
     {
         return $this->failure;
+    }
+
+    /** The type of the box whose size ran past the one around it or past the file, or null. */
+    public function cutShort(): ?string
+    {
+        return $this->cutShort;
     }
 
     /**
@@ -82,6 +90,7 @@ final class Mp4BoxReader
                 $size = $end - $position;
             }
             if ($size < $headerBytes || $size > $end - $position) {
+                $this->cutShort ??= substr($header, 4, 4);
                 $this->failure ??= Result::parsingFailure('The box at byte ' . CountFormatter::format($position) . ' has a size that does not fit in the file', LogLevel::Warning);
 
                 return;

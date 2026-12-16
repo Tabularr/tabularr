@@ -18,6 +18,7 @@ use App\Library\Models\MediaFile;
 use App\Library\Restore\TrashSourceResolver;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\Streaming\FfmpegCapabilities;
+use App\Streaming\HlsEncodeRun;
 use App\Streaming\HlsFfmpegCommandBuilder;
 use App\Streaming\HlsFirstSegment;
 use App\Streaming\HlsPlaylistBuilder;
@@ -36,6 +37,7 @@ use App\Web\Http\Response;
 use App\Web\Services\Files\PlayableFileLocator;
 use App\Web\Services\Files\PlaybackSource;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
@@ -147,6 +149,7 @@ final class FileStreamControllerTest extends TestCase
         ?DirectoryWriteAccess $directoryWriteAccess = null,
         ?\App\Core\Utils\MonotonicClock $clock = null,
         ?HlsProcessSupervisor $processSupervisor = null,
+        ?CommandRunner        $ffprobe = null,
     ): FileStreamController {
         $logger = self::createStub(LoggerInterface::class);
         $resultHandler = self::createStub(ResultHandler::class);
@@ -184,7 +187,7 @@ final class FileStreamControllerTest extends TestCase
             $playlistBuilder,
             $ffmpegCommandBuilder,
             $processSupervisor,
-            new KeyframeProber($logger, ToolPaths::offPath(), self::createStub(CommandRunner::class)),
+            new KeyframeProber($logger, ToolPaths::offPath(), $ffprobe ?? self::createStub(CommandRunner::class)),
             $this->config,
             $locator,
             $this->playbackSubjects($locator, $this->mediainfoRepository, $this->stagedPath, null, $this->trashCopyPath),
@@ -574,7 +577,7 @@ final class FileStreamControllerTest extends TestCase
         self::assertNotNull($layout);
         $restartPoint = new \ReflectionMethod(FileStreamController::class, 'restartPoint');
         $controller = $this->controller();
-        $pointFor = static fn(int $segment): mixed => $restartPoint->invoke($controller, $layout, $segment, '/no/playlist', '/no/source.mkv', null, HlsVideoMode::Copy);
+        $pointFor = static fn(int $segment): mixed => $restartPoint->invoke($controller, $layout, new HlsEncodeRun(0, -1, 0.0, 0.0, false), $segment, '/no/session', '/no/source.mkv', null, HlsVideoMode::Copy);
 
         self::assertSame(['idx' => 2, 'seek' => 17.059], $pointFor(3));
         self::assertSame(['idx' => 2, 'seek' => 17.059], $pointFor(4));
@@ -669,6 +672,335 @@ final class FileStreamControllerTest extends TestCase
         self::assertStringContainsString("seg_00001.ts?sid=default&_csrf=page-token\n", $response->getBody());
         self::assertSame($playlist, file_get_contents($directory . '/playlist.m3u8'));
         @unlink($directory . '/' . HlsSessionManager::LAYOUT_FILE);
+    }
+
+    // A session without a layout, whose player seeks on a guessed playlist
+
+    /** What the file of such a session is: a film of 20 minutes with a keyframe every 12 seconds. */
+    private const float FILM_SECONDS = 1200.0;
+
+    /** A picture in a transport packet, which a segment needs to be played. */
+    private static function picture(): string
+    {
+        return "\x47\x40\x00\x10" . "\x00\x00\x01\xE0" . str_repeat("\xFF", 180);
+    }
+
+    /** An ffprobe that knows the film's keyframes, and that a segment ends at `$segmentEnds`. */
+    private function filmProbe(float $segmentEnds = 0.0): CommandRunner
+    {
+        $answer = '';
+        $probe = self::createStub(CommandRunner::class);
+        $probe->method('run')->willReturnCallback(static function (\App\Core\Process\CommandLine $command) use (&$answer, $segmentEnds): Result {
+            $argv = $command->argv();
+            $at = array_search('-read_intervals', $argv, true);
+            if ($at === false) {
+                $answer = json_encode(['packets' => [['pts_time' => (string) $segmentEnds]]]);
+
+                return Result::success();
+            }
+            [$from, $to] = array_map(floatval(...), explode('%', $argv[$at + 1]));
+            $frames = [];
+            for ($time = 0.0; $time < self::FILM_SECONDS; $time += 12.0) {
+                if ($time >= $from && $time <= $to) {
+                    $frames[] = ['key_frame' => 1, 'pts_time' => (string) $time];
+                }
+            }
+            $answer = json_encode(['frames' => $frames]);
+
+            return Result::success();
+        });
+        $probe->method('output')->willReturnCallback(static function () use (&$answer): string {
+            return (string) $answer;
+        });
+
+        return $probe;
+    }
+
+    /**
+     * The folder of such a session, whose first run wrote `$lengths` and whose lock says `$lock`.
+     *
+     * @param list<float> $lengths
+     */
+    private function guessedSession(FileStreamController $controller, array $lengths, string $lock, bool $isFinished): string
+    {
+        $folder = (new \ReflectionMethod($controller, 'resolveHlsDir'))->invoke($controller, 1, 0, 'default', null, 'full');
+        self::assertIsString($folder);
+        mkdir($folder);
+        $builder = new HlsPlaylistBuilder();
+        $playlist = $builder->buildSkeletonPlaylist(self::FILM_SECONDS, '?sid=default');
+        $list = "#EXTM3U\n";
+        foreach ($lengths as $index => $length) {
+            $list .= sprintf("#EXTINF:%.6f,\nseg_%05d.ts\n", $length, $index);
+            file_put_contents($folder . sprintf('/seg_%05d.ts', $index), self::picture() . $index);
+        }
+        file_put_contents($folder . '/playlist.m3u8', $playlist);
+        file_put_contents($folder . '/' . HlsSessionManager::SERVED_PLAYLIST_FILE, $builder->withSpareSegments($playlist, '?sid=default'));
+        file_put_contents($folder . '/' . HlsSessionManager::RUN_LIST_FILE, $list . ($isFinished ? "#EXT-X-ENDLIST\n" : ''));
+        file_put_contents($folder . '/' . HlsSessionManager::DURATION_FILE, (string) self::FILM_SECONDS);
+        file_put_contents($folder . '/.hls.lock', $lock);
+
+        return $folder;
+    }
+
+    private function forgetSession(string $folder): void
+    {
+        foreach ([HlsSessionManager::SERVED_PLAYLIST_FILE, HlsSessionManager::RUN_LIST_FILE, HlsSessionManager::DURATION_FILE, HlsSessionManager::RESTART_FILE, '.hls.lock', 'playlist.m3u8'] as $name) {
+            @unlink($folder . '/' . $name);
+        }
+    }
+
+    private function segment(FileStreamController $controller, int $index): Response
+    {
+        return $controller->hlsAsset($this->request('GET', ['mediaFileId' => '1', 'audioTrack' => '0', 'asset' => sprintf('seg_%05d.ts', $index)]));
+    }
+
+    /** An ffmpeg that is gone, though nothing here stopped it. */
+    private const string ENDED_LOCK = "pid:42\nstart:gone";
+
+    /**
+     * A guessed playlist names more segments than the file has. One past the last is answered with
+     * the last, so the end of the video plays, and the mark tells the player to ask for no more.
+     */
+    public function testASegmentPastTheLastOneIsAnsweredWithTheLastOne(): void
+    {
+        $this->mediaFileRepository->method('findFileById')->willReturn(FileLookup::found($this->mediaFile($this->insideFile)));
+        $supervisor = new FakeHlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class)));
+        $controller = $this->controller(processSupervisor: $supervisor);
+        $folder = $this->guessedSession($controller, [600.0, 580.0, 20.0], self::ENDED_LOCK, true);
+
+        $late = $this->segment($controller, 297);
+        $last = $this->segment($controller, 2);
+        $earlier = $this->segment($controller, 1);
+        $this->forgetSession($folder);
+
+        self::assertSame(200, $late->getStatusCode());
+        self::assertSame('1', $late->getHeaders()[FileStreamController::LAST_SEGMENT_HEADER] ?? null);
+        self::assertSame((string) (strlen(self::picture()) + 1), $late->getHeaders()['Content-Length'] ?? null);
+        self::assertSame('1', $last->getHeaders()[FileStreamController::LAST_SEGMENT_HEADER] ?? null);
+        self::assertArrayNotHasKey(FileStreamController::LAST_SEGMENT_HEADER, $earlier->getHeaders());
+        self::assertSame([], $supervisor->commands);
+    }
+
+    /** @return iterable<string, array{string, bool, list<float>}> */
+    public static function runsThatDidNotReachTheEnd(): iterable
+    {
+        yield 'it still writes' => ["pid:42\nstart:" . FakeHlsProcessSupervisor::START_MARK, false, [600.0, 580.0, 10.0]];
+        yield 'it was stopped' => ['stopped:1790000000', true, [600.0, 580.0, 20.0]];
+        yield 'it failed' => [self::ENDED_LOCK, false, [600.0, 580.0, 20.0]];
+        yield 'it has written nothing yet' => ['ts:1790000000', false, []];
+    }
+
+    /**
+     * Only the end of the file is answered with the last segment. A segment that is slow, or one of
+     * a run that was stopped or that failed, is waited for as before.
+     *
+     * @param list<float> $lengths
+     */
+    #[DataProvider('runsThatDidNotReachTheEnd')]
+    public function testTheNextSegmentOfARunThatDidNotReachTheEndIsWaitedFor(string $lock, bool $isFinished, array $lengths): void
+    {
+        $this->mediaFileRepository->method('findFileById')->willReturn(FileLookup::found($this->mediaFile($this->insideFile)));
+        $now = 0.0;
+        $clock = self::createStub(\App\Core\Utils\MonotonicClock::class);
+        $clock->method('now')->willReturnCallback(static function () use (&$now): float {
+            return $now += 20.0;
+        });
+        $supervisor = new FakeHlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class)));
+        $controller = $this->controller(clock: $clock, processSupervisor: $supervisor);
+        $folder = $this->guessedSession($controller, $lengths, $lock, $isFinished);
+
+        $response = $this->segment($controller, count($lengths));
+        $this->forgetSession($folder);
+
+        self::assertSame(503, $response->getStatusCode());
+    }
+
+    /** A segment of sound alone, from a run that began after the last picture, breaks the player. */
+    public function testALastSegmentWithoutAPictureIsNotHandedToThePlayer(): void
+    {
+        $this->mediaFileRepository->method('findFileById')->willReturn(FileLookup::found($this->mediaFile($this->insideFile)));
+        $controller = $this->controller(processSupervisor: new FakeHlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class))));
+        $folder = $this->guessedSession($controller, [600.0, 600.0], self::ENDED_LOCK, true);
+        $sound = "\x47\x40\x00\x10" . "\x00\x00\x01\xC0" . str_repeat("\xFF", 180);
+        file_put_contents($folder . '/seg_00001.ts', $sound);
+
+        $response = $this->segment($controller, 1);
+        $this->forgetSession($folder);
+
+        self::assertSame(503, $response->getStatusCode());
+    }
+
+    public function testACanceledSessionIsNeverAnsweredWithItsLastSegment(): void
+    {
+        $this->mediaFileRepository->method('findFileById')->willReturn(FileLookup::found($this->mediaFile($this->insideFile)));
+        $controller = $this->controller(processSupervisor: new FakeHlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class))));
+        $folder = $this->guessedSession($controller, [600.0, 580.0, 20.0], self::ENDED_LOCK, true);
+        file_put_contents($folder . '/' . HlsProcessSupervisor::CANCELLATION_FILE, 'canceled:1');
+
+        $response = $this->segment($controller, 297);
+        $this->forgetSession($folder);
+
+        self::assertSame(409, $response->getStatusCode());
+    }
+
+    /** @return iterable<string, array{int, float, string, list<int>}> a requested segment, where the one before it ends, the seek, and the segments kept */
+    public static function seeksWithoutALayout(): iterable
+    {
+        // Segment 150 is at 10:00 in the playlist, so the restart starts at the keyframe at 9:48.
+        yield 'a click on the middle after ffmpeg has ended' => [150, 0.0, '588.000', [0, 1, 2]];
+        yield 'a click on the last minutes' => [297, 0.0, '1176.000', [0, 1, 2]];
+        // Segment 3 is at 0:12 in the playlist, right after the last segment there is.
+        yield 'a click that asks for the number after the last one' => [3, 1200.0, '0.000', [0, 1, 2]];
+        yield 'a player that plays on past a segment in the middle' => [1, 600.0, '588.000', [0]];
+        // A restart of the service ends ffmpeg politely, and the film goes on from there.
+        yield 'a player that plays on after something else ended ffmpeg' => [2, 500.0, '492.000', [0, 1]];
+    }
+
+    /**
+     * Each restart writes the segment that was asked for first, from the keyframe before the time
+     * the player means by it, so the player finds that time in it.
+     *
+     * @param list<int> $kept
+     */
+    #[DataProvider('seeksWithoutALayout')]
+    public function testARestartWithoutALayoutWritesTheRequestedSegmentFirst(int $segment, float $before, string $seek, array $kept): void
+    {
+        $this->mediaFileRepository->method('findFileById')->willReturn(FileLookup::found($this->mediaFile($this->insideFile)));
+        $supervisor = new FakeHlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class)));
+        $controller = $this->controller(processSupervisor: $supervisor, ffprobe: $this->filmProbe($before));
+        $folder = $this->guessedSession($controller, [600.0, 580.0, 20.0], self::ENDED_LOCK, true);
+        $later = [];
+        if ($segment === 1) {
+            // Segment 1 is gone, and 2 is of an earlier run.
+            unlink($folder . '/seg_00001.ts');
+        }
+        if ($segment === 2) {
+            unlink($folder . '/seg_00002.ts');
+            file_put_contents($folder . '/' . HlsSessionManager::RUN_LIST_FILE, "#EXTM3U\n#EXTINF:300,\nseg_00000.ts\n#EXTINF:200,\nseg_00001.ts\n#EXT-X-ENDLIST\n");
+        }
+        if ($segment === 297) {
+            // The last run ended long before this time, so it is not the end that is asked for.
+            file_put_contents($folder . '/' . HlsSessionManager::RUN_LIST_FILE, "#EXTM3U\n");
+        }
+        $supervisor->duringSpawn = static function () use ($folder, $segment, &$later): void {
+            $later = array_map(static fn(string $path): int => (int) substr(basename($path), 4, 5), glob($folder . '/seg_*.ts') ?: []);
+            file_put_contents($folder . sprintf('/seg_%05d.ts', $segment), 'ts');
+        };
+
+        $response = $this->segment($controller, $segment);
+        $restart = (string) file_get_contents($folder . '/' . HlsSessionManager::RESTART_FILE);
+        $this->forgetSession($folder);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertCount(1, $supervisor->commands);
+        $argv = $supervisor->commands[0]->argv();
+        self::assertSame((string) $segment, $argv[array_search('-start_number', $argv, true) + 1]);
+        self::assertSame('idx:' . $segment . ' seek:' . $seek, $restart);
+        self::assertSame($kept, $later, 'a later segment of an earlier run holds another part of the video');
+    }
+
+    /**
+     * A seek ends the ffmpeg it replaces. Windows lets nobody read a locked file by its name, not
+     * even the request that holds the lock, so the old process is found through the lock itself.
+     */
+    public function testARestartStopsTheFfmpegBeforeIt(): void
+    {
+        $this->mediaFileRepository->method('findFileById')->willReturn(FileLookup::found($this->mediaFile($this->insideFile)));
+        $supervisor = new FakeHlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class)));
+        $controller = $this->controller(processSupervisor: $supervisor, ffprobe: $this->filmProbe());
+        $folder = $this->guessedSession($controller, [58.5, 41.5], "pid:42\nstart:" . FakeHlsProcessSupervisor::START_MARK, false);
+        $supervisor->duringSpawn = static function () use ($folder): void {
+            file_put_contents($folder . '/seg_00150.ts', 'ts');
+        };
+
+        $response = $this->segment($controller, 150);
+        $this->forgetSession($folder);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame([42], $supervisor->stopped);
+        self::assertCount(1, $supervisor->commands);
+    }
+
+    /** @return iterable<string, array{string}> what the stopped ffmpeg leaves in its list */
+    public static function waysFfmpegStops(): iterable
+    {
+        yield 'it closes its list, which names the segment it cut off' => ["#EXTM3U\n#EXTINF:30,\nseg_00000.ts\n#EXTINF:42,\nseg_00001.ts\n#EXTINF:7,\nseg_00002.ts\n#EXT-X-ENDLIST\n"];
+        yield 'it is killed while it writes the file' => ["#EXTM3U\n#EXTINF:30,\nseg_00000.ts\n#EXTINF:42,\nseg_00001.ts\n"];
+    }
+
+    /**
+     * A seek stops ffmpeg in the middle of a segment, which then holds 7 of its 41 seconds. A person
+     * who comes back and plays on into it would skip the other 34, in a file with a layout too.
+     */
+    #[DataProvider('waysFfmpegStops')]
+    public function testTheSegmentAStopCutOffIsNotKept(string $list): void
+    {
+        $this->mediaFileRepository->method('findFileById')->willReturn(FileLookup::found($this->mediaFile($this->insideFile)));
+        $supervisor = new FakeHlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class)));
+        $controller = $this->controller(processSupervisor: $supervisor);
+        $folder = $this->guessedSession($controller, [30.0, 42.0], "pid:42\nstart:" . FakeHlsProcessSupervisor::START_MARK, false);
+        $layout = HlsSegmentLayout::fromKeyframes([0.0, 30.0, 72.0, 113.0, 600.0, 900.0], self::FILM_SECONDS);
+        self::assertNotNull($layout);
+        file_put_contents($folder . '/' . HlsSessionManager::LAYOUT_FILE, $layout->serialize());
+        $supervisor->duringStop = static function () use ($folder, $list): void {
+            file_put_contents($folder . '/seg_00002.ts', 'cut off');
+            file_put_contents($folder . '/' . HlsSessionManager::RUN_LIST_FILE, $list);
+        };
+        $left = null;
+        $supervisor->duringSpawn = static function () use ($folder, &$left): void {
+            $left = array_map(basename(...), glob($folder . '/seg_*.ts') ?: []);
+            file_put_contents($folder . '/seg_00005.ts', 'ts');
+        };
+
+        $this->segment($controller, 5);
+        $this->forgetSession($folder);
+        @unlink($folder . '/' . HlsSessionManager::LAYOUT_FILE);
+
+        self::assertSame(['seg_00000.ts', 'seg_00001.ts'], $left);
+    }
+
+    /** The player reads the playlist once, so it is the same one for as long as the session lasts. */
+    public function testThePlaylistOfAGuessedSessionStaysTheOneThePlayerRead(): void
+    {
+        $this->mediaFileRepository->method('findFileById')->willReturn(FileLookup::found($this->mediaFile($this->insideFile)));
+        $controller = $this->controller(processSupervisor: new FakeHlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class))));
+        $folder = $this->guessedSession($controller, [58.5, 41.5], "pid:42\nstart:" . FakeHlsProcessSupervisor::START_MARK, false);
+        unlink($folder . '/' . HlsSessionManager::SERVED_PLAYLIST_FILE);
+        $ask = function () use ($controller, $folder): array {
+            $response = $controller->hlsAsset($this->request('GET', ['mediaFileId' => '1', 'audioTrack' => '0', 'asset' => 'playlist.m3u8'], ['sid' => 'default', '_csrf' => 'page-token']));
+            self::assertSame(200, $response->getStatusCode());
+            self::assertStringContainsString("seg_00000.ts?sid=default&_csrf=page-token\n", $response->getBody());
+
+            return (new HlsPlaylistBuilder())->listedSegments((string) file_get_contents($folder . '/' . HlsSessionManager::SERVED_PLAYLIST_FILE))['durations'];
+        };
+
+        $first = $ask();
+        file_put_contents($folder . '/' . HlsSessionManager::RUN_LIST_FILE, "#EXTM3U\n#EXTINF:58.5,\nseg_00000.ts\n#EXTINF:41.5,\nseg_00001.ts\n#EXTINF:300,\nseg_00002.ts\n");
+        $second = $ask();
+        $this->forgetSession($folder);
+
+        self::assertSame([58.5, 41.5, 4.0], array_slice($first, 0, 3));
+        self::assertEqualsWithDelta(self::FILM_SECONDS + 0.1, array_sum($first), 0.001, 'the film is as long as it is, not longer by what the first segments are');
+        self::assertSame($first, $second);
+    }
+
+    /**
+     * Eight segments can be minutes of a film whose keyframes are far apart. A restart that has
+     * just begun gets there later than one of its own.
+     */
+    public function testARestartCoversTheNextSegmentsOnlyAsFarAsItWritesAtFullSpeed(): void
+    {
+        $reaches = new \ReflectionMethod(FileStreamController::class, 'runReaches');
+        $controller = $this->controller();
+        $layout = HlsSegmentLayout::fromKeyframes([0.0, 10.0, 20.0, 30.0, 60.0, 100.0, 140.0], 200.0);
+        self::assertNotNull($layout);
+        $run = new HlsEncodeRun(1, 1, 10.0, 20.0, false);
+        $covers = static fn(int $segment, ?HlsSegmentLayout $of): mixed => $reaches->invoke($controller, $run, $of, 1, $segment);
+
+        self::assertSame([false, true, true, false, false], array_map(static fn(int $segment): mixed => $covers($segment, $layout), [0, 2, 3, 4, 5]));
+        self::assertSame([true, true, false, false], array_map(static fn(int $segment): mixed => $covers($segment, null), [2, 4, 5, 9]));
+        $ended = new HlsEncodeRun(1, 1, 10.0, 20.0, true);
+        self::assertFalse($reaches->invoke($controller, $ended, $layout, 1, 2));
     }
 
     public function testHlsStopCancelsAProbeThatArrivesAfterThePlayerClosed(): void

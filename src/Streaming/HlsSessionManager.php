@@ -51,6 +51,28 @@ final class HlsSessionManager
      */
     public const string ALIVE_FILE = '.hls.alive';
 
+    /** The session file ffmpeg lists the segments of its current run in, as it finishes each. */
+    public const string RUN_LIST_FILE = '.ffmpeg_out.m3u8';
+
+    /** The session file that says which segment the last restart began at, and where in the file that is. */
+    public const string RESTART_FILE = '.restart_anchor';
+
+    /**
+     * The session file holding the playlist a player was given, in a session without a layout. The
+     * player reads the playlist once, so the times it asks by are the ones in here for as long as
+     * the session lasts, whatever ffmpeg has written since.
+     */
+    public const string SERVED_PLAYLIST_FILE = '.served.m3u8';
+
+    /** How close to the length of the file a run that read it to its end stops, in seconds. */
+    public const float NEAR_END_SECONDS = 15.0;
+
+    /**
+     * The longest part of a file a restart writes when it was sent to look for the end, in seconds.
+     * It starts at the last keyframe there is, and few videos have keyframes further apart.
+     */
+    private const float SEARCH_FOR_END_SECONDS = 300.0;
+
     /** Cues that average closer together than this are not a list of keyframes. */
     private const float MIN_AVERAGE_CUE_SPACING_SECONDS = 1.0;
 
@@ -121,6 +143,9 @@ final class HlsSessionManager
             $durationPath = $hlsDir . DIRECTORY_SEPARATOR . self::DURATION_FILE;
             @unlink($layoutPath);
             @unlink($durationPath);
+            foreach ([self::RUN_LIST_FILE, self::RESTART_FILE, self::SERVED_PLAYLIST_FILE] as $name) {
+                @unlink($hlsDir . DIRECTORY_SEPARATOR . $name);
+            }
             @file_put_contents(
                 $hlsDir . DIRECTORY_SEPARATOR . HlsOutputDuty::LIMIT_FILE,
                 (string) HlsOutputDuty::limitFor((int) @filesize(WindowsLongPath::forPhp($realFilePath))),
@@ -142,7 +167,7 @@ final class HlsSessionManager
             }
 
             // Launch ffmpeg in the background.
-            $ffmpegSidecar = $hlsDir . DIRECTORY_SEPARATOR . '.ffmpeg_out.m3u8';
+            $ffmpegSidecar = $hlsDir . DIRECTORY_SEPARATOR . self::RUN_LIST_FILE;
             $ffmpegCmd = $this->ffmpegCommandBuilder->build(
                 $realFilePath,
                 $audioTrackIndex,
@@ -155,6 +180,8 @@ final class HlsSessionManager
                 $videoMode,
                 $layout !== null,
                 $layout?->mp4Run(0),
+                $this->keyframeIndex->isMatroska($realFilePath),
+                $this->firstMatroskaKeyframe($realFilePath),
             );
 
             $this->logger->debug('prepareHlsSession() launching ffmpeg'
@@ -229,6 +256,82 @@ final class HlsSessionManager
         $gaps = count($cues) - 1;
 
         return $gaps > 0 && ($cues[$gaps] - $cues[0]) / $gaps < self::MIN_AVERAGE_CUE_SPACING_SECONDS;
+    }
+
+    /** Whether a file is an MKV or a WebM, which {@see HlsFfmpegCommandBuilder::build()} asks. */
+    public function isMatroska(string $realFilePath): bool
+    {
+        return $this->keyframeIndex->isMatroska($realFilePath);
+    }
+
+    /**
+     * The time the first keyframe of a Matroska file is shown, read from its Cues, or 0.0 when the
+     * file has none, which is where nearly every video starts.
+     */
+    private function firstMatroskaKeyframe(string $realFilePath): float
+    {
+        $read = $this->keyframeIndex->videoIndex($realFilePath);
+        $cues = $read->isSuccess() ? $read->getValue()?->cueSeconds() ?? [] : [];
+
+        return $cues[0] ?? 0.0;
+    }
+
+    /**
+     * What ffmpeg's last run in this session wrote, read from the list it keeps while it works.
+     *
+     * A run has reached the end when ffmpeg ended by itself and closed that list. A run that was
+     * stopped, that failed before it closed the list, or that a newer restart replaced has not,
+     * because the restart removes the list before it starts its own ffmpeg.
+     *
+     * ffmpeg closes the list when anything ends it politely too, such as a restart of Tabularr's
+     * service. So a run that stopped well short of the file's length is believed only when it was a
+     * restart that wrote little, which is what one does that was sent on from there and found no
+     * more. The file of such a session is cut short.
+     */
+    public function lastRun(string $hlsDir): HlsEncodeRun
+    {
+        // Asked before the list is read, so a list finished between the two is not missed.
+        $ended = $this->processSupervisor->endedByItself($hlsDir . DIRECTORY_SEPARATOR . '.hls.lock');
+        $first = 0;
+        $start = 0.0;
+        $restart = trim((string) @file_get_contents($hlsDir . DIRECTORY_SEPARATOR . self::RESTART_FILE));
+        if (preg_match('/^idx:(\d+) seek:([0-9.]+)/', $restart, $parts) === 1) {
+            $first = (int) $parts[1];
+            $start = (float) $parts[2];
+        }
+        $list = $this->playlistBuilder->listedSegments((string) @file_get_contents($hlsDir . DIRECTORY_SEPARATOR . self::RUN_LIST_FILE));
+        $last = $first - 1;
+        $lastStart = $end = $start;
+        while (isset($list['durations'][$last + 1])) {
+            $last++;
+            $lastStart = $end;
+            $end += $list['durations'][$last];
+        }
+
+        $length = $this->savedDuration($hlsDir);
+        $isTheEnd = $length === null || $end >= $length - self::NEAR_END_SECONDS
+            || ($first > 0 && $end - $start <= self::SEARCH_FOR_END_SECONDS);
+
+        $isClosed = $ended && $list['isFinished'];
+
+        return new HlsEncodeRun($first, $last, $lastStart, $end, $isClosed && $isTheEnd, $isClosed && !$isTheEnd);
+    }
+
+    /**
+     * Deletes the segment a stopped ffmpeg was in the middle of.
+     *
+     * Asked to stop, ffmpeg writes out what it has of that segment and closes its list, and a
+     * killed one can leave a file that the list does not name. Either is shorter than the
+     * playlist says, so a player that got it would skip the rest of it.
+     */
+    public function deleteUnfinishedSegment(string $hlsDir): void
+    {
+        $run = $this->lastRun($hlsDir);
+        $list = $this->playlistBuilder->listedSegments((string) @file_get_contents($hlsDir . DIRECTORY_SEPARATOR . self::RUN_LIST_FILE));
+        $unfinished = $list['isFinished'] ? $run->lastIndex : $run->lastIndex + 1;
+        if ($unfinished >= $run->firstIndex) {
+            @unlink($hlsDir . DIRECTORY_SEPARATOR . sprintf('seg_%05d.ts', $unfinished));
+        }
     }
 
     /** The layout the session in $hlsDir was started with, or null for a skeleton session. */

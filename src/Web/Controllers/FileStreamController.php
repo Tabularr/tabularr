@@ -21,6 +21,7 @@ use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\MediaInfo\Database\MediaInfoRepository;
+use App\Streaming\HlsEncodeRun;
 use App\Streaming\HlsFfmpegCommandBuilder;
 use App\Streaming\HlsFirstSegment;
 use App\Streaming\HlsFirstSegmentState;
@@ -45,6 +46,15 @@ final class FileStreamController
 {
     /** What the player says when the stream of a file holds no picture. */
     public const string NO_PICTURE = 'This file cannot be previewed, because its video could not be turned into a stream that a browser can play.';
+
+    /**
+     * The header of a segment that is the last one there is, though the playlist names more. The
+     * player ends the stream after it, which watchStreamEnd() in app/player-mount does.
+     */
+    public const string LAST_SEGMENT_HEADER = 'X-Tabularr-Last-Segment';
+
+    /** How long a segment that ends near the end of the file waits for ffmpeg to say it is the last. */
+    private const float END_WAIT_SECONDS = 1.0;
 
     public function __construct(
         private readonly MonotonicClock $monotonicClock,
@@ -181,110 +191,18 @@ final class FileStreamController
                 . ' skeleton=' . ($skeletonWritten ? 'y' : 'n'), LogChannel::HLS);
         }
 
-        // Refresh the client-facing playlist from ffmpeg's in-progress
-        // sidecar: swap in real, keyframe-accurate durations for whatever
-        // it has finished. ffmpeg's own segment filenames are bare, so this
-        // also rewrites them with the session's ?sid=... query suffix,
-        // because relative URL resolution drops it and points segment
-        // requests at the wrong session directory. It pads the rest
-        // with a rough guess until encoding catches up. -c:v copy runs many
-        // times faster than realtime, so this is normally fully accurate
-        // within moments. See HlsSessionManager::buildClientPlaylist().
-        // A session with a segment layout served its final playlist from the start, so it
-        // skips the merge.
         $layout = $this->hlsSessionManager->loadSegmentLayout($hlsDir);
-        $ffmpegSidecar = $hlsDir . DIRECTORY_SEPARATOR . '.ffmpeg_out.m3u8';
-        if ($layout === null && !is_file($ffmpegSidecar)) {
-            // TEMP diagnostic (tag: [sync-debug]): the merge never firing
-            // leaves the whole playlist on the naive uniform-4s guess, so
-            // segment selection after a seek is off by however far real
-            // keyframe-aligned durations have drifted from the grid. Find
-            // out which guard is skipping it.
-            $this->logger->debug('sidecar merge skipped: no file at ' . $ffmpegSidecar, LogChannel::HLS);
-        } elseif ($layout === null) {
-            $sidecarContent = @file_get_contents($ffmpegSidecar);
-            if ($sidecarContent === false || $sidecarContent === '') {
-                $this->logger->debug('sidecar merge skipped: unreadable/empty'
-                    . ' read=' . ($sidecarContent === false ? 'failed' : 'empty')
-                    . ' size=' . (int) @filesize($ffmpegSidecar), LogChannel::HLS);
-            } else {
-                $totalDuration = $this->hlsSessionManager->savedDuration($hlsDir) ?? $subject->duration();
-                if ($totalDuration === null) {
-                    $this->logger->debug('sidecar merge skipped: no usable duration subject=' . $subject->key, LogChannel::HLS);
-                } else {
-                    $sidParam = $this->hlsSessionManager->buildHlsQuerySuffix($sessionId, $subtitleTrackIndex, $subtitleBurnProfile, $videoMode);
-                    $isComplete = str_contains($sidecarContent, '#EXT-X-ENDLIST');
-                    // Carry forward whatever was last served. A seek-restart's
-                    // sidecar covers segments from its restart point on, and
-                    // without this its first merge drops the accurate prefix
-                    // the player has already reconciled against. See
-                    // buildClientPlaylist().
-                    $priorPlaylistContent = is_file($playlistPath) ? @file_get_contents($playlistPath) : null;
-                    // The restart anchor (first index + true media start time
-                    // of the most recent seek-restart) lets the merge stretch
-                    // the gap fillers so declared time == segment PTS for the
-                    // whole restart region. See buildClientPlaylist().
-                    $restartAnchor = null;
-                    $anchorFile = $hlsDir . DIRECTORY_SEPARATOR . '.restart_anchor';
-                    if (is_file($anchorFile)
-                        && preg_match('/^idx:(\d+) seek:([0-9.]+)/', trim((string) @file_get_contents($anchorFile)), $anchorParts) === 1) {
-                        $restartAnchor = ['idx' => (int) $anchorParts[1], 'seek' => (float) $anchorParts[2]];
-                    }
-                    // Ground truth for which playlist durations are real:
-                    // the served playlist enumerates every index (skeleton +
-                    // previously-baked fillers), so only the segment files
-                    // on disk can tell guesses from encoded reality.
-                    $onDiskIndexes = [];
-                    foreach ((array) glob($hlsDir . DIRECTORY_SEPARATOR . 'seg_*.ts') as $segFile) {
-                        if (preg_match('/seg_(\d+)\.ts$/', Cast::toString($segFile), $segIdxMatch)) {
-                            $onDiskIndexes[] = (int) $segIdxMatch[1];
-                        }
-                    }
-                    $clientPlaylist = $this->playlistBuilder->buildClientPlaylist(
-                        $sidecarContent,
-                        $totalDuration,
-                        $sidParam,
-                        4,
-                        $priorPlaylistContent !== false ? $priorPlaylistContent : null,
-                        $restartAnchor,
-                        $onDiskIndexes,
-                    );
-                    if (@file_put_contents($playlistPath, $clientPlaylist) !== false) {
-                        if ($isComplete) {
-                            @unlink($ffmpegSidecar);
-                        }
-                        // TEMP diagnostic (tag: [sync-debug]): which segment
-                        // range the current encode's sidecar really covers,
-                        // and where the merged playlist now places its first
-                        // segment. After a seek-restart, compare this against
-                        // the "actual_seek" logged at restart time. If the
-                        // merged declared start drifts from it, the playlist
-                        // is (re)placing the restart's content at the wrong
-                        // position relative to the subtitle timeline.
-                        $sidecarDebugInfo = '';
-                        if (preg_match_all('/seg_(\d+)\.ts/', $sidecarContent, $dbgMatches) > 0 && $dbgMatches[1] !== []) {
-                            $dbgIndexes = array_map('intval', $dbgMatches[1]);
-                            $dbgFirstIdx = min($dbgIndexes);
-                            $sidecarDebugInfo = ' [sync-debug] sidecar_range=' . $dbgFirstIdx . '..' . max($dbgIndexes)
-                                . ' merged_declared_start_of_first=' . number_format(
-                                    $this->playlistBuilder->playlistDeclaredStartTime($clientPlaylist, $dbgFirstIdx),
-                                    3,
-                                    '.',
-                                    '',
-                                );
-                        }
-                        $this->logger->debug('hlsAsset() refreshed playlist from ffmpeg sidecar'
-                            . ' subject=' . $subject->key . ' track=' . $audioTrackIndex
-                            . ' complete=' . ($isComplete ? 'y' : 'n')
-                            . $sidecarDebugInfo, LogChannel::HLS);
-                    } else {
-                        $this->logger->debug('sidecar merge skipped: playlist write failed at ' . LogText::path($playlistPath), LogChannel::HLS);
-                    }
-                }
-            }
-        }
-
+        $ffmpegSidecar = $hlsDir . DIRECTORY_SEPARATOR . HlsSessionManager::RUN_LIST_FILE;
         $assetPath = $hlsDir . DIRECTORY_SEPARATOR . basename($asset);
+        // A session with a layout wrote its final playlist when it started.
+        if ($layout === null && $asset === 'playlist.m3u8' && is_file($playlistPath)) {
+            $assetPath = $this->servedPlaylist(
+                $hlsDir,
+                $playlistPath,
+                $this->hlsSessionManager->buildHlsQuerySuffix($sessionId, $subtitleTrackIndex, $subtitleBurnProfile, $videoMode),
+                $this->hlsSessionManager->savedDuration($hlsDir) ?? $subject->duration(),
+            );
+        }
 
         // How long a missing asset may be waited on below. Raised to 15s for
         // segment requests an active (just-launched) restart is about to
@@ -293,20 +211,13 @@ final class FileStreamController
         // the failed request without dispatching an error or retrying.
         $segmentWaitSeconds = 2.0;
 
-        if (!is_file($assetPath) && preg_match('/^seg_(\d+)\.ts$/', $asset, $segMatch)) {
-            $requestedSegIdx = (int) $segMatch[1];
-            $firstExistingIdx = PHP_INT_MAX;
-            $lastExistingIdx = -1;
-            foreach ((array) glob($hlsDir . DIRECTORY_SEPARATOR . 'seg_*.ts') as $existingSeg) {
-                if (preg_match('/seg_(\d+)\.ts$/', Cast::toString($existingSeg), $em)) {
-                    $idx = (int) $em[1];
-                    $firstExistingIdx = min($firstExistingIdx, $idx);
-                    $lastExistingIdx = max($lastExistingIdx, $idx);
-                }
-            }
-            if ($firstExistingIdx === PHP_INT_MAX) {
-                $firstExistingIdx = -1;
-            }
+        $requestedSegIdx = preg_match('/^seg_(\d+)\.ts$/', $asset, $segMatch) === 1 ? (int) $segMatch[1] : null;
+        if ($requestedSegIdx !== null && !is_file($assetPath)) {
+            $assetPath = $this->lastSegmentInstead($hlsDir, $layout, $requestedSegIdx) ?? $assetPath;
+        }
+
+        if ($requestedSegIdx !== null && !is_file($assetPath)) {
+            $run = $this->hlsSessionManager->lastRun($hlsDir);
 
             // Right after a seek the player fires several segment requests in
             // quick succession, such as segments 281, 282 and 283, and all
@@ -317,23 +228,22 @@ final class FileStreamController
             // anything (observed as an endless spinner after seeking). If a
             // restart was launched moments ago and its output range covers
             // this request, fall through to the wait loop below instead.
-            $anchorPath = $hlsDir . DIRECTORY_SEPARATOR . '.restart_anchor';
+            $anchorPath = $hlsDir . DIRECTORY_SEPARATOR . HlsSessionManager::RESTART_FILE;
             $recentRestartStartIdx = null;
-            if (is_file($anchorPath)
-                && (time() - (int) @filemtime($anchorPath)) <= 30
-                && preg_match('/^idx:(\d+)/', trim((string) @file_get_contents($anchorPath)), $anchorMatch) === 1) {
+            $anchor = trim((string) @file_get_contents($anchorPath));
+            if ((time() - (int) @filemtime($anchorPath)) <= 30
+                && preg_match('/^idx:(\d+)/', $anchor, $anchorMatch) === 1) {
                 $recentRestartStartIdx = (int) $anchorMatch[1];
             }
             $justLaunchedRestartCoversRequest = $recentRestartStartIdx !== null
-                && $requestedSegIdx >= $recentRestartStartIdx
-                && $requestedSegIdx <= $recentRestartStartIdx + 8;
+                && $this->runReaches($run, $layout, $recentRestartStartIdx, $requestedSegIdx);
 
             if ($justLaunchedRestartCoversRequest) {
                 $segmentWaitSeconds = 15.0;
                 $this->logger->debug('hlsAsset() missing seg ' . $requestedSegIdx
                     . ' covered by just-launched restart at idx=' . $recentRestartStartIdx
                     . ' — waiting instead of restarting again', LogChannel::HLS);
-            } elseif ($this->playlistBuilder->shouldRestartForMissingSegment($requestedSegIdx, $lastExistingIdx)) {
+            } elseif ($run->isOver() || $this->playlistBuilder->shouldRestartForMissingSegment($requestedSegIdx, $run->lastIndex)) {
                 $sessionLock = $this->processSupervisor->acquireSessionLock($lockPath);
                 if (!is_resource($sessionLock)) {
                     $segmentWaitSeconds = 15.0;
@@ -344,37 +254,37 @@ final class FileStreamController
                         }
                         clearstatcache(true, $anchorPath);
                         $latestAnchor = trim((string) @file_get_contents($anchorPath));
-                        $coveredByOtherRestart = is_file($anchorPath)
+                        $coveredByOtherRestart = $latestAnchor !== $anchor
                             && (time() - (int) @filemtime($anchorPath)) <= 30
                             && preg_match('/^idx:(\d+)/', $latestAnchor, $latestAnchorMatch) === 1
-                            && $requestedSegIdx >= (int) $latestAnchorMatch[1]
-                            && $requestedSegIdx <= (int) $latestAnchorMatch[1] + 8;
+                            && $this->runReaches($this->hlsSessionManager->lastRun($hlsDir), $layout, (int) $latestAnchorMatch[1], $requestedSegIdx);
                         if (is_file($assetPath) || $coveredByOtherRestart) {
                             $segmentWaitSeconds = 15.0;
                         } else {
-                            $direction = $requestedSegIdx > $lastExistingIdx
-                                ? 'forward'
-                                : (($firstExistingIdx >= 0 && $requestedSegIdx < $firstExistingIdx) ? 'behind' : 'gap');
                             $this->logger->debug(
                                 'hlsAsset() seek-restart'
                                 . ' subject=' . $subject->key . ' track=' . $audioTrackIndex . ' sid=' . $sessionId
                                 . ' requested_seg=' . $requestedSegIdx
-                                . ' first_existing=' . $firstExistingIdx
-                                . ' last_existing=' . $lastExistingIdx
-                                . ' direction=' . $direction,
+                                . ' run=' . $run->firstIndex . '..' . $run->lastIndex
+                                . ' reached_end=' . ($run->reachedTheEnd ? 'y' : 'n'),
                                 LogChannel::HLS,
                             );
 
-                            $pid = $this->processSupervisor->readPidFromLock($lockPath);
-                            if ($pid !== null && $this->processSupervisor->isPidRunning($pid)) {
-                                $this->logger->debug('hlsAsset() killing old ffmpeg pid=' . $pid . ' for seek-restart', LogChannel::HLS);
-                                $this->processSupervisor->stopProcessFromLock($lockPath, $sessionLock);
+                            // The lock this request holds is read through its own handle. Windows
+                            // refuses any other read of a locked file, so a pid asked for by the
+                            // file's name is never known there, and the old ffmpeg would go on.
+                            if ($this->processSupervisor->stopProcessFromLock($lockPath, $sessionLock)) {
+                                $this->logger->debug('hlsAsset() stopped the old ffmpeg for seek-restart', LogChannel::HLS);
+                                $this->hlsSessionManager->deleteUnfinishedSegment($hlsDir);
                             }
 
-                            $restartPoint = $this->restartPoint($layout, $requestedSegIdx, $playlistPath, $realFilePath, $subtitleTrackIndex, $videoMode);
+                            $restartPoint = $this->restartPoint($layout, $run, $requestedSegIdx, $hlsDir, $realFilePath, $subtitleTrackIndex, $videoMode);
                             $restartStartIdx = $restartPoint['idx'];
                             $seekTime = $restartPoint['seek'];
 
+                            if ($layout === null) {
+                                $this->deleteSegmentsFrom($hlsDir, $restartStartIdx);
+                            }
                             // Only clear what is immediately in the way of this
                             // restart's own output, up to the next existing segment at
                             // or after $restartStartIdx. A gap-restart
@@ -401,14 +311,9 @@ final class FileStreamController
                                 }
                             }
 
-                            // Point the restarted ffmpeg at the shared sidecar path rather
-                            // than playlist.m3u8 directly, and leave playlist.m3u8 as-is:
-                            // it's the last-known-accurate playlist the player already
-                            // reconciled against, and the merge logic above uses it as
-                            // the "prior" to carry the already-accurate prefix forward
-                            // instead of the player seeing its live manifest suddenly
-                            // renumber itself out from under it. Clear any stale sidecar
-                            // left over from the killed process first.
+                            // The restarted ffmpeg keeps its list of segments in the same
+                            // file as the run before it, whose list goes first, so the list
+                            // always says what the last run wrote.
                             @unlink($ffmpegSidecar);
 
                             $ffmpegCmd = $this->ffmpegCommandBuilder->build(
@@ -423,6 +328,7 @@ final class FileStreamController
                                 $videoMode,
                                 $layout !== null,
                                 $layout?->mp4Run($restartStartIdx),
+                                $this->hlsSessionManager->isMatroska($realFilePath),
                             );
 
                             $this->logger->debug('hlsAsset() seek-restart launching ffmpeg cmd=' . CommandRedactor::redact($ffmpegCmd->render()), LogChannel::HLS);
@@ -463,7 +369,19 @@ final class FileStreamController
                 }
                 usleep(200000);
                 clearstatcache(true, $assetPath);
+                if ($requestedSegIdx !== null && !is_file($assetPath)) {
+                    $assetPath = $this->lastSegmentInstead($hlsDir, $layout, $requestedSegIdx) ?? $assetPath;
+                }
             }
+        }
+
+        // A run that began after the last picture of the video wrote sound alone, which no player can
+        // open and which would end this one for good, so the player is told to ask again instead.
+        if ($requestedSegIdx !== null && $layout === null && is_file($assetPath)
+            && $this->hlsSessionManager->lastRun($hlsDir)->isOver() && !HlsFirstSegment::isPlayableFile($assetPath)) {
+            $this->logger->debug('hlsAsset() the segment holds no picture asset=' . $asset . ' subject=' . $subject->key, LogChannel::HLS);
+
+            return ApiResponder::error('HLS asset not ready', 503, 'hls_pending');
         }
 
         if (!is_file($assetPath)) {
@@ -498,7 +416,128 @@ final class FileStreamController
             }
         }
 
-        return Response::serveFile($assetPath, $contentType, 0, $request->getHeader('range'));
+        $response = Response::serveFile($assetPath, $contentType, 0, $request->getHeader('range'));
+
+        return $requestedSegIdx !== null && $this->isLastSegment($hlsDir, $layout, $requestedSegIdx)
+            ? $response->withHeader(self::LAST_SEGMENT_HEADER, '1')
+            : $response;
+    }
+
+    /**
+     * The playlist a session without a layout gives its player, which is the same one each time it
+     * is asked for, because a player seeks on the times of the first one it read.
+     *
+     * It names the segments ffmpeg has finished by then with their real lengths, and goes on to the
+     * end of the file with a guess of 4 seconds each. When ffmpeg has finished them all, nothing in
+     * it is a guess.
+     */
+    private function servedPlaylist(string $hlsDir, string $playlistPath, string $sidParam, ?float $totalDuration): string
+    {
+        $served = $hlsDir . DIRECTORY_SEPARATOR . HlsSessionManager::SERVED_PLAYLIST_FILE;
+        if (is_file($served)) {
+            return $served;
+        }
+        $written = (string) @file_get_contents($hlsDir . DIRECTORY_SEPARATOR . HlsSessionManager::RUN_LIST_FILE);
+        $playlist = $written !== '' && $totalDuration !== null
+            ? $this->playlistBuilder->buildClientPlaylist($written, $totalDuration, $sidParam, HlsSegmentLayout::GRID_SECONDS)
+            : @file_get_contents($playlistPath);
+        if ($playlist === false) {
+            return $playlistPath;
+        }
+        if (!$this->playlistBuilder->listedSegments($playlist)['isFinished']) {
+            $playlist = $this->playlistBuilder->withSpareSegments($playlist, $sidParam);
+        }
+
+        return @file_put_contents($served, $playlist, LOCK_EX) !== false ? $served : $playlistPath;
+    }
+
+    /**
+     * The path of the last segment there is, for a request past it that no run can answer: ffmpeg
+     * read the file to its end, and the segment is asked for a time at or after the start of the
+     * last one it wrote. A playlist of guesses names more segments than the file has, and so does
+     * the list of keyframes in a file whose end is missing. Null for any other request, such as a
+     * seek back to the middle after ffmpeg has ended, which a restart answers.
+     */
+    private function lastSegmentInstead(string $hlsDir, ?HlsSegmentLayout $layout, int $requestedSegIdx): ?string
+    {
+        $run = $this->hlsSessionManager->lastRun($hlsDir);
+        if (!$run->reachedTheEnd || !$run->hasSegments() || $requestedSegIdx <= $run->lastIndex
+            || $this->askedTime($hlsDir, $layout, $requestedSegIdx) < $run->lastStart) {
+            return null;
+        }
+        $path = $hlsDir . DIRECTORY_SEPARATOR . sprintf('seg_%05d.ts', $run->lastIndex);
+
+        return HlsFirstSegment::isPlayableFile($path) ? $path : null;
+    }
+
+    /**
+     * Whether the segment that answers a request is the last one there is, though the playlist
+     * names more. One that ends near the end of the file waits a moment for ffmpeg to end too,
+     * because the player asks for it as soon as it is written.
+     */
+    private function isLastSegment(string $hlsDir, ?HlsSegmentLayout $layout, int $requestedSegIdx): bool
+    {
+        $run = $this->hlsSessionManager->lastRun($hlsDir);
+        if ($requestedSegIdx < $run->lastIndex || !$run->hasSegments() || ($layout !== null && $run->lastIndex >= $layout->count() - 1)) {
+            return false;
+        }
+        $duration = $this->hlsSessionManager->savedDuration($hlsDir);
+        if (!$run->reachedTheEnd && $duration !== null && $run->end >= $duration - HlsSessionManager::NEAR_END_SECONDS) {
+            $waitUntil = $this->monotonicClock->now() + self::END_WAIT_SECONDS;
+            while (!$run->reachedTheEnd && $requestedSegIdx >= $run->lastIndex && $this->monotonicClock->now() < $waitUntil) {
+                usleep(50000);
+                $run = $this->hlsSessionManager->lastRun($hlsDir);
+            }
+        }
+
+        return $run->reachedTheEnd && $requestedSegIdx >= $run->lastIndex;
+    }
+
+    /**
+     * Whether a restart that has just begun at $firstIndex writes a segment soon, and the right one.
+     *
+     * With a layout that is true of the next few after its first, unless their keyframes are so far
+     * apart that ffmpeg would take longer to get there than a restart of its own. Without one, a
+     * segment's number says nothing about its time, so a request further on than the ones a player
+     * makes as it plays on is a seek to another place, which a restart answers.
+     */
+    private function runReaches(HlsEncodeRun $run, ?HlsSegmentLayout $layout, int $firstIndex, int $requestedSegIdx): bool
+    {
+        if ($run->isOver() || $requestedSegIdx < $firstIndex) {
+            return false;
+        }
+
+        return $layout !== null
+            ? $requestedSegIdx <= $firstIndex + 8
+                && $layout->startOf($requestedSegIdx) <= max($run->end, $layout->startOf($firstIndex) + HlsFfmpegCommandBuilder::UNPACED_SECONDS)
+            : !$this->playlistBuilder->shouldRestartForMissingSegment($requestedSegIdx, $run->lastIndex);
+    }
+
+    /**
+     * Deletes the segments from $firstIndex on, before a run without a layout writes its own. The
+     * number of such a segment says nothing about the time it holds, so one an earlier run left
+     * further on would reach the player in place of the one this run has yet to write, and the
+     * video between the two would be skipped.
+     */
+    private function deleteSegmentsFrom(string $hlsDir, int $firstIndex): void
+    {
+        foreach ((array) glob($hlsDir . DIRECTORY_SEPARATOR . 'seg_*.ts') as $segment) {
+            $path = Cast::toString($segment);
+            if (preg_match('/seg_(\d+)\.ts$/', $path, $number) === 1 && (int) $number[1] >= $firstIndex) {
+                @unlink($path);
+            }
+        }
+    }
+
+    /** The time in the file the player means by a segment, which the playlist it read gives. */
+    private function askedTime(string $hlsDir, ?HlsSegmentLayout $layout, int $requestedSegIdx): float
+    {
+        if ($layout !== null) {
+            return $layout->startOf($requestedSegIdx);
+        }
+        $served = (string) @file_get_contents($hlsDir . DIRECTORY_SEPARATOR . HlsSessionManager::SERVED_PLAYLIST_FILE);
+
+        return $this->playlistBuilder->playlistDeclaredStartTime($served, $requestedSegIdx, HlsSegmentLayout::GRID_SECONDS);
     }
 
     /**
@@ -801,9 +840,14 @@ final class FileStreamController
      * It starts one segment of lead-in before the requested position. A session with a
      * layout reads both from the layout, whose starts are the keyframes ffmpeg cuts at.
      *
+     * Without a layout, the requested segment is the first one written, and it holds the keyframe
+     * before the time it is asked for, so the player finds that time in it. The segment after one
+     * that exists goes on from where that one ends, because a player that plays on asks for it.
+     *
+     * @param HlsEncodeRun $run what the run before this restart wrote
      * @return array{idx: int, seek: float}
      */
-    private function restartPoint(?HlsSegmentLayout $layout, int $requestedSegIdx, string $playlistPath, string $realFilePath, ?int $subtitleTrackIndex, HlsVideoMode $videoMode): array
+    private function restartPoint(?HlsSegmentLayout $layout, HlsEncodeRun $run, int $requestedSegIdx, string $hlsDir, string $realFilePath, ?int $subtitleTrackIndex, HlsVideoMode $videoMode): array
     {
         $segSeconds = HlsSegmentLayout::GRID_SECONDS;
         if ($layout !== null) {
@@ -815,62 +859,26 @@ final class FileStreamController
             return ['idx' => $restartStartIdx, 'seek' => $layout->startOf($restartStartIdx)];
         }
 
-        // Resolve the requested index to a time via the playlist the
-        // player navigates by rather than the naive idx*4 grid.
-        // Once real keyframe-aligned durations are merged in, the
-        // playlist's cumulative time drifts arbitrarily far from the
-        // grid, and a grid-based restart lands nowhere near what the
-        // player asked for.
-        $priorPlaylistContent = is_file($playlistPath) ? @file_get_contents($playlistPath) : false;
-        $havePriorPlaylist = $priorPlaylistContent !== false && $priorPlaylistContent !== '';
-        $requestedStartTime = $havePriorPlaylist
-            ? $this->playlistBuilder->playlistDeclaredStartTime($priorPlaylistContent, $requestedSegIdx, $segSeconds)
-            : (float) ($requestedSegIdx * $segSeconds);
-        // One segment of lead-in before the requested position, like
-        // the old grid math had.
-        $naiveSeekTime = max(0.0, $requestedStartTime - $segSeconds);
+        $before = $hlsDir . DIRECTORY_SEPARATOR . sprintf('seg_%05d.ts', $requestedSegIdx - 1);
+        $goesOnFrom = $requestedSegIdx > 0 && is_file($before) ? $this->keyframeProber->lastPacketTime($before) : null;
+        if ($run->reachedTheEnd && $run->lastIndex === $requestedSegIdx - 1) {
+            // Nothing follows the last segment of the file, so this is a seek back into it.
+            $goesOnFrom = null;
+        }
+        $askedTime = $goesOnFrom ?? $this->askedTime($hlsDir, null, $requestedSegIdx);
+        $seekTime = max(0.0, $askedTime - $segSeconds);
 
-        // -c:v copy (the non-burn-in path) can only start output at a
-        // real keyframe rather than an arbitrary point. The naive
-        // estimate above is usually a few seconds off from where the
-        // new encode lands, which leaves the new segment overlapping
-        // content the retained old segment already covers. Ask
-        // ffprobe for the real keyframe
-        // so both the seek time and the retained/deleted segment
-        // range agree with reality. Burn-in mode fully re-encodes
-        // video, so it can trim to the exact target and doesn't need
-        // this, because the naive estimate is already exact for it.
-        $seekTime = $naiveSeekTime;
+        // A copied video can only start at a keyframe, so ffmpeg is sent to the real one before
+        // the time. A re-encode starts at any time.
         if ($subtitleTrackIndex === null && !$videoMode->reencodes()) {
-            $realKeyframeTime = $this->keyframeProber->findPrecedingKeyframeTime($realFilePath, $naiveSeekTime);
-            if ($realKeyframeTime !== null) {
-                $seekTime = $realKeyframeTime;
-            }
+            $seekTime = $this->keyframeProber->findPrecedingKeyframeTime($realFilePath, $seekTime) ?? $seekTime;
         }
-        $restartStartIdx = $havePriorPlaylist
-            ? $this->playlistBuilder->playlistIndexForTime($priorPlaylistContent, $seekTime, $segSeconds)
-            : (int) floor($seekTime / $segSeconds);
+        $this->logger->debug('seek-restart without a layout requested_seg=' . $requestedSegIdx
+            . ' asked_time=' . number_format($askedTime, 3, '.', '')
+            . ' goes_on=' . ($goesOnFrom !== null ? 'y' : 'n')
+            . ' seek=' . number_format($seekTime, 3, '.', ''), LogChannel::HLS);
 
-        // TEMP diagnostic (tag: [sync-debug]): the restarted encode's
-        // first frame lands at $seekTime (real keyframe), but the
-        // player maps seg_$restartStartIdx to the cumulative EXTINF
-        // sum of the playlist it last saw. Any difference between the
-        // two is the predicted offset by which video content will
-        // lead/lag the absolute-timestamped subtitles after this
-        // seek. Compare against the client's "segment idx=... DELTA"
-        // log for the same segment index.
-        if ($havePriorPlaylist) {
-            $declaredStart = $this->playlistBuilder->playlistDeclaredStartTime($priorPlaylistContent, $restartStartIdx, $segSeconds);
-            $this->logger->debug('seek-restart timeline map'
-                . ' requested_seg=' . $requestedSegIdx
-                . ' naive_seek=' . number_format($naiveSeekTime, 3, '.', '')
-                . ' actual_seek=' . number_format($seekTime, 3, '.', '')
-                . ' restart_start_idx=' . $restartStartIdx
-                . ' playlist_declared_start=' . number_format($declaredStart, 3, '.', '')
-                . ' predicted_subtitle_offset=' . number_format($declaredStart - $seekTime, 3, '.', ''), LogChannel::HLS);
-        }
-
-        return ['idx' => $restartStartIdx, 'seek' => $seekTime];
+        return ['idx' => $requestedSegIdx, 'seek' => $seekTime];
     }
 
     /**
