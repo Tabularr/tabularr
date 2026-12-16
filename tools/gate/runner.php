@@ -741,7 +741,7 @@ final class GateTests
     /**
      * Keeps compiled PHP on disk for processes that load most of the source, which saves a sixth of their time.
      *
-     * Each process loads the compiled files into shared memory of its own, named by a cache id no
+     * Each process loads the compiled files into shared memory of its own, named by a cache ID no
      * other process has, so two processes never share one. With the file cache alone PHP keeps a
      * loaded copy of a file for every include until the process ends, about 32 KB for each include
      * of a view that calls functions, and a class that draws a view thousands of times then runs
