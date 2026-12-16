@@ -313,7 +313,7 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
      * Plans every series before the first is renamed, so one save of watch history holds them all.
      */
     #[\Override]
-    public function beforeRun(array $files): void
+    public function beforeRun(array $files, ?\Closure $report = null): void
     {
         $this->run = null;
         $this->held = [];

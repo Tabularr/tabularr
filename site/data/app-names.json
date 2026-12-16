@@ -493,32 +493,32 @@
         "library.sonarr_anime_episode_format": {
             "label": "Anime Episode Format",
             "page": "Settings.FileNaming",
-            "description": "Names an episode file of an anime series. Tabularr does not know which series are anime, so Rename from Template names every episode with the Standard Episode Format."
+            "description": "Names an episode file of a series whose type in Sonarr is Anime. An episode with no absolute number, such as a special, takes the Standard Episode Format."
         },
         "library.sonarr_anime_episode_format_source": {
             "label": "Anime Episode Format",
             "page": "Settings.FileNaming",
-            "description": "Names an episode file of an anime series. Tabularr does not know which series are anime, so Rename from Template names every episode with the Standard Episode Format."
+            "description": "Names an episode file of a series whose type in Sonarr is Anime. An episode with no absolute number, such as a special, takes the Standard Episode Format."
         },
         "library.sonarr_daily_episode_format": {
             "label": "Daily Episode Format",
             "page": "Settings.FileNaming",
-            "description": "Names an episode file of a daily series. Tabularr does not know which series are daily, so Rename from Template names every episode with the Standard Episode Format."
+            "description": "Names an episode file of a series whose type in Sonarr is Daily. A special takes the Standard Episode Format."
         },
         "library.sonarr_daily_episode_format_source": {
             "label": "Daily Episode Format",
             "page": "Settings.FileNaming",
-            "description": "Names an episode file of a daily series. Tabularr does not know which series are daily, so Rename from Template names every episode with the Standard Episode Format."
+            "description": "Names an episode file of a series whose type in Sonarr is Daily. A special takes the Standard Episode Format."
         },
         "library.sonarr_episode_filename_layout": {
             "label": "Standard Episode Format",
             "page": "Settings.FileNaming",
-            "description": "Names an episode file. The version tag goes where this format holds Custom Formats, unless Placement names another place, and Long Name Handling reads it to find the title in a name."
+            "description": "Names an episode file, unless the series type in Sonarr gives it one of the next two formats. The version tag goes where the file's format holds Custom Formats, unless Placement names another place, and Long Name Handling reads it to find the title in a name."
         },
         "library.sonarr_layout_source": {
             "label": "Standard Episode Format",
             "page": "Settings.FileNaming",
-            "description": "Names an episode file. The version tag goes where this format holds Custom Formats, unless Placement names another place, and Long Name Handling reads it to find the title in a name."
+            "description": "Names an episode file, unless the series type in Sonarr gives it one of the next two formats. The version tag goes where the file's format holds Custom Formats, unless Placement names another place, and Long Name Handling reads it to find the title in a name."
         },
         "library.sonarr_season_folder_format": {
             "label": "Season Folder Format",
@@ -1909,7 +1909,7 @@
         },
         "79c42c09": {
             "label": "Rename Title Folders to Match Media Manager",
-            "description": "Series and movie folders are renamed to match Sonarr or Radarr's suggested names.",
+            "description": "Series and movie folders are renamed to the folder names that Sonarr or Radarr suggests. Two options replace special characters in the folder name and shorten a long title in it.",
             "icon": "fa-folder"
         },
         "79e7bc1a": {
@@ -2169,7 +2169,7 @@
         },
         "dc7f9e6d": {
             "label": "Rename Title Folders from Template",
-            "description": "Series and movie folders that Sonarr or Radarr does not manage are renamed with the folder formats in the Naming Formats on the File Naming settings page.",
+            "description": "Series and movie folders that Sonarr or Radarr does not manage are renamed with the folder formats in the Naming Formats on the File Naming settings page. Two options replace special characters in the folder name and shorten a long title in it.",
             "icon": "fa-folder-open"
         },
         "dca621c0": {

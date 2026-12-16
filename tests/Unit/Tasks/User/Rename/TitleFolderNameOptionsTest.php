@@ -1,0 +1,135 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\User\Rename;
+
+use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\StringUtils;
+use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\User\Rename\RenameTitleFoldersFromTemplate;
+use App\Tasks\User\Rename\SpecialCharacterOptions;
+use App\Tasks\User\Rename\StripSpecialCharacters;
+use App\Tasks\User\Rename\SyncTitleFolderName;
+use App\Tasks\User\Rename\TitleFolderNameOptions;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Tasks\TaskKeys;
+
+/**
+ * The options of the two tasks that rename title folders: what each makes of a folder name, the
+ * reason the name is kept for, and when a later run works it out again.
+ */
+final class TitleFolderNameOptionsTest extends TestCase
+{
+    private const string JOURNEY = 'A Journey Through Another World: Raising Kids While Adventuring (2024) {tvdb-442839}';
+
+    private const array REPLACE = [TitleFolderNameOptions::REPLACE_CHARACTERS => true];
+
+    private const array SHORTEN = [TitleFolderNameOptions::SHORTEN_TITLES => true];
+
+    /** @param array<string, mixed> $options */
+    private static function options(array $options = []): TitleFolderNameOptions
+    {
+        $run = new TaskRunOptions();
+        $run->initialize([...TitleFolderNameOptions::DEFAULTS, ...$options]);
+        $logger = self::createStub(LoggerInterface::class);
+
+        return new TitleFolderNameOptions($run, new SpecialCharacterOptions($run, new StringUtils($logger), $logger));
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, string, string, string}> */
+    public static function names(): iterable
+    {
+        yield 'neither option changes a name' => [[], 'Café ★ Life: A Title That Is Much Longer Than Fifty Characters (2020) {tvdb-1}', 'Café ★ Life: A Title That Is Much Longer Than Fifty Characters (2020) {tvdb-1}', ''];
+
+        $characters = MediaTitleFolderChoice::REASON_CHARACTERS;
+        yield 'a symbol becomes the replacement and an accented letter stays' => [self::REPLACE, 'Café ★ Life (2020) {tvdb-1}', 'Café _ Life (2020) {tvdb-1}', $characters];
+        yield 'accented letters are replaced when asked' => [[...self::REPLACE, 'transliterate_accents' => true], 'Café Life (2020)', 'Cafe Life (2020)', $characters];
+        yield 'a blank replacement leaves no doubled or trailing space' => [[...self::REPLACE, 'replacement_character' => ''], 'Lucky ★ Star ★ (2007) {tvdb-1}', 'Lucky Star (2007) {tvdb-1}', $characters];
+        yield 'a title that is only a symbol stays' => [[...self::REPLACE, 'replacement_character' => ''], '★ (2007)', '★ (2007)', ''];
+        yield 'a title that is only a symbol is never a name of dots, which is the folder above' => [[...self::REPLACE, 'replacement_character' => '.'], '★★', '★★', ''];
+        yield 'a name of tags alone does not end in a space' => [[...self::REPLACE, 'replacement_character' => ' ', 'extra_characters' => [')']], '[REC] (2019)', '[REC] (2019', $characters];
+        yield 'an ID tag survives every extra character' => [[...self::REPLACE, 'extra_characters' => ['{}[]-tvdb4=', 'i']], 'Wild-Life (2020) {tvdb-442839} [tmdbid=41]', 'W_l__L_fe (2020) {tvdb-442839} [tmdbid=41]', $characters];
+        yield 'an ID tag that opens the name survives too' => [[...self::REPLACE, 'extra_characters' => ['{-']], '{imdb-tt0111161} Wild-Life', '{imdb-tt0111161} Wild_Life', $characters];
+        yield 'a cleaned name does not end in a dot' => [self::REPLACE, 'To Be Continued…', 'To Be Continued', $characters];
+        yield 'a name with nothing to replace keeps its ending' => [self::REPLACE, 'S.W.A.T. (2017)', 'S.W.A.T. (2017)', ''];
+
+        $length = MediaTitleFolderChoice::REASON_TITLE_LENGTH;
+        yield 'a long title is cut after a whole word to at most 50 characters' => [self::SHORTEN, self::JOURNEY, 'A Journey Through Another World: Raising Kids... (2024) {tvdb-442839}', $length];
+        yield 'a title of exactly the most characters stays' => [[...self::SHORTEN, 'most_title_characters' => 12], 'Twelve Chars (2020)', 'Twelve Chars (2020)', ''];
+        yield 'a title one character longer is cut' => [[...self::SHORTEN, 'most_title_characters' => 11], 'Twelve Chars (2020)', 'Twelve... (2020)', $length];
+        yield 'the year and the tags do not count' => [[...self::SHORTEN, 'most_title_characters' => 10], 'Short Name (2020) [1080p] {edition-Extended Cut} {tmdb-1}', 'Short Name (2020) [1080p] {edition-Extended Cut} {tmdb-1}', ''];
+        yield 'what follows the year stays whole' => [[...self::SHORTEN, 'most_title_characters' => 20], 'The Long Movie Title Goes On (2019) - Bluray-1080p', 'The Long Movie... (2019) - Bluray-1080p', $length];
+        yield 'a tag that opens the name stays' => [[...self::SHORTEN, 'most_title_characters' => 10], '[Group] Alpha Beta Gamma Delta (2020)', '[Group] Alpha... (2020)', $length];
+        yield 'a title without spaces is cut after a whole character' => [[...self::SHORTEN, 'most_title_characters' => 10], '進撃の巨人という名前のとても長い作品 (2013)', '進撃の巨人とい... (2013)', $length];
+        yield 'a first word longer than the most characters is cut inside it' => [[...self::SHORTEN, 'most_title_characters' => 10], 'Supercalifragilistic Songs (1964)', 'Superca... (1964)', $length];
+        yield 'a title that ends the name is cut without dots' => [[...self::SHORTEN, 'most_title_characters' => 20], 'Alpha Beta Gamma Delta Epsilon', 'Alpha Beta Gamma', $length];
+
+        $both = MediaTitleFolderChoice::REASON_CHARACTERS_AND_LENGTH;
+        yield 'the characters come before the length' => [[...self::REPLACE, ...self::SHORTEN, 'replacement_character' => '', 'most_title_characters' => 16], 'Alpha ★ ★ Beta Gamma Delta (2020)', 'Alpha Beta... (2020)', $both];
+        yield 'a title the characters make short enough is not cut' => [[...self::REPLACE, ...self::SHORTEN, 'replacement_character' => '', 'most_title_characters' => 10], 'Alpha ★ Beta (2020)', 'Alpha Beta (2020)', $characters];
+        yield 'a replaced parenthesis does not let the cut reach the year' => [[...self::REPLACE, ...self::SHORTEN, 'extra_characters' => ['()'], 'most_title_characters' => 14], 'Alpha Beta Gamma Delta (2020) {tvdb-1}', 'Alpha Beta... _2020_ {tvdb-1}', $both];
+    }
+
+    /** @param array<string, mixed> $options */
+    #[DataProvider('names')]
+    public function testEachOptionMakesTheNameItSays(array $options, string $given, string $expected, string $reason): void
+    {
+        $names = self::options($options);
+
+        self::assertSame($expected, $names->nameFor($given));
+        self::assertSame($reason, $names->reasonFor($given));
+    }
+
+    /** @param array<string, mixed> $options */
+    private static function again(array $options, string $reason): bool
+    {
+        return self::options($options)->workOutAgain(new MediaTitleFolderChoice(1, 'A', '', 'now', $reason));
+    }
+
+    /** A run works out a kept name again only with every option on that gave it, and never one a person or another task kept. */
+    public function testAKeptNameIsWorkedOutAgainOnlyWithTheOptionsThatGaveIt(): void
+    {
+        $both = [...self::REPLACE, ...self::SHORTEN];
+
+        self::assertTrue(self::again(self::REPLACE, MediaTitleFolderChoice::REASON_CHARACTERS));
+        self::assertFalse(self::again(self::SHORTEN, MediaTitleFolderChoice::REASON_CHARACTERS));
+        self::assertTrue(self::again(self::SHORTEN, MediaTitleFolderChoice::REASON_TITLE_LENGTH));
+        self::assertFalse(self::again(self::REPLACE, MediaTitleFolderChoice::REASON_TITLE_LENGTH));
+        self::assertTrue(self::again($both, MediaTitleFolderChoice::REASON_CHARACTERS_AND_LENGTH));
+        self::assertFalse(self::again(self::REPLACE, MediaTitleFolderChoice::REASON_CHARACTERS_AND_LENGTH));
+        self::assertFalse(self::again([], MediaTitleFolderChoice::REASON_CHARACTERS));
+        self::assertFalse(self::again($both, MediaTitleFolderChoice::REASON_SHORTENED));
+        self::assertFalse(self::again($both, ''), 'a name a person kept');
+    }
+
+    /** Both tasks offer the options, off, with the special character options under their switch, labeled and started as the file name task has them. */
+    public function testBothTasksOfferTheOptionsOff(): void
+    {
+        $registry = new TaskRegistry();
+        $files = $registry->get(TaskKeys::of(StripSpecialCharacters::class));
+        self::assertNotNull($files);
+        $fileLabels = array_column($files->getOptionsSchema(), 'label', 'key');
+        foreach ([SyncTitleFolderName::class, RenameTitleFoldersFromTemplate::class] as $class) {
+            $definition = $registry->get(TaskKeys::of($class));
+            self::assertNotNull($definition);
+            $defaults = $definition->getDefaultOptions();
+            self::assertFalse($defaults['replace_special_characters'] ?? null, $class);
+            self::assertFalse($defaults['shorten_long_titles'] ?? null, $class);
+            self::assertSame(50, $defaults['most_title_characters'] ?? null, $class);
+            $labels = array_column($definition->getOptionsSchema(), 'label', 'key');
+            $switches = array_column($definition->getOptionsSchema(), 'depends_on', 'key');
+            self::assertSame('Replace Special Characters', $labels['replace_special_characters'] ?? null);
+            self::assertSame('Shorten Long Titles', $labels['shorten_long_titles'] ?? null);
+            self::assertSame(['Most Characters in the Title', 'shorten_long_titles'], [$labels['most_title_characters'] ?? null, $switches['most_title_characters'] ?? null]);
+            foreach (['replacement_character', 'transliterate_accents', 'extra_characters'] as $key) {
+                self::assertSame('replace_special_characters', $switches[$key] ?? null, $key);
+                self::assertSame($fileLabels[$key] ?? 'missing', $labels[$key] ?? null, $key);
+                self::assertSame($files->getDefaultOptions()[$key] ?? 'missing', $defaults[$key] ?? null, $key);
+            }
+        }
+    }
+}

@@ -80,7 +80,7 @@ final class RunOptionsRegistryDefaultsTest extends TestCase
         self::assertSame($default, MasterOptions::resolveDefaults([], $run)[$option], 'Per-run value');
     }
 
-    /** Explicit CLI flags survive hydration, later tiers and the next run boundary. */
+    /** Explicit CLI flags survive hydration, later tiers and the boundary of the run they started, and end there. */
     #[DataProvider('masterDefaults')]
     public function testEveryCliFlagBeatsRegistryRowsAndHigherTiers(string $setting, string $option, string $cliKey, bool|int $default): void
     {
@@ -93,8 +93,10 @@ final class RunOptionsRegistryDefaultsTest extends TestCase
         $applier = new TaskOptionApplier($run, new TaskRunOptions(), self::createStub(ExtensionGroupService::class));
         self::assertSucceeded($applier->apply([$option => $default], [$option => $default]));
         self::assertSame($cli, MasterOptions::resolveDefaults([], $run)[$option], 'Task and run tiers');
+        $run->beginRun([$option => $default], ofCommandLine: true);
+        self::assertSame($cli, MasterOptions::resolveDefaults([], $run)[$option], 'The run the command line started');
         $run->beginRun([$option => $default]);
-        self::assertSame($cli, MasterOptions::resolveDefaults([], $run)[$option], 'Next run');
+        self::assertSame($default, MasterOptions::resolveDefaults([], $run)[$option], 'The next run of the queue');
     }
 
     /** A new run discards the previous override and restores the registered default. */

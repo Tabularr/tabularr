@@ -7,13 +7,6 @@ namespace App\Connections\Servarr\Updates;
 /** Applies path rules shared by Servarr file and folder renames. */
 final class ServarrRenamePath
 {
-    /** Removes consecutive copies of the same parenthesized release year. */
-    public static function removeRepeatingYear(string $value): string
-    {
-        $result = preg_replace('/\s*\((\d{4})\)(?:\s*\(\1\))+/', ' ($1)', $value);
-        return $result === null ? $value : $result;
-    }
-
     /**
      * The suggested path with its parts joined by `/`, or null when it does not stay inside
      * the title folder. `$windows` says whether the path belongs to a Windows system, where either

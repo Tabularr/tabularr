@@ -75,6 +75,17 @@ final class BatchProgressBridgeCallbacksTest extends TestCase
         }
     }
 
+    /** The line of the work before the first file is written at the progress cadence. */
+    public function testThePreparingLineIsWrittenAtTheCadence(): void
+    {
+        $this->bridge->onRunPreparing('Nothing is registered.');
+        $this->bridge->register(42, 'test-task', ['/m']);
+        $this->bridge->onRunPreparing('Reading title 1 of 3…');
+        $this->bridge->onRunPreparing('Reading title 2 of 3…');
+
+        self::assertSame(['Reading title 1 of 3…'], array_column($this->observed['progress'], 3));
+    }
+
     /** Each transfer label narrates bytes without moving the file-count progress bar. */
     #[DataProvider('transferLabels')]
     public function testTransferKeepsTheRunPercent(string $label, string $verb): void

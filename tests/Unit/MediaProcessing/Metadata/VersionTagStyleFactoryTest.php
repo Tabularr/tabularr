@@ -6,6 +6,7 @@ namespace Tests\Unit\MediaProcessing\Metadata;
 
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
+use App\Config\Model\NamingFormat;
 use App\Core\AppVersion;
 use App\MediaProcessing\Metadata\VersionTagPlacement;
 use App\MediaProcessing\Metadata\VersionTagStyle;
@@ -13,6 +14,7 @@ use App\MediaProcessing\Metadata\VersionTagStyleFactory;
 use App\MediaProcessing\Metadata\VersionTagWrap;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Config\FixedNamingFormat;
 
 /** Pins stored styles, preview overrides, enum fallbacks, and prefix validation. */
 final class VersionTagStyleFactoryTest extends TestCase
@@ -28,6 +30,14 @@ final class VersionTagStyleFactoryTest extends TestCase
     public function testStoredStyleReadsEverySettingAndTheRunFlag(bool $enabled): void
     {
         self::assertEquals(new VersionTagStyle($enabled, 'AbCd', VersionTagWrap::Parens, VersionTagPlacement::BeforeQuality, 'episode layout', 'movie layout'), $this->factory($enabled)->fromConfig());
+    }
+
+    /** A style made for a file carries the format of the file's series, and one for a file of no series leaves it to the name. */
+    public function testAStyleForAFileCarriesTheFormatOfItsSeries(): void
+    {
+        self::assertSame('daily layout', $this->factory(true, NamingFormat::DailyEpisode)->fromConfig('/tv/Show/Show - 2024-03-15.mkv')->fileLayout);
+        self::assertNull($this->factory(true)->fromConfig('/movies/Film.mkv')->fileLayout);
+        self::assertNull($this->factory(true, NamingFormat::DailyEpisode)->fromConfig()->fileLayout);
     }
 
     public function testPreviewUsesStoredValuesAndAlwaysEnablesStamping(): void
@@ -67,16 +77,16 @@ final class VersionTagStyleFactoryTest extends TestCase
     }
 
     /** Builds a factory whose settings differ so crossed keys change the result. */
-    private function factory(bool $enabled): VersionTagStyleFactory
+    private function factory(bool $enabled, ?NamingFormat $format = null): VersionTagStyleFactory
     {
         $config = self::createStub(Config::class);
         $config->method('settingString')->willReturnCallback(static fn(string $key): string => [
             'tasks.version_tag.prefix' => ' AbCd ', 'tasks.version_tag.wrap' => 'parens',
             'tasks.version_tag.placement' => 'before_quality', 'library.sonarr_episode_filename_layout' => 'episode layout',
-            'library.radarr_movie_filename_layout' => 'movie layout',
+            'library.radarr_movie_filename_layout' => 'movie layout', 'library.sonarr_daily_episode_format' => 'daily layout',
         ][$key]);
         $options = self::createStub(RunOptions::class);
         $options->method('isUpdateVersionTag')->willReturn($enabled);
-        return new VersionTagStyleFactory($config, $options);
+        return new VersionTagStyleFactory($config, $options, new FixedNamingFormat($format));
     }
 }

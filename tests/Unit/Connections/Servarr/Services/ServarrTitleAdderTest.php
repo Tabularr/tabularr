@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Connections\Servarr\Services;
 
 use App\Config\Model\MediaKind;
+use App\Config\Model\SonarrSeriesType;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Servarr\Clients\ServarrFetchFailureTracker;
@@ -20,6 +21,7 @@ use App\Core\Utils\ResultHandler;
 use App\MediaManager\Models\MediaManagerAddDestination;
 use App\MediaManager\Models\MediaManagerTitleAddition;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 
@@ -52,7 +54,6 @@ final class ServarrTitleAdderTest extends TestCase
             true,
             false,
             tvdbId: 81189,
-            anime: false,
             seasonFolders: false,
         ), false);
 
@@ -83,7 +84,7 @@ final class ServarrTitleAdderTest extends TestCase
             false,
             true,
             tvdbId: 1,
-            anime: true,
+            seriesType: SonarrSeriesType::Anime,
         ), false));
 
         $body = $this->posts[0]['body'];
@@ -91,6 +92,22 @@ final class ServarrTitleAdderTest extends TestCase
         self::assertSame('anime', $body['seriesType']);
         self::assertFalse($body['monitored']);
         self::assertSame(['monitor' => 'none', 'searchForMissingEpisodes' => true, 'searchForCutoffUnmetEpisodes' => false], $body['addOptions']);
+    }
+
+    /** The type Tabularr kept is sent as it is, over the one Sonarr's lookup answers by itself. */
+    #[TestWith([SonarrSeriesType::Standard])]
+    #[TestWith([SonarrSeriesType::Daily])]
+    #[TestWith([SonarrSeriesType::Anime])]
+    public function testASeriesIsAddedWithTheTypeItHad(SonarrSeriesType $type): void
+    {
+        $this->answer('/api/v3/rootfolder', [['path' => '/tv']]);
+        $this->answer('/api/v3/qualityprofile', [['id' => 7, 'name' => 'Any']]);
+        $this->answer('/api/v3/series/lookup?term=tvdb%3A1', [['title' => 'Show', 'tvdbId' => 1, 'seriesType' => $type === SonarrSeriesType::Standard ? 'anime' : 'standard']]);
+        $adder = $this->adder('sonarr');
+
+        self::assertSucceeded($adder->add($this->destination($adder), new MediaManagerTitleAddition(MediaKind::Series, 'Show', '/tv/Show', 'Any', true, false, tvdbId: 1, seriesType: $type), false));
+
+        self::assertSame($type->value, $this->posts[0]['body']['seriesType']);
     }
 
     public function testATitleTheAppHoldsAlreadyIsANoOpAndSendsNothing(): void

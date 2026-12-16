@@ -95,6 +95,18 @@ final class TitleMergeTest extends TestCase
         self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM media_title_events WHERE media_title_id = $old AND action = 3 AND other_title_id = $new"));
     }
 
+    /** A folder name a task gave on purpose stays with the kept title, with which option gave it. */
+    public function testAMergeKeepsWhyTheFolderNameIsKept(): void
+    {
+        [$old, $oldFiles] = $this->series($this->old, [1, 2], live: false);
+        [$new] = $this->series($this->new, [1, 2], live: true, foundAt: self::HOUR_AGO);
+        $this->db()->exec("INSERT INTO media_title_folder_choices (media_title_id, folder_name, manager_id, kept_at, reason) VALUES ($old, 'Lab Show (2020)', '', '" . self::NOW . "', 'title_length')");
+
+        self::assertSucceeded($this->merges()->settle($oldFiles, [], self::NOW));
+
+        self::assertSame(['title_length'], $this->column("SELECT reason FROM media_title_folder_choices WHERE media_title_id = $new"));
+    }
+
     /** A copy that was there a month before the original left is a copy kept on purpose, so nothing merges. */
     public function testADeletedCopyKeptOnPurposeMergesNothing(): void
     {

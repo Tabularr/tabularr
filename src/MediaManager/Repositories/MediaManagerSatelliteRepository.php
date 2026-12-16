@@ -6,6 +6,7 @@ namespace App\MediaManager\Repositories;
 
 use App\Config\Model\LibraryKind;
 use App\Config\Model\MediaKind;
+use App\Config\Model\SonarrSeriesType;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionInUseSql;
 use App\Connections\Registry\ConnectionRole;
@@ -360,7 +361,7 @@ class MediaManagerSatelliteRepository
             $rows = $this->sqliteStatementRunner->fetchAll(
                 'SELECT mt.id AS media_title_id, st.connection_id, st.service, st.quality_profile, st.monitored,
                         st.genres_json, st.tvdb_id, st.tmdb_id, st.musicbrainz_artist_id,
-                        st.musicbrainz_release_group_id, st.artist_title
+                        st.musicbrainz_release_group_id, st.artist_title, st.series_type
                  FROM media_titles mt
                  JOIN mediamanager_titles st ON st.id = ' . MediaManagerWinningRow::titleWinningIdSubquery('mt.id', everyConnection: true) . '
                  WHERE ' . $in->sql,
@@ -385,6 +386,7 @@ class MediaManagerSatelliteRepository
                     RowCast::nullableString($row['musicbrainz_artist_id'] ?? null),
                     RowCast::nullableString($row['musicbrainz_release_group_id'] ?? null),
                     RowCast::string($row['artist_title'] ?? null),
+                    SonarrSeriesType::of($row['series_type'] ?? null),
                 );
             }
         }

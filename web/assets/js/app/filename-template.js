@@ -7,7 +7,8 @@
  *
  * `{file.file_path}` and other blocked `{group.field}` ids skip the file. A file whose
  * template names a number its scope requires, such as a series file's `{season}` or
- * `{episode}`, skips when that number is missing.
+ * `{episode}`, skips when that number is missing, and so does a file with no air date, or with two
+ * or more episodes, whose template tells its episodes apart by the date alone.
  *
  * A render that resolved no token at all is a skip rather than a name. A template of
  * literals alone still renders, because those literals are the name the user asked for.
@@ -53,6 +54,9 @@ const NUMBER_KEYS = new Set(["season", "episode", "absolute", "medium", "track"]
 
 /** The numbers a template that names them needs for every media kind. */
 const NEEDED_NUMBER_KEYS = ["season", "episode"];
+
+/** The tokens that number an episode, as `FilenameTemplateTokenTable::EPISODE_NUMBER_KEYS` lists them. */
+const EPISODE_NUMBER_KEYS = ["episode", "absolute"];
 
 /**
  * @param {string} token
@@ -527,6 +531,15 @@ function skipReason(parts, ctx, required) {
     for (const key of new Set([...required, ...NEEDED_NUMBER_KEYS])) {
         if (named.has(key) && intOrNull(ctx, key) === null) {
             return key.charAt(0).toUpperCase() + key.slice(1) + " is missing.";
+        }
+    }
+    if (named.has("airdate") && !EPISODE_NUMBER_KEYS.some((key) => named.has(key) && intOrNull(ctx, key) !== null)) {
+        if (printValue(ctx, "airdate") === "") {
+            return "Air date is missing.";
+        }
+        // Sonarr reads such a name as the first episode alone and counts the others as missing.
+        if (multiEpisode) {
+            return "The file holds more than one episode, and this template would name it by the first air date alone.";
         }
     }
     return null;

@@ -6,6 +6,7 @@ namespace App\Core\Files;
 
 use App\Config\Automatic\AutomaticSettings;
 use App\Config\Config;
+use App\Config\Model\NamingFormat;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
@@ -39,6 +40,7 @@ final class LongNamePolicy
         private readonly Config            $config,
         private readonly AutomaticSettings $automatic,
         private readonly MountMapResolver  $mountMap,
+        private readonly NamingFormatOfFile $namingFormats,
         private readonly FileNameShortener $shortener = new FileNameShortener(),
         private readonly WholeWordShortener $wholeWordShortener = new WholeWordShortener(),
     ) {}
@@ -108,7 +110,7 @@ final class LongNamePolicy
             $sidecarSuffixes,
             $pairedSidecar,
             $pathLimit,
-            $this->namingFormat($name),
+            $this->namingFormat($path),
             $rules,
             $folder,
         );
@@ -139,7 +141,7 @@ final class LongNamePolicy
             $sidecarSuffixes,
             $pathLimit,
             $mode === LongNameMode::FitWindowsPaths ? $this->mountMap->clientPathForMeasurement($measuredFolder) : null,
-            $this->namingFormat($name),
+            $this->namingFormat($path),
             $pairedSidecar,
             $compoundExtension,
         );
@@ -174,11 +176,16 @@ final class LongNamePolicy
             : sprintf('The name %s is %s, past the %d a file name can hold.', $name, FittedFileName::measure(FittedFileName::length($name, $unit), $unit), FittedFileName::MAX_LENGTH);
     }
 
-    /** The Sonarr layout for an episode name and the Radarr layout for any other. */
-    private function namingFormat(string $name): string
+    /**
+     * The naming format the name of the file at `$path` follows: the episode format of its series'
+     * type for a file of a series in the library, and for any other file the Standard Episode
+     * Format when its name holds an episode and the Standard Movie Format when it does not.
+     */
+    private function namingFormat(string $path): string
     {
-        return preg_match('/\bS\d+E\d+/i', $name) === 1
-            ? $this->config->settingString('library.sonarr_episode_filename_layout')
-            : $this->config->settingString('library.radarr_movie_filename_layout');
+        $format = $this->namingFormats->formatOf($path)
+            ?? (preg_match('/\bS\d+E\d+/i', basename($path)) === 1 ? NamingFormat::StandardEpisode : NamingFormat::StandardMovie);
+
+        return $this->config->settingString($format->key());
     }
 }

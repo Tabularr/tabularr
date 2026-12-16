@@ -17,6 +17,7 @@ final readonly class MediaManagerTitleState
         public ?string $metadataLanguage,
         public ?string $episodeOrder,
         public ?string $episodeOrderName,
+        public ?string $seriesType,
         public array   $tagIds,
     ) {}
 }

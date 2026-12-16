@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Connections\Servarr\Models;
 
+use App\Config\Model\SonarrSeriesType;
 use App\Connections\Servarr\Models\SonarrSeriesFields;
 use PHPUnit\Framework\TestCase;
 
@@ -53,5 +54,12 @@ final class SonarrSeriesFieldsTest extends TestCase
 
         /** @var array<string, mixed> $decoded */
         return $decoded;
+    }
+
+    /** Every Sonarr answers the type of a series, and Radarr answers none. */
+    public function testTheSeriesTypeIsReadFromEverySonarr(): void
+    {
+        self::assertSame(SonarrSeriesType::Anime, SonarrSeriesFields::seriesType(['seriesType' => 'anime']));
+        self::assertNull(SonarrSeriesFields::seriesType(['title' => 'A Movie']));
     }
 }

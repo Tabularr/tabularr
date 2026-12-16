@@ -93,6 +93,9 @@ final class EmbedSubtitlesTest extends TestCase
     /** @var list<MediaInfoText> The video's text tracks, as its media information reads them. */
     private array $videoTextTracks = [];
 
+    /** @var Result<int>|null How many tracks mkvmerge lists in the subtitle files, or null for one in each. */
+    private ?Result $addedTracks = null;
+
     protected function tearDown(): void
     {
         foreach (scandir($this->tmp) ?: [] as $e) {
@@ -621,6 +624,9 @@ final class EmbedSubtitlesTest extends TestCase
                 return $outputState === 'embed-fail' ? Result::commandFailure('tool detail') : Result::successWithString($videoTemp);
             },
         );
+        $embedder->method('addedTrackCount')->willReturnCallback(
+            fn(SubtitleTrackCollection $collection): Result => $this->addedTracks ?? Result::successWithInt(count($collection)),
+        );
         $ffmpegEmbedder = self::createStub(SubtitleEmbedderUsingFfmpeg::class);
         $ffmpegEmbedder->method('embed')->willReturnCallback(
             function (TaskRunFile $taskRunFile, SubtitleTrackCollection $collection, bool $keep = false, bool $preserve = false) use (&$captured, &$keepExisting, &$muxer, $videoTemp, $outputState): Result {
@@ -819,6 +825,49 @@ final class EmbedSubtitlesTest extends TestCase
         self::assertSame("The MKV would hold fewer tracks than the video, so nothing was changed\nmkvmerge left out 1 subtitle track. Run Convert to MKV on this video instead. Its MKV waits in Staged Files for you to check, and once you accept it, the subtitles can be embedded into it.", $run['result']->getMessage());
         self::assertNull($run['installedExtension']);
         self::assertFileExists($this->tmp . DIRECTORY_SEPARATOR . 'Movie.en.srt');
+    }
+
+    /** A VobSub index adds a track for each of its languages, which must not stand in for a lost track of the video. */
+    public function testASubtitleFileWithTwoLanguagesHidesNoLostTrack(): void
+    {
+        $this->videoTextTracks = [new MediaInfoText(streamOrder: 1, format: 'Timed Text')];
+        $this->converted = new MediaInfoRecord(textTracks: array_fill(0, 2, new MediaInfoText(streamOrder: 2, format: 'VobSub')));
+        $this->addedTracks = Result::successWithInt(2);
+
+        $run = $this->embedRun(['convert_to_mkv' => true, 'subtitle_extensions' => ['idx']], ['Movie.en.idx', 'Movie.en.sub'], 'mov');
+
+        self::assertTrue($run['result']->isFailure());
+        self::assertStringContainsString('mkvmerge left out 1 subtitle track.', $run['result']->getMessage());
+        self::assertNull($run['installedExtension']);
+        self::assertFileExists($this->tmp . '/Movie.en.idx');
+        self::assertFileExists($this->tmp . '/Movie.en.sub');
+        self::assertFileDoesNotExist($this->tmp . '/proc/Movie.mov_tmp');
+    }
+
+    /** With every track of the file and of the video in the MKV, the two languages are embedded. */
+    public function testASubtitleFileWithTwoLanguagesIsEmbeddedWhenNoTrackIsLost(): void
+    {
+        $this->videoTextTracks = [new MediaInfoText(streamOrder: 1, format: 'UTF-8')];
+        $this->converted = new MediaInfoRecord(textTracks: array_fill(0, 3, new MediaInfoText(streamOrder: 2, format: 'VobSub')));
+        $this->addedTracks = Result::successWithInt(2);
+
+        $run = $this->embedRun(['convert_to_mkv' => true, 'subtitle_extensions' => ['idx']], ['Movie.en.idx', 'Movie.en.sub'], 'mp4');
+
+        self::assertSame('mkv', $run['installedExtension']);
+    }
+
+    /** With no count of the tracks the files add, nobody knows whether a track of the video was lost. */
+    public function testAnUnreadTrackCountInstallsNothing(): void
+    {
+        $this->addedTracks = Result::commandFailure('exit 2');
+
+        $run = $this->embedRun(['convert_to_mkv' => true], ['Movie.en.srt'], 'mov');
+
+        self::assertTrue($run['result']->isFailure());
+        self::assertSame('Could not check the tracks of the MKV, so nothing was changed', $run['result']->getMessage());
+        self::assertNull($run['installedExtension']);
+        self::assertFileExists($this->tmp . '/Movie.en.srt');
+        self::assertFileDoesNotExist($this->tmp . '/proc/Movie.mov_tmp');
     }
 
     /**

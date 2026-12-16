@@ -12,6 +12,7 @@ use App\Library\Identity\MediaIdentityPurgeRepository;
 use App\Library\TitleHistory\TitleChangeCause;
 use App\Library\TitleHistory\TitleEventAction;
 use App\Library\TitleHistory\TitleHistory;
+use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
 use Tests\Support\LibraryMutationDatabaseTest;
@@ -89,8 +90,8 @@ final class TitleHistoryTriggersTest extends LibraryMutationDatabaseTest
         $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'A', '/m/A Long Name', 'movie', 'now', 'now')");
         $choices = new MediaTitleFolderChoiceRepository($this->main, $this->logger, new SqliteRunnerFactory());
 
-        self::assertTrue($choices->keepShortened('/m/A Long Name', 'A', '', 'now')->isSuccess());
-        self::assertTrue($choices->forgetShortened('/m/A Long Name', 'A')->isSuccess());
+        self::assertTrue($choices->keepGivenName('/m/A Long Name', 'A', '', MediaTitleFolderChoice::REASON_SHORTENED, 'now')->isSuccess());
+        self::assertTrue($choices->forgetGivenName('/m/A Long Name', 'A', MediaTitleFolderChoice::REASON_SHORTENED)->isSuccess());
 
         self::assertSame(['22:0', '22:0'], $this->column("SELECT action || ':' || actor FROM media_title_events ORDER BY id"));
     }

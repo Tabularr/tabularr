@@ -12,6 +12,11 @@
  * holds only the configuration. Those match `opaque`: one whose attributes besides its class
  * are unchanged keeps its inside, and one whose attributes changed is replaced whole.
  *
+ * An element that sends an HTMX request pairs only with one that sends a request too. HTMX keeps
+ * the click it bound to the element, and reads an element again only when its new markup has a
+ * request, so a button patched into one without a request would still send the old one, and
+ * without its question, because `hx-confirm` left with the attributes.
+ *
  * A keyed element that matches `keep` and is in the new markup too stays exactly as it is, with
  * the state a reader or a script gave it, such as a row's open Details or a card opened on an
  * order, because the new markup draws it as a fresh page would.
@@ -34,6 +39,25 @@ function keyOf(element) {
     }
     const key = element.getAttribute(MORPH_KEY_ATTRIBUTE) ?? "";
     return key === "" ? "" : "@" + key;
+}
+
+/** The attributes that make HTMX send a request from the element. */
+const REQUEST_ATTRIBUTES = ["get", "post", "put", "patch", "delete"].flatMap((verb) => [`hx-${verb}`, `data-hx-${verb}`]);
+
+/** @param {Element} element */
+function sendsRequest(element) {
+    return REQUEST_ATTRIBUTES.some((name) => element.hasAttribute(name));
+}
+
+/**
+ * Whether the live element can be patched into the rendered one: their tags are the same, and no
+ * request that HTMX bound to the live element is missing from the rendered one.
+ *
+ * @param {Element} live
+ * @param {Element} rendered
+ */
+function canBecome(live, rendered) {
+    return live.tagName === rendered.tagName && (!sendsRequest(live) || sendsRequest(rendered));
 }
 
 /**
@@ -125,13 +149,13 @@ function matchFor(incoming, cursor, byId) {
     if (incoming instanceof Element && keyOf(incoming) !== "") {
         const keyed = byId.get(keyOf(incoming)) ?? null;
         byId.delete(keyOf(incoming));
-        return keyed !== null && keyed.tagName === incoming.tagName ? keyed : null;
+        return keyed !== null && canBecome(keyed, incoming) ? keyed : null;
     }
     if (cursor === null || cursor.nodeType !== incoming.nodeType) {
         return null;
     }
     if (cursor instanceof Element) {
-        return keyOf(cursor) === "" && incoming instanceof Element && cursor.tagName === incoming.tagName ? cursor : null;
+        return keyOf(cursor) === "" && incoming instanceof Element && canBecome(cursor, incoming) ? cursor : null;
     }
     return cursor;
 }

@@ -240,6 +240,17 @@ final class BatchProgressBridge implements BatchProgressListener
         return $this->cliDiscoveredSeenPaths[$path] ?? 0;
     }
 
+    public function onRunPreparing(string $line): void
+    {
+        $now = $this->monotonicClock->now();
+        if ($this->taskJobId < 1
+            || ($this->lastProgressEmitAt !== null && ($now - $this->lastProgressEmitAt) < SettingsRegistry::TASK_PROGRESS_EMIT_INTERVAL_SECONDS)) {
+            return;
+        }
+        $this->writeProgress($this->lastJobPercent, $line, $this->taskPrimaryPath, []);
+        $this->lastProgressEmitAt = $now;
+    }
+
     public function onFileProgress(string $filePath, int $current, int $total): void
     {
         if ($this->taskJobId < 1) {

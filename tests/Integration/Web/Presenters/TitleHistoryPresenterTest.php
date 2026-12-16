@@ -8,6 +8,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Library\TitleHistory\TitleHistoryRepository;
+use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository;
 use App\Tasks\Execution\TaskRegistry;
 use App\Web\Presenters\TitleHistoryPresenter;
@@ -29,7 +30,7 @@ final class TitleHistoryPresenterTest extends LibraryMutationDatabaseTest
     {
         $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'A', '/m/A Long Name', 'movie', 'now', 'now')");
         $choices = new MediaTitleFolderChoiceRepository($this->main, $this->logger, new SqliteRunnerFactory());
-        self::assertTrue($choices->keepShortened('/m/A Long Name', 'A', '', '2026-12-14 10:00:00')->isSuccess());
+        self::assertTrue($choices->keepGivenName('/m/A Long Name', 'A', '', MediaTitleFolderChoice::REASON_SHORTENED, '2026-12-14 10:00:00')->isSuccess());
         self::assertTrue($choices->keep(1, 'A Kept', '', '2026-12-14 10:00:00')->isSuccess());
 
         $model = $this->presenter()->model(1);
@@ -37,6 +38,22 @@ final class TitleHistoryPresenterTest extends LibraryMutationDatabaseTest
         self::assertTrue($model->isSuccess());
         self::assertSame(
             ['Folder name “A Kept” kept on purpose. By you', 'Folder name shortened to “A” by Shorten Long Paths for Windows, which keeps it. By Tabularr'],
+            array_map(static fn(array $line): string => $line['sentence'] . ' ' . $line['who'], $model->getValue()['lines']),
+        );
+    }
+
+    /** A folder name an option of a rename task gave names the option, so it does not read as a person's choice. */
+    public function testAFolderNameAnOptionGaveNamesTheOption(): void
+    {
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'A', '/m/A ★', 'movie', 'now', 'now')");
+        $choices = new MediaTitleFolderChoiceRepository($this->main, $this->logger, new SqliteRunnerFactory());
+        self::assertTrue($choices->keepGivenName('/m/A ★', 'A _', '', MediaTitleFolderChoice::REASON_CHARACTERS, '2026-12-15 10:00:00')->isSuccess());
+
+        $model = $this->presenter()->model(1);
+
+        self::assertTrue($model->isSuccess());
+        self::assertSame(
+            ['Folder name “A _” given by Replace Special Characters, which keeps it. By Tabularr'],
             array_map(static fn(array $line): string => $line['sentence'] . ' ' . $line['who'], $model->getValue()['lines']),
         );
     }

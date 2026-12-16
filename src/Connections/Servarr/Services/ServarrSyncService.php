@@ -3850,6 +3850,7 @@ class ServarrSyncService implements MediaManagerScanSync
             'original_title'    => ($apiItem['originalTitle'] ?? '') !== '' ? (string) $apiItem['originalTitle'] : null,
             'collection'        => self::collectionOf($apiItem['collection'] ?? null),
             'names'             => ServarrTitleNames::fromApiItem($apiItem, $mappedData['title']),
+            'series_type'        => SonarrSeriesFields::seriesType($apiItem)?->value,
             'episode_order'      => SonarrSeriesFields::episodeOrder($apiItem),
             'episode_order_name' => SonarrSeriesFields::episodeOrderName($apiItem),
             'metadata_language'  => SonarrSeriesFields::metadataLanguage($apiItem),

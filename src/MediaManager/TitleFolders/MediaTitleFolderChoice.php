@@ -11,13 +11,23 @@ use App\Core\Utils\RowCast;
  *
  * `managerId` is the id the media manager held when the name was kept, as `tvdb-81189`, and is
  * empty for a title no media manager holds. `reason` is empty for a name the user kept in Find
- * Renamed Title Folders, and {@see REASON_SHORTENED} for a name Shorten Long Paths for Windows gave
- * the folder so that its files fit a Windows path.
+ * Renamed Title Folders, {@see REASON_SHORTENED} for a name Shorten Long Paths for Windows gave
+ * the folder so that its files fit a Windows path, and one of the other reasons for a name the
+ * options of a task that renames title folders gave it, which {@see givenByOptions()} names.
  */
 final readonly class MediaTitleFolderChoice
 {
     /** The reason of a name Shorten Long Paths for Windows gave the folder. */
     public const string REASON_SHORTENED = 'shortened';
+
+    /** The reason of a name Replace Special Characters changed. */
+    public const string REASON_CHARACTERS = 'characters';
+
+    /** The reason of a name Shorten Long Titles changed. */
+    public const string REASON_TITLE_LENGTH = 'title_length';
+
+    /** The reason of a name both options changed. */
+    public const string REASON_CHARACTERS_AND_LENGTH = 'characters_and_title_length';
 
     public function __construct(
         public int    $mediaTitleId,
@@ -45,6 +55,32 @@ final readonly class MediaTitleFolderChoice
     public function isShortened(): bool
     {
         return $this->reason === self::REASON_SHORTENED;
+    }
+
+    /**
+     * The options of Rename Title Folders to Match Media Manager and Rename Title Folders from
+     * Template that gave the folder this name, as a person reads them, or null when no option did.
+     */
+    public function givenByOptions(): ?string
+    {
+        return self::optionsOf($this->reason);
+    }
+
+    /** {@see givenByOptions()} for a stored reason, which a title's history keeps without the rest of the row. */
+    public static function optionsOf(string $reason): ?string
+    {
+        return match ($reason) {
+            self::REASON_CHARACTERS            => 'Replace Special Characters',
+            self::REASON_TITLE_LENGTH          => 'Shorten Long Titles',
+            self::REASON_CHARACTERS_AND_LENGTH => 'Replace Special Characters and Shorten Long Titles',
+            default                            => null,
+        };
+    }
+
+    /** Whether the name a stored reason stands for has its title cut by Shorten Long Titles. */
+    public static function cutsTheTitle(string $reason): bool
+    {
+        return $reason === self::REASON_TITLE_LENGTH || $reason === self::REASON_CHARACTERS_AND_LENGTH;
     }
 
     /**

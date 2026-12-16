@@ -33,10 +33,10 @@ The task reads the folder name Sonarr or Radarr would give the title today, and 
 <!-- task:summary 79c42c09 -->
 
 1. It works one title at a time and asks Sonarr or Radarr once for each title, however many of its files the run selected. [The task monitor](/manual/tasks/task-monitor#seasons-and-titles) shows the title on one row, named after the title folder, with the new folder name when the folder is renamed. The row opens to list the title's files, and each file says that it moves with the title folder. The run's summary counts title folders, as in "2 title folders would be renamed", rather than the files it read.
-2. A folder that still has a name you kept on purpose in [Find Renamed Title Folders](/manual/find-tasks/find-renamed-title-folders), or a name that {task:180674e4} shortened, is skipped before Sonarr or Radarr is asked, unless *Rename Kept Folder Names* is on. A shortened folder's skip says that the task shortened it.
+2. A folder that still has a name you kept on purpose in [Find Renamed Title Folders](/manual/find-tasks/find-renamed-title-folders), a name that {task:180674e4} shortened, or a name that an option of this task gave, is skipped before Sonarr or Radarr is asked, unless *Rename Kept Folder Names* is on. The result says which task or option gave the name.
 3. It finds the Sonarr or Radarr connection whose root folder holds the title folder, and the title there.
 4. It asks Sonarr or Radarr which folder name they would give the title.
-5. It uses that name as Sonarr or Radarr spell it, accents and symbols included, but writes a year that appears twice, such as `(2019) (2019)`, only once. A name that is not a single folder name, such as one with a slash or `..`, is refused, and the folder keeps its name. A backslash counts as a slash only when Sonarr, Radarr, or Tabularr runs on Windows, so on Linux a name such as `AC\DC` stays one folder name.
+5. It uses that name as Sonarr or Radarr spell it, accents and symbols included, but writes a year that appears twice, such as `(2019) (2019)`, only once. [Replace Special Characters](#replace-special-characters) and [Shorten Long Titles](#shorten-long-titles) then change that name when you turn them on. A name that is not a single folder name, such as one with a slash or `..`, is refused, and the folder keeps its name. A backslash counts as a slash only when Sonarr, Radarr, or Tabularr runs on Windows, so on Linux a name such as `AC\DC` stays one folder name.
 6. When the ID in the folder's name differs from the title Sonarr or Radarr holds, it looks that ID up too. If it finds a different, live title, it refuses the folder and explains how to fix the title there, because the suggested name belongs to the other title and would name the folder after the wrong show.
 7. A folder that already has the name is left alone. So is a title whose path in Sonarr or Radarr already is the new one, while it waits for them to move it. A folder whose new name another folder or a file beside it already has keeps its name too, and Sonarr or Radarr is not asked, because they would move the files into the folder that is there and replace any file of the same name. The result names the folder in the way, so you can merge or rename the two yourself. A dry run says the same.
 8. When another task is changing a file in the folder, such as a conversion of the whole library that has reached this title, the run waits for that file, up to {setting:tasks.file_lock_timeout_seconds}, and keeps every other file of the title free of other tasks until the folder has moved. When the file is not done by then, every file of the title is deferred with a reason that names it, and Sonarr or Radarr is not asked.
@@ -62,9 +62,23 @@ It needs a Sonarr connection for series or a Radarr connection for movies, with 
 
 The folder name follows the folder format in Sonarr or Radarr, under their Media Management settings.
 
+### Replace Special Characters
+
+This option starts off. Turned on, the task replaces the special characters in the name Sonarr or Radarr gives with plain ones, as {task:d40f1014} does in file names, and its three options below it work as they do [there](/manual/rename-tasks/replace-special-characters-in-filenames#options). An ID tag such as `{tvdb-371980}` is never changed.
+
+### Shorten Long Titles
+
+This option starts off. Turned on, the task cuts a title that is longer than *Most Characters in the Title*, which starts at 50 and counts the three dots the cut ends in. The cut comes after a whole word, or after a whole character in a title written without spaces, such as a Japanese one. The year, the ID tag, and any other tag are never cut and do not count.
+
+The title is cut only in a folder name that holds an ID tag each media server showing the library reads, such as `{tvdb-371980}` for Plex. A media server matches a folder without one by its name, so a shorter name could match another series or movie: in a test, Plex matched a folder named `Garden... (2019)` to the series Hatton Garden. Such a folder keeps its name, and the result says where to add the ID. [Shorten the Title Folder](/manual/rename-tasks/shorten-long-paths-for-windows#shorten-the-title-folder) lists the tags each media server reads.
+
+### The name an option gave stays
+
+With both options on, the special characters are replaced first, so the length counts the characters the folder ends up with. A name that one of them gave is kept as a name you kept on purpose: later runs and schedules of this task leave it alone, and [Find Renamed Title Folders](/manual/find-tasks/find-renamed-title-folders) lists it only with *Include Kept Folder Names* on. Sonarr and Radarr leave it alone too, but when you move the title to another root folder there, they give the folder its full name again. To give the folder its full name back, run this task on it with the two options off and *Rename Kept Folder Names* on. A run with an option on again works the name out anew from what Sonarr or Radarr gives today. Two titles of one run that would get the same folder name both keep their names, and the result of each names the other.
+
 ### Rename Kept Folder Names
 
-[Find Renamed Title Folders](/manual/find-tasks/find-renamed-title-folders) lets you keep a folder's name on purpose, such as a name you spelled your own way. While this option is off, which it starts as, a folder that still has its kept name is skipped, and Sonarr or Radarr is not asked about it. Turn it on to rename kept folders like any other. A kept name the folder no longer has holds nothing back. A folder that {task:180674e4} shortened with *Shorten the Title Folder* is kept on purpose the same way, so turning this option on gives it its long name back, and its files may then be too long for Windows again.
+[Find Renamed Title Folders](/manual/find-tasks/find-renamed-title-folders) lets you keep a folder's name on purpose, such as a name you spelled your own way. While this option is off, which it starts as, a folder that still has its kept name is skipped, and Sonarr or Radarr is not asked about it. Turn it on to rename kept folders like any other. A kept name the folder no longer has holds nothing back. A folder that {task:180674e4} shortened with *Shorten the Title Folder* is kept on purpose the same way, so turning this option on gives it its long name back, and its files may then be too long for Windows again. A name that *Replace Special Characters* or *Shorten Long Titles* gave goes back to the name Sonarr or Radarr gives the same way.
 
 ## What it skips
 

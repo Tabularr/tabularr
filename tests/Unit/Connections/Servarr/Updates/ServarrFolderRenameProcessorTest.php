@@ -15,6 +15,7 @@ use App\Connections\Servarr\Updates\ServarrFolderRenameProcessor;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Platform\HostPlatform;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Paths\TitlePathResolver;
@@ -23,6 +24,7 @@ use App\MediaManager\Models\MediaManagerFolderRenameState;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Files\CaseSensitiveFolder;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -591,6 +593,27 @@ final class ServarrFolderRenameProcessorTest extends TestCase
 
         self::assertTrue($moved->isSuccess(), $moved->getMessage());
         self::assertNotSame([], $this->put);
+    }
+
+    /**
+     * On a disk that tells case apart, `OLD Folder` beside `Old Folder` is another title's folder,
+     * and the media manager would move this title's files into it and replace files there.
+     */
+    public function testAMoveOntoAnotherFolderWhoseNameDiffersOnlyInLetterCaseAsksNothing(): void
+    {
+        $root = $this->scratchLibrary();
+        if (HostPlatform::current()->hasCaseInsensitiveNames() || !CaseSensitiveFolder::make($root)) {
+            self::markTestSkipped('This system reads two names that differ only in letter case as one.');
+        }
+        mkdir($root . '/Old Folder');
+        mkdir($root . '/OLD Folder');
+        $sut = $this->makeProcessor(MediaKind::Series, null, 'Old Folder', item: ['path' => $root . '/Old Folder']);
+        $context = new ServarrContext($this->context()->getMeta(), $root . '/Old Folder', 'http://host', 'api-key');
+
+        $moved = $sut->moveTitleDirectory($context, ['id' => 5, 'tvdbId' => 1, ...$this->resolvedItem], 'OLD Folder');
+
+        self::assertTrue($moved->isFailure());
+        self::assertSame([], $this->put);
     }
 
     /** A library folder of this test's own, removed after the test. */

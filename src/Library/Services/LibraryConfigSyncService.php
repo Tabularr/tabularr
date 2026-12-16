@@ -2105,14 +2105,12 @@ class LibraryConfigSyncService implements LibraryProjection
             $assessment->describe(),
         ), LogCategory::forClass(self::class));
 
-        $writes = [
-            $this->appSettingsRepository->upsertRaw(HeldConfigRemoval::KEY_AFFECTED, (string) $assessment->affected),
-            $this->appSettingsRepository->upsertRaw(HeldConfigRemoval::KEY_LIVE_TOTAL, (string) $assessment->liveTotal),
-            $this->appSettingsRepository->upsertRaw(HeldConfigRemoval::KEY_AT, gmdate(DATE_ATOM)),
-        ];
-        foreach ($writes as $write) {
-            $write->log($this->resultHandler, __METHOD__);
-        }
+        // Status shows the count as a share of the total, so the two are always of one refusal.
+        $this->appSettingsRepository->upsertTogether([
+            HeldConfigRemoval::KEY_AFFECTED => (string) $assessment->affected,
+            HeldConfigRemoval::KEY_LIVE_TOTAL => (string) $assessment->liveTotal,
+            HeldConfigRemoval::KEY_AT => gmdate(DATE_ATOM),
+        ])->log($this->resultHandler, __METHOD__);
 
         return Result::noOp(
             'Config sync stopped: it would soft-delete ' . $assessment->describe() . '.',

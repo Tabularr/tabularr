@@ -12,7 +12,8 @@ namespace App\Config\Model;
  * copies it from Sonarr or Radarr and `manual` once a person typed it. The episode and movie
  * formats name a file, and the folder formats name a series, season, or movie folder. Rename from
  * Template and Rename Title Folders from Template build names with them, and the version tag and
- * Long Name Handling read the Standard Episode Format and the Standard Movie Format.
+ * Long Name Handling find the parts of a file's name by its format. An episode has the format of the
+ * type Sonarr gives its series, which {@see SonarrSeriesType::episodeFormat()} decides.
  *
  * {@see builtIn()} is the format a new install without Sonarr or Radarr starts from, which is its
  * setting's default. The Standard Episode Format and the Standard Movie Format start empty, because
@@ -132,8 +133,9 @@ enum NamingFormat: string
     }
 
     /**
-     * The format the setting starts with, which is its default: empty for the two formats the
-     * version tag and Long Name Handling read, and the built-in format for every other.
+     * The format the setting starts with, which is its default: empty for the two Standard formats,
+     * which the version tag and Long Name Handling read for a file without a media manager too,
+     * and the built-in format for every other.
      */
     public function builtIn(): string
     {

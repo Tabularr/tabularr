@@ -27,15 +27,27 @@ The task builds each file's name from a template written the way Sonarr and Rada
 
 <!-- task:summary edf12298 -->
 
-1. Before it reads any file, the run takes its template. With neither *Template Preset* nor *Filename Template* set, which is how the task starts, an episode is named with the *Standard Episode Format* and a movie with the *Standard Movie Format* of [Naming Formats](/manual/settings/file-naming#naming-formats), and a file that is neither, such as a music file, keeps its name. Tabularr does not know which series Sonarr numbers as daily or anime, so every episode takes the *Standard Episode Format*. A preset or a typed template names every file with itself instead, and the two cannot be set together. A preset saved in another mode than *Template* is refused.
+1. Before it reads any file, the run takes its template. With neither *Template Preset* nor *Filename Template* set, which is how the task starts, an episode is named with the episode format of its series and a movie with the *Standard Movie Format* of [Naming Formats](/manual/settings/file-naming#naming-formats), and a file that is neither, such as a music file, keeps its name. [The format of an episode](#the-format-of-an-episode) says which format a series takes. A preset or a typed template names every file with itself instead, and the two cannot be set together. A preset saved in another mode than *Template* is refused.
 2. A file with no library record is skipped with "The file is not in the library".
 3. It loads every file's values once for the whole run: the title, the season and episode numbers, the episode title, the release facts, and the media information.
 4. For each file it fills in the template. A token with no value takes the text wrapped around it along, such as the brackets of `{[Quality Full]}`. A file is skipped when the template names a season or an episode number the file has none for, or when every token comes out empty.
-5. It cleans each value as Sonarr cleans a name. A colon becomes a dash, a question mark an exclamation mark, an asterisk a dash, and a slash a plus sign, and `<`, `>`, `|`, and `"` are removed. Empty brackets and doubled separators are dropped, and the file keeps its extension.
+5. It cleans each value as Sonarr cleans a name. A colon becomes a dash, a question mark an exclamation mark, an asterisk a dash, and a slash a plus sign, and `<`, `>`, `|`, and `"` are removed. An episode's title first loses the question marks, dots, and spaces at its end. Empty brackets and doubled separators are dropped, and the file keeps its extension.
 6. It shortens the name to fit the folder if *Long Name Handling* says so, then renames the file. When another file already has the new name, the file is skipped. A file of the same run that gives the name up is renamed first, so names that move along, such as episode 1 to 2, 2 to 3, and 3 to 4 after a renumbering, all land. Files that trade names in a circle, such as 1 to 2 and 2 to 1, each keep their name.
 7. Each rename is recorded for *Undo Rename*, and the file keeps its history and its library record under the new name.
 
 A video's subtitles and other sidecars, such as its `.nfo` and its pictures, are renamed with it, as in the *Bulk Rename* dialog's *Template* mode with *Rename Sidecars* on. A sidecar is never a file of its own in a run of this task, because it goes along with its video, so the task monitor lists it under its video and never as a file the run could not find.
+
+### The format of an episode
+
+A run with no template of its own names each episode with the format Sonarr would use, which the *Series Type* of the series in Sonarr decides:
+
+| Series Type in Sonarr | Format |
+|---|---|
+| Standard | *Standard Episode Format* |
+| Daily | *Daily Episode Format*, and *Standard Episode Format* for a special |
+| Anime | *Anime Episode Format*, and *Standard Episode Format* for a file with an episode Sonarr has no absolute number for, such as a special |
+
+A series that no Sonarr manages takes the *Standard Episode Format*. When two Sonarr connections manage the same series, the one whose root folder holds the file decides. Tabularr reads the types by itself. When it has not read the type of a series yet, the run asks Sonarr for it first, and if Sonarr does not answer, the files of that series are skipped and keep their names.
 
 ### Undo
 
@@ -87,11 +99,14 @@ The task does its renaming through {task:ee3206ea}, so it skips files for the sa
 | Each part of an episode in parts keeps its name | One part of an episode split over files such as `pt1` and `pt2`, because no token holds the part number, so both parts would take one name |
 | The template cannot name a range of episodes | The file holds two or more episodes and no `E` or `x` stands right before `{episode}`. What the template needs follows the reason |
 | The file's episodes are not numbered in a row | The file holds episodes with a gap between them, such as 1 and 3 |
+| Air date is missing | The template has `{Air-Date}` and no episode number, as the *Daily Episode Format* has, and the library holds no air date for the file. A library scan reads no episode from a file name that holds a date instead of a number, as [a daily file that another app named](#a-file-named-by-its-air-date) says |
+| The file holds more than one episode, and this template would name it by the first air date alone | The template has `{Air-Date}` and prints no episode number, as the *Daily Episode Format* does. The name would hold only the first episode's date, as [a file named by its air date](#a-file-named-by-its-air-date) says |
 | Season is missing, or Episode is missing | The template names the season or episode number and the library has none for the file, as for a film or a file in a work folder |
 | No metadata resolved for this file | Every token renders empty |
 | The template renders an empty name | The template renders only spaces and punctuation |
 | This template includes a file path, a JSON document, or a calculated field | The template uses a field that cannot be part of a name |
 | No Naming Format names this kind of file | The run uses the *Naming Formats*, and the file is neither an episode nor a movie, such as a music file or a file in a library of other videos |
+| Sonarr did not say whether the series is Standard, Daily, or Anime | The run uses the *Naming Formats*, Tabularr has not read the type of the series yet, and Sonarr did not answer or did not find the series at its folder. The details say which. Run the task again once Sonarr answers, or after a *Scan & Update* of the folder |
 | The file trades names in a circle with other files of this run | The template gives the file the name of another file of the run, which gets the name of a third and so on back to the first, such as two episodes whose numbers swapped. No order of renames frees the first name |
 
 ## What overrides it
@@ -111,6 +126,12 @@ A file that holds two or more episodes in a row is named as a range, the way Son
 ### Absolute numbers out of a row skip the file
 
 A template with `{absolute}` gives a double episode a range of absolute numbers too. When those numbers have a gap, or one of its episodes has none, the file is skipped with "The file's absolute numbers are not in a row." rather than named after its first episode alone. A template without `{absolute}` still renames it.
+
+### A file named by its air date
+
+The *Daily Episode Format* of Sonarr names an episode by the day it aired, such as `The Late Show (2015) - 2024-03-15 - Jane Doe.mkv`, with no episode number. A library scan reads no episode from such a name. A file this task gave the name keeps its episode in the library. A file that Sonarr named, or that was renamed or moved outside Tabularr afterwards, has none, so this task skips it with "Air date is missing" and it keeps its name. Let Sonarr rename the files of such a series.
+
+A file that holds two or more episodes is skipped when the template names it by its air date alone, because the name would hold only the date of the first episode. Sonarr would then read the file as that one episode and count the others as missing. A template that also has the episode numbers, such as `S{season:00}E{episode:00} - {Air-Date}`, still renames such a file.
 
 ### A work folder has no episode numbers
 

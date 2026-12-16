@@ -17,6 +17,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\StringUtils;
+use App\Library\Rename\RepeatedYear;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaManager\Models\MediaManagerFileRename;
 use App\MediaManager\Models\MediaManagerRenameAdjustments;
@@ -156,7 +157,7 @@ class ServarrFileRenameProcessor
             $written = $this->stringUtils->stripSpecialCharacters($written);
         }
         if ($adjustments->removeRepeatedYear) {
-            $written = ServarrRenamePath::removeRepeatingYear($written);
+            $written = RepeatedYear::keptOnce($written);
         }
 
         return $written;

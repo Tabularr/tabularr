@@ -30,7 +30,7 @@ A title that nothing has happened to since Tabularr found it says so.
 | A tag | Which tag was turned on or off, by you or by Tabularr for you, as a merge does. Tags that Sonarr, Radarr, or a media server sets are not listed, because Tabularr reads them again on every sync |
 | A match | A match you confirmed or cleared, a provider you marked the title as not on, an episode order you set, or a title you hid from {page:Metadata Matches} |
 | A metadata choice | A first source, a provider language, or a certification country you chose in the title's metadata choices |
-| The folder name | That you kept the folder's name in {task:cdcdeb71}, or stopped keeping it, or that {task:180674e4} shortened it and keeps the shorter name |
+| The folder name | That you kept the folder's name in {task:cdcdeb71}, or stopped keeping it, or that {task:180674e4} shortened it and keeps the shorter name, or that *Replace Special Characters* or *Shorten Long Titles* of a task that renames title folders gave the name |
 | An app tag link | That you hid an app tag on this title, or showed it again |
 | An episode | An episode you matched to a file by hand, or a match you cleared |
 

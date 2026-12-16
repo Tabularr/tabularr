@@ -12,7 +12,6 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
-use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\StringUtils;
@@ -52,29 +51,29 @@ use App\Tasks\User\Manage\MovedAlong;
     icon         : 'fa-spell-check',
     category     : 'rename',
     defaults     : [
-        'replacement_character' => StringUtils::DEFAULT_REPLACEMENT_CHARACTER,
-        'transliterate_accents' => self::DEFAULT_TRANSLITERATE_ACCENTS,
-        'extra_characters'      => self::DEFAULT_EXTRA_CHARACTERS,
+        SpecialCharacterOptions::REPLACEMENT => StringUtils::DEFAULT_REPLACEMENT_CHARACTER,
+        SpecialCharacterOptions::ACCENTS     => SpecialCharacterOptions::DEFAULT_ACCENTS,
+        SpecialCharacterOptions::EXTRA       => SpecialCharacterOptions::DEFAULT_EXTRA,
         LongNamesTaskOption::KEY => LongNamesTaskOption::APP_SETTING,
     ],
     optionsSchema: [
         [
-            'key'         => 'replacement_character',
+            'key'         => SpecialCharacterOptions::REPLACEMENT,
             'type'        => 'text',
-            'label'       => 'Replacement Character',
+            'label'       => SpecialCharacterOptions::REPLACEMENT_LABEL,
             'description' => 'Each symbol such as ★ or ♪ becomes this. Blank deletes symbols, and a value no file name can hold becomes an underscore.',
         ],
         [
-            'key'         => 'transliterate_accents',
+            'key'         => SpecialCharacterOptions::ACCENTS,
             'type'        => 'checkbox',
-            'label'       => 'Replace Accented Letters',
-            'description' => 'Accented letters become plain ones too, so é becomes e and ñ becomes n. When this is off, accented letters stay in the name.',
+            'label'       => SpecialCharacterOptions::ACCENTS_LABEL,
+            'description' => SpecialCharacterOptions::ACCENTS_DESCRIPTION,
             'folded'      => true,
         ],
         [
-            'key'         => 'extra_characters',
+            'key'         => SpecialCharacterOptions::EXTRA,
             'type'        => 'tag-input',
-            'label'       => 'Extra Characters to Replace',
+            'label'       => SpecialCharacterOptions::EXTRA_LABEL,
             'description' => 'These characters are replaced too, on top of the built-in set. A path separator is ignored.',
         ],
         LongNamesTaskOption::FIELD,
@@ -94,15 +93,6 @@ class StripSpecialCharacters extends AbstractBatchProcessor implements CarriesSi
     #[SkipReason(when: 'The new name is longer than the folder allows, and once shortened it is the name the file already has.')]
     private const string ALREADY_SHORTENED = 'The file already has the shortened new name';
 
-    /** An accented letter is a letter, not a special character, so a run keeps it unless a person turns this on. */
-    public const bool DEFAULT_TRANSLITERATE_ACCENTS = false;
-
-    /** @var list<string> */
-    public const array DEFAULT_EXTRA_CHARACTERS = [];
-
-    /** Characters a name may not hold on Windows, or that would move the file on any system. */
-    private const string FORBIDDEN_IN_NAME = '/\\:*?"<>|';
-
     private readonly BatchLogPresenter $presenter;
 
     public function __construct(
@@ -110,7 +100,7 @@ class StripSpecialCharacters extends AbstractBatchProcessor implements CarriesSi
         LoggerInterface   $logger,
         ResultHandler     $resultHandler,
         private readonly SidecarFiles      $sidecarFiles,
-        private readonly StringUtils       $stringUtils,
+        private readonly SpecialCharacterOptions $characters,
         BatchLogPresenter $presenter,
         private readonly FileTransfer $fileTransfer,
         private readonly TaskRunOptions $taskRunOptions,
@@ -118,40 +108,6 @@ class StripSpecialCharacters extends AbstractBatchProcessor implements CarriesSi
     ) {
         parent::__construct($config, $logger, $resultHandler);
         $this->presenter = $presenter;
-    }
-
-    /** The run's replacement, or the default when it holds a character a name cannot. */
-    private function replacementCharacter(): string
-    {
-        $replacement = Cast::toString(
-            $this->taskRunOptions->get('replacement_character', StringUtils::DEFAULT_REPLACEMENT_CHARACTER),
-            StringUtils::DEFAULT_REPLACEMENT_CHARACTER,
-        );
-        if (strpbrk($replacement, self::FORBIDDEN_IN_NAME) !== false) {
-            $this->logger->warning('Replacement character "' . $replacement . '" cannot appear in a filename, so "'
-                . StringUtils::DEFAULT_REPLACEMENT_CHARACTER . '" is used.', LogCategory::forClass(self::class));
-            return StringUtils::DEFAULT_REPLACEMENT_CHARACTER;
-        }
-        return $replacement;
-    }
-
-    /**
-     * The extra characters, one character per entry, with path separators dropped because the
-     * whole path passes through the stripper.
-     *
-     * @return list<string>
-     */
-    private function extraCharacters(): array
-    {
-        $characters = [];
-        foreach ($this->taskRunOptions->getList('extra_characters', self::DEFAULT_EXTRA_CHARACTERS, false) as $entry) {
-            foreach (mb_str_split($entry) as $character) {
-                if ($character !== '/' && $character !== '\\' && !in_array($character, $characters, true)) {
-                    $characters[] = $character;
-                }
-            }
-        }
-        return $characters;
     }
 
     /**
@@ -167,7 +123,7 @@ class StripSpecialCharacters extends AbstractBatchProcessor implements CarriesSi
         // names a folder that does not exist.
         $path = $taskRunFile->getRealPath();
         $name = basename($path);
-        $clean = $this->cleaner();
+        $clean = $this->characters->cleaner();
         $newName = $clean($name, $replaced);
         $override = LongNamesTaskOption::override($this->taskRunOptions);
         // A sidecar is no file of its own in this run, so the video's item cleans the ending
@@ -259,26 +215,6 @@ class StripSpecialCharacters extends AbstractBatchProcessor implements CarriesSi
             // A step that threw leaves no row under this worker, which may go on to other jobs.
             $this->sidecarFiles->release($owed->getValue());
         }
-    }
-
-    /**
-     * The run's cleaning of a name, with its options, which fills `$replaced` with the
-     * characters it replaced.
-     *
-     * @return \Closure(string, ?string=): string
-     */
-    private function cleaner(): \Closure
-    {
-        $replacement = $this->replacementCharacter();
-        $transliterate = Cast::toBool(
-            $this->taskRunOptions->get('transliterate_accents', self::DEFAULT_TRANSLITERATE_ACCENTS),
-            self::DEFAULT_TRANSLITERATE_ACCENTS,
-        );
-        $extra = $this->extraCharacters();
-
-        return function (string $text, ?string &$replaced = null) use ($replacement, $transliterate, $extra): string {
-            return $this->stringUtils->stripSpecialCharacters($text, $replaced, $replacement, $transliterate, $extra);
-        };
     }
 
     /**

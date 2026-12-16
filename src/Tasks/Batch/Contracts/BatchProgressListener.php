@@ -37,6 +37,12 @@ interface BatchProgressListener
     public function listedFileId(string $path): int;
 
     /**
+     * Fired while a processor looks at the run's files before the first of them is worked on, with
+     * one line that says what it does now and how far it is. No file is in flight yet.
+     */
+    public function onRunPreparing(string $line): void;
+
+    /**
      * Fired as each file begins processing so progress can be mirrored into
      * the `jobs` table and Mercure.
      *

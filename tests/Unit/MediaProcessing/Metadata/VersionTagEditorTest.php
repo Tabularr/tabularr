@@ -737,4 +737,17 @@ final class VersionTagEditorTest extends TestCase
         $style = new VersionTagStyle(true, 'MB', VersionTagWrap::Brackets, VersionTagPlacement::End, '', '');
         self::assertSame($expected, (new VersionTagEditor())->normalizeExistingTag($input, $style));
     }
+
+    /**
+     * A daily episode named by its air date holds no season and episode, so its name alone reads as
+     * a movie's. The format of its series says where the tag goes.
+     */
+    public function testADailyEpisodesTagGoesWhereItsSeriesFormatPutsIt(): void
+    {
+        $name = '/tv/Show/Show (2010) - 2024-03-15 - Guest [WEBDL-1080p][x264]-GRP.mkv';
+        $style = static fn(?string $fileLayout): VersionTagStyle => new VersionTagStyle(true, 'MB', VersionTagWrap::Brackets, VersionTagPlacement::Automatic, '{[Custom Formats]}{[Quality Full]}', '{[Custom Formats]}{[Quality Full]}', $fileLayout);
+
+        self::assertStringContainsString('Guest [MBv1][WEBDL-1080p]', new VersionTagEditor()->getNewVersionPath($name, $style(null)));
+        self::assertStringContainsString('[WEBDL-1080p][MBv1]', new VersionTagEditor()->getNewVersionPath($name, $style('{[Quality Full]}{[Custom Formats]}')));
+    }
 }

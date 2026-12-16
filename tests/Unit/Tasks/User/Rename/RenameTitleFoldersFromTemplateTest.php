@@ -12,6 +12,8 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\StringUtils;
+use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\FileUse\FileUseInspector;
 use App\Library\FileUse\FileUseProbe;
@@ -32,14 +34,19 @@ use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Batch\Processors\ReportUnits;
 use App\Tasks\Batch\Results\MetadataChangeKind;
+use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\User\Rename\MovedTitleFolder;
 use App\Tasks\User\Rename\RenameTitleFoldersFromTemplate;
+use App\Tasks\User\Rename\ShorterFolderNameId;
+use App\Tasks\User\Rename\SpecialCharacterOptions;
 use App\Tasks\User\Rename\TitleFolderFileUse;
+use App\Tasks\User\Rename\TitleFolderNameOptions;
 use App\Tasks\User\Rename\TitleFolderTemplateRename;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\MediaManager\MediaManagerPorts;
 use Tests\Support\RunOptionsFactory;
@@ -78,6 +85,15 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
 
     /** @var array<string, array{live_files: int, titles: int, library_paths: int}> The rows the library holds at a path, by that path. */
     private array $standing = [];
+
+    /** @var array<string, int|string> What the library holds of the title, for its folder format. */
+    private array $values = ['seriestitleyear' => 'Show (2020)', 'tvdbid' => 81189];
+
+    /** @var array<string, int|string> The same of the second title, whose file has the ID 14. */
+    private array $otherValues = [];
+
+    /** @var list<string> Each folder name kept or no longer kept for an option. */
+    private array $marks = [];
 
     protected function setUp(): void
     {
@@ -317,14 +333,129 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
         self::assertDirectoryExists($this->title);
     }
 
-    private static function file(string $path): TaskRunFile
+    /** A title that already ends in its year gets a folder name that holds the year once, with no option on. */
+    public function testAYearThatStandsTwiceIsKeptOnce(): void
+    {
+        $this->values = ['seriestitleyear' => 'Titanic (2002) (2002)', 'tvdbid' => 81189];
+
+        $this->task()->processBatch(new BatchContext([self::file($this->title . '/Season 1/Show - S01E01.mkv')]));
+
+        self::assertDirectoryExists($this->root . '/Titanic (2002) {tvdb-81189}/Season 1');
+        self::assertSame([], $this->marks);
+    }
+
+    /** With an option on, the folder gets the name the option makes of the format's, and the name is kept on purpose. */
+    public function testAnOptionChangesTheNameTheFormatGivesAndKeepsIt(): void
+    {
+        $this->values = ['seriestitleyear' => 'Café ☆ Alpha Beta Gamma Delta (2020) (2020)', 'tvdbid' => 81189];
+        $file = self::file($this->title . '/Season 1/Show - S01E01.mkv');
+        $batch = new BatchContext([$file]);
+
+        $this->task(options: ['replace_special_characters' => true, 'shorten_long_titles' => true, 'most_title_characters' => 20])->processBatch($batch);
+
+        self::assertTrue($batch->getOutcome($file)?->changed);
+        self::assertDirectoryExists($this->root . '/Café _ Alpha Beta... (2020) {tvdb-81189}/Season 1');
+        self::assertSame(['keep Café _ Alpha Beta... (2020) {tvdb-81189} characters_and_title_length'], $this->marks);
+    }
+
+    /** A title is never cut in a folder name with no ID, because a media server would match the shorter name by its words. */
+    public function testATitleIsNotCutInANameWithNoId(): void
+    {
+        $this->values = ['seriestitleyear' => 'Garden Stories from the Old Farm House (2019)'];
+        $file = self::file($this->title . '/Season 1/Show - S01E01.mkv');
+        $batch = new BatchContext([$file]);
+
+        $this->task(options: ['shorten_long_titles' => true, 'most_title_characters' => 12])->processBatch($batch);
+
+        $report = $batch->getOutcome($file)?->report;
+        self::assertSame('The title is not shortened, because the folder name holds no ID a media server reads', $report?->summary);
+        self::assertSame('The title folder keeps its name, because its folder name holds no ID, so a media server could match the shorter folder name to another work. The Series Folder Format on the File Naming settings page writes the ID, such as {tvdb-{TvdbId}}, once the library knows it.', $report->details[0]->text ?? '');
+        self::assertDirectoryExists($this->title);
+        self::assertSame([], $this->marks);
+    }
+
+    /** A dry run shows the option's name, moves nothing, and keeps nothing. */
+    public function testADryRunWithAnOptionKeepsNoName(): void
+    {
+        $this->values = ['seriestitleyear' => 'A ☆ B (2020)', 'tvdbid' => 81189];
+        $file = self::file($this->title . '/Season 1/Show - S01E01.mkv');
+        $batch = new BatchContext([$file]);
+
+        $this->task(dryRun: true, options: ['replace_special_characters' => true])->processBatch($batch);
+
+        self::assertTrue($batch->getOutcome($file)?->wouldChange);
+        self::assertSame([], $this->marks);
+        self::assertDirectoryExists($this->title);
+    }
+
+    /** A later run with the option off leaves the name an option gave and says which, and one with it on works it out again. */
+    public function testALaterRunKeepsTheOptionsNameUntilTheOptionIsOnAgain(): void
+    {
+        $this->values = ['seriestitleyear' => 'New ☆ Name (2020)', 'tvdbid' => 81189];
+        $file = self::file($this->title . '/Season 1/Show - S01E01.mkv');
+
+        $this->task(keep: 'show', reason: MediaTitleFolderChoice::REASON_CHARACTERS)->processBatch($batch = new BatchContext([$file]));
+        self::assertSame('Replace Special Characters gave the folder name, which is kept on purpose', $batch->getOutcome($file)?->report?->summary);
+        self::assertDirectoryExists($this->title);
+
+        $this->task(keep: 'show', reason: MediaTitleFolderChoice::REASON_CHARACTERS, options: ['replace_special_characters' => true])->processBatch($batch = new BatchContext([$file]));
+        self::assertTrue($batch->getOutcome($file)?->changed);
+        self::assertDirectoryExists($this->root . '/New _ Name (2020) {tvdb-81189}');
+    }
+
+    /** A folder that has the option's name already is left as it is, and the name is kept. */
+    public function testAFolderThatHasTheOptionsNameIsKept(): void
+    {
+        $this->formats = ['library.sonarr_series_folder_format' => 'sh☆ow'];
+        $file = self::file($this->title . '/Season 1/Show - S01E01.mkv');
+        $batch = new BatchContext([$file]);
+
+        $this->task(options: ['replace_special_characters' => true, 'replacement_character' => ''])->processBatch($batch);
+
+        self::assertSame('The folder already has the name of its folder format', $batch->getOutcome($file)?->report?->summary);
+        self::assertSame(['keep show characters'], $this->marks);
+    }
+
+    /** Two titles of one run that the cut would give one name both keep their own, and each names the other. */
+    public function testTwoTitlesThatWouldGetOneNameAreBothLeft(): void
+    {
+        mkdir($this->root . '/other');
+        file_put_contents($this->root . '/other/Other.mkv', 'c');
+        $this->values = ['seriestitleyear' => 'Alpha Beta Gamma First (2002)', 'tvdbid' => 81189];
+        $this->otherValues = ['seriestitleyear' => 'Alpha Beta Gamma Second (2002)', 'tvdbid' => 81189];
+        $files = [self::file($this->title . '/Season 1/Show - S01E01.mkv'), self::file($this->root . '/other/Other.mkv', 14)];
+        $task = $this->task(byFolder: true, options: ['shorten_long_titles' => true, 'most_title_characters' => 19]);
+
+        $lines = [];
+        $task->beforeRun(array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $files), static function (string $line) use (&$lines): void {
+            $lines[] = $line;
+        });
+        self::assertSame(['Working out the new folder name of title 1 of 2…', 'Working out the new folder name of title 2 of 2…'], $lines);
+        $details = [];
+        foreach ($files as $file) {
+            $task->processBatch($batch = new BatchContext([$file]));
+            self::assertSame('Another title of this run would get the same folder name', $batch->getOutcome($file)?->report?->summary);
+            $details[] = $batch->getOutcome($file)->report->details[0]->text ?? '';
+        }
+
+        self::assertSame([
+            'This folder and the folder other would both be named Alpha Beta Gamma... (2002) {tvdb-81189}.',
+            'This folder and the folder show would both be named Alpha Beta Gamma... (2002) {tvdb-81189}.',
+        ], $details);
+        self::assertDirectoryExists($this->title);
+        self::assertDirectoryExists($this->root . '/other');
+        self::assertSame([], $this->marks);
+    }
+
+    private static function file(string $path, int $id = 13): TaskRunFile
     {
         $file = new TaskRunFile($path);
-        $file->setDbIdentityResolver(static fn(): array => ['media_file_id' => 13]);
+        $file->setDbIdentityResolver(static fn(): array => ['media_file_id' => $id]);
 
         return $file;
     }
 
+    /** @param array<string, mixed> $options The options of the run that change a folder name. */
     private function task(
         ?LibraryChangeBroadcaster $broadcaster = null,
         bool $dryRun = false,
@@ -333,26 +464,46 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
         bool $seasons = false,
         ?string $keep = null,
         ?string $title = null,
+        string $reason = '',
+        bool $byFolder = false,
+        array $options = [],
     ): RenameTitleFoldersFromTemplate {
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn(RunOptionsFactory::with(['dry_run' => $dryRun, 'ask_connections_to_rescan' => $ask, 'check_file_use' => true]));
         $config->method('settingString')->willReturnCallback(fn(string $key): string => $this->formats[$key] ?? '');
-        $options = new TaskRunOptions();
-        $options->initialize([RenameTitleFoldersFromTemplate::OPTION_RENAME_SEASONS => $seasons]);
+        $runOptions = new TaskRunOptions();
+        $runOptions->initialize([...TitleFolderNameOptions::DEFAULTS, RenameTitleFoldersFromTemplate::OPTION_RENAME_SEASONS => $seasons, ...$options]);
 
         $paths = self::createStub(TitlePathResolver::class);
-        $paths->method('getTitlePath')->willReturn($title ?? (is_dir($this->title) ? $this->title : $this->root . '/Show (2020) {tvdb-81189}'));
+        $paths->method('getTitlePath')->willReturnCallback(fn(string $path): string => $byFolder
+            ? $this->root . '/' . explode('/', substr(PathNormalizer::normalize($path), strlen($this->root) + 1))[0]
+            : $title ?? (is_dir($this->title) ? $this->title : $this->root . '/Show (2020) {tvdb-81189}'));
         $keeps = self::createStub(MediaTitleFolderChoiceRepository::class);
         $keeps->method('findForTitlePath')->willReturn(Result::successWithNullableObject(
-            $keep === null ? null : new MediaTitleFolderChoice(7, $keep, '', '2026-12-13 00:00:00'),
+            $keep === null ? null : new MediaTitleFolderChoice(7, $keep, '', '2026-12-13 00:00:00', $reason),
             MediaTitleFolderChoice::class,
         ));
-        $contexts = new class implements TemplateContextSource {
+        $keeps->method('keepGivenName')->willReturnCallback(function (string $titlePath, string $name, string $managerId, string $reason): Result {
+            $this->marks[] = 'keep ' . $name . ' ' . $reason;
+
+            return Result::successWithInt(1);
+        });
+        $keeps->method('forgetGivenName')->willReturnCallback(function (string $titlePath, string $name, string $reason): Result {
+            $this->marks[] = 'forget ' . $name . ' ' . $reason;
+
+            return Result::successWithInt(1);
+        });
+        $contexts = new class ([13 => $this->values, 14 => $this->otherValues]) implements TemplateContextSource {
+            /** @param array<int, array<string, int|string>> $values */
+            public function __construct(private array $values) {}
+
             public function load(array $mediaFileIds, ?array $fieldKeys = null): Result
             {
-                return Result::successWithArray([13 => TemplateContext::fromArray(['seriestitleyear' => 'Show (2020)', 'tvdbid' => 81189], MediaKind::Series)], 'ok');
+                return Result::successWithArray(array_map(static fn(array $values): TemplateContext => TemplateContext::fromArray($values, MediaKind::Series), $this->values), 'ok');
             }
         };
+        $mediaFiles = self::createStub(MediaFileRepository::class);
+        $mediaFiles->method('findLiveFileByPath')->willReturnCallback(static fn(string $path): Result => Result::successWithArray(['media_file_id' => str_contains($path, '/other/') ? 14 : 13], 'found'));
         $held = fn(): bool => $this->held;
         $probe = new class ($held) implements FileUseProbe {
             /** @param \Closure(): bool $held */
@@ -382,16 +533,17 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
             new NamingFormats($config),
             $contexts,
             new MediaServerFolderIds(self::createStub(LibraryRegistry::class), self::createStub(ConnectionRegistry::class)),
+            new ShorterFolderNameId(new MediaServerFolderIds(self::createStub(LibraryRegistry::class), self::createStub(ConnectionRegistry::class))),
             FileTransferFactory::sameDevice(),
             new TitleFolderFileUse(new FileUseInspector([$probe])),
             $stored,
-            new MovedTitleFolder($stored, $transaction, $handler, self::createStub(LoggerInterface::class)),
+            new MovedTitleFolder($stored, $transaction, self::createStub(\App\Core\Files\RemoteRenameWait::class), $broadcaster ?? self::createStub(LibraryChangeBroadcaster::class), $handler, self::createStub(LoggerInterface::class)),
             $broadcaster ?? self::createStub(LibraryChangeBroadcaster::class),
             $handler,
             self::createStub(LoggerInterface::class),
             $this->searchMatchHolds ?? \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(),
         );
 
-        return new RenameTitleFoldersFromTemplate($config, self::createStub(LoggerInterface::class), $handler, $folders, $options);
+        return new RenameTitleFoldersFromTemplate($config, self::createStub(LoggerInterface::class), $handler, $folders, $runOptions, new TitleFolderNameOptions($runOptions, new SpecialCharacterOptions($runOptions, new StringUtils(self::createStub(LoggerInterface::class)), self::createStub(LoggerInterface::class))), $mediaFiles, new TaskDeadline(new SettableMonotonicClock()));
     }
 }

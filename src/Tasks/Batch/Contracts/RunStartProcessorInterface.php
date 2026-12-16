@@ -10,6 +10,10 @@ namespace App\Tasks\Batch\Contracts;
  */
 interface RunStartProcessorInterface
 {
-    /** @param list<string> $files The files the run found, in its order. */
-    public function beforeRun(array $files): void;
+    /**
+     * @param list<string> $files The files the run found, in its order.
+     * @param (\Closure(string): void)|null $report Shows a line as what the run does now, for work
+     *        that takes long enough for a person to wonder whether the run still moves.
+     */
+    public function beforeRun(array $files, ?\Closure $report = null): void;
 }

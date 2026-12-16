@@ -42,7 +42,7 @@ $checked = static fn(NamingFormat $format): string => $source($format) !== 'manu
         <div class="settings-row settings-row--block" data-setting-key="library.sonarr_episode_filename_layout library.sonarr_layout_source">
             <div class="settings-row-key">
                 <strong>Standard Episode Format</strong>
-                <span class="settings-row-desc">Names an episode file. The version tag goes where this format holds <?= OptionName::html('Custom Formats') ?>, unless <?= OptionName::html('Placement') ?> names another place, and <?= OptionName::html('Long Name Handling') ?> reads it to find the title in a name.</span>
+                <span class="settings-row-desc">Names an episode file, unless the series type in Sonarr gives it one of the next two formats. The version tag goes where the file's format holds <?= OptionName::html('Custom Formats') ?>, unless <?= OptionName::html('Placement') ?> names another place, and <?= OptionName::html('Long Name Handling') ?> reads it to find the title in a name.</span>
                 <details class="settings-row-extra settings-token-ref">
                     <summary>Sonarr Token Reference</summary>
                     <div class="settings-token-ref-grid">
@@ -74,7 +74,7 @@ $checked = static fn(NamingFormat $format): string => $source($format) !== 'manu
         <div class="settings-row settings-row--block" data-setting-key="library.sonarr_daily_episode_format library.sonarr_daily_episode_format_source">
             <div class="settings-row-key">
                 <strong>Daily Episode Format</strong>
-                <span class="settings-row-desc">Names an episode file of a daily series. Tabularr does not know which series are daily, so <?= OptionName::html('Rename from Template') ?> names every episode with the <?= OptionName::html('Standard Episode Format') ?>.</span>
+                <span class="settings-row-desc">Names an episode file of a series whose type in Sonarr is Daily. A special takes the <?= OptionName::html('Standard Episode Format') ?>.</span>
             </div>
             <div class="settings-row-value settings-row-value--stack">
                 <input type="hidden" name="library.sonarr_daily_episode_format_source" value="<?= ViewEscape::escape($source(NamingFormat::DailyEpisode)) ?>">
@@ -93,7 +93,7 @@ $checked = static fn(NamingFormat $format): string => $source($format) !== 'manu
         <div class="settings-row settings-row--block" data-setting-key="library.sonarr_anime_episode_format library.sonarr_anime_episode_format_source">
             <div class="settings-row-key">
                 <strong>Anime Episode Format</strong>
-                <span class="settings-row-desc">Names an episode file of an anime series. Tabularr does not know which series are anime, so <?= OptionName::html('Rename from Template') ?> names every episode with the <?= OptionName::html('Standard Episode Format') ?>.</span>
+                <span class="settings-row-desc">Names an episode file of a series whose type in Sonarr is Anime. An episode with no absolute number, such as a special, takes the <?= OptionName::html('Standard Episode Format') ?>.</span>
             </div>
             <div class="settings-row-value settings-row-value--stack">
                 <input type="hidden" name="library.sonarr_anime_episode_format_source" value="<?= ViewEscape::escape($source(NamingFormat::AnimeEpisode)) ?>">

@@ -313,7 +313,7 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
      * other episodes end up with is longer than its own, because the task cannot put the words back.
      */
     #[\Override]
-    public function beforeRun(array $files): void
+    public function beforeRun(array $files, ?\Closure $report = null): void
     {
         $this->seriesShowTitles = [];
         $this->cutFurtherToMatch = [];

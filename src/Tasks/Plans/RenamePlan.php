@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace App\Tasks\Plans;
 
 use App\Config\Model\MediaKind;
+use App\Config\Model\NamingFormat;
+use App\Config\Model\SonarrSeriesType;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\PathNormalizer;
+use App\Library\Rename\FilenameTemplateEngine;
 use App\Library\Rename\RenameEditList;
 use App\Library\Rename\RenameRules;
 use App\Library\Rename\SidecarFiles;
+use App\Library\Rename\TemplateContext;
 
 /**
  * Plan for the Rename Files task, in four modes:
@@ -27,7 +31,9 @@ use App\Library\Rename\SidecarFiles;
  *    FilenameTemplateEngine against a TemplateContextLoader batch. Optional rules are the
  *    Then-row cleanup applied after the stem is built. A plan of the Naming Formats carries
  *    `naming_formats` in place of the one template: a template and its format's name for each
- *    media kind, keyed by {@see MediaKind} value, and a file of a kind it has none for keeps its name.
+ *    {@see NamingFormat} that names a file, keyed by its value. Each entry then carries the
+ *    `series_type` Sonarr gives the file's series, which decides an episode's format, and a file
+ *    that is neither an episode nor a movie keeps its name.
  *
  *  - `edit`, where a required non-empty {@see RenameEditList} replays on the current name.
  *    Rules, templates and per-entry names do not apply in this mode.
@@ -64,24 +70,31 @@ final readonly class RenamePlan implements PlanInterface
         public array        $heldPaths = [],
         public bool         $renumbers = false,
         public bool         $putWatchHistoryBack = false,
-        /** @var array<string, array{template: string, label: string}> The Naming Formats' template for each media kind, by its value. */
+        /** @var array<string, array{template: string, label: string}> The template of each Naming Format that names a file, by its value. */
         public array        $namingFormats = [],
     ) {}
 
     /**
-     * The template a file of `$kind` is named with and the name of the Naming Format it came
-     * from, or null when the plan's Naming Formats have none for the kind. A plan of one template
-     * names every kind with it, and its label is ''.
+     * The template the entry's file is named with and the name of the Naming Format it came from,
+     * or null when no Naming Format names the kind of file its context says it is. An episode takes
+     * the format of its series' type, by Sonarr's own rule for a special and for an anime episode
+     * without an absolute number. A plan of one template names every file with it, and its label
+     * is ''.
      *
      * @return array{template: string, label: string}|null
      */
-    public function templateFor(?MediaKind $kind): ?array
+    public function templateFor(RenameEntry $entry, TemplateContext $context): ?array
     {
         if ($this->namingFormats === []) {
             return ['template' => $this->template, 'label' => ''];
         }
+        $format = match ($context->scope) {
+            MediaKind::Series => $entry->seriesType->episodeFormat($context->intOrNull('season'), $context->hasValue(FilenameTemplateEngine::ABSOLUTE_NUMBERS_KEY)),
+            MediaKind::Movie  => NamingFormat::StandardMovie,
+            default           => null,
+        };
 
-        return $kind === null ? null : ($this->namingFormats[$kind->value] ?? null);
+        return $format === null ? null : ($this->namingFormats[$format->value] ?? null);
     }
 
     /**
@@ -196,7 +209,7 @@ final readonly class RenamePlan implements PlanInterface
             if ($newFolder !== '' && !self::sharesTitleFolder($newFolder, $base->path)) {
                 return Result::invalidArgumentFailure('A file goes back to a folder of its own title only.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
             }
-            $entries[] = new RenameEntry($base->mediaFileId, $base->path, $newName, $numberIndex, $sidecars, $newFolder, $undoes ? array_map(static fn(mixed $place): string => Cast::toString($place), Cast::toStringKeyedArray($rawEntry['plexmatch'] ?? null)) : []);
+            $entries[] = new RenameEntry($base->mediaFileId, $base->path, $newName, $numberIndex, $sidecars, $newFolder, $undoes ? array_map(static fn(mixed $place): string => Cast::toString($place), Cast::toStringKeyedArray($rawEntry['plexmatch'] ?? null)) : [], SonarrSeriesType::of($rawEntry['series_type'] ?? null) ?? SonarrSeriesType::Standard);
         }
 
         $heldRaw = $raw['held_paths'] ?? [];
@@ -235,7 +248,7 @@ final readonly class RenamePlan implements PlanInterface
 
     /**
      * The Naming Formats a template plan carries, each a non-empty template and the format's name
-     * by a {@see MediaKind} value, leaving out any other entry.
+     * by a {@see NamingFormat} value, leaving out any other entry.
      *
      * @return array<string, array{template: string, label: string}>
      */
@@ -245,10 +258,10 @@ final readonly class RenamePlan implements PlanInterface
             return [];
         }
         $formats = [];
-        foreach ($raw as $kind => $format) {
+        foreach ($raw as $name => $format) {
             $template = is_array($format) ? trim(Cast::toString($format['template'] ?? '')) : '';
-            if ($template !== '' && MediaKind::tryFrom(Cast::toString($kind)) !== null) {
-                $formats[Cast::toString($kind)] = ['template' => $template, 'label' => is_array($format) ? Cast::toString($format['label'] ?? '') : ''];
+            if ($template !== '' && NamingFormat::tryFrom(Cast::toString($name)) !== null) {
+                $formats[Cast::toString($name)] = ['template' => $template, 'label' => is_array($format) ? Cast::toString($format['label'] ?? '') : ''];
             }
         }
 

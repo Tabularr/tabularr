@@ -27,9 +27,11 @@ use App\Config\SettingsRegistry;
  * from the Run Task panel, the API, a webhook or a CLI `--option`. Both also go through
  * {@see setScriptDefaults()} and win by arriving last.
  *
- * An explicit command-line flag outranks all five. {@see applyCliOverrides()} records each
- * parsed flag in `$cliOverrides`, and {@see setScriptDefaults()} then refuses to write that
- * key.
+ * An explicit command-line flag outranks all five, for the run the command line started and for
+ * no other. {@see applyCliOverrides()} records each parsed flag in `$cliOverrides`, and
+ * {@see setScriptDefaults()} then refuses to write that key. A process goes on to take other runs
+ * from the queue, and those keep only the options that describe the process, such as what its
+ * console shows, see {@see OptionSpec::$ofProcess}.
  *
  * Read it live and never latch it. This object is a container singleton and
  * {@see beginRun()} rebuilds its state at every run boundary. Holding the instance is
@@ -51,8 +53,8 @@ class RunOptions
     private CliOptions $cliOptions;
 
     /**
-     * Keys explicitly set on this process's command line, as a set. An entry here
-     * makes {@see setScriptDefaults()} skip the key for every run of the process.
+     * The keys the command line or the program itself decides for the current run, as a set. An
+     * entry here makes {@see setScriptDefaults()} skip the key. {@see beginRun()} builds it anew.
      *
      * @var array<string, true>
      */
@@ -81,16 +83,18 @@ class RunOptions
     /**
      * @param array<string, mixed> $cliArguments this process's own command-line arguments,
      *        keyed by option cliKey, as parsed by {@see CliArgsParser}. They are retained
-     *        rather than merely applied, because they outrank every per-run default and are
-     *        process-scoped, so a run boundary re-establishes them rather than dropping
-     *        them. The parameter is required rather than defaulted, because PHP-DI never
-     *        injects an optional constructor parameter and a default here would build the
-     *        all-defaults instance in the container without anyone noticing.
+     *        rather than merely applied, because the run boundary of the run they started
+     *        establishes them again. The parameter is required rather than defaulted, because
+     *        PHP-DI never injects an optional constructor parameter and a default here would
+     *        build the all-defaults instance in the container without anyone noticing.
+     * @param array<string, mixed> $programArguments the options a program in bin/ gives its own
+     *        start, keyed by cliKey, such as the log file the task worker always writes. They
+     *        outrank the command line and hold for every run of the process.
      */
-    public function __construct(private readonly array $cliArguments)
+    public function __construct(private readonly array $cliArguments, private readonly array $programArguments = [])
     {
         $this->cliOptions = new CliOptions();
-        $this->applyCliOverrides();
+        $this->applyCliOverrides(true);
     }
 
     /**
@@ -99,7 +103,12 @@ class RunOptions
      * The per-run state is derived rather than accumulated. This discards the previous
      * run's flags and target paths, then rebuilds from the process-scoped inputs in
      * precedence order: the engine baseline, the `app_settings` master defaults, this run's
-     * own overrides, and last the process's explicit CLI flags, which outrank all of them.
+     * own overrides, and last the explicit CLI flags, which outrank all of them.
+     *
+     * The command line belongs to the run it started. A process that was started with
+     * `--dir A` goes on to take queued runs, and a run of one file that also got folder A
+     * would change or delete files nobody asked it to touch, so such a run gets only the
+     * options that describe the process.
      *
      * Re-applying the master defaults here is what makes tier 2 survive.
      * {@see applyMasterDefaults()} pushes `tasks.default_*` into CliOptions once at
@@ -119,8 +128,10 @@ class RunOptions
      * handed, so a flag the next job says nothing about keeps the last job's value.
      *
      * @param array<string, mixed> $overrides this run's options, keyed by overrideKey
+     * @param bool $ofCommandLine whether this is the run the process was started for, rather
+     *        than one it took from the queue afterwards
      */
-    public function beginRun(array $overrides = []): void
+    public function beginRun(array $overrides = [], bool $ofCommandLine = false): void
     {
         // Tier 1 is the engine baseline, which is CliOptions' own property initializers.
         $this->cliOptions = new CliOptions();
@@ -129,35 +140,40 @@ class RunOptions
         // to the run that supplied it, and a stale entry here would keep the previous job's
         // option outranking an automatic setting for every job after it.
         $this->scriptDefaultKeys = [];
+        $this->cliOverrides = [];
 
         // Tier 2 is the Settings, Tasks master defaults, which the discarded CliOptions was
         // carrying.
         $this->applyMasterDefaults($this->masterDefaultSettings);
 
-        // $cliOverrides is deliberately not cleared. applyCliOverrides() rewrites the same
-        // keys from the same immutable $cliArguments on every call, so clearing it first
-        // cannot change the outcome.
-        //
-        // The CLI flags are re-established first. applyCliOverrides() records each one in
-        // $cliOverrides, which is what makes setScriptDefaults() skip it below.
-        $this->applyCliOverrides();
+        // The CLI flags come before the run's own options. applyCliOverrides() records each one
+        // in $cliOverrides, which is what makes setScriptDefaults() skip it below.
+        $this->applyCliOverrides($ofCommandLine);
         $this->setScriptDefaults($overrides);
     }
 
     /**
-     * Apply this process's parsed command line to {@see CliOptions} and record which
-     * keys it claimed.
+     * Apply the parsed command line, and over it what the program set itself, to
+     * {@see CliOptions} and record which keys they claimed.
      *
      * It reads each parsed value by its option cliKey, such as 'dry-run', and records the
      * corresponding overrideKey so {@see setScriptDefaults()} leaves it alone.
+     *
+     * @param bool $ofCommandLine whether the run is the one the command line started. Any other
+     *        run takes from the command line only the options that describe the process.
      */
-    private function applyCliOverrides(): void
+    private function applyCliOverrides(bool $ofCommandLine): void
     {
         foreach ((new OptionSpecRegistry())->all() as $spec) {
-            if ($spec->apply === null || $spec->overrideKey === null || !isset($this->cliArguments[$spec->cliKey])) {
+            if ($spec->apply === null || $spec->overrideKey === null) {
                 continue;
             }
-            ($spec->apply)($this->cliOptions, $this->cliArguments[$spec->cliKey]);
+            $value = $this->programArguments[$spec->cliKey]
+                ?? ($ofCommandLine || $spec->ofProcess ? $this->cliArguments[$spec->cliKey] ?? null : null);
+            if ($value === null) {
+                continue;
+            }
+            ($spec->apply)($this->cliOptions, $value);
             $this->cliOverrides[$spec->overrideKey] = true;
         }
     }
@@ -187,7 +203,7 @@ class RunOptions
     }
 
     /**
-     * Whether this key was set explicitly on the process's command line.
+     * Whether the command line, or the program itself, decides this key for the current run.
      *
      * It is public because {@see \App\Config\Config::getMediaInfoWorkers()} resolves across
      * both stores, the run tiers here and `global_config.mediainfo_workers`, and has to

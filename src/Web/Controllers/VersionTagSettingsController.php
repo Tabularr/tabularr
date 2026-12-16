@@ -82,17 +82,10 @@ final class VersionTagSettingsController
         }
 
         $payload = $fetched->getValue();
-        $message = 'Pulled from ' . $payload['connectionName'] . '.';
-        $tone = 'success';
-        if ($payload['warning'] !== '') {
-            $message .= ' ' . $payload['warning'];
-            $tone = 'warning';
-        }
 
-        return $this->pullJson(true, $message, $tone, 200, [
+        return $this->pullJson(true, 'Pulled from ' . $payload['connectionName'] . '.', 'success', 200, [
             'layout'         => $payload['layout'],
             'connectionName' => $payload['connectionName'],
-            'warning'        => $payload['warning'],
             'formats'        => $payload['formats'],
         ]);
     }

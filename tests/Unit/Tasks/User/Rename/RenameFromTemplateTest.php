@@ -7,15 +7,18 @@ namespace Tests\Unit\Tasks\User\Rename;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Config\Model\MediaKind;
+use App\Config\Model\SonarrSeriesType;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\FileUse\FileUseVerdict;
+use App\Library\Rename\FilenameTemplateEngine;
 use App\Library\Rename\NamingFormats;
 use App\Library\Rename\RenameRuleEngine;
 use App\Library\Rename\TemplateContext;
 use App\Library\Rename\TemplateContextSource;
+use App\MediaManager\SeriesTypes\SeriesTypes;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\MediaTable\Presets\UiPreset;
@@ -31,6 +34,7 @@ use App\Tasks\User\Rename\RenameFromTemplate;
 use App\Tasks\User\Rename\TitleFolderTemplatePlan;
 use App\Tasks\User\Rename\TitleFolderTemplateRename;
 use App\Tasks\User\Rename\TitleFolderTemplateState;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\FileRowLookup;
 use Tests\Support\FileTransferFactory;
@@ -52,6 +56,18 @@ final class RenameFromTemplateTest extends TestCase
     private array $askedFields = [];
 
     private string $tmp = '';
+
+    private const array EPISODE_FORMATS = [
+        'library.sonarr_episode_filename_layout' => '{Series Title} - S{season:00}E{episode:00}',
+        'library.sonarr_daily_episode_format'    => '{Series Title} - {Air-Date}',
+        'library.sonarr_anime_episode_format'    => '{Series Title} - {absolute:000}',
+    ];
+
+    /** @var Result<SonarrSeriesType>|null The type Sonarr gives every series, Standard when null. */
+    private ?Result $seriesType = null;
+
+    /** How many times the run asked for the type of a series. */
+    private int $typesAsked = 0;
 
     protected function setUp(): void
     {
@@ -91,6 +107,73 @@ final class RenameFromTemplateTest extends TestCase
         self::assertTrue($renamedMovie->changed);
         self::assertFileExists($this->tmp . DIRECTORY_SEPARATOR . 'Film (1999).mkv');
         self::assertSame('Standard Movie Format', $renamedMovie->report?->details[0]->items[0]['text']);
+    }
+
+    /** @return iterable<string, array{SonarrSeriesType, array<string, bool|int>, string, string}> */
+    public static function typedEpisodes(): iterable
+    {
+        $numbered = [FilenameTemplateEngine::ABSOLUTE_NUMBERS_KEY => true, 'absolute' => 14];
+        yield 'a daily episode' => [SonarrSeriesType::Daily, ['season' => 2024], 'Show - 2024-03-15.mkv', 'Daily Episode Format'];
+        yield 'a special of a daily series' => [SonarrSeriesType::Daily, ['season' => 0], 'Show - S00E02.mkv', 'Standard Episode Format'];
+        yield 'an anime episode' => [SonarrSeriesType::Anime, ['season' => 1, ...$numbered], 'Show - 014.mkv', 'Anime Episode Format'];
+        yield 'an anime episode without an absolute number' => [SonarrSeriesType::Anime, ['season' => 1], 'Show - S01E02.mkv', 'Standard Episode Format'];
+        yield 'a standard episode with an absolute number' => [SonarrSeriesType::Standard, ['season' => 1, ...$numbered], 'Show - S01E02.mkv', 'Standard Episode Format'];
+    }
+
+    /**
+     * With the Naming Formats, an episode takes the format of the type Sonarr gives its series.
+     *
+     * @param array<string, bool|int> $values
+     */
+    #[DataProvider('typedEpisodes')]
+    public function testAnEpisodeTakesTheFormatOfItsSeriesType(SonarrSeriesType $type, array $values, string $name, string $format): void
+    {
+        $episode = $this->taskRunFile($this->makeFile('episode.mkv'), 13);
+        $this->seriesType = Result::successWithObject($type);
+        $task = $this->prepared(
+            ['preset_id' => '', 'template' => ''],
+            [13 => TemplateContext::fromArray(['seriestitle' => 'Show', 'episode' => 2, 'airdate' => '2024 03 15', ...$values], MediaKind::Series)],
+            [$episode],
+            formats: self::EPISODE_FORMATS,
+        );
+
+        $renamed = $task->processItem($episode)->getValue();
+
+        self::assertInstanceOf(ProcessOutcome::class, $renamed);
+        self::assertFileExists($this->tmp . DIRECTORY_SEPARATOR . $name);
+        self::assertSame($format, $renamed->report?->details[0]->items[0]['text'] ?? null);
+    }
+
+    /** While Sonarr does not say the type, the file keeps its name with that reason, and Sonarr is asked once for the series. */
+    public function testAFileWhoseSeriesTypeIsNotKnownKeepsItsName(): void
+    {
+        $files = [$this->taskRunFile($this->makeFile('a.mkv'), 13), $this->taskRunFile($this->makeFile('b.mkv'), 14)];
+        $this->seriesType = Result::dependencyFailure('Lab Sonarr did not answer.');
+        $context = TemplateContext::fromArray(['seriestitle' => 'Show', 'season' => 1, 'episode' => 2], MediaKind::Series);
+        $task = $this->prepared(['preset_id' => '', 'template' => ''], [13 => $context, 14 => $context], $files, formats: self::EPISODE_FORMATS);
+
+        foreach ($files as $file) {
+            $outcome = $task->processItem($file)->getValue();
+            self::assertInstanceOf(ProcessOutcome::class, $outcome);
+            self::assertTrue($outcome->isSkipped());
+            self::assertSame('Sonarr did not say whether the series is Standard, Daily, or Anime', $outcome->report?->summary);
+            self::assertSame('Lab Sonarr did not answer.', $outcome->report->details[0]->text);
+        }
+        self::assertFileExists($this->tmp . DIRECTORY_SEPARATOR . 'a.mkv');
+        self::assertFileExists($this->tmp . DIRECTORY_SEPARATOR . 'b.mkv');
+        self::assertSame(1, $this->typesAsked);
+    }
+
+    /** A run with a template of its own names every file with it and asks for no type. */
+    public function testARunWithItsOwnTemplateAsksForNoType(): void
+    {
+        $file = $this->taskRunFile($this->makeFile('a.mkv'), 13);
+        $this->seriesType = Result::dependencyFailure('Lab Sonarr did not answer.');
+        $task = $this->prepared(['template' => '{Series Title}'], [13 => TemplateContext::fromArray(['seriestitle' => 'Show'], MediaKind::Series)], [$file]);
+
+        self::assertTrue($task->processItem($file)->isSuccess());
+        self::assertFileExists($this->tmp . DIRECTORY_SEPARATOR . 'Show.mkv');
+        self::assertSame(0, $this->typesAsked);
     }
 
     /**
@@ -606,6 +689,17 @@ final class RenameFromTemplateTest extends TestCase
             }
         }
 
+        $types = self::createStub(SeriesTypes::class);
+        $types->method('of')->willReturnCallback(function (): Result {
+            $this->typesAsked++;
+
+            return $this->seriesType ?? Result::successWithObject(SonarrSeriesType::Standard);
+        });
+        if ($folders === null) {
+            $folders = self::createStub(TitleFolderTemplateRename::class);
+            $folders->method('titlePathOf')->willReturn($this->tmp);
+        }
+
         return new RenameFromTemplate(
             $config,
             self::createStub(LoggerInterface::class),
@@ -616,7 +710,8 @@ final class RenameFromTemplateTest extends TestCase
             $renameFiles,
             $this->files($ids),
             new NamingFormats($config),
-            $folders ?? self::createStub(TitleFolderTemplateRename::class),
+            $folders,
+            $types,
         );
     }
 
@@ -641,6 +736,8 @@ final class RenameFromTemplateTest extends TestCase
         yield 'dry' => ['dry', 'Would rename from a template'];
         yield 'collision' => ['collision', 'A file with that name already exists'];
         yield 'season missing' => ['season', 'Season is missing'];
+        yield 'air date missing' => ['air date', 'Air date is missing'];
+        yield 'two episodes and one date' => ['two episodes', 'The file holds more than one episode, and this template would name it by the first air date alone'];
         yield 'record missing' => ['record', 'No library record for this file'];
         yield 'rename refused' => ['failed', 'Could not rename the file'];
     }
@@ -653,8 +750,13 @@ final class RenameFromTemplateTest extends TestCase
         if ($path === 'collision') {
             $this->makeFile('Show.mkv');
         }
-        $template = $path === 'season' ? '{Series Title} - S{season:00}' : '{Series Title}';
-        $task = $this->task(['template' => $template], $path === 'record' ? [] : [1 => TemplateContext::fromArray(['seriestitle' => 'Show'], MediaKind::Series)], dryRun: $path === 'dry', refuseRename: $path === 'failed');
+        $template = match ($path) {
+            'season'   => '{Series Title} - S{season:00}',
+            'air date', 'two episodes' => '{Series Title} - {Air-Date}',
+            default    => '{Series Title}',
+        };
+        $values = ['seriestitle' => 'Show', ...($path === 'two episodes' ? ['airdate' => '2016 03 28', 'episode' => 7, 'lastepisode' => 8, 'entry.count' => 2] : [])];
+        $task = $this->task(['template' => $template], $path === 'record' ? [] : [1 => TemplateContext::fromArray($values, MediaKind::Series)], dryRun: $path === 'dry', refuseRename: $path === 'failed');
         self::assertTrue($task->prepareDiscovery()->isSuccess());
         $task->beforeBatch(new BatchContext([$item]));
         $result = $task->processItem($item);
@@ -669,16 +771,12 @@ final class RenameFromTemplateTest extends TestCase
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
-        $skip = in_array($path, ['collision', 'season', 'record'], true);
+        $skip = in_array($path, ['collision', 'season', 'air date', 'two episodes', 'record'], true);
         self::assertSame(!$skip, $outcome->isEvaluated());
         self::assertSame($skip, $outcome->isSkipped());
         self::assertSame([$path === 'changed', $path === 'dry', false], [$outcome->changed, $outcome->wouldChange, $outcome->matched]);
         self::assertNotNull($outcome->report);
-        if ($path === 'season') {
-            self::assertStringStartsWith('Season is missing', $outcome->report->summary);
-        } else {
-            self::assertSame($summary, $outcome->report->summary);
-        }
+        self::assertSame($summary, $outcome->report->summary);
         $tags = array_values(array_filter($outcome->report->details, static fn($detail): bool => $detail->kind === 'tags'));
         self::assertSame(match ($path) {
             'changed' => ['Template'], 'dry' => ['Template', 'New name'], default => [],

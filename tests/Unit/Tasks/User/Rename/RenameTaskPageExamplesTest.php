@@ -43,6 +43,7 @@ use App\Tasks\Logging\BatchLogPresenter;
 use App\Tasks\User\Rename\AudioLanguageTag;
 use App\Tasks\User\Rename\RenameFromMediaInfo;
 use App\Tasks\User\Rename\ShortenFilenames;
+use App\Tasks\User\Rename\SpecialCharacterOptions;
 use App\Tasks\User\Rename\StripSpecialCharacters;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -110,7 +111,7 @@ final class RenameTaskPageExamplesTest extends TestCase
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
             FileTransferFactory::sidecarFiles(),
-            new StringUtils(self::createStub(LoggerInterface::class)),
+            new SpecialCharacterOptions(self::options([]), new StringUtils(self::createStub(LoggerInterface::class)), self::createStub(LoggerInterface::class)),
             $this->presenter(),
             $this->temporaryTransfer(FileTransferFactory::sameDevice()),
             self::options([]),

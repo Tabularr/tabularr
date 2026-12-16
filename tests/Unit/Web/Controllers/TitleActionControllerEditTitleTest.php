@@ -187,7 +187,7 @@ final class TitleActionControllerEditTitleTest extends TestCase
             [],
             [],
             [],
-            new MediaManagerTitleState(false, 'HD-1080p', null, null, null, []),
+            new MediaManagerTitleState(false, 'HD-1080p', null, null, null, 'standard', []),
         ));
         $this->publisher->expects(self::once())->method('publishEvent')
             ->with(MercureTopics::titleTags(), self::anything())

@@ -170,7 +170,7 @@ class TitleHandoverRepository
                     tvdb_id, tmdb_id, imdb_id, certification, genres_json, tags_json, studio, original_language, monitored, quality_profile,
                     rating_imdb, rating_tmdb, rating_metacritic, rating_rt_critic, rating_community, album_type, artist_title, artist_remote_id,
                     musicbrainz_release_group_id, musicbrainz_artist_id, artwork_flags, remote_added_at, remote_updated_at, created_at,
-                    tvmaze_id, episode_order, episode_order_name, metadata_language, summary_id, home_release_date, collection';
+                    tvmaze_id, episode_order, episode_order_name, metadata_language, summary_id, home_release_date, collection, series_type';
 
         return $this->runner->execute(
             "INSERT OR IGNORE INTO mediamanager_titles (media_title_id, updated_at, $columns)

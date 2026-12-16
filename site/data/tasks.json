@@ -11476,7 +11476,7 @@
         },
         "79c42c09": {
             "label": "Rename Title Folders to Match Media Manager",
-            "description": "Series and movie folders are renamed to match Sonarr or Radarr's suggested names.",
+            "description": "Series and movie folders are renamed to the folder names that Sonarr or Radarr suggests. Two options replace special characters in the folder name and shorten a long title in it.",
             "notice": "Requires a configured Sonarr connection for series or Radarr connection for movies, with the title already managed there. The media manager moves the whole title folder, including files outside the current selection.",
             "category": "rename",
             "labels": [
@@ -11515,11 +11515,60 @@
             },
             "options": [
                 {
+                    "key": "replace_special_characters",
+                    "label": "Replace Special Characters",
+                    "type": "checkbox",
+                    "description": "Symbols in the new folder name are replaced and invisible characters are removed, as Replace Special Characters in Filenames does in a file name. An ID tag, such as {tvdb-442839}, never changes. The folder keeps this name in later runs that have the option off.",
+                    "default": false
+                },
+                {
+                    "key": "replacement_character",
+                    "label": "Replacement Character",
+                    "type": "text",
+                    "description": "Each symbol such as ★ or ♪ becomes this. Blank deletes symbols, and a value no folder name can hold becomes an underscore.",
+                    "default": "_"
+                },
+                {
+                    "key": "transliterate_accents",
+                    "label": "Replace Accented Letters",
+                    "type": "checkbox",
+                    "description": "Accented letters become plain ones too, so é becomes e and ñ becomes n. When this is off, accented letters stay in the name.",
+                    "default": false
+                },
+                {
+                    "key": "extra_characters",
+                    "label": "Extra Characters to Replace",
+                    "type": "tag-input",
+                    "description": "These characters are replaced too, on top of the built-in set. A path separator is ignored.",
+                    "default": []
+                },
+                {
+                    "key": "shorten_long_titles",
+                    "label": "Shorten Long Titles",
+                    "type": "checkbox",
+                    "description": "A long title in the new folder name is cut after a whole word and ends with three dots. The year and the tags in brackets or braces, such as {tvdb-442839}, are never cut. A folder is skipped when its new name would hold no ID that its media servers read. The folder keeps this name in later runs that have the option off.",
+                    "default": false
+                },
+                {
+                    "key": "most_title_characters",
+                    "label": "Most Characters in the Title",
+                    "type": "number",
+                    "description": "A title with more characters than this is cut to at most this many, its three dots included. The year and the tags in brackets or braces do not count.",
+                    "default": 50,
+                    "min": 10,
+                    "max": 200,
+                    "unit": "characters"
+                },
+                {
                     "key": "rename_kept",
                     "label": "Rename Kept Folder Names",
                     "type": "checkbox",
-                    "description": "Folders whose names you kept on purpose in Find Renamed Title Folders, and folders that Shorten Long Paths for Windows shortened, are renamed too. When the option is off, a folder that still has its kept name is skipped, and Sonarr or Radarr is not asked about it.",
-                    "default": false
+                    "description": "Folders whose folder names you kept on purpose in Find Renamed Title Folders are renamed too, and so are folders whose folder names Shorten Long Paths for Windows, Replace Special Characters, or Shorten Long Titles gave them. When the option is off, a folder that still has its kept folder name is skipped, and Sonarr or Radarr is not asked about it.",
+                    "default": false,
+                    "names": [
+                        "Replace Special Characters",
+                        "Shorten Long Titles"
+                    ]
                 }
             ],
             "run_options": [
@@ -11568,6 +11617,22 @@
                 {
                     "reason": "Shorten Long Paths for Windows shortened the folder name, which is kept on purpose",
                     "when": "The folder still has the shorter name *Shorten Long Paths for Windows* gave it so that its files fit a Windows path, and *Rename Kept Folder Names* is off."
+                },
+                {
+                    "reason": "{option} gave the folder name, which is kept on purpose",
+                    "when": "The folder still has the folder name that *Replace Special Characters* or *Shorten Long Titles* gave it in an earlier run, and this run has that option and *Rename Kept Folder Names* off."
+                },
+                {
+                    "reason": "The folder already has the name the options give it",
+                    "when": "The folder already has the folder name that *Replace Special Characters* and *Shorten Long Titles* make of the name the media manager suggests."
+                },
+                {
+                    "reason": "Another title of this run would get the same folder name",
+                    "when": "*Replace Special Characters* or *Shorten Long Titles* would give two titles of the run the same folder name in one folder, so both keep their own. The details name the other title's folder."
+                },
+                {
+                    "reason": "The title is not shortened, because the folder name holds no ID a media server reads",
+                    "when": "*Shorten Long Titles* would cut the title, and the new folder name holds no ID tag that each media server showing the library reads, so a media server could match the shorter folder name to another series or movie. The folder keeps its name, and the details say how to add the ID."
                 },
                 {
                     "reason": "The file is not inside a title folder",
@@ -16381,6 +16446,10 @@
                 {
                     "reason": "Shorten Long Paths for Windows shortened the folder name, which is kept on purpose",
                     "when": "The folder still has the shorter name *Shorten Long Paths for Windows* gave it so that its files fit a Windows path, its ID is unchanged, and *Include Kept Folder Names* is off."
+                },
+                {
+                    "reason": "{option} gave the folder name, which is kept on purpose",
+                    "when": "The folder still has the folder name that *Replace Special Characters* or *Shorten Long Titles* of a task that renames title folders gave it, its ID is unchanged, and *Include Kept Folder Names* is off."
                 }
             ]
         },
@@ -17490,7 +17559,7 @@
         },
         "dc7f9e6d": {
             "label": "Rename Title Folders from Template",
-            "description": "Series and movie folders that Sonarr or Radarr does not manage are renamed with the folder formats in the Naming Formats on the File Naming settings page.",
+            "description": "Series and movie folders that Sonarr or Radarr does not manage are renamed with the folder formats in the Naming Formats on the File Naming settings page. Two options replace special characters in the folder name and shorten a long title in it.",
             "notice": "The whole title folder moves, with every file in it, the files outside the current selection included.",
             "category": "rename",
             "labels": [
@@ -17523,6 +17592,51 @@
             },
             "options": [
                 {
+                    "key": "replace_special_characters",
+                    "label": "Replace Special Characters",
+                    "type": "checkbox",
+                    "description": "Symbols in the new folder name are replaced and invisible characters are removed, as Replace Special Characters in Filenames does in a file name. An ID tag, such as {tvdb-442839}, never changes. The folder keeps this name in later runs that have the option off.",
+                    "default": false
+                },
+                {
+                    "key": "replacement_character",
+                    "label": "Replacement Character",
+                    "type": "text",
+                    "description": "Each symbol such as ★ or ♪ becomes this. Blank deletes symbols, and a value no folder name can hold becomes an underscore.",
+                    "default": "_"
+                },
+                {
+                    "key": "transliterate_accents",
+                    "label": "Replace Accented Letters",
+                    "type": "checkbox",
+                    "description": "Accented letters become plain ones too, so é becomes e and ñ becomes n. When this is off, accented letters stay in the name.",
+                    "default": false
+                },
+                {
+                    "key": "extra_characters",
+                    "label": "Extra Characters to Replace",
+                    "type": "tag-input",
+                    "description": "These characters are replaced too, on top of the built-in set. A path separator is ignored.",
+                    "default": []
+                },
+                {
+                    "key": "shorten_long_titles",
+                    "label": "Shorten Long Titles",
+                    "type": "checkbox",
+                    "description": "A long title in the new folder name is cut after a whole word and ends with three dots. The year and the tags in brackets or braces, such as {tvdb-442839}, are never cut. A folder is skipped when its new name would hold no ID that its media servers read. The folder keeps this name in later runs that have the option off.",
+                    "default": false
+                },
+                {
+                    "key": "most_title_characters",
+                    "label": "Most Characters in the Title",
+                    "type": "number",
+                    "description": "A title with more characters than this is cut to at most this many, its three dots included. The year and the tags in brackets or braces do not count.",
+                    "default": 50,
+                    "min": 10,
+                    "max": 200,
+                    "unit": "characters"
+                },
+                {
                     "key": "rename_season_folders",
                     "label": "Rename Season Folders",
                     "type": "checkbox",
@@ -17534,8 +17648,12 @@
                     "key": "rename_kept",
                     "label": "Rename Kept Folder Names",
                     "type": "checkbox",
-                    "description": "Folders whose names you kept on purpose in Find Renamed Title Folders, and folders that Shorten Long Paths for Windows shortened, are renamed too.",
+                    "description": "Folders whose folder names you kept on purpose in Find Renamed Title Folders are renamed too, and so are folders whose folder names Shorten Long Paths for Windows, Replace Special Characters, or Shorten Long Titles gave them.",
                     "default": false,
+                    "names": [
+                        "Replace Special Characters",
+                        "Shorten Long Titles"
+                    ],
                     "folded": true
                 }
             ],
@@ -17589,6 +17707,18 @@
                 {
                     "reason": "Shorten Long Paths for Windows shortened the folder name, which is kept on purpose",
                     "when": "The folder still has the shorter name *Shorten Long Paths for Windows* gave it so that its files fit a Windows path, and *Rename Kept Folder Names* is off."
+                },
+                {
+                    "reason": "{option} gave the folder name, which is kept on purpose",
+                    "when": "The folder still has the folder name that *Replace Special Characters* or *Shorten Long Titles* gave it in an earlier run, and this run has that option and *Rename Kept Folder Names* off."
+                },
+                {
+                    "reason": "Another title of this run would get the same folder name",
+                    "when": "*Replace Special Characters* or *Shorten Long Titles* would give two titles of the run the same folder name in one folder, so both keep their own. The details name the other title's folder."
+                },
+                {
+                    "reason": "The title is not shortened, because the folder name holds no ID a media server reads",
+                    "when": "*Shorten Long Titles* would cut the title, and the new folder name holds no ID tag that each media server showing the library reads, so a media server could match the shorter folder name to another series or movie. The folder keeps its name, and the details say how to add the ID."
                 },
                 {
                     "reason": "The file is not inside a title folder",
@@ -20461,6 +20591,10 @@
                     "when": "The file has no library record, as when no library scan has found it yet, so the template has no title, season, or episode to fill in."
                 },
                 {
+                    "reason": "Sonarr did not say whether the series is Standard, Daily, or Anime",
+                    "when": "The run names files with the Naming Formats, Sonarr manages the series, and Tabularr does not know yet whether the series is Standard, Daily, or Anime, and Sonarr did not answer when the run asked or did not find the series at its folder. The file would otherwise be named with the wrong format."
+                },
+                {
                     "reason": "The title's {provider} match must be confirmed first",
                     "when": "TMDB or TVDB found the title by searching its folder name, and no app, media server, NFO file, folder ID, or confirmed match names it, so the task writes no file from that guess. Confirm the match in the *Metadata Matches* dialog, which the *Edit* menu of the title's right-click menu opens, and run the task again."
                 },
@@ -20647,8 +20781,12 @@
                     "when": "The template uses the absolute number, and the file holds two or more episodes whose absolute numbers have a gap or a blank, so the name would give one number for them all."
                 },
                 {
+                    "reason": "The file holds more than one episode, and this template would name it by the first air date alone",
+                    "when": "The file holds two or more episodes, and the template has the air date and prints no episode number, as the Daily Episode Format does. Sonarr would read the new name as the first episode alone and count the others as missing."
+                },
+                {
                     "reason": "{field} is missing",
-                    "when": "The template uses the season or episode number, or another value the media kind requires, and the library has none for the file, as for a film or a file in a work folder."
+                    "when": "The template uses the season or episode number, or another value the media kind requires, and the library has none for the file, as for a film or a file in a work folder. A template with the air date and no number needs the date, because it tells the episodes apart by it."
                 },
                 {
                     "reason": "No metadata resolved for this file",

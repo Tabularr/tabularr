@@ -151,6 +151,30 @@ final class AbstractBatchProcessorMutatesFilesTest extends TestCase
         self::assertTrue($batch->getOutcome($files[1])?->isEvaluated());
     }
 
+    /**
+     * A title folder is renamed before its files are looked at one by one. A run that reaches its
+     * time limit during the rename says what the rename did, and not that the files were not reached.
+     */
+    public function testAResultSetBeforeTheFilesOutlastsTheRunsTimeLimit(): void
+    {
+        $clock = new \Tests\Support\Clock\SettableMonotonicClock();
+        $deadline = new \App\Tasks\Execution\TaskDeadline($clock);
+        $deadline->beginBatchRun(5, 0);
+        $task = new ClaimingFixtureTask(...$this->deps());
+        $task->before = static function (BatchContext $batch) use ($clock): void {
+            $batch->setOutcome($batch->getTaskRunFiles()[0], ProcessOutcome::changed());
+            $clock->advance(5);
+        };
+        $files = [new TaskRunFile(__FILE__), new TaskRunFile(__FILE__)];
+        $batch = new BatchContext($files);
+        $batch->setDeadline($deadline);
+
+        $task->processBatch($batch);
+
+        self::assertTrue($batch->getOutcome($files[0])?->changed);
+        self::assertSame(\App\Tasks\Batch\Results\FileReport::REASON_RUN_TIME_LIMIT, $batch->getOutcome($files[1])?->report?->summary);
+    }
+
     public function testEvaluationOnlyPerformsZeroClaimWrites(): void
     {
         $queueRepository = $this->createMock(TaskQueueRepository::class);
@@ -726,6 +750,15 @@ final class ClaimingFixtureTask extends AbstractBatchProcessor
     public bool $repeatClaim = false;
     /** @var \Closure(): Result<ProcessOutcome>|null */
     public ?\Closure $afterClaim = null;
+    /** @var \Closure(BatchContext): void|null */
+    public ?\Closure $before = null;
+
+    protected function beforeBatch(BatchContext $batch): void
+    {
+        if ($this->before !== null) {
+            ($this->before)($batch);
+        }
+    }
 
     public function processItem(TaskRunFile $taskRunFile): Result
     {

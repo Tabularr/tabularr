@@ -27,7 +27,7 @@ final class HeldLibrariesTest extends TestCase
     public function testAHoldRecordThatDoesNotReadIsAFailureAndNeverNoHold(): void
     {
         $settings = self::createStub(AppSettingsRepository::class);
-        $settings->method('getByKey')->willReturn(Result::databaseFailure('app_settings is locked'));
+        $settings->method('getByKeys')->willReturn(Result::databaseFailure('app_settings is locked'));
         $held = $this->held($settings);
 
         self::assertTrue($held->isHeld()->isFailure(), 'A write of the libraries waits rather than goes on while nobody knows whether a removal is held.');
@@ -35,16 +35,13 @@ final class HeldLibrariesTest extends TestCase
     }
 
     /**
-     * The sync writes the record one row at a time, so a start stopped between the two counts
-     * leaves the count of the files the removal takes without the live total. That record still
-     * holds the libraries, and it reads as a record with no live total rather than as no hold.
+     * A record that has the count of the files the removal takes and no live total still holds the
+     * libraries, and it reads as a record with no live total rather than as no hold.
      */
     public function testARecordWithoutItsLiveTotalIsAHeldRecordWithNoTotal(): void
     {
         $settings = self::createStub(AppSettingsRepository::class);
-        $settings->method('getByKey')->willReturnCallback(static fn(string $key): Result => Result::successWithArray(
-            $key === HeldConfigRemoval::KEY_AFFECTED ? ['key' => $key, 'value' => 900] : [],
-        ));
+        $settings->method('getByKeys')->willReturn(Result::successWithArray([HeldConfigRemoval::KEY_AFFECTED => 900]));
 
         $record = (new HeldConfigRemoval($settings, new ResultHandler(self::createStub(LoggerInterface::class))))->record()->getValue();
 
@@ -53,10 +50,25 @@ final class HeldLibrariesTest extends TestCase
         self::assertNull($record->assessment(), 'With no live total there is no share to measure.');
     }
 
+    /** One read takes both counts, so no refusal another process records falls between them. */
+    public function testBothCountsComeFromOneRead(): void
+    {
+        $settings = self::createMock(AppSettingsRepository::class);
+        $settings->expects(self::never())->method('getByKey');
+        $settings->expects(self::once())->method('getByKeys')
+            ->with([HeldConfigRemoval::KEY_AFFECTED, HeldConfigRemoval::KEY_LIVE_TOTAL])
+            ->willReturn(Result::successWithArray([HeldConfigRemoval::KEY_LIVE_TOTAL => 1000, HeldConfigRemoval::KEY_AFFECTED => 900]));
+
+        $record = (new HeldConfigRemoval($settings, new ResultHandler(self::createStub(LoggerInterface::class))))->record()->getValue();
+
+        self::assertInstanceOf(HeldRecord::class, $record);
+        self::assertSame([900, 1000], [$record->affected, $record->liveTotal]);
+    }
+
     public function testNoRecordIsNoHold(): void
     {
         $settings = self::createStub(AppSettingsRepository::class);
-        $settings->method('getByKey')->willReturn(Result::successWithArray([]));
+        $settings->method('getByKeys')->willReturn(Result::successWithArray([]));
         $held = $this->held($settings);
 
         self::assertFalse($held->isHeld()->getValue());

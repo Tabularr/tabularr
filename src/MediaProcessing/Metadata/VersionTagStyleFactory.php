@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Metadata;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\AppVersion;
+use App\Core\Files\NamingFormatOfFile;
 
 /**
  * Builds a {@see VersionTagStyle} from Config, or from unsaved form values for the live
@@ -19,10 +20,17 @@ class VersionTagStyleFactory
     public function __construct(
         private readonly Config $config,
         private readonly RunOptions $runOptions,
+        private readonly NamingFormatOfFile $namingFormats,
     ) {}
 
-    public function fromConfig(): VersionTagStyle
+    /**
+     * The saved style, for the file at `$path` when one is given, whose series then decides which
+     * episode format its name follows.
+     */
+    public function fromConfig(?string $path = null): VersionTagStyle
     {
+        $format = $path === null ? null : $this->namingFormats->formatOf($path);
+
         return $this->make(
             enabled: $this->runOptions->isUpdateVersionTag(),
             prefix: $this->config->settingString('tasks.version_tag.prefix'),
@@ -30,6 +38,7 @@ class VersionTagStyleFactory
             placement: $this->config->settingString('tasks.version_tag.placement'),
             episodeLayout: $this->config->settingString('library.sonarr_episode_filename_layout'),
             movieLayout: $this->config->settingString('library.radarr_movie_filename_layout'),
+            fileLayout: $format === null ? null : $this->config->settingString($format->key()),
         );
     }
 
@@ -61,6 +70,7 @@ class VersionTagStyleFactory
         string $placement,
         string $episodeLayout,
         string $movieLayout,
+        ?string $fileLayout = null,
     ): VersionTagStyle {
         return new VersionTagStyle(
             enabled: $enabled,
@@ -69,6 +79,7 @@ class VersionTagStyleFactory
             placement: VersionTagPlacement::tryFrom($placement) ?? VersionTagPlacement::Automatic,
             episodeLayout: $episodeLayout,
             movieLayout: $movieLayout,
+            fileLayout: $fileLayout,
         );
     }
 

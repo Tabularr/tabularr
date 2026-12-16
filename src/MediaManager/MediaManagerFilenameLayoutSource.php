@@ -24,7 +24,7 @@ interface MediaManagerFilenameLayoutSource extends ConnectionPort
      * media manager's answer, as `seriesFolderFormat`.
      *
      * @param string $type A type of {@see types()}.
-     * @return Result<array{layout: string, connectionName: string, warning: string, formats: array<string, string>}>
+     * @return Result<array{layout: string, connectionName: string, formats: array<string, string>}>
      */
     public function fetch(string $type): Result;
 
@@ -42,7 +42,7 @@ interface MediaManagerFilenameLayoutSource extends ConnectionPort
      * every source is Manual or no usable connection of the type exists.
      *
      * @param string $type A type of {@see types()}.
-     * @return Result<array{layout: string, connectionName: string, warning: string, formats: array<string, string>}|null>
+     * @return Result<array{layout: string, connectionName: string, formats: array<string, string>}|null>
      */
     public function pullIfAutomatic(string $type): Result;
 }

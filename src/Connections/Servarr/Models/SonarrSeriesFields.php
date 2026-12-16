@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Models;
 
+use App\Config\Model\SonarrSeriesType;
+
 /**
- * Reads the episode order and metadata language Sonarr 5 answers on a series. Each answers
- * null on Sonarr 4 and on Radarr, which carry neither field.
+ * Reads what only Sonarr answers on a series. Its type is on every Sonarr, and its episode order
+ * and metadata language are Sonarr 5's, so those answer null on Sonarr 4, and each answers null on
+ * Radarr, which carries none of the fields.
  *
  * `seasonType` is the order's code, `official`, `dvd` or `alternate`, and `seasonTypes` lists
  * the orders TVDB offers as `{name, type, seasonNumbers, episodeCount}`. The code says little
@@ -15,6 +18,16 @@ namespace App\Connections\Servarr\Models;
  */
 final class SonarrSeriesFields
 {
+    /**
+     * The type Sonarr gives the series, which decides the naming format of its episodes.
+     *
+     * @param array<string, mixed> $apiItem
+     */
+    public static function seriesType(array $apiItem): ?SonarrSeriesType
+    {
+        return SonarrSeriesType::of($apiItem['seriesType'] ?? null);
+    }
+
     /** @param array<string, mixed> $apiItem */
     public static function episodeOrder(array $apiItem): ?string
     {

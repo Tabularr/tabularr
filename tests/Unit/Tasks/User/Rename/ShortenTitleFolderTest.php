@@ -37,7 +37,10 @@ use App\MediaServer\MediaServerFolderIds;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\User\Rename\KeptTitleFolderMove;
+use App\Tasks\User\Rename\MovedTitleFolder;
 use App\Tasks\User\Rename\ShortenFilenames;
+use App\Tasks\User\Rename\ShorterFolderNameId;
 use App\Tasks\User\Rename\TitleFolderShortening;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
@@ -149,7 +152,7 @@ final class ShortenTitleFolderTest extends TestCase
             return $this->root . '/' . explode('/', $relative)[0];
         });
         $keeps = self::createStub(MediaTitleFolderChoiceRepository::class);
-        $keeps->method('keepShortened')->willReturnCallback(function (string $titlePath, string $name, string $managerId): Result {
+        $keeps->method('keepGivenName')->willReturnCallback(function (string $titlePath, string $name, string $managerId): Result {
             $this->asked[] = 'keep ' . $name . ' ' . $managerId;
 
             return Result::successWithInt(1);
@@ -160,7 +163,7 @@ final class ShortenTitleFolderTest extends TestCase
 
             return Result::successWithInt(1);
         });
-        $keeps->method('forgetShortened')->willReturnCallback(function (string $titlePath, string $name): Result {
+        $keeps->method('forgetGivenName')->willReturnCallback(function (string $titlePath, string $name): Result {
             $this->asked[] = 'forget ' . $name;
 
             return Result::successWithInt(1);
@@ -183,18 +186,19 @@ final class ShortenTitleFolderTest extends TestCase
 
         $titleFolders = new TitleFolderShortening(
             $titlePaths,
-            MediaManagerPorts::router($logger, $manager === null ? null : 'sonarr'),
-            new MediaManagerFolderRenamers(MediaManagerPorts::keyedLike(ServarrTitleRecords::class, $this->renamer($manager ?? 'moves', $dryRun))),
             MediaManagerPorts::pathContexts($manager === null ? null : 'sonarr'),
-            new RemoteRenameWait(new SettableMonotonicClock(), static fn(string $path): bool => file_exists($path)),
-            self::createStub(LibraryChangeBroadcaster::class),
-            $keeps,
+            new KeptTitleFolderMove(
+                MediaManagerPorts::router($logger, $manager === null ? null : 'sonarr'),
+                new MediaManagerFolderRenamers(MediaManagerPorts::keyedLike(ServarrTitleRecords::class, $this->renamer($manager ?? 'moves', $dryRun))),
+                $keeps,
+                new MovedTitleFolder($locations, $writes, new RemoteRenameWait(new SettableMonotonicClock(), static fn(string $path): bool => file_exists($path)), self::createStub(LibraryChangeBroadcaster::class), new ResultHandler($logger), $logger),
+                new ResultHandler($logger),
+            ),
             $names,
-            new \App\Tasks\User\Rename\MovedTitleFolder($locations, $writes, new ResultHandler($logger), $logger),
             $fitter,
             $sidecarFiles,
             new ResultHandler($logger),
-            $this->folderIds(),
+            new ShorterFolderNameId($this->folderIds()),
         );
         $this->task = new ShortenFilenames(
             $config,

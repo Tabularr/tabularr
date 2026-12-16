@@ -29,11 +29,10 @@ use Override;
  * It reads rather than re-assesses. A check runs on the request path behind the topbar badge,
  * and re-deriving the assessment would mean two `COUNT(*)`s over `media_files` on every page
  * render, which on a large library is the topbar paying for an answered question. The
- * sync wrote down what it refused and this reads two settings rows.
+ * sync wrote down what it refused and this reads two settings rows in one query.
  *
- * A record a start left without its live total, because it stopped between the two writes, still
- * holds the libraries, so it is shown as a hold with the same two answers, and its message gives
- * the count of files without their share of the library.
+ * A record without its live total still holds the libraries, so it is shown as a hold with the same
+ * two answers, and its message gives the count of files without their share of the library.
  *
  * It is sticky rather than dismissable. {@see \App\Library\Services\LibraryConfigSyncService}
  * retires the rows when a person answers it, and when a sync completes, so correcting config.json

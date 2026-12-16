@@ -12,6 +12,7 @@ use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\StringUtils;
+use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Subtitles\Embedding\SubtitleEmbedderUsingMkvMerge;
 use App\MediaProcessing\Subtitles\SubtitleCleanerFileData;
@@ -51,6 +52,9 @@ final class SubtitleEmbedderUsingMkvMergeTest extends TestCase
     /** @var CommandRunner&MockObject */
     private CommandRunner $execCommand;
 
+    /** @var MkvMergeProvider&Stub */
+    private MkvMergeProvider $mkvMerge;
+
     private SubtitleEmbedderUsingMkvMerge $embedder;
 
     /** The app's scratch space the embedder writes placeholder cues under. */
@@ -64,6 +68,7 @@ final class SubtitleEmbedderUsingMkvMergeTest extends TestCase
         $this->subtitleHelper = self::createStub(SubtitleHelper::class);
         $this->tempPathProvider = self::createStub(OutputTempPathProvider::class);
         $this->execCommand = $this->createMock(CommandRunner::class);
+        $this->mkvMerge = self::createStub(MkvMergeProvider::class);
         $this->embedder = new SubtitleEmbedderUsingMkvMerge(
             $this->logger,
             $this->resultHandler,
@@ -75,7 +80,57 @@ final class SubtitleEmbedderUsingMkvMergeTest extends TestCase
             $this->sourceTracks(),
             new \App\Core\Utils\LanguageUtils(),
             UnreadSourceFactory::reading(),
+            $this->mkvMerge,
         );
+    }
+
+    // The tracks each file adds
+
+    /** A VobSub index adds a track for each of its languages, and an empty SRT the one of its placeholder cues. */
+    public function testTheAddedTracksAreCountedAsMkvmergeListsThem(): void
+    {
+        $idx = $this->existingSubtitle('idx');
+        $srt = $this->existingSubtitle('srt');
+        $empty = $this->existingSubtitle('srt', '');
+        $subtitle = ['type' => 'subtitles'];
+        $this->mkvMerge->method('readFresh')->willReturnCallback(static fn(string $path): Result => match ($path) {
+            $idx => Result::successWithArray(['tracks' => [$subtitle, $subtitle]]),
+            $srt => Result::successWithArray(['tracks' => [$subtitle]]),
+            default => Result::commandFailure('mkvmerge was asked about ' . $path),
+        });
+
+        $count = $this->embedder->addedTrackCount(new SubtitleTrackCollection([
+            self::fileTrack($idx, 'idx'), self::fileTrack($srt, 'srt'), self::fileTrack($empty, 'srt'),
+        ]));
+
+        self::assertTrue($count->isSuccess(), $count->getMessage());
+        self::assertSame(4, $count->getValue());
+    }
+
+    /** @param Result<array<array-key, mixed>> $read */
+    #[DataProvider('unreadableTrackLists')]
+    public function testAFileWhoseTracksCannotBeReadHasNoCount(Result $read): void
+    {
+        $this->mkvMerge->method('readFresh')->willReturn($read);
+
+        self::assertTrue($this->embedder->addedTrackCount(new SubtitleTrackCollection([self::fileTrack($this->existingSubtitle('idx'), 'idx')]))->isFailure());
+    }
+
+    /** @return iterable<string, array{Result<array<array-key, mixed>>}> */
+    public static function unreadableTrackLists(): iterable
+    {
+        yield 'mkvmerge failed' => [Result::commandFailure('exit 2')];
+        yield 'a file mkvmerge does not know' => [Result::successWithArray(['container' => ['recognized' => false]])];
+        yield 'no subtitle track' => [Result::successWithArray(['container' => ['recognized' => true], 'tracks' => []])];
+    }
+
+    private static function fileTrack(string $path, string $extension): SubtitleTrack
+    {
+        $track = new SubtitleTrack();
+        $track->setSubtitleFile(new SubtitleFile($path, new SubtitleCleanerFileData()));
+        $track->setExtension($extension);
+
+        return $track;
     }
 
     // Empty tracks
@@ -458,6 +513,7 @@ final class SubtitleEmbedderUsingMkvMergeTest extends TestCase
             $this->sourceTracks(),
             new \App\Core\Utils\LanguageUtils(),
             UnreadSourceFactory::reading(),
+            $this->mkvMerge,
         );
 
         $track = new SubtitleTrack();
@@ -577,6 +633,7 @@ final class SubtitleEmbedderUsingMkvMergeTest extends TestCase
             $this->sourceTracks(),
             new \App\Core\Utils\LanguageUtils(),
             UnreadSourceFactory::reading(),
+            $this->mkvMerge,
         );
     }
 
