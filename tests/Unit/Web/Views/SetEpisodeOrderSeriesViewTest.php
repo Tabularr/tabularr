@@ -37,7 +37,7 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
         $text = trim((string) preg_replace('~\s+~u', ' ', str_replace("\u{00A0}", ' ', html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5))));
 
         self::assertStringContainsString(
-            'TMDB DVD Order has every file at its own episode number, but Plex does not offer it.',
+            'TMDB DVD Order has every episode at its own episode number, but Plex does not offer it.',
             $text,
         );
         self::assertStringNotContainsString('Episode Orders', $text);

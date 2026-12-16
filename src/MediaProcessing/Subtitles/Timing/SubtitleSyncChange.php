@@ -33,6 +33,9 @@ final readonly class SubtitleSyncChange
 
     public const float MAX_FACTOR = 2.0;
 
+    /** The least time a held line shows for, unless its own length is shorter, so a person can read it. */
+    private const int HELD_LINE_MIN_MS = 1_000;
+
     /**
      * @param non-empty-list<SubtitleSyncPart> $parts In the order of the stretches of the video
      *        they move, with no line in two parts.
@@ -40,10 +43,11 @@ final readonly class SubtitleSyncChange
      *        of one part in its description.
      * @param int|null $untilMs Where a cut ends the subtitle, in its own time before the change,
      *        or null when nothing ends it. {@see window()} sets it.
-     * @param array<int, SubtitleSyncPart> $placed The kept lines that have no place between the
-     *        lines around them, each by its number with a part of its own line, which
-     *        {@see keeping()} places after the line before it. They are in no part of `$parts`, so
-     *        no join is made at them and no line of a part ends where they start.
+     * @param array<int, SubtitleSyncPart> $placed The kept lines that no part of `$parts` covers,
+     *        each by its number with a part of its own line: one that has no place between the
+     *        lines around it, which {@see keeping()} places after the line before it, and one held
+     *        at the start, which `$atStart` also names. No join is made at them and no line of a
+     *        part ends where they start.
      * @param array<int, array{int, int}> $atStart The kept lines that the change would end at or
      *        before the start of the video, by number, each with the start and end in milliseconds
      *        that {@see keeping()} holds it at instead of taking it out.
@@ -175,10 +179,13 @@ final readonly class SubtitleSyncChange
      * in the order they start. A line with no line before it ends where the line after it starts.
      * {@see isPlaced()} names such a line.
      *
-     * A line that the change would end at or before the start of the video is kept at the start
-     * for its own length, so a sync that moves the first lines earlier than the video starts, such
-     * as the Comment events that mark an episode's chapters at 0:00, takes none of them out.
-     * {@see isHeldAtStart()} names such a line.
+     * A line that the change would end at or before the start of the video is held at the start,
+     * whatever part it is in, so a sync that moves the first lines earlier than the video starts,
+     * such as the Comment events that mark an episode's chapters at 0:00, takes none of them out.
+     * A line no part covers is such a line when the part of the line after it, or else of the line
+     * before it, would end it there, as the signs of a cold open that the speech check reads as
+     * lines of a scene the video lacks. {@see isHeldAtStart()} names such a line, and
+     * {@see heldSlots()} says where it plays.
      *
      * @param list<int> $lines The lines to keep, numbered from 1.
      * @param array<int, array{int, int}> $spansMs Each line's start and end before the change, by its number.
@@ -191,6 +198,7 @@ final readonly class SubtitleSyncChange
         $lines = array_values(array_unique($lines));
         sort($lines);
         $noPlace = [];
+        $beforeTheStart = [];
         foreach ($lines as $line) {
             if (!isset($startsMs[$line]) || self::indexIn($parts, $line) !== null) {
                 continue;
@@ -198,6 +206,11 @@ final readonly class SubtitleSyncChange
             [$before, $after] = self::neighbors($parts, $line, $startsMs);
             $place = self::placeOf($parts, $line, $startsMs, $before, $after);
             if ($place === null) {
+                $mover = $this->partEndingBeforeTheStart($parts, $spansMs, $line, $after, $before);
+                if ($mover !== null) {
+                    $beforeTheStart[$line] = new SubtitleSyncPart([$line], $mover->factor, $mover->offsetMs);
+                    continue;
+                }
                 $noPlace[] = $line;
                 continue;
             }
@@ -208,7 +221,8 @@ final readonly class SubtitleSyncChange
             $parts = array_map(static fn(SubtitleSyncPart $other): SubtitleSyncPart => $other === $part ? $grown : $other, $parts);
         }
 
-        $kept = new self($parts, $this->speed, $this->untilMs, self::placedAfter($parts, $noPlace, $spansMs, $this->placed), $this->atStart);
+        $placed = self::placedAfter($parts, $noPlace, $spansMs, array_diff_key($this->placed, $this->atStart)) + array_intersect_key($this->placed, $this->atStart) + $beforeTheStart;
+        $kept = new self($parts, $this->speed, $this->untilMs, $placed, $this->atStart);
         $held = array_keys($this->atStart);
         foreach ($lines as $line) {
             if (isset($spansMs[$line]) && $kept->endsBeforeTheStart($line, $spansMs[$line])) {
@@ -225,12 +239,51 @@ final readonly class SubtitleSyncChange
     }
 
     /**
+     * The part that would end a line no part covers at or before the start of the video, so it is
+     * held there, or null. That is the part of the line after it, or of the line before it when no
+     * line follows, and only while no line before it plays after the start, because a line with
+     * such a line before it is placed after that line.
+     *
+     * @param list<SubtitleSyncPart> $parts
+     * @param array<int, array{int, int}> $spansMs Each line's start and end before the change, by its number.
+     * @param array{int, int}|null $after
+     * @param array{int, int}|null $before
+     */
+    private function partEndingBeforeTheStart(array $parts, array $spansMs, int $line, ?array $after, ?array $before): ?SubtitleSyncPart
+    {
+        if ($before !== null && !$this->endsBeforeTheStartUnder($parts[$before[1]], $spansMs[$before[0]] ?? [0, 0])) {
+            return null;
+        }
+        $mover = $after ?? $before;
+
+        return $mover !== null && $this->endsBeforeTheStartUnder($parts[$mover[1]], $spansMs[$line]) ? $parts[$mover[1]] : null;
+    }
+
+    /**
+     * Whether this part moves a line, which ends after the start before the change, to end at or
+     * before the start, in milliseconds or in the hundredths ASS writes. A line a cut ends the
+     * subtitle before is no such line.
+     *
+     * @param array{int, int} $span The line's start and end before the change.
+     */
+    private function endsBeforeTheStartUnder(SubtitleSyncPart $part, array $span): bool
+    {
+        if ($span[1] <= 0 || ($this->untilMs !== null && $span[0] >= $this->untilMs)) {
+            return false;
+        }
+        $end = $part->timeOf($this->untilMs === null ? $span[1] : min($span[1], $this->untilMs));
+
+        return min($end, (int) round($end / 10) * 10) <= 0;
+    }
+
+    /**
      * Where each held line plays, which is one after another from the start of the video in the
      * order of the file, each for its own length after the change. When they would run past the
      * start of the first line that stays, they share the time before it in proportion to their
-     * lengths, so every held line shows before it and none shows with another. When that line
-     * starts at the start of the video, nothing fits before it, so the held lines keep their own
-     * lengths.
+     * lengths, but each keeps at least {@see HELD_LINE_MIN_MS}, or its own length when that is
+     * shorter, so a person can read it, and the held lines that do not fit then show over the first
+     * lines that stay. When that line starts at the start of the video, nothing fits before it, so
+     * the held lines keep their own lengths.
      *
      * @param list<int> $held The held lines' numbers, ascending.
      * @param array<int, array{int, int}> $spansMs Each line's start and end before the change, by its number.
@@ -250,11 +303,11 @@ final readonly class SubtitleSyncChange
         $share = $room !== null && $room > 0 && $total > $room ? $room / $total : 1.0;
 
         $slots = [];
-        $sum = 0;
+        $at = 0;
         foreach ($lengths as $line => $length) {
-            $start = (int) round($sum * $share);
-            $sum += $length;
-            $slots[$line] = [$start, (int) round($sum * $share)];
+            $shown = max((int) round($length * $share), min($length, self::HELD_LINE_MIN_MS));
+            $slots[$line] = [$at, $at + $shown];
+            $at += $shown;
         }
 
         return $slots;
@@ -321,12 +374,8 @@ final readonly class SubtitleSyncChange
     private function endsBeforeTheStart(int $line, array $span): bool
     {
         $part = $this->partOf($line);
-        if ($part === null || $span[1] <= 0 || ($this->untilMs !== null && $span[0] >= $this->untilMs)) {
-            return false;
-        }
-        $end = $part->timeOf($this->untilMs === null ? $span[1] : min($span[1], $this->untilMs));
 
-        return min($end, (int) round($end / 10) * 10) <= 0;
+        return $part !== null && $this->endsBeforeTheStartUnder($part, $span);
     }
 
     /**
@@ -403,7 +452,7 @@ final readonly class SubtitleSyncChange
     /** Whether this line is kept though it has no place between the lines around it, so {@see keeping()} placed it after the line before it. */
     public function isPlaced(int $line): bool
     {
-        return isset($this->placed[$line]);
+        return isset($this->placed[$line]) && !isset($this->atStart[$line]);
     }
 
     /**
@@ -483,7 +532,7 @@ final readonly class SubtitleSyncChange
         return $index === null ? $this->placed[$line] ?? null : $this->parts[$index];
     }
 
-    /** The place in {@see $parts} of the part that moves this line, or null when it is taken out or {@see isPlaced()}. */
+    /** The place in {@see $parts} of the part that moves this line, or null when it is taken out, {@see isPlaced()}, or held at the start with no part. */
     public function partIndexOf(int $line): ?int
     {
         foreach ($this->parts as $index => $part) {

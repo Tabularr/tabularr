@@ -193,7 +193,7 @@ class TrashCopyRepository
             'SELECT ' . self::COLUMNS . ' FROM task_trash_copies WHERE media_file_id = :file AND role = :role AND original_path IS NOT NULL ORDER BY id',
             [
                 ':file' => [$mediaFileId, SQLITE3_INTEGER],
-                ':role' => [TrashCopyRole::TRASHED, SQLITE3_TEXT],
+                ':role' => [TrashCopyRole::TRASHED_WITH, SQLITE3_TEXT],
             ],
             'copies trashed with a file',
         );

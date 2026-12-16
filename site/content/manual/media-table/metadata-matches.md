@@ -75,7 +75,7 @@ A fourth area, *Compare Providers*, lists where TMDB and TVDB disagree about you
 
 A card with nothing waiting says *Nothing waiting*. Under its counts, a bar shows how much of the area is right, with a sentence such as “46,521 of 46,605 titles have every match they need.” The card of *Media Server Matching* has no bar, because Tabularr cannot tell for every episode that a server shows it right, and its sentence counts the episodes your media servers show as the wrong episode or as no episode instead, such as “Your media servers show 84 of their 46,605 episodes as the wrong episode or as no episode.” Each server counts its own episodes, so a file two servers hold counts once on each, and the count includes the files you hid, because the sentence says what the servers show. The card's button opens the area. The card of *Compare Providers* comes after the three steps, with a dashed circle in place of a step number, and counts in gray what each of its views lists for each site.
 
-You can open the areas in any order, but work on an earlier one often clears work on a later one. A series that gets its match under *Title Matching* can be checked under *Episode Matching* and *Media Server Matching*, and the order with every file at the same episode number that you find under *Episode Matching* is often the order a media server should show the series in. So the overview suggests the first area that has something waiting, in the order *Title Matching*, *Episode Matching*, and *Media Server Matching*. The *Suggested* box at the top says what to do first there, such as “Choose a match for the 28 titles that Tabularr could not match by itself,” and ends with a button that opens the view it names and is named after it, such as “*Open Title: No Match*” in that example. The area's card is marked *Suggested*. The same box, with its button, shows at the top of the other views of that area, but not on the view it names, where it would only repeat the view's own heading. While nothing waits anywhere, the overview says so and suggests nothing.
+You can open the areas in any order, but work on an earlier one often clears work on a later one. A series that gets its match under *Title Matching* can be checked under *Episode Matching* and *Media Server Matching*, and the order with every episode at the same episode number that you find under *Episode Matching* is often the order a media server should show the series in. So the overview suggests the first area that has something waiting, in the order *Title Matching*, *Episode Matching*, and *Media Server Matching*. The *Suggested* box at the top says what to do first there, such as “Choose a match for the 28 titles that Tabularr could not match by itself,” and ends with a button that opens the view it names and is named after it, such as “*Open Title: No Match*” in that example. The area's card is marked *Suggested*. The same box, with its button, shows at the top of the other views of that area, but not on the view it names, where it would only repeat the view's own heading. While nothing waits anywhere, the overview says so and suggests nothing.
 
 While a Plex connection is turned on, a line below the cards asks whether you are moving your Plex libraries from TVDB to TMDB, and links to [the steps that do it](/guides/connections/plex-after-thetvdb#move-a-library-from-tvdb-to-tmdb) in the guide Plex after TVDB.
 
@@ -118,14 +118,14 @@ Each view is named by a short term for the state of what it lists, and the term 
 
 | Name | Meaning |
 |---|---|
-| *No Match* | The order Tabularr numbers the series by does not match every file of the series at its episode number. The page has two halves, Wrong Order and No Perfect Match. |
-| *Wrong Order* | Another order of TMDB or of TVDB matches every file of the series at its episode number. |
-| *No Perfect Match* | No order of TMDB or of TVDB matches every file of the series at its episode number. |
+| *No Match* | The order Tabularr numbers the series by does not match every episode of the series at its episode number. The page has two halves, Wrong Order and No Perfect Match. |
+| *Wrong Order* | Another order of TMDB or of TVDB matches every episode of the series at its episode number. |
+| *No Perfect Match* | No order of TMDB or of TVDB matches every episode of the series at its episode number. |
 | *No Episode Number* | A file of the series has no episode number in its name, and Sonarr has it on no episode, so no episode is matched to it. |
 | *Missing a Match* | The series has no match on TMDB or on TVDB yet. |
 | *Not Fetched* | The series' episodes have not been fetched from TMDB or TVDB yet. |
 | *No Episodes* | The provider the series is matched on lists no episodes for it, or you marked it as not on that provider. |
-| *Matched* | The order Tabularr numbers the series by, of TMDB or of TVDB, matches every file at its episode number, whatever a media server shows. |
+| *Matched* | The order Tabularr numbers the series by, of TMDB or of TVDB, matches every episode at its episode number, whatever a media server shows. |
 | *Hidden* | You hid the series from its group. |
 | *Set by You* | You set the episode order Tabularr numbers the series by. |
 | *Set in Media Servers* | Tabularr set the order a media server shows the series in. |

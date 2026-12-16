@@ -139,7 +139,7 @@ $fetchBusy = Icon::BusySpinner->html('fa-spin pm-busy');
         <?= Callout::html(ViewEscape::escape('In Absolute, Emby moves the watched marks of later seasons to other files and hides some files as duplicates.'), CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['data-tooltip' => 'Emby keeps a watched mark on the episode number. Setting Aired again brings the marks back.']) ?>
     <?php endif; ?>
     <?php if ($preview->best !== '' && $mode === SetEpisodeOrderController::SET): ?>
-        <?= Callout::html($optionName($preview->best) . ' has every file at its own episode number, but ' . ViewEscape::escape($preview->server) . ' does not offer it.' . ($preview->server === 'Plex' ? ' ' . LearnMore::html(HelpSubject::EpisodeOrderNotOffered->topic(), $helpTopics ?? null, 'Why does Plex not offer this order?') : ''), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
+        <?= Callout::html($optionName($preview->best) . ' has every episode at its own episode number, but ' . ViewEscape::escape($preview->server) . ' does not offer it.' . ($preview->server === 'Plex' ? ' ' . LearnMore::html(HelpSubject::EpisodeOrderNotOffered->topic(), $helpTopics ?? null, 'Why does Plex not offer this order?') : ''), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
     <?php endif; ?>
     <?php if ($plan !== null): ?>
         <div class="so-sum">

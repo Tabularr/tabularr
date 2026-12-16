@@ -21,6 +21,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\UniquePathBuilder;
 use App\Library\Cleanup\TrashFileMover;
 use App\Library\Cleanup\TrashFolder;
+use App\Library\Files\TrashCopyRole;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaManager\Models\MonitorTarget;
@@ -37,6 +38,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Files\FixedDirectoryWriteAccess;
 use Tests\Support\FileTransferFactory;
+use Tests\Support\RecordedTrashMoves;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -181,7 +183,7 @@ final class MoveToTrashTest extends TestCase
     }
 
     /** A processor over the library on disk, whose trash is the default one in each library. */
-    private function nfoProcessor(): MoveToTrash
+    private function nfoProcessor(?RecordedTrashMoves $moves = null): MoveToTrash
     {
         $this->trashDir = '';
         $config = $this->createConfigMock(false);
@@ -189,7 +191,7 @@ final class MoveToTrashTest extends TestCase
         $resultHandler = self::createStub(ResultHandler::class);
         $libraryRegistry = $this->createLibraryRegistryMock();
         $titlePathResolver = new TitlePathResolver($libraryRegistry, new MountMapResolver($config, self::createStub(LoggerInterface::class)));
-        $trashPathProvider = \Tests\Support\TrashPathProviderFactory::create($config, $this->createRuntimeContext(), $titlePathResolver, new UniquePathBuilder(), new DirectoryMaker(), FixedDirectoryWriteAccess::allWritable());
+        $trashPathProvider = \Tests\Support\TrashPathProviderFactory::create($config, $this->createRuntimeContext(), $titlePathResolver, new UniquePathBuilder(), new DirectoryMaker(), FixedDirectoryWriteAccess::allWritable(), moves: $moves);
         $trashFileMover = new TrashFileMover($config->runOptions(), $logger, $resultHandler, $trashPathProvider, $titlePathResolver, new MediaTypeClassifier($libraryRegistry), $libraryRegistry, $this->guardedTransfer($this->tempRoot, FileTransferFactory::sameDevice()));
 
         return new MoveToTrash($config, $logger, $resultHandler, $trashFileMover, self::createStub(LibraryChangeBroadcaster::class), $titlePathResolver, self::createStub(TrashUnmonitorCoordinator::class), new TaskRunOptions());
@@ -207,11 +209,17 @@ final class MoveToTrashTest extends TestCase
             file_put_contents($folder . '/' . $name, $name);
         }
         $trash = $folder . '/.trash/MoveToTrash/Sintel (2010)/';
-        $processor = $this->nfoProcessor();
+        $moves = new RecordedTrashMoves();
+        $processor = $this->nfoProcessor($moves);
 
         self::assertTrue($processor->processItem(new TaskRunFile($folder . '/Sintel (2010) [1080p].mkv'))->isSuccess());
 
         self::assertFileExists($trash . 'Sintel (2010) [1080p].nfo.trashed');
+        self::assertSame(
+            TrashCopyRole::TRASHED_WITH,
+            $moves->owed[$trash . 'Sintel (2010) [1080p].nfo.trashed']['hint']?->role,
+            'The NFO file is recorded as trashed with its video, so the Trash page names the video.',
+        );
         self::assertFileExists($folder . '/movie.nfo', 'The movie.nfo stays beside the video that stays.');
 
         self::assertTrue($processor->processItem(new TaskRunFile($folder . '/Sintel (2010) [2160p].mkv'))->isSuccess());
