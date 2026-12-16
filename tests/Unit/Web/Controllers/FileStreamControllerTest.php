@@ -66,6 +66,7 @@ use Tests\Support\ToolPaths;
 #[AllowMockObjectsWithoutExpectations]
 final class FileStreamControllerTest extends TestCase
 {
+    use \Tests\Support\Streaming\AnswersSourceProbes;
     use BuildsPlaybackSubjects;
 
     /** What the staged output locator answers for every output. */
@@ -166,6 +167,7 @@ final class FileStreamControllerTest extends TestCase
             $processSupervisor,
             new MatroskaKeyframeIndex($logger),
             new Mp4KeyframeIndex($logger),
+            self::sourceProbe(),
         );
 
         $locator = new PlayableFileLocator(
@@ -577,7 +579,7 @@ final class FileStreamControllerTest extends TestCase
         self::assertNotNull($layout);
         $restartPoint = new \ReflectionMethod(FileStreamController::class, 'restartPoint');
         $controller = $this->controller();
-        $pointFor = static fn(int $segment): mixed => $restartPoint->invoke($controller, $layout, new HlsEncodeRun(0, -1, 0.0, 0.0, false), $segment, '/no/session', '/no/source.mkv', null, HlsVideoMode::Copy);
+        $pointFor = static fn(int $segment): mixed => $restartPoint->invoke($controller, $layout, new HlsEncodeRun(0, -1, 0.0, 0.0, false), $segment, '/no/session', '/no/source.mkv', null, HlsVideoMode::Copy, \App\Streaming\SourceFacts::unknown());
 
         self::assertSame(['idx' => 2, 'seek' => 17.059], $pointFor(3));
         self::assertSame(['idx' => 2, 'seek' => 17.059], $pointFor(4));
@@ -897,6 +899,55 @@ final class FileStreamControllerTest extends TestCase
         self::assertSame((string) $segment, $argv[array_search('-start_number', $argv, true) + 1]);
         self::assertSame('idx:' . $segment . ' seek:' . $seek, $restart);
         self::assertSame($kept, $later, 'a later segment of an earlier run holds another part of the video');
+    }
+
+    /**
+     * A recording whose clock starts at 40,001.4 seconds is played from 0. A click at 10:00 finds
+     * the keyframe before it by the file's own times, keeps the session's time, and opens the file
+     * at its own time, from which ffmpeg takes the start off again.
+     */
+    public function testARestartOfAFileWhoseClockStartsFarFrom0SeeksItsOwnTime(): void
+    {
+        $this->mediaFileRepository->method('findFileById')->willReturn(FileLookup::found($this->mediaFile($this->insideFile)));
+        $supervisor = new FakeHlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class)));
+        $intervals = [];
+        $answer = '';
+        $probe = self::createStub(CommandRunner::class);
+        $probe->method('run')->willReturnCallback(static function (\App\Core\Process\CommandLine $command) use (&$answer, &$intervals): Result {
+            $argv = $command->argv();
+            $at = (int) array_search('-read_intervals', $argv, true);
+            $intervals[] = $argv[$at + 1];
+            [$from, $to] = array_map(floatval(...), explode('%', $argv[$at + 1]));
+            $frames = [];
+            for ($time = 40001.4; $time < 40001.4 + self::FILM_SECONDS; $time += 12.0) {
+                if ($time >= $from && $time <= $to) {
+                    $frames[] = ['key_frame' => 1, 'pts_time' => sprintf('%.6f', $time)];
+                }
+            }
+            $answer = json_encode(['frames' => $frames]);
+
+            return Result::success();
+        });
+        $probe->method('output')->willReturnCallback(static function () use (&$answer): string {
+            return (string) $answer;
+        });
+        $controller = $this->controller(processSupervisor: $supervisor, ffprobe: $probe);
+        $folder = $this->guessedSession($controller, [600.0, 580.0, 20.0], self::ENDED_LOCK, true);
+        file_put_contents($folder . '/' . HlsSessionManager::SOURCE_FILE, 'start:40001.400000 video:0');
+        $supervisor->duringSpawn = static function () use ($folder): void {
+            file_put_contents($folder . '/seg_00150.ts', 'ts');
+        };
+
+        $response = $this->segment($controller, 150);
+        $restart = (string) file_get_contents($folder . '/' . HlsSessionManager::RESTART_FILE);
+        $this->forgetSession($folder);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(['40582.400%40597.400'], $intervals);
+        self::assertSame('idx:150 seek:588.000', $restart);
+        $argv = $supervisor->commands[0]->argv();
+        self::assertSame('40589.400', $argv[array_search('-ss', $argv, true) + 1]);
+        self::assertContains('-start_at_zero', $argv);
     }
 
     /**

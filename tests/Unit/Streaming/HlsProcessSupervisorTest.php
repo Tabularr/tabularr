@@ -249,6 +249,41 @@ final class HlsProcessSupervisorTest extends TestCase
         }
     }
 
+    /**
+     * A seek stops the running encoder through the lock its request holds. Windows lets nobody read
+     * a locked file by its name, not even that request, so a stop that read the lock by its name
+     * found no pid there and the encoder ran on to the end of the film.
+     */
+    public function testASeekStopsTheRunningEncoderThroughTheLockItHolds(): void
+    {
+        $logger = new SpyLogger();
+        $supervisor = new HlsProcessSupervisor(new ResultHandler($logger));
+        $sessionDir = $this->createTemporaryDirectory('hls_seek_stop');
+        $lockPath = $sessionDir . '/.hls.lock';
+        $releasePath = $sessionDir . '/release';
+        $supervisor->launchDetached(self::encoderCommand($sessionDir . '/encoder-pid', $releasePath), $lockPath);
+        $pid = $supervisor->readPidFromLock($lockPath);
+        try {
+            self::assertNotNull($pid, 'The spawn failed: ' . self::loggedMessages($logger));
+            self::awaitChildFile($sessionDir . '/encoder-pid', static fn(): bool => $supervisor->isPidRunning($pid), 'encoder');
+
+            $requestLock = $supervisor->acquireSessionLock($lockPath);
+            self::assertIsResource($requestLock);
+            try {
+                self::assertTrue($supervisor->stopProcessFromLock($lockPath, $requestLock));
+            } finally {
+                $supervisor->releaseSessionLock($requestLock);
+            }
+            $until = microtime(true) + 10.0;
+            while ($supervisor->isPidRunning($pid) && microtime(true) < $until) {
+                usleep(50000);
+            }
+            self::assertFalse($supervisor->isPidRunning($pid), 'the encoder runs on after the seek');
+        } finally {
+            self::stopEncoders($supervisor, $releasePath, [$lockPath], [$pid]);
+        }
+    }
+
     public function testCancelingOneSessionLeavesAnotherEncoderRunning(): void
     {
         $logger = new SpyLogger();

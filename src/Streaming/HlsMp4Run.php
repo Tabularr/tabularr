@@ -18,6 +18,8 @@ final readonly class HlsMp4Run
      * @param string $cutSeconds the `-hls_time` that cuts at the layout's keyframes and at no other
      * @param bool $startsEarly whether the run's first picture is decoded before 0
      * @param float $leadIn how long before 0 the first picture is, which the edit list hides
+     * @param float|null $decode a time after the keyframe before the run's first one is decoded and
+     *     before that one is, which an output seek stops at, or null for the first run
      */
     public function __construct(
         public ?float $seek,
@@ -25,5 +27,6 @@ final readonly class HlsMp4Run
         public string $cutSeconds,
         public bool $startsEarly,
         public float $leadIn,
+        public ?float $decode = null,
     ) {}
 }

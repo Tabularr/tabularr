@@ -213,6 +213,8 @@ No browser can play DTS, AC-3, or TrueHD audio, so the server converts a video's
 
 When only the sound is converted, the picture can start only at certain points of the file. Tabularr reads where they are from an MKV, a WebM, an MP4, an M4V, or a MOV, so the video plays from the moment you choose. Some files hold no list of them, such as a TS or an FLV. The video then usually plays from the moment you choose as well. When it cannot, or when you choose a moment past its end, it goes on from another moment, and the player says so for a few seconds, as in "This video can only start at certain points, so it plays from 1:46 instead of 1:21."
 
+A recording of a broadcast keeps the clock of the broadcaster, which can start hours from 0, and an MKV cut out of a longer recording keeps the time it had there. The preview plays such a file from 0:00, as other players do, so its time bar and its subtitles count from the start of the video. A video that holds a still picture before the film, such as a cover in an MP4, plays the film, and a file whose only pictures are covers plays its sound.
+
 ## Band options
 
 The band options button decides what the band shows. Each choice is saved at once, and each is also a setting on {page:Settings.MediaTable}.

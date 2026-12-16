@@ -465,9 +465,22 @@ All notable changes to this project are documented here. The format follows
   the player says so for a few seconds, as in "This video can only start at certain points, so it
   plays from 1:46 instead of 1:21." A click in the last minutes of such a file, or past its end,
   plays the end of the video, where it showed nothing before.
-- **UI — An MKV plays at its true times from the first second.** While Tabularr converted only the
-  sound of an MKV or a WebM, its picture and sound ran 0.08 seconds late against its subtitles until
-  the first time you moved to another moment. They now match the file from the start.
+- **UI — A video plays at its true times from the first second.** While Tabularr converted only the
+  sound of an MKV or a WebM, or converted the picture of a video your browser cannot play, or burned
+  a subtitle into it, its picture and sound ran 0.08 seconds late against its subtitles until the
+  first time you moved to another moment. They now match the file from the start.
+- **UI — A recording whose clock starts late plays from 0:00.** A recording of a broadcast, whose own
+  clock can start hours from 0, opened on a black picture that never moved, and an MKV cut out of a
+  longer recording or an MP4 whose start is set later in the file played on that clock, so their
+  time bar did not start at 0:00 and their subtitles did not meet the picture. Such a file now
+  plays from 0:00, as in any other player, and so does a recording whose clock starts again at 0 in
+  its middle, as one does after about 26.5 hours. A transport stream that FFmpeg wrote, whose
+  subtitles showed 1.4 seconds early, now meets its subtitles too. Sync to Audio and the check of
+  New Subtitles read the speech of such a file on the same clock.
+- **UI — An MP4 or a MOV with a still picture before its film plays the film.** A video whose first
+  video track is a picture, such as a cover stored in front of the film, could not be previewed. The
+  player now plays the film, and moves to the moment you choose in it. A file whose video tracks
+  are all pictures, such as an audiobook with its cover, plays its sound.
 - **UI — The video player keeps your place when its stream changes.** When you burned a subtitle in,
   a click made at that moment was lost and a playing video stopped, and changing the sound track
   twice in a row sent the video back to its start. The player now goes to the last moment you chose,

@@ -64,6 +64,34 @@ final class FileMediaInfoControllerTest extends TestCase
 
     use CreatesTemporaryDirectories;
     use \Tests\Support\Temp\CreatesDirectoryLinks;
+    /**
+     * A file whose earliest track starts half a second or more from 0, as an MKV cut out of a
+     * longer recording or an MP4 whose edit list starts late does, is not one to play directly.
+     * The few frames B-frames or a sound track's priming leave are not.
+     */
+    public function testAFileWhoseClockStartsFarFrom0IsSaidToStartThere(): void
+    {
+        $record = static function (array $video, array $sound): \App\MediaInfo\Models\MediaInfoRecord {
+            $videoTracks = [];
+            foreach ($video as $delay) {
+                $videoTracks[] = new \App\MediaInfo\Models\MediaInfoVideo(mediaFileId: 1, format: 'AVC', delay: is_float($delay) ? $delay : null);
+            }
+            $audioTracks = [];
+            foreach ($sound as $delay) {
+                $audioTracks[] = new \App\MediaInfo\Models\MediaInfoAudio(mediaFileId: 1, format: 'AAC', delay: is_float($delay) ? $delay : null);
+            }
+
+            return new \App\MediaInfo\Models\MediaInfoRecord(general: new \App\MediaInfo\Models\MediaInfoGeneral(mediaFileId: 1), videoTracks: $videoTracks, audioTracks: $audioTracks);
+        };
+
+        self::assertTrue(FileMediaInfoController::startsFarFromZero($record([600.0], [600.0])));
+        self::assertTrue(FileMediaInfoController::startsFarFromZero($record([10.0], [9.978])));
+        self::assertTrue(FileMediaInfoController::startsFarFromZero($record([-21.6], [])));
+        self::assertFalse(FileMediaInfoController::startsFarFromZero($record([0.083], [0.0])));
+        self::assertFalse(FileMediaInfoController::startsFarFromZero($record([5.0], [0.0])), 'a video that starts after its sound');
+        self::assertFalse(FileMediaInfoController::startsFarFromZero($record([null], [null])));
+        self::assertFalse(FileMediaInfoController::startsFarFromZero(null));
+    }
 
     private MediaFileRepository&Stub $mediaFileRepository;
     private MediaIdentityRepository&Stub $mediaIdentityRepository;

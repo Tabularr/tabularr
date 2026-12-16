@@ -28,6 +28,9 @@ final readonly class HlsSegmentLayout
     /** Uneven keyframes that average closer together than this have no layout. */
     private const float DENSE_KEYFRAME_SECONDS = 0.5;
 
+    /** The most that the decoding of a keyframe is taken to come before the time it is shown. */
+    private const float MOST_DECODE_LEAD_SECONDS = 1.0;
+
     /** The units a cut must hold a whole number of: ffmpeg's microseconds and a segment's clock. */
     private const array CUT_CLOCKS = [1000000, 90000];
 
@@ -37,6 +40,8 @@ final readonly class HlsSegmentLayout
      * @param string $cutSeconds the `-hls_time` an MP4 is cut with
      * @param float $earlyUntil the last start in an MP4 whose picture is decoded before 0
      * @param float $leadIn how long before 0 an MP4's first picture is
+     * @param list<float|null> $decodes for each start of an MP4, a time after the keyframe before it is
+     *     decoded and before its own is, which an output seek stops at, null where there is none
      */
     private function __construct(
         public array $starts,
@@ -45,6 +50,7 @@ final readonly class HlsSegmentLayout
         private string $cutSeconds = self::EVERY_KEYFRAME,
         private float $earlyUntil = 0.0,
         private float $leadIn = 0.0,
+        private array $decodes = [],
     ) {}
 
     /**
@@ -96,15 +102,18 @@ final readonly class HlsSegmentLayout
         }
         $starts = [0.0];
         $seeks = [$keyframes->seeks[0]];
+        $decodes = [null];
         for ($i = $step, $count = count($keyframes->times); $i < $count; $i += $step) {
             $time = $keyframes->times[$i];
             if ($time > end($starts) && $time < $duration) {
                 $starts[] = $time;
                 $seeks[] = $keyframes->seeks[$i];
+                // Halfway back to the keyframe before, which B-frames delay the decoding of by less.
+                $decodes[] = $time - min(self::MOST_DECODE_LEAD_SECONDS, ($time - $keyframes->times[$i - 1]) / 2);
             }
         }
 
-        return new self($starts, $duration, $seeks, $cut, $keyframes->earlyUntil, max(0.0, -$keyframes->times[0]));
+        return new self($starts, $duration, $seeks, $cut, $keyframes->earlyUntil, max(0.0, -$keyframes->times[0]), $decodes);
     }
 
     /**
@@ -165,9 +174,10 @@ final readonly class HlsSegmentLayout
         }
         $starts = [];
         $seeks = [];
+        $decodes = [];
         foreach (array_slice($lines, $isMp4 ? 2 : 1) as $line) {
             $numbers = explode(' ', $line);
-            if (count($numbers) !== ($isMp4 ? 2 : 1) || !is_numeric($numbers[0]) || !is_numeric(end($numbers))) {
+            if (!in_array(count($numbers), $isMp4 ? [2, 3] : [1], true) || count(array_filter($numbers, is_numeric(...))) !== count($numbers)) {
                 return null;
             }
             $time = (float) $numbers[0];
@@ -175,15 +185,17 @@ final readonly class HlsSegmentLayout
                 return null;
             }
             $starts[] = $time;
-            $seeks[] = (float) end($numbers);
+            $seeks[] = (float) ($numbers[1] ?? $numbers[0]);
+            $decodes[] = isset($numbers[2]) ? (float) $numbers[2] : null;
         }
 
-        return $isMp4 ? new self($starts, $duration, $seeks, $mark[1], (float) $mark[2], (float) $mark[3]) : new self($starts, $duration);
+        return $isMp4 ? new self($starts, $duration, $seeks, $mark[1], (float) $mark[2], (float) $mark[3], $decodes) : new self($starts, $duration);
     }
 
     /**
      * The duration on the first line, then one segment start per line. A layout of an MP4 has a
-     * line for its cut, its early starts, and its lead-in between them, and the seek after each start.
+     * line for its cut, its early starts, and its lead-in between them, and the seek after each
+     * start, followed by the time an output seek stops at where there is one.
      */
     public function serialize(): string
     {
@@ -192,7 +204,8 @@ final readonly class HlsSegmentLayout
             $lines[] = sprintf('%s %s %.6f %.6f', self::MP4_MARK, $this->cutSeconds, $this->earlyUntil, $this->leadIn);
         }
         foreach ($this->starts as $index => $start) {
-            $lines[] = sprintf('%.6f', $start) . ($this->seeks === null ? '' : sprintf(' %.6f', $this->seeks[$index]));
+            $decode = $this->decodes[$index] ?? null;
+            $lines[] = sprintf('%.6f', $start) . ($this->seeks === null ? '' : sprintf(' %.6f', $this->seeks[$index]) . ($decode === null ? '' : sprintf(' %.6f', $decode)));
         }
 
         return implode("\n", $lines) . "\n";
@@ -212,6 +225,7 @@ final readonly class HlsSegmentLayout
             $this->cutSeconds,
             $this->starts[$index] <= $this->earlyUntil,
             $index === 0 ? $this->leadIn : 0.0,
+            $this->decodes[$index] ?? null,
         );
     }
 
