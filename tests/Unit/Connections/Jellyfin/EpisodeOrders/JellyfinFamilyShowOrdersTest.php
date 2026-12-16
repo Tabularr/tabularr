@@ -146,6 +146,21 @@ final class JellyfinFamilyShowOrdersTest extends TestCase
         self::assertFalse($episodes[2]->matched());
     }
 
+    /**
+     * Emby answers a user one item of an episode that has two files, and that item names only its own
+     * file, as Emby 4.9.5.0 does on the lab, so the second file would read as one Emby does not hold.
+     * Asked as no user, it answers an item for each file.
+     */
+    public function testEmbyIsAskedAsNoUserSoEachVersionOfAnEpisodeIsListed(): void
+    {
+        $show = self::assertSucceeded($this->orders()->shows($this->connection('emby'), self::BASE, ['s1']))[0];
+        $this->requests = [];
+
+        self::assertSucceeded($this->orders()->episodes($this->connection('emby'), self::BASE, $show));
+
+        self::assertSame(['GET ' . self::BASE . '/Shows/s1/Episodes?Fields=ProviderIds%2CPath%2CMediaSources%2CPremiereDate&EnableImages=false&EnableUserData=false'], $this->requests);
+    }
+
     public function testTheEpisodesOfAnotherFolderMatchedToTheSameShowAreLeftOut(): void
     {
         $this->folded = true;

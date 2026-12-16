@@ -798,7 +798,49 @@ All notable changes to this project are documented here. The format follows
   Jellyfin and Emby show as one, counted as a missing episode in the cell, while its dialog said that
   the file is not in Sonarr. An episode that Jellyfin shows as "Episode 1" with its air date counted as
   missing in the dialog. Each now counts the same in both, and the dialog says why Tabularr cannot
-  check a file of two episodes.
+  check a file of two episodes. Two files of one episode count as two in both. Emby showed the second
+  one as missing, because Tabularr asked Emby in a way that leaves it out. An episode that Jellyfin
+  shows with no ID, no air date, and no title of its own is not known in both.
+  Write .plexmatch Files counts the same files, so it now also gives the right episode to a file that
+  Plex plays as a second version of another episode, such as one of two episodes that aired on one day
+  and are named by that day.
+- **Library — A renamed file moves to the episode its new name gives.** Rename in Sonarr could leave a
+  file on the episode of its old name, so a file renamed from S01E02 to S01E03 still counted under
+  S01E02 on its Episode Matching card and in the Media Table. Every rename now moves the file to the
+  episode of its new number, whether Sonarr, Tabularr, or you renamed it. Its File History, the
+  subtitles renamed with it, and the episode you chose for it go along, and another version that keeps
+  its name stays where it is. Rename from Template and Write NFO Files use the episode a file is on when
+  they come to it, also when a read of Sonarr moved it after the run began.
+- **Library — Each file is on the episode Sonarr has it on, in the whole app.** A file whose name says
+  S01E02 that Sonarr has on S01E03 was right on its Episode Matching card, while the Media Table showed
+  Episode 2, Rename from Template named it as S01E02, and Write NFO Files wrote the title of S01E02 into
+  its NFO file. Every read of Sonarr now puts each file on Sonarr's episode, whatever its name says, and
+  its File History, its subtitles, and the episode you chose for it go along. A file that replaces it
+  under the same name stays there. A file that Sonarr does not have, or that you renamed since Sonarr
+  last read it, goes by its name. The first Get Latest from Media Managers after the update puts your
+  whole library right, and **Settings → Libraries** offers to run it.
+- **Library — A daily episode named by its air date is on its episode when Sonarr has it.** Tabularr
+  reads no episode number in such a file name, so the file was on no episode. It is now on the episode
+  Sonarr has it on. For a file that it finds before Sonarr has it, Tabularr asks Sonarr again an hour
+  and a day later. The dialogs of the *In Plex*, *In Emby*, and *In Jellyfin*
+  columns of an Episode Matching card give its air date in place of S01E00, and the episode title its
+  file name gives. That title also counts for its match, and the card offers Rename in Sonarr when
+  Sonarr has another title for the episode.
+- **Connections — Set Episode Order says only what Tabularr checked of a new Plex ID.** A run said that
+  Plex now matches a series to another show when Plex had only given the series a new ID, which it also
+  does for the same show. It now says that the ID is new and that the next sync checks it, and it names
+  another show only once a sync found one. For a series of which Tabularr knows fewer than three
+  episodes, no sync can check the ID, so it says that and to look at the series in Plex.
+- **Connections — The result of Set Episode Order names only the reads still to come.** After the read a
+  minute after the change, it still said that Tabularr reads the series again within a minute. It now
+  says 5 and 15 minutes after the change, and then 15 minutes.
+- **Connections — The .plexmatch Files panel waits while Plex applies an order.** It offered hints for
+  the files Plex showed wrong before the change. It now says Not yet with the reason, and offers Write
+  .plexmatch Files again once the Plex cell no longer says Updating.
+- **UI — No text says that an episode order fits a series.** Compare Providers, Set Episode Order, and
+  two error messages now say which files are at their own episode numbers instead. The notes of
+  Compare Providers also said that Tabularr reads only some of the orders, which is no longer so. They
+  now say which orders the page compares.
 - **Tasks — A task run lists each file once when the file left its path and came back.** After a
   title folder was renamed and renamed back, or a file was moved away and back, the Task Monitor
   listed the file's old record as skipped and the file again at the end of the list with its

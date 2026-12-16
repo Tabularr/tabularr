@@ -134,10 +134,16 @@ final class JellyfinFamilyShowOrders implements MediaServerShowOrders
         return Result::successWithArray($found, '', LogLevel::Debug);
     }
 
+    /**
+     * Jellyfin is asked as the administrator, and Emby as no user, because Emby answers a user one
+     * item of an episode that has several files, and that item names only its own file, so every
+     * other version would read as a file Emby holds no episode of. As no user, it answers an item
+     * for each file, as it does for a sync.
+     */
     #[Override]
     public function episodes(Connection $connection, string $baseUrl, ServerShow $show): Result
     {
-        $user = $this->user($connection, $baseUrl);
+        $user = $connection->type === 'emby' ? Result::successWithString('', '', LogLevel::Debug) : $this->user($connection, $baseUrl);
         if ($user->isFailure()) {
             return self::translate($connection, $user);
         }

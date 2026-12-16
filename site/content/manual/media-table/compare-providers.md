@@ -103,7 +103,7 @@ On TMDB's side, which the switch at the top of the view names What TMDB Has and 
 
 | Side | Lists |
 |---|---|
-| What TVDB Has and TMDB Lacks | The series whose seasons no TMDB order Tabularr keeps splits as TVDB does. An episode group on TMDB with TVDB's seasons gives every Tabularr user an order with every file at the same episode number |
+| What TVDB Has and TMDB Lacks | The series whose seasons no TMDB order Tabularr keeps splits as TVDB does. An episode group on TMDB with TVDB's seasons gives every Tabularr user that order to choose |
 | What TMDB Has and TVDB Lacks | Every series whose seasons on TVDB differ from those on TMDB |
 
 *Open in Episode Matching*, before the site buttons, opens the series' card under *Episode Matching* in the same tab, with the series found by its TMDB ID, because a series' episode order is changed only on its card. A series that no view of *Episode Matching* lists yet, because Tabularr has not compared its files with the episode orders of TMDB and TVDB, says so under its IDs instead. *TMDB's Episode Groups* opens the part of the series' edit page on TMDB that holds its episode groups, which asks you to sign in first. *TVDB's Seasons* opens the series' page on TVDB at its *Seasons* tab, which shows the aired order first and each other order, such as the DVD order, as a tab beside it, so choose the tab of the order the table compares. The page opens at once, where TVDB's page of every season in one order takes a long time to load. Its address holds the series' name as TVDB writes it, which Tabularr learns each time it reads the series from TVDB, such as in *Scan & Update* or [Get Latest from TVDB](/manual/system-tasks/get-latest-from-tvdb), and until then the button reaches the same page through the series' *TVDB ID*.
@@ -112,6 +112,6 @@ On TMDB's side, which the switch at the top of the view names What TMDB Has and 
 
 *Compare Providers* compares only what each scan keeps of both sites. It sends no request to TMDB or TVDB, so its lists change after the next scan or update, not when you change something on a site.
 
-- Tabularr keeps TMDB's other orders only for a series that each of them numbers differently, so an order it never read may already split a series as TVDB does.
-- Tabularr reads only TVDB's aired order, so it cannot tell whether TVDB's DVD, absolute, or alternate order splits a series as TMDB does.
+- Tabularr compares only the TMDB orders it has stored, so an order added to TMDB since may already split a series as TVDB does.
+- Tabularr compares only the TVDB order it uses for each series, so another TVDB order, such as DVD, may already split a series as TMDB does.
 - A title on neither site, or with a match on neither, is not listed anywhere here.

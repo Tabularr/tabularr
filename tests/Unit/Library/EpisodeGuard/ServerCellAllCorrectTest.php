@@ -49,6 +49,9 @@ final class ServerCellAllCorrectTest extends LibraryMutationDatabaseTest
             $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, joined, proofs_json, created_at, updated_at)
                 VALUES ({$id}, 'themoviedb', 'sure', '{$number}', 1, '[\"Name\",\"Date\",\"Number\"]', '" . self::NOW . "', '" . self::NOW . "')");
         }
+        foreach ([101, 102, 103, 104] as $id) {
+            $this->file($id, 'S01E0' . ($id - 100) . '.mkv');
+        }
         $this->server(101, "'plex://episode/1'", 'The Amber Gate', "'2024-01-01'", '1');
         $this->server(102, "'plex://episode/4'", 'Landfall', "'2024-01-22'", '4');
         $this->server(103, "'local://9'", 'Episode 3', 'NULL', 'NULL');
@@ -62,13 +65,14 @@ final class ServerCellAllCorrectTest extends LibraryMutationDatabaseTest
 
     /**
      * Tabularr does not know which episode a file holds while its match waits for review, so the
-     * guard judges no file, and the cell counts every one of them as not known rather than right.
+     * guard judges no file, and the cell counts every one of them as not known rather than right,
+     * except the one Plex itself says it matched to nothing.
      */
     public function testAFileWhoseEpisodeTabularrDoesNotKnowIsNotCountedRight(): void
     {
         $this->exec("UPDATE metadataprovider_entry_matches SET state = 'review', proofs_json = '[\"Number\"]'");
 
-        self::assertSame(['4 not known'], $this->cell(), 'Plex shows two of the four files wrong, and Tabularr cannot tell which episode any of them holds, so the cell says Not known, never All correct.');
+        self::assertSame(['1 missing', '3 not known'], $this->cell(), 'Tabularr cannot tell which episode any of the four files holds, so the cell says Not known, never All correct.');
     }
 
     /** Settings, Metadata turns the lists and notifications of a kind off, never the cell's count of it. */
@@ -82,7 +86,7 @@ final class ServerCellAllCorrectTest extends LibraryMutationDatabaseTest
         $review = new WrongEpisodeReview($this->repository(), self::createStub(MediaRowEnricher::class), $config, self::createStub(SharedCounts::class));
         self::assertSame([], $review->kinds(), 'Both kinds are off in Settings.');
         $row = $review->seriesOnServers([1])->getValue()[1][0];
-        self::assertSame(['1 missing'], self::plain(EpisodeOrderReviewRow::shownCell(EpisodeServerShows::of($row, false, 'Plex', 4), 'plex-2', 'Plex')['values']), 'Plex shows S01E03 with no match, which is not every file right, whatever Settings lists.');
+        self::assertSame(['1 missing'], self::plain(EpisodeOrderReviewRow::shownCell(EpisodeServerShows::of($row, false, 'Plex'), 'plex-2', 'Plex')['values']), 'Plex shows S01E03 with no match, which is not every file right, whatever Settings lists.');
     }
 
     /** Media Server Matching's Hide takes a file off the lists, and the cell still counts it. */
@@ -192,10 +196,7 @@ final class ServerCellAllCorrectTest extends LibraryMutationDatabaseTest
         $this->exec("UPDATE mediaserver_entries SET tmdb_id = 77, title = 'a quiet harbor' WHERE media_entry_id = 103");
         self::assertSame(['1 not known'], $this->cell(), 'Sonarr does not list the file.');
 
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (103, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
-        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (103, 103, 1, 1, '" . self::NOW . "')");
-        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
-            VALUES (103, 103, '/tv/Some Show/S01E03 - Landfall.mkv', 'S01E03 - Landfall.mkv', 'mkv', 1, 1, '" . self::NOW . "')");
+        $this->exec("UPDATE media_files SET file_path = '/tv/Some Show/S01E03 - Landfall.mkv', filename = 'S01E03 - Landfall.mkv' WHERE id = 103");
         $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (103, 1, 'sonarr', '3', '" . self::NOW . "', '" . self::NOW . "')");
 
         self::assertSame([EpisodeOrderReviewRow::ALL_CORRECT], $this->cell(), 'Sonarr lists the file, and Plex shows Sonarr\'s title.');
@@ -214,10 +215,7 @@ final class ServerCellAllCorrectTest extends LibraryMutationDatabaseTest
     public function testAFileSonarrManagesShownUnderNoProviderIdWithSonarrsTitleIsRight(): void
     {
         $this->showEveryFileRight();
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (103, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
-        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (103, 103, 1, 1, '" . self::NOW . "')");
-        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
-            VALUES (103, 103, '/tv/Some Show/S01E03 - A Quiet Harbor.mkv', 'S01E03 - A Quiet Harbor.mkv', 'mkv', 1, 1, '" . self::NOW . "')");
+        $this->exec("UPDATE media_files SET file_path = '/tv/Some Show/S01E03 - A Quiet Harbor.mkv', filename = 'S01E03 - A Quiet Harbor.mkv' WHERE id = 103");
         $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (103, 1, 'sonarr', '3', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("UPDATE mediaserver_entries SET tmdb_id = NULL, tvdb_id = NULL, title = 'A Quiet Harbor' WHERE media_entry_id = 103");
 
@@ -237,10 +235,6 @@ final class ServerCellAllCorrectTest extends LibraryMutationDatabaseTest
     public function testAServerThatShowsTheEpisodeOfTheFileNameIsNotRightWhereSonarrHasTheFileOnAnother(): void
     {
         $this->showEveryFileRight();
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (103, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
-        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (103, 103, 1, 1, '" . self::NOW . "')");
-        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
-            VALUES (103, 103, '/tv/Some Show/S01E03.mkv', 'S01E03.mkv', 'mkv', 1, 1, '" . self::NOW . "')");
         $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (103, 1, 'sonarr', '3', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec('UPDATE mediamanager_entries SET remote_file_id = 3 WHERE media_entry_id = 104');
         $this->exec("UPDATE metadataprovider_entry_matches SET provider_id = '4', proofs_json = '[\"Converted ID\",\"Sonarr\"]' WHERE media_entry_id = 103");
@@ -263,16 +257,141 @@ final class ServerCellAllCorrectTest extends LibraryMutationDatabaseTest
     {
         $this->showEveryFileRight();
         $this->exec('DELETE FROM mediaserver_entries WHERE media_entry_id = 104');
+        $this->exec('DELETE FROM mediaserver_files WHERE media_file_id = 104');
         self::assertSame(['1 missing'], $this->cell(), 'The control: the server holds no episode of S01E04.');
 
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (103, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
-        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (103, 103, 1, 1, '" . self::NOW . "'), (104, 103, 1, 2, '" . self::NOW . "')");
-        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
-            VALUES (103, 103, '/tv/Some Show/S01E03E04.mkv', 'S01E03E04.mkv', 'mkv', 1, 1, '" . self::NOW . "')");
-        self::assertSame(['1 missing'], $this->cell(), 'The server lists no such file.');
-
-        $this->exec("INSERT INTO mediaserver_files (media_file_id, connection_id, service, remote_library_id, remote_id, remote_file_id, created_at, updated_at) VALUES (103, 2, 'plex', '7', '103', '9103', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->makeDouble();
         self::assertSame(['1 not known'], $this->cell());
+    }
+
+    /**
+     * A sync keeps the file of an item it can put on no one episode, as of a file of two episodes that the
+     * server numbers as neither. The server holds that file, so it is not missing, and what it shows is not known.
+     */
+    public function testAFileTheServerHoldsUnderNoEpisodeASyncKeptIsNotKnownAndNotMissing(): void
+    {
+        $this->showEveryFileRight();
+        $this->exec('DELETE FROM mediaserver_entries WHERE media_entry_id = 104');
+        $this->exec('DELETE FROM mediaserver_files WHERE media_file_id = 104');
+        self::assertSame(['1 missing'], $this->cell(), 'The control: the server does not hold the file.');
+
+        $this->exec("INSERT INTO mediaserver_files (media_file_id, connection_id, service, remote_library_id, remote_id, remote_file_id, created_at, updated_at) VALUES (104, 2, 'plex', '7', '104', '9104', '" . self::NOW . "', '" . self::NOW . "')");
+        self::assertSame(['1 not known'], $this->cell());
+        self::assertSame(4, $this->counted()['files']);
+    }
+
+    /**
+     * Sonarr has a file on a special while its name numbers a regular episode, and a server numbers it by its
+     * name, so the server shows it outside the specials. The dialog lists it there, so the cell counts it (lab
+     * guest 1346, 2026-12-15, Foster's on Emby: 15 not known in the cell and 16 in the dialog).
+     */
+    public function testASpecialTheServerShowsAsARegularEpisodeCounts(): void
+    {
+        $this->showEveryFileRight();
+        $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (10, 1, 0, '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec('UPDATE media_entries SET media_volume_id = 10 WHERE id = 104');
+        $this->exec("UPDATE mediaserver_entries SET guid = 'plex://episode/9', title = 'Some.Show.S01E04', tmdb_id = NULL, originally_available_at = NULL, volume_number = 1, entry_number = 4 WHERE media_entry_id = 104");
+        self::assertSame(['1 not known'], $this->cell());
+
+        $this->exec('UPDATE mediaserver_entries SET volume_number = 0 WHERE media_entry_id = 104');
+        self::assertSame([EpisodeOrderReviewRow::ALL_CORRECT], $this->cell(), 'A special the server shows in the specials counts nowhere.');
+    }
+
+    /** Plex shows a file of two episodes as two items and names the file on the first, and the cell counts the file once. */
+    public function testAFileOfTwoEpisodesPlexShowsAsTwoCountsOnceByTheWorst(): void
+    {
+        $this->showEveryFileRight();
+        $this->makeDouble();
+        self::assertSame(3, $this->counted()['files'], 'S01E03 and S01E04 are one file.');
+        self::assertSame([EpisodeOrderReviewRow::ALL_CORRECT], $this->cell());
+
+        $this->exec("UPDATE mediaserver_entries SET title = 'Landfall', tmdb_id = 4, originally_available_at = '2024-01-22' WHERE media_entry_id = 103");
+        self::assertSame(['1 wrong'], $this->cell(), 'Plex shows the first of the two episodes as the second.');
+        $this->exec("UPDATE mediaserver_entries SET guid = 'local://4', title = 'Episode 4', tmdb_id = NULL, originally_available_at = NULL WHERE media_entry_id = 104");
+        self::assertSame(['1 wrong'], $this->cell(), 'One file is never counted twice.');
+    }
+
+    /** Plex shows two versions of an episode as one item with two files, and the cell counts both files. */
+    public function testTwoFilesOfOneEpisodeCountAsTwoOnPlex(): void
+    {
+        $this->secondVersion('103');
+        self::assertSame(['1 wrong', '2 missing'], $this->cell(), 'Plex matched S01E03 to nothing, which is two files.');
+
+        $this->showEveryFileRight();
+        self::assertSame([EpisodeOrderReviewRow::ALL_CORRECT], $this->cell());
+        self::assertSame(5, $this->counted()['files']);
+    }
+
+    /** Jellyfin and Emby show two files of an episode as two items, and each file counts by its own. */
+    public function testTwoFilesOfOneEpisodeCountEachByItsOwnItem(): void
+    {
+        $this->showEveryFileRight();
+        $this->secondVersion('1103');
+        self::assertSame(['1 missing'], $this->cell(), 'The server holds no item of the second file yet.');
+
+        $this->server(103, "'plex://episode/9'", 'Episode 3', 'NULL', 'NULL', '1103');
+        self::assertSame(['1 not known'], $this->cell(), 'The item of the second file tells nothing, and the first one is right.');
+        self::assertSame(5, $this->counted()['files']);
+    }
+
+    /** A file the server lists at a path that is no longer on disk is no file, as the dialog counts it. */
+    public function testAnItemWhoseFileIsGoneCountsAsNoFile(): void
+    {
+        $this->showEveryFileRight();
+        $this->exec("UPDATE media_files SET deleted_at = '" . self::NOW . "', deleted_reason = 'missing' WHERE id = 104");
+
+        self::assertSame(3, $this->counted()['files']);
+        self::assertSame([EpisodeOrderReviewRow::ALL_CORRECT], $this->cell());
+    }
+
+    /**
+     * Sonarr has a copy named S01E03 on S01E04 beside the file it has on S01E03. The matches of S01E03
+     * are of the file Sonarr has there, so a server that shows the copy as S01E03 shows it wrong.
+     */
+    public function testACopySonarrHasOnAnotherEpisodeIsJudgedByThatEpisode(): void
+    {
+        $this->showEveryFileRight();
+        $this->secondVersion('1103');
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = 33 WHERE media_entry_id = 103');
+        $this->exec('UPDATE mediamanager_entries SET remote_file_id = 44 WHERE media_entry_id = 104');
+        $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (103, 1, 'sonarr', '33', '" . self::NOW . "', '" . self::NOW . "'), (203, 1, 'sonarr', '44', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->server(103, "'plex://episode/3b'", 'A Quiet Harbor', "'2024-01-15'", '3', '1103');
+        self::assertSame(['1 wrong'], $this->cell(), 'The server shows the copy as the episode its file name numbers.');
+
+        $this->exec("UPDATE mediaserver_entries SET title = 'Landfall', tmdb_id = 4, originally_available_at = '2024-01-22' WHERE remote_id = '1103'");
+        self::assertSame([EpisodeOrderReviewRow::ALL_CORRECT], $this->cell(), 'The server shows the copy as the episode Sonarr has it on.');
+    }
+
+    /** Gives S01E03 a second file, which the server's item `$remoteId` names. */
+    private function secondVersion(string $remoteId): void
+    {
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+            VALUES (203, 103, '/tv/Some Show/S01E03 - 2160p.mkv', 'S01E03 - 2160p.mkv', 'mkv', 1, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO mediaserver_files (media_file_id, connection_id, service, remote_library_id, remote_id, remote_file_id, created_at, updated_at) VALUES (203, 2, 'plex', '7', '{$remoteId}', '9203', '" . self::NOW . "', '" . self::NOW . "')");
+    }
+
+    /** Puts S01E03 and S01E04 in one file. */
+    private function makeDouble(): void
+    {
+        $this->exec("UPDATE media_files SET deleted_at = '" . self::NOW . "', deleted_reason = 'missing' WHERE id = 104");
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (104, 103, 1, 2, '" . self::NOW . "')");
+    }
+
+    private function file(int $id, string $name): void
+    {
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$id}, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES ({$id}, {$id}, 1, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+            VALUES ({$id}, {$id}, '/tv/Some Show/{$name}', '{$name}', 'mkv', 1, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO mediaserver_files (media_file_id, connection_id, service, remote_library_id, remote_id, remote_file_id, created_at, updated_at) VALUES ({$id}, 2, 'plex', '7', '{$id}', '9{$id}', '" . self::NOW . "', '" . self::NOW . "')");
+    }
+
+    /** @return array{files: int, ...} What the sync's count holds. */
+    private function counted(): array
+    {
+        $this->check();
+
+        return $this->repository()->seriesOnServers([1])->getValue()[1][0];
     }
 
     /**
@@ -284,10 +403,6 @@ final class ServerCellAllCorrectTest extends LibraryMutationDatabaseTest
     public function testAServerTitleThatOnlyStartsSonarrsOrIsAPlaceholderIsNotKnown(): void
     {
         $this->showEveryFileRight();
-        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (103, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
-        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (103, 103, 1, 1, '" . self::NOW . "')");
-        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
-            VALUES (103, 103, '/tv/Some Show/S01E03.mkv', 'S01E03.mkv', 'mkv', 1, 1, '" . self::NOW . "')");
         $this->exec("INSERT INTO mediamanager_files (media_file_id, connection_id, service, remote_file_id, created_at, updated_at) VALUES (103, 1, 'sonarr', '3', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("UPDATE mediaserver_entries SET tmdb_id = 77, title = 'A Quiet' WHERE media_entry_id = 103");
         self::assertSame(['1 not known'], $this->cell(), 'Plex shows a title that only starts Sonarr\'s.');
@@ -307,7 +422,7 @@ final class ServerCellAllCorrectTest extends LibraryMutationDatabaseTest
         $this->check();
         $row = $this->repository()->seriesOnServers([1])->getValue()[1][0];
 
-        return self::plain(EpisodeOrderReviewRow::shownCell(EpisodeServerShows::of($row, false, 'Plex', 4), 'plex-2', 'Plex')['values']);
+        return self::plain(EpisodeOrderReviewRow::shownCell(EpisodeServerShows::of($row, false, 'Plex'), 'plex-2', 'Plex')['values']);
     }
 
     /**
@@ -332,10 +447,11 @@ final class ServerCellAllCorrectTest extends LibraryMutationDatabaseTest
             originally_available_at = (SELECT release_date FROM mediamanager_entries WHERE media_entry_id = {$entryId}), tmdb_id = {$number} WHERE media_entry_id = {$entryId}");
     }
 
-    private function server(int $entryId, string $guid, string $title, string $date, string $tmdbId): void
+    private function server(int $entryId, string $guid, string $title, string $date, string $tmdbId, string $remoteId = ''): void
     {
+        $remoteId = $remoteId === '' ? (string) $entryId : $remoteId;
         $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, guid, title, originally_available_at, tmdb_id, created_at, updated_at)
-            VALUES ({$entryId}, 2, 'plex', '7', '{$entryId}', {$guid}, '{$title}', {$date}, {$tmdbId}, '" . self::NOW . "', '" . self::NOW . "')");
+            VALUES ({$entryId}, 2, 'plex', '7', '{$remoteId}', {$guid}, '{$title}', {$date}, {$tmdbId}, '" . self::NOW . "', '" . self::NOW . "')");
     }
 
     private function check(): void

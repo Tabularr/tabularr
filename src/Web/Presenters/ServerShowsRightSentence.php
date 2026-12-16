@@ -17,16 +17,19 @@ use App\Core\Utils\DateFormatter;
  * the card's panel of that server offers Set on for that order, with the order the card calls Closest
  * tried first. Where the order the server shows has every file at its own number and the server
  * still shows files wrong, the server lists those episodes at other numbers than the provider does,
- * so no order is named, and on Plex the .plexmatch hints are. It reads only the series' Episode
+ * so no order is named, and on Plex the .plexmatch hints are. Where one of the files is named by its
+ * air date, no order is named either, because the server finds that file by its date and not by its
+ * number, and only a step that gives the file its number is: the hints or the rename. It reads only the series' Episode
  * Matching row, so it asks no server anything.
  */
 final readonly class ServerShowsRightSentence
 {
     /**
      * The sentence for the server whose connection has the key `$connection`, or '' where the row
-     * has no such server. `$files` names the files it speaks of, {@see ServerShowsWrongRow::shownWrongFiles()}.
+     * has no such server. `$files` names the files it speaks of, {@see ServerShowsWrongRow::shownWrongFiles()},
+     * and `$byAirDate` says that one of them is named by its air date.
      */
-    public static function of(EpisodeOrderReviewRow $row, string $connection, DateFormatter $dates, string $files = 'these files'): string
+    public static function of(EpisodeOrderReviewRow $row, string $connection, DateFormatter $dates, string $files = 'these files', bool $byAirDate = false): string
     {
         $server = array_find($row->usedBy, static fn(EpisodeOrderUser $user): bool => $user->kind !== '' && $user->connectionKey === $connection);
         if ($server === null || $connection === '') {
@@ -36,7 +39,7 @@ final readonly class ServerShowsRightSentence
         $indexes = array_keys($row->lines);
         usort($indexes, static fn(int $a, int $b): int => [$row->lines[$a]->best ? 0 : 1, $a] <=> [$row->lines[$b]->best ? 0 : 1, $b]);
         $shownFits = $server->line !== null && ($row->lines[$server->line] ?? null)?->fitsEvery() === true;
-        foreach ($shownFits ? [] : $indexes as $index) {
+        foreach ($shownFits || $byAirDate ? [] : $indexes as $index) {
             $line = $row->lines[$index];
             if ($index === $server->line || !$line->fitsEvery()) {
                 continue;
@@ -51,8 +54,11 @@ final readonly class ServerShowsRightSentence
         if ($plex && self::writesHints($row, $server, $dates)) {
             return 'Write .plexmatch Files writes a .plexmatch file that tells Plex the episode of each of ' . $files . '.';
         }
+        if ($byAirDate) {
+            return self::renames($row, $dates) ? self::renameText($files, $type) : '';
+        }
         $parts = [
-            !$shownFits && self::renames($row, $dates) ? 'Rename Files to Episode Order renames ' . $files . ' to the episode numbers of the order Tabularr uses, so ' . $type . ' shows them right.' : '',
+            !$shownFits && self::renames($row, $dates) ? self::renameText($files, $type) : '',
             match (true) {
                 $plex      => 'If Plex matched the series to the wrong show, choose Fix Match on the series in Plex.',
                 $shownFits => 'Refresh the series\' metadata in ' . $type . ', and choose to replace all of it.',
@@ -64,6 +70,11 @@ final readonly class ServerShowsRightSentence
         return $sentence !== '' ? $sentence : ($shownFits
             ? 'No order ' . $server->name . ' lists shows ' . $files . ' as the right episode.'
             : 'No order ' . $server->name . ' lists for this series has every file at its own episode number.');
+    }
+
+    private static function renameText(string $files, string $type): string
+    {
+        return 'Rename Files to Episode Order renames ' . $files . ' to the episode numbers of the order Tabularr uses, so ' . $type . ' shows them right.';
     }
 
     /** Whether the card's .plexmatch panel offers Write .plexmatch Files on the order the server shows now. */

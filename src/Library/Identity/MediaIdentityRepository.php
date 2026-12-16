@@ -28,6 +28,7 @@ use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\TitleNormalizer;
+use App\Library\Extensions\FileTypeService;
 use App\Library\ValueObjects\TitleMetadata;
 
 /**
@@ -1490,6 +1491,179 @@ class MediaIdentityRepository
         );
 
         return $written->isFailure() ? Result::databaseFailure($written->getMessage()) : $written;
+    }
+
+    /**
+     * The live videos of a title directly in one folder whose names without their extension are one of
+     * `$stems`, or start with `$words` where that is given, and that are on an item with an episode.
+     *
+     * @param string $folder The folder's normalized path with a slash at its end.
+     * @param list<string> $stems
+     * @return Result<list<array{file_path: string, media_item_id: int}>>
+     */
+    public function findLiveVideosNamed(int $mediaTitleId, string $folder, array $stems, ?string $words): Result
+    {
+        $extensions = FileTypeService::extensionsIn(FileTypeService::CATEGORY_VIDEO);
+        $bindings = [
+            ':title_id'   => [$mediaTitleId, SQLITE3_INTEGER],
+            ':extensions' => [(string) Json::encodeValue($extensions), SQLITE3_TEXT],
+        ];
+        if ($words !== null) {
+            $from = 'media_files mf';
+            $where = 'mf.file_path >= :from AND mf.file_path < :to';
+            $bindings += [':from' => [$folder . $words, SQLITE3_TEXT], ':to' => [$folder . $words . "\u{10FFFF}", SQLITE3_TEXT]];
+        } else {
+            $paths = [];
+            foreach ($stems as $stem) {
+                foreach ($extensions as $extension) {
+                    $paths[] = $folder . $stem . '.' . $extension;
+                }
+            }
+            $from = 'json_each(:paths) p CROSS JOIN media_files mf';
+            $where = 'mf.file_path = p.value';
+            $bindings[':paths'] = [(string) Json::encodeValue($paths), SQLITE3_TEXT];
+        }
+        /* sql-identifier: the two ways to name the files are literal SQL over bound values */
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            'SELECT /* bulk-read-allow: the videos of one folder whose names start alike */ mf.file_path, mf.media_item_id FROM ' . $from . '
+               JOIN media_items mi ON mi.id = mf.media_item_id AND mi.media_title_id = :title_id
+              WHERE ' . $where . ' AND mf.deleted_at IS NULL AND lower(mf.file_extension) IN (SELECT value FROM json_each(:extensions))
+                AND EXISTS (SELECT 1 FROM media_entry_items mei WHERE mei.media_item_id = mi.id)',
+            $bindings,
+            'findLiveVideosNamed',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return Result::databaseFailure($rows->getMessage());
+        }
+
+        return Result::successWithArray(array_values(array_filter(
+            array_map(static fn(array $row): array => ['file_path' => RowCast::string($row['file_path'] ?? null), 'media_item_id' => RowCast::int($row['media_item_id'] ?? null)], $rows->getValue()),
+            static fn(array $video): bool => dirname($video['file_path']) . '/' === $folder,
+        )));
+    }
+
+    /**
+     * Whether a file's bytes came from another path of its title, so that a rename and not a new version
+     * put them at this path: the newest row of the title that holds the same bytes, beside the live one at
+     * this path, is at another path. A name swapped back counts too, because the file was at the other
+     * path last. See docs/MEDIA_IDENTITY.md "A file renamed to another
+     * episode".
+     *
+     * @param string|null $edgeHash The bytes' binary edge hash, or null for a file that has none.
+     * @return Result<bool>
+     */
+    public function cameFromAnotherPath(int $mediaTitleId, string $filePath, ?string $edgeHash, int $fileSize): Result
+    {
+        if ($edgeHash === null || $edgeHash === '') {
+            return Result::successWithBool(false, '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $row = $this->sqliteStatementRunner->fetchOne(
+            'SELECT mf.file_path <> :path AS elsewhere
+               FROM media_items mi
+              CROSS JOIN media_files mf ON mf.media_item_id = mi.id
+              WHERE mi.media_title_id = :title_id AND mf.file_size = :size AND mf.edge_hash = :edge
+                AND (mf.file_path <> :path OR mf.deleted_at IS NOT NULL)
+              ORDER BY mf.id DESC',
+            [
+                ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
+                ':path'     => [$filePath, SQLITE3_TEXT],
+                ':size'     => [$fileSize, SQLITE3_INTEGER],
+                ':edge'     => [$edgeHash, SQLITE3_BLOB],
+            ],
+            'cameFromAnotherPath',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure()) {
+            return Result::databaseFailure($row->getMessage());
+        }
+
+        return Result::successWithBool(RowCast::int($row->getValue()['elsewhere'] ?? null) === 1, '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Whether a rename put another file of the title at this path after the newest earlier version there
+     * that has this size. A version rewritten at the path, by a task or a person, is the same file, so a
+     * file that was renamed and then rewritten is still another one. False where no earlier version at the
+     * path has the size.
+     *
+     * @return Result<bool>
+     */
+    public function anotherFileCameSince(int $mediaTitleId, string $filePath, int $fileSize): Result
+    {
+        $row = $this->sqliteStatementRunner->fetchOne(
+            'SELECT EXISTS (
+                SELECT 1 FROM media_files later
+                 WHERE later.file_path = :path
+                   AND later.id > (SELECT MAX(read.id) FROM media_files read WHERE read.file_path = :path AND read.deleted_at IS NOT NULL AND read.file_size = :size)
+                   AND (SELECT earlier.file_path <> later.file_path
+                          FROM media_items mi
+                         CROSS JOIN media_files earlier ON earlier.media_item_id = mi.id
+                         WHERE mi.media_title_id = :title_id AND earlier.id < later.id
+                           AND earlier.file_size = later.file_size AND earlier.edge_hash = later.edge_hash
+                         ORDER BY earlier.id DESC LIMIT 1) = 1
+             ) AS came',
+            [
+                ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
+                ':path'     => [$filePath, SQLITE3_TEXT],
+                ':size'     => [$fileSize, SQLITE3_INTEGER],
+            ],
+            'anotherFileCameSince',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure()) {
+            return Result::databaseFailure($row->getMessage());
+        }
+
+        return Result::successWithBool(RowCast::int($row->getValue()['came'] ?? null) === 1, '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Moves the removed rows at a live file's path, which are the earlier versions of that file, from
+     * item `$fromItemId` to item `$toItemId`, and returns the rows moved. The removed rows of the item's
+     * other files stay.
+     *
+     * @return Result<int>
+     */
+    public function moveEarlierVersionsAtPath(int $fileId, int $fromItemId, int $toItemId): Result
+    {
+        $written = $this->sqliteStatementRunner->execute(
+            'UPDATE media_files SET media_item_id = :to
+              WHERE media_item_id = :from AND deleted_at IS NOT NULL AND file_path = (SELECT live.file_path FROM media_files live WHERE live.id = :file_id)',
+            [
+                ':to'      => [$toItemId, SQLITE3_INTEGER],
+                ':from'    => [$fromItemId, SQLITE3_INTEGER],
+                ':file_id' => [$fileId, SQLITE3_INTEGER],
+            ],
+            'moveEarlierVersionsAtPath',
+            LogCategory::forClass(self::class),
+        );
+
+        return $written->isFailure() ? Result::databaseFailure($written->getMessage()) : $written;
+    }
+
+    /**
+     * Whether an item holds a live video or audio file other than this one, such as a second
+     * version of the episode.
+     *
+     * @return Result<bool>
+     */
+    public function itemHoldsOtherMedia(int $mediaItemId, int $mediaFileId): Result
+    {
+        $count = $this->sqliteStatementRunner->fetchScalarInt(
+            'SELECT COUNT(*) FROM media_files
+              WHERE media_item_id = :item_id AND id <> :file_id AND deleted_at IS NULL
+                AND file_extension IN (SELECT value FROM json_each(:extensions))',
+            [
+                ':item_id'    => [$mediaItemId, SQLITE3_INTEGER],
+                ':file_id'    => [$mediaFileId, SQLITE3_INTEGER],
+                ':extensions' => [(string) Json::encodeValue(FileTypeService::primaryMediaExtensions()), SQLITE3_TEXT],
+            ],
+            'itemHoldsOtherMedia',
+            LogCategory::forClass(self::class),
+        );
+
+        return $count->isFailure() ? Result::databaseFailure($count->getMessage()) : Result::successWithBool($count->getValue() > 0, '', LogLevel::Debug);
     }
 
     /**

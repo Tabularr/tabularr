@@ -360,7 +360,9 @@ final class MediaServerSatelliteWriter
      * file's name. An item on several entries, a file of two episodes, or an entry that holds a
      * second item, such as a split episode's other part, is skipped, because the row would name
      * one of them and another episode would carry its name. Falling back to the item's primary
-     * entry would do the same, so it is never done.
+     * entry would do the same, so it is not done, except for an episode the server gives no number
+     * at all, as it gives none to a file named by its air date. Such a row names no other episode, so
+     * a file of several episodes keeps it on the first, as it keeps a row the server numbers by the first.
      *
      * An episode's row taken that way gives way to a leaf whose number names the entry, because a
      * server such as Plex lists a file of two episodes, `S01E01E02`, as two leaves that share the
@@ -398,7 +400,7 @@ final class MediaServerSatelliteWriter
         if ($isTrack) {
             $run->stats->recordRenumberedAlbum($target['media_title_id']);
         }
-        $ownEntryIds = $target['media_entry_ids'];
+        $ownEntryIds = $entryNumber === null && !$isTrack ? array_slice($target['media_entry_ids'], 0, 1) : $target['media_entry_ids'];
         if (count($ownEntryIds) === 1 && $this->targetRepository->countItemsOnEntry($ownEntryIds[0]) === 1) {
             // A read that failed answers null, which takes nothing, because the entry may belong
             // to another leaf of the same file.

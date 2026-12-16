@@ -130,6 +130,7 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         self::assertSame(1, $this->check(specials: true));
         self::assertSame([101 => null, 102 => 'another', 103 => 'unmatched'], $this->marks());
         self::assertSame(['Salt and Copper', 'Landfall'], array_map(static fn($row): array => [$row->holds, $row->shows], $this->repository()->page([ShownEpisodeKind::Another], -1, 0)->getValue())[0]);
+        $this->putEveryEpisodeOnDisk();
         self::assertSame(1, $this->repository()->seriesOnServers([1])->getValue()[1][0]['specials']);
         self::assertSame(2, $this->repository()->assignEvents(ShownEpisodeKind::cases(), '9999-12-31 00:00:00', static fn(): string => 'event-1')->getValue(), 'The special and the regular episode get an event.');
         self::assertSame([['eventId' => 'event-1', 'another' => 1, 'unmatched' => 1]], array_map(static fn(array $one): array => array_intersect_key($one, array_flip(['eventId', 'another', 'unmatched'])), $this->repository()->unannounced(ShownEpisodeKind::cases())->getValue()), 'The event counts the special among the files shown as another episode.');
@@ -362,18 +363,19 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         $now = self::NOW;
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'jellyfin-5', 'Jellyfin', 'jellyfin'), (6, 'emby-6', 'Emby', 'emby')");
         $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) VALUES (1, 5, 'jellyfin', 'tv', 'j1', '{$now}', '{$now}')");
-        $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, shown_episode, created_at, updated_at) VALUES
-            (101, 5, 'jellyfin', 'tv', 'j101', NULL, '{$now}', '{$now}'),
-            (102, 5, 'jellyfin', 'tv', 'j102', 'another', '{$now}', '{$now}'),
-            (101, 6, 'emby', 'tv', 'e101', NULL, '{$now}', '{$now}'),
-            (102, 2, 'plex', '8', 'p102', 'another', '{$now}', '{$now}')");
+        $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, guid, title, tmdb_id, volume_number, entry_number, shown_episode, created_at, updated_at) VALUES
+            (101, 5, 'jellyfin', 'tv', 'j101', NULL, 'The Amber Gate', NULL, 1, 1, NULL, '{$now}', '{$now}'),
+            (102, 5, 'jellyfin', 'tv', 'j102', NULL, 'Landfall', 4, 1, 2, 'another', '{$now}', '{$now}'),
+            (101, 6, 'emby', 'tv', 'e101', NULL, 'The Amber Gate', NULL, 1, 1, NULL, '{$now}', '{$now}'),
+            (102, 2, 'plex', '8', 'p102', 'plex://episode/4', 'Landfall', 4, 1, 4, 'another', '{$now}', '{$now}')");
         $this->exec('UPDATE connections SET enabled = 0 WHERE id = 6');
         $repository = $this->repository();
 
+        $this->putEveryEpisodeOnDisk();
         self::assertSame([1 => [
-            ['connectionId' => 5, 'name' => 'Jellyfin', 'service' => 'jellyfin', 'files' => 2, 'another' => 1, 'unmatched' => 0, 'specials' => 0, 'unknown' => 1, 'shared' => 0],
-            ['connectionId' => 2, 'name' => 'Plex', 'service' => 'plex', 'files' => 3, 'another' => 1, 'unmatched' => 1, 'specials' => 0, 'unknown' => 0, 'shared' => 0],
-        ]], $repository->seriesOnServers([1, 2])->getValue(), 'Emby is off, series 2 no server holds, and Jellyfin holds no episode ID of the series, so the file it does not show wrong is not known.');
+            ['connectionId' => 5, 'key' => 'jellyfin-5', 'name' => 'Jellyfin', 'service' => 'jellyfin', 'files' => 2, 'another' => 1, 'unmatched' => 0, 'specials' => 0, 'unknown' => 1, 'notHeld' => 2],
+            ['connectionId' => 2, 'key' => 'plex-2', 'name' => 'Plex', 'service' => 'plex', 'files' => 3, 'another' => 1, 'unmatched' => 1, 'specials' => 0, 'unknown' => 0, 'notHeld' => 1],
+        ]], $repository->seriesOnServers([1, 2])->getValue(), 'Emby is off, series 2 no server holds, and Jellyfin gives the file it does not show wrong no ID, so that one is not known.');
         self::assertSame(1, $repository->hide([ShownEpisodeKind::Unmatched], null, 1)->getValue());
         self::assertSame(['files' => 3, 'another' => 1, 'unmatched' => 1], array_intersect_key(
             $repository->seriesOnServers([1])->getValue()[1][1],
@@ -406,6 +408,7 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         $this->exec("UPDATE mediaserver_entries SET tvdb_id = 7 WHERE remote_id = 'j101'");
         $this->check();
 
+        $this->putEveryEpisodeOnDisk();
         $servers = array_column($this->repository()->seriesOnServers([1])->getValue()[1], null, 'name');
 
         self::assertSame(['Emby' => 3, 'Jellyfin' => 1, 'Plex' => 3], array_map(static fn(array $server): int => $server['unknown'], $servers));
@@ -445,6 +448,7 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
         $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (105, 10, 1, 1, '{$now}', '{$now}')");
         $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) VALUES (105, 2, 'plex', '8', 'p105', '{$now}', '{$now}')");
 
+        $this->putEveryEpisodeOnDisk();
         self::assertSame(3, $this->repository()->seriesOnServers([1])->getValue()[1][0]['files']);
     }
 
@@ -466,6 +470,7 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
             (105, 2, 'plex', '8', 'p105', 'another', '{$now}', '{$now}'),
             (106, 2, 'plex', '8', 'p106', 'another', '{$now}', '{$now}'),
             (105, 5, 'jellyfin', 'tv', 'j105', 'another', '{$now}', '{$now}')");
+        $this->putEveryEpisodeOnDisk();
         $servers = $this->repository()->seriesOnServers([1])->getValue()[1];
 
         self::assertSame(['Jellyfin' => [0, 0, 1], 'Plex' => [3, 1, 2]], array_column(array_map(static fn(array $one): array => [$one['name'], [$one['files'], $one['another'], $one['specials']]], $servers), 1, 0));
@@ -525,6 +530,15 @@ final class EpisodeGuardTest extends LibraryMutationDatabaseTest
     {
         $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, guid, title, originally_available_at, tmdb_id, created_at, updated_at)
             VALUES ({$entryId}, 2, 'plex', '7', '{$entryId}', {$guid}, '{$title}', {$date}, {$tmdbId}, '" . self::NOW . "', '" . self::NOW . "')");
+    }
+
+    /** Gives each episode of the library that has none a file on disk. */
+    private function putEveryEpisodeOnDisk(): void
+    {
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) SELECT id, media_title_id, 'entry', '" . self::NOW . "', '" . self::NOW . "' FROM media_entries WHERE id NOT IN (SELECT media_entry_id FROM media_entry_items)");
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) SELECT id, id, media_title_id, 1, '" . self::NOW . "' FROM media_entries WHERE id NOT IN (SELECT media_entry_id FROM media_entry_items)");
+        $this->exec("INSERT INTO media_files (media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+            SELECT id, '/tv/' || id || '.mkv', id || '.mkv', 'mkv', 1, 1, '" . self::NOW . "' FROM media_items WHERE id NOT IN (SELECT media_item_id FROM media_files WHERE media_item_id IS NOT NULL)");
     }
 
     private function check(bool $specials = false): int

@@ -62,6 +62,10 @@ final readonly class HeldEpisode
      * @param bool $managed Whether Sonarr manages the file, so it is on the episode Sonarr has it on.
      * @param bool $numberedOther Whether the file's name numbers another episode than the one Sonarr has it on,
      *                            so Rename in Sonarr gives it the right number.
+     * @param array<string, array{entry: int, ids: array<string, list<string>>}> $provedAt The provider ids of the
+     *                            proving matches of every episode of the series, by its place, such as `1:2`,
+     *                            which {@see isShownAsNumbered()} compares.
+     * @param int $matchesOf The media entry whose matches are the file's.
      */
     public function __construct(
         public string $name,
@@ -79,6 +83,8 @@ final readonly class HeldEpisode
         public int $entryId = 0,
         public bool $managed = false,
         public bool $numberedOther = false,
+        private array $provedAt = [],
+        private int $matchesOf = 0,
     ) {}
 
     /**
@@ -94,7 +100,8 @@ final readonly class HeldEpisode
      *
      * A file Sonarr manages is on the episode Sonarr has it on, so Tabularr knows its episode and a
      * server that shows it under no ID a proved match names shows it under IDs Tabularr cannot link,
-     * {@see UNCOMPARED}, whatever its matches rest on. The server shows it right where its episode
+     * {@see UNCOMPARED}, whatever its matches rest on, or under no ID at all, '', which tells too little.
+     * The server shows it right where its episode
      * title agrees with Sonarr's, {@see sonarrTitleAgrees()}, and a server's cell counts it so too.
      *
      * @param array<string, list<string>> $shownIds The ids the server shows, by scheme.
@@ -107,7 +114,11 @@ final readonly class HeldEpisode
             return $why;
         }
 
-        return $this->sonarrTitleAgrees($shownTitle) ? null : self::UNCOMPARED;
+        return match (true) {
+            $this->sonarrTitleAgrees($shownTitle)                              => null,
+            array_any($shownIds, static fn(array $ids): bool => $ids !== []) => self::UNCOMPARED,
+            default                                                            => '',
+        };
     }
 
     /**
@@ -147,6 +158,34 @@ final readonly class HeldEpisode
             in_array(self::UNCOMPARED, $whys, true) => self::UNCOMPARED,
             default                                 => $this->unproved,
         };
+    }
+
+    /**
+     * Whether a server shows the file as the episode the server numbers it as, where Tabularr has it on
+     * another one, as a file whose name numbers another episode than the one Sonarr has it on: the server
+     * shows an ID that a proving match gives the episode at that number, and none a match of the file names.
+     * Then it shows another episode, also where the two came out on one day. The cell judges it by the
+     * same rule, see `ShownEpisodeRepository::shownRows()`.
+     *
+     * @param array<string, list<string>> $shownIds The ids the server shows, by scheme.
+     */
+    public function isShownAsNumbered(int $season, int $number, array $shownIds): bool
+    {
+        $there = $this->provedAt[$season . ':' . $number] ?? null;
+        if ($there === null || $there['entry'] === $this->matchesOf) {
+            return false;
+        }
+
+        return self::shareAnId($shownIds, $there['ids']) && !self::shareAnId($shownIds, $this->provedIds);
+    }
+
+    /**
+     * @param array<string, list<string>> $some
+     * @param array<string, list<string>> $others
+     */
+    private static function shareAnId(array $some, array $others): bool
+    {
+        return array_any($some, static fn(array $ids, string $scheme): bool => array_intersect($ids, $others[$scheme] ?? []) !== []);
     }
 
     /**

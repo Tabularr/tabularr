@@ -148,6 +148,8 @@ class EpisodeMapRepository
      * {@see FileEpisode::$managed}. Where Sonarr links the file's record to another episode than the
      * entry's own, as a file imported under a release name onto another episode, the entry takes the
      * numbers, the name, and the date of the episode Sonarr has the file on, see {@see SonarrFilePlacement}.
+     * A file {@see \App\MediaManager\SonarrFilePlacer} put on Sonarr's episode is marked the same way where its
+     * name numbers another, so its match is the same before and after.
      *
      * @return Result<list<FileEpisode>>
      */
@@ -172,7 +174,7 @@ class EpisodeMapRepository
         // CROSS JOIN keeps the read inside the title. Without it the planner may start at the live files.
         /* sql-identifier: listsFile() is literal SQL over a column of this statement */
         $items = $this->runner->fetchAll(
-            'SELECT mei.media_entry_id, mei.media_item_id, mf.filename, mf.file_extension, g.duration, ' . MediaManagerWinningRow::listsFile('mf.id') . ' AS listed
+            'SELECT mei.media_entry_id, mei.media_item_id, mf.id AS media_file_id, mf.filename, mf.file_extension, g.duration, ' . MediaManagerWinningRow::listsFile('mf.id') . ' AS listed
                FROM media_entries me
               CROSS JOIN media_entry_items mei ON mei.media_entry_id = me.id
                LEFT JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
@@ -193,7 +195,7 @@ class EpisodeMapRepository
             $held[$entryId]['items'][RowCast::int($row['media_item_id'] ?? null)] = true;
             $held[$entryId]['listed'] = ($held[$entryId]['listed'] ?? false) || RowCast::int($row['listed'] ?? null) === 1;
             if (isset($primary[strtolower(RowCast::string($row['file_extension'] ?? null))])) {
-                $held[$entryId]['file'] ??= ['name' => RowCast::string($row['filename'] ?? null), 'seconds' => RowCast::nullableFloat($row['duration'] ?? null)];
+                $held[$entryId]['file'] ??= ['id' => RowCast::int($row['media_file_id'] ?? null), 'name' => RowCast::string($row['filename'] ?? null), 'seconds' => RowCast::nullableFloat($row['duration'] ?? null)];
             }
         }
 
@@ -213,6 +215,8 @@ class EpisodeMapRepository
                 $row['title'] = null;
                 $row['release_date'] = null;
             }
+            // A file that is on Sonarr's episode while its name numbers another has no number of its own on any order.
+            $numbersOther = $placed === null && $managed && $file !== null && FileNamedOtherwise::numbersOther($file['name'], $placement->ofFile($file['id']));
 
             return new FileEpisode(
                 $entryId,
@@ -225,8 +229,8 @@ class EpisodeMapRepository
                 array_keys($held[$entryId]['items'] ?? []),
                 $file['name'] ?? '',
                 managed: $managed,
-                sonarrSeason: $placed?->season,
-                sonarrNumber: $placed?->number,
+                sonarrSeason: $numbersOther ? RowCast::nullableInt($row['season_number'] ?? null) : $placed?->season,
+                sonarrNumber: $numbersOther ? RowCast::int($row['number'] ?? null) : $placed?->number,
             );
         }, $entries->getValue()), 'Entries read.', LogLevel::Debug);
     }
@@ -465,6 +469,78 @@ class EpisodeMapRepository
         }
 
         return Result::successWithArray($waiting, 'Files to choose the episodes of read.', LogLevel::Debug);
+    }
+
+    /**
+     * The series and the episodes, in order, that each of these video rows is on, whether the row is
+     * live or replaced. A row of another kind, or on no episode, is left out.
+     *
+     * @param list<int> $mediaFileIds
+     * @return Result<array<int, array{title_id: int, entry_ids: list<int>}>>
+     */
+    public function placesOf(array $mediaFileIds): Result
+    {
+        $places = [];
+        foreach (array_chunk($mediaFileIds, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
+            $files = SqlBoundList::in('mf.id', $chunk, new SqlPlaceholderAllocator());
+            /* sql-identifier: the bound list is a placeholder list of this method */
+            $rows = $this->runner->fetchAll(
+                'SELECT mf.id, mei.media_entry_id, mei.media_title_id
+                   FROM media_files mf JOIN media_entry_items mei ON mei.media_item_id = mf.media_item_id
+                  WHERE ' . $files->sql . ' AND mf.file_extension IN (SELECT value FROM json_each(:extensions))
+                  ORDER BY mf.id, mei.position',
+                [...$files->bindings, ':extensions' => [(string) Json::encodeValue(FileTypeService::extensionsIn(FileTypeService::CATEGORY_VIDEO)), SQLITE3_TEXT]],
+                'episodes of renamed files',
+                LogCategory::forClass(self::class),
+            );
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            foreach ($rows->getValue() as $row) {
+                $fileId = RowCast::int($row['id'] ?? null);
+                $places[$fileId] ??= ['title_id' => RowCast::int($row['media_title_id'] ?? null), 'entry_ids' => []];
+                $places[$fileId]['entry_ids'][] = RowCast::int($row['media_entry_id'] ?? null);
+            }
+        }
+
+        return Result::successWithArray($places, 'Episodes of renamed files read.', LogLevel::Debug);
+    }
+
+    /**
+     * The episodes among these that hold a live video other than the files given.
+     *
+     * @param list<int> $entryIds
+     * @param list<int> $exceptFileIds
+     * @return Result<list<int>>
+     */
+    public function entriesHoldingOtherVideos(array $entryIds, array $exceptFileIds): Result
+    {
+        $held = [];
+        foreach (array_chunk(array_values(array_unique($entryIds)), SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
+            $entries = SqlBoundList::in('mei.media_entry_id', $chunk, new SqlPlaceholderAllocator());
+            /* sql-identifier: the bound list is a placeholder list of this method */
+            $rows = $this->runner->fetchAll(
+                'SELECT DISTINCT mei.media_entry_id
+                   FROM media_entry_items mei JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
+                  WHERE ' . $entries->sql . ' AND mf.file_extension IN (SELECT value FROM json_each(:extensions))
+                    AND mf.id NOT IN (SELECT value FROM json_each(:files))',
+                [
+                    ...$entries->bindings,
+                    ':extensions' => [(string) Json::encodeValue(FileTypeService::extensionsIn(FileTypeService::CATEGORY_VIDEO)), SQLITE3_TEXT],
+                    ':files'      => [(string) Json::encodeValue($exceptFileIds), SQLITE3_TEXT],
+                ],
+                'episodes that hold another video',
+                LogCategory::forClass(self::class),
+            );
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            foreach ($rows->getValue() as $row) {
+                $held[] = RowCast::int($row['media_entry_id'] ?? null);
+            }
+        }
+
+        return Result::successWithArray($held, 'Episodes that hold another video read.', LogLevel::Debug);
     }
 
     /**
@@ -973,20 +1049,14 @@ class EpisodeMapRepository
      */
     public function carry(array $cleared, array $given): Result
     {
-        $failure = null;
-        $done = $this->transactions->runImmediate(function () use ($cleared, $given, &$failure): bool {
-            $named = TitleHistory::recordOn($this->runner, TitleChangeCause::tabularr(), fn(): Result => $this->carryInTransaction($cleared, $given));
-            $failure = $named->isFailure() ? $named : null;
+        $done = $this->transactions->runSavepoint(
+            fn(): Result => TitleHistory::recordOn($this->runner, TitleChangeCause::tabularr(), fn(): Result => $this->carryInTransaction($cleared, $given)),
+            'episode map matches carried',
+        );
 
-            return $named->isSuccess();
-        }, 'episode map matches carried');
-        if ($failure instanceof Result) {
-            return Result::databaseFailure($failure->getMessage())->withCategory(LogCategory::forClass(self::class));
-        }
-
-        return $done === true
+        return $done->isSuccess()
             ? Result::success('Matches carried.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
-            : Result::databaseFailure('The episode matches were not carried.')->withCategory(LogCategory::forClass(self::class));
+            : Result::databaseFailure($done->getMessage())->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

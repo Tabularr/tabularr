@@ -17,6 +17,7 @@ use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Database\UpsertChangeGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
 use App\MediaServer\MediaServerService;
@@ -170,6 +171,51 @@ class MediaServerEntryRepository
             'removeRowsNamingAnotherEpisode',
             LogCategory::forClass(self::class),
         );
+    }
+
+    /**
+     * Takes what the media servers show of a file along to the episodes the file is on now, and returns
+     * how many rows moved. A server numbers the file as before, so its sync may not name the file again,
+     * and the rows would stay on an episode the file left. The sync attaches a row the same way, see
+     * {@see \App\MediaServer\Sync\MediaServerSatelliteWriter::selectCanonicalEntry()}.
+     *
+     * A row a server also plays another live file of that episode for, as Plex does for two versions,
+     * stays on the episode, because the server has one row for both.
+     *
+     * @param array<int, int> $entries The entry the file is on now by the one it left.
+     * @return Result<int>
+     */
+    public function followFile(int $mediaFileId, array $entries, string $now): Result
+    {
+        $moved = 0;
+        foreach ($entries as $from => $to) {
+            if ($from === $to) {
+                continue;
+            }
+            $written = $this->sqliteStatementRunner->execute(
+                'UPDATE mediaserver_entries SET media_entry_id = :to, updated_at = :now
+                  WHERE media_entry_id = :from
+                    AND EXISTS (SELECT 1 FROM mediaserver_files f WHERE f.media_file_id = :file AND f.connection_id = mediaserver_entries.connection_id AND f.remote_id = mediaserver_entries.remote_id)
+                    AND NOT EXISTS (SELECT 1 FROM mediaserver_files f
+                                      JOIN media_files mf ON mf.id = f.media_file_id AND mf.deleted_at IS NULL
+                                      JOIN media_entry_items mei ON mei.media_item_id = mf.media_item_id AND mei.media_entry_id = :from
+                                     WHERE f.connection_id = mediaserver_entries.connection_id AND f.remote_id = mediaserver_entries.remote_id AND f.media_file_id <> :file)',
+                [
+                    ':to'   => [$to, SQLITE3_INTEGER],
+                    ':from' => [$from, SQLITE3_INTEGER],
+                    ':file' => [$mediaFileId, SQLITE3_INTEGER],
+                    ':now'  => [$now, SQLITE3_TEXT],
+                ],
+                'followFile',
+                LogCategory::forClass(self::class),
+            );
+            if ($written->isFailure()) {
+                return $written;
+            }
+            $moved += $written->getValue();
+        }
+
+        return Result::successWithInt($moved, 'Media server rows moved.', LogLevel::Debug);
     }
 
     /**

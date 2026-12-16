@@ -1517,7 +1517,7 @@ final class MediaManagerSatelliteRepositoryTest extends TestCase
     {
         $db = $this->createInMemoryDb();
         $db->exec('CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER)');
-        $db->exec('CREATE TABLE media_files (id INTEGER PRIMARY KEY, media_item_id INTEGER, file_path TEXT, file_extension TEXT, deleted_at TEXT)');
+        $db->exec('CREATE TABLE media_files (id INTEGER PRIMARY KEY, media_item_id INTEGER, file_path TEXT, file_extension TEXT, deleted_at TEXT, filename TEXT)');
         $db->exec('CREATE TABLE mediamanager_files (media_file_id INTEGER, connection_id INTEGER)');
         $db->exec('CREATE TABLE media_entries (id INTEGER PRIMARY KEY, media_title_id INTEGER)');
         $db->exec('CREATE TABLE media_entry_items (media_entry_id INTEGER, media_item_id INTEGER)');
@@ -1529,7 +1529,7 @@ final class MediaManagerSatelliteRepositoryTest extends TestCase
         $this->insertMediaTitle($db, ['id' => 2, 'title_path' => '/music/311/Grassroots (1994)']);
         $db->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, remote_id) VALUES (1, 1, 'lidarr', '7'), (2, 1, 'lidarr', '8')");
         $db->exec('INSERT INTO media_items VALUES (1, 1), (2, 1), (3, 2)');
-        $db->exec("INSERT INTO media_files VALUES (1, 1, '/music/311/Music (1993)/01 Welcome.flac', 'flac', NULL),
+        $db->exec("INSERT INTO media_files (id, media_item_id, file_path, file_extension, deleted_at) VALUES (1, 1, '/music/311/Music (1993)/01 Welcome.flac', 'flac', NULL),
             (2, 2, '/music/311/Music (1993)/01 Welcome (copy).flac', 'flac', NULL),
             (3, 3, '/music/311/Grassroots (1994)/01 Lucid.flac', 'flac', NULL)");
         $db->exec('INSERT INTO media_entries VALUES (101, 1), (201, 2)');

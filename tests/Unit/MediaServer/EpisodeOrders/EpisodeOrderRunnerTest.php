@@ -113,17 +113,19 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
 
     /**
      * 519 4: a person matched the Plex item of the series to another show between the last read
-     * and Set Order, which gives the item another GUID, so the run sets nothing on it and says why,
+     * and Set Order, which gives the item another GUID, so the run sets nothing on it. Plex gives the
+     * same show a new GUID too, so the run says only that the ID is new, as the series' card does,
      * and keeps no change under the other show, where no Undo of this series would find it.
      */
     public function testAnItemMatchedToAnotherShowSinceTheLastReadIsLeftAndKeepsNoChange(): void
     {
+        $this->knowsEnoughEpisodes();
         $this->orders->guid = 'plex://show/aaaa0874705e7a001e6ddd99';
 
         $report = $this->setOrder('order:tvdbDvd');
 
         self::assertSame([], $this->orders->asked);
-        self::assertSame(['Some Show' => 'Plex now matches this series to another show. If that show is wrong, choose Fix Match on the series in Plex.'], $report->left);
+        self::assertSame(['Some Show' => 'Plex shows this series under a new ID. The next sync of Plex checks whether it is still the same show.'], $report->left);
         self::assertNull($this->changes()->find(2, 'server-a', $this->orders->guid)->getValue());
     }
 
@@ -148,16 +150,24 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
     /**
      * 527 1, found on the lab: Plex 1.43 matched to another show keeps the TMDB and TVDB IDs of the
      * show before until it reads the new show's metadata, so a GUID of Plex's own agent that changed
-     * says the item moved even while its IDs still agree.
+     * says the item moved even while its IDs still agree. The run says it is another show only once
+     * a sync checked the new GUID and found so.
      */
     public function testAPlexGuidOfTheSameAgentThatChangedSaysTheItemMovedWhateverItsIds(): void
     {
+        $this->knowsEnoughEpisodes();
         $this->exec("UPDATE mediaserver_titles SET tmdb_id = 10, tvdb_id = 20 WHERE remote_id = '900'");
         $this->orders->ids = ['tmdb' => '10', 'tvdb' => '20'];
         $this->orders->guid = 'plex://show/bbbb0874705e7a001e6ddd99';
 
-        self::assertSame(['Some Show' => 'Plex now matches this series to another show. If that show is wrong, choose Fix Match on the series in Plex.'], $this->setOrder('order:tvdbDvd')->left);
+        self::assertSame(['Some Show' => 'Plex shows this series under a new ID. The next sync of Plex checks whether it is still the same show.'], $this->setOrder('order:tvdbDvd')->left);
         self::assertSame([], $this->orders->asked);
+
+        self::assertSucceeded($this->sameShowAnswers()->keep(2, '900', $this->orders->guid, 'tmdb:10', \App\MediaServer\EpisodeOrders\SameShowAnswerRepository::FAILED));
+        self::assertSame(['Some Show' => 'Plex shows this series under a new ID. The next sync of Plex checks whether it is still the same show.'], $this->setOrder('order:tvdbDvd')->left, 'A check that failed found no other show.');
+
+        self::assertSucceeded($this->sameShowAnswers()->keep(2, '900', $this->orders->guid, 'tmdb:10', \App\MediaServer\EpisodeOrders\SameShowAnswerRepository::ANOTHER));
+        self::assertSame(['Some Show' => 'Plex now matches this series to another show. If that show is wrong, choose Fix Match on the series in Plex.'], $this->setOrder('order:tvdbDvd')->left, 'A sync checked the new ID.');
     }
 
     /**
@@ -204,10 +214,11 @@ final class EpisodeOrderRunnerTest extends EpisodeOrderDatabaseTest
      */
     public function testAReasonNamesTheConnectionByItsOwnName(): void
     {
+        $this->knowsEnoughEpisodes();
         $this->connectionName = 'Lab Plex';
         $this->orders->guid = 'plex://show/aaaa0874705e7a001e6ddd99';
 
-        self::assertSame(['Some Show' => 'Lab Plex now matches this series to another show. If that show is wrong, choose Fix Match on the series in Lab Plex.'], $this->setOrder('order:tvdbDvd')->left);
+        self::assertSame(['Some Show' => 'Lab Plex shows this series under a new ID. The next sync of Lab Plex checks whether it is still the same show.'], $this->setOrder('order:tvdbDvd')->left);
 
         $this->orders->guid = 'plex://show/5d9c0874705e7a001e6ddd35';
         self::assertSame(['Some Show' => 'Lab Plex no longer lists this order.'], $this->setOrder('order:nonsense')->left);

@@ -453,7 +453,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
     public function testAStoredServerThatShowsFilesByNameAloneIsNotKnownNeverAllCorrect(): void
     {
         foreach (['emby' => 'Emby', 'jellyfin' => 'Jellyfin', 'plex' => 'Plex'] as $service => $label) {
-            $shows = EpisodeServerShows::of(['connectionId' => 8, 'name' => 'Attic', 'service' => $service, 'files' => 38, 'another' => 0, 'unmatched' => 0, 'specials' => 0, 'unknown' => 38], false, $label, 38);
+            $shows = EpisodeServerShows::of(['connectionId' => 8, 'name' => 'Attic', 'service' => $service, 'files' => 38, 'another' => 0, 'unmatched' => 0, 'specials' => 0, 'unknown' => 38], false, $label);
 
             self::assertFalse($shows->allCorrect(), $label);
             self::assertSame(['values' => ["38\u{a0}not\u{a0}known"], 'connection' => 'attic', 'type' => $label, 'wrong' => true], EpisodeOrderReviewRow::shownCell($shows, 'attic', $label), $label);

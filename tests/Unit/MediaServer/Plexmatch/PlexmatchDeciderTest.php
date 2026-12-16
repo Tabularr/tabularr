@@ -91,6 +91,25 @@ final class PlexmatchDeciderTest extends PlexmatchDatabaseTest
         self::assertSame(PlexmatchRefusal::OrderFits, $this->decide()->refusal, 'Plex shows every file right, so no file is needed.');
     }
 
+    /** The task counts the files Plex shows wrong as the series' card does, so it never skips what the card offers it for. */
+    public function testTheSecondOfTwoFilesPlexMergedCountsAsShownWrong(): void
+    {
+        $this->exec('UPDATE metadataprovider_episode_orders SET at_number = 4, at_another = 0');
+        $this->exec("UPDATE metadataprovider_entry_matches SET proofs_json = '[\"Name\",\"Date\",\"Number\"]'");
+        foreach ([101 => 41, 102 => 42, 201 => 43] as $entry => $tmdbId) {
+            $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_id, volume_number, entry_number, guid, title, tmdb_id, created_at, updated_at) SELECT {$entry}, 2, 'plex', 'e{$entry}', v.number, e.number, 'plex://{$entry}', 'An episode', {$tmdbId}, '" . self::NOW . "', '" . self::NOW . "' FROM media_entries e JOIN media_volumes v ON v.id = e.media_volume_id WHERE e.id = {$entry}");
+        }
+        foreach ([101 => 'e101', 102 => 'e102', 201 => 'e201', 202 => 'e201'] as $file => $remoteId) {
+            $this->exec("INSERT INTO mediaserver_files (media_file_id, connection_id, service, remote_id, remote_file_id, created_at, updated_at) VALUES ({$file}, 2, 'plex', '{$remoteId}', 'f{$file}', '" . self::NOW . "', '" . self::NOW . "')");
+        }
+        $this->shownWrongPlaces = ['Season 02/S02E02.mkv' => [2, 2]];
+
+        $decision = $this->decide();
+
+        self::assertNull($decision->refusal, 'The task writes what the card offers.');
+        self::assertSame(['Season 02/S02E02.mkv'], array_map(static fn(PlexmatchLine $line): string => $line->path, $decision->plan->lines ?? []));
+    }
+
     /**
      * Claims audit 2026-12-12, findings 1 and 10: where Plex shows no file wrong in an order that has
      * every file at its own number, the result says every file is at its own number only where a
@@ -101,7 +120,7 @@ final class PlexmatchDeciderTest extends PlexmatchDatabaseTest
     {
         $this->exec('UPDATE metadataprovider_episode_orders SET at_number = 4, at_another = 0');
         foreach ([101 => 41, 102 => 42, 201 => 43, 202 => 44] as $entry => $tmdbId) {
-            $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_id, tmdb_id, created_at, updated_at) VALUES ({$entry}, 2, 'plex', 'e{$entry}', {$tmdbId}, '" . self::NOW . "', '" . self::NOW . "')");
+            $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_id, guid, tmdb_id, created_at, updated_at) VALUES ({$entry}, 2, 'plex', 'e{$entry}', 'plex://episode/{$entry}', {$tmdbId}, '" . self::NOW . "', '" . self::NOW . "')");
         }
 
         self::assertSame(PlexmatchRefusal::NotKnown, $this->decide()->refusal, 'The matches carry no proof.');
@@ -129,7 +148,7 @@ final class PlexmatchDeciderTest extends PlexmatchDatabaseTest
         $this->exec('UPDATE metadataprovider_episode_orders SET at_number = 4, at_another = 0');
         $this->exec("UPDATE metadataprovider_entry_matches SET proofs_json = '[\"Name\",\"Number\"]'");
         foreach ([101 => 41, 102 => 42, 201 => 43, 202 => 44] as $entry => $tmdbId) {
-            $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_id, tmdb_id, created_at, updated_at) VALUES ({$entry}, 2, 'plex', 'e{$entry}', {$tmdbId}, '" . self::NOW . "', '" . self::NOW . "')");
+            $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_id, guid, tmdb_id, created_at, updated_at) VALUES ({$entry}, 2, 'plex', 'e{$entry}', 'plex://episode/{$entry}', {$tmdbId}, '" . self::NOW . "', '" . self::NOW . "')");
         }
         self::assertSame(PlexmatchRefusal::OrderFits, $this->decide()->refusal, 'The control: Plex shows each file by the TMDB ID its proved match names.');
 

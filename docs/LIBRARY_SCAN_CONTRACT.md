@@ -535,7 +535,14 @@ describes.
 changed that title's file set:
 
 - a new file was inserted,
-- a file was renamed or moved, which enters the destination title, as described below,
+- a file was renamed or moved, which enters the destination title, as described below, and a file
+  whose new name numbers another episode moves to that episode, as [MEDIA_IDENTITY.md "A file renamed
+  to another episode"](MEDIA_IDENTITY.md#a-file-renamed-to-another-episode) says. The scan's read of
+  Sonarr then puts every file of the series on the episode Sonarr has it on, with no request of its own,
+  as [MEDIA_IDENTITY.md "A file on the episode Sonarr has it
+  on"](MEDIA_IDENTITY.md#a-file-on-the-episode-sonarr-has-it-on) says, so a new file whose name numbers
+  another episode, or none, is on Sonarr's episode when the scan ends. A file that replaced another at
+  its own path stays on that file's episode meanwhile,
 - a file was relinked to a corrected `title_path`,
 - a soft-deleted file was restored, and its regenerable data was purged on delete, so it
   needs re-decorating,
@@ -1247,7 +1254,8 @@ run, which asks a source again about what it already answered.
    cannot list is one `MediaManagerUnlistedFileReason` names: the service lists no episode or
    track at its entry, another listed file holds its entry or, for a movie, the movie, or another
    folder of the album holds the track Lidarr lists, or the scan placed the file at no episode or
-   track at all. The read that retires a title for such files
+   track at all. A series' file whose name holds an air date sits at none too, and the service can list it, so
+   its title stays owed, and the read that finds it listed puts it on its episode. The read that retires a title for such files
    logs the title with its reasons, and its detail panel shows them, read live. A read the service
    answered without that counts in `reads` and holds
    the row back until `next_read_at`, by the wait `MEDIAMANAGER_OWED_READ_DELAYS_HOURS` names for
@@ -4573,6 +4581,8 @@ since the next scan finds nothing changed either. The producer half is therefore
 | `ScannedFilePipelineTest::testANewFileEntersItsTitleInTheChangedTitleLedger` | a new file enters its title |
 | `ScannedFilePipelineTest::testAMoveEntersTheDestinationTitleAndNotTheSource` | a move enters the destination, and the exclusion beside it |
 | `ScannedFilePipelineTest::testARelinkEntersTheCorrectedTitleInTheChangedTitleLedger` | a relink enters the corrected title |
+| `RenamedEpisodeScanTest` | a file renamed to another episode moves there with its choice, its subtitles, and its history |
+| `SonarrPlacedFilesTest` | a sync puts each file on the episode Sonarr has it on, a replaced file stays there, and a second sync and scan move nothing |
 | `ScannedFilePipelineTest::testATitleThatOnlyLostFilesIsNotEnteredInTheLedger` | the second deliberate exclusion |
 | `ScannedFilePipelineTest::testAScanThatOnlyHitTheFastPathLeavesTheLedgerEmpty` | the steady state: a repeat scan fills nothing and updates no media entry |
 | `ScannedFilePipelineTest::testAnUnchangedFilesEmptyEdgeHashIsFilledAndNothingElseHappens` | filling an empty edge hash writes nothing else and leaves the ledger empty |
