@@ -56,6 +56,7 @@ final class ScanWorkStaysInsideItsPathsRule implements Rule
         'App\MediaServer\MediaServerScanCoverage::serves' => 'It reads which library paths name the connection, in the database, and asks no server.',
         'App\MediaManager\MediaManagerScanCoverage::typesLeftOut' => 'It reads which library paths are assigned to each media manager, in the database, and asks no manager.',
         'App\MediaManager\MediaManagerScanCoverage::warnNothingAssigned' => 'It writes a log line that names the scanned folders.',
+        'App\MediaManager\UnlistedTitles::elsewhere' => 'It reads what the passes of a run counted for a library folder, and asks no manager.',
         'App\MediaServer\Sync\MediaServerLibraryFills::openLibraryOf' => 'The walk records that it opened the library of a file it found inside the scan, and no server is asked.',
         'App\MediaServer\Sync\MediaServerOwedReads::openScan::walkedRoots' => 'The roots the walk finished decide which first fills wait, and the fence beside them decides what the scan reads.',
         'App\MediaServer\Sync\MediaServerFillEstimate::secondsByService::walkRoots' => 'The roots the walk reads decide which first fills wait, and the fence beside them decides what the estimate prices, and no server is asked.',

@@ -1023,15 +1023,15 @@ final class ScanOutcomeSentenceTest extends TestCase
             'Completed, but Lab Radarr has none of the 12 titles Tabularr asked it about, and Lab Sonarr has none of the 14 titles Tabularr asked it about.',
         ];
         yield 'one folder' => [
-            [$radarr(10, (new UnlistedTitles())->add('Lab Radarr', 12)->noteSome('Lab Radarr')->noteFolder('Lab Radarr', '/media/Kids', 12))],
+            [$radarr(10, (new UnlistedTitles())->add('Lab Radarr', 12, '/media/Kids')->noteSome('Lab Radarr', '/media/Movies')->noteFolder('Lab Radarr', '/media/Kids'))],
             'Completed: 10 titles refreshed from Radarr, none changed, but Lab Radarr has none of the 12 titles in /media/Kids.',
         ];
         yield 'one folder and a title of another' => [
-            [$radarr(10, (new UnlistedTitles())->add('Lab Radarr', 13)->noteSome('Lab Radarr')->noteFolder('Lab Radarr', '/media/Kids', 12))],
+            [$radarr(10, (new UnlistedTitles())->add('Lab Radarr', 12, '/media/Kids')->add('Lab Radarr', 1, '/media/Movies')->noteSome('Lab Radarr', '/media/Movies')->noteFolder('Lab Radarr', '/media/Kids'))],
             'Completed: 10 titles refreshed from Radarr, none changed; 1 title in another folder is not in Lab Radarr, but Lab Radarr has none of the 12 titles in /media/Kids.',
         ];
         yield 'two folders' => [
-            [$radarr(10, (new UnlistedTitles())->add('Lab Radarr', 27)->noteSome('Lab Radarr')->noteFolder('Lab Radarr', '/media/Kids', 12)->noteFolder('Lab Radarr', '/media/Old', 15))],
+            [$radarr(10, (new UnlistedTitles())->add('Lab Radarr', 12, '/media/Kids')->add('Lab Radarr', 15, '/media/Old')->noteSome('Lab Radarr', '/media/Movies')->noteFolder('Lab Radarr', '/media/Kids')->noteFolder('Lab Radarr', '/media/Old'))],
             'Completed: 10 titles refreshed from Radarr, none changed, but Lab Radarr has none of the 27 titles in /media/Kids and /media/Old.',
         ];
         yield 'a run that could not read something else as well' => [
@@ -1039,6 +1039,50 @@ final class ScanOutcomeSentenceTest extends TestCase
             'Completed: 5 titles refreshed from Plex, but 2 pages that Plex was asked for could not be read, so the next run reads their libraries again.'
             . ' Lab Radarr has none of the 12 titles Tabularr asked it about.',
         ];
+    }
+
+    /**
+     * Where the manager's own list shows it has such titles under another path, the line names that
+     * path, which proves the path mapping wrong, so it says no usual cause for them.
+     *
+     * @param list<EnrichmentOutcome> $outcomes
+     */
+    #[DataProvider('managersWithTheirTitlesElsewhere')]
+    public function testAManagerThatHasTheTitlesUnderAnotherPathIsSaidWithThatPath(array $outcomes, string $expected): void
+    {
+        self::assertSame($expected . ' Check ' . SettingsPath::Connections->then('Path Mappings') . '.', ScanOutcomeSentence::forStats($this->statsWithoutAWalk($outcomes)));
+    }
+
+    /** @return iterable<string, array{list<EnrichmentOutcome>, string}> */
+    public static function managersWithTheirTitlesElsewhere(): iterable
+    {
+        $radarr = static fn(int $refreshed, UnlistedTitles $unlisted): EnrichmentOutcome => new EnrichmentOutcome(ScanPhases::of('radarr'), $refreshed, 0, 0, unlisted: $unlisted);
+        $kids = static fn(int $elsewhere): UnlistedTitles => (new UnlistedTitles())->add('Lab Radarr', 12, '/media/Kids')->noteSome('Lab Radarr', '/media/Movies')
+            ->noteFolder('Lab Radarr', '/media/Kids')->noteElsewhere('Lab Radarr', '/media/Kids', $elsewhere, ['/movies/Kids']);
+
+        yield 'every title of one folder' => [[$radarr(0, $kids(12))], 'Completed, but Lab Radarr has none of the 12 titles in /media/Kids. It has them under /movies/Kids.'];
+        yield 'some titles of one folder' => [[$radarr(10, $kids(9))], 'Completed: 10 titles refreshed from Radarr, none changed, but Lab Radarr has none of the 12 titles in /media/Kids. It has 9 of them under /movies/Kids.'];
+        yield 'a whole connection' => [
+            [$radarr(0, (new UnlistedTitles())->add('Lab Radarr', 12, '/media/Kids')->noteNone('Lab Radarr')->noteElsewhere('Lab Radarr', '', 12, ['/movies/Kids', '/movies/Old']))],
+            'Completed, but Lab Radarr has none of the 12 titles Tabularr asked it about. It has them under /movies/Kids and /movies/Old.',
+        ];
+        yield 'one folder under another path and one that cannot be told' => [
+            [$radarr(10, $kids(12)->add('Lab Radarr', 15, '/media/Old')->noteFolder('Lab Radarr', '/media/Old'))],
+            'Completed: 10 titles refreshed from Radarr, none changed, but Lab Radarr has none of the 12 titles in /media/Kids. It has them under /movies/Kids.'
+            . ' Lab Radarr has none of the 15 titles in /media/Old. The usual cause is a missing or wrong path mapping.',
+        ];
+        yield 'two managers' => [
+            [$radarr(0, $kids(12)), new EnrichmentOutcome(ScanPhases::of('sonarr'), 0, 0, 0, unlisted: (new UnlistedTitles())->add('Lab Sonarr', 14, '/media/TV')->noteNone('Lab Sonarr')->noteElsewhere('Lab Sonarr', '', 14, ['/tv']))],
+            'Completed, but Lab Radarr has none of the 12 titles in /media/Kids. It has them under /movies/Kids. Lab Sonarr has none of the 14 titles Tabularr asked it about. It has them under /tv.',
+        ];
+    }
+
+    /** A folder whose titles the manager does not have at all is no path mapping, so the line counts its titles as any title the manager does not have. */
+    public function testAFolderTheManagerDoesNotHaveIsCountedAsAnyTitle(): void
+    {
+        $stats = $this->statsWithoutAWalk([new EnrichmentOutcome(ScanPhases::of('radarr'), 10, 0, 0, unlisted: (new UnlistedTitles())->add('Lab Radarr', 12, '/media/Kids')->noteSome('Lab Radarr', '/media/Movies'))]);
+
+        self::assertSame('Completed: 10 titles refreshed from Radarr, none changed; 12 titles are not in Lab Radarr.', ScanOutcomeSentence::forStats($stats));
     }
 
     /** One pass of a scan found none of the titles and another found some, so the manager does not lack them all, and only the count stands. */

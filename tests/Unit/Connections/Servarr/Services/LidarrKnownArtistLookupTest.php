@@ -889,6 +889,7 @@ final class LidarrKnownArtistLookupTest extends RecordedSyncDatabaseTest
             self::createConfiguredStub(AbsoluteEpisodeLinks::class, ['linkTitle' => Result::successWithArray([])]),
             self::createConfiguredStub(\App\MediaManager\SonarrFilePlacer::class, ['place' => \App\Core\Models\Result::successWithArray(['files' => [], 'entries' => []]), 'withAnotherFilesRecord' => \App\Core\Models\Result::successWithArray([])]),
             new ServarrHistoryLookup(new ServarrHistoryClient($this->logger, $http, $failures), $this->logger),
+            self::createStub(\App\Connections\Servarr\Resolution\ServarrTitlesElsewhere::class),
         );
     }
 }

@@ -281,10 +281,11 @@ class MediaManagerSyncStats
      * Sonarr and Radarr find a title by its folder, so a corrected path mapping may find it after
      * all, and `$leavesLibraryOpen` then has the next plain scan ask again where the library has
      * had no first fill, see {@see settledEveryTitle()}. Lidarr finds an album by its track files.
+     * `$libraryFolder` is the library folder that holds the title, or '' where none does.
      */
-    public function noteNotListed(string $title, string $connection, bool $leavesLibraryOpen = true): void
+    public function noteNotListed(string $title, string $connection, bool $leavesLibraryOpen = true, string $libraryFolder = ''): void
     {
-        $this->unlisted->add($connection);
+        $this->unlisted->add($connection, 1, $libraryFolder);
         if (count($this->firstNotListed[$connection] ?? []) < self::FAILURES_NAMED) {
             $this->firstNotListed[$connection][] = $title;
         }

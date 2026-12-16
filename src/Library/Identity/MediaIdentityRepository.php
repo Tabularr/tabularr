@@ -894,6 +894,49 @@ class MediaIdentityRepository
     }
 
     /**
+     * The TheTVDB and TMDB IDs each of these titles holds, by title: the ones its sources agreed on,
+     * or else the ones a media manager holds it with, or held it with until it let the title go,
+     * because a title only a media manager gave an ID loses it from the merge once it is let go. A
+     * title that holds neither is left out.
+     *
+     * @param list<int> $titleIds
+     * @return Result<array<int, array{tvdb: int|null, tmdb: int|null}>>
+     */
+    public function findProviderIdsOfTitles(array $titleIds): Result
+    {
+        /** @var array<int, array{tvdb: int|null, tmdb: int|null}> $ids */
+        $ids = [];
+        foreach (array_chunk(array_values(array_unique($titleIds)), SettingsRegistry::PATH_SCOPE_CHUNK_MAX_ENTRIES) as $chunk) {
+            $in = SqlFragment::placeholders(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            $result = $this->sqliteStatementRunner->fetchAll(
+                'SELECT id, tvdb_id, tmdb_id FROM (SELECT mt.id,
+                        COALESCE(mt.tvdb_id,
+                                 (SELECT held.tvdb_id FROM mediamanager_titles held WHERE held.media_title_id = mt.id AND held.tvdb_id IS NOT NULL ORDER BY held.connection_id LIMIT 1),
+                                 (SELECT gone.tvdb_id FROM mediamanager_released_titles gone WHERE gone.media_title_id = mt.id AND gone.tvdb_id IS NOT NULL ORDER BY gone.connection_id LIMIT 1)) AS tvdb_id,
+                        COALESCE(mt.tmdb_id,
+                                 (SELECT held.tmdb_id FROM mediamanager_titles held WHERE held.media_title_id = mt.id AND held.tmdb_id IS NOT NULL ORDER BY held.connection_id LIMIT 1),
+                                 (SELECT gone.tmdb_id FROM mediamanager_released_titles gone WHERE gone.media_title_id = mt.id AND gone.tmdb_id IS NOT NULL ORDER BY gone.connection_id LIMIT 1)) AS tmdb_id
+                   FROM media_titles mt WHERE mt.id IN (' . $in->sql . '))
+                  WHERE tvdb_id IS NOT NULL OR tmdb_id IS NOT NULL',
+                $in->bindings,
+                'findProviderIdsOfTitles',
+                LogCategory::forClass(self::class),
+            );
+            if ($result->isFailure()) {
+                return Result::databaseFailure($result->getMessage());
+            }
+            foreach ($result->getValue() as $row) {
+                $ids[RowCast::int($row['id'] ?? null)] = [
+                    'tvdb' => RowCast::nullableInt($row['tvdb_id'] ?? null),
+                    'tmdb' => RowCast::nullableInt($row['tmdb_id'] ?? null),
+                ];
+            }
+        }
+
+        return Result::successWithArray($ids);
+    }
+
+    /**
      * Every title whose own directory is one of these directories or sits under one, which is
      * a force pass's merge scope. No directory means no title rather than the whole library.
      *

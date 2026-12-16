@@ -872,29 +872,76 @@ final class ScanOutcomeSentence
      * person never added there, where a wrong path mapping is nearly always why, as the sync's own
      * warning on the Events page says. The folders of a connection that has no title at all are not
      * named, because the fault is then the whole connection's.
+     *
+     * Where the manager's own list showed that it has such titles under another path, the clause
+     * names that path, which proves the mapping wrong, and says the usual cause only of the rest.
      */
     private static function pathMappingClause(ScanStats $stats): ?string
     {
-        $parts = [];
+        $proved = [];
+        $usual = [];
         foreach ($stats->getEnrichmentOutcomes() as $outcome) {
-            foreach ($outcome->unlisted->connectionsWithoutAny() as $connection => $titles) {
-                $parts[] = sprintf('%s has none of the %s Tabularr asked it about', $connection, CountFormatter::withNoun($titles, 'title', 'titles'));
+            $unlisted = $outcome->unlisted;
+            foreach ($unlisted->connectionsWithoutAny() as $connection => $titles) {
+                $connection = (string) $connection;
+                $asked = sprintf('the %s Tabularr asked it about', CountFormatter::withNoun($titles, 'title', 'titles'));
+                $elsewhere = $unlisted->elsewhere($connection);
+                if ($elsewhere !== null) {
+                    $proved[] = self::heldElsewhere($connection, $asked, $titles, $elsewhere);
+                } else {
+                    $usual[] = sprintf('%s has none of %s', $connection, $asked);
+                }
             }
-            foreach ($outcome->unlisted->foldersWithoutAny() as $connection => $folders) {
-                $parts[] = sprintf(
-                    '%s has none of the %s in %s',
-                    $connection,
-                    CountFormatter::withNoun(array_sum($folders), 'title', 'titles'),
-                    ListWords::bounded(array_map(strval(...), array_keys($folders))),
-                );
+            foreach ($unlisted->foldersWithoutAny() as $connection => $folders) {
+                $connection = (string) $connection;
+                $plain = [];
+                foreach ($folders as $folder => $titles) {
+                    $elsewhere = $unlisted->elsewhere($connection, (string) $folder);
+                    if ($elsewhere !== null) {
+                        $proved[] = self::heldElsewhere($connection, sprintf('the %s in %s', CountFormatter::withNoun($titles, 'title', 'titles'), $folder), $titles, $elsewhere);
+                    } else {
+                        $plain[(string) $folder] = $titles;
+                    }
+                }
+                if ($plain !== []) {
+                    $usual[] = sprintf(
+                        '%s has none of the %s in %s',
+                        $connection,
+                        CountFormatter::withNoun(array_sum($plain), 'title', 'titles'),
+                        ListWords::bounded(array_map(strval(...), array_keys($plain))),
+                    );
+                }
             }
         }
-        if ($parts === []) {
+        if ($proved === [] && $usual === []) {
             return null;
         }
+        $sentences = $proved;
+        if ($usual !== []) {
+            $sentences[] = (count($usual) === 2 ? implode(', and ', $usual) : ListWords::joined($usual)) . '. The usual cause is a missing or wrong path mapping.';
+        }
 
-        return (count($parts) === 2 ? implode(', and ', $parts) : ListWords::joined($parts))
-            . '. The usual cause is a missing or wrong path mapping. Check ' . SettingsPath::Connections->then('Path Mappings') . '.';
+        return implode(' ', $sentences) . ' Check ' . SettingsPath::Connections->then('Path Mappings') . '.';
+    }
+
+    /**
+     * That a connection has none of some titles at their folders, and under which of its own paths
+     * it has them, such as "Lab Radarr has none of the 12 titles in /media/Kids. It has 9 of them
+     * under /movies/Kids."
+     *
+     * @param array{int, list<string>} $elsewhere how many of the titles it has under another path, and those paths
+     */
+    private static function heldElsewhere(string $connection, string $titles, int $of, array $elsewhere): string
+    {
+        [$held, $at] = $elsewhere;
+
+        return sprintf(
+            '%s has none of %s. It has %s under %s.',
+            $connection,
+            $titles,
+            $held >= $of ? ($of === 1 ? 'it' : 'them') : CountFormatter::format($held) . ' of them',
+            ListWords::bounded($at),
+        );
     }
 
     private static function unplacedAlbumsClause(ScanStats $stats): ?string
