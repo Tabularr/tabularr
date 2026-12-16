@@ -8,6 +8,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
+use App\Core\Models\ResultStatus;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\Libraries\Location\MediaLocationMove;
@@ -87,11 +88,20 @@ class MovedTitleClaims
         if ($title === null || $location === null || $location->isFailure()) {
             return false;
         }
-        $standing = $this->storedPaths->conflictsUnder($folder)->log($this->resultHandler, __METHOD__);
-        if ($standing->isFailure() || array_sum($standing->getValue()) > 0) {
+        // What stands at the folder is read in the write, so a rename that moved the same title a
+        // moment before is seen, and a second move does not take what the first moved there.
+        $rewritten = $this->writeTransaction->run(function () use ($location, $folder): Result {
+            $standing = $this->storedPaths->conflictsUnder($folder);
+            if ($standing->isFailure() || array_sum($standing->getValue()) > 0) {
+                return $standing->isFailure() ? $standing : Result::noOp('The folder holds a file or a title of the library already.');
+            }
+            $moved = $this->storedPaths->rewrite($location->getValue());
+
+            return $moved->isFailure() ? $moved : $this->storedPaths->settleLibrariesUnder($folder);
+        });
+        if ($rewritten instanceof Result && $rewritten->getStatus() === ResultStatus::NoOp) {
             return false;
         }
-        $rewritten = $this->writeTransaction->run(fn(): Result => $this->storedPaths->rewrite($location->getValue()));
 
         return $this->movedOrLogged($rewritten, $title['id'], $title['path'], $folder);
     }
