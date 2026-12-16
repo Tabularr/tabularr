@@ -205,6 +205,21 @@ final class FileNameShortenerTest extends TestCase
             'Series - 107-108 - ' . $first . ' + ' . str_repeat('b', 125) . ' [HDTV-720p].mkv',
             'Series - 107-108 - ' . $first . '... [HDTV-720p].mkv',
         ];
+        yield 'two clean titles, the first holding and, keep the first whole' => [
+            '{Series Title} - S{season:00}E{episode:00} - {Episode CleanTitle} [{Quality Full}]',
+            'Series - S01E01E02 - Pride and Prejudice ' . str_repeat('a', 100) . ' and Second ' . str_repeat('b', 120) . ' [HDTV-720p].mkv',
+            'Series - S01E01E02 - Pride and Prejudice ' . str_repeat('a', 100) . ' and Second ' . str_repeat('b', 83) . '... [HDTV-720p].mkv',
+        ];
+        yield 'one episode whose title starts with a number range is cut at its end' => [
+            '{Series Title} - S{season:00}E{episode:00} - {Episode CleanTitle} [{Quality Full}]',
+            'Series - S02E03 - 1-800-Collect and ' . str_repeat('w', 240) . ' [HDTV-720p].mkv',
+            'Series - S02E03 - 1-800-Collect and ' . str_repeat('w', 200) . '... [HDTV-720p].mkv',
+        ];
+        yield 'three episodes of a range keep the first and the last' => [
+            $format,
+            'Series - S01E01-E03 - Alpha ' . str_repeat('a', 80) . ' + ' . str_repeat('b', 130) . ' + Gamma End [HDTV-720p].mkv',
+            'Series - S01E01-E03 - Alpha ' . str_repeat('a', 80) . '...Gamma End [HDTV-720p].mkv',
+        ];
         yield 'one episode whose title holds a plus is cut at its end' => [
             $format,
             'Series - S01E01 - Love + ' . str_repeat('w', 240) . ' [HDTV-720p].mkv',

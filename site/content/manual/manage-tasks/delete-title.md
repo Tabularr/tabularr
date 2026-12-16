@@ -29,13 +29,14 @@ The task does all three, in an order that never leaves a title half deleted. Its
 4. It moves each file to the trash.
 5. Once every file of the title is in the trash, it removes the title from Sonarr, Radarr, or Lidarr. Sonarr and Radarr are told not to delete files, because the files are already in the trash. Lidarr removes the album, never the artist.
 6. When a file stayed on disk, or the media manager refused the removal, it puts the title's trashed files back, so a title is never removed while its files remain.
-7. It removes the folders the title left empty, such as `Show (2020)/Season 01/`. A folder that still holds a file Tabularr does not track, such as `poster.jpg`, stays.
+7. Once the title's files stay in the trash, it moves the title's NFO files, which Kodi, Jellyfin, and Emby read, to the trash too: every NFO file of a folder in which no video or audio file stays, such as the series' `tvshow.nfo`, a season's `season.nfo`, the episodes' NFO files, a film's `movie.nfo`, and an album's `album.nfo`. A folder that holds the files of another title, such as a folder of several films, keeps the NFO files of that title and its own `movie.nfo`, and gives up only the NFO files named for a file the run deleted. This happens with *Allow Tabularr to Write NFO Files* off too, because a move does not change what an NFO file says.
+8. It removes the folders the title left empty, such as `Show (2020)/Season 01/`. A folder that still holds a file Tabularr does not track, such as `poster.jpg`, stays.
 
 A dry run reports which titles it would remove from which connection, and changes nothing.
 
 ### Undo
 
-Every file is in [the trash](../tasks/trash.md). *Restore* there, or on the file's version in its [File History](../tasks/file-history.md), puts the file back and recreates its folders. The title's record in Tabularr was never deleted, so the restored files rejoin it. A title removed from Sonarr, Radarr, or Lidarr has to be added there again by hand, and any import-list exclusion removed there by hand too.
+Every file is in [the trash](../tasks/trash.md). *Restore* there, or on the file's version in its [File History](../tasks/file-history.md), puts the file back and recreates its folders, and brings back the NFO files that went to the trash with it, each to a path no other file holds now. The title's record in Tabularr was never deleted, so the restored files rejoin it. A title removed from Sonarr, Radarr, or Lidarr has to be added there again by hand, and any import-list exclusion removed there by hand too.
 
 ## What it needs
 
@@ -104,6 +105,7 @@ Tabularr keeps a deleted title's record and history on purpose, so a restore or 
 | Step | Result |
 |---|---|
 | 24 episode files | In the trash, each with its folders below the title |
+| `tvshow.nfo`, both `season.nfo` files, and the episodes' NFO files | In the trash, each with the episode file it goes with |
 | `Season 01/` and `Season 02/` | Removed, now empty |
 | `poster.jpg` in the title folder | Stays, with the title folder |
 | The series in Sonarr | Removed, so Sonarr no longer searches for it |

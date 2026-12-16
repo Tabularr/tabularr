@@ -115,6 +115,25 @@ final readonly class TitleFolderNameOptions
     }
 
     /**
+     * Each way a folder's name can write the media manager's title: as it is, and with its colon
+     * written in each of the ways Sonarr and Radarr offer under Colon Replacement, which are to
+     * delete it, to write a dash, a space and a dash, or a space, a dash, and a space, and the
+     * smart way, which writes ` - ` for a colon before a space and `-` for any other, each with the
+     * other characters a file name cannot hold replaced as {@see FilenameTemplateEngine::cleanFileName()} replaces them.
+     *
+     * @return list<string>
+     */
+    private static function writtenTitles(string $title): array
+    {
+        $written = [$title, FilenameTemplateEngine::cleanFileName($title)];
+        foreach (['', '-', ' -', ' - '] as $colon) {
+            $written[] = FilenameTemplateEngine::cleanFileName(str_replace([': ', ':'], [$colon === '' ? ' ' : $colon . ' ', $colon], $title));
+        }
+
+        return array_values(array_unique(array_map(static fn(string $text): string => (string) preg_replace('/ {2,}/', ' ', $text), $written)));
+    }
+
+    /**
      * The folder name the run gives in place of `$given`, the one the media manager or the folder
      * format gives. `$managerTitle` is the title the media manager holds, which says where a title
      * that holds braces ends, and is empty for a title no media manager holds.
@@ -167,7 +186,7 @@ final readonly class TitleFolderNameOptions
      */
     private function cleaned(string $given, string $managerTitle): array
     {
-        $written = $managerTitle === '' ? [] : array_values(array_unique([$managerTitle, FilenameTemplateEngine::cleanFileName($managerTitle)]));
+        $written = $managerTitle === '' ? [] : self::writtenTitles($managerTitle);
         [$before, $title, $after] = TitleFolderCut::parts($given, $written);
         if (!$this->replacesCharacters()) {
             return ['name' => $given, 'before' => $before, 'title' => $title, 'after' => $after];

@@ -103,6 +103,9 @@ final class TitleFolderNameOptionsTest extends TestCase
         yield 'a title in brackets is cut where the media manager says it ends' => [20, 'Alpha [Beta] Gamma Delta Epsilon (2020)', 'Alpha [Beta] Gamma Delta Epsilon', 'Alpha [Beta]... (2020)'];
         yield 'a cut never ends inside braces' => [40, $melloi . ' (2019) {tvdb-366478}', $melloi, "Lord El-Melloi II's Case Files... (2019) {tvdb-366478}"];
         yield 'a title the name does not start with keeps the braces as the end' => [10, 'Other Name {Gamma} Delta Epsilon (2020)', 'Alpha {Gamma} Delta Epsilon', 'Other Name {Gamma} Delta Epsilon (2020)'];
+        yield 'a folder that writes the title in another case is found' => [40, "lord el-melloi ii's case files {rail zeppelin} grace note (2019) {tvdb-366478}", $melloi, "lord el-melloi ii's case files... (2019) {tvdb-366478}"];
+        yield 'a title whose colon the media manager deleted is found' => [25, 'Mobile Suit Gundam [The Witch from Mercury] Season Two (2022) {tvdb-1}', 'Mobile Suit Gundam: [The Witch from Mercury] Season Two', 'Mobile Suit Gundam... (2022) {tvdb-1}'];
+        yield 'a title whose colon the media manager wrote as a dash is found' => [25, 'Mobile Suit Gundam- [The Witch from Mercury] Season Two (2022) {tvdb-1}', 'Mobile Suit Gundam: [The Witch from Mercury] Season Two', 'Mobile Suit Gundam... (2022) {tvdb-1}'];
         yield 'a title with no braces keeps its year whole' => [16, 'Alpha Beta Gamma Delta (2020) {tvdb-1}', 'Alpha Beta Gamma Delta (2020)', 'Alpha Beta... (2020) {tvdb-1}'];
     }
 

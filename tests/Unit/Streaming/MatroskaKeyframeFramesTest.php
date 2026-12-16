@@ -232,6 +232,25 @@ final class MatroskaKeyframeFramesTest extends TestCase
         self::assertSame(1005, $first->getValue());
     }
 
+    /**
+     * The search for the first video block reads at most the clusters of the first minute after the
+     * first cluster, because a start and every seek of the player read it again, and a file whose
+     * video track holds no block for long would otherwise be read to its end each time.
+     */
+    public function testTheSearchForTheFirstVideoBlockEndsAMinuteIntoTheFile(): void
+    {
+        $audio = static fn(int $second): array => ['ticks' => $second * 1000, 'blocks' => [['track' => self::A, 'offset' => 0, 'bytes' => 30]]];
+        $video = static fn(int $second): array => ['ticks' => $second * 1000, 'blocks' => [['track' => self::V, 'offset' => 0, 'bytes' => 500, 'key' => true, 'cue' => false]]];
+        $frames = new MatroskaKeyframeFrames(self::createStub(LoggerInterface::class));
+        $within = $this->write(MatroskaClusterFixture::bytes([...array_map($audio, range(0, 59)), $video(60)]));
+        $past = $this->write(MatroskaClusterFixture::bytes([...array_map($audio, range(0, 60)), $video(61)]));
+
+        self::assertSame(60000, $frames->firstVideoTicks($within, $this->trackOf($within))->getValue());
+        $late = $frames->firstVideoTicks($past, $this->trackOf($past));
+        self::assertTrue($late->isSuccess(), $late->getMessage());
+        self::assertNull($late->getValue());
+    }
+
     public function testAFileWithNoVideoBlockHasNoFirstVideoTime(): void
     {
         $path = $this->write(MatroskaClusterFixture::bytes([['ticks' => 0, 'blocks' => [['track' => self::A, 'offset' => 0, 'bytes' => 30]]]]));

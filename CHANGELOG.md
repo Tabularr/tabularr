@@ -189,7 +189,8 @@ All notable changes to this project are documented here. The format follows
   Title, 50 at first, after a whole word, with three dots. The year and the tags, such as
   `{tvdb-371980}`, are never cut, and an ID tag never changes. A title that holds braces itself, such
   as `Lord El-Melloi II's Case Files {Rail Zeppelin} Grace note`, is cut where Sonarr or Radarr says
-  the title ends, and a cut never ends inside the braces. When a folder name holds no ID, a media
+  the title ends, also when the folder name writes the title in another case or writes its colon in
+  another of the ways Sonarr and Radarr offer, and a cut never ends inside the braces. When a folder name holds no ID, a media
   server could match the shorter name to another series or movie. Sonarr or Radarr moves the folder of
   a title it manages, so it holds the new name too. The folder keeps the name an option gave it in
   later runs, schedules, and Find Renamed Title Folders, which say which option gave it, and Rename
@@ -458,11 +459,23 @@ All notable changes to this project are documented here. The format follows
   the joined titles, as in `Pilot + The Second Ti...`, so Tabularr and Sonarr gave the file different
   names. Where a Naming Format names the file, it now keeps the first and the last title around `...`
   when both fit, else the first title before `...`, else a cut of the first title, as Sonarr does. The
-  room it keeps for the names of subtitle files stays as it was.
-- **Library — Move to Trash takes a video's NFO files with it.** Move to Trash of a film's video left
-  its `movie.nfo` in the title folder. A video now takes along the NFO file named for it, and the
-  folder's `movie.nfo` when no other video stays in the folder, and restoring the video puts them back.
-  An NFO file beside a video that stays, and a `tvshow.nfo` or `season.nfo`, stay where they are.
+  room it keeps for the names of subtitle files stays as it was. A title that itself holds ` + ` or
+  ` and `, as a clean title such as `Pride and Prejudice` does, leaves the name unable to say where one
+  title ends, so such joined titles are cut at their end, and a title that starts with a number range,
+  such as `1-800-Collect`, is not read as several episodes.
+- **UI — Restoring a file on the Trash page keeps the list.** A Restore button in the list of Settings,
+  Trash put the restore's answer, a line of raw data, in place of the whole list until the page was
+  loaded again. The list now stays, and the row says it is restored once the restore ends.
+- **Library — Move to Trash and Delete Title take NFO files with them.** Move to Trash of a film's
+  video left its `movie.nfo` in the title folder, and Delete Title left every NFO file of the title in
+  its folders. Move to Trash now takes along the NFO file named for a video, and the folder's
+  `movie.nfo` when no other video stays in the folder, while an NFO file beside a video that stays, and
+  a `tvshow.nfo` or `season.nfo`, stay where they are. Delete Title takes every NFO file of a folder in
+  which no video or audio file of another title stays, as a series' `tvshow.nfo`, its `season.nfo`
+  files, its episodes' NFO files, a film's `movie.nfo`, and an album's `album.nfo`, and from a folder
+  that holds another title's files only the NFO files named for a file it deleted. Both do so whether
+  Allow Tabularr to Write NFO Files is on or off. Restoring a file, or every file of a title, puts its
+  NFO files back, and an NFO file whose path another file took since stays in the trash.
 - **Processing — Keep Every Line no longer shows the lines it holds at the start all at once.** Lines
   a sync would move to before the start of the video, such as the signs of a cold open, were each held
   at 0:00 for their own length, so several showed at the same time. They now show one after another, in
@@ -470,12 +483,14 @@ All notable changes to this project are documented here. The format follows
   fit. The Keep button of such a line in Sync to Audio says so.
 - **Processing — A subtitle track whose text Tabularr failed to read says so.** Its Not all checked
   tooltip in New Subtitles said that Tabularr reads the text when it checks the track against the audio,
-  as if no read had been tried. It now says that the read failed, and that Review opens the subtitle in
-  Edit Subtitles, which reads it again once 5 minutes have passed since the failure.
+  as if no read had been tried. It now says that the read failed, and that the Review button opens the
+  track in Edit Subtitles, which reads it again once 5 minutes have passed since the failure.
 - **UI — An MKV without Cues whose video starts late shows the right first picture.** With ffmpeg 5.1,
   which Debian 12 ships, the first picture of such a video carried a wrong time in the player. Tabularr
   now reads where the video starts from its first video block, as it reads it from the Cues of other
-  files.
+  files. It looks for that block in the first minute after the file's first cluster, because it reads it
+  at every start and every seek, so a file whose video track holds no block for longer starts as before
+  and opens in a moment rather than after a read of the whole file.
 - **Connections — The Episode Matching card counts a slow server's files within a minute.** After you
   set an order on a media server that moved no file in the first minute and then moved them all, the
   card showed the counts of before the change until the read 5 minutes after it. Tabularr now reads the

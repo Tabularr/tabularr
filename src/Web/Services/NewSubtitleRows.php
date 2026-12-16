@@ -475,7 +475,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
      * failed to read from its video, and what the person can do. The track's read is not one that waits
      * for the check against the audio, so the sentence of {@see self::TRACK_NOT_CLEANED} would be wrong.
      */
-    public const string TRACK_READ_FAILED = 'Tabularr could not read the text of this track from the video, so the cleaner, the checks for long lines and text errors, and the language check have not run on it. Review opens it in Edit Subtitles, which reads it again once ' . (SettingsRegistry::EMBEDDED_TEXT_FAILURE_RETRY_SECONDS / 60) . ' minutes have passed since the read failed.';
+    public const string TRACK_READ_FAILED = 'Tabularr could not read the text of this track from the video, so the cleaner, the checks for long lines and text errors, and the language check have not run on it. The Review button opens the track in Edit Subtitles, which reads it again once ' . (SettingsRegistry::EMBEDDED_TEXT_FAILURE_RETRY_SECONDS / 60) . ' minutes have passed since the read failed.';
 
     /** Why the cleaner and the checks of the text cannot run on a text track whose text no tool can extract. */
     public const string TRACK_UNREADABLE = 'Tabularr could not read the text of this track from the video, so the cleaner, the checks for long lines and text errors, and the language check cannot run on it.';

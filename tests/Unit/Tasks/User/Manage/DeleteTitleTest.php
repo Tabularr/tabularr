@@ -483,9 +483,103 @@ final class DeleteTitleTest extends TestCase
     }
 
     /**
+     * A deleted series takes its tvshow.nfo, its season.nfo, and its episodes' NFO files to the
+     * trash, each recorded as a copy of a video it went with, and the emptied folders go.
+     */
+    public function testADeletedSeriesTakesItsNfoFilesToTheTrash(): void
+    {
+        [$batch, $paths] = $this->titleBatch(['S01E01', 'S01E02']);
+        $titleDir = $this->seriesDir . '/TV-MAIN-SD/Show (2020) {tvdb-123}';
+        foreach (['tvshow.nfo', 'Season 01/season.nfo', 'Season 01/Show (2020) - S01E01.nfo', 'Season 01/Show (2020) - S01E02.nfo'] as $name) {
+            file_put_contents($titleDir . '/' . $name, $name);
+        }
+
+        $this->task($this->removalReturning(Result::successWithBool(true)))->processBatch($batch);
+
+        $trash = $this->trashDir . '/DeleteTitle/Show (2020) {tvdb-123}/';
+        self::assertSame('tvshow.nfo', file_get_contents($trash . 'tvshow.nfo.trashed'));
+        self::assertSame('Season 01/season.nfo', file_get_contents($trash . 'Season 01/season.nfo.trashed'));
+        self::assertFileExists($trash . 'Season 01/Show (2020) - S01E02.nfo.trashed');
+        self::assertDirectoryDoesNotExist($titleDir, 'The title folder holds nothing now, so it goes.');
+        $nfo = [];
+        foreach ($this->trashMoves->owed as $owed) {
+            if (str_ends_with($owed['source'], '.nfo')) {
+                $nfo[basename($owed['source'])] = [$owed['hint']?->originalPath === $owed['source'], $owed['hint']?->heldTitlePath];
+            }
+        }
+        ksort($nfo);
+        self::assertSame([
+            'Show (2020) - S01E01.nfo' => [true, null],
+            'Show (2020) - S01E02.nfo' => [true, null],
+            'season.nfo'               => [true, null],
+            'tvshow.nfo'               => [true, null],
+        ], $nfo, 'Each NFO file is a copy recorded with its path, so a restore puts it back.');
+        self::assertFileDoesNotExist($paths[0]);
+    }
+
+    /** A deleted film takes its movie.nfo and the NFO named for its video. */
+    public function testADeletedFilmTakesItsMovieNfoAndItsOwnNfo(): void
+    {
+        $folder = $this->moviesDir . '/Sintel (2010)';
+        mkdir($folder, 0777, true);
+        foreach (['Sintel (2010).mkv', 'Sintel (2010).nfo', 'movie.nfo'] as $name) {
+            file_put_contents($folder . '/' . $name, $name);
+        }
+        $file = new TaskRunFile($folder . '/Sintel (2010).mkv');
+
+        $this->task($this->removalReturning(Result::noOp('none')), removeFromMediaManager: false)->processBatch(new BatchContext([$file]));
+
+        $trash = $this->trashDir . '/DeleteTitle/Sintel (2010)/';
+        self::assertSame('movie.nfo', file_get_contents($trash . 'movie.nfo.trashed'));
+        self::assertSame('Sintel (2010).nfo', file_get_contents($trash . 'Sintel (2010).nfo.trashed'));
+        self::assertDirectoryDoesNotExist($folder);
+    }
+
+    /** A title whose removal was refused keeps its NFO files with the files put back. */
+    public function testATitlePutBackKeepsItsNfoFiles(): void
+    {
+        [$batch, $paths] = $this->titleBatch(['S01E01']);
+        $titleDir = $this->seriesDir . '/TV-MAIN-SD/Show (2020) {tvdb-123}';
+        file_put_contents($titleDir . '/tvshow.nfo', 'show');
+
+        $this->task($this->removalReturning(Result::commandFailure('refused')))->processBatch($batch);
+
+        self::assertFileExists($paths[0]);
+        self::assertSame('show', file_get_contents($titleDir . '/tvshow.nfo'));
+    }
+
+    /** A folder that holds another title's video keeps that title's NFO files and the folder's own. */
+    public function testAFolderOfSeveralFilmsKeepsTheOtherFilmsNfoFiles(): void
+    {
+        $folder = $this->moviesDir . '/Films';
+        mkdir($folder, 0777, true);
+        foreach (['Film A (2001).mkv', 'Film A (2001).nfo', 'Film B (2002).mkv', 'Film B (2002).nfo', 'movie.nfo'] as $name) {
+            file_put_contents($folder . '/' . $name, $name);
+        }
+        $file = new TaskRunFile($folder . '/Film A (2001).mkv');
+
+        $this->task($this->removalReturning(Result::noOp('none')), removeFromMediaManager: false)->processBatch(new BatchContext([$file]));
+
+        self::assertFileDoesNotExist($folder . '/Film A (2001).nfo');
+        self::assertFileExists($folder . '/Film B (2002).nfo');
+        self::assertFileExists($folder . '/movie.nfo');
+    }
+
+    /** A dry run moves no NFO file. */
+    public function testADryRunMovesNoNfoFile(): void
+    {
+        [$batch] = $this->titleBatch(['S01E01']);
+        $titleDir = $this->seriesDir . '/TV-MAIN-SD/Show (2020) {tvdb-123}';
+        file_put_contents($titleDir . '/tvshow.nfo', 'show');
+
+        $this->task($this->removalReturning(Result::noOp('none')), dryRun: true)->processBatch($batch);
+
+        self::assertFileExists($titleDir . '/tvshow.nfo');
+    }
+
+    /**
  * `rmdir()` refuses a directory that is not empty, and that refusal is a feature: a
- * folder still holding artwork or an .nfo this app never tracked keeps everything,
- * including itself.
+ * folder still holding artwork this app never tracked keeps everything, including itself.
  */
     public function testAFolderStillHoldingAnUntrackedFileSurvives(): void
     {

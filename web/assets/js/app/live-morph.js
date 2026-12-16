@@ -279,6 +279,24 @@ export function processInside(region) {
 }
 
 /**
+ * Whether the element that sent the request asks HTMX to swap nothing, as a button inside a live
+ * region that only queues a job does with `hx-swap="none"`. Its answer is not the region's, so the
+ * region keeps its rows, and HTMX swaps nothing.
+ *
+ * @param {SwapDetail & {requestConfig?: {elt?: Element}, elt?: Element}} detail
+ * @returns {boolean}
+ */
+function swapsNothing(detail) {
+    if (detail.swapOverride) {
+        return detail.swapOverride.trim().startsWith("none");
+    }
+    const sender = detail.requestConfig?.elt ?? detail.elt;
+    const swap = sender instanceof Element ? sender.closest("[hx-swap]")?.getAttribute("hx-swap") ?? "" : "";
+
+    return swap.trim().startsWith("none");
+}
+
+/**
  * The `htmx:beforeSwap` listener. A swap into an opted-in region is patched, and HTMX is told
  * to swap nothing. A swap into any other target has its out-of-band parts that aim at a live
  * region patched, and HTMX swaps the rest.
@@ -296,6 +314,9 @@ export function onLiveMorphBeforeSwap(event) {
     }
     if (!target.hasAttribute(LIVE_MORPH_ATTRIBUTE)) {
         detail.serverResponse = patchOutOfBandLiveRegions(detail.serverResponse);
+        return;
+    }
+    if (swapsNothing(detail)) {
         return;
     }
     const select = detail.selectOverride || target.getAttribute("hx-select") || "";

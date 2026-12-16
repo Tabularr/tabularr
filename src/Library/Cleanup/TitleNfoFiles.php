@@ -1,0 +1,171 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Library\Cleanup;
+
+use App\Core\Files\FilesystemLink;
+use App\Core\Files\FolderListing;
+use App\Core\Files\NfoWriteGate;
+use App\Core\Files\TrashDirectoryNames;
+use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\PathNormalizer;
+use App\Library\Extensions\FileTypeService;
+use App\Library\Rename\SidecarFiles;
+
+/**
+ * The NFO files a deleted title leaves in its folders, which Delete Title takes to the trash with
+ * the title's videos and audio files, each with the file whose restore puts it back.
+ *
+ * A folder in which no video or audio file stays, in it or in a folder below it, is the deleted
+ * title's alone, so every NFO file in it goes: a series' `tvshow.nfo`, a season's `season.nfo`, a
+ * film's `movie.nfo`, an album's `album.nfo`, and the NFO files of its episodes and films. A
+ * folder in which such a file stays holds the files of another title, or a file the title kept,
+ * so only the NFO files named for a file the run moved from it go, and every other NFO file in it
+ * stays with the file that stays. An NFO file named for a file goes with that file, and any other
+ * NFO file goes with the first file the run moved from its folder or from a folder below it, so
+ * restoring that file, or the whole title, puts it back into a folder the restore made again.
+ */
+final class TitleNfoFiles
+{
+    /**
+     * The NFO files to take to the trash, each as its path and the path of the file it goes with,
+     * in the order of `$folders` and then of each folder's listing. `$movedFiles` are the paths of
+     * the files the run moved to the trash, which have left their folders, in the order the run
+     * moved them, of which only the videos and audio files take NFO files, and `$folders` are the
+     * folders those files left with each folder above them up to the title's folder. A folder that
+     * cannot be listed gives nothing, so its NFO files stay.
+     *
+     * @param list<string> $movedFiles
+     * @param list<string> $folders
+     * @return list<array{string, string}>
+     */
+    public static function leftBy(array $movedFiles, array $folders): array
+    {
+        $media = [];
+        foreach ($movedFiles as $path) {
+            if (self::isMedia(PathNormalizer::baseName($path))) {
+                $media[] = PathNormalizer::normalize($path);
+            }
+        }
+        if ($media === []) {
+            return [];
+        }
+
+        $taken = [];
+        $seen = [];
+        foreach ($folders as $folder) {
+            $folder = PathNormalizer::normalize($folder);
+            $key = PathNormalizer::onDiskKey($folder);
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $below = array_values(array_filter($media, static fn(string $file): bool => PathNormalizer::isAncestorOrEqualOnDisk($folder, dirname($file))));
+            $names = $below === [] ? [] : self::fileNames($folder);
+            if ($names === []) {
+                continue;
+            }
+            $here = array_values(array_filter($below, static fn(string $file): bool => PathNormalizer::equalsOnDisk(dirname($file), $folder)));
+            $owners = self::namedOwners($here, $names);
+            $whole = !self::holdsMedia($folder);
+            foreach ($names as $name) {
+                if (!NfoWriteGate::names($name)) {
+                    continue;
+                }
+                $owner = $owners[$name] ?? ($whole ? $below[0] : null);
+                if ($owner !== null) {
+                    $taken[] = [PathNormalizer::join($folder, $name), $owner];
+                }
+            }
+        }
+
+        return $taken;
+    }
+
+    /** Whether the file name's extension is a video or an audio extension in {@see FileTypeService}. */
+    public static function isMedia(string $name): bool
+    {
+        $dot = strrpos($name, '.');
+        $category = $dot !== false && $dot > 0 ? FileTypeService::getCategory(substr($name, $dot + 1)) : '';
+
+        return $category === FileTypeService::CATEGORY_VIDEO || $category === FileTypeService::CATEGORY_AUDIO;
+    }
+
+    /**
+     * The video each NFO file of the folder is named for, among the videos the run moved from it,
+     * read as {@see SidecarFiles::sidecarNames()} reads a sidecar, with the moved videos listed
+     * again so a longer name of one of them keeps its own NFO file. No NFO file is named for a
+     * track of an album, so an audio file owns none here.
+     *
+     * @param list<string> $here
+     * @param list<string> $names
+     * @return array<string, string>
+     */
+    private static function namedOwners(array $here, array $names): array
+    {
+        $listing = [...$names, ...array_map(static fn(string $file): string => PathNormalizer::baseName($file), $here)];
+        $owners = [];
+        foreach ($here as $file) {
+            foreach (SidecarFiles::sidecarNames(PathNormalizer::baseName($file), $listing) as $name) {
+                if (NfoWriteGate::names($name)) {
+                    $owners[$name] ??= $file;
+                }
+            }
+        }
+
+        return $owners;
+    }
+
+    /**
+     * The names of the files in the folder, or none when it cannot be listed.
+     *
+     * @return list<string>
+     */
+    private static function fileNames(string $folder): array
+    {
+        $entries = @FolderListing::scan(WindowsLongPath::forPhp($folder));
+        if ($entries === false) {
+            return [];
+        }
+        $names = [];
+        foreach ($entries as $entry) {
+            if ($entry !== '.' && $entry !== '..' && is_file(WindowsLongPath::forPhp(PathNormalizer::join($folder, $entry)))) {
+                $names[] = $entry;
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * Whether a video or an audio file stays in the folder or in a folder below it. A linked folder
+     * and the trash's own folder are not looked into, a trashed copy is neither because its name
+     * ends in {@see TrashDirectoryNames::SUFFIX}, and a folder that cannot be listed counts as one
+     * that holds one, so a guess never takes an NFO file another title may need.
+     */
+    private static function holdsMedia(string $folder): bool
+    {
+        $entries = @FolderListing::scan(WindowsLongPath::forPhp($folder));
+        if ($entries === false) {
+            return true;
+        }
+        foreach ($entries as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+            $path = PathNormalizer::join($folder, $entry);
+            if (!is_dir(WindowsLongPath::forPhp($path))) {
+                if (self::isMedia($entry)) {
+                    return true;
+                }
+                continue;
+            }
+            if ($entry !== TrashDirectoryNames::DIRECTORY && !FilesystemLink::isLink($path) && self::holdsMedia($path)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

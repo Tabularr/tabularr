@@ -50,7 +50,8 @@ final readonly class FileNameTitle
      * `$kind` says what the title is the title of, so a report can name it. `$joiner` is what
      * joins the titles of the episodes of a name a template wrote for two or more episodes,
      * ` + ` for `{Episode Title}` and ` and ` for `{Episode CleanTitle}` as Sonarr joins them,
-     * and empty for any other name.
+     * and empty for any other name. `$episodes` is how many episodes the name's numbers outside
+     * the title count, and 0 for a name with no joiner.
      */
     public function __construct(
         public string $before,
@@ -59,13 +60,16 @@ final readonly class FileNameTitle
         public int $minimum,
         public FileNameTitleKind $kind = FileNameTitleKind::Other,
         public string $joiner = '',
+        public int $episodes = 0,
     ) {}
 
     /**
      * The titles of the episodes the title joins, in their order, when a template wrote the name
      * for two or more episodes and the title holds two or more of them, and none otherwise. Sonarr
      * writes the title of two episodes once when the two have one title, so a name of two episodes
-     * can hold one title.
+     * can hold one title. A title of its own can hold the joiner too, as `Pride and Prejudice`
+     * does, and the name then holds more pieces than episodes and cannot say where one title ends,
+     * so it gives none and the joined titles are cut at their end as one title is.
      *
      * @return list<string>
      */
@@ -76,7 +80,7 @@ final readonly class FileNameTitle
         }
         $titles = explode($this->joiner, $this->title);
 
-        return count($titles) >= 2 ? $titles : [];
+        return count($titles) >= 2 && count($titles) <= $this->episodes ? $titles : [];
     }
 
     /** A configured title token takes precedence over the protected token scan. */
@@ -92,8 +96,11 @@ final readonly class FileNameTitle
         $configured = self::fromFormat($stem, $format);
         if ($configured !== null) {
             [$start, $length, $episode, $clean] = $configured;
+            // The episode numbers are read outside the title token, because a title such as
+            // `1-800-Collect` can look like a range of episodes.
+            $episodes = $episode ? max(self::episodesIn(substr($stem, 0, $start)), self::episodesIn(substr($stem, $start + $length))) : 0;
             [$start, $length] = self::titleSpan($stem, $start, $start + $length);
-            $joiner = $episode && preg_match(self::SEVERAL_EPISODES, $stem) === 1 ? ($clean ? ' and ' : ' + ') : '';
+            $joiner = $episodes >= 2 ? ($clean ? ' and ' : ' + ') : '';
             return self::span(
                 $name,
                 $start,
@@ -101,6 +108,7 @@ final readonly class FileNameTitle
                 $episode ? SettingsRegistry::FILE_NAME_EPISODE_MIN_TITLE : SettingsRegistry::FILE_NAME_MOVIE_MIN_TITLE,
                 $episode ? FileNameTitleKind::Episode : FileNameTitleKind::Movie,
                 $joiner,
+                $joiner === '' ? 0 : $episodes,
             );
         }
 
@@ -111,6 +119,30 @@ final readonly class FileNameTitle
         [$start, $length] = self::titleSpan($stem, $start, strlen($stem));
 
         return self::span($name, $start, $length, $minimum, $kind);
+    }
+
+    /**
+     * How many episodes the most numerous {@see SEVERAL_EPISODES} numbering in the text counts, or
+     * 0 when it holds none. A range such as `S01E01-E03` or `107-109` counts every episode from its
+     * first to its last, and a list such as `S01E01E02E03` each one it names.
+     */
+    private static function episodesIn(string $text): int
+    {
+        if (preg_match_all(self::SEVERAL_EPISODES, $text, $matches) < 1) {
+            return 0;
+        }
+        $most = 0;
+        foreach ($matches[0] as $numbering) {
+            preg_match_all('/\d+/', (string) preg_replace('/S\d+|\d+x/i', '', $numbering), $numbers);
+            $listed = array_map('intval', $numbers[0]);
+            if (count($listed) < 2) {
+                continue;
+            }
+            $span = $listed[count($listed) - 1] - $listed[0] + 1;
+            $most = max($most, count($listed), $span > 0 && $span <= 100 ? $span : 0);
+        }
+
+        return $most;
     }
 
     /** Finds a separate title before the first year or episode marker and the primary title. */
@@ -217,12 +249,12 @@ final readonly class FileNameTitle
     }
 
     /** Separators surrounding the title stay outside its removable span. */
-    private static function span(string $name, int $start, int $length, int $minimum, FileNameTitleKind $kind, string $joiner = ''): self
+    private static function span(string $name, int $start, int $length, int $minimum, FileNameTitleKind $kind, string $joiner = '', int $episodes = 0): self
     {
         $raw = substr($name, $start, $length);
         $leading = strlen($raw) - strlen(ltrim($raw, ' ._-'));
         $title = rtrim(substr($raw, $leading), ' _-');
 
-        return new self(substr($name, 0, $start + $leading), $title, substr($name, $start + $leading + strlen($title)), $minimum, $kind, $joiner);
+        return new self(substr($name, 0, $start + $leading), $title, substr($name, $start + $leading + strlen($title)), $minimum, $kind, $joiner, $episodes);
     }
 }

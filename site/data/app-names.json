@@ -2049,7 +2049,7 @@
         },
         "b03d51b3": {
             "label": "Delete Title",
-            "description": "Every file the library holds of a title goes to the trash, and the folders left empty are removed. The series, movie, or album can also be removed from its media manager so it is not downloaded again.",
+            "description": "Every file the library holds of a title goes to the trash with the NFO files of its folders, and the folders left empty are removed. The series, movie, or album can also be removed from its media manager so it is not downloaded again.",
             "icon": "fa-folder-minus"
         },
         "b299c95a": {
