@@ -812,6 +812,33 @@ final class FileStreamControllerTest extends TestCase
         self::assertCount(1, $supervisor->commands, 'The request past the end started no run.');
     }
 
+    /**
+     * 685 1: a click at 10:00 of a file of which 2:50 has been copied gets the segment of a restart
+     * that found the last keyframe at 2:40 and read to 2:50. It is marked as the newest part there
+     * is, so the player goes back to it, and not as the last one, so the stream goes on. A segment
+     * of a run that reached the time asked for carries no mark.
+     */
+    public function testTheNewestPartOfAFileStillBeingCopiedIsMarkedEarlierAndNotLast(): void
+    {
+        $this->mediaFileRepository->method('findFileById')->willReturn(FileLookup::found($this->mediaFile($this->insideFile)));
+        $controller = $this->controller(processSupervisor: new FakeHlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class))));
+        $folder = $this->guessedSession($controller, [], self::ENDED_LOCK, true);
+        file_put_contents($folder . '/' . HlsSessionManager::RESTART_FILE, 'idx:150 seek:160.000');
+        file_put_contents($folder . '/' . HlsSessionManager::RUN_LIST_FILE, "#EXTM3U\n#EXTINF:10.000000,\nseg_00150.ts\n#EXT-X-ENDLIST\n");
+        file_put_contents($folder . '/seg_00150.ts', self::picture());
+        $this->sessionManager->stampSource($folder, $this->insideFile);
+        file_put_contents($this->insideFile, 'more of the copy', FILE_APPEND);
+
+        $newest = $this->segment($controller, 150);
+        file_put_contents($folder . '/' . HlsSessionManager::RESTART_FILE, 'idx:150 seek:596.000');
+        $reached = $this->segment($controller, 150);
+        $this->forgetSession($folder);
+
+        self::assertSame('1', $newest->getHeaders()[FileStreamController::EARLIER_SEGMENT_HEADER] ?? null);
+        self::assertArrayNotHasKey(FileStreamController::LAST_SEGMENT_HEADER, $newest->getHeaders());
+        self::assertArrayNotHasKey(FileStreamController::EARLIER_SEGMENT_HEADER, $reached->getHeaders());
+    }
+
     /** @return iterable<string, array{string, bool, list<float>}> */
     public static function runsThatDidNotReachTheEnd(): iterable
     {

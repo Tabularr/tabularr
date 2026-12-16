@@ -1309,8 +1309,7 @@ class TaskHandler
         if ($this->deferDrainAndPublish) {
             return;
         }
-        $this->mercurePublisher->publishJobQueued($jobId, $taskKey, JobLifecycle::Queued->value)
-            ->log($this->resultHandler, __METHOD__);
+        $this->mercurePublisher->publishJobStartMoved($jobId, $taskKey)->log($this->resultHandler, __METHOD__);
     }
 
     /**

@@ -418,6 +418,19 @@ describe('updateTaskActivityProgress()', () => {
         expect(window.htmx.trigger).toHaveBeenCalledWith(activeResults, 'refresh');
     });
 
+    // 690 1: a run that waits behind another run, whose start a repeated folder notification moves
+    // later, may wait for its start time now, so its card is read again and leaves while it waits.
+    it('reads Active Now again when the start of a queued run moves later', () => {
+        activeResults.innerHTML = `
+            <div id="td-active-job-42" class="td-run td-is-queued is-queued" data-task-status="queued" data-task-active-card>
+                <span class="td-progress-pct">0%</span>
+            </div>`;
+
+        updateTaskActivityProgress({task_job_id: 42, status: 'queued', percent: 0, message: 'Job queued.', start_moved: true});
+
+        expect(window.htmx.trigger).toHaveBeenCalledWith(activeResults, 'refresh');
+    });
+
     // A run that waits behind another run keeps its card, and its events change it in place.
     it('leaves the card of a run that waits behind another run in place', () => {
         activeResults.innerHTML = `

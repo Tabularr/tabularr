@@ -93,6 +93,11 @@ final class TaskHandlerScanJoinTest extends TestCase
 
             return Result::success();
         });
+        $publisher->method('publishJobStartMoved')->willReturnCallback(function (int $jobId): Result {
+            $this->published[] = [$jobId, 'start moved'];
+
+            return Result::success();
+        });
 
         $this->handler = new TaskHandler(
             $registry,
@@ -323,7 +328,7 @@ final class TaskHandlerScanJoinTest extends TestCase
 
         self::assertSame($first, self::jobIdOf($this->handler->launchDelayed($input + ['target_paths' => ['/media/Movies/Three']], SettingsRegistry::WEBHOOK_DIRECTORY_SETTLE_SECONDS)));
 
-        self::assertSame([[$first, 'queued']], $this->published, 'The open pages were not told the scan waits again.');
+        self::assertSame([[$first, 'start moved']], $this->published, 'The open pages were not told the scan waits again.');
     }
 
     /** A launch with no wait of its own leaves the start of the scan it joins, so nothing is sent. */

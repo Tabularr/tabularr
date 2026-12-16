@@ -54,8 +54,23 @@ final class FileStreamController
      */
     public const string LAST_SEGMENT_HEADER = 'X-Tabularr-Last-Segment';
 
+    /**
+     * The header of a segment that holds the newest part of the video there is, which ends well
+     * before the time it was asked for, as a click past what has been copied of a file still being
+     * copied finds. The player moves back to it, which watchStreamEnd() in app/player-mount does, and
+     * the stream goes on, so a later click plays what has been copied by then.
+     */
+    public const string EARLIER_SEGMENT_HEADER = 'X-Tabularr-Earlier-Segment';
+
     /** How long a segment that ends near the end of the file waits for ffmpeg to say it is the last. */
     private const float END_WAIT_SECONDS = 1.0;
+
+    /**
+     * How far before the time asked for a run must have ended for its segment to be the newest
+     * part there is. A restart begins a segment and a keyframe before that time, so a run of a file
+     * that holds the time writes up to it, and a run that ended this far before it found no more.
+     */
+    private const float EARLIER_SECONDS = 30.0;
 
     public function __construct(
         private readonly MonotonicClock $monotonicClock,
@@ -421,9 +436,41 @@ final class FileStreamController
 
         $response = Response::serveFile($assetPath, $contentType, 0, $request->getHeader('range'));
 
-        return $requestedSegIdx !== null && $this->isLastSegment($hlsDir, $layout, $requestedSegIdx)
-            ? $response->withHeader(self::LAST_SEGMENT_HEADER, '1')
-            : $response;
+        return match (true) {
+            $requestedSegIdx === null => $response,
+            $this->isLastSegment($hlsDir, $layout, $requestedSegIdx) => $response->withHeader(self::LAST_SEGMENT_HEADER, '1'),
+            $this->isEarlierSegment($hlsDir, $layout, $requestedSegIdx) => $response->withHeader(self::EARLIER_SEGMENT_HEADER, '1'),
+            default => $response,
+        };
+    }
+
+    /**
+     * Whether the segment that answers a request holds the newest part of the video there is, and
+     * that part ends well before the time asked for: its run wrote it, ended by itself, and wrote
+     * nothing within {@see EARLIER_SECONDS} of that time. A file still being copied gives such a
+     * segment for a click past what has been copied, which {@see HlsSessionManager::lastRun()} never
+     * takes for the end of the file. A run that is still at work is waited for a moment, because
+     * ffmpeg ends right after the last segment of what it could read.
+     */
+    private function isEarlierSegment(string $hlsDir, ?HlsSegmentLayout $layout, int $requestedSegIdx): bool
+    {
+        if ($layout !== null) {
+            return false;
+        }
+        $asked = $this->askedTime($hlsDir, null, $requestedSegIdx);
+        $run = $this->hlsSessionManager->lastRun($hlsDir);
+        $behind = static fn(HlsEncodeRun $run): bool => $run->hasSegments() && $requestedSegIdx >= $run->firstIndex
+            && $requestedSegIdx <= $run->lastIndex && $run->end < $asked - self::EARLIER_SECONDS;
+        if (!$behind($run)) {
+            return false;
+        }
+        $waitUntil = $this->monotonicClock->now() + self::END_WAIT_SECONDS;
+        while (!$run->isOver() && $behind($run) && $this->monotonicClock->now() < $waitUntil) {
+            usleep(50000);
+            $run = $this->hlsSessionManager->lastRun($hlsDir);
+        }
+
+        return $run->isOver() && !$run->reachedTheEnd && $behind($run);
     }
 
     /**

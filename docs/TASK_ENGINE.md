@@ -473,9 +473,11 @@ A run whose start moves later goes the other way, and is announced the same way.
 that joins a waiting run, as Bazarr's folder webhook does for each file it writes into one folder,
 moves the run's start out through `TaskQueueRepository::deferQueuedJob()`, or through
 `joinQueuedScan()` for a scan, and a run whose start had come while it waited behind another run
-had a card, a chip, and a place in the top bar's count. `TaskHandler` sends a `queued` event when
-that write moved the start, which `QueuedJobDeferral::Moved` and `JoinedScan::$startMoved` say, so
-the pages read themselves again and leave the run out until its new start. A repeat that leaves the
+had a card, a chip, and a place in the top bar's count. `TaskHandler` sends a `queued` event with
+`start_moved` when that write moved the start, which `QueuedJobDeferral::Moved` and
+`JoinedScan::$startMoved` say, so Active Now and the chips read themselves again rather than change
+the run's card in place, as they do for the other events of a queued run, and the top bar reads its
+count again, and each leaves the run out until its new start. A repeat that leaves the
 start where it was sends nothing, and a launch made while a page renders sends no event at all.
 
 Only what is shown changes. `TaskJobRepository::listActiveJobs()` and `countActiveJobs()` still

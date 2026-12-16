@@ -107,6 +107,11 @@ final class TaskHandlerJoinTest extends TestCase
 
             return Result::success();
         });
+        $publisher->method('publishJobStartMoved')->willReturnCallback(function (int $jobId): Result {
+            $this->published[] = [$jobId, 'start moved', null];
+
+            return Result::success();
+        });
 
         $this->handler = new TaskHandler(
             $registry,
@@ -212,7 +217,7 @@ final class TaskHandlerJoinTest extends TestCase
         $startsAt = DbClock::parse(Cast::toString($this->db->querySingle('SELECT not_before FROM jobs WHERE id = ' . $waiting)));
         self::assertNotNull($startsAt);
         self::assertGreaterThan(time(), $startsAt, 'The repeat did not move the run\'s start.');
-        self::assertSame([[$waiting, 'queued', null]], $this->published, 'The open pages were not told the run waits again.');
+        self::assertSame([[$waiting, 'start moved', null]], $this->published, 'The open pages were not told the run waits again.');
     }
 
     /** A repeat that leaves the start where it was changes nothing a page shows, so nothing is sent. */

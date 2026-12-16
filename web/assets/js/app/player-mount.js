@@ -1249,6 +1249,9 @@ export function configureShaka(player) {
 /** The header of the last segment, which is FileStreamController::LAST_SEGMENT_HEADER in lower case. */
 const LAST_SEGMENT_HEADER = "x-tabularr-last-segment";
 
+/** The header of the newest segment of a file still being copied, FileStreamController::EARLIER_SEGMENT_HEADER in lower case. */
+const EARLIER_SEGMENT_HEADER = "x-tabularr-earlier-segment";
+
 /**
  * Ends a converted stream where the video really ends, and watches the segments of one player for
  * the last one.
@@ -1261,6 +1264,10 @@ const LAST_SEGMENT_HEADER = "x-tabularr-last-segment";
  * A seek past the real end finds no picture, and shaka only ever jumps forward to one. So once the
  * last segment is there, such a seek goes back to the first picture before the end.
  *
+ * A file that is still being copied has no last segment yet. A seek past what has been copied gets
+ * the newest part there is, which the server marks as earlier than asked, so the player goes back
+ * to it in the same way, and the stream goes on, because a later seek finds more.
+ *
  * @param {*} player the `shaka.Player`
  * @param {HTMLMediaElement} media
  * @param {() => void} [moved] told after the media was moved back, which no person asked for
@@ -1268,11 +1275,28 @@ const LAST_SEGMENT_HEADER = "x-tabularr-last-segment";
 export function watchStreamEnd(player, media, moved = () => undefined) {
     /** @type {Map<{startTime: number, endTime: number}, number>} the end each had in the playlist */
     const last = new Map();
+    /** @type {Set<{startTime: number, endTime: number}>} the segments that hold the newest part there is, earlier than asked */
+    const earlier = new Set();
+
+    /** Moves a seek that waits past the newest picture back to the first picture of the newest part. */
+    const backToNewest = () => {
+        const buffered = media.buffered;
+        const at = buffered.length - 1;
+        if (at >= 0 && media.currentTime >= buffered.end(at)) {
+            media.currentTime = buffered.start(at);
+            moved();
+        }
+    };
 
     player.getNetworkingEngine()?.registerResponseFilter((/** @type {*} */ _type, /** @type {*} */ response, /** @type {*} */ context) => {
         const segment = context?.segment;
         if (!segment) {
             return;
+        }
+        if (response.headers?.[EARLIER_SEGMENT_HEADER]) {
+            earlier.add(segment);
+        } else {
+            earlier.delete(segment);
         }
         if (response.headers?.[LAST_SEGMENT_HEADER]) {
             last.set(segment, last.get(segment) ?? segment.endTime);
@@ -1284,18 +1308,18 @@ export function watchStreamEnd(player, media, moved = () => undefined) {
     });
 
     player.addEventListener("segmentappended", (/** @type {*} */ event) => {
+        const newest = [...earlier].find((entry) => entry.startTime === event.start);
+        if (newest) {
+            earlier.delete(newest);
+            backToNewest();
+        }
         const segment = [...last.keys()].find((entry) => entry.startTime === event.start);
         if (!segment) {
             return;
         }
         // Shaka ends the stream when the last segment it took reaches the end of the playlist.
         segment.endTime = Number.POSITIVE_INFINITY;
-        const buffered = media.buffered;
-        const at = buffered.length - 1;
-        if (at >= 0 && media.currentTime >= buffered.end(at)) {
-            media.currentTime = buffered.start(at);
-            moved();
-        }
+        backToNewest();
     });
 }
 
