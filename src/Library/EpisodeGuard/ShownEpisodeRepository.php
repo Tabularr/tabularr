@@ -838,11 +838,11 @@ class ShownEpisodeRepository
         }
         $in = SqlBoundList::in('mi.media_title_id', $titleIds, new SqlPlaceholderAllocator());
         $rows = $this->runner->fetchAll(
-            /* sql-identifier: isLiveVideo() is literal SQL, and the series are a bound list */
+            /* sql-identifier: isLiveVideo() and the in-use predicate are literal SQL, and the series are a bound list */
             'SELECT mi.media_title_id, sf.connection_id, COUNT(DISTINCT mf.id) AS files
                FROM media_items mi
               CROSS JOIN media_files mf ON mf.media_item_id = mi.id AND ' . self::isLiveVideo('mf') . '
-              CROSS JOIN mediaserver_files sf ON sf.media_file_id = mf.id
+              CROSS JOIN mediaserver_files sf ON sf.media_file_id = mf.id AND ' . ConnectionInUseSql::predicate('sf.connection_id') . '
               WHERE ' . $in->sql . '
                 AND EXISTS (SELECT 1 FROM media_entry_items mei JOIN media_entries me ON me.id = mei.media_entry_id JOIN media_volumes mv ON mv.id = me.media_volume_id
                              WHERE mei.media_item_id = mi.id AND mv.number <> 0)

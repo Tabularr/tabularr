@@ -361,12 +361,14 @@ final class ServerShowsWrongRowTest extends TestCase
     public function testTheDialogSaysThatAServerShowsNoIdOfAFileSonarrManages(): void
     {
         $held = new HeldEpisode('The Amber Gate', ['The Amber Gate'], [], ['tmdb' => ['1']], 1, provedIds: ['tmdb' => ['1']], sonarrName: 'The Amber Gate', entryId: 1010, managed: true);
-        $html = static fn(array $ids): string => self::dialog(self::preview(new ServerEpisode('e1', 1, 1, $ids === [] ? 'local://e1' : 'tmdb://77', 'Some Show - 2020-12-04', '2020-12-04', $ids, paths: ['/tv/Some Show - 2020-12-04.mkv'], byFile: true), $held), type: 'Emby');
+        $shown = static fn(ServerEpisode $now): string => self::dialog(self::preview($now, $held), type: 'Emby');
+        $noId = $shown(new ServerEpisode('e1', 1, 1, 'local://e1', 'Some Show - 2020-12-04', '2020-12-04', paths: ['/tv/Some Show - 2020-12-04.mkv'], byFile: true));
+        $unlinked = $shown(new ServerEpisode('e1', 1, 1, 'tmdb://77', 'Some Show - 2020-12-04', '2020-12-04', ['tmdb' => ['77']], paths: ['/tv/Some Show - 2020-12-04.mkv'], byFile: true));
 
-        self::assertStringContainsString('Emby shows no episode ID for these files, so Tabularr cannot check which episode it shows for them.', $html([]));
-        self::assertStringNotContainsString('data-server-shows-uncompared', $html([]));
-        self::assertStringContainsString('data-server-shows-uncompared', $html(['tmdb' => ['77']]));
-        self::assertStringNotContainsString('data-server-shows-no-ids', $html(['tmdb' => ['77']]));
+        self::assertStringContainsString('Emby shows no episode ID for these files, so Tabularr cannot check which episode it shows for them.', $noId);
+        self::assertStringNotContainsString('data-server-shows-uncompared', $noId);
+        self::assertStringContainsString('data-server-shows-uncompared', $unlinked);
+        self::assertStringNotContainsString('data-server-shows-no-ids', $unlinked);
     }
 
     private static function dialog(OrderPreview $preview, string $shownOrder = '', string $type = 'Plex'): string
