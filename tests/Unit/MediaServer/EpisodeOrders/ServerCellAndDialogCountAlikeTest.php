@@ -143,6 +143,31 @@ final class ServerCellAndDialogCountAlikeTest extends LibraryMutationDatabaseTes
         self::assertCount(array_sum($expected), array_filter($listed, static fn(ServerShowsWrongRow $row): bool => $row->problem), 'The dialog lists the files the cell counts.');
     }
 
+    /**
+     * Sonarr has the second of two files named for an episode on another one, so Tabularr has it there, while
+     * the server goes by the file names and shows both as the episode they number. Plex keeps one row for both.
+     */
+    #[DataProvider('servers')]
+    public function testAFileSonarrHasOnAnotherEpisodeCountsAsShownWrong(string $service): void
+    {
+        $this->exec('UPDATE media_files SET media_item_id = 5 WHERE id = 22');
+        $right = [[1, [1], 'The Amber Gate', '1', '2024-01-01'], [3, [3], 'A Quiet Harbor', '3', '2024-03-01'], [5, [5], 'Ember', '5', '2024-05-01']];
+        $numbered = ['Salt and Copper', '2', '2024-02-01'];
+        $items = $service === 'plex' ? [...$right, [4, [3], 'Landfall', '4', '2024-04-01'], [2, [2, 22], ...$numbered]] : [...$right, [2, [2], ...$numbered], [2, [22], ...$numbered]];
+        $expected = ['another' => 1, 'missing' => 0, 'unknown' => $service === 'plex' ? 0 : 1];
+
+        self::assertSame($expected, $this->afterSync($service, $items), 'After a sync.');
+        self::assertSame($expected, self::counts(EpisodeServerShows::ofKeptRead($this->afterRead($service, $items), 'Attic', $service)), 'After a read.');
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function servers(): iterable
+    {
+        yield 'Plex' => ['plex'];
+        yield 'Jellyfin' => ['jellyfin'];
+        yield 'Emby' => ['emby'];
+    }
+
     /** The dialog says of a file the server says nothing of that it shows no ID, and never that it is not matched. */
     public function testTheDialogSaysAServerThatSaysNothingGivesNoId(): void
     {

@@ -18,9 +18,10 @@ use App\Core\Utils\RowCast;
  * row names the record of the file Sonarr has on it, `mediamanager_entries.remote_file_id`, and a
  * file's row its own record, `mediamanager_files.remote_file_id`.
  *
- * A file's media entry is the episode its name numbered when the scan found it, which is another one
- * where Sonarr kept a release's own name and a person or a scene mapping imported the file onto another
- * episode. Every reader that takes Sonarr's episode for what a file holds asks here, so the matcher,
+ * A scan puts a file it finds on the episode its name numbers, which is another one than Sonarr's where
+ * Sonarr kept a release's own name and a person or a scene mapping imported the file onto another episode,
+ * and on none where the name holds no number. {@see SonarrFilePlacer} then puts the file on Sonarr's episode
+ * as soon as a sync has read it, and until then the two differ. Every reader that takes Sonarr's episode for what a file holds asks here, so the matcher,
  * the card's warning, Reorder Files, and what a media server shows never disagree on it. A file whose
  * record no episode's row names is on the episode of its entry. See docs/METADATA_PROVIDERS.md "A file
  * Sonarr manages".
@@ -37,11 +38,14 @@ final readonly class SonarrFilePlacement
      *        thousands of files.
      * @param array<int, SonarrEpisode> $elsewhere The episode Sonarr has an entry's file on, by the entry,
      *        where it is another than the entry's own.
+     * @param array<int, non-empty-list<SonarrEpisode>> $misplaced The episodes Sonarr has each file on whose media
+     *        item holds other ones, or none, by the file's id.
      */
     private function __construct(
         private array $byFile,
         private array $pairs,
         private array $elsewhere,
+        private array $misplaced,
     ) {}
 
     /**
@@ -52,6 +56,18 @@ final readonly class SonarrFilePlacement
     public function ofFile(int $fileId): array
     {
         return $this->byFile[$fileId] ?? [];
+    }
+
+    /**
+     * The episodes Sonarr has each of these files on, for the files whose media item holds other
+     * episodes, or none, which {@see SonarrFilePlacer} puts right.
+     *
+     * @param list<int> $fileIds
+     * @return array<int, non-empty-list<SonarrEpisode>> By file.
+     */
+    public function misplaced(array $fileIds): array
+    {
+        return array_intersect_key($this->misplaced, array_fill_keys($fileIds, true));
     }
 
     /** The episode Sonarr has the entry's file on where it is another than the entry's own, null otherwise. */
@@ -139,19 +155,23 @@ final readonly class SonarrFilePlacement
         }
         unset($named);
         if ($episodes === []) {
-            return Result::successWithObject(new self([], [], []), 'No Sonarr row names a file record.', LogLevel::Debug);
+            return Result::successWithObject(new self([], [], [], []), 'No Sonarr row names a file record.', LogLevel::Debug);
         }
+        $holding = SqlBoundList::in('mi.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        // The read starts at the items and not at the episodes, because a file whose name holds no
+        // episode is on an item of its own with none.
         /* sql-identifier: the series are a bound list, and ConnectionInUseSql gives static SQL over a literal alias */
         $files = $runner->fetchAll(
             'SELECT mf.id AS media_file_id, me.id AS media_entry_id, mmf.connection_id, mmf.remote_file_id
-               FROM media_entries me
-              CROSS JOIN media_volumes mv ON mv.id = me.media_volume_id
-              CROSS JOIN media_entry_items mei ON mei.media_entry_id = me.id
-              CROSS JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
+               FROM media_items mi
+              CROSS JOIN media_files mf ON mf.media_item_id = mi.id AND mf.deleted_at IS NULL
               CROSS JOIN mediamanager_files mmf ON mmf.media_file_id = mf.id
-              WHERE ' . $titles->sql . ' AND mmf.remote_file_id IS NOT NULL AND ' . ConnectionInUseSql::predicate('mmf.connection_id') . '
+               LEFT JOIN media_entry_items mei ON mei.media_item_id = mi.id
+               LEFT JOIN media_entries me ON me.id = mei.media_entry_id
+               LEFT JOIN media_volumes mv ON mv.id = me.media_volume_id
+              WHERE ' . $holding->sql . ' AND mmf.remote_file_id IS NOT NULL AND ' . ConnectionInUseSql::predicate('mmf.connection_id') . '
               ORDER BY mf.id, mmf.connection_id, mv.number, me.number, me.id',
-            $titles->bindings,
+            $holding->bindings,
             'the Sonarr records of the files of some series',
             LogCategory::forClass(self::class),
         );
@@ -164,7 +184,10 @@ final readonly class SonarrFilePlacement
             $fileId = RowCast::int($row['media_file_id'] ?? null);
             $record = self::record($row);
             if (isset($episodes[$record]) && ($recordOf[$fileId] ??= $record) === $record) {
-                $entriesOf[$fileId][] = RowCast::int($row['media_entry_id'] ?? null);
+                $entriesOf[$fileId] ??= [];
+                if (($row['media_entry_id'] ?? null) !== null) {
+                    $entriesOf[$fileId][] = RowCast::int($row['media_entry_id']);
+                }
             }
         }
         unset($files);
@@ -173,7 +196,12 @@ final readonly class SonarrFilePlacement
         $pairs = [];
         $own = [];
         $elsewhere = [];
+        $misplaced = [];
         foreach ($entriesOf as $fileId => $entryIds) {
+            $on = array_map(static fn(SonarrEpisode $episode): int => $episode->entryId, $byFile[$fileId]);
+            if (array_diff($on, $entryIds) !== [] || array_diff($entryIds, $on) !== []) {
+                $misplaced[$fileId] = $byFile[$fileId];
+            }
             $paired = self::paired($entryIds, $byFile[$fileId]);
             foreach ($paired as $entryId => $episode) {
                 if ($episode->entryId === $entryId) {
@@ -189,7 +217,7 @@ final readonly class SonarrFilePlacement
         // another of its files is on, because what is read of an entry is read of that file too, as of one
         // that holds the file Sonarr has on it beside a copy whose release name numbers this episode.
         return Result::successWithObject(
-            new self($byFile, $pairs, array_diff_key($elsewhere, $own)),
+            new self($byFile, $pairs, array_diff_key($elsewhere, $own), $misplaced),
             'Episodes Sonarr has the files on read.',
             LogLevel::Debug,
         );

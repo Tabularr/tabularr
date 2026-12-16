@@ -9,8 +9,10 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\RowCast;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaWriteTransaction;
+use App\MediaProcessing\Subtitles\Checks\SubtitleCheckRepository;
 
 /**
  * Keeps a file's item with the file when a task gives the file another season or episode. A rename
@@ -28,6 +30,7 @@ readonly class RenumberedItems
         private MediaIdentityRepository $identity,
         private MediaItemIdentityResolver $resolver,
         private MediaWriteTransaction $transaction,
+        private SubtitleCheckRepository $checks,
     ) {}
 
     /**
@@ -47,11 +50,11 @@ readonly class RenumberedItems
     }
 
     /**
-     * Points the file's item at these episodes, for a file its media manager moved to other
-     * episodes, whose name may keep the old numbers.
+     * Puts the file on these episodes, for a file its media manager moved to other episodes, whose name
+     * may keep the old numbers, see {@see putOn()}.
      *
      * @param non-empty-list<int> $episodes
-     * @return Result<list<int>> The item's entries now.
+     * @return Result<list<int>> The entries the file is on now.
      */
     public function place(int $mediaFileId, int $season, array $episodes): Result
     {
@@ -62,15 +65,84 @@ readonly class RenumberedItems
         if ($item->getValue() < 1) {
             return Result::databaseFailure('The moved file has no item in the library.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
-        $shared = $this->identity->itemHoldsOtherMedia($item->getValue(), $mediaFileId);
+        $placed = $this->transaction->run(function () use ($mediaFileId, $item, $season, $episodes): Result {
+            $now = DbClock::now();
+            $entries = $this->resolver->entriesNumbered($item->getValue(), $season, $episodes, $now);
+            if ($entries->isFailure()) {
+                return $entries;
+            }
+            $put = $this->putOn($mediaFileId, $entries->getValue(), $now);
+
+            return $put->isFailure() ? $put : $entries;
+        });
+
+        return $placed instanceof Result ? $placed : Result::databaseFailure('The moved file was not put on its episodes.')->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Puts one file on exactly these entries of its title, whatever its name says, inside the caller's
+     * {@see MediaWriteTransaction}.
+     *
+     * The file joins the item those entries already have, so two files of one episode are versions of one
+     * item. Where they have none, the file's own item moves to them, which keeps the file and all that is
+     * on the item together, unless another video or audio file is on that item, which stays where it is
+     * while this file gets an item of its own. The entries the file leaves stay, because identity is
+     * durable. A file that joins another item takes its earlier versions at its path and the subtitle
+     * checks a person made on it along.
+     *
+     * @param non-empty-list<int> $entryIds In the order of their numbers.
+     * @return Result<array{before: list<int>, from: int, to: int}> The entries the file was on, its item
+     *     before, and its item now.
+     */
+    public function putOn(int $mediaFileId, array $entryIds, string $now): Result
+    {
+        $itemRead = $this->itemOf($mediaFileId);
+        if ($itemRead->isFailure()) {
+            return $itemRead;
+        }
+        $itemId = $itemRead->getValue();
+        $held = $this->identity->findMediaItemById($itemId);
+        if ($held->isFailure()) {
+            return $held;
+        }
+        $before = $this->identity->findEntryIdsForItem($itemId);
+        if ($before->isFailure()) {
+            return $before;
+        }
+        $shared = $this->identity->itemHoldsOtherMedia($itemId, $mediaFileId);
         if ($shared->isFailure()) {
             return $shared;
         }
-        $placed = $this->transaction->run(fn(): Result => $shared->getValue()
-            ? $this->joinEpisodes($mediaFileId, $item->getValue(), $season, $episodes, '')
-            : $this->resolver->renumberItemTo($item->getValue(), $season, $episodes, DbClock::now()));
+        $titleId = RowCast::int($held->getValue()['media_title_id'] ?? null);
+        if ($titleId < 1) {
+            return Result::databaseFailure('The moved file has no item in the library.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+        if (array_diff($before->getValue(), $entryIds) === [] && array_diff($entryIds, $before->getValue()) === []) {
+            return Result::successWithArray(['before' => $before->getValue(), 'from' => $itemId, 'to' => $itemId], 'The file is on these episodes already.', LogLevel::Debug);
+        }
+        $part = max(1, RowCast::int($held->getValue()['part_number'] ?? null));
+        $target = $shared->getValue()
+            ? $this->identity->findOrCreateEntryItem($titleId, $entryIds, $part, $now)
+            : $this->identity->findExactItemForEntries($titleId, $entryIds, $part);
+        if ($target->isFailure()) {
+            return $target;
+        }
+        $to = $target->getValue() ?? $itemId;
+        $moved = $to === $itemId
+            ? $this->identity->replaceItemEntryLinks($itemId, $titleId, $entryIds, $now)
+            : $this->joinItem($mediaFileId, $itemId, $to, RowCast::string($held->getValue()['kind'] ?? null) === MediaItemKind::DEDICATED);
 
-        return $placed instanceof Result ? $placed : Result::databaseFailure('The moved file\'s item was not renumbered.')->withCategory(LogCategory::forClass(self::class));
+        return $moved->isFailure() ? $moved : Result::successWithArray(['before' => $before->getValue(), 'from' => $itemId, 'to' => $to], 'The file is on these episodes.', LogLevel::Debug);
+    }
+
+    /** @return Result<int> */
+    private function joinItem(int $mediaFileId, int $from, int $to, bool $withEveryEarlierVersion): Result
+    {
+        // The checks are copied first, because the trigger that takes a subtitle's row along moves its own check.
+        $copied = $this->checks->copyOfVideo($mediaFileId, $from, $to);
+        $moved = $copied->isFailure() ? $copied : $this->identity->moveFileToItem($mediaFileId, $from, $to, $withEveryEarlierVersion);
+
+        return $moved->isFailure() || $withEveryEarlierVersion ? $moved : $this->identity->moveEarlierVersionsAtPath($mediaFileId, $from, $to);
     }
 
     /**
@@ -164,7 +236,7 @@ readonly class RenumberedItems
         if ($joined < 1) {
             return Result::databaseFailure('The episodes the file moved to could not be stored.')->withCategory(LogCategory::forClass(self::class));
         }
-        $moved = $this->identity->moveFileToItem($mediaFileId, $itemId, $joined, false);
+        $moved = $this->joinItem($mediaFileId, $itemId, $joined, false);
 
         return $moved->isFailure() ? $moved : $this->identity->findEntryIdsForItem($joined);
     }

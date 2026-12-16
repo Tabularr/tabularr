@@ -71,6 +71,27 @@ final readonly class RenumberedFileAnswers
     }
 
     /**
+     * Carries the choices of files of one series that Sonarr's placement put on other episodes, whose
+     * rows stayed the same. A file whose number of episodes changed carries none, as in {@see carry()}.
+     *
+     * @param array<int, array{before: list<int>, after: list<int>}> $files The entries of each file before and after, by file.
+     * @return Result<null>
+     */
+    public function carryPlaced(int $titleId, array $files): Result
+    {
+        $entries = [];
+        foreach ($files as $file) {
+            if (count($file['before']) === count($file['after'])) {
+                $entries += array_combine($file['before'], $file['after']);
+            }
+        }
+
+        return $entries === []
+            ? Result::success('No choice of a person to carry.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
+            : $this->carryInTitle($titleId, $entries, array_keys($files));
+    }
+
+    /**
      * @param array<int, int> $entries The entry each file has now by the one it had.
      * @param list<int> $movedFiles
      * @return Result<null>

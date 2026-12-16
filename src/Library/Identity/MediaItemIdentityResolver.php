@@ -11,9 +11,11 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Library\Extensions\FileTypeService;
 use App\Library\Paths\MediaTypeClassifier;
+use App\Library\Rename\SidecarFiles;
 use App\Library\Scanner\AbsoluteEpisodeName;
 use App\Library\Scanner\FilmFileRoleParser;
 use App\Library\Scanner\MediaKindEntryParsers;
@@ -305,7 +307,8 @@ class MediaItemIdentityResolver
                 );
             }
 
-            $companionItemId = $this->findEntryItemForCompanion($titleId, $volumeNumber, $entryNumbers, $partNumber);
+            $companionItemId = $this->itemOfItsPlacedVideo($titleId, $filePath, $mediaKind, $volumeNumber, $entryNumbers)
+                ?? $this->findEntryItemForCompanion($titleId, $volumeNumber, $entryNumbers, $partNumber);
             if ($companionItemId !== null) {
                 return $companionItemId;
             }
@@ -322,9 +325,13 @@ class MediaItemIdentityResolver
         }
 
         // A companion file, such as artwork, a subtitle, a cue sheet or an nfo, carries no media
-        // of its own, so it joins the title's own item rather than minting one per file, which is
+        // of its own, so it rides the video its name belongs to, and any other one joins the title's own item rather than minting one per file, which is
         // the shape a movie's sidecar has.
         if (!$this->carriesMedia($fileExtension)) {
+            $ofVideo = $volumeNumber === null ? $this->itemOfItsPlacedVideo($titleId, $filePath, $mediaKind, null, []) : null;
+            if ($ofVideo !== null) {
+                return $ofVideo;
+            }
             $result = $this->mediaIdentityRepository->findOrCreateTitleItem($titleId, 1, $now);
             return $result->isSuccess() ? $result->getValue() : 0;
         }
@@ -531,6 +538,16 @@ class MediaItemIdentityResolver
     }
 
     /**
+     * Whether a rename put these bytes at this path, see {@see MediaIdentityRepository::cameFromAnotherPath()}.
+     *
+     * @return Result<bool>
+     */
+    public function cameFromAnotherPath(int $titleId, string $filePath, ?string $edgeHash, int $fileSize): Result
+    {
+        return $this->mediaIdentityRepository->cameFromAnotherPath($titleId, $filePath, $edgeHash, $fileSize);
+    }
+
+    /**
      * Whether an item holds exactly these episodes, in order.
      *
      * @param list<int> $entryNumbers
@@ -587,27 +604,23 @@ class MediaItemIdentityResolver
     }
 
     /**
-     * Points an item at the episodes of these numbers in its title, found or created, as a rename
-     * does, for a file whose media manager moved it to other episodes while its name kept the old
-     * numbers.
+     * The entries of these numbers in the title of an item, found or created as a rename creates them,
+     * for a file whose media manager moved it to other episodes while its name kept the old numbers.
      *
      * @param non-empty-list<int> $entryNumbers
-     * @return Result<list<int>> The item's entries now.
+     * @return Result<non-empty-list<int>>
      */
-    public function renumberItemTo(int $mediaItemId, int $volumeNumber, array $entryNumbers, string $now): Result
+    public function entriesNumbered(int $mediaItemId, int $volumeNumber, array $entryNumbers, string $now): Result
     {
         $titleRead = $this->titleIdOfItem($mediaItemId);
         if ($titleRead->isFailure()) {
             return $titleRead;
         }
-        $titleId = $titleRead->getValue();
-        $entryIds = $titleId < 1 ? [] : $this->findOrCreateEntries($titleId, $volumeNumber, $entryNumbers, [], $now);
-        if ($entryIds === []) {
-            return Result::databaseFailure('The episodes the file moved to could not be stored.')->withCategory(LogCategory::forClass(self::class));
-        }
-        $linked = $this->mediaIdentityRepository->replaceItemEntryLinks($mediaItemId, $titleId, $entryIds, $now);
+        $entryIds = $titleRead->getValue() < 1 ? [] : $this->findOrCreateEntries($titleRead->getValue(), $volumeNumber, $entryNumbers, [], $now);
 
-        return $linked->isFailure() ? $linked : Result::successWithArray($entryIds, 'Item renumbered.', LogLevel::Debug);
+        return $entryIds === []
+            ? Result::databaseFailure('The episodes the file moved to could not be stored.')->withCategory(LogCategory::forClass(self::class))
+            : Result::successWithArray($entryIds, 'Episodes found.', LogLevel::Debug);
     }
 
     /**
@@ -704,6 +717,83 @@ class MediaItemIdentityResolver
     }
 
     /**
+     * The item of the video a companion of a series belongs to by its name, where the numbers in its
+     * name do not say it: the video is on other episodes than its name numbers, because Sonarr has it
+     * there, or its name holds no number, as a file named by its air date. Null where the numbers say
+     * it, or no such video is found, so the caller goes by them.
+     *
+     * The video is the one of the same folder, or of the folder above a `Subs` folder, whose name without its extension starts the companion's
+     * name, the longest such name. A companion that numbers its episode and starts with no video's whole
+     * name, as `Show.S01E02.en.srt` beside `Show.S01E02.720p.mkv`, belongs to the videos of its folder
+     * that start with the same words and number the same episode, when they are all on one item.
+     *
+     * @param list<int> $entryNumbers
+     */
+    private function itemOfItsPlacedVideo(int $titleId, string $filePath, ?MediaKind $mediaKind, ?int $volumeNumber, array $entryNumbers): ?int
+    {
+        if ($filePath === '' || $mediaKind !== MediaKind::Series) {
+            return null;
+        }
+        $path = PathNormalizer::normalize($filePath);
+        $folder = dirname($path);
+        $folder = (strtolower(basename($folder)) === SidecarFiles::SUBS ? dirname($folder) : $folder) . '/';
+        $name = basename($path);
+        $starts = self::startsOf($name);
+        $numbered = $volumeNumber !== null && $entryNumbers !== [];
+        $numbers = function (string $start) use ($folder, $mediaKind): array {
+            $read = $this->mediaKindEntryParsers->parse($mediaKind, $folder . $start . '.mkv', true);
+
+            return [$read->volumeNumber, $read->entryNumbers];
+        };
+        $words = $numbered ? array_find($starts, static fn(string $start): bool => $numbers($start) === [$volumeNumber, $entryNumbers]) : null;
+        if ($starts === [] || ($numbered && $words === null)) {
+            return null;
+        }
+        $videos = $this->mediaIdentityRepository->findLiveVideosNamed($titleId, $folder, $words === null ? $starts : [], $words);
+        if ($videos->isFailure()) {
+            $this->logger->warning('Read no video for the companion ' . LogText::path($filePath) . ': ' . $videos->getMessage(), LogCategory::forClass(self::class));
+
+            return null;
+        }
+        $items = [];
+        foreach ($videos->getValue() as $video) {
+            $stem = SidecarFiles::stem(basename($video['file_path']));
+            if (!$numbered || $numbers($stem) === [$volumeNumber, $entryNumbers]) {
+                $items[in_array($stem, $starts, true) ? strlen($stem) : 0][$video['media_item_id']] = true;
+            }
+        }
+        krsort($items);
+        $of = array_keys(array_first($items) ?? []);
+        if (count($of) !== 1) {
+            return null;
+        }
+        if (!$numbered) {
+            return $of[0];
+        }
+        $on = $this->isOnEpisodes($of[0], $volumeNumber, $entryNumbers);
+
+        return $on->isFailure() || $on->getValue() ? null : $of[0];
+    }
+
+    /**
+     * The starts of a file name that a video's name without its extension can be, the shortest first:
+     * the name up to each character that may follow it in a companion's name.
+     *
+     * @return list<string>
+     */
+    private static function startsOf(string $name): array
+    {
+        $starts = [];
+        for ($at = 1, $length = strlen($name); $at < $length; $at++) {
+            if (in_array($name[$at], SidecarFiles::SEPARATORS, true)) {
+                $starts[] = substr($name, 0, $at);
+            }
+        }
+
+        return $starts;
+    }
+
+    /**
      * The episode, track or film extra a companion file at $filePath names, found and never
      * created, or null when the file carries media or its item does not exist.
      *
@@ -723,11 +813,14 @@ class MediaItemIdentityResolver
         if ($grain === MediaKindGrain::Title) {
             return $titlePath === '' ? null : $this->findExtraItemForCompanion($titleId, $filePath, $titlePath);
         }
-        if ($mediaKind === null || $grain !== MediaKindGrain::VolumeAndEntry || $volumeNumber === null || $entryNumbers === []) {
+        if ($mediaKind === null || $grain !== MediaKindGrain::VolumeAndEntry) {
             return null;
         }
+        if ($volumeNumber === null || $entryNumbers === []) {
+            return $this->itemOfItsPlacedVideo($titleId, $filePath, $mediaKind, null, []);
+        }
 
-        return $this->findEntryItemForCompanion(
+        return $this->itemOfItsPlacedVideo($titleId, $filePath, $mediaKind, $volumeNumber, $entryNumbers) ?? $this->findEntryItemForCompanion(
             $titleId,
             $volumeNumber,
             $entryNumbers,

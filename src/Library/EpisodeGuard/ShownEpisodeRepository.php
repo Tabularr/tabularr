@@ -750,33 +750,16 @@ class ShownEpisodeRepository
         if ($onDisk->isFailure()) {
             return $onDisk;
         }
-        $in = SqlBoundList::in('oe.media_title_id', $titleIds, new SqlPlaceholderAllocator());
-        $rows = $this->runner->fetchAll(
-            /* sql-identifier: judged() and shownFiles() give static SQL over literal aliases, and the series are a bound list */
-            /* bulk-read-allow: one row per series and media server, a page of series at a time */
-            'SELECT oe.media_title_id, c.id AS connection_id, c.name, c.type, COUNT(DISTINCT CASE WHEN mv.number <> 0 THEN mf.id END) AS files
-               FROM media_entries oe
-              CROSS JOIN mediaserver_entries s ON s.media_entry_id = oe.id
-               JOIN connections c ON c.id = s.connection_id AND ' . self::judged() . '
-               JOIN media_volumes mv ON mv.id = oe.media_volume_id
-               LEFT JOIN media_entry_items mei ON mei.media_entry_id = oe.id
-               LEFT JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND ' . self::shownFiles() . '
-              WHERE ' . $in->sql . ' AND ' . self::HOLDS_THE_SERIES . '
-              GROUP BY oe.media_title_id, c.id, c.name, c.type
-              ORDER BY oe.media_title_id, c.name COLLATE NOCASE, c.id',
-            $in->bindings + self::videoBinding(),
-            'what media servers show of series',
-            LogCategory::forClass(self::class),
-        );
+        $rows = $this->shownRows($titleIds, array_keys(array_filter($onDisk->getValue(), static fn(array $of): bool => $of['several'])));
         if ($rows->isFailure()) {
             return $rows;
         }
-        $notRight = $this->notRight($titleIds, array_keys(array_filter($onDisk->getValue(), static fn(array $of): bool => $of['several'])));
+        $notRight = $this->notRight($titleIds, $rows->getValue()['suspects'], $rows->getValue()['placement']);
         if ($notRight->isFailure()) {
             return $notRight;
         }
         $servers = [];
-        foreach ($rows->getValue() as $row) {
+        foreach ($rows->getValue()['servers'] as $row) {
             $titleId = RowCast::int($row['media_title_id'] ?? null);
             $connectionId = RowCast::int($row['connection_id'] ?? null);
             $files = RowCast::int($row['files'] ?? null);
@@ -832,24 +815,22 @@ class ShownEpisodeRepository
     }
 
     /**
-     * What each server shows wrong or Tabularr cannot tell of the files of these series, each file
-     * once by the worst of the server's rows for it: another episode before none, and none before
-     * not known. A special the server shows as another episode is {@see FILE_SPECIAL}.
-     *
-     * A file of several episodes that the server shows as fewer, as Jellyfin and Emby show a file of
-     * two episodes as one item, is not known, because the one item cannot show every episode of the
-     * file right, see {@see HeldEpisode::SEVERAL}.
+     * What every media server that is judged now shows of the files of these series, in one pass over the
+     * servers' rows: how many files each holds of each series, and the rows {@see notRight()} judges, which
+     * are those marked wrong, those no proved match knows, those of a file of several episodes, and those
+     * of a copy.
      *
      * Where an episode holds two files, its matches are of the file Sonarr has on it, and a copy that
      * Sonarr has on another episode is judged by the matches of that one, as
-     * {@see HeldEpisodeRepository::ofTitle()} judges it for the dialog. A server that shows such a copy as the episode its
-     * file name numbers shows it wrong.
+     * {@see HeldEpisodeRepository::ofTitle()} judges it for the dialog. So is a file that is on another
+     * episode than the server's row, as one of two files the server plays as versions of one episode. A
+     * server that shows such a file as the episode of the other shows it wrong.
      *
      * @param non-empty-list<int> $titleIds
      * @param list<int> $several The series with an episode of more than one file.
-     * @return Result<array<int, array<int, array<int, string>>>> By series, by connection, and by file, a file shown right left out.
+     * @return Result<array{servers: list<array<string, mixed>>, suspects: list<array<string, mixed>>, placement: ?SonarrFilePlacement}>
      */
-    private function notRight(array $titleIds, array $several): Result
+    private function shownRows(array $titleIds, array $several): Result
     {
         $placement = $several === [] ? null : SonarrFilePlacement::ofTitles($this->runner, $several);
         if ($placement?->isFailure() === true) {
@@ -860,53 +841,87 @@ class ShownEpisodeRepository
         $in = SqlBoundList::in('oe.media_title_id', $titleIds, $allocator);
         $known = $this->shownKnown($allocator);
         $asNumbered = $this->shownKnown($allocator, 'oe');
+        $ofItsItem = '(SELECT x.media_entry_id FROM media_entry_items x WHERE x.media_item_id = COALESCE(named.media_item_id, mf.media_item_id) ORDER BY x.media_entry_id <> oe.id, x.position LIMIT 1)';
+        $judgedEntry = $judgedBy === [] ? $ofItsItem : 'COALESCE(json_extract(:judged_by, \'$."\' || COALESCE(named.id, mf.id) || \':\' || oe.id || \'"\'), ' . $ofItsItem . ')';
+        $episodes = '(SELECT COUNT(*) FROM media_entry_items oi JOIN media_entries o ON o.id = oi.media_entry_id JOIN media_volumes ov ON ov.id = o.media_volume_id AND ov.number <> 0
+                      WHERE oi.media_item_id = COALESCE(named.media_item_id, mf.media_item_id))';
         $rows = $this->runner->fetchAll(
-            /* sql-identifier: judged(), shownFiles(), listsFile(), and the winning row subquery are static SQL over literal aliases, shownKnown() is literal SQL over bound lists, and the series are a bound list */
-            /* bulk-read-allow: the rows a page of series' servers do not show right, and those of files of several episodes */
-            'SELECT * FROM (
-             SELECT oe.media_title_id, c.id AS connection_id, mf.id AS file_id, oe.id AS entry_id, mv.number AS season, s.shown_episode, s.title, mme.title AS sonarr_title,
-                    c.type, s.remote_library_id, s.remote_id, s.guid, s.tmdb_id, s.tvdb_id, s.imdb_id, s.originally_available_at, s.volume_number, s.entry_number,
-                    ' . MediaManagerWinningRow::listsFile('mf.id') . ' AS managed,
-                    me.id <> oe.id AS is_copy,
-                    CASE WHEN me.id <> oe.id THEN ' . $asNumbered->sql . ' ELSE 0 END AS shown_as_numbered,
-                    ' . $known->sql . ' AS known,
-                    (SELECT COUNT(*) FROM media_entry_items oi JOIN media_entries o ON o.id = oi.media_entry_id JOIN media_volumes ov ON ov.id = o.media_volume_id AND ov.number <> 0
-                      WHERE oi.media_item_id = mf.media_item_id) AS episodes
+            /* sql-identifier: judged(), joinShownFiles(), listsFile(), and the winning row subquery are static SQL over literal aliases, shownKnown() is literal SQL over bound lists, and the series are a bound list */
+            /* bulk-read-allow: one row per series and media server, a page of series at a time */
+            "SELECT oe.media_title_id, c.id AS connection_id, c.name, c.type, COUNT(DISTINCT CASE WHEN mv.number <> 0 THEN COALESCE(named.id, mf.id) END) AS files,
+                    json_group_array(json_object('media_title_id', oe.media_title_id, 'connection_id', c.id, 'type', c.type, 'file_id', COALESCE(named.id, mf.id), 'entry_id', oe.id, 'season', mv.number,
+                        'shown_episode', s.shown_episode, 'title', s.title, 'remote_library_id', s.remote_library_id, 'remote_id', s.remote_id, 'guid', s.guid,
+                        'tmdb_id', s.tmdb_id, 'tvdb_id', s.tvdb_id, 'imdb_id', s.imdb_id, 'originally_available_at', s.originally_available_at, 'volume_number', s.volume_number, 'entry_number', s.entry_number,
+                        'sonarr_title', (SELECT mme.title FROM mediamanager_entries mme WHERE mme.id = " . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . "),
+                        'managed', " . MediaManagerWinningRow::listsFile('COALESCE(named.id, mf.id)') . ",
+                        'is_copy', me.id <> oe.id,
+                        'shown_as_numbered', CASE WHEN me.id <> oe.id THEN " . $asNumbered->sql . ' ELSE 0 END,
+                        \'known\', ' . $known->sql . ",
+                        'episodes', " . $episodes . '))
+                      FILTER (WHERE me.id IS NOT NULL AND (s.shown_episode IS NOT NULL OR me.id <> oe.id OR ' . $episodes . ' > 1 OR NOT ' . $known->sql . ')) AS suspects
                FROM media_entries oe
               CROSS JOIN mediaserver_entries s ON s.media_entry_id = oe.id
                JOIN connections c ON c.id = s.connection_id AND ' . self::judged() . '
-               JOIN media_volumes mv ON mv.id = oe.media_volume_id
-              CROSS JOIN media_entry_items mei ON mei.media_entry_id = oe.id
-              CROSS JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND ' . self::shownFiles() . '
-              CROSS JOIN media_entries me ON me.id = COALESCE(json_extract(:judged_by, \'$."\' || mf.id || \':\' || oe.id || \'"\'), oe.id)
-               LEFT JOIN mediamanager_entries mme ON mme.id = ' . MediaManagerWinningRow::entryWinningIdSubquery('oe.id') . '
-              WHERE ' . $in->sql . ' AND ' . self::HOLDS_THE_SERIES . ')
-              WHERE shown_episode IS NOT NULL OR known = 0 OR episodes > 1 OR is_copy = 1',
-            $in->bindings + $known->bindings + $asNumbered->bindings + self::videoBinding() + [':judged_by' => [(string) Json::encodeValue($judgedBy, JSON_FORCE_OBJECT), SQLITE3_TEXT]],
-            'files media servers do not show right',
+               JOIN media_volumes mv ON mv.id = oe.media_volume_id' . self::joinShownFiles() . '
+               LEFT JOIN media_entries me ON me.id = ' . $judgedEntry . '
+              WHERE ' . $in->sql . ' AND ' . self::HOLDS_THE_SERIES . '
+              GROUP BY oe.media_title_id, c.id, c.name, c.type
+              ORDER BY oe.media_title_id, c.name COLLATE NOCASE, c.id',
+            $in->bindings + $known->bindings + $asNumbered->bindings + self::videoBinding() + ($judgedBy === [] ? [] : [':judged_by' => [(string) Json::encodeValue($judgedBy, JSON_FORCE_OBJECT), SQLITE3_TEXT]]),
+            'what media servers show of series',
             LogCategory::forClass(self::class),
         );
         if ($rows->isFailure()) {
             return $rows;
         }
-        if ($placement === null) {
-            $placement = $this->placementOf($rows->getValue());
-            if ($placement->isFailure()) {
-                return $placement;
+        $suspects = [];
+        foreach ($rows->getValue() as $row) {
+            foreach (Json::decodeArrayOrEmpty(RowCast::string($row['suspects'] ?? null)) as $suspect) {
+                if (is_array($suspect)) {
+                    /** @var array<string, mixed> $suspect */
+                    $suspects[] = $suspect;
+                }
             }
         }
-        $shown = $this->asShown($rows->getValue(), $titleIds);
+
+        return Result::successWithArray(['servers' => $rows->getValue(), 'suspects' => $suspects, 'placement' => $placement?->getValue()], 'What media servers show read.', LogLevel::Debug);
+    }
+
+    /**
+     * What each server shows wrong or Tabularr cannot tell of the files of these series, each file
+     * once by the worst of the server's rows for it: another episode before none, and none before
+     * not known. A special the server shows as another episode is {@see FILE_SPECIAL}.
+     *
+     * A file of several episodes that the server shows as fewer, as Jellyfin and Emby show a file of
+     * two episodes as one item, is not known, because the one item cannot show every episode of the
+     * file right, see {@see HeldEpisode::SEVERAL}.
+     *
+     * @param non-empty-list<int> $titleIds
+     * @param list<array<string, mixed>> $rows The suspects of {@see shownRows()}.
+     * @param SonarrFilePlacement|null $placement What {@see shownRows()} read of it already, null for nothing.
+     * @return Result<array<int, array<int, array<int, string>>>> By series, by connection, and by file, a file shown right left out.
+     */
+    private function notRight(array $titleIds, array $rows, ?SonarrFilePlacement $placement): Result
+    {
+        if ($placement === null) {
+            $read = $this->placementOf($rows);
+            if ($read->isFailure()) {
+                return $read;
+            }
+            $placement = $read->getValue();
+        }
+        $shown = $this->asShown($rows, $titleIds);
         if ($shown->isFailure()) {
             return $shown;
         }
         $marks = [];
         $shownEntries = [];
-        foreach ($rows->getValue() as $index => $row) {
+        foreach ($rows as $index => $row) {
             [$titleId, $connectionId, $fileId, $entryId] = array_map(static fn(string $column): int => RowCast::int($row[$column] ?? null), ['media_title_id', 'connection_id', 'file_id', 'entry_id']);
             $special = RowCast::int($row['season'] ?? null) === 0;
             $mark = $special
                 ? (RowCast::nullableString($row['shown_episode'] ?? null) === ShownEpisodeKind::Another->value ? self::FILE_SPECIAL : '')
-                : self::markOf($row, $shown->getValue()[$index], $placement->getValue()?->fileElsewhere($fileId, $entryId)->title ?? RowCast::nullableString($row['sonarr_title'] ?? null));
+                : self::markOf($row, $shown->getValue()[$index], $placement?->fileElsewhere($fileId, $entryId)->title ?? RowCast::nullableString($row['sonarr_title'] ?? null));
             $held = $marks[$titleId][$connectionId][$fileId] ?? '';
             $marks[$titleId][$connectionId][$fileId] = array_search($mark, self::WORST_FIRST, true) < array_search($held, self::WORST_FIRST, true) ? $mark : $held;
             if (!$special) {
@@ -1009,17 +1024,24 @@ class ShownEpisodeRepository
     }
 
     /**
-     * The condition that `mf` is a live video that the server row `s` speaks of, on the episode `oe`:
-     * the server's own record of the row's files names it, or it names none of the episode's files.
-     * Plex keeps one record for a file of two episodes, on the first of them, so its second row names
-     * no file and speaks of the episode's.
+     * The joins that give the live videos the server row `s` speaks of on the episode `oe`: `named`, each
+     * file of the series the server's own record of the row names, whatever episode Tabularr has that file
+     * on, else `mf`, each file of the episode. Plex keeps one record for a file of two episodes, on the first of them,
+     * so its second row names no file and speaks of the episode's. A server that plays two files as
+     * versions of one episode keeps one row for both, also where Sonarr has them on two episodes.
      */
-    private static function shownFiles(): string
+    private static function joinShownFiles(): string
     {
-        return self::isLiveVideo('mf') . ' AND (EXISTS (SELECT 1 FROM mediaserver_files sf WHERE sf.connection_id = s.connection_id AND sf.remote_id = s.remote_id AND sf.media_file_id = mf.id)
-                    OR NOT EXISTS (SELECT 1 FROM mediaserver_files sf JOIN media_files lf ON lf.id = sf.media_file_id AND lf.deleted_at IS NULL
-                                     JOIN media_entry_items li ON li.media_item_id = lf.media_item_id AND li.media_entry_id = oe.id
-                                    WHERE sf.connection_id = s.connection_id AND sf.remote_id = s.remote_id))';
+        $named = static fn(string $file): string => self::isLiveVideo($file)
+            . ' AND EXISTS (SELECT 1 FROM media_items ni WHERE ni.id = ' . $file . '.media_item_id AND ni.media_title_id = oe.media_title_id)';
+
+        return '
+               LEFT JOIN mediaserver_files sf ON sf.connection_id = s.connection_id AND sf.remote_id = s.remote_id
+               LEFT JOIN media_files named ON named.id = sf.media_file_id AND ' . $named('named') . '
+               LEFT JOIN media_entry_items mei ON named.id IS NULL AND mei.media_entry_id = oe.id
+                     AND NOT EXISTS (SELECT 1 FROM mediaserver_files of JOIN media_files live ON live.id = of.media_file_id AND ' . $named('live') . '
+                                      WHERE of.connection_id = s.connection_id AND of.remote_id = s.remote_id)
+               LEFT JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND ' . self::isLiveVideo('mf');
     }
 
     /** The condition that the file of this alias is a live video or audio file, over {@see videoBinding()}. */

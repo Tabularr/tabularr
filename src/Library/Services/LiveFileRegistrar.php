@@ -91,8 +91,9 @@ class LiveFileRegistrar
      * A set $relocatedFileId names the row a rename or move superseded, and a film extra then
      * keeps that row's item, whose key follows the new path. See
      * {@see MediaItemIdentityResolver::extraItemKeptByRelocation()} and {@see FilmExtraKeyFollower}.
-     * A set $replacedFileId names the row of the file this one replaced under the same name, whose
-     * dedicated item it keeps, see {@see MediaItemIdentityResolver::resolveItemIdForEntries()}.
+     * A set $replacedFileId names the row of the file this one replaced under the same name. An episode
+     * file then stays on that file's episodes, see {@see keptByReplacement()}, and any other file keeps
+     * its dedicated item, see {@see MediaItemIdentityResolver::resolveItemIdForEntries()}.
      *
      * @return Result<RegisteredFileRow>
      */
@@ -218,7 +219,8 @@ class LiveFileRegistrar
      * relocation, or null when it kept none.
      *
      * An episode file renamed or moved inside its title keeps its item too while its new name takes
-     * it to no other episode, see {@see keptByName()}.
+     * it to no other episode, see {@see keptByName()}, and so does one that replaces another at its path,
+     * see {@see keptByReplacement()}.
      *
      * @return array{int, ?int}
      */
@@ -229,7 +231,12 @@ class LiveFileRegistrar
         $keptItemId = $relocatedFileId === null
             ? null
             : $this->mediaItemIdentityResolver->extraItemKeptByRelocation($titleId, $relocatedFileId, $scanned->filePath, $scanned->titlePath);
-        $stays = $relocatedFileId === null || $keptItemId !== null ? null : $this->keptByName($scanned, $titleId, $relocatedFileId);
+        $stays = match (true) {
+            $keptItemId !== null      => null,
+            $relocatedFileId !== null => $this->keptByName($scanned, $titleId, $relocatedFileId),
+            $replacedFileId !== null  => $this->keptByReplacement($scanned, $titleId, $replacedFileId),
+            default                   => null,
+        };
         $mediaItemId = $keptItemId ?? $stays ?? $this->mediaItemIdentityResolver->resolveItemIdForEntries(
             $titleId,
             $scanned->mediaKind,
@@ -247,6 +254,28 @@ class LiveFileRegistrar
     }
 
     /**
+     * The item of the file an episode file replaced at its own path, or null when its name decides the
+     * item, and 0 when the database did not answer.
+     *
+     * An upgrade under the same name is a new version of the same episode, also where Sonarr or a person
+     * had put the file on an episode its name never gave, so it stays there until Sonarr says otherwise.
+     * Two files that swapped their names are found at each other's path too, and there the bytes came
+     * from another path, so each goes by its new name, as any rename does.
+     */
+    private function keptByReplacement(ScannedFile $scanned, int $titleId, int $replacedFileId): ?int
+    {
+        if ($scanned->mediaKind !== MediaKind::Series) {
+            return null;
+        }
+        $renamed = $this->mediaItemIdentityResolver->cameFromAnotherPath($titleId, $scanned->filePath, $scanned->edgeHash, $scanned->fileSize)->log($this->resultHandler, __METHOD__);
+        if ($renamed->isFailure()) {
+            return 0;
+        }
+
+        return $renamed->getValue() ? null : $this->keptByName($scanned, $titleId, $replacedFileId);
+    }
+
+    /**
      * The item an episode file keeps across a rename or move inside its title, or null when its
      * name decides the item. 0 says the database did not answer, so the file is not registered now.
      *
@@ -256,12 +285,12 @@ class LiveFileRegistrar
      * read from the folder then, and for a side file whose name holds no number, which belongs to
      * the series.
      */
-    private function keptByName(ScannedFile $scanned, int $titleId, int $relocatedFileId): ?int
+    private function keptByName(ScannedFile $scanned, int $titleId, int $earlierFileId): ?int
     {
         if ($scanned->mediaKind !== MediaKind::Series) {
             return null;
         }
-        $read = $this->mediaFileRepository->findFileById($relocatedFileId)->log($this->resultHandler, __METHOD__);
+        $read = $this->mediaFileRepository->findFileById($earlierFileId)->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
             return 0;
         }
