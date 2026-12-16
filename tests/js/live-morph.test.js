@@ -207,6 +207,20 @@ describe('onLiveMorphBeforeSwap()', () => {
         expect(region.innerHTML).toBe('');
     });
 
+    it('leaves the answer of a control that swaps nothing to HTMX, so the region keeps its rows', () => {
+        const region = document.createElement('div');
+        region.setAttribute(LIVE_MORPH_ATTRIBUTE, '');
+        region.setAttribute('hx-swap', 'innerHTML');
+        region.innerHTML = '<table><tr><td><button hx-swap="none">Restore</button></td></tr></table>';
+        const button = region.querySelector('button');
+
+        const detail = beforeSwap(region, {serverResponse: '{"ok":true}', requestConfig: {elt: button}});
+
+        expect(region.querySelector('button')).toBe(button);
+        expect(detail.serverResponse).toBe('{"ok":true}');
+        expect(detail.liveMorphed).toBeUndefined();
+    });
+
     it('leaves a response whose out-of-band part has no element to patch to HTMX', () => {
         const region = document.createElement('div');
         region.setAttribute(LIVE_MORPH_ATTRIBUTE, '');

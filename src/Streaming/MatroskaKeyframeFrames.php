@@ -43,6 +43,15 @@ final class MatroskaKeyframeFrames
     /** How many elements a walk steps over before it calls the file unreadable. */
     private const int MAX_ELEMENTS = 20000000;
 
+    /**
+     * How far past its first cluster, in seconds of the file's time, a file without Cues is read for
+     * its first video block. The player reads it at every start and every seek, so a file whose
+     * video track holds no block for long, or none at all, is not read to its end each time: on a
+     * gigabit share a file of 1.5 GB with no video block took 63 seconds to read. A video that starts
+     * later than this starts as one whose first block cannot be read does.
+     */
+    public const int FIRST_VIDEO_SEARCH_SECONDS = 60;
+
     public function __construct(
         private readonly LoggerInterface $logger,
     ) {}
@@ -81,8 +90,9 @@ final class MatroskaKeyframeFrames
 
     /**
      * The time in ticks of the file's first video block, the first frame its first cluster that
-     * holds video shows, or null when no video block can be read. A file without Cues says where
-     * its video starts by this block alone, and the walk stops at it.
+     * holds video shows, or null when no video block can be read in the clusters of the first
+     * {@see self::FIRST_VIDEO_SEARCH_SECONDS} seconds after the first cluster. A file without Cues
+     * says where its video starts by this block alone, and the walk stops at it.
      *
      * @return Result<int|null>
      */
@@ -100,11 +110,12 @@ final class MatroskaKeyframeFrames
                 return Result::fileSystemFailure('Could not read the size of the file');
             }
             stream_set_read_buffer($handle, 0);
+            $searchTicks = intdiv(self::FIRST_VIDEO_SEARCH_SECONDS * 1_000_000_000, max(1, $index->timestampScale));
             $walked = $this->walk(new MediaFileWindow($handle, self::READ_AHEAD_BYTES), $stat['size'], $index, static function (int $ticks) use (&$first): bool {
                 $first = $ticks;
 
                 return true;
-            });
+            }, $searchTicks);
         } finally {
             fclose($handle);
         }
@@ -117,13 +128,16 @@ final class MatroskaKeyframeFrames
 
     /**
      * Walks the clusters and hands each video frame to `$sink`, which says whether the walk
-     * stops there. Without a sink the frames go to a collector of the keyframes.
+     * stops there. Without a sink the frames go to a collector of the keyframes. `$searchTicks`
+     * ends the walk at the first cluster that starts more than that many ticks after the first
+     * cluster, and null walks every cluster.
      *
      * @param ?\Closure(int, int, bool): bool $sink
      * @return Result<MatroskaKeyframeList|null>
      */
-    private function walk(MediaFileWindow $window, int $fileBytes, MatroskaVideoIndex $index, ?\Closure $sink = null): Result
+    private function walk(MediaFileWindow $window, int $fileBytes, MatroskaVideoIndex $index, ?\Closure $sink = null, ?int $searchTicks = null): Result
     {
+        $firstClusterTicks = null;
         $collector = new MatroskaKeyframeCollector();
         $sink ??= static function (int $ticks, int $bytes, bool $keyframe) use ($collector): bool {
             $collector->add($ticks, $bytes, $keyframe);
@@ -156,7 +170,7 @@ final class MatroskaKeyframeFrames
             $elementEnd = $dataStart + $header['size'];
             if ($header['id'] === self::ID_CLUSTER) {
                 $stopped = false;
-                $walked = $this->walkCluster($window, $dataStart, $elementEnd, $fileBytes, $index->trackNumber, $maxClusterTicks, $sink, $elements, $stopped);
+                $walked = $this->walkCluster($window, $dataStart, $elementEnd, $fileBytes, $index->trackNumber, $maxClusterTicks, $sink, $elements, $stopped, $searchTicks, $firstClusterTicks);
                 if ($walked !== null) {
                     return $walked;
                 }
@@ -175,7 +189,8 @@ final class MatroskaKeyframeFrames
 
     /**
      * Feeds a cluster's video frames to the sink, null when the walk goes on. `$stopped` is set
-     * when the sink asked the walk to stop.
+     * when the sink asked the walk to stop, or when the cluster starts more than `$searchTicks`
+     * after `$firstClusterTicks`, the start of the walk's first cluster, which the first cluster sets.
      *
      * @param \Closure(int, int, bool): bool $sink
      * @return Result<MatroskaKeyframeList|null>|null
@@ -190,6 +205,8 @@ final class MatroskaKeyframeFrames
         \Closure $sink,
         int &$elements,
         bool &$stopped,
+        ?int $searchTicks = null,
+        ?int &$firstClusterTicks = null,
     ): ?Result {
         $clusterTicks = null;
         $position = $start;
@@ -222,6 +239,12 @@ final class MatroskaKeyframeFrames
                 $clusterTicks = $child['size'] > 8 ? null : EbmlReader::boundedInt($payload, $maxClusterTicks);
                 if ($clusterTicks === null) {
                     return Result::parsingFailure('The cluster at byte ' . CountFormatter::format($start) . ' has a timestamp too large to be a position in the video', LogLevel::Warning);
+                }
+                $firstClusterTicks ??= $clusterTicks;
+                if ($searchTicks !== null && $clusterTicks - $firstClusterTicks > $searchTicks) {
+                    $stopped = true;
+
+                    return null;
                 }
             } elseif ($child['id'] === self::ID_SIMPLE_BLOCK) {
                 $block = self::blockHeader(substr($head, $child['length']), $child['size']);
