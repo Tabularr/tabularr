@@ -69,10 +69,10 @@ final class EpisodeOrderControllerTest extends TestCase
         self::assertStringContainsString('<li class="pm-users-elsewhere__item"><a class="pm-users__app pm-users__app--link" href="http://jellyfin.lab.invalid:8096/web/#/details?id=a1&amp;serverId=b2" target="_blank" rel="noreferrer noopener" data-tooltip="Click to open this series in Jellyfin."><span class="pm-users__logo" role="img" aria-label="Click to open this series in Jellyfin."><span class="logo" data-logo="jellyfin" aria-hidden="true"></span></span></a><span>Jellyfin shows this series in its Story Arc order, the display order the series sets, which this table has no row for.</span></li>', $body);
         self::assertStringNotContainsString('Used in Tabularr', $body);
         self::assertStringContainsString('<td class="pm-seasons__fit is-all">2 of 2</td>', $body);
-        // OWNER-MATCHES-ON-DISK: the column says it counts the files on disk an order matches, its tooltip says what a match is, and On Disk's cell says how many files there are.
+        // OWNER-MATCHES-ON-DISK: the column says it counts the files on disk an order matches, its tooltip says what a match is, and On Disk's cell says how many episodes are on disk.
         self::assertStringContainsString('<th scope="col" class="pm-seasons__fit" data-tooltip="How many files on disk have the same season and episode number in this order">Matches on Disk</th>', $body);
         self::assertStringNotContainsString('Same Number', $body);
-        self::assertMatchesRegularExpression('~<bdi>On Disk</bdi></span>.*?</th>\s*<td class="pm-seasons__users"><span class="pm-users"></span></td>\s*<td class="pm-seasons__fit">2 files</td>~s', $body, 'On Disk shows no icon.');
+        self::assertMatchesRegularExpression('~<bdi>On Disk</bdi></span>.*?</th>\s*<td class="pm-seasons__users"><span class="pm-users"></span></td>\s*<td class="pm-seasons__fit">2 episodes</td>~s', $body, 'On Disk shows no icon.');
         self::assertStringNotContainsString('At the Same Episode Number', $body);
         self::assertStringNotContainsString('(Current)', $body, 'The Plex icon says which order Plex shows, so In Plex says only Offered.');
         self::assertStringContainsString('Plex shows the wrong episode for 2 files.', $body);

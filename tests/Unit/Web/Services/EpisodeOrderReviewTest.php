@@ -1383,6 +1383,38 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
     }
 
     /**
+     * 678 2 A-SECOND-COPY-HIDES-BEHIND-THE-FIRST-ON-A-CARD: each further copy of an episode's file has
+     * a row of its own right under the episode's row, with its own file name and the episode's match,
+     * and chooses nothing. A copy named for another episode is under Named Otherwise and sends the
+     * episode to review, and a subtitle beside the file is no copy.
+     */
+    public function testEachCopyOfAnEpisodesFileHasARowOfItsOwnUnderTheEpisodesRow(): void
+    {
+        $this->mapped();
+        $now = self::NOW;
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES
+            (5101, 1101, '/tv/Series 1/Series 1 - S01E01 - Salt and Copper.mkv', 'Series 1 - S01E01 - Salt and Copper.mkv', 'mkv', 1, 1, '{$now}'),
+            (5102, 1101, '/tv/Series 1/Series 1 - S01E01 - The Amber Gate.mp4', 'Series 1 - S01E01 - The Amber Gate.mp4', 'mp4', 1, 1, '{$now}'),
+            (5103, 1101, '/tv/Series 1/Series 1 - S01E01.en.srt', 'Series 1 - S01E01.en.srt', 'srt', 1, 1, '{$now}')");
+        self::assertTrue($this->builder()->rebuild([1])->isSuccess());
+
+        $rows = $this->review()->compare(1, self::TMDB, 'aired:')->getValue()['rows'];
+
+        self::assertSame(
+            [
+                ['S01E01', 'The Amber Gate', false, false, EpisodeMatchState::Review],
+                ['S01E01', 'Series 1 - S01E01 - Salt and Copper.mkv', true, true, EpisodeMatchState::Review],
+                ['S01E01', 'Series 1 - S01E01 - The Amber Gate.mp4', true, false, EpisodeMatchState::Review],
+                ['S02E01', 'Salt and Copper', false, false, EpisodeMatchState::Sure],
+                ['S02E02', 'S2E2.mkv', false, false, EpisodeMatchState::None],
+            ],
+            array_map(static fn(EpisodeCompareRow $row): array => [$row->number, $row->name, $row->copy, $row->namedOtherwise, $row->state], $rows),
+        );
+        self::assertSame([EpisodeOrderFit::Review, EpisodeOrderFit::Review], [$rows[1]->filter(), $rows[2]->filter()], 'A copy is under its episode\'s filter.');
+        self::assertSame([], $rows[1]->options, 'The episode\'s own row chooses for every file of it.');
+    }
+
+    /**
      * A file Sonarr has no record of goes by the title its file name holds, where it went by its
      * whole file name, and a file name that holds no title still names the file.
      */

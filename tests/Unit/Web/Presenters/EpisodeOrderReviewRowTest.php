@@ -102,8 +102,8 @@ final class EpisodeOrderReviewRowTest extends TestCase
             self::line('Aired', 'aired:', [1 => 60], new EpisodeOrderScore(48, 12, 0, 0, null), best: true),
             self::line('Absolute', 'absolute:', [1 => 60], new EpisodeOrderScore(60, 0, 0, 0, null)),
         ];
-        self::assertSame(['60 files', '48 of 60', '60 of 60'], array_column(self::row(EpisodeOrderGroup::Switch, [1 => 60], $lines)->seasonTable()['rows'], 'fit'));
-        self::assertSame('1 file', self::row(EpisodeOrderGroup::Switch, [1 => 1], [self::line('Aired', 'aired:', [1 => 1], new EpisodeOrderScore(1, 0, 0, 0, null), best: true)])->seasonTable()['rows'][0]['fit']);
+        self::assertSame(['60 episodes', '48 of 60', '60 of 60'], array_column(self::row(EpisodeOrderGroup::Switch, [1 => 60], $lines)->seasonTable()['rows'], 'fit'));
+        self::assertSame('1 episode', self::row(EpisodeOrderGroup::Switch, [1 => 1], [self::line('Aired', 'aired:', [1 => 1], new EpisodeOrderScore(1, 0, 0, 0, null), best: true)])->seasonTable()['rows'][0]['fit']);
         self::assertSame('', self::row(EpisodeOrderGroup::Needs, [1 => 1], [new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 1], null, false, '', true)])->seasonTable()['rows'][0]['fit']);
     }
 
@@ -121,7 +121,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
         ];
         $rows = self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines)->seasonTable()['rows'];
 
-        self::assertSame(['3 files', '3 of 3', '1 of 3', '0 of 3', ''], array_column($rows, 'fit'));
+        self::assertSame(['3 episodes', '3 of 3', '1 of 3', '0 of 3', ''], array_column($rows, 'fit'));
         self::assertSame([false, true, false, false, false], array_column($rows, 'fits'));
         self::assertSame(['', 'Offered', 'After a refresh', 'Not offered', ''], array_column($rows, 'inPlex'));
         self::assertSame([false, false, false, false, true], array_column($rows, 'tvdb'));
@@ -193,7 +193,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
         ];
         $rows = self::row(EpisodeOrderGroup::Switch, [1 => 100], $lines)->seasonTable()['rows'];
 
-        self::assertSame(['100 files', '100 of 100', '50 of 100', '100 of 100'], array_column($rows, 'fit'));
+        self::assertSame(['100 episodes', '100 of 100', '50 of 100', '100 of 100'], array_column($rows, 'fit'));
         self::assertSame([false, true, false, true], array_column($rows, 'fits'));
         self::assertSame([false, true, false, false], array_column($rows, 'best'));
         self::assertSame([['disk'], ['best'], ['tmdb'], ['tvdb']], array_column($rows, 'keys'));
@@ -211,7 +211,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
         self::assertSame(['', false], array_values(array_intersect_key(self::row(EpisodeOrderGroup::Switch, [1 => 100], $lines)->seasonTable()['rows'][3], ['fit' => 0, 'fits' => 0])), 'TheTVDB\'s counts are not stored yet.');
 
         $only = [new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 100], new EpisodeOrderScore(100, 0, 0, 0, null), true)];
-        self::assertSame(['100 files', '100 of 100'], array_column(self::row(EpisodeOrderGroup::Needs, [1 => 100], $only)->seasonTable()['rows'], 'fit'), 'On Disk counts the files TheTVDB counted while no TMDB order is counted.');
+        self::assertSame(['100 episodes', '100 of 100'], array_column(self::row(EpisodeOrderGroup::Needs, [1 => 100], $only)->seasonTable()['rows'], 'fit'), 'On Disk counts the episodes TheTVDB counted while no TMDB order is counted.');
     }
 
     /**
