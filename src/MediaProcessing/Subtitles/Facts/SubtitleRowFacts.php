@@ -74,6 +74,9 @@ final readonly class SubtitleRowFacts
     public const string NOT_READ_LABEL = 'Not read yet';
     public const string NOT_READ_YET = 'Tabularr has not read the cues of this subtitle yet.';
 
+    /** The label of a fact that says Not read yet otherwise, for a subtitle whose read failed and comes again. */
+    public const string READ_FAILED_LABEL = 'Read failed';
+
     private function __construct(
         public bool $read,
         public ?SubtitleTimingReading $timing,
@@ -83,6 +86,7 @@ final readonly class SubtitleRowFacts
         public bool $mayBeForced = false,
         public ?int $videoMs = null,
         public bool $wholeVideo = true,
+        public string $readFailed = '',
     ) {}
 
     /**
@@ -91,11 +95,12 @@ final readonly class SubtitleRowFacts
      * @param bool $wholeVideo whether the subtitle should run the whole video, as {@see SubtitleTimingFit::measure()} reads it
      * @param SubtitleComparison|null $comparison how the timing compares with a track inside the video, or null when it is not compared, as for a subtitle with no readable cues
      * @param SubtitleTextLanguage|null $language how the language of the text compares with the tag's, or null when the text was not read, as for an image subtitle
+     * @param string $readFailed why the cues or the lines are not read, and when they are read again, after a read that failed and comes again, or ''
      */
-    public static function describe(?SubtitleContentFacts $facts, ?int $videoMs, ?float $videoFps, bool $wholeVideo = true, ?SubtitleComparison $comparison = null, ?SubtitleTextLanguage $language = null): self
+    public static function describe(?SubtitleContentFacts $facts, ?int $videoMs, ?float $videoFps, bool $wholeVideo = true, ?SubtitleComparison $comparison = null, ?SubtitleTextLanguage $language = null, string $readFailed = ''): self
     {
         if ($facts === null) {
-            return new self(false, null, null);
+            return new self(false, null, null, readFailed: $readFailed);
         }
         $counts = $comparison?->lines;
         $mayBeForced = $wholeVideo && $counts !== null && $facts->unreadable === '' && $facts->cueCount > 0
@@ -107,7 +112,7 @@ final readonly class SubtitleRowFacts
             $timing = new SubtitleTimingReading($timing->kind, $timing->label, $timing->sentence);
         }
 
-        return new self($comparison === null || !$comparison->isPending(), $timing, $facts, $comparison, $language, $mayBeForced, $videoMs, $wholeVideo);
+        return new self($comparison === null || !$comparison->isPending(), $timing, $facts, $comparison, $language, $mayBeForced, $videoMs, $wholeVideo, $readFailed);
     }
 
     /**
@@ -123,7 +128,7 @@ final readonly class SubtitleRowFacts
     public function facts(): array
     {
         if ($this->timing === null || $this->content === null) {
-            return [self::fact(self::NOT_READ_KIND, self::NOT_READ_LABEL, self::NOT_READ_YET, false, true)];
+            return [$this->notRead(self::NOT_READ_YET)];
         }
         $timing = $this->timing;
         $facts = [self::fact(
@@ -143,7 +148,7 @@ final readonly class SubtitleRowFacts
             $facts[] = self::fact(self::COMPARE_KIND, $comparison->label(), $comparison->sentence(), $comparison->warns(), $comparison->isPending(), $sync['speed']->value ?? null, $comparison->isNote(), $sync['offset'] ?? null);
         }
         if ($comparison !== null && $comparison->countsLinesOnly() && $timing->kind !== SubtitleTimingKind::Unreadable && $timing->kind !== SubtitleTimingKind::NoCues) {
-            $facts[] = self::fact(self::NOT_READ_KIND, self::NOT_READ_LABEL, $comparison->countingSentence(), false, true);
+            $facts[] = $this->notRead($comparison->countingSentence());
         }
         $counts = $comparison?->lines;
         if ($this->mayBeForced && $counts !== null) {
@@ -256,6 +261,19 @@ final readonly class SubtitleRowFacts
         return 'This subtitle has no lines ' . ListWords::joined($spans) . ', where ' . $reference . ' has '
             . ListWords::joined($counts) . ' spoken lines, so it may be missing the dialogue of ' . ($one ? 'that part' : 'those parts') . '.'
             . ($more > 0 ? ' It has ' . CountFormatter::withNoun($more, 'more such stretch', 'more such stretches') . '.' : '');
+    }
+
+    /**
+     * The muted fact of cues or lines not read yet, with `$sentence`, or Read failed with what the
+     * read that failed says, because those cues and lines wait for that read to come again.
+     *
+     * @return array{kind: string, label: string, sentence: string, warns: bool, pending: bool, speed: ?string, notes: bool, offset: ?int}
+     */
+    private function notRead(string $sentence): array
+    {
+        return $this->readFailed === ''
+            ? self::fact(self::NOT_READ_KIND, self::NOT_READ_LABEL, $sentence, false, true)
+            : self::fact(self::NOT_READ_KIND, self::READ_FAILED_LABEL, $this->readFailed, false, true);
     }
 
     /** @return array{kind: string, label: string, sentence: string, warns: bool, pending: bool, speed: ?string, notes: bool, offset: ?int} */
