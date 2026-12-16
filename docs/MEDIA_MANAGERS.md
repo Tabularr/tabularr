@@ -72,7 +72,9 @@ title, so the one title of a one-title connection is released when the manager's
 longer lists it. A connection that answered only in part releases nothing in that pass, because a
 title the failed part would have found looks the same as one the manager no longer holds: a title it
 did not answer for, a detail read or a file read that failed, a source row it could not save, or an
-artist list Lidarr could not read. It is the same for Sonarr, Radarr, and Lidarr.
+artist list Lidarr could not read. It is the same for Sonarr, Radarr, and Lidarr. An artist list that
+could not be read records no `mediamanager_title_absences` row either, because it is empty and would
+answer for every album that no artist has it.
 
 An album whose artist a person deleted in Lidarr is let go by the second full sync in a row that finds
 neither the album nor the artist, because one list that leaves an artist out would otherwise empty
