@@ -21,9 +21,6 @@ use App\Core\Utils\DbClock;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
-use App\Library\Files\MediaWriteTransaction;
-use App\Library\Libraries\Location\MediaLocationMove;
-use App\Library\Libraries\Location\MediaLocationMoveRepository;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\ShortenedFileNameRepository;
@@ -77,8 +74,7 @@ class TitleFolderShortening
         private readonly LibraryChangeBroadcaster $broadcaster,
         private readonly MediaTitleFolderChoiceRepository $folderChoices,
         private readonly ShortenedFileNameRepository $shortenedNames,
-        private readonly MediaLocationMoveRepository $storedPaths,
-        private readonly MediaWriteTransaction $writeTransaction,
+        private readonly MovedTitleFolder $movedTitleFolder,
         private readonly RenamedNameFitter $fitter,
         private readonly SidecarFiles $sidecarFiles,
         private readonly ResultHandler $resultHandler,
@@ -251,50 +247,12 @@ class TitleFolderShortening
         }
         $plan->state = TitleFolderPlan::MOVED;
         $this->moved[$plan->titlePath] = $plan->newTitlePath;
-        $this->moveStoredPaths($plan->titlePath, $plan->newTitlePath);
+        $this->movedTitleFolder->follow($plan->titlePath, $plan->newTitlePath);
         if ($askMediaServers && $this->broadcaster->mediaServerTakesChanges($plan->titlePath)) {
             $this->broadcaster->afterMediaManagerMovedFolder($plan->titlePath, $plan->newTitlePath);
         }
 
         return $plan;
-    }
-
-    /**
-     * Moves every stored path at or under the old title folder to the new one in one transaction,
-     * as a media location move does, so the title, its files, their kept names and their history
-     * keep their IDs. It runs before the media servers are told, because a media server's answer
-     * about a folder the library does not hold yet would add a second title there. A title that
-     * already stands at the new folder, which a scan the folder watcher started can add, keeps the
-     * rows where they are, because two titles cannot share one folder, and a warning says so.
-     */
-    private function moveStoredPaths(string $oldTitlePath, string $newTitlePath): void
-    {
-        $category = LogCategory::forClass(self::class);
-        $move = MediaLocationMove::fromInput($oldTitlePath, $newTitlePath)->log($this->resultHandler, __METHOD__);
-        if ($move->isFailure()) {
-            return;
-        }
-        $conflicts = $this->storedPaths->conflictsUnder($newTitlePath)->log($this->resultHandler, __METHOD__);
-        if ($conflicts->isFailure()) {
-            return;
-        }
-        $standing = $conflicts->getValue();
-        if ($standing['titles'] > 0 || $standing['live_files'] > 0 || $standing['library_paths'] > 0) {
-            $this->logger->warning(sprintf(
-                'The library already holds a title at "%s", so the title at "%s" keeps its stored paths. Scan & Update the library, or merge the two titles, to bring its files and history together.',
-                LogText::path($newTitlePath),
-                LogText::path($oldTitlePath),
-            ), $category);
-            return;
-        }
-
-        $location = $move->getValue();
-        $rewritten = $this->writeTransaction->run(fn(): Result => $this->storedPaths->rewrite($location));
-        if (!$rewritten instanceof Result) {
-            $this->logger->error(sprintf('The stored paths under "%s" were not moved to "%s", because the write did not commit.', LogText::path($oldTitlePath), LogText::path($newTitlePath)), $category);
-            return;
-        }
-        $rewritten->log($this->resultHandler, __METHOD__);
     }
 
     /** The plan of one title, measured over every video below its folder. */

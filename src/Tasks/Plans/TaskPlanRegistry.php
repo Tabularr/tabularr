@@ -58,6 +58,15 @@ final class TaskPlanRegistry
         return $this->destinations[PathNormalizer::onDiskKey($source)] ?? $requested;
     }
 
+    /** Gives a file that moved from `$from` to `$to` while the run worked the plan entry it had. */
+    public function follow(string $from, string $to): void
+    {
+        $entry = $this->entriesByPath[PathNormalizer::onDiskKey($from)] ?? null;
+        if ($entry !== null) {
+            $this->entriesByPath[PathNormalizer::onDiskKey($to)] ??= $entry;
+        }
+    }
+
     /** Drop the current plan so a reused worker cannot leak entries into the next job. */
     public function clear(): void
     {

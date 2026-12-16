@@ -14,9 +14,11 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
+use App\Core\Models\ResultStatus;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
+use App\Library\FileUse\FileUseCause;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaManager\MediaManagerFolderRenamer;
 use App\MediaManager\MediaManagerFolderRenamers;
@@ -121,6 +123,14 @@ class SyncTitleFolderName extends AbstractBatchProcessor
 
     private readonly BatchLogPresenter $presenter;
 
+    /**
+     * The title folder each media manager had not finished renaming when the run stopped waiting for
+     * it, by the media manager's name, so the run does not wait as long again for every other title.
+     *
+     * @var array<string, string>
+     */
+    private array $unfinished = [];
+
     public function __construct(
         Config                                      $config,
         LoggerInterface                             $logger,
@@ -135,9 +145,20 @@ class SyncTitleFolderName extends AbstractBatchProcessor
         private readonly MediaTitleFolderChoiceRepository $keeps,
         private readonly TaskRunOptions $taskRunOptions,
         private readonly TitleFolderFileUse $fileUse,
+        private readonly MovedTitleFolder $movedTitleFolder,
     ) {
         parent::__construct($config, $logger, $resultHandler);
         $this->presenter = $presenter;
+    }
+
+    /** @return Result<null> */
+    #[\Override]
+    public function prepareDiscovery(): Result
+    {
+        // The task object outlives a run, and Sonarr may have finished since the last one.
+        $this->unfinished = [];
+
+        return parent::prepareDiscovery();
     }
 
     #[\Override]
@@ -193,6 +214,13 @@ class SyncTitleFolderName extends AbstractBatchProcessor
         $keep = $this->keptName($titlePath);
         if ($keep !== null) {
             $this->setOutcomes($batch, ProcessOutcome::unchanged($keep->isShortened() ? TaskSkip::of(self::SHORTENED) : TaskSkip::of(self::KEPT)), $titlePath);
+            return;
+        }
+
+        $unfinished = $this->unfinished[$source] ?? null;
+        if ($unfinished !== null && !$this->runOptions->isDryRun()) {
+            $this->setOutcomes($batch, ProcessOutcome::deferred(FileUseCause::Other, reason: sprintf('%s had not finished the rename of "%s", an earlier title folder of this run, so this one was not asked for. Retry it once %s has finished.', $source, $unfinished, $source))
+                ->withReport(FileReport::summary('Deferred: ' . $source . ' has not finished an earlier rename')), $titlePath);
             return;
         }
 
@@ -292,43 +320,67 @@ class SyncTitleFolderName extends AbstractBatchProcessor
             return;
         }
         $report = FileReport::summary('Asked ' . $source . ' to rename the title folder to ' . $rename->targetFolder);
-        $unfinished = $this->askMediaServers($renamer, $rename, $titlePath, $claim);
+        $asks = $this->runOptions->isAskConnectionsToRescan() && $this->libraryChangeBroadcaster->mediaServerTakesChanges($titlePath);
+        // A run that holds the files waits for the move whether or not it asks a media server,
+        // because another run that took a file while the folder moves would lose it.
+        if ($asks || $claim->held !== []) {
+            $moved = $this->awaitMove($renamer, $rename, $titlePath);
+            if ($moved->isFailure()) {
+                if ($moved->isRuntimeFailure()) {
+                    $this->unfinished[$source] = basename($titlePath);
+                }
+                $this->setOutcomes($batch, ProcessOutcome::failed()->withReport(
+                    FileReport::summary($source . ' did not finish the rename of the title folder')->withDetail(FileReportDetail::text($moved->getMessage())),
+                ), $titlePath);
+                return;
+            }
+            if ($moved->getStatus() === ResultStatus::NoOp) {
+                $report = $report->withDetail(FileReportDetail::text(($asks ? 'The media servers were not asked to scan the new folder. ' : '') . $moved->getMessage()));
+            } else {
+                $this->movedTitleFolder->follow($titlePath, $rename->newTitlePath);
+                if ($asks) {
+                    $this->libraryChangeBroadcaster->afterMediaManagerMovedFolder($titlePath, $rename->newTitlePath);
+                }
+            }
+        }
         $this->setOutcomes($batch, (new ProcessOutcomeBuilder())
             ->recordMetadataChange(MetadataChangeFact::mediaManagerTitlePathUpdated($rename->targetFolder))
-            ->report($unfinished === '' ? $report : $report->withDetail(FileReportDetail::text('The media servers were not asked to scan the new folder. ' . $unfinished)))
+            ->report($report)
             ->build(), $titlePath, $rename->targetFolder);
     }
 
     /**
-     * Asks the media servers about the new folder once the media manager has moved it and this
-     * host sees it there, and returns why they were not asked. A request sent while the old folder
-     * is going makes Plex remove the title and add it again, without its added date and collections.
+     * Waits until the media manager has moved the folder and this host sees it at its new path. It is
+     * a success once it does, and a failure when the media manager had not finished in time, could
+     * not be asked, or finished with the folder where it was, because Sonarr and Radarr put the old
+     * path back after a move they could not make. It is a no-op when the media manager finished and
+     * this host sees the folder at neither path, as on a share that answers late.
      *
-     * A run that holds the files waits for the move whether or not it asks a media server, because
-     * another run that took a file while the folder moves would lose it.
+     * A media server is asked about the folder only after this, because a request sent while the old
+     * folder is going makes Plex remove the title and add it again, without its added date and
+     * collections.
      *
-     * The media manager is not asked, because the rename was its own.
+     * @return Result<null>
      */
-    private function askMediaServers(MediaManagerFolderRenamer $renamer, MediaManagerFolderRename $rename, string $titlePath, FolderClaim $claim): string
+    private function awaitMove(MediaManagerFolderRenamer $renamer, MediaManagerFolderRename $rename, string $titlePath): Result
     {
-        $asks = $this->runOptions->isAskConnectionsToRescan() && $this->libraryChangeBroadcaster->mediaServerTakesChanges($titlePath);
-        if (!$asks && $claim->held === []) {
-            return '';
-        }
+        $newTitlePath = $rename->newTitlePath;
+        $sameFolder = FileTransfer::isCaseOnlyRename($titlePath, $newTitlePath);
         $moved = $renamer->awaitTitleFolderMove($rename)->log($this->resultHandler, __METHOD__);
-        if (!$asks) {
-            return '';
-        }
         if (!$moved->isSuccess()) {
-            return $moved->getMessage();
+            // A media manager that could not be asked may have moved the folder all the same, so the
+            // disk decides, except for a change of letter case alone, which some disks do not show.
+            return !$sameFolder && $this->remoteRenameWait->seenNow($titlePath, $newTitlePath)
+                ? Result::success()
+                : ($moved->isRuntimeFailure() ? Result::runtimeFailure($moved->getMessage()) : Result::commandFailure($moved->getMessage()));
         }
-        $sameFolder = FileTransfer::isCaseOnlyRename($titlePath, $rename->newTitlePath);
-        if ($sameFolder ? !is_dir(WindowsLongPath::forPhp($rename->newTitlePath)) : !$this->remoteRenameWait->untilSeen($titlePath, $rename->newTitlePath)) {
-            return 'The media manager finished, and the folder is not at its new path.';
+        if ($sameFolder ? is_dir(WindowsLongPath::forPhp($newTitlePath)) : $this->remoteRenameWait->untilSeen($titlePath, $newTitlePath)) {
+            return Result::success();
         }
-        $this->libraryChangeBroadcaster->afterMediaManagerMovedFolder($titlePath, $rename->newTitlePath);
 
-        return '';
+        return is_dir(WindowsLongPath::forPhp($titlePath))
+            ? Result::commandFailure('The media manager finished, and the folder is still at its old path.')
+            : Result::noOp('The media manager finished, and the folder is not at its new path.');
     }
 
     /**

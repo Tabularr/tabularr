@@ -391,9 +391,10 @@ class ExtractSubtitles extends AbstractBatchProcessor implements ScheduleOptionG
     }
 
     /**
-     * Places every extracted file, and moves each file it replaces out of the way first. Each
-     * replaced file is claimed for that while, as Rename Subtitle Files claims the file whose name it
-     * takes. A failed placement puts every file back.
+     * Places every extracted file, and moves each file it replaces out of the way first. The
+     * replaced files are claimed for that while, all or none, because a run that held one of them
+     * while it waited for the next could wait for a run that moves the whole folder, which waits
+     * for the first. A failed placement puts every file back.
      *
      * @param list<array{temp: string, path: string}> $outputs
      * @param list<string> $replacing
@@ -401,27 +402,22 @@ class ExtractSubtitles extends AbstractBatchProcessor implements ScheduleOptionG
      */
     private function place(TaskRunFile $taskRunFile, array $outputs, array $replacing): Result
     {
-        $claim = $this->getFileMutationClaim();
-        /** @var array<string, int> $claimed each claimed path and its media file id, or 0 */
-        $claimed = [];
-        try {
-            foreach ($replacing as $path) {
-                if ($claim === null) {
-                    break;
-                }
-                $row = $this->mediaFileRepository->findLiveFileByPath($path)->log($this->resultHandler, __METHOD__);
-                if ($row->isFailure()) {
-                    return Result::databaseFailure('The database did not answer about a subtitle file the extraction replaces, so the extracted subtitles were not placed.')
-                        ->withFailureReason(MessageAudience::Reader)->withCause($row)->withCategory(LogCategory::forClass(self::class));
-                }
-                $id = RowCast::int($row->getValue()['media_file_id'] ?? null);
-                $acquired = $claim->acquire($id, $path, $this->config->settingInt('tasks.file_lock_timeout_seconds'))
-                    ->log($this->resultHandler, __METHOD__);
-                if ($acquired->isFailure()) {
-                    return $acquired;
-                }
-                $claimed[$path] = $id;
+        $claim = $replacing === [] ? null : $this->getFileMutationClaim();
+        $first = 0;
+        if ($claim !== null) {
+            $row = $this->mediaFileRepository->findLiveFileByPath($replacing[0])->log($this->resultHandler, __METHOD__);
+            if ($row->isFailure()) {
+                return Result::databaseFailure('The database did not answer about a subtitle file the extraction replaces, so the extracted subtitles were not placed.')
+                    ->withFailureReason(MessageAudience::Reader)->withCause($row)->withCategory(LogCategory::forClass(self::class));
             }
+            $first = RowCast::int($row->getValue()['media_file_id'] ?? null);
+            $acquired = $claim->acquire($first, $replacing[0], $this->config->settingInt('tasks.file_lock_timeout_seconds'), array_slice($replacing, 1))
+                ->log($this->resultHandler, __METHOD__);
+            if ($acquired->isFailure()) {
+                return $acquired;
+            }
+        }
+        try {
 
             $published = $this->publisher->publish($taskRunFile, $outputs, $replacing !== [])->log($this->resultHandler, __METHOD__);
             if ($published->isFailure()) {
@@ -430,9 +426,7 @@ class ExtractSubtitles extends AbstractBatchProcessor implements ScheduleOptionG
 
             return Result::success();
         } finally {
-            foreach ($claimed as $path => $id) {
-                $claim?->release($id, $path);
-            }
+            $claim?->release($first, $replacing[0] ?? null, array_slice($replacing, 1));
         }
     }
 

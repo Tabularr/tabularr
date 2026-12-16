@@ -41,6 +41,7 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Logging\BatchLogPresenter;
 use App\Tasks\User\Rename\RenameReport;
+use App\Tasks\User\Rename\MovedTitleFolder;
 use App\Tasks\User\Rename\SyncTitleFolderName;
 use App\Tasks\User\Rename\TitleFolderFileUse;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
@@ -166,7 +167,74 @@ final class SyncTitleFolderNameTest extends TestCase
         self::assertSame([], self::texts($outcome->report));
     }
 
-    /** A move that failed or is still running leaves the files anywhere, so no server is asked and the file says so. */
+    /** The library's rows follow the folder before a media server is told of it, so each file keeps its ID. */
+    public function testTheLibraryFollowsTheFolderBeforeAMediaServerIsTold(): void
+    {
+        $order = [];
+        $this->movedTitleFolder = $this->createMock(MovedTitleFolder::class);
+        $this->movedTitleFolder->expects(self::once())->method('follow')->with('/media/Series/Show (2020)', '/media/Series/New Folder')->willReturnCallback(static function () use (&$order): void {
+            $order[] = 'library';
+        });
+        $broadcaster = self::createStub(LibraryChangeBroadcaster::class);
+        $broadcaster->method('mediaServerTakesChanges')->willReturn(true);
+        $broadcaster->method('afterMediaManagerMovedFolder')->willReturnCallback(static function () use (&$order): void {
+            $order[] = 'server';
+        });
+        $this->servarrProcessor->method('awaitTitleFolderMove')->willReturn(Result::success());
+        $this->remoteRenameWait->method('untilSeen')->willReturn(true);
+
+        self::assertTrue($this->requestedRename($broadcaster, true)->changed);
+        self::assertSame(['library', 'server'], $order);
+    }
+
+    /**
+     * A media manager that takes a request and never finishes it holds the run for ten minutes, once.
+     * The title fails, and each later title waits for a retry without being asked for.
+     */
+    public function testAMediaManagerThatNeverFinishesIsWaitedForOnce(): void
+    {
+        $this->titlePathResolver->method('getTitlePath')->willReturnCallback(static fn(string $path): string => dirname($path, 2));
+        $this->servarrProcessor->expects(self::once())->method('renameTitleDirectory')->willReturn(Result::successWithObject(
+            new MediaManagerFolderRename('New Folder', MediaManagerFolderRenameState::Requested, newTitlePath: '/media/Series/New Folder', itemId: 42),
+        ));
+        $this->servarrProcessor->expects(self::once())->method('awaitTitleFolderMove')->willReturn(Result::runtimeFailure('Main command 9 (MoveSeries) was still started after 600 seconds.'));
+        $broadcaster = self::createStub(LibraryChangeBroadcaster::class);
+        $broadcaster->method('mediaServerTakesChanges')->willReturn(true);
+        $processor = $this->processor($broadcaster, true);
+        self::assertTrue($processor->prepareDiscovery()->isSuccess());
+        $outcomes = [];
+        foreach (['Show (2020)', 'Other (2021)', 'Third (2022)'] as $title) {
+            $file = new TaskRunFile('/media/Series/' . $title . '/S01/e01.mkv');
+            $batch = new BatchContext([$file]);
+            $processor->processBatch($batch);
+            $outcomes[] = $batch->getOutcome($file);
+        }
+
+        self::assertTrue($outcomes[0]?->isFailed());
+        self::assertStringContainsString('was still started after 600 seconds', $outcomes[0]->report?->toLogLine() ?? '');
+        foreach ([$outcomes[1], $outcomes[2]] as $outcome) {
+            self::assertTrue($outcome?->isDeferred());
+            self::assertStringContainsString('had not finished the rename of "Show (2020)"', $outcome->deferredReason);
+        }
+    }
+
+    /** Sonarr puts the old path back after a move it could not make, so a folder still at its old path did not move. */
+    public function testAFinishedMoveThatLeftTheFolderWhereItWasFails(): void
+    {
+        $root = \App\Core\Utils\PathNormalizer::normalize($this->createTemporaryDirectory('sync-title-stays'));
+        mkdir($root . '/Show (2020)');
+        $this->servarrProcessor->method('awaitTitleFolderMove')->willReturn(Result::success());
+        $this->remoteRenameWait->method('untilSeen')->willReturn(false);
+        $broadcaster = self::createStub(LibraryChangeBroadcaster::class);
+        $broadcaster->method('mediaServerTakesChanges')->willReturn(true);
+
+        $outcome = $this->requestedRename($broadcaster, true, $root . '/Show (2020)', $root . '/New Folder');
+
+        self::assertTrue($outcome->isFailed());
+        self::assertStringContainsString('the folder is still at its old path', $outcome->report?->toLogLine() ?? '');
+    }
+
+    /** A move that failed or is still running leaves the files anywhere, so no server is asked and the title fails with the reason. */
     public function testAnUnfinishedRenameTellsNobodyAndSaysWhy(): void
     {
         $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
@@ -176,8 +244,8 @@ final class SyncTitleFolderNameTest extends TestCase
 
         $outcome = $this->requestedRename($broadcaster, true);
 
-        self::assertTrue($outcome->changed);
-        self::assertSame('The media servers were not asked to scan the new folder. Main command 9 (MoveSeries) ended as failed.', self::texts($this->unitReport)[0] ?? null);
+        self::assertTrue($outcome->isFailed());
+        self::assertSame('Main command 9 (MoveSeries) ended as failed.', self::texts($this->unitReport)[0] ?? null);
     }
 
     /** Sonarr and Radarr finish a move they could not make and put the old path back, so the disk decides. */
@@ -220,6 +288,9 @@ final class SyncTitleFolderNameTest extends TestCase
 
         self::assertSame([], self::texts($outcome->report));
     }
+
+    /** The library's side of a folder that moved, or null for one that records nothing. */
+    private ?MovedTitleFolder $movedTitleFolder = null;
 
     /** The task's report for the title, which the title's row in the task monitor shows. */
     private ?FileReport $unitReport = null;
@@ -493,6 +564,7 @@ final class SyncTitleFolderNameTest extends TestCase
         $title = $this->titleOfTwoEpisodes();
         $all = [$title, $title . '/Season 01/Show - S01E01.mkv', $title . '/Season 01/Show - S01E02.mkv'];
         $held = [];
+        $this->remoteRenameWait->method('untilSeen')->willReturn(true);
         $this->servarrProcessor->expects(self::once())->method('renameTitleDirectory')->willReturnCallback(function () use (&$held): Result {
             $held['asked'] = $this->claimed;
 
@@ -694,6 +766,7 @@ final class SyncTitleFolderNameTest extends TestCase
             $keeps,
             $options,
             new TitleFolderFileUse(new FileUseInspector($this->fileUseProbes)),
+            $this->movedTitleFolder ?? self::createStub(MovedTitleFolder::class),
         );
     }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Batch\Processors;
 
 use App\Config\Cli\RunOptions;
+use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -64,6 +65,12 @@ class GroupCompletionTracker
     /** @var array<int, bool> */
     private array $libraryGroupNeedsRescan = [];  // libraryId => bool
 
+    /** @var array<string, string> Each file that moved while the run worked, by its new path, with the path the run listed. */
+    private array $listedAs = [];
+
+    /** @var array<int, array<string, true>> title groupId => the title folders its moved files are in now */
+    private array $movedTo = [];
+
     /** @var (\Closure(string): ?string)|null Where a folder the run moved is now, or null when the run moves no folder. */
     private ?\Closure $movedFolder = null;
 
@@ -87,6 +94,15 @@ class GroupCompletionTracker
     public function followMovedFolders(\Closure $movedFolder): void
     {
         $this->movedFolder = $movedFolder;
+    }
+
+    /**
+     * Counts a file that moved from `$from` to `$to` while the run worked toward the groups the run
+     * listed it in, so their totals still add up, and has its title asked about at its new folder.
+     */
+    public function follow(string $from, string $to): void
+    {
+        $this->listedAs[$to] = $this->listedAs[$from] ?? $from;
     }
 
     /**
@@ -163,6 +179,7 @@ class GroupCompletionTracker
         $this->groupTotal['single'][$singleId] = 1;
         $this->groupDone['single'][$singleId] = 0;
         $this->groupContext['single'][$singleId] = ['filePath' => $filePath];
+        $filePath = $this->listedAs[$filePath] ?? $filePath;
 
         // TITLE
         $titlePath = $this->titlePathResolver->getTitlePath($filePath);
@@ -197,6 +214,9 @@ class GroupCompletionTracker
     {
         $titleGroupId = $taskRunFile->getTitleGroupId();
         if ($needsRescan && $titleGroupId !== null) {
+            if (isset($this->listedAs[$taskRunFile->getRealPath()])) {
+                $this->movedTo[$titleGroupId][$this->titlePathResolver->getTitlePath($taskRunFile->getEffectivePath())] = true;
+            }
             // The rename takes the processed file, while the reads take what the task wrote.
             $this->titleChangedFiles[$titleGroupId][] = $taskRunFile->getEffectivePath();
             if ($outputs === [] || $taskRunFile->getReplacement() !== null) {
@@ -226,6 +246,7 @@ class GroupCompletionTracker
      */
     public function markGroupFileDoneByPath(string $filePath): void
     {
+        $filePath = $this->listedAs[$filePath] ?? $filePath;
         $titlePath = $this->titlePathResolver->getTitlePath($filePath);
         $season = $this->titlePathResolver->extractSeasonFolder($filePath);
 
@@ -291,7 +312,7 @@ class GroupCompletionTracker
                 $this->groupContext[$type][$groupId],
             );
             if ($type === 'title') {
-                unset($this->titleChangedFiles[$groupId], $this->titleReadFiles[$groupId]);
+                unset($this->titleChangedFiles[$groupId], $this->titleReadFiles[$groupId], $this->movedTo[$groupId]);
             }
         }
     }
@@ -316,31 +337,72 @@ class GroupCompletionTracker
             if ($titlePath !== null && $this->movedFolder !== null) {
                 $titlePath = ($this->movedFolder)($titlePath) ?? $titlePath;
             }
-            if ($titlePath !== null) {
-                // Read from RunOptions rather than TaskRunOptions. Both keys are master
-                // options, and only RunOptions carries the whole precedence chain: the
-                // engine baseline, the `tasks.default_*` settings at tier 2, the task's own
-                // defaults, the preset and the per-run checkbox. TaskRunOptions holds the
-                // merged per-run map alone, so a read there sees a Run Task panel checkbox
-                // but never the setting. A fabricated tier-3 default of `true` for a batch
-                // task that declares neither key is an outbound push to Sonarr and Plex
-                // nobody asked for. See docs/CONNECTIONS.md "Scan requests".
-                //
-                // A title queued for a rename is rescanned by the rename run, which waits for
-                // the rescan, and its media servers are told after the new names exist, so
-                // Plex never scans the old ones.
-                $renameQueued = $this->queueRename($titlePath, $this->titleChangedFiles[$groupId] ?? []);
-                $this->libraryChangeBroadcaster->afterInPlaceChange(
-                    [$titlePath],
-                    $this->runOptions->isAskConnectionsToRescan() && !$renameQueued,
-                    $this->runOptions->isAskConnectionsToRescan() && !$renameQueued,
-                    $this->titleReadFiles[$groupId] ?? [],
-                );
+            $moved = array_map(strval(...), array_keys($this->movedTo[$groupId] ?? []));
+            if ($titlePath !== null && $moved !== []) {
+                foreach ($this->whereTheFilesAre($groupId, $titlePath, $moved) as $folder => [$changed, $read]) {
+                    $this->askAboutTitle($folder, $changed, $read);
+                }
+            } elseif ($titlePath !== null) {
+                $this->askAboutTitle($titlePath, $this->titleChangedFiles[$groupId] ?? [], $this->titleReadFiles[$groupId] ?? []);
             }
         }
 
         // The season, directory, single and all group types have no callback yet. Extend
         // here for season-level, directory-level, per-file or end-of-run post-processing.
+    }
+
+    /**
+     * The changed files and the files to read again of a title some of whose files moved while the
+     * run worked, by the title folder each is in now. A file changed before its whole title folder
+     * was renamed is at the same place below the new folder.
+     *
+     * @param list<string> $moved The folders the moved files are in.
+     * @return array<string, array{list<string>, list<string>}>
+     */
+    private function whereTheFilesAre(int $groupId, string $titlePath, array $moved): array
+    {
+        $renamedTo = count($moved) === 1 && !is_dir(WindowsLongPath::forPhp($titlePath)) ? $moved[0] : null;
+        $places = [];
+        foreach ([$this->titleChangedFiles[$groupId] ?? [], $this->titleReadFiles[$groupId] ?? []] as $which => $files) {
+            foreach ($files as $file) {
+                $file = $renamedTo !== null && str_starts_with($file, $titlePath . '/') ? $renamedTo . substr($file, strlen($titlePath)) : $file;
+                $folder = $this->titlePathResolver->getTitlePath($file);
+                $places[$folder] ??= [[], []];
+                $places[$folder][$which][] = $file;
+            }
+        }
+        unset($places['']);
+
+        return $places;
+    }
+
+    /**
+     * Asks the media manager and the media servers about a title the run changed, or queues its rename.
+     *
+     * @param list<string> $changedFiles
+     * @param list<string> $readFiles
+     */
+    private function askAboutTitle(string $titlePath, array $changedFiles, array $readFiles): void
+    {
+        // Read from RunOptions rather than TaskRunOptions. Both keys are master
+        // options, and only RunOptions carries the whole precedence chain: the
+        // engine baseline, the `tasks.default_*` settings at tier 2, the task's own
+        // defaults, the preset and the per-run checkbox. TaskRunOptions holds the
+        // merged per-run map alone, so a read there sees a Run Task panel checkbox
+        // but never the setting. A fabricated tier-3 default of `true` for a batch
+        // task that declares neither key is an outbound push to Sonarr and Plex
+        // nobody asked for. See docs/CONNECTIONS.md "Scan requests".
+        //
+        // A title queued for a rename is rescanned by the rename run, which waits for
+        // the rescan, and its media servers are told after the new names exist, so
+        // Plex never scans the old ones.
+        $renameQueued = $this->queueRename($titlePath, $changedFiles);
+        $this->libraryChangeBroadcaster->afterInPlaceChange(
+            [$titlePath],
+            $this->runOptions->isAskConnectionsToRescan() && !$renameQueued,
+            $this->runOptions->isAskConnectionsToRescan() && !$renameQueued,
+            $readFiles,
+        );
     }
 
     /**

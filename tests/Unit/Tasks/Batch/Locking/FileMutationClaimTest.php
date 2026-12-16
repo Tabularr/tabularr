@@ -294,7 +294,7 @@ final class FileMutationClaimTest extends TestCase
 
             return Result::successWithBool(true);
         });
-        $repo->method('releaseFileClaim')->willReturnCallback(function (int $jobId, int $id, ?string $path, array $along = []) use (&$held): Result {
+        $repo->method('releaseFolderClaim')->willReturnCallback(function (int $jobId, array $along) use (&$held): Result {
             $along = array_values(array_filter($along, is_string(...)));
             $held = array_values(array_diff($held, $along));
 

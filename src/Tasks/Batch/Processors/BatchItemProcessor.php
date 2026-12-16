@@ -45,6 +45,7 @@ use App\Tasks\Batch\DetailedMediaInfoCheck;
 use App\Tasks\Batch\Locking\FileMutationClaim;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
+use App\Tasks\Batch\Models\FollowedFile;
 use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Progress\DeferredResolution;
 use App\Tasks\Batch\Progress\DeferredResolutionBuffer;
@@ -155,6 +156,15 @@ class BatchItemProcessor
     private ?array $scopeIdentityMap = null;
     private bool $scopeIdentityMapLoaded = false;
 
+    /**
+     * How many times a run follows one file, so a file that something renames again and again is
+     * left as gone rather than followed for ever.
+     */
+    private const int MOST_MOVES = 5;
+
+    /** @var array<string, array{int, int}> Each moved file the run follows, by its new path, with its library ID and how many times it moved. */
+    private array $followed = [];
+
     /** Batches processed since the last gated gc_collect_cycles() pass. */
     private int $batchesSinceGc = 0;
 
@@ -230,6 +240,8 @@ class BatchItemProcessor
         /** The check of a file's Detailed MediaInfo before a task acts on it, or null for a processor built without one. */
         private readonly ?DetailedMediaInfoCheck $detailedMediaInfoCheck = null,
         ?ReportUnitTracker $unitTracker = null,
+        /** Finds a file of the run that moved, or null for a processor built without one. */
+        private readonly ?MovedFileFollower $movedFileFollower = null,
     ) {
         $this->holdingShare = $holdingShare;
         $this->unitTracker = $unitTracker;
@@ -271,6 +283,54 @@ class BatchItemProcessor
     public function processBatchPaths(array $paths, string $mode, string $label, array $meta = []): void
     {
         $this->logger->verbose('Processing batch: ' . LogText::name($label));
+        $moved = $this->processOneBatch($paths, $mode, $label, $meta);
+        // A file that moved since the run listed it is worked on at its new place in a batch of its
+        // own, with the files that moved to the same title or season, so a task that plans its
+        // whole batch plans it from where the files are.
+        while ($moved !== []) {
+            $groups = [];
+            foreach ($moved as $path) {
+                $there = $this->batchMetaAt($path, $mode, $meta);
+                $groups[implode("\0", array_map(strval(...), $there))][] = $path;
+            }
+            $moved = [];
+            foreach ($groups as $group) {
+                $there = $this->batchMetaAt($group[0], $mode, $meta);
+                $moved = [...$moved, ...$this->processOneBatch($group, $mode, $there['titlePath'] ?? $label, $there, true)];
+            }
+        }
+    }
+
+    /**
+     * What a batch of files at `$path` is about: the title folder and the season they are in there.
+     *
+     * @param array<string, string|null> $meta What the batch that listed them was about.
+     * @return array<string, string|null>
+     */
+    private function batchMetaAt(string $path, string $mode, array $meta): array
+    {
+        if (!in_array($mode, [BatchMode::TITLE, BatchMode::SEASON], true)) {
+            return $meta;
+        }
+        $there = ['titlePath' => $this->titlePathResolver->getTitlePath($path)] + $meta;
+        if (($meta['seasonKey'] ?? null) !== null) {
+            $there['seasonKey'] = $this->titlePathResolver->extractSeasonFolder($path) ?: 'Unknown Season';
+        }
+
+        return $there;
+    }
+
+    /**
+     * Processes one batch, and answers the files of it that moved since the run listed them, at
+     * their new places, which the batch did nothing with.
+     *
+     * @param string[] $paths
+     * @param array<string, string|null> $meta
+     * @param bool $again Whether the run counted these files in an earlier batch.
+     * @return list<string>
+     */
+    private function processOneBatch(array $paths, string $mode, string $label, array $meta, bool $again = false): array
+    {
         // A unit's row reads in flight from the start of the batch that holds it.
         $this->unitTracker()->start(array_values(array_map(strval(...), $paths)));
 
@@ -280,6 +340,8 @@ class BatchItemProcessor
         $skipOutcomes = [];
         /** @var array<int, SettledFile> $settledFiles keyed by spl_object_id */
         $settledFiles = [];
+        /** @var list<string> $moved */
+        $moved = [];
 
         foreach ($paths as $file) {
             // A Stop leaves this path and those after it without a row, which the worker
@@ -287,7 +349,9 @@ class BatchItemProcessor
             if ($this->deadline->stopAsked()) {
                 break;
             }
-            $this->processState->incrementCurrentFileNumber();
+            if (!$again) {
+                $this->processState->incrementCurrentFileNumber();
+            }
             if ($this->deadline->runLimitReached()) {
                 $this->skipNotReached((string) $file);
                 continue;
@@ -363,7 +427,7 @@ class BatchItemProcessor
             }
             $protection = $protectedFiles->getValue()->protectionOf((string) $file, $titlePath);
             if ($protection !== null) {
-                $this->skipProtected((string) $file, $protection->policyName, $protectedFiles->getValue()->mediaFileIdOf((string) $file));
+                $this->skipProtected((string) $file, $protection->policyName, $protectedFiles->getValue()->mediaFileIdOf((string) $file), isset($this->followed[(string) $file]));
                 continue;
             }
 
@@ -392,6 +456,16 @@ class BatchItemProcessor
                     PerfTrace::add('fast_skip', $perfMark);
                     continue;
                 }
+            }
+
+            $followed = $this->followIfMoved((string) $file, 0);
+            if ($followed !== null) {
+                if ($followed->leftOut !== null) {
+                    $this->skipLeftOut((string) $file, $followed->leftOut);
+                } else {
+                    $moved[] = $followed->path;
+                }
+                continue;
             }
 
             try {
@@ -479,7 +553,7 @@ class BatchItemProcessor
         PerfTrace::add('skip_persist', $perfMark);
 
         if ($taskRunFiles === []) {
-            return;
+            return $moved;
         }
 
         if ($mode === BatchMode::SEASON) {
@@ -542,6 +616,24 @@ class BatchItemProcessor
         $mediaFileIdsToRepopulate = [];
         /** @var array<int, true> $reconciled */
         $reconciled = [];
+        // A file that moved after it joined the batch leaves it, and an item the run leaves out
+        // there keeps its place in the batch with the reason as its outcome.
+        /** @var array<int, true> $takenAway */
+        $takenAway = [];
+        $batchContext->setMovedItemTaker(function (TaskRunFile $taskRunFile) use ($batchContext, &$moved, &$takenAway): bool {
+            $followed = $this->followIfMoved($taskRunFile->getRealPath(), $taskRunFile->getMediaFileId() ?? 0);
+            if ($followed === null) {
+                return false;
+            }
+            if ($followed->leftOut !== null) {
+                $batchContext->setOutcome($taskRunFile, ProcessOutcome::skipped()->withReport($followed->leftOut));
+            } else {
+                $takenAway[spl_object_id($taskRunFile)] = true;
+                $moved[] = $followed->path;
+            }
+
+            return true;
+        });
         // A task that cannot wait for the end of its batch has one item's outputs written at once.
         $batchContext->setItemReconciler(function (TaskRunFile $taskRunFile) use ($batchContext, &$mutationFacts, &$mediaFileIdsToRepopulate, &$reconciled): void {
             if (!isset($reconciled[spl_object_id($taskRunFile)])) {
@@ -555,6 +647,15 @@ class BatchItemProcessor
         $this->processorInterface->processBatch($batchContext);
         $this->deadline->endBatch(count($taskRunFiles));
         PerfTrace::add('task_process', $perfMark);
+
+        // An item taken away is no item of this batch any more. The batch that works on the file at
+        // its new place counts it and writes its result.
+        foreach ($taskRunFiles as $key => $taskRunFile) {
+            if (isset($takenAway[spl_object_id($taskRunFile)])) {
+                $this->foldUnpersistedFileLog($taskRunFile);
+                unset($taskRunFiles[$key]);
+            }
+        }
 
         // An output FileInstaller held for Staged Files becomes a staged outcome before the
         // reconciler reads it, so nothing treats a held output as installed.
@@ -644,6 +745,63 @@ class BatchItemProcessor
             gc_collect_cycles();
             PerfTrace::add('gc', $perfMark);
         }
+
+        return $moved;
+    }
+
+    /** Whether nothing is at the path, or where an earlier item of the run moved the file from it. */
+    private function isGone(string $path): bool
+    {
+        $current = WindowsLongPath::forPhp($this->currentPathOf($path));
+
+        return $path !== '' && !file_exists($current) && !is_link($current);
+    }
+
+    /**
+     * Where the file is now that the run knows by `$path`, when it is gone from there, or null when
+     * it is there or the library does not know where it went. A file on a share that does not
+     * answer is not known to be gone.
+     *
+     * @param int $mediaFileId The file's library ID when the caller has read it, or 0.
+     */
+    private function followIfMoved(string $path, int $mediaFileId): ?FollowedFile
+    {
+        if ($this->movedFileFollower === null || !$this->isGone($path) || $this->silentShareOf($path) !== '') {
+            return null;
+        }
+        [$knownId, $moves] = $this->followed[$path] ?? [$this->progressListener->listedFileId($path), 0];
+        if ($moves >= self::MOST_MOVES) {
+            return null;
+        }
+        $followed = $this->movedFileFollower->follow($path, $mediaFileId > 0 ? $mediaFileId : $knownId);
+        if ($followed === null) {
+            return null;
+        }
+        if ($followed->leftOut !== null) {
+            $this->logger->verbose('Left out: ' . LogText::path($path) . '. ' . $followed->leftOut->toLogLine(), LogCategory::forClass(self::class));
+
+            return $followed;
+        }
+        $this->logger->info('The file moved since the run listed it, so the run works on it at its new place: ' . LogText::path($followed->path), LogCategory::forClass(self::class));
+        $this->followed[$followed->path] = [$followed->mediaFileId, $moves + 1];
+        $this->groupTracker->follow($path, $followed->path);
+        $this->unitTracker()->follow($path, $followed->path);
+
+        return $followed;
+    }
+
+    /** Resolves a file that moved to a place this run leaves alone, without constructing its TaskRunFile. */
+    private function skipLeftOut(string $file, FileReport $why): void
+    {
+        $this->groupTracker->markGroupFileDoneByPath($file);
+        $this->processState->incrementTotalSkipped();
+        $this->persistUnbuilt($file, ItemResolution::Skipped, $why, $this->idOfListed($file));
+    }
+
+    /** The library ID the run lists the file at `$path` by, whether it moved there or was listed there, or 0. */
+    private function idOfListed(string $path): int
+    {
+        return $this->followed[$path][0] ?? $this->progressListener->listedFileId($path);
     }
 
     /**
@@ -905,13 +1063,14 @@ class BatchItemProcessor
      * or registering a file no scan has read. The line is verbose for the reason
      * {@see skipOutsideLibrary()} gives.
      */
-    private function skipProtected(string $file, string $policyName, int $mediaFileId): void
+    private function skipProtected(string $file, string $policyName, int $mediaFileId, bool $movedThere = false): void
     {
+        $report = FileReport::protectedBy($policyName);
         $this->logger->verbose(['Skipped, protected by the safety policy "' . $policyName . '": ' . $file]);
         $this->groupTracker->markGroupFileDoneByPath($file);
         $this->processState->incrementTotalSkipped();
         $this->processState->recordProtected($policyName);
-        $this->persistUnbuilt($file, ItemResolution::Skipped, FileReport::protectedBy($policyName), $mediaFileId);
+        $this->persistUnbuilt($file, ItemResolution::Skipped, $movedThere ? $report->withDetail(MovedFileFollower::whereItIs($file)) : $report, $mediaFileId);
     }
 
     /**

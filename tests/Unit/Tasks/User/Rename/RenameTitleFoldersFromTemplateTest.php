@@ -34,6 +34,7 @@ use App\Tasks\Batch\Processors\ReportUnits;
 use App\Tasks\Batch\Results\MetadataChangeKind;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\User\Rename\MovedTitleFolder;
 use App\Tasks\User\Rename\RenameTitleFoldersFromTemplate;
 use App\Tasks\User\Rename\TitleFolderFileUse;
 use App\Tasks\User\Rename\TitleFolderTemplateRename;
@@ -384,7 +385,7 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
             FileTransferFactory::sameDevice(),
             new TitleFolderFileUse(new FileUseInspector([$probe])),
             $stored,
-            $transaction,
+            new MovedTitleFolder($stored, $transaction, $handler, self::createStub(LoggerInterface::class)),
             $broadcaster ?? self::createStub(LibraryChangeBroadcaster::class),
             $handler,
             self::createStub(LoggerInterface::class),

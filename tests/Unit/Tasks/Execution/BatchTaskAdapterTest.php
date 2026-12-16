@@ -622,6 +622,7 @@ final class BatchTaskAdapterTest extends TestCase
             $mediaFiles,
             self::createStub(\App\Library\Files\MediaFileEventRepository::class),
             self::createStub(\App\Tasks\Jobs\TaskQueueRepository::class),
+            self::createStub(\App\Library\TitleHistory\TitleHistoryRepository::class),
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
         );
@@ -1131,7 +1132,7 @@ final class BatchTaskAdapterTest extends TestCase
         $events->method('findForwardReplacement')->willReturn(\App\Core\Models\Result::successWithNullableInt(null));
         $jobs = self::createStub(\App\Tasks\Jobs\TaskQueueRepository::class);
         $jobs->method('hasActiveJobForPath')->willReturn(\App\Core\Models\Result::successWithBool(false));
-        $resolver = new \App\Tasks\Execution\Support\StaleTargetResolver($mediaFiles, $events, $jobs, self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class));
+        $resolver = new \App\Tasks\Execution\Support\StaleTargetResolver($mediaFiles, $events, $jobs, self::createStub(\App\Library\TitleHistory\TitleHistoryRepository::class), self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class));
 
         $master = new RunOptions([]);
         $master->beginRun();

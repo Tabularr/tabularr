@@ -468,7 +468,7 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
         // folder are read where they are.
         $diskPath = $realPath;
         if ($fit->fittedName === null && $this->shortensTitleFolder() && TitleFolderShortening::folderCanHelp($fit)) {
-            $throughFolder = $this->throughTitleFolder($taskRunFile, $realPath, $fit, $targetLength, $rules);
+            $throughFolder = $this->throughTitleFolder($realPath, $fit, $targetLength, $rules);
             if ($throughFolder instanceof Result) {
                 return $throughFolder;
             }
@@ -489,7 +489,10 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
         if (!$fit->shortened()) {
             $length = $this->mountMapResolver->clientPathLength($realPath);
             if ($helped) {
-                return $this->fitsInShorterFolderOutcome($realPath, $length, $targetLength, $plan);
+                // Its path changed with its folder, so the run claims it before it says so.
+                $claim = $this->claimFileForMutation($taskRunFile);
+
+                return $claim->isFailureOrNoOp() ? $claim : $this->fitsInShorterFolderOutcome($realPath, $length, $targetLength, $plan);
             }
             return ItemResult::unchanged(TaskSkip::of(
                 self::WITHIN_TARGET,
@@ -600,40 +603,28 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
     /**
      * The title folder's plan for a file that cannot fit with its own name cut to its floors, with
      * where the file is, or would be, once the folder is shorter and its fit there. A real run has
-     * Sonarr or Radarr move the folder at the title's first such file, which claims every file
-     * below the folder first and answers its refusal or deferral as this file's outcome. A plan that
-     * keeps the folder's name leaves the path and the fit as they were.
+     * Sonarr or Radarr move the folder at the title's first such file, as {@see moveTitleFolder()}
+     * does, and a folder that has to wait defers every file that needs it. A plan that keeps the
+     * folder's name leaves the path and the fit as they were.
      *
      * @return Result<ProcessOutcome>|array{TitleFolderPlan, string, WholeWordFit}
      */
-    private function throughTitleFolder(TaskRunFile $taskRunFile, string $realPath, WholeWordFit $fit, int $targetLength, TitleCutRules $rules): Result|array
+    private function throughTitleFolder(string $realPath, WholeWordFit $fit, int $targetLength, TitleCutRules $rules): Result|array
     {
         $floor = Cast::toInt($this->taskRunOptions->get(self::OPTION_FEWEST_FOLDER_TITLE_CHARACTERS, self::DEFAULT_FEWEST_FOLDER_TITLE_CHARACTERS), self::DEFAULT_FEWEST_FOLDER_TITLE_CHARACTERS);
         $plan = $this->titleFolders->plan($realPath, $targetLength, $rules, $floor);
         $dryRun = $this->runOptions->isDryRun();
+        if ($plan->waits !== null) {
+            return Result::successWithObject($plan->waits);
+        }
         if ($plan->state === TitleFolderPlan::PLANNED && !$plan->asked) {
-            if (!$dryRun) {
-                $refused = $this->folderRefusal($plan->titlePath)->log($this->resultHandler, __METHOD__);
-                if ($refused->isFailure()) {
-                    return Result::databaseFailure('Could not read the safety policies')->withCause($refused);
-                }
-                if ($refused->getValue() !== null) {
-                    $plan->keptBecause('a safety policy protects a file in it');
-
-                    return Result::successWithObject($refused->getValue());
-                }
-                $below = array_values(array_filter(
-                    MovedAlong::filesBelow($plan->titlePath),
-                    static fn(string $path): bool => !PathNormalizer::equalsOnDisk($path, $realPath),
-                ));
-                $claim = $this->claimFileForMutation($taskRunFile, $below);
-                if ($claim->isFailureOrNoOp()) {
-                    $plan->keptBecause('a file in it is in use, or could not be claimed for the move');
-
-                    return $claim;
-                }
+            $settled = $dryRun ? null : $this->moveTitleFolder($plan);
+            if ($settled !== null) {
+                return $settled;
             }
-            $this->titleFolders->move($plan, $dryRun, $this->runOptions->isAskConnectionsToRescan());
+            if ($dryRun) {
+                $this->titleFolders->move($plan, true, $this->runOptions->isAskConnectionsToRescan());
+            }
         }
         if (!$plan->changes()) {
             return [$plan, $realPath, $fit];
@@ -647,6 +638,65 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
         }
 
         return [$plan, $moved, $this->renamedNameFitter->shorten($moved, $targetLength, $rules)];
+    }
+
+    /**
+     * Has Sonarr or Radarr move the planned title folder while the run holds the folder and every
+     * file below it, as the other tasks that rename a title folder do. It waits for a file another
+     * run has in work and holds the others meanwhile, so a run on the whole library does not go on
+     * to the next one. The file whose turn it is, is claimed for its own rename once the folder
+     * has moved and the claim of the folder is given back.
+     *
+     * @return Result<ProcessOutcome>|null The outcome of a file whose title folder stays, or null once the move was asked for.
+     */
+    private function moveTitleFolder(TitleFolderPlan $plan): ?Result
+    {
+        $refused = $this->folderRefusal($plan->titlePath)->log($this->resultHandler, __METHOD__);
+        if ($refused->isFailure()) {
+            return Result::databaseFailure('Could not read the safety policies')->withCause($refused);
+        }
+        if ($refused->getValue() !== null) {
+            $plan->keptBecause('a safety policy protects a file in it');
+
+            return Result::successWithObject($refused->getValue());
+        }
+        $claimed = $this->claimFolder($plan->titlePath, static fn(): array => MovedAlong::filesBelow($plan->titlePath));
+        if ($claimed->isFailure()) {
+            $plan->keptBecause('the files in it could not be claimed for the move');
+
+            return $claimed;
+        }
+        $claim = $claimed->getValue();
+        if (!$claim->isHeld()) {
+            return $this->waitsForAFile($plan, $claim->inWork, TitleFolderFileUse::heldByAnotherRun($plan->titlePath, $claim));
+        }
+        try {
+            $inspector = $this->runOptions->isCheckFileUse() ? $this->getFileUseInspector() : null;
+            $inUse = $inspector === null ? null : (new TitleFolderFileUse($inspector))->firstInUse($plan->titlePath);
+            if ($inUse !== null) {
+                return $this->waitsForAFile($plan, $inUse['path'], TitleFolderFileUse::deferral($inUse['path'], $inUse['verdict']));
+            }
+            $this->titleFolders->move($plan, false, $this->runOptions->isAskConnectionsToRescan());
+        } finally {
+            $this->releaseFolder($claim);
+        }
+
+        return null;
+    }
+
+    /**
+     * Keeps the folder's name for this run, and defers every file that needs it shorter, so a
+     * retry moves the folder once the file is free.
+     *
+     * @return Result<ProcessOutcome>
+     */
+    private function waitsForAFile(TitleFolderPlan $plan, string $path, ProcessOutcome $outcome): Result
+    {
+        $plan->waits = $outcome;
+        $plan->keptBecause(PathNormalizer::equalsOnDisk($path, $plan->titlePath) ? 'another task is moving it' : 'the file ' . basename($path) . ' in it is in use');
+        $this->logger->info('Deferred the title folder ' . LogText::path($plan->titlePath) . ': ' . $outcome->deferredReason, LogCategory::forClass(self::class));
+
+        return Result::successWithObject($outcome);
     }
 
     /**

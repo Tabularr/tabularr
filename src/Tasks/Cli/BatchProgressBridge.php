@@ -34,7 +34,7 @@ final class BatchProgressBridge implements BatchProgressListener
     /** @var callable|null Stored signal handler for teardown. */
     private mixed $signalHandler = null;
 
-    /** @var array<string, bool> Seen paths for discovered-files deduplication. */
+    /** @var array<string, int> The paths the run listed, each with its library ID or 0. */
     private array $cliDiscoveredSeenPaths = [];
 
     /** The job this bridge is registered for (set by register()). */
@@ -233,6 +233,11 @@ final class BatchProgressBridge implements BatchProgressListener
             ],
         );
         $this->mercurePublisher->publishTaskEvent($this->taskJobId, $event)->log($this->resultHandler, __METHOD__);
+    }
+
+    public function listedFileId(string $path): int
+    {
+        return $this->cliDiscoveredSeenPaths[$path] ?? 0;
     }
 
     public function onFileProgress(string $filePath, int $current, int $total): void

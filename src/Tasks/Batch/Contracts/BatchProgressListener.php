@@ -30,6 +30,13 @@ interface BatchProgressListener
     public function onFilesDiscovered(array $files, int $total, int $scopeFileCount): void;
 
     /**
+     * The library ID the run listed the file at `$path` by, or 0 when it listed the file by its
+     * path alone or lists no files. It is read from what {@see onFilesDiscovered()} resolved, so it
+     * still answers for a file that left the path since, and it reads no database.
+     */
+    public function listedFileId(string $path): int;
+
+    /**
      * Fired as each file begins processing so progress can be mirrored into
      * the `jobs` table and Mercure.
      *

@@ -164,6 +164,7 @@ final class ExecutableTaskFactoryTest extends TestCase
                 self::createStub(\App\Library\Files\MediaFileRepository::class),
                 self::createStub(\App\Library\Files\MediaFileEventRepository::class),
                 self::createStub(TaskQueueRepository::class),
+                self::createStub(\App\Library\TitleHistory\TitleHistoryRepository::class),
                 self::createStub(LoggerInterface::class),
                 self::createStub(ResultHandler::class),
             ),

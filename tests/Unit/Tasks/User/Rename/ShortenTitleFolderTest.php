@@ -61,6 +61,7 @@ final class ShortenTitleFolderTest extends TestCase
 {
     use CreatesTemporaryDirectories;
     use \Tests\Support\Tasks\GuardsTemporaryTransfers;
+    use \Tests\Support\Tasks\HoldsFolderClaims;
 
     private const string FOLDER = 'A Journey Through Another World - Raising Kids W... (2024) {tvdb-442839}';
 
@@ -82,6 +83,12 @@ final class ShortenTitleFolderTest extends TestCase
     private array $recorded = [];
 
     private ?ShortenFilenames $task = null;
+
+    /** Whether the run has a job, so it claims what it changes. */
+    private bool $claims = false;
+
+    /** @var list<string> What the run held when the media manager was asked to move the folder. */
+    private array $heldAtMove = [];
 
     /** @var list<array{string, string}> The media servers that show the library, by type and name. */
     private array $shownBy = [];
@@ -183,8 +190,7 @@ final class ShortenTitleFolderTest extends TestCase
             self::createStub(LibraryChangeBroadcaster::class),
             $keeps,
             $names,
-            $locations,
-            $writes,
+            new \App\Tasks\User\Rename\MovedTitleFolder($locations, $writes, new ResultHandler($logger), $logger),
             $fitter,
             $sidecarFiles,
             new ResultHandler($logger),
@@ -207,7 +213,7 @@ final class ShortenTitleFolderTest extends TestCase
         foreach ($batch->getTaskRunFiles() as $file) {
             $single = new BatchContext($batch->getTaskRunFiles());
             $single->setTaskRunFiles([$file]);
-            $this->task->processBatch($single);
+            $this->task->processBatch($this->claims ? $this->claimsFiles($single) : $single);
             $batch->setOutcome($file, $single->getOutcome($file) ?? self::fail('no outcome for ' . basename($file->getRealPath())));
         }
     }
@@ -238,6 +244,7 @@ final class ShortenTitleFolderTest extends TestCase
         $renamer = self::createStub(MediaManagerFolderRenamer::class);
         $renamer->method('moveTitleFolder')->willReturnCallback(function (string $titlePath, string $name) use ($does, $dryRun): Result {
             $this->asked[] = 'move ' . $name;
+            $this->heldAtMove = $this->claimed;
             if ($does === 'refuses') {
                 return Result::commandFailure('The media manager did not accept the title path update');
             }
@@ -317,6 +324,51 @@ final class ShortenTitleFolderTest extends TestCase
         self::assertStringContainsString('was renamed to "' . self::SHORTER . '" through Main, which let the file fit.', $this->text($batch, $three));
         self::assertNotContains([PathNormalizer::normalize($moved), self::FITS_WHOLE], $this->recorded, 'the file keeps its own name, so no shortened name is recorded');
         self::assertStringEndsWith('which let 3 files of this run fit.', $this->task?->closingNote() ?? '');
+    }
+
+    /**
+     * The run holds the folder and every file in it until Sonarr has moved it, and then claims
+     * each file for its own rename alone.
+     */
+    public function testTheRunHoldsTheWholeFolderUntilItHasMoved(): void
+    {
+        [$three, $batch] = $this->episodeThatFitsWholeInTheShorterFolder();
+        file_put_contents($this->root . '/' . self::FOLDER . '/poster.jpg', 'a file outside the run');
+        $title = $this->root . '/' . self::FOLDER;
+        $this->claims = true;
+
+        $this->runTask($batch, false, ['shorten_title_folder' => true]);
+
+        self::assertEqualsCanonicalizing(
+            [$title, $title . '/poster.jpg', ...array_map(static fn(int $number): string => $title . '/Season 01/' . self::episode($number), [1, 2]), $title . '/Season 01/' . self::FITS_WHOLE],
+            $this->heldAtMove,
+        );
+        self::assertSame([], $this->claimed, 'Nothing is held once the folder has moved.');
+        self::assertTrue($batch->getOutcome($three)?->changed);
+        self::assertSame([], array_values(array_filter($this->logger->messagesAt(\App\Core\Models\LogLevel::Warning), static fn(string $line): bool => str_contains($line, 'without claimFileForMutation()'))));
+    }
+
+    /**
+     * A file another run keeps in work past File Lock Wait leaves the title folder where it is. Each
+     * file that needs the shorter folder waits for a retry, and its reason names the file in work,
+     * which is not the file whose turn it was.
+     */
+    public function testAFileAnotherRunKeepsInWorkDefersEachFileThatNeedsTheFolder(): void
+    {
+        [$one, $two, $batch] = $this->twoEpisodes();
+        $this->claims = true;
+        $this->inWork = [self::episode(2)];
+
+        $this->runTask($batch, false, ['shorten_title_folder' => true]);
+
+        foreach ([$one, $two] as $file) {
+            $outcome = $batch->getOutcome($file);
+            self::assertTrue($outcome?->isDeferred(), $this->text($batch, $file));
+            self::assertStringContainsString('another task still worked on the file ' . self::episode(2), $outcome->deferredReason);
+        }
+        self::assertSame([], $this->asked, 'Sonarr is never asked.');
+        self::assertDirectoryExists($this->root . '/' . self::FOLDER);
+        self::assertSame([], $this->claimed);
     }
 
     public function testWhileTheOptionIsOffTheFileFailsAndTheFolderStays(): void

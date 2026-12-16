@@ -339,7 +339,7 @@ final class AbstractBatchProcessorMutatesFilesTest extends TestCase
         self::assertNotNull($outcome);
         self::assertFalse($outcome->changed);
         self::assertSame(FileUseCause::Playback, $outcome->deferredCause);
-        self::assertSame('Deferred: "e2.mkv" moves with it: Plex is playing it', $outcome->report?->summary);
+        self::assertSame('Deferred: "e2.mkv" changes with it: Plex is playing it', $outcome->report?->summary);
         self::assertSame([$dir . '/e1.mkv', $dir . '/e2.mkv'], $probe->paths);
     }
 

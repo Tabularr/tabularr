@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Tasks\Batch\Processors;
 
 use App\Config\Cli\RunOptions;
+use App\Config\Registry\LibraryRegistry;
 use App\Config\SettingsRegistry;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\Logger;
 use App\Core\Logging\TaskLogCapture;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
+use App\Library\Exclusions\ScanExclusionPolicyFactory;
 use App\Library\Files\MediaFileScopeRepository;
 use App\Library\FileUse\FileUseInspector;
 use App\Library\Paths\TitlePathResolver;
@@ -26,11 +28,14 @@ use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Progress\DeferredResolutionBuffer;
 use App\Tasks\Batch\Progress\TaskFileChangeNotifier;
 use App\Tasks\Batch\Progress\TaskRowMutationDispatcher;
+use App\Tasks\Contracts\Task;
 use App\Tasks\Execution\History\TaskRunHistory;
+use App\Tasks\Execution\Support\StaleTargetResolver;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\Logging\BatchLogPresenter;
 use App\Tasks\Logging\TaskLogRepository;
+use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\Results\TaskResultRecorder;
 use App\Tasks\Results\TaskResultRepository;
 use App\Tasks\Staging\StagedOutputHolder;
@@ -79,6 +84,10 @@ class BatchItemProcessorFactory
         private readonly TaskSubtitleCheckFollower $subtitleCheckFollower,
         private readonly TaskTrackCheckFollower $subtitleTrackFollower,
         private readonly \App\Tasks\Batch\DetailedMediaInfoCheck $detailedMediaInfoCheck,
+        private readonly StaleTargetResolver      $staleTargetResolver,
+        private readonly LibraryRegistry          $libraryRegistry,
+        private readonly ScanExclusionPolicyFactory $exclusionPolicyFactory,
+        private readonly TaskPlanRegistry         $taskPlanRegistry,
     ) {}
 
     /**
@@ -127,6 +136,8 @@ class BatchItemProcessorFactory
             $this->monotonicClock->now(...),
         );
 
+        $attributes = (new \ReflectionClass($processorInterface))->getAttributes(Task::class);
+
         return new BatchItemProcessor(
             $this->runOptions,
             $this->logger,
@@ -164,6 +175,21 @@ class BatchItemProcessorFactory
             $this->subtitleTrackFollower,
             detailedMediaInfoCheck: $this->detailedMediaInfoCheck,
             unitTracker: $unitTracker ?? ReportUnitTracker::none(),
+            movedFileFollower: new MovedFileFollower(
+                $this->staleTargetResolver,
+                $this->runOptions,
+                $this->titlePathResolver,
+                $this->libraryRegistry,
+                $this->exclusionPolicyFactory,
+                $this->writePolicy,
+                $this->taskRunHistory,
+                $this->taskJobLifecycleRepository,
+                $this->taskPlanRegistry,
+                $this->resultHandler,
+                $processorInterface,
+                $attributes === [] ? null : $attributes[0]->newInstance(),
+                $jobId,
+            ),
         );
     }
 }

@@ -464,6 +464,33 @@ class TaskQueueRepository
     }
 
     /**
+     * Releases the claim of a folder and the files below it, which holds no file of its own. The
+     * rows of the files can have moved with the folder since the claim, so each file the run lists
+     * by its library ID is found by its mark in the run's list and not by the path it had.
+     *
+     * @param list<string> $held The folder and the files as the claim named them.
+     * @return Result<int>
+     */
+    public function releaseFolderClaim(int $jobId, array $held): Result
+    {
+        $released = $jobId < 1 || $held === [] ? Result::successWithInt(0, 'No folder to release.', LogLevel::Debug) : $this->releaseAlong($jobId, self::alongPaths('', $held));
+        if ($jobId < 1 || $released->isFailure()) {
+            return $released->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return $this->sqliteStatementRunner->execute(
+            'UPDATE "runtime"."job_listed_files" SET state = :queued WHERE job_id = :job_id AND state = :processing AND media_file_id > 0',
+            [
+                ':queued'     => [JobFileState::Queued->value, SQLITE3_INTEGER],
+                ':processing' => [JobFileState::Processing->value, SQLITE3_INTEGER],
+                ':job_id'     => [$jobId, SQLITE3_INTEGER],
+            ],
+            'releaseFolderClaim',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
      * Marks a file the claim moves along as in work in this run. A file the run lists, by its
      * library id or its path, takes the mark on that row. Any other is listed by its path with a
      * `job_files` row whose status is `processing`, which no other row carries, so the release

@@ -144,8 +144,12 @@ final class FileMutationClaim
      */
     public function releaseFolder(array $held): void
     {
-        if ($held !== []) {
-            $this->release(0, null, $held);
+        if ($held === []) {
+            return;
+        }
+        $released = $this->taskQueueRepository->releaseFolderClaim($this->jobId, $held);
+        if ($released->isFailure()) {
+            $this->logger->warning('Failed to release the claim of a folder: ' . $released->getMessage(), LogCategory::forClass(self::class));
         }
     }
 

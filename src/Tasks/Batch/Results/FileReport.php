@@ -42,6 +42,17 @@ final readonly class FileReport
     public const string REASON_DISC_TREE = 'Inside a disc folder, which stays whole';
     public const string REASON_TOOL_UNAVAILABLE = 'A tool it needs cannot run';
 
+    /** Why the run left out a file that moved before the run reached it. A detail says where it is now. */
+    public const string REASON_IN_TRASH = 'Moved to the trash before the run reached it';
+    public const string REASON_LEFT_FOLDERS = 'Moved out of the folders of this run';
+    public const string REASON_LEFT_LIBRARIES = 'Moved out of every library';
+    public const string REASON_NOW_READ_ONLY = 'Moved to a library that is read only';
+    public const string REASON_OTHER_KIND = 'Now a kind of file this task does not take';
+    public const string REASON_NOW_FILTERED = 'Moved to a place the filters of this run leave out';
+    public const string REASON_REPLACED = 'Another file took its place, and this task leaves that one alone';
+    public const string REASON_LISTED_ALREADY = 'This run works on the file at its new place already';
+    public const string REASON_OTHER_RUN_HAS_IT = 'Another run of this task has the file at its new place';
+
     /** The code of a skip the user asked for by rejecting the file's staged output. */
     public const string CODE_REJECTED = 'rejected';
 

@@ -187,62 +187,47 @@ class RenameSubtitles extends AbstractBatchProcessor implements RunCompletionPro
             )->withCategory(LogCategory::forClass(self::CATEGORY));
         }
 
-        $claim = $this->claimFileForMutation($taskRunFile);
+        // The file it replaces is claimed with the file it renames, all or none, because a run
+        // that held one of them while it waited for the other could wait for a run that moves the
+        // whole folder, which waits for the first.
+        $claim = $this->claimFileForMutation($taskRunFile, $replacing ? [$newPath] : []);
         if ($claim->isFailureOrNoOp()) {
             return $claim;
         }
-        $destinationClaim = $replacing ? $this->getFileMutationClaim() : null;
-        $destinationId = 0;
-        if ($destinationClaim !== null) {
-            $destination = $this->mediaFileRepository->findLiveFileByPath($newPath)->log($this->resultHandler, __METHOD__);
-            if ($destination->isFailure()) {
-                return self::destinationUnanswered($destination);
-            }
-            $destinationId = RowCast::int($destination->getValue()['media_file_id'] ?? null);
-            $claimed = $destinationClaim->acquire($destinationId, $newPath, $this->config->settingInt('tasks.file_lock_timeout_seconds'))
-                ->log($this->resultHandler, __METHOD__);
-            if ($claimed->isFailure()) {
-                return $claimed;
-            }
-
-            // The destination may disappear while another task holds it.
+        if ($replacing) {
+            // The destination may have disappeared while another task held it.
             clearstatcache(true, $newPath);
             $replacing = $this->holdsAnotherFile($realPath, $newPath);
         }
-
-        try {
-            if ($replacing) {
-                $replaced = $this->moveReplacedToTrash($taskRunFile, $newPath);
-                // The trash move words its own cause, so the failure goes up as it is.
-                if ($replaced->isFailure()) {
-                    return $replaced;
-                }
+        if ($replacing) {
+            $replaced = $this->moveReplacedToTrash($taskRunFile, $newPath);
+            // The trash move words its own cause, so the failure goes up as it is.
+            if ($replaced->isFailure()) {
+                return $replaced;
             }
-
-            // The new name sits in the file's own folder, so this is a rename, and a
-            // cross-device answer is a defect to report rather than a copy to fall back on.
-            $renamed = $this->fileTransfer->rename($realPath, $newPath)->log($this->resultHandler, __METHOD__);
-            if ($renamed->isFailure()) {
-                return Result::fileSystemFailure('Could not rename the subtitle')->withCause($renamed)
-                    ->withCategory(LogCategory::forClass(self::CATEGORY));
-            }
-            $this->logger->info('Renamed ' . LogText::path($realPath) . ' to ' . LogText::name(basename($newPath)), LogCategory::forClass(self::CATEGORY));
-            $this->rememberRename($realPath, $newPath);
-
-            // A file the library records moves its row. One it does not record is registered
-            // under the new name, as Upload Subtitles registers the files it writes.
-            $kind = $taskRunFile->getMediaFileId() !== null ? OutputKind::Move : OutputKind::AddIndependent;
-
-            return Result::successWithObject(
-                (new ProcessOutcomeBuilder())
-                    ->markChanged()
-                    ->withOutput(new OutputFile($newPath, $kind))
-                    ->report($this->report(basename($newPath), $replacing, false))
-                    ->build(),
-            );
-        } finally {
-            $destinationClaim?->release($destinationId, $newPath);
         }
+
+        // The new name sits in the file's own folder, so this is a rename, and a
+        // cross-device answer is a defect to report rather than a copy to fall back on.
+        $renamed = $this->fileTransfer->rename($realPath, $newPath)->log($this->resultHandler, __METHOD__);
+        if ($renamed->isFailure()) {
+            return Result::fileSystemFailure('Could not rename the subtitle')->withCause($renamed)
+                ->withCategory(LogCategory::forClass(self::CATEGORY));
+        }
+        $this->logger->info('Renamed ' . LogText::path($realPath) . ' to ' . LogText::name(basename($newPath)), LogCategory::forClass(self::CATEGORY));
+        $this->rememberRename($realPath, $newPath);
+
+        // A file the library records moves its row. One it does not record is registered
+        // under the new name, as Upload Subtitles registers the files it writes.
+        $kind = $taskRunFile->getMediaFileId() !== null ? OutputKind::Move : OutputKind::AddIndependent;
+
+        return Result::successWithObject(
+            (new ProcessOutcomeBuilder())
+                ->markChanged()
+                ->withOutput(new OutputFile($newPath, $kind))
+                ->report($this->report(basename($newPath), $replacing, false))
+                ->build(),
+        );
     }
 
     /** Tells the media manager and the media servers about the renames, once the run's rows are written. */

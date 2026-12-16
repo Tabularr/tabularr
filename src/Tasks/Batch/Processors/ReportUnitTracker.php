@@ -46,7 +46,7 @@ class ReportUnitTracker
      * @param array<int, string> $keyOf each unit's key, by its row id
      */
     public function __construct(
-        private readonly array $unitOf,
+        private array $unitOf,
         private readonly array $keyOf,
         private readonly int $jobId,
         private readonly ?JobReportUnitRepository $repository = null,
@@ -83,6 +83,14 @@ class ReportUnitTracker
     public function unitOf(string $path): ?int
     {
         return $this->unitOf[$path] ?? null;
+    }
+
+    /** Counts a file that moved from `$from` to `$to` while the run worked toward the unit the run listed it in. */
+    public function follow(string $from, string $to): void
+    {
+        if (isset($this->unitOf[$from])) {
+            $this->unitOf[$to] ??= $this->unitOf[$from];
+        }
     }
 
     /** The key of a unit row, as its title folder, or its title folder and season, or '' for none. */

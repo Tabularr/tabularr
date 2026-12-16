@@ -33,12 +33,14 @@ trait HoldsFolderClaims
 
             return Result::successWithBool(true);
         });
-        $queue->method('releaseFileClaim')->willReturnCallback(function (int $jobId, int $id, ?string $path, array $along = []): Result {
+        $release = function (array $along): Result {
             $along = array_values(array_filter($along, is_string(...)));
             $this->claimed = array_values(array_diff($this->claimed, $along));
 
             return Result::successWithInt(count($along));
-        });
+        };
+        $queue->method('releaseFolderClaim')->willReturnCallback(static fn(int $jobId, array $along): Result => $release($along));
+        $queue->method('releaseFileClaim')->willReturnCallback(static fn(int $jobId, int $id, ?string $path, array $along = []): Result => $release($along));
         $batch->setFileMutationClaim(new FileMutationClaim($queue, FileTransferFactory::silentLogger(), 82, new TaskDeadline(new SettableMonotonicClock()), 1000));
 
         return $batch;

@@ -48,6 +48,7 @@ final class StaleTargetResolverTest extends TestCase
             $this->mediaFiles,
             $this->events,
             $this->jobs,
+            self::createStub(\App\Library\TitleHistory\TitleHistoryRepository::class),
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
         );
@@ -76,7 +77,7 @@ final class StaleTargetResolverTest extends TestCase
         $handler->method('log')->willReturnCallback(static function (Result $result) use (&$logged): void {
             $logged[] = $result;
         });
-        $resolver = new StaleTargetResolver($this->mediaFiles, $this->events, $jobs, $logger, $handler);
+        $resolver = new StaleTargetResolver($this->mediaFiles, $this->events, $jobs, self::createStub(\App\Library\TitleHistory\TitleHistoryRepository::class), self::createStub(\App\Library\TitleHistory\TitleHistoryRepository::class), $logger, $handler);
 
         self::assertSame([$missing], $resolver->resolve([$missing], 'task', 42));
         self::assertSame([$failure], array_values(array_filter($logged, static fn(Result $result): bool => $result->isFailure())));
@@ -97,7 +98,7 @@ final class StaleTargetResolverTest extends TestCase
         $handler->method('log')->willReturnCallback(static function (Result $result) use (&$logged): void {
             $logged[] = $result;
         });
-        $resolver = new StaleTargetResolver($mediaFiles, $events, $this->jobs, self::createStub(LoggerInterface::class), $handler);
+        $resolver = new StaleTargetResolver($mediaFiles, $events, $this->jobs, self::createStub(\App\Library\TitleHistory\TitleHistoryRepository::class), self::createStub(LoggerInterface::class), $handler);
 
         self::assertSame(
             [[$missing], [$failure]],
@@ -121,7 +122,7 @@ final class StaleTargetResolverTest extends TestCase
         $handler->method('log')->willReturnCallback(static function (Result $result) use (&$logged): void {
             $logged[] = $result;
         });
-        $resolver = new StaleTargetResolver($mediaFiles, self::createStub(MediaFileEventRepository::class), $this->jobs, self::createStub(LoggerInterface::class), $handler);
+        $resolver = new StaleTargetResolver($mediaFiles, self::createStub(MediaFileEventRepository::class), $this->jobs, self::createStub(\App\Library\TitleHistory\TitleHistoryRepository::class), self::createStub(LoggerInterface::class), $handler);
 
         self::assertSame([[$missing], [$failure]], [$resolver->resolve([$missing], 'task', 42), $logged]);
     }
@@ -331,6 +332,7 @@ final class StaleTargetResolverTest extends TestCase
             $this->mediaFiles,
             $this->events,
             $jobs,
+            self::createStub(\App\Library\TitleHistory\TitleHistoryRepository::class),
             $logger,
             self::createStub(ResultHandler::class),
         );
@@ -395,7 +397,7 @@ final class StaleTargetResolverTest extends TestCase
         $jobs->expects($this->once())->method('hasActiveJobForPath')
             ->with($live, ['task'], [42], true, false, true)
             ->willReturn(Result::successWithBool(false));
-        $resolver = new StaleTargetResolver($this->mediaFiles, $this->events, $jobs, self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class));
+        $resolver = new StaleTargetResolver($this->mediaFiles, $this->events, $jobs, self::createStub(\App\Library\TitleHistory\TitleHistoryRepository::class), self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class));
 
         self::assertSame([$live], $resolver->resolve([$missing], 'task', 42));
     }
