@@ -124,6 +124,7 @@ final class LibraryDefinitions
                 ->constructorParameter('reach', get(\App\Connections\Registry\ConnectionReach::class)),
             // Every move into the trash is recorded before it, in the main database.
             \App\Library\Files\TrashMoveRecords::class => get(\App\Library\Files\OwedTrashRecords::class),
+            \App\Library\Files\OwedTrashMovesOfFile::class => get(\App\Tasks\System\OwedTrashMovesOfFileRecorder::class),
             // Registered rather than autowired, because three of its collaborators are
             // optional constructor parameters and PHP-DI's reflection autowiring skips every
             // optional parameter. Left to autowire, the app's one database connection comes

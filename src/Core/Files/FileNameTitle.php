@@ -51,7 +51,10 @@ final readonly class FileNameTitle
      * joins the titles of the episodes of a name a template wrote for two or more episodes,
      * ` + ` for `{Episode Title}` and ` and ` for `{Episode CleanTitle}` as Sonarr joins them,
      * and empty for any other name. `$episodes` is how many episodes the name's numbers outside
-     * the title count, and 0 for a name with no joiner.
+     * the title count, and 0 for a name with no joiner. `$knownTitles` are the titles a rename
+     * that wrote the name knows stand joined there, and none when it knows none.
+     *
+     * @param list<string> $knownTitles
      */
     public function __construct(
         public string $before,
@@ -61,6 +64,7 @@ final readonly class FileNameTitle
         public FileNameTitleKind $kind = FileNameTitleKind::Other,
         public string $joiner = '',
         public int $episodes = 0,
+        public array $knownTitles = [],
     ) {}
 
     /**
@@ -69,18 +73,49 @@ final readonly class FileNameTitle
      * writes the title of two episodes once when the two have one title, so a name of two episodes
      * can hold one title. A title of its own can hold the joiner too, as `Pride and Prejudice`
      * does, and the name then holds more pieces than episodes and cannot say where one title ends,
-     * so it gives none and the joined titles are cut at their end as one title is.
+     * so it gives none and the joined titles are cut at their end as one title is, unless the
+     * rename that wrote the name knows its titles.
      *
      * @return list<string>
      */
     public function episodeTitles(): array
     {
+        if ($this->knownTitles !== []) {
+            return $this->knownTitles;
+        }
         if ($this->joiner === '') {
             return [];
         }
         $titles = explode($this->joiner, $this->title);
 
         return count($titles) >= 2 && count($titles) <= $this->episodes ? $titles : [];
+    }
+
+    /**
+     * The title span of a name a rename wrote with the joined titles of its episodes, which the
+     * rename knows, wherever they stand in the stem and whatever template wrote it, or null when
+     * the stem does not hold them joined.
+     */
+    public static function aroundTitles(string $name, EpisodeTitles $known, ?string $compoundExtension = null): ?self
+    {
+        $extension = $compoundExtension ?? pathinfo($name, PATHINFO_EXTENSION);
+        $stem = $extension === '' ? $name : substr($name, 0, -strlen($extension) - 1);
+        $found = $known->joinedIn($stem);
+        if ($found === null) {
+            return null;
+        }
+        $title = implode($found['joiner'], $found['titles']);
+
+        return new self(
+            substr($name, 0, $found['offset']),
+            $title,
+            substr($name, $found['offset'] + strlen($title)),
+            SettingsRegistry::FILE_NAME_EPISODE_MIN_TITLE,
+            FileNameTitleKind::Episode,
+            $found['joiner'],
+            count($found['titles']),
+            $found['titles'],
+        );
     }
 
     /** A configured title token takes precedence over the protected token scan. */

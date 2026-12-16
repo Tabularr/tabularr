@@ -48,6 +48,8 @@ Come here when a task refuses a file because its new name is too long, or when y
 
 Shortening never touches the episode number, the year, the bracketed tags, the release group, the extension, or the folder names. Once the title is as short as it can go, the show name is shortened too, and a name that still doesn't fit is refused.
 
+The titles of a file that holds two or more episodes are shortened as Sonarr shortens them: the first and the last title stay with `...` between them, or the first alone when both are too long. A title can hold the word that joins the titles, as `Pride and Prejudice` holds "and", and then only the rename that wrote the titles knows where one ends. {task:edf12298} knows them, so it shortens such a name where the first title ends, as Sonarr does. Any other name whose titles hold the joining word is shortened at the end of its titles.
+
 ## Version Tag
 
 A version tag is a short token in a file's name, such as `TBv1`, that marks the file as changed by Tabularr. A later change raises the number, so `TBv1` becomes `TBv2`.

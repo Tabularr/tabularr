@@ -12,6 +12,8 @@ use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeOrderUser;
 use App\Web\Presenters\EpisodeServerShows;
+use App\Web\Presenters\MatchesArea;
+use App\Web\Presenters\MatchesViewName;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -40,9 +42,27 @@ final class EpisodeOrderReviewRowTest extends TestCase
     public function testNeedsYouSaysWhatItListsAndThatAnOrdersNameShowsWhatItWouldDo(): void
     {
         self::assertSame(
-            'Each series listed here has some files at another episode number in every order of TMDB and of TVDB. Click an order\'s name on a card to see what the order would do in Tabularr, on each media server, in your files, and on its provider.',
+            'Each series listed here has some episodes at another episode number in every order of TMDB and of TVDB. Click an order\'s name on a card to see what the order would do in Tabularr, on each media server, in your files, and on its provider.',
             EpisodeOrderGroup::Needs->description(),
         );
+    }
+
+    /** The tooltips of Wrong Order and Matched count episodes, as the line under a card's title does. */
+    public function testWrongOrderAndMatchedSayEpisodes(): void
+    {
+        self::assertSame(
+            'Each series listed here has an order, of TMDB or of TVDB, with every episode at the same episode number, but Tabularr numbers it by another order. Click that order\'s name on a card to see what the order would do in Tabularr, on each media server, and in your files.',
+            EpisodeOrderGroup::Switch->description(),
+        );
+        self::assertSame(
+            'Each series listed here has every episode at the same episode number in the order Tabularr numbers it by, of TMDB or of TVDB, so nothing needs to be done in Tabularr. What each media server shows is under Media Server Matching.',
+            EpisodeOrderGroup::Fits->description(),
+        );
+        $legend = array_column(MatchesViewName::legend(MatchesArea::Episodes), 'meaning', 'term');
+        self::assertSame('Another order of TMDB or of TVDB matches every episode of the series at its episode number.', $legend[EpisodeOrderGroup::Switch->label()]);
+        self::assertSame('No order of TMDB or of TVDB matches every episode of the series at its episode number.', $legend[EpisodeOrderGroup::Needs->label()]);
+        self::assertSame('The order Tabularr numbers the series by, of TMDB or of TVDB, matches every episode at its episode number, whatever a media server shows.', $legend[EpisodeOrderGroup::Fits->label()]);
+        self::assertSame('The order Tabularr numbers the series by does not match every episode of the series at its episode number. The page has two halves, Wrong Order and No Perfect Match.', $legend[MatchesViewName::NO_MATCH]);
     }
 
     /**
@@ -52,10 +72,10 @@ final class EpisodeOrderReviewRowTest extends TestCase
     public function testTheLabelIsTheGroupsTermAndTheFactsSayWhatItLeavesOut(): void
     {
         self::assertSame(['No Perfect Match', 'Episode: No Match (No Perfect Match)', ''], [self::hours()->label(), self::hours()->standing(), self::hours()->detail()]);
-        self::assertSame(['Wrong Order', 'Episode: No Match (Wrong Order)', 'TMDB DVD matches every file'], [self::fitting(EpisodeOrderLine::NOT_OFFERED)->label(), self::fitting(EpisodeOrderLine::NOT_OFFERED)->standing(), self::fitting(EpisodeOrderLine::NOT_OFFERED)->detail()]);
-        self::assertSame('TMDB DVD matches every file', self::fitting(EpisodeOrderLine::NOT_OFFERED)->facts()[0]);
-        self::assertSame('TMDB DVD matches every file', self::fitting(EpisodeOrderLine::OFFERED)->detail(), 'Whether Plex offers the order is said by its Plex panel, so the facts name the order that matches.');
-        self::assertSame('TMDB Aired matches every file once one file is checked', self::row(EpisodeOrderGroup::Needs, [1 => 10], [self::line('Aired', 'aired:', [1 => 10], new EpisodeOrderScore(9, 0, 1, 0, null), best: true)])->detail());
+        self::assertSame(['Wrong Order', 'Episode: No Match (Wrong Order)', 'TMDB DVD matches every episode'], [self::fitting(EpisodeOrderLine::NOT_OFFERED)->label(), self::fitting(EpisodeOrderLine::NOT_OFFERED)->standing(), self::fitting(EpisodeOrderLine::NOT_OFFERED)->detail()]);
+        self::assertSame('TMDB DVD matches every episode', self::fitting(EpisodeOrderLine::NOT_OFFERED)->facts()[0]);
+        self::assertSame('TMDB DVD matches every episode', self::fitting(EpisodeOrderLine::OFFERED)->detail(), 'Whether Plex offers the order is said by its Plex panel, so the facts name the order that matches.');
+        self::assertSame('TMDB Aired matches every episode once one episode is checked', self::row(EpisodeOrderGroup::Needs, [1 => 10], [self::line('Aired', 'aired:', [1 => 10], new EpisodeOrderScore(9, 0, 1, 0, null), best: true)])->detail());
     }
 
     /**
@@ -67,8 +87,8 @@ final class EpisodeOrderReviewRowTest extends TestCase
         $tvdb = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 10], new EpisodeOrderScore(10, 0, 0, 0, null), true);
         $aired = self::line('Aired', 'aired:', [1 => 10], new EpisodeOrderScore(7, 3, 0, 0, null), best: true);
 
-        self::assertSame('TVDB Aired matches every file', self::row(EpisodeOrderGroup::Switch, [1 => 10], [$aired, $tvdb])->detail());
-        self::assertSame('TVDB Aired matches every file', self::row(EpisodeOrderGroup::Switch, [1 => 10], [$tvdb])->detail());
+        self::assertSame('TVDB Aired matches every episode', self::row(EpisodeOrderGroup::Switch, [1 => 10], [$aired, $tvdb])->detail());
+        self::assertSame('TVDB Aired matches every episode', self::row(EpisodeOrderGroup::Switch, [1 => 10], [$tvdb])->detail());
         $unfetched = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Needs, [1 => 10], [$aired], '', '', '', false, tmdbService: 'themoviedb');
         self::assertSame('The next scan fetches the other episode orders', $unfetched->detail());
     }
@@ -285,7 +305,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
 
         // The facts leave out what the table shows: the order Plex shows, the order Tabularr uses, and who manages the files.
         $row = new EpisodeOrderReviewRow(1, 'Dark', 2017, '/tv/Dark', 'ended', EpisodeOrderGroup::Switch, [1 => 3], $lines, "Plex: the library's default, The Movie Database (Aired)", '', '', true, managedBy: 'Sonarr', orderSource: 'matches Sonarr');
-        self::assertSame(['TMDB Seasons matches every file', 'Ended', '1 season, 3 episodes'], $row->facts());
+        self::assertSame(['TMDB Seasons matches every episode', 'Ended', '1 season, 3 episodes'], $row->facts());
         self::assertSame(['Ended', '1 season, 3 episodes'], array_map(strval(...), $row->factTexts(withFit: false)), 'An Episode Matching card says the order that matches every file in its callout, not among its facts.');
         self::assertSame('matches Sonarr', $row->orderSource, 'The tooltip of Tabularr\'s icon says where its order came from.');
     }

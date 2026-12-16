@@ -193,6 +193,34 @@ class OwedTrashRecords implements TrashMoveRecords
     }
 
     /**
+     * The rows of moves made with the file `$mediaFileId`, oldest first, each with the status and
+     * task of its run, as {@see after()} gives them.
+     *
+     * @return Result<list<OwedTrashRecord>>
+     */
+    public function ofFile(int $mediaFileId): Result
+    {
+        $fetched = $this->runner->fetchAll(
+            'SELECT ' . self::COLUMNS_OF_O . ", j.status AS run_status, COALESCE(j.task_key, '') AS run_task_key
+               FROM media_owed_trash_records o
+               LEFT JOIN jobs j ON j.id = o.job_id
+              WHERE o.media_file_id = :file ORDER BY o.id",
+            [':file' => [$mediaFileId, SQLITE3_INTEGER]],
+            'owed trash records of a file',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetched->isFailure()) {
+            return $fetched;
+        }
+
+        return Result::successWithArray(
+            array_map(static fn(array $row): OwedTrashRecord => OwedTrashRecord::fromRow($row), $fetched->getValue()),
+            '',
+            LogLevel::Debug,
+        )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Whether any row is owed at all, which the background runner asks every pass.
      *
      * @return Result<int> 1 when a row exists.

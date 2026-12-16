@@ -10,6 +10,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Files\EpisodeTitles;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -780,6 +781,43 @@ final class FileDialogControllerTest extends TestCase
         self::assertSame('short.mkv', $refused['names'][0]['fitted']);
         self::assertSame('', $refused['names'][1]['fitted']);
         self::assertStringEndsWith('the Long Name Handling option of this task.', $refused['names'][1]['refusal']);
+    }
+
+    /**
+     * A preview of a template cuts a name of two episodes whose titles hold " and " where the first
+     * title ends, by the titles of the file's episodes, as the run cuts a name its template wrote.
+     * Any other preview cuts the joined titles at their end.
+     */
+    public function testATemplatePreviewCutsByTheTitlesOfTheFilesEpisodes(): void
+    {
+        $this->repoReturns($this->file(7, $this->fileA));
+        $first = 'Pride and Prejudice ' . str_repeat('a', 100);
+        $name = 'Show - S01E01E02 - ' . $first . ' and Second ' . str_repeat('b', 120) . '.mkv';
+        $contexts = new class implements TemplateContextSource {
+            #[\Override]
+            public function load(array $mediaFileIds, ?array $fieldKeys = null): Result
+            {
+                return Result::successWithArray([7 => TemplateContext::fromArray([], null, new EpisodeTitles([], ['Pride and Prejudice ' . str_repeat('a', 100), 'Second ' . str_repeat('b', 120)]))], 'Fixed contexts.');
+            }
+        };
+        $names = json_encode([['id' => 7, 'name' => $name]], JSON_THROW_ON_ERROR);
+
+        $template = $this->controller(contexts: $contexts)->bulkRenameFittedNames($this->postWith(['names' => $names, 'template' => '1']));
+        $other = $this->controller(contexts: $contexts)->bulkRenameFittedNames($this->postWith(['names' => $names]));
+
+        self::assertSame('Show - S01E01E02 - ' . $first . '....mkv', self::firstFitted($template));
+        self::assertStringStartsWith('Show - S01E01E02 - ' . $first . ' and Second b', self::firstFitted($other));
+    }
+
+    private static function firstFitted(Response $response): string
+    {
+        $payload = json_decode($response->getBody(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($payload);
+        self::assertIsArray($payload['data']);
+        self::assertIsArray($payload['data']['names']);
+        self::assertIsArray($payload['data']['names'][0]);
+
+        return Cast::toString($payload['data']['names'][0]['fitted'] ?? '');
     }
 
     public function testFittedNamesRejectAPayloadThatIsNotAList(): void

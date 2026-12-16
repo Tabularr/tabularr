@@ -167,11 +167,18 @@ The title is the only part that is cut. `FileNameTitle` finds it.
   `1-800-Collect`, is cut at its end as before. `FileNameTitle::$episodes` counts the episodes those
   numbers name, a range from its first to its last, and a title that splits into more pieces than
   that holds the joiner itself, as the clean title `Pride and Prejudice` does, so the name cannot say
-  where one title ends and its joined titles are cut at their end as one title is. Sonarr knows its
-  titles and writes the first one before `...` there, which only carrying the episode titles from the
-  rename into Long Name Handling could match. Sonarr 5.0.0.2742 and 5.0.0.3119 have the same
+  where one title ends. A rename that wrote the titles knows them, so it hands them along:
+  `TemplateContextLoader` keeps a file's titles and clean titles in `TemplateContext::$episodeTitles`,
+  an `EpisodeTitles`, Rename from Template passes the context's to `RenamedNameFitter::fit()` with the
+  name it wrote, and the preview's `bulkRenameFittedNames()` loads them when the dialog's mode is a
+  template, so the preview and the run cut alike. `FileNameTitle::aroundTitles()` finds the titles
+  joined in the stem, wherever they stand and whatever template wrote it, and the shortener cuts by
+  them as Sonarr cuts its own. A name that does not hold them joined, and a name Tabularr did not
+  write, such as one a media manager wrote or one a person typed, is cut as before, so its joined
+  titles are cut at their end as one title is. Sonarr 5.0.0.2742 and 5.0.0.3119 have the same
   `FileNameBuilder`, and Sonarr 5.0.0.2742 on a lab guest wrote the same names as Long Name Handling
-  for three titles in Japanese, for joined titles that fit, and for a first title too long alone.
+  with the titles known for every case the private `verify/six-picks-and-episode-texts-2026-12-16`
+  lists, those whose titles hold ` and ` or ` + ` among them.
 
 ### Whole-word cuts for Shorten Long Paths for Windows
 

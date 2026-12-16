@@ -67,6 +67,11 @@ final class TrashCopyRoleVocabulary
                 'icon' => Icon::DeleteItem->classes(),
                 'explanation' => 'A file a task moved to the trash before it stopped, recorded once it ended.',
             ],
+            TrashCopyRole::TRASHED_WITH => [
+                'label' => 'Trashed with a file',
+                'icon' => Icon::DeleteItem->classes(),
+                'explanation' => 'A file that went to the trash with the video or audio file it belongs to. Restoring that file puts this one back.',
+            ],
             TrashCopyRole::UNFINISHED => [
                 'label' => 'Unfinished move',
                 'icon' => 'fa-solid fa-clone',

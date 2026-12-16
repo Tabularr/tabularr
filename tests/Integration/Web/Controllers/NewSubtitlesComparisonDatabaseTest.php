@@ -443,11 +443,12 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
     /**
      * A track of a video whose tracks no tool can extract is read as far as it ever will be: its
      * video is not read again by a drawing or by Read New Subtitles, its row says what could not run
-     * rather than that it waits, and no run finds it owed. One failure may pass, so the row waits
-     * until the next extraction failed as well.
+     * rather than that it waits, and no run finds it owed. One failure may pass, so after the first
+     * the row of a track whose cues New Subtitles reads says that the read failed and when New
+     * Subtitles reads it again, and the track stays owed until the next extraction failed as well.
      */
     #[DataProvider('lengthsOfATrack')]
-    public function testATrackThatCanNeverBeExtractedIsSettled(?int $seconds, string $says): void
+    public function testATrackWhoseReadFailedOnceSaysWhenItIsReadAgainAndOneThatCanNeverBeExtractedIsSettled(?int $seconds, string $says, string $afterTheFirst): void
     {
         $this->referencesInSync = false;
         $this->db->exec('UPDATE mediainfo_text_tracks SET duration = ' . ($seconds ?? 'NULL') . ' WHERE media_file_id = 1 AND stream_order = 2');
@@ -458,7 +459,12 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
         $store = $this->service(EmbeddedTextStore::class);
 
         self::assertTrue($store->recordFailure($key, 'The subtitles could not be read from the video.', EmbeddedTextCache::LASTING_ATTEMPTS - 1)->isSuccess());
-        self::assertStringContainsString('Not read yet', $this->readRow());
+        $first = $this->readRow();
+        self::assertStringContainsString($afterTheFirst, $first);
+        if ($afterTheFirst !== 'Not read yet') {
+            self::assertStringNotContainsString('Not read yet', $first, 'No fact beside the failed read says that the lines wait.');
+            self::assertStringContainsString('Read failed', $first);
+        }
         self::assertTrue($this->isOwed());
 
         self::assertTrue($store->recordFailure($key, 'The subtitles could not be read from the video.', EmbeddedTextCache::LASTING_ATTEMPTS)->isSuccess());
@@ -480,12 +486,13 @@ final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
         self::assertSame(0, $this->launches, 'The video was read again for nothing.');
     }
 
-    /** @return iterable<string, array{int|null, string}> */
+    /** @return iterable<string, array{int|null, string, string}> */
     public static function lengthsOfATrack(): iterable
     {
-        yield 'MediaInfo read its length' => [260, 'Tabularr could not read the text of this track from the video, so the cleaner'];
-        yield 'MediaInfo read a length under half of the video' => [60, 'Tabularr could not read the text of this track from the video, so the cleaner'];
-        yield 'MediaInfo read no length' => [null, 'Tabularr could not read the cues of this subtitle. No text could be read from this track of the video.'];
+        // A track whose length covers the video is one New Subtitles does not read, so its first failure is not its read.
+        yield 'MediaInfo read its length' => [260, 'Tabularr could not read the text of this track from the video, so the cleaner', 'Not read yet'];
+        yield 'MediaInfo read a length under half of the video' => [60, 'Tabularr could not read the text of this track from the video, so the cleaner', 'New Subtitles reads it again once 5 minutes have passed since the read failed.'];
+        yield 'MediaInfo read no length' => [null, 'Tabularr could not read the cues of this subtitle. No text could be read from this track of the video.', 'New Subtitles reads it again once 5 minutes have passed since the read failed.'];
     }
 
     /** A subtitle file beside such a video is settled too, with no answer about its timing. */

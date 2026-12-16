@@ -15,6 +15,7 @@ use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TitleNfoFiles;
 use App\Library\Cleanup\TrashLocations;
+use App\Library\Files\OwedTrashMovesOfFile;
 use App\Library\Files\TrashCopyRepository;
 use App\Library\Models\MediaFile;
 
@@ -27,7 +28,9 @@ use App\Library\Models\MediaFile;
  * An NFO file goes back only to a path where nothing stands, because a file there is newer than
  * the one in the trash, and one that stays is still listed in the trash and can be restored there.
  * It moves each copy itself, as {@see BackupCopyRestorer::restore()} does, because that restorer
- * restores versions through {@see FileRestoreService}, which calls this class.
+ * restores versions through {@see FileRestoreService}, which calls this class. It first records
+ * the owed moves of the file it restores, because the NFO files become copies only when Record
+ * Trash Moves records them, a few seconds after the run that moved them ends.
  */
 class RestoredNfoFiles
 {
@@ -37,6 +40,7 @@ class RestoredNfoFiles
         private readonly FileTransfer        $fileTransfer,
         private readonly ResultHandler       $resultHandler,
         private readonly LoggerInterface     $logger,
+        private readonly OwedTrashMovesOfFile $owedMoves,
     ) {}
 
     /**
@@ -49,6 +53,7 @@ class RestoredNfoFiles
         if (!TitleNfoFiles::isMedia($version->filename)) {
             return [];
         }
+        $this->owedMoves->record($version->id);
         $found = $this->copies->trashedWith($version->id)->log($this->resultHandler, __METHOD__);
         if ($found->isFailure()) {
             return [];

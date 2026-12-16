@@ -16,6 +16,7 @@ use App\Core\Utils\SettingsPath;
 use App\Library\Cleanup\TrashFileMover;
 use App\Library\Cleanup\TrashFolder;
 use App\Library\Cleanup\VideoNfoFiles;
+use App\Library\Files\TrashCopyRole;
 use App\Library\Files\TrashRecordHint;
 use App\Library\Paths\TitlePathResolver;
 use App\MediaManager\TrashUnmonitorCoordinator;
@@ -270,7 +271,7 @@ class MoveToTrash extends AbstractBatchProcessor
             $target = $this->trashFileMover->resolveTarget($nfoPath, TrashFolder::of(self::class))->log($this->resultHandler, __METHOD__);
             $moved = $target->isFailure()
                 ? $target
-                : $this->trashFileMover->moveToTrash($nfoPath, $target->getValue(), $this->transferOptions('trash', $nfoPath), new TrashRecordHint(mediaFileId: $mediaFileId, originalPath: $nfoPath))
+                : $this->trashFileMover->moveToTrash($nfoPath, $target->getValue(), $this->transferOptions('trash', $nfoPath), new TrashRecordHint(role: TrashCopyRole::TRASHED_WITH, mediaFileId: $mediaFileId, originalPath: $nfoPath))
                     ->log($this->resultHandler, __METHOD__);
             if ($moved->isFailure()) {
                 $this->logger->warning(LogText::path($nfoPath) . ' stays where it is, because it could not go to the trash with its video. ' . $moved->getMessage(), LogCategory::forClass(self::class));

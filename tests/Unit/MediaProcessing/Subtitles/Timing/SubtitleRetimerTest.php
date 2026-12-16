@@ -643,6 +643,39 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         );
     }
 
+    /**
+     * The signs of a cold open that the check reads as lines of a scene the video lacks, so no part
+     * covers them, are written at the start one after another with Keep Every Line on, because the
+     * part of the first spoken line would move them before the video starts, and the spoken lines
+     * keep their places after them.
+     */
+    public function testKeepEveryLineHoldsTheSignsOfAColdOpenInNoPartAtTheStart(): void
+    {
+        $head = "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n";
+        $text = $head
+            . "Dialogue: 0,0:00:00.10,0:00:01.00,Sign,,0,0,0,,Sign 1\n"
+            . "Dialogue: 0,0:00:01.00,0:00:01.90,Sign,,0,0,0,,Sign 2\n"
+            . "Dialogue: 0,0:00:01.90,0:00:02.80,Sign,,0,0,0,,Sign 3\n"
+            . "Dialogue: 0,0:00:36.70,0:00:39.54,Default,,0,0,0,,Good morning.\n"
+            . "Dialogue: 0,0:00:39.67,0:00:41.21,Default,,0,0,0,,With breaking news.\n";
+        $change = SubtitleSyncChange::inParts([SubtitleSyncPart::range(4, null, 1.0, -15_030)])->getValue();
+        $cues = CueListLoaderFactory::real()->fromText($text, 'ass', 'cold.ass')->getValue()->cues;
+
+        $kept = (new SubtitleRetimer())->retime($text, 'ass', SpeechKeptLines::applied($change, $cues, true, []));
+
+        self::assertTrue($kept->isSuccess(), $kept->getMessage());
+        self::assertSame(
+            $head
+            . "Dialogue: 0,0:00:00.00,0:00:00.90,Sign,,0,0,0,,Sign 1\n"
+            . "Dialogue: 0,0:00:00.90,0:00:01.80,Sign,,0,0,0,,Sign 2\n"
+            . "Dialogue: 0,0:00:01.80,0:00:02.70,Sign,,0,0,0,,Sign 3\n"
+            . "Dialogue: 0,0:00:21.67,0:00:24.51,Default,,0,0,0,,Good morning.\n"
+            . "Dialogue: 0,0:00:24.64,0:00:26.18,Default,,0,0,0,,With breaking news.\n",
+            $kept->getValue()->text,
+        );
+        self::assertSame(0, $kept->getValue()->dropped);
+    }
+
     private function retime(string $text, string $extension, int $offset, string $speed = 'none', float $factor = 1.0, bool $identity = false): SubtitleRetiming
     {
         $change = $identity ? $this->change(0, 'custom', 1.0) : $this->change($offset, $speed, $factor);

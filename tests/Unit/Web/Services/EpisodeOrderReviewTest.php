@@ -874,7 +874,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertSame(EpisodeOrderLine::NOT_OFFERED, $row->best()->offered);
         self::assertSame(EpisodeOrderLine::OFFERED, $row->lines[1]->offered);
         self::assertTrue($row->lines[1]->inUse);
-        self::assertSame(['Wrong Order', 'TMDB g1 matches every file'], [$row->label(), $row->detail()]);
+        self::assertSame(['Wrong Order', 'TMDB g1 matches every episode'], [$row->label(), $row->detail()]);
         self::assertSame('', $row->note(), 'The panel says what Plex cannot do.');
         self::assertStringContainsString('does not list this order', array_find($row->reaches(0, new DateFormatter()), static fn(EpisodeOrderReach $panel): bool => $panel->name === 'Plex')->why ?? '');
         self::assertSame([1, 2], $row->seasonTable()['seasons']);

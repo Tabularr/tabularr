@@ -535,7 +535,7 @@ final class EpisodeOrderReaches
             return $panel($no[0], $no[1]);
         }
         if ($line->fitsEvery()) {
-            return $panel(EpisodeOrderReach::NOT_NEEDED, 'Every file has its own episode number in this order.');
+            return $panel(EpisodeOrderReach::NOT_NEEDED, 'Every episode is at its own episode number in this order.');
         }
         if ($line->waitsForAPerson()) {
             return $panel(EpisodeOrderReach::NOT_KNOWN, self::waitsForAPerson($row, $line, 'Tabularr cannot tell yet whether the files need a rename to this order'));
@@ -688,7 +688,7 @@ final class EpisodeOrderReaches
             return new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, $no[0], $no[1]);
         }
         if ($line->fitsEvery()) {
-            return new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, EpisodeOrderReach::NOT_NEEDED, 'Every file has its own episode number in this order.');
+            return new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, EpisodeOrderReach::NOT_NEEDED, 'Every episode is at its own episode number in this order.');
         }
         if ($line->waitsForAPerson()) {
             return new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, EpisodeOrderReach::NOT_KNOWN, self::waitsForAPerson($row, $line, 'Tabularr cannot tell yet whether this order needs a correction on ' . $name));
@@ -696,7 +696,7 @@ final class EpisodeOrderReaches
         if ($tvdb) {
             return $row->tvdbUrl === ''
                 ? new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, EpisodeOrderReach::NOT_POSSIBLE, 'This series has no TVDB ID.')
-                : new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, EpisodeOrderReach::ACTION, 'Correct the episodes of this order on TVDB, so it has every file at its own number.', EpisodeOrderPanelAction::CorrectOnSite, url: $row->tvdbUrl, linkLabel: 'Opens this series on TVDB');
+                : new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, EpisodeOrderReach::ACTION, 'Correct the episodes of this order on TVDB, so it has every episode at its own number.', EpisodeOrderPanelAction::CorrectOnSite, url: $row->tvdbUrl, linkLabel: 'Opens this series on TVDB');
         }
         if ($row->tmdbId === '') {
             return new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, EpisodeOrderReach::NOT_POSSIBLE, 'This series has no TMDB ID.');
@@ -704,9 +704,9 @@ final class EpisodeOrderReaches
         $groupId = explode(':', $line->value, 2)[1] ?? '';
         $series = 'https://www.themoviedb.org/tv/' . rawurlencode($row->tmdbId);
         [$why, $url, $label] = match (true) {
-            $line->value === EpisodeOrderReviewRow::TMDB_AIRED => ['Correct the episodes of this series on TMDB, so this order has every file at its own number.', $series . '/seasons', 'Opens the seasons of this series on TMDB'],
-            $groupId !== ''                                    => ['Correct this episode group on TMDB, so it has every file at its own number.', $series . '/episode_group/' . rawurlencode($groupId), 'Opens this episode group on TMDB'],
-            default                                            => ['Correct this order on TMDB, so it has every file at its own number.', $row->episodeGroupsUrl(), 'Opens the episode groups of this series on TMDB'],
+            $line->value === EpisodeOrderReviewRow::TMDB_AIRED => ['Correct the episodes of this series on TMDB, so this order has every episode at its own number.', $series . '/seasons', 'Opens the seasons of this series on TMDB'],
+            $groupId !== ''                                    => ['Correct this episode group on TMDB, so it has every episode at its own number.', $series . '/episode_group/' . rawurlencode($groupId), 'Opens this episode group on TMDB'],
+            default                                            => ['Correct this order on TMDB, so it has every episode at its own number.', $row->episodeGroupsUrl(), 'Opens the episode groups of this series on TMDB'],
         };
 
         return new EpisodeOrderReach(EpisodeOrderReach::PROVIDER, $name, EpisodeOrderReach::ACTION, $why, EpisodeOrderPanelAction::CorrectOnSite, url: $url, linkLabel: $label);
