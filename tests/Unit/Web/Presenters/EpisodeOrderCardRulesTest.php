@@ -250,7 +250,7 @@ final class EpisodeOrderCardRulesTest extends TestCase
         };
     }
 
-    /** @return array<string, mixed> The JSON of an element's `hx-vals`. */
+    /** @return array<array-key, mixed> The JSON of an element's `hx-vals`. */
     private static function vals(Element $element): array
     {
         $vals = json_decode($element->getAttribute('hx-vals') ?? '{}', true);
@@ -258,7 +258,7 @@ final class EpisodeOrderCardRulesTest extends TestCase
         return is_array($vals) ? $vals : [];
     }
 
-    /** @return array<string, string> The query of an address. */
+    /** @return array<array-key, string> The query of an address. */
     private static function query(string $url): array
     {
         parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
