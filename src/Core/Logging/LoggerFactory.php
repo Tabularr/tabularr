@@ -126,9 +126,29 @@ final class LoggerFactory
      *    `<handle>.log` at boot from TASK_HANDLE, and opening the same path a second time in
      *    one process would double every line and race two handles through rotation.
      *
+     * A run whose Write to Log File option is off passes `$writesLogFile` as false. Then no log
+     * file takes a line of it until the scope closes, and the saved task log, the live log, and the
+     * Events page take them as they always do.
+     *
      * @param string $handle The task's handle, such as `library-scan`.
      */
-    public function beginTaskLogScope(string $handle): ProcessLogScope
+    public function beginTaskLogScope(string $handle, bool $writesLogFile = true): ProcessLogScope
+    {
+        $endChoice = $this->runOptions->decideRunLogFile($writesLogFile);
+        $redirection = $this->redirectToTaskLog($handle);
+        if ($writesLogFile && !$redirection->isActive()) {
+            $endChoice();
+
+            return $redirection;
+        }
+
+        return new ProcessLogScope(static function () use ($redirection, $endChoice): void {
+            $redirection->close();
+            $endChoice();
+        });
+    }
+
+    private function redirectToTaskLog(string $handle): ProcessLogScope
     {
         $name = LogPaths::taskLogName($handle);
         if ($name === '') {

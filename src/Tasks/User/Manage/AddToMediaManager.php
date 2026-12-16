@@ -113,8 +113,8 @@ class AddToMediaManager extends AbstractBatchProcessor implements SettlesLibrary
 
     public const string RESULT_MEDIA_MANAGER = 'media_manager';
 
-    #[SkipReason(when: 'No Sonarr, Radarr, or Lidarr ever held the title, so Tabularr knows no quality profile for it. Add it by hand.', blocked: true)]
-    private const string NEVER_HELD = 'No media manager held this title';
+    #[SkipReason(when: 'Tabularr has no record of what Sonarr, Radarr, or Lidarr held the title with, because none of them ever held it, or it was removed there before Tabularr kept that record. Add it by hand.', blocked: true)]
+    private const string NEVER_HELD = 'Tabularr does not know the quality profile of this title, so it has to be added in {manager} by hand';
 
     #[SkipReason(when: 'The media manager held the title with no quality profile Tabularr recorded.', blocked: true)]
     private const string NO_PROFILE = 'Tabularr has no quality profile for this title';
@@ -311,7 +311,11 @@ class AddToMediaManager extends AbstractBatchProcessor implements SettlesLibrary
         $first = $this->titles[$titleIds[0]];
         $facts = $this->facts[$titleIds[0]] ?? null;
         if ($facts === null) {
-            return self::skip(TaskSkip::of(self::NEVER_HELD));
+            return self::skip(TaskSkip::of(self::NEVER_HELD, manager: match ($first->kind) {
+                MediaKind::Series => 'Sonarr',
+                MediaKind::Music => 'Lidarr',
+                default => 'Radarr',
+            }));
         }
         if ($facts->qualityProfile === '') {
             return self::skip(TaskSkip::of(self::NO_PROFILE));

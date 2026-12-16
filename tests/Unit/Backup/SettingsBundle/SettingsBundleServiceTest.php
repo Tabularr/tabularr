@@ -1072,6 +1072,35 @@ final class SettingsBundleServiceTest extends TestCase
         );
     }
 
+    /**
+     * A settings file from before Write to Log File decided for a run holds the old default, off,
+     * in the presets and schedules of fifteen tasks, and they arrive with it on. Another task's
+     * choice and a current file arrive as they are written.
+     */
+    public function testAnOlderBundleKeepsTheLogFilesOfItsRuns(): void
+    {
+        $find = TaskKeys::of(\App\Tasks\User\Find\FindMixedResolution::class);
+        $fix = TaskKeys::of(FixSubtitleFiles::class);
+        $rows = static fn(string $prefix): array => array_map(
+            static fn(string $name, string $task): array => ['preset_name' => $prefix . $name, 'task_key' => $task, 'options' => ['write_log_file' => false]],
+            ['Find', 'Fix'],
+            [$find, $fix],
+        );
+        $this->import(['version' => 19, 'task_presets' => $rows('Old '), 'schedules' => [['task_key' => $find, 'options' => ['write_log_file' => false]] + $this->scheduleRow('Old nightly')]]);
+        $this->import(['version' => SettingsBundleService::BUNDLE_VERSION, 'task_presets' => $rows('New ')]);
+
+        $held = [];
+        foreach ($this->presets() as $preset) {
+            $held[$preset->presetName] = $preset->options['write_log_file'] ?? null;
+        }
+        self::assertSame(['New Find' => false, 'New Fix' => false, 'Old Find' => true, 'Old Fix' => false], array_intersect_key($held, array_flip(['New Find', 'New Fix', 'Old Find', 'Old Fix'])) + []);
+        foreach ($this->schedules() as $schedule) {
+            if ($schedule->scheduleName === 'Old nightly') {
+                self::assertTrue($schedule->options['write_log_file'] ?? null);
+            }
+        }
+    }
+
     /** A bundle from before the rescan tasks and options were joined keeps what each row asked. */
     public function testAnOlderBundleArrivesWithOneRescanTaskAndOneRescanOption(): void
     {

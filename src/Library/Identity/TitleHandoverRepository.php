@@ -160,7 +160,8 @@ class TitleHandoverRepository
 
     /**
      * Gives the new title a copy of each media manager row of the emptied title, a Sonarr, Radarr,
-     * or Lidarr match, for each connection the new title holds no row of.
+     * or Lidarr match, for each connection the new title holds no row of, and of what a manager
+     * that let the emptied title go held it with.
      *
      * @return Result<int> The rows copied.
      */
@@ -171,6 +172,19 @@ class TitleHandoverRepository
                     rating_imdb, rating_tmdb, rating_metacritic, rating_rt_critic, rating_community, album_type, artist_title, artist_remote_id,
                     musicbrainz_release_group_id, musicbrainz_artist_id, artwork_flags, remote_added_at, remote_updated_at, created_at,
                     tvmaze_id, episode_order, episode_order_name, metadata_language, summary_id, home_release_date, collection, series_type';
+
+        $released = 'connection_id, service, quality_profile, monitored, series_type, genres_json, tvdb_id, tmdb_id,
+                     musicbrainz_artist_id, musicbrainz_release_group_id, artist_title, released_at';
+        $kept = $this->runner->execute(
+            "INSERT OR IGNORE INTO mediamanager_released_titles (media_title_id, $released)
+             SELECT :to, $released FROM mediamanager_released_titles WHERE media_title_id = :from",
+            [':from' => [$fromTitleId, SQLITE3_INTEGER], ':to' => [$toTitleId, SQLITE3_INTEGER]],
+            'carry what a released title was held with',
+            LogCategory::forClass(self::class),
+        );
+        if ($kept->isFailure()) {
+            return $kept;
+        }
 
         return $this->runner->execute(
             "INSERT OR IGNORE INTO mediamanager_titles (media_title_id, updated_at, $columns)

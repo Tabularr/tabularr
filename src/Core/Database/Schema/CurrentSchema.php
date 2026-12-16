@@ -1564,6 +1564,9 @@ final class CurrentSchema
         $this->ddl->addColumnIfMissing('mediamanager_entries', 'remote_file_id', self::MANAGER_EPISODE_FILE_RECORD);
         // The type Sonarr gives each series. See V336SeriesTypes.
         $this->ddl->addColumnIfMissing('mediamanager_titles', 'series_type', 'TEXT');
+        // What each title a media manager let go was last held with. See V338ReleasedTitles.
+        /* sql-identifier: mediaManagerReleasedTitlesDdl() returns only literal DDL */
+        $this->db->exec(self::mediaManagerReleasedTitlesDdl());
     }
 
     /**
@@ -2603,6 +2606,37 @@ CREATE TABLE IF NOT EXISTS mediamanager_owed_paths (
     FOREIGN KEY (connection_id) REFERENCES connections(id)
 );
 CREATE INDEX IF NOT EXISTS idx_mediamanager_owed_paths_remote ON mediamanager_owed_paths(connection_id, remote_id);
+SQL;
+    }
+
+    /**
+     * What a title was last held with, one row per title and media manager connection that let it
+     * go. {@see \App\MediaManager\Repositories\MediaManagerTitleRepository::release()} writes it as
+     * it deletes the title's row of `mediamanager_titles`, so the title is unmanaged everywhere and
+     * only Add Titles Back to Media Manager reads what it was held with. See V338ReleasedTitles.
+     */
+    public static function mediaManagerReleasedTitlesDdl(): string
+    {
+        return <<<'SQL'
+CREATE TABLE IF NOT EXISTS mediamanager_released_titles (
+    media_title_id               INTEGER NOT NULL,
+    connection_id                INTEGER NOT NULL,
+    service                      TEXT    NOT NULL,
+    quality_profile              TEXT,
+    monitored                    INTEGER,
+    series_type                  TEXT,
+    genres_json                  TEXT,
+    tvdb_id                      INTEGER,
+    tmdb_id                      INTEGER,
+    musicbrainz_artist_id        TEXT,
+    musicbrainz_release_group_id TEXT,
+    artist_title                 TEXT,
+    released_at                  TEXT    NOT NULL,
+    PRIMARY KEY (media_title_id, connection_id),
+    FOREIGN KEY (media_title_id) REFERENCES media_titles(id),
+    FOREIGN KEY (connection_id) REFERENCES connections(id)
+);
+CREATE INDEX IF NOT EXISTS idx_mediamanager_released_titles_connection ON mediamanager_released_titles(connection_id);
 SQL;
     }
 

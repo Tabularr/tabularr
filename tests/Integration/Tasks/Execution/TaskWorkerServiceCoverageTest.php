@@ -43,12 +43,14 @@ use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\Logging\TaskLogRepository;
+use App\Tasks\User\Find\FindMixedResolution;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Files\HeldPathAnswerProbe;
 use Tests\Support\FileUse\CompletenessInspectors;
 use Tests\Support\Tasks\CreatesMigratedJobDatabase;
+use Tests\Support\Tasks\TaskKeys;
 
 /** Runs worker lifecycle boundaries in process with disposable migrated job rows. */
 final class TaskWorkerServiceCoverageTest extends TestCase
@@ -63,11 +65,16 @@ final class TaskWorkerServiceCoverageTest extends TestCase
     private ProcessLogRouter $router;
     private TaskDeadline $deadline;
     private int $executions = 0;
+    private ?TaskDefinition $definition = null;
     /** @var list<string> */
     private array $progress = [];
     /** @var list<string> Each progress line, with `validate` where the task's validate() ran. */
     private array $messages = [];
     private HeldPathAnswerProbe $probe;
+    /** The worker's own run options, for a test of what the log files take. */
+    private ?RunOptions $runOptions = null;
+    /** @var list<bool> Whether a log file took the process's lines as the task ran. */
+    private array $loggedToFile = [];
 
     protected function setUp(): void
     {
@@ -99,7 +106,7 @@ final class TaskWorkerServiceCoverageTest extends TestCase
         $queue = new TaskQueueRepository($this->library, $runners, $this->logger, new TaskRegistry(), resultHandler: new \App\Core\Utils\ResultHandler($this->logger), sameFile: new \App\Core\Files\SameFileOnDisk(null));
         $this->lifecycle = new TaskJobLifecycleRepository(new \App\Core\Utils\SystemMonotonicClock(), $this->library, $runners, $this->logger, $queue, new \App\Tasks\Execution\History\JobListedFileRepository($this->library, $runners, $this->logger), self::createStub(\App\Tasks\Execution\Support\TaskEndNotifier::class), \Tests\Support\Tasks\StoppedRunLogs::inDirectory(), self::createStub(\App\Tasks\Execution\Support\StoppedRunEvent::class), self::createStub(\App\Tasks\Execution\Support\ClosingRunUpdate::class), self::createStub(\App\Tasks\Jobs\UnfinishedFirstScans::class));
         $registry = self::createStub(TaskRegistry::class);
-        $registry->method('get')->willReturn($scenario === 'unknown' ? null : new TaskDefinition('coverage-task', 'CoverageTask', 'Coverage task', 'Test task', false, false, 1, TaskDefinition::SCOPE_USER, [], []));
+        $registry->method('get')->willReturn($scenario === 'unknown' ? null : $this->definition ?? new TaskDefinition('coverage-task', 'CoverageTask', 'Coverage task', 'Test task', false, false, 1, TaskDefinition::SCOPE_USER, [], []));
         $task = self::createStub(ExecutableTask::class);
         $task->method('validate')->willReturnCallback(function () use ($scenario): Result {
             $this->messages[] = 'validate';
@@ -109,6 +116,7 @@ final class TaskWorkerServiceCoverageTest extends TestCase
         $task->method('execute')->willReturnCallback(function () use ($scenario): Result {
             $this->executions++;
             $this->messages[] = 'execute';
+            $this->loggedToFile[] = $this->runOptions?->logsToFile() ?? false;
             if ($scenario === 'disappears') {
                 $this->db->exec('DELETE FROM jobs WHERE id = 1');
             } elseif (str_starts_with($scenario, 'cancel-during')) {
@@ -141,7 +149,7 @@ final class TaskWorkerServiceCoverageTest extends TestCase
         $handler = new ResultHandler($this->logger);
         $libraries = self::createStub(LibraryRepository::class);
         $libraries->method('listPathStrings')->willReturn(Result::successWithArray([]));
-        $options = self::createStub(RunOptions::class);
+        $options = $this->runOptions ?? self::createStub(RunOptions::class);
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn($options);
         $config->method('getLogDir')->willReturn($this->directory . '/logs');
@@ -215,6 +223,26 @@ final class TaskWorkerServiceCoverageTest extends TestCase
             }]),
             new \App\Tasks\Execution\RunWait(),
         );
+    }
+
+    /**
+     * A run with Write to Log File off writes no log file while it runs, and the worker's own lines
+     * and the next run in the same process are written as ever.
+     */
+    public function testOnlyTheRunWithItsLogFileOffWritesNone(): void
+    {
+        $this->definition = (new TaskRegistry())->get(TaskKeys::of(FindMixedResolution::class));
+        $this->runOptions = new RunOptions([], ['formatting' => false]);
+        $this->db->exec("UPDATE jobs SET options_json = '{\"write_log_file\":false}' WHERE id = 1");
+        $this->buildWorker('success');
+
+        self::assertTrue($this->worker->runJob(1)->isSuccess());
+        self::assertSame([false], $this->loggedToFile);
+        self::assertTrue($this->runOptions->logsToFile(), 'The worker writes its own lines after the run.');
+
+        $this->db->exec("UPDATE jobs SET options_json = '{}', status = 'starting', finished_at = NULL WHERE id = 1");
+        self::assertTrue($this->worker->runJob(1)->isSuccess());
+        self::assertSame([false, true], $this->loggedToFile);
     }
 
     /** @return iterable<string, array{string, string, string}> */

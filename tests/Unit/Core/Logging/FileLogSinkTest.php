@@ -885,16 +885,16 @@ final class FileLogSinkTest extends TestCase
     }
 
     /**
-     * The run's own half of the sink's inputs. `write_log_file` is the only flag it reads;
-     * `dry_run` is passed through so a test can pin that a dry run still logs.
+     * The process's half of the sink's inputs. Whether a log file takes the process's lines is the
+     * only thing the sink asks; `dry_run` is passed through so a test can pin that a dry run still logs.
      *
      * @param array{isWriteLogFile?: bool, isDryRun?: bool, maxLogFileMb?: int} $overrides
      */
     private function makeRunOptions(array $overrides = []): RunOptions
     {
-        return RunOptionsFactory::with([
-            'write_log_file' => $overrides['isWriteLogFile'] ?? true,
-            'dry_run' => $overrides['isDryRun'] ?? false,
+        return RunOptionsFactory::fromCli([
+            'write-log-file' => $overrides['isWriteLogFile'] ?? true,
+            'dry-run' => $overrides['isDryRun'] ?? false,
         ]);
     }
 }

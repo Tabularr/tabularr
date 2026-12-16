@@ -52,7 +52,6 @@ use App\Tasks\Execution\TaskRunOptions;
         'include_extensions'    => ['mkv'],
         'check_file_use'  => false,
         'skip_processed'  => false,
-        'write_log_file'         => false,
         'max_gap_seconds' => self::DEFAULT_MAX_GAP_SECONDS,
     ],
     optionsSchema: [

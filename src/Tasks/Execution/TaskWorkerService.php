@@ -41,6 +41,7 @@ use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Models\TaskRunSummary;
 use App\Tasks\Execution\Models\TaskTerminalVerdict;
 use App\Tasks\Execution\Support\DesktopNotice;
+use App\Tasks\Execution\Support\RunLogFile;
 use App\Tasks\Execution\Support\TaskProgressReporterFactory;
 use App\Tasks\Execution\Support\TaskRunEventRecorder;
 use App\Tasks\Execution\Support\TaskTargetWait;
@@ -299,9 +300,10 @@ class TaskWorkerService
         // a redirection that outlived its job would file the next job's output under the
         // previous job's name, which is why one try and finally wraps the whole remainder
         // rather than a close before each return.
-        $handle = $this->taskRegistry->get($taskKey)?->handle() ?? $taskKey;
+        $definition = $this->taskRegistry->get($taskKey);
+        $handle = $definition?->handle() ?? $taskKey;
         $this->logger->debug('Task run #' . $jobId . ' task_key=' . $taskKey . ': routing task log to ' . $handle . '.log', LogCategory::forClass(self::class));
-        $taskLogScope = $this->loggerFactory->beginTaskLogScope($handle);
+        $taskLogScope = $this->loggerFactory->beginTaskLogScope($handle, $definition === null || RunLogFile::isWritten($definition, $job->options, $this->runOptions));
 
         $claimed = false;
         try {

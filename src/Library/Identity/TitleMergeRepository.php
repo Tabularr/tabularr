@@ -730,13 +730,13 @@ class TitleMergeRepository
     public function moveSourceRows(int $fromTitleId, int $toTitleId): Result
     {
         $changed = 0;
-        foreach (['mediamanager_titles', 'mediaserver_titles'] as $table) {
+        foreach (['mediamanager_titles', 'mediamanager_released_titles', 'mediaserver_titles'] as $table) {
             foreach ([
                 'UPDATE ' . $table . ' SET media_title_id = :to WHERE media_title_id = :from
                     AND connection_id NOT IN (SELECT connection_id FROM ' . $table . ' WHERE media_title_id = :to)',
                 'DELETE FROM ' . $table . ' WHERE media_title_id = :from',
             ] as $sql) {
-                /* sql-identifier: the table is one of this method's two literal names */
+                /* sql-identifier: the table is one of this method's three literal names */
                 $ran = $this->runner->execute($sql, [':from' => [$fromTitleId, SQLITE3_INTEGER], ':to' => [$toTitleId, SQLITE3_INTEGER]], 'moveSourceRows', LogCategory::forClass(self::class));
                 if ($ran->isFailure()) {
                     return $ran;

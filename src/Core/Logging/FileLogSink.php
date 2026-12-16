@@ -28,7 +28,7 @@ use App\Core\Utils\PerfTrace;
  * {@see SettingsRegistry::LOG_SINK_RETRY_COOLDOWN_SECONDS} and emits one stderr note. The
  * suspension is a cooldown rather than a latch, as {@see handleFailure()} says. Directory
  * creation is lazy, here rather than in a throwing constructor. File logging is gated on
- * Config::isWriteLogFile(), and there is no dry-run suppression, under locked decision 6.
+ * {@see RunOptions::logsToFile()}, and there is no dry-run suppression, under locked decision 6.
  *
  * The file rotates when the next line would take it past `logging.max_log_file_mb`, or when
  * its first line is {@see SettingsRegistry::LOG_ROTATION_AGE_DAYS} old. The age test is what
@@ -123,7 +123,7 @@ final class FileLogSink implements LogSink
             $this->consecutiveFailures = 0;
         }
 
-        if (!$this->runOptions->isWriteLogFile()) {
+        if (!$this->runOptions->logsToFile()) {
             return;
         }
 

@@ -44,7 +44,6 @@ use App\Tasks\Logging\BatchLogPresenter;
         'check_file_use'     => false,
         'skip_processed'     => false,
         'include_extensions'       => ['@video'],
-        'write_log_file'            => false,
         'exclude_paths'      => SpecialsPathFilter::EXCLUDE_PATHS,
         'default_track_only' => self::DEFAULT_DEFAULT_TRACK_ONLY,
     ],

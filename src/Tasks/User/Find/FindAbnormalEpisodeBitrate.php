@@ -25,7 +25,6 @@ use App\Tasks\Contracts\Triggerable;
         'check_file_use'    => false,
         'skip_processed'    => false,
         'include_extensions'      => ['@video'],
-        'write_log_file'           => false,
         'exclude_paths'     => SpecialsPathFilter::EXCLUDE_PATHS,
         'deviation_ratio'   => self::DEFAULT_DEVIATION_RATIO,
         'flag_larger_too'   => self::DEFAULT_FLAG_LARGER_TOO,
