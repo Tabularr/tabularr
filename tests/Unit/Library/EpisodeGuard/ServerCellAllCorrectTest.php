@@ -257,10 +257,27 @@ final class ServerCellAllCorrectTest extends LibraryMutationDatabaseTest
     {
         $this->showEveryFileRight();
         $this->exec('DELETE FROM mediaserver_entries WHERE media_entry_id = 104');
+        $this->exec('DELETE FROM mediaserver_files WHERE media_file_id = 104');
         self::assertSame(['1 missing'], $this->cell(), 'The control: the server holds no episode of S01E04.');
 
         $this->makeDouble();
         self::assertSame(['1 not known'], $this->cell());
+    }
+
+    /**
+     * A sync keeps the file of an item it can put on no one episode, as of a file of two episodes that the
+     * server numbers as neither. The server holds that file, so it is not missing, and what it shows is not known.
+     */
+    public function testAFileTheServerHoldsUnderNoEpisodeASyncKeptIsNotKnownAndNotMissing(): void
+    {
+        $this->showEveryFileRight();
+        $this->exec('DELETE FROM mediaserver_entries WHERE media_entry_id = 104');
+        $this->exec('DELETE FROM mediaserver_files WHERE media_file_id = 104');
+        self::assertSame(['1 missing'], $this->cell(), 'The control: the server does not hold the file.');
+
+        $this->exec("INSERT INTO mediaserver_files (media_file_id, connection_id, service, remote_library_id, remote_id, remote_file_id, created_at, updated_at) VALUES (104, 2, 'plex', '7', '104', '9104', '" . self::NOW . "', '" . self::NOW . "')");
+        self::assertSame(['1 not known'], $this->cell());
+        self::assertSame(4, $this->counted()['files']);
     }
 
     /** Plex shows a file of two episodes as two items and names the file on the first, and the cell counts the file once. */

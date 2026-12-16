@@ -703,6 +703,9 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
         if ($claimed->isFailureOrNoOp()) {
             return $claimed;
         }
+        if ($plan->mode === RenamePlan::MODE_TEMPLATE && $this->templateContextChanged($plan, $entry)) {
+            return $this->processPlanItem($taskRunFile, static fn(): Result => $claimed, $resultRecorder, $markNeedsUpdate, $logCategory, $presetName);
+        }
 
         $renumberRun = $this->renumberRunOf($plan);
         if ($this->renumberProblem !== null) {
@@ -1204,6 +1207,28 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
             'The template renders an empty name'            => TaskSkip::of(self::EMPTY_RENDER),
             default                                         => TaskSkip::of(self::TEMPLATE_GIVES_NO_NAME)->withDetail(FileReportDetail::text($reason)),
         };
+    }
+
+    /**
+     * Reads the values of one file again right before its rename and keeps them, and says whether they
+     * are others than its name was made from. The run reads the values of all its files at its first one,
+     * and a sync with Sonarr can put a later file on another episode while the run works or waits for the
+     * file, so the name would be that of the episode the file left. A file whose values cannot be read
+     * now has changed too, and is then skipped for having none.
+     */
+    private function templateContextChanged(RenamePlan $plan, RenameEntry $entry): bool
+    {
+        $used = $this->templateContexts[$entry->mediaFileId] ?? null;
+        $loaded = $this->templateContextLoader->load([$entry->mediaFileId], FilenameTemplate::parse($plan->templatesText())->fieldKeys())->log($this->resultHandler, __METHOD__);
+        $now = $loaded->isSuccess() ? $loaded->getValue()[$entry->mediaFileId] ?? null : null;
+        if ($now === null) {
+            unset($this->templateContexts[$entry->mediaFileId]);
+
+            return true;
+        }
+        $this->templateContexts[$entry->mediaFileId] = $now;
+
+        return $used === null || $used->toArray() !== $now->toArray();
     }
 
     /**

@@ -876,6 +876,31 @@ final class RenameFilesTest extends TestCase
         self::assertSame('{Series Title} - S{season:00}E{episode:00}', $outcome->report->details[0]->items[0]['text']);
     }
 
+    /**
+     * A run reads the values of all its files at its first one, and a sync with Sonarr can put a later file on
+     * another episode while the run works or waits for the file. Its name is made from the episode it is on then.
+     */
+    public function testATemplateNameIsMadeFromTheEpisodeTheFileIsOnRightBeforeItsRename(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $on = fn(int $episode): array => [1 => TemplateContext::fromArray(['seriestitle' => 'The Series Title', 'season' => 1, 'episode' => $episode], MediaKind::Series)];
+        $this->contexts = $on(2);
+        $this->seedTemplate('{Series Title} - S{season:00}E{episode:00}', $src);
+        $claims = 0;
+
+        $result = $this->task()->processPlanItem(new TaskRunFile($src), function () use ($on, &$claims): Result {
+            $claims++;
+            $this->contexts = $on(3);
+
+            return Result::success('claimed');
+        }, null);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertFileExists($this->tmp . '/The Series Title - S01E03.mkv');
+        self::assertFileDoesNotExist($this->tmp . '/The Series Title - S01E02.mkv');
+        self::assertSame(1, $claims);
+    }
+
     public function testTemplateAppliesTheThenRowRulesToTheRenderedName(): void
     {
         $src = $this->makeFile('old.mkv');

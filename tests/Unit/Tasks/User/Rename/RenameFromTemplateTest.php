@@ -410,7 +410,7 @@ final class RenameFromTemplateTest extends TestCase
         );
 
         self::assertTrue($task->processItem($item)->isSuccess());
-        self::assertSame([['themoviedb_title.title']], $this->askedFields);
+        self::assertSame([['themoviedb_title.title'], ['themoviedb_title.title']], $this->askedFields, 'The run, and the one file again right before its rename.');
     }
 
     public function testAVideosSubtitlesTakeItsNewName(): void

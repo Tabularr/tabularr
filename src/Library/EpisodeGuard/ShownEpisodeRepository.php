@@ -758,11 +758,19 @@ class ShownEpisodeRepository
         if ($notRight->isFailure()) {
             return $notRight;
         }
+        $withoutRow = $this->filesHeldWithoutARow(array_values(array_unique(array_filter(array_map(
+            static fn(array $row): int => ($onDisk->getValue()[RowCast::int($row['media_title_id'] ?? null)]['files'] ?? 0) > RowCast::int($row['files'] ?? null) ? RowCast::int($row['media_title_id'] ?? null) : 0,
+            $rows->getValue()['servers'],
+        )))));
+        if ($withoutRow->isFailure()) {
+            return $withoutRow;
+        }
         $servers = [];
         foreach ($rows->getValue()['servers'] as $row) {
             $titleId = RowCast::int($row['media_title_id'] ?? null);
             $connectionId = RowCast::int($row['connection_id'] ?? null);
-            $files = RowCast::int($row['files'] ?? null);
+            $held = $withoutRow->getValue()[$titleId][$connectionId] ?? 0;
+            $files = RowCast::int($row['files'] ?? null) + $held;
             $counts = array_count_values($notRight->getValue()[$titleId][$connectionId] ?? []);
             $servers[$titleId][] = [
                 'connectionId' => $connectionId,
@@ -772,7 +780,7 @@ class ShownEpisodeRepository
                 'another'      => $counts[self::FILE_ANOTHER] ?? 0,
                 'unmatched'    => $counts[self::FILE_UNMATCHED] ?? 0,
                 'specials'     => $counts[self::FILE_SPECIAL] ?? 0,
-                'unknown'      => $counts[self::FILE_UNKNOWN] ?? 0,
+                'unknown'      => ($counts[self::FILE_UNKNOWN] ?? 0) + $held,
                 'notHeld'      => max(0, ($onDisk->getValue()[$titleId]['files'] ?? 0) - $files),
             ];
         }
@@ -812,6 +820,48 @@ class ShownEpisodeRepository
         }
 
         return Result::successWithArray($files, 'Files on disk counted.', LogLevel::Debug);
+    }
+
+    /**
+     * How many video files outside the specials each server holds whose item a sync kept on no episode, as
+     * that of a file of two episodes the server numbers as neither. The server holds the file, so it is
+     * not missing there, and no row says what the server shows for it, so it is not known.
+     *
+     * @param list<int> $titleIds The series a server has fewer rows of than files are on disk.
+     * @return Result<array<int, array<int, int>>> By series and by connection, a server with none left out.
+     */
+    private function filesHeldWithoutARow(array $titleIds): Result
+    {
+        if ($titleIds === []) {
+            return Result::successWithArray([], 'Every server has a row of every file.', LogLevel::Debug);
+        }
+        $in = SqlBoundList::in('mi.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        $rows = $this->runner->fetchAll(
+            /* sql-identifier: isLiveVideo() is literal SQL, and the series are a bound list */
+            'SELECT mi.media_title_id, sf.connection_id, COUNT(DISTINCT mf.id) AS files
+               FROM media_items mi
+              CROSS JOIN media_files mf ON mf.media_item_id = mi.id AND ' . self::isLiveVideo('mf') . '
+              CROSS JOIN mediaserver_files sf ON sf.media_file_id = mf.id
+              WHERE ' . $in->sql . '
+                AND EXISTS (SELECT 1 FROM media_entry_items mei JOIN media_entries me ON me.id = mei.media_entry_id JOIN media_volumes mv ON mv.id = me.media_volume_id
+                             WHERE mei.media_item_id = mi.id AND mv.number <> 0)
+                AND NOT EXISTS (SELECT 1 FROM mediaserver_files own JOIN mediaserver_entries s ON s.connection_id = own.connection_id AND s.remote_id = own.remote_id
+                                 WHERE own.media_file_id = mf.id AND own.connection_id = sf.connection_id)
+                AND NOT EXISTS (SELECT 1 FROM media_entry_items mei JOIN mediaserver_entries s ON s.media_entry_id = mei.media_entry_id WHERE mei.media_item_id = mi.id AND s.connection_id = sf.connection_id)
+              GROUP BY mi.media_title_id, sf.connection_id',
+            $in->bindings + self::videoBinding(),
+            'files media servers hold under no episode a sync kept',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $held = [];
+        foreach ($rows->getValue() as $row) {
+            $held[RowCast::int($row['media_title_id'] ?? null)][RowCast::int($row['connection_id'] ?? null)] = RowCast::int($row['files'] ?? null);
+        }
+
+        return Result::successWithArray($held, 'Files media servers hold under no episode read.', LogLevel::Debug);
     }
 
     /**

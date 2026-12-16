@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Library\Scanner;
 
+use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Services\ProcessedFileLineageService;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Models\BatchContext;
@@ -215,6 +216,29 @@ final class RenamedEpisodeScanTest extends EpisodeLibraryTest
         self::assertSame(['S01E03' => 'guest'], $this->answers());
         $this->scan();
         self::assertSame($expected, $this->places());
+    }
+
+    /** A sync can put the file on another episode between a task's rename and the write that records it. */
+    public function testARecordedRenameKeepsTheEpisodeASyncPutTheFileOnMeanwhile(): void
+    {
+        $this->write($this->season() . '/Goedam - S01E02 - WEBDL-720p.mkv', 'three');
+        $this->write($this->season . '/Goedam - S01E03.mkv', 'another version');
+        $this->scan();
+        $fileId = $this->fileId('Goedam - S01E02 - WEBDL-720p.mkv');
+        $files = $this->container()->get(MediaFileLifecycleRepository::class);
+        self::assertInstanceOf(MediaFileLifecycleRepository::class, $files);
+        $new = $this->move('Goedam - S01E02 - WEBDL-720p.mkv', 'Goedam - S01E02 - Bluray-1080p.mkv');
+        touch($new, 1_700_000_000);
+        clearstatcache();
+
+        $recorded = $files->recordFileMoved($fileId, $new, '2026-12-15 00:00:00', function (): string {
+            $this->place('Goedam - S01E02 - WEBDL-720p.mkv', 1, [3]);
+
+            return 'the new edge hash';
+        });
+
+        self::assertTrue($recorded['ok']);
+        self::assertSame(['Goedam - S01E02 - Bluray-1080p.mkv' => ['S01E03'], 'Goedam - S01E03.mkv' => ['S01E03']], $this->places());
     }
 
     public function testARenameATaskRecordedThatKeepsTheNumberKeepsTheItem(): void

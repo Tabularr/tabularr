@@ -271,4 +271,12 @@ final readonly class ServerEpisode
 
         return AirDateName::of($name);
     }
+
+    /** Whether a file name holds an air date and no season and episode number, so a server finds its episode by the date. */
+    public static function isNamedByAirDate(string $path): bool
+    {
+        $code = self::codeInFileName($path);
+
+        return $code !== '' && $code === AirDateName::of(basename(str_replace('\\', '/', $path)));
+    }
 }

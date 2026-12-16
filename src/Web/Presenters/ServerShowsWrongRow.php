@@ -75,6 +75,7 @@ final readonly class ServerShowsWrongRow
      * @param bool $onServer Whether the server holds an episode of the file, which is false for a file
      *                       on disk the server holds no episode of.
      * @param bool $numberedOther Whether the file's name numbers another episode than the one Sonarr has it on.
+     * @param bool $byAirDate Whether the file is named by its air date and no number, so the server finds its episode by that date.
      */
     public function __construct(
         public string $code,
@@ -91,6 +92,7 @@ final readonly class ServerShowsWrongRow
         public array $sonarrTitles = [],
         public bool $onServer = true,
         public bool $numberedOther = false,
+        public bool $byAirDate = false,
     ) {}
 
     /**
@@ -146,6 +148,7 @@ final readonly class ServerShowsWrongRow
                         $episode->isSpecial(),
                         $path === '' ? [] : $sonarrTitles[$path] ?? self::titlesIn($episode->fileHolds),
                         numberedOther: $held->numberedOther ?? false,
+                        byAirDate: ServerEpisode::isNamedByAirDate($path),
                     );
                 }
             }
@@ -340,7 +343,9 @@ final readonly class ServerShowsWrongRow
      * the server holds no episode of is marked Missing too, so where the list holds one, the files
      * the server shows as no episode are named as the files it has not matched, such as "the files
      * Plex has not matched", which its column says of them, and never by the mark they share. ''
-     * where the list holds none of them, so no sentence stands under it.
+     * where the list holds none of them, so no sentence stands under it, and where one of them is named
+     * by its air date, because the server finds its episode by that date and not by its number. An order
+     * with every file at its own number need not put it right then, as of two episodes of one day.
      *
      * @param list<self> $rows
      * @param string $typeLabel The type of the server, such as Plex.
@@ -348,6 +353,9 @@ final readonly class ServerShowsWrongRow
     public static function shownWrongFiles(array $rows, string $typeLabel = ''): string
     {
         $speaksOf = static fn(self $row): bool => $row->onServer && $row->shownAs !== self::NOT_KNOWN && $row->shownAs !== self::NOT_ON_DISK;
+        if (array_any($rows, static fn(self $row): bool => $row->byAirDate && $speaksOf($row))) {
+            return '';
+        }
         $others = array_map(static fn(self $row): string => $row->shownAs, array_filter($rows, static fn(self $row): bool => !$speaksOf($row)));
         if ($others === [] && $rows !== []) {
             return 'these files';
