@@ -99,9 +99,14 @@ class RunOptions
      * @param array<string, mixed> $programArguments the options a program in bin/ gives its own
      *        start, keyed by cliKey, such as the plain console of the task worker. They outrank the
      *        command line and hold for every run of the process.
+     * @param bool $startedByRunWithoutLogFile whether a run whose Write to Log File option is off
+     *        started this process, which then writes no log file either.
      */
-    public function __construct(private readonly array $cliArguments, private readonly array $programArguments = [])
-    {
+    public function __construct(
+        private readonly array $cliArguments,
+        private readonly array $programArguments = [],
+        private readonly bool $startedByRunWithoutLogFile = false,
+    ) {
         $this->cliOptions = new CliOptions();
         $this->applyCliOverrides(true);
     }
@@ -664,12 +669,12 @@ class RunOptions
 
     /**
      * Whether a log file takes this process's lines now: the choice of the run whose log scope is
-     * open, and between runs what the program or its command line says of the process.
+     * open, and outside one what the program, its command line, or the run that started it says.
      */
     public function logsToFile(): bool
     {
         return $this->runLogFile['writes']
-            ?? Cast::toBool($this->programArguments['write-log-file'] ?? $this->cliArguments['write-log-file'] ?? true, true);
+            ?? Cast::toBool($this->programArguments['write-log-file'] ?? $this->cliArguments['write-log-file'] ?? !$this->startedByRunWithoutLogFile, true);
     }
 
     public function isFormatting(): bool

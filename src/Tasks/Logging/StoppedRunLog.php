@@ -18,13 +18,13 @@ use App\Core\Logging\LoggerInterface;
  * own, so nothing of the run saves its log. The live log holds the same records at
  * `task_log_level`, from the worker and its children alike, plus any debug lines a viewer
  * asked for. Its last {@see SettingsRegistry::STOPPED_RUN_LOG_MAX_BYTES} are kept, with a
- * first line saying the earlier ones are in the log files. After the copy the live log and
+ * first line saying where the earlier ones are. After the copy the live log and
  * the children's file are removed.
  */
 final class StoppedRunLog
 {
     /** The first line of a kept log that lost its beginning to the size limit. */
-    public const string CUT_LINE = '[TaskLogCapture] Earlier lines of this run are left out of this log, because they passed its size limit. The log files keep them.';
+    public const string CUT_LINE = '[TaskLogCapture] Earlier lines of this run are left out of this log, because they passed its size limit. The task\'s log file keeps them, unless Write to Log File was off for the run.';
 
     /** @param int $maxBytes The most of the live log kept, which a test lowers. */
     public function __construct(

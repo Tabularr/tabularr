@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Tasks\Execution;
 
+use App\Config\Cli\RunEnvironment;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Config\Loading\ConfigSettingsHydrator;
@@ -76,6 +77,9 @@ final class TaskWorkerServiceCoverageTest extends TestCase
     /** @var list<bool> Whether a log file took the process's lines as the task ran. */
     private array $loggedToFile = [];
 
+    /** @var list<string|false> what each run told the processes it starts about its log file */
+    private array $saidToChildren = [];
+
     protected function setUp(): void
     {
         foreach (['TASK_JOB_ID', 'TASK_ID', 'TASK_TRIGGER_SOURCE', 'TASK_STARTED_AT'] as $key) {
@@ -117,6 +121,7 @@ final class TaskWorkerServiceCoverageTest extends TestCase
             $this->executions++;
             $this->messages[] = 'execute';
             $this->loggedToFile[] = $this->runOptions?->logsToFile() ?? false;
+            $this->saidToChildren[] = getenv(RunEnvironment::WRITES_LOG_FILE);
             if ($scenario === 'disappears') {
                 $this->db->exec('DELETE FROM jobs WHERE id = 1');
             } elseif (str_starts_with($scenario, 'cancel-during')) {
@@ -243,6 +248,8 @@ final class TaskWorkerServiceCoverageTest extends TestCase
         $this->db->exec("UPDATE jobs SET options_json = '{}', status = 'starting', finished_at = NULL WHERE id = 1");
         self::assertTrue($this->worker->runJob(1)->isSuccess());
         self::assertSame([false, true], $this->loggedToFile);
+        self::assertSame(['0', '1'], $this->saidToChildren, 'The processes a run starts learn its choice.');
+        self::assertFalse(getenv(RunEnvironment::WRITES_LOG_FILE), 'The choice ends with the run.');
     }
 
     /** @return iterable<string, array{string, string, string}> */

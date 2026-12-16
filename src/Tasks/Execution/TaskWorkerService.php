@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
+use App\Config\Cli\RunEnvironment;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Config\Loading\ConfigSettingsHydrator;
@@ -58,7 +59,7 @@ class TaskWorkerService
      * The variables a run publishes to its own subprocesses for as long as it runs. They are
      * cleared when it ends, and a new worker starts with them blank.
      */
-    public const array RUN_ENVIRONMENT = ['TASK_JOB_ID', 'TASK_ID', 'TASK_HANDLE', 'TASK_TRIGGER_SOURCE', 'TASK_STARTED_AT'];
+    public const array RUN_ENVIRONMENT = RunEnvironment::NAMES;
     public function __construct(
         private readonly TaskJobRepository           $taskJobRepository,
         private readonly TaskJobLifecycleRepository  $taskJobLifecycleRepository,
@@ -509,6 +510,7 @@ class TaskWorkerService
         putenv('TASK_JOB_ID=' . $jobId);
         putenv('TASK_ID=' . $taskKey);
         putenv('TASK_HANDLE=' . $definition->handle());
+        putenv(RunEnvironment::WRITES_LOG_FILE . '=' . ($this->runOptions->logsToFile() ? '1' : '0'));
         putenv('TASK_TRIGGER_SOURCE=' . $job->triggerSource);
         putenv('TASK_STARTED_AT=' . DbClock::now());
 

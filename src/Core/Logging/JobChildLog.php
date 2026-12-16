@@ -198,6 +198,6 @@ final class JobChildLog
 
     private function cutText(): string
     {
-        return '[TaskLogCapture] Later lines from the child processes are left out of this log, because they passed its size limit. The log files keep them.';
+        return '[TaskLogCapture] Later lines from the child processes are left out of this log, because they passed its size limit. The task\'s log file keeps them, unless Write to Log File was off for the run.';
     }
 }
