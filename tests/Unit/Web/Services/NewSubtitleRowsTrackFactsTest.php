@@ -36,7 +36,7 @@ final class NewSubtitleRowsTrackFactsTest extends TestCase
         self::assertSame(NewSubtitleRows::TRACK_NOT_CLEANED, $alerts->alerts[0]->sentence);
     }
 
-    /** A track whose read failed says so in its Not all checked tooltip, and what the person can do, because no check reads it again by itself. */
+    /** A track whose read failed says so in its Not all checked tooltip, and what the person can do, rather than that its text waits for the check against the audio. */
     public function testATrackWhoseReadFailedSaysSoAndWhatToDo(): void
     {
         $facts = SubtitleRowFacts::describe(NewSubtitleRows::trackFacts(5_750_000, 812, readFailed: true), self::VIDEO_MS, 23.976);

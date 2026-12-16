@@ -300,7 +300,7 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
 
     /**
      * A track whose read failed while its comparison has not ended says so in its Not all checked
-     * tooltip, and what the person can do, because no check reads the text again by itself.
+     * tooltip, and what the person can do, rather than that its text waits for the check against the audio.
      */
     public function testATrackWhoseReadFailedSaysSoInItsTooltip(): void
     {

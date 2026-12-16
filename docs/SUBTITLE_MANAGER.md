@@ -1276,8 +1276,9 @@ ends, which then finds the text. A track whose read of its text failed, an
 `EmbeddedTrackCueRead::failed()` while its comparison has not ended with no line read, is measured
 from MediaInfo too, and `trackFacts()` carries the failure into its facts with `readFailed`, so its
 Not all checked says `NewSubtitleRows::TRACK_READ_FAILED`: the read failed, and Review opens the
-subtitle in Edit Subtitles, where Try Again reads it again, because no check reads it again by
-itself. An image track holds no text, so its row says why with
+subtitle in Edit Subtitles, which reads it again once `EMBEDDED_TEXT_FAILURE_RETRY_SECONDS` have
+passed since the failure, because `EmbeddedTextCache::lookup()` reports the failure until then. A read that fails twice is lasting, and
+its comparison then ends with no line read, so the row says `TRACK_UNREADABLE` instead. An image track holds no text, so its row says why with
 `IMAGE_NOT_CHECKED` and never shows the green check. MediaInfo reads no time for the first cue, so a length that is short can
 mean a first cue that comes late as well as cues that stop early. A track whose length is under
 half the video's, or that has no length, therefore has its own cues read before its row says
