@@ -6,6 +6,7 @@ namespace App\Core\Utils;
 
 use App\Core\Files\FilesystemLink;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Logging\LoggerInterface;
 use FilesystemIterator;
 use Generator;
@@ -278,7 +279,7 @@ final class DirectoryTools
             }
         } catch (UnexpectedValueException $e) {
             // Same race as below, but reachable mid-iteration now that the walk is lazy.
-            $this->logger->debug('Stopped walking ' . $directory . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->debug('Stopped walking ' . LogText::path($directory) . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
         }
     }
 
@@ -305,7 +306,7 @@ final class DirectoryTools
 
             return $entries;
         } catch (UnexpectedValueException $e) {
-            $this->logger->debug('Stopped walking ' . $directory . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->debug('Stopped walking ' . LogText::path($directory) . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
 
             return $entries;
         }
@@ -333,7 +334,7 @@ final class DirectoryTools
                 RecursiveIteratorIterator::CATCH_GET_CHILD,
             );
         } catch (UnexpectedValueException $e) {
-            $this->logger->debug('Could not walk ' . $directory . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->debug('Could not walk ' . LogText::path($directory) . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
 
             return null;
         }

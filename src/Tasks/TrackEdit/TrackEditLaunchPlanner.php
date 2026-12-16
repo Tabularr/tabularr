@@ -409,7 +409,7 @@ final class TrackEditLaunchPlanner
                     'This Edit Tracks launch covers more than %d files '
                     . '(%s holds %d on its own). Target a title or season folder instead of a whole library.',
                     SettingsRegistry::TRACK_EDIT_LAUNCH_MAX_FILES,
-                    $directory,
+                    LogText::path($directory),
                     $count->getValue(),
                 ), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
             }

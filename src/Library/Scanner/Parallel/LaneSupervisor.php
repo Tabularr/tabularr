@@ -714,7 +714,7 @@ final class LaneSupervisor
         error_clear_last();
         $items = @FolderListing::scan($this->temporaryDirectory);
         if ($items === false) {
-            $this->logger->verbose('The lane temp folder stays, because it could not be listed: ' . $this->temporaryDirectory . ': ' . PhpErrorMessage::last('the system gave no reason'), LogCategory::forClass(self::class));
+            $this->logger->verbose('The lane temp folder stays, because it could not be listed: ' . LogText::path($this->temporaryDirectory) . ': ' . PhpErrorMessage::last('the system gave no reason'), LogCategory::forClass(self::class));
 
             return;
         }

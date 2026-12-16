@@ -10,6 +10,7 @@ use App\Core\Background\BackgroundDuty;
 use App\Core\Files\FilesystemLink;
 use App\Core\Files\FolderListing;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -83,7 +84,7 @@ final class HlsIdleSessionDuty implements BackgroundDuty
             $this->processSupervisor->cancelSession($directory);
             $this->directoryTools->deleteTree($directory);
             $this->logger->info(
-                'Ended a video preview no player asked for since ' . date('c', $lastAsked) . ': ' . $directory,
+                'Ended a video preview no player asked for since ' . date('c', $lastAsked) . ': ' . LogText::path($directory),
                 LogCategory::forClass(self::class),
             );
         }

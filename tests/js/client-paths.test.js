@@ -146,6 +146,21 @@ describe('forDisplay()', () => {
         expect(forDisplay('media/tv/Show')).toBe('media/tv/Show');
     });
 
+    // A server on Windows stores a share typed as \\nas\media as //nas/media, so the page shows
+    // it with backslashes again. Anywhere else a // path is a path of its own.
+    it('shows a // share with backslashes where the server runs on Windows', () => {
+        document.body.dataset.serverWindows = '1';
+        try {
+            expect(forDisplay('//nas/media/Movies')).toBe('\\\\nas\\media\\Movies');
+            expect(displaySeparator('//nas/media')).toBe('\\');
+            expect(forDisplay('/media/tv')).toBe('/media/tv');
+        } finally {
+            document.body.dataset.serverWindows = '0';
+        }
+        expect(forDisplay('//nas/media/Movies')).toBe('//nas/media/Movies');
+        expect(displaySeparator('//nas/media')).toBe('/');
+    });
+
     it('handles empty and non-string input without throwing', () => {
         expect(forDisplay('')).toBe('');
         // @ts-expect-error deliberately passing a non-string, as a dataset read might.

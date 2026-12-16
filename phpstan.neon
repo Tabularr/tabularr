@@ -1275,6 +1275,24 @@ services:
         tags:
             - phpstan.rules.rule
     -
+        # A path written into a log or Result message goes through LogText::path(), so a
+        # Windows path shows with backslashes and a right-to-left name keeps the words around
+        # it in their order. The rule reads names, as the URL rule does.
+        class: Tests\PHPStan\Rules\LoggedPathMustUseLogTextRule
+        arguments:
+            loggerInterfaces:
+                - App\Core\Logging\LoggerInterface
+            resultClasses:
+                - App\Core\Models\Result
+            allowlistedClasses:
+                # The writer of a path itself.
+                - App\Core\Logging\LogText
+            exemptNamespaces:
+                # A test double's message is read by no one.
+                - Tests\
+        tags:
+            - phpstan.rules.rule
+    -
         # The sibling of the URL rule, for the other shape a secret travels in. A
         # detached child starts with an empty environment, so a launcher forwards its
         # credentials as a `NAME='value' ` prefix on the command it shells out — and

@@ -71,7 +71,7 @@ final class PowerIntentFile
         if (!is_dir($directory) && !@mkdir($directory, 0775, true) && !is_dir($directory)) {
             return Result::fileSystemFailure(sprintf(
                 'Could not create the runtime folder "%s" for the power intent file.',
-                $directory,
+                LogText::path($directory),
             ));
         }
 

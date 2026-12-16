@@ -882,8 +882,47 @@ the folders they went to, and marks a folder the app moved or renamed as arrived
 
 | Server | Request |
 |---|---|
-| Plex | `PlexNotifyClient` refreshes each section whose location contains the directory, with the directory as its path. The list of sections is read again after five minutes, and at once for a path no section contains, once in those five minutes. A read that fails keeps the list until it is ten minutes old. A request checks that its section is still listed before it leaves. A path no section contains is skipped with a warning, never widened to a whole section. A folder that goes with its files while another location of the section holds a copy of one is not asked for there, and the whole section is, once, at the end of the run. An arrived folder is refreshed with `force=1`, unless it is or holds a section's location. A folder files left is refreshed only in a section that holds none of the folders they went to, and after them. |
-| Jellyfin, Emby | `JellyfinFamilyNotifyClient` posts every path of one connection in one `POST /Library/Media/Updated`, as `Created`, `Modified`, or `Deleted`. |
+| Plex | `PlexNotifyClient` refreshes each section whose location contains the directory, with the directory as its path. The list of sections is read again after five minutes, and at once for a path no section contains, once in those five minutes. A read that fails keeps the list until it is ten minutes old. A request checks that its section is still listed before it leaves. A path no section contains is skipped with a warning, never widened to a whole section. A folder that goes with its files while another location of the section holds a copy of one is not asked for there, and the whole section is, once, at the end of the run. An arrived folder is refreshed with `force=1`, unless it is or holds a section's location. A folder files left is refreshed only in a section that holds none of the folders they went to, and after them. Every refresh of a folder leaves through `PlexFolderRefresh`, see "No request reads a whole library" below. |
+| Jellyfin, Emby | `JellyfinFamilyNotifyClient` posts every path of one connection in one `POST /Library/Media/Updated`, as `Created`, `Modified`, or `Deleted`, through `JellyfinFamilyMediaUpdates`, which leaves out a library's own folder as the next section says. |
+
+### No request reads a whole library
+
+A forced refresh of a library's own folder, or of a folder that holds one, reads every item of the
+library again, and a plain scan of one walks the whole library, so Tabularr never asks for either
+on its own. `LibraryFolderGuard` holds the rule, and every request that names a folder passes it:
+Plex's through `PlexFolderRefresh`, the only caller of `PlexApiClient::refreshSectionPath()`, and
+Jellyfin's and Emby's through `JellyfinFamilyMediaUpdates`, the only caller of
+`JellyfinFamilyApiClient::notifyLibraryUpdates()`. `ServerScanRequestsPassTheGuardTest` keeps
+both so.
+
+- A forced refresh of a path that is or holds the folder of any library on the server is never
+  sent, whoever asked for it. The folder of another library counts, because a refresh in one
+  library of a folder that is another library's folder reads all of that library's files.
+- A plain scan of such a path is sent only for a rescan a person asked for,
+  `MediaServerNotifier::rescanOnRequest()`. Every other sender leaves it out: a move or rename, new
+  episode numbers, a copy, a change in place, a deletion, a library scan, a follow-up read, a match
+  decision, a read of NFO files, and a `.plexmatch` file.
+- Each request left out is logged at Info with its path, whether it was a full refresh or a scan,
+  and the work that asked for it, as "Plex was not asked to scan /srv/tv, because that folder is a
+  library's folder or holds one, so the whole library would be scanned. The request came from a
+  copy of files."
+- The folders are the ones the server lists, Plex's section locations through `PlexSectionIndex`
+  and Jellyfin's and Emby's `Locations` of `/Library/VirtualFolders`, kept for five minutes. A path
+  is compared with them as the server names it, after the path mappings, in any letter case on a
+  Windows server, and with or without a trailing slash, and a section with several folders counts
+  each. When the server does not list them, nothing can be checked, so the request is not sent.
+- A client that builds its requests before it sends them leaves such a request out while it builds
+  them, so the work that asked does not count it as sent, and the check runs again when it leaves.
+- A file that lies in a library's own folder, with no title folder around it, is therefore not
+  asked for by Tabularr. The server finds it by its own folder watch or its scheduled scan.
+- Two requests stay as they are, because a person asks for them: a rescan a person asks for, and the
+  Refresh All Metadata that Plex provider setup sends when a person gives a library an agent. The
+  scan of a whole Plex section at the end of a run that removed a folder while another location of
+  the section holds a copy stays too, because a scan of the folder alone would remove the copy's
+  item.
+- Jellyfin and Emby scan a path they do not hold yet from the nearest folder they hold, which for a
+  new title folder is the library's own folder. Tabularr cannot ask for less, because the new
+  folder is what the request is for.
 
 - A renamed folder keeps its modified time, so Plex's plain scan finds the videos and leaves the
   subtitles beside them at the old path. They answer 404 and playing with one burned in answers

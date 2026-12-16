@@ -117,7 +117,9 @@ function toClientPath(path) {
  * It mirrors PathNormalizer::forDisplay(), which carries the reasoning. The app builds paths
  * with "/", so a Windows-rooted path reaches a view half converted, as
  * "C:\ProgramData\Tabularr/logs". "\" is a legal character in a POSIX filename, so the
- * rewrite runs one way only, inside a drive-rooted or UNC path.
+ * rewrite runs one way only, inside a drive-rooted or UNC path. A "//nas/media" path is a
+ * share where the server runs on Windows, which stores "\\nas\media" so, and a path of its
+ * own anywhere else.
  *
  * The result is for display, and the function is idempotent.
  *
@@ -128,7 +130,7 @@ function forDisplay(path) {
     if (typeof path !== "string" || path === "") {
         return "";
     }
-    return isWindowsForm(path) ? path.replace(/\//g, "\\") : path;
+    return isShownWindowsForm(path) ? path.replace(/\//g, "\\") : path;
 }
 
 /**
@@ -141,7 +143,19 @@ function forDisplay(path) {
  * @returns {"\\"|"/"}
  */
 function displaySeparator(path) {
-    return isWindowsForm(path) ? "\\" : "/";
+    return isShownWindowsForm(path) ? "\\" : "/";
+}
+
+/**
+ * Says whether a path is shown with backslashes, as PathNormalizer::forDisplay() decides: a
+ * path in the Windows form, and a "//" share where the server runs on Windows, which the layout
+ * publishes as the body's `data-server-windows`.
+ *
+ * @param {string} path
+ * @returns {boolean}
+ */
+function isShownWindowsForm(path) {
+    return isWindowsForm(path) || (path.startsWith("//") && document.body?.dataset.serverWindows === "1");
 }
 
 /**

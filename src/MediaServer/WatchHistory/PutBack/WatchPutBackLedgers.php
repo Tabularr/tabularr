@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaServer\WatchHistory\PutBack;
 
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\Json;
 
@@ -170,7 +171,7 @@ class WatchPutBackLedgers
 
     private function refused(string $reason): null
     {
-        $this->logger->warning('No note of a saved watch history can be kept, because ' . $reason . ': ' . $this->directory, LogCategory::forClass(self::class));
+        $this->logger->warning('No note of a saved watch history can be kept, because ' . $reason . ': ' . LogText::path($this->directory), LogCategory::forClass(self::class));
 
         return null;
     }

@@ -150,10 +150,10 @@ class DeviceIdentity
             'Same device number but different mount points (%s vs %s) for %s → %s: '
             . 'treating as a different filesystem, because a rename across bind mounts of one '
             . 'filesystem fails with EXDEV.',
-            $sourceMount,
-            $destinationMount,
-            $sourceDirectory,
-            $destinationDirectory,
+            LogText::path($sourceMount),
+            LogText::path($destinationMount),
+            LogText::path($sourceDirectory),
+            LogText::path($destinationDirectory),
         ), LogCategory::forClass(self::class));
 
         return false;
@@ -223,7 +223,7 @@ class DeviceIdentity
         $this->logger->debug(sprintf(
             'Hard-link device probe %s → %s: %s.',
             LogText::path($sourcePath),
-            $destinationDirectory,
+            LogText::path($destinationDirectory),
             $linked ? 'same device' : 'different device (or links unsupported)',
         ), LogCategory::forClass(self::class));
 

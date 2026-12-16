@@ -2042,11 +2042,17 @@ marks from generated content that base.css draws from `data-bidi-close` and `dat
 which a browser shows and leaves out of what a person copies.
 
 Enforced: `NamesAndPathsAreIsolatedTest` and `tests/js/names-and-paths-are-isolated.test.js`
-find a shown name and a shown path that skip these helpers, `NamesInMessagesAreIsolatedTest` a
-name that an `emit()` line, a logger's line, or a `Result` joins without `LogText`, and an echo
+find a shown name and a shown path that skip these helpers, and `NamesInMessagesAreIsolatedTest` a
+name that an `emit()` line, a logger's line, or a `Result` joins without `LogText`, where an echo
 that only looks like one, such as a season number, is allowed by an entry that says why. A plural
-such as `$files` is read as a count, unless it is the list an `implode()` joins. Text inside an option of a select holds
-no element, so a name there is written as it is.
+such as `$files` is read as a count, unless it is the list an `implode()` joins.
+`LoggedPathMustUseLogTextRule` finds a path that a logger's line or a `Result` message joins
+without `LogText::path()`, so a Windows path never shows with forward slashes. It knows a path by
+a name such as `$path`, `$titleFolder`, `$directory`, `->path`, or `['path']`, or by `dirname()`
+or a `PathNormalizer` method that answers a path, and a value whose type is a number is no path.
+It cannot see a path under another name, such as `$target`, or a message built in a variable
+before the call, so a message that names a path that way writes it through `LogText::path()` by
+hand. Text inside an option of a select holds no element, so a name there is written as it is.
 
 ### Names of the views of Metadata Matches
 
@@ -3411,7 +3417,7 @@ All custom rules live in `tests/PHPStan/Rules/` (fixtures in `tests/PHPStan/data
 registered in `phpstan.neon`, and each has a matching `*Test`. The full mechanics and
 allowlists are documented on the rule classes. When adding a rule, document it in the relevant
 section above and add a row here. This table is the completeness check, and it lists exactly
-the classes in `tests/PHPStan/Rules/` (83 as of 2026-12; EntryPointScope and SourceTree are helpers, not
+the classes in `tests/PHPStan/Rules/` (84 as of 2026-12; EntryPointScope and SourceTree are helpers, not
 rules). Enforced: `PhpstanRuleInventoryTest`, which checks the class, the `phpstan.neon`
 registration, the `*RuleTest`, this table and a mention in a section above against each
 other in both directions, plus the count above.
@@ -3465,6 +3471,7 @@ other in both directions, plus the count above.
 | `TaskResultMustCarryReportRule` | A user task's results carry a `FileReport`: no bare no-op, dry-run no-op, reportless outcome, or passed-up failure, and a failure's first line is fixed text |
 | `TaskSkipReasonMustBeDeclaredRule` | A task's own reason for leaving a file as it was is a `TaskSkip` built from a constant carrying `#[SkipReason]` on the task, with every placeholder filled |
 | `LoggedUrlMustBeRedactedRule` | A URL interpolated into a log line or a Result failure goes through `UrlRedactor::redact()` |
+| `LoggedPathMustUseLogTextRule` | A path written into a log line or a Result message goes through `LogText::path()` |
 | `LoggedCommandMustBeRedactedRule` | A shell command interpolated into a log line or a Result failure goes through `CommandRedactor::redact()` |
 | `ConstantFoldedCatalogMustStayPureRule` | A class that memoizes itself into a `static …Memo` reads no request, config, clock, or filesystem |
 | `SettingReadMustMatchItsStoreRule` | A registered key is read through the store it is declared against, `setting*()` or `fileSetting*()` |

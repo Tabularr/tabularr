@@ -12,6 +12,7 @@ use App\Core\Files\TransferOptions;
 use App\Core\Files\TrashDirectoryNames;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
@@ -211,7 +212,7 @@ class BackupCopyRestorer
 
         $folder = $this->fileTransfer->createDirectory(dirname($destination))->log($this->resultHandler, __METHOD__);
         if ($folder->isFailure()) {
-            return Result::fileSystemFailure('Could not create the folder to restore into: ' . dirname($destination))
+            return Result::fileSystemFailure('Could not create the folder to restore into: ' . LogText::path(dirname($destination)))
                 ->withCause($folder)->withCategory(LogCategory::forClass(self::class));
         }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaServer\Notify;
 
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Logging\LoggerInterface;
 use Closure;
 
@@ -340,7 +341,7 @@ final class RequestPacer
             'Spacing media server requests within this process only: %s under %s. '
             . 'Other task workers will not wait behind it.',
             $reason,
-            $this->lockDirectory,
+            LogText::path($this->lockDirectory),
         ), LogCategory::forClass(self::class));
     }
 }

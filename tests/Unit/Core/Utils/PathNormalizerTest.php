@@ -375,14 +375,28 @@ final class PathNormalizerTest extends TestCase
     /**
      * One-way by design. A backslash is a legal character in a POSIX filename, so
      * rewriting the separators of a `/`-rooted path would name a different file.
-     * and `//nas/media` is such a path, whatever it looks like to a Windows reader.
+     * On Linux and a Mac `//nas/media` is such a path, whatever it looks like to a Windows reader.
      */
     public function testForDisplayNeverRewritesAPosixPath(): void
     {
         $this->assertSame('/media/tv/Show', PathNormalizer::forDisplay('/media/tv/Show'));
         $this->assertSame('/media/AC\\DC/Live.mkv', PathNormalizer::forDisplay('/media/AC\\DC/Live.mkv'));
-        $this->assertSame('//nas/media/Movies', PathNormalizer::forDisplay('//nas/media/Movies'));
+        $this->assertSame('//nas/media/Movies', PathNormalizer::forDisplay('//nas/media/Movies', HostPlatform::Linux));
+        $this->assertSame('//nas/media/Movies', PathNormalizer::forDisplay('//nas/media/Movies', HostPlatform::MacOs));
+        $this->assertSame('/', PathNormalizer::displaySeparator('//nas/media', HostPlatform::Linux));
         $this->assertSame('', PathNormalizer::forDisplay(''));
+    }
+
+    /**
+     * On a Tabularr that runs on Windows, a share entered as `\\nas\media` is stored as
+     * `//nas/media`, so it is shown with backslashes again, as the person typed it.
+     */
+    public function testForDisplayShowsAShareWithBackslashesOnWindows(): void
+    {
+        $this->assertSame('\\\\nas\\media\\Movies', PathNormalizer::forDisplay('//nas/media/Movies', HostPlatform::Windows));
+        $this->assertSame('\\\\nas\\media', PathNormalizer::forDisplay(PathNormalizer::normalize('\\\\nas\\media'), HostPlatform::Windows));
+        $this->assertSame('\\', PathNormalizer::displaySeparator('//nas/media', HostPlatform::Windows));
+        $this->assertSame('/media/tv', PathNormalizer::forDisplay('/media/tv', HostPlatform::Windows));
     }
 
     /**

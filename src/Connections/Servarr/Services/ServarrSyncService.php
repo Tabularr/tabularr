@@ -2109,8 +2109,8 @@ class ServarrSyncService implements MediaManagerScanSync
                         . SettingsPath::Libraries->value . '.',
                         self::connectionName($context),
                         CountFormatter::withNoun($count, $label, $label === 'series' ? $label : $label . 's'),
-                        PathNormalizer::normalize($titlePath),
-                        self::pathBelow(Cast::toString($bulkMap->get($exampleKey)['path'] ?? ''), PathNormalizer::normalize($candidate)),
+                        LogText::path(PathNormalizer::normalize($titlePath)),
+                        LogText::path(self::pathBelow(Cast::toString($bulkMap->get($exampleKey)['path'] ?? ''), PathNormalizer::normalize($candidate))),
                     ), LogCategory::forClass(self::class));
                     break;
                 }

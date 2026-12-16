@@ -633,7 +633,7 @@ final class ScanScopeResolver
         $result = $this->mediaFileScopeRepository->hasLiveFilesUnderPath($directory);
         if ($result->isFailure()) {
             $this->logger->error(
-                'Could not check indexed files under ' . $directory . ': ' . $result->getMessage()
+                'Could not check indexed files under ' . LogText::path($directory) . ': ' . $result->getMessage()
                 . '. Skipping the folder rather than reconciling it.',
                 LogCategory::forClass(self::class),
             );

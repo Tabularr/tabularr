@@ -371,7 +371,7 @@ class DeleteTitle extends AbstractBatchProcessor
             }
 
             if (@rmdir(WindowsLongPath::forPhp($directory))) {
-                $this->logger->info('Removed the emptied folder: ' . $directory);
+                $this->logger->info('Removed the emptied folder: ' . LogText::path($directory));
             }
         }
 

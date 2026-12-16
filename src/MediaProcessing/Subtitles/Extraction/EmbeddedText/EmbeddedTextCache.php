@@ -147,7 +147,7 @@ final class EmbeddedTextCache
     {
         $requestWrite = $this->store->writeRequest($key, $videoPath)->log($this->resultHandler, __METHOD__);
         if ($requestWrite->isFailure()) {
-            $this->logger->error('Cannot write the embedded text request under ' . $this->store->entryDirectory($key), LogCategory::forClass(self::class));
+            $this->logger->error('Cannot write the embedded text request under ' . LogText::path($this->store->entryDirectory($key)), LogCategory::forClass(self::class));
 
             return EmbeddedTextLookup::failed($key, 'The subtitle cache cannot be written.');
         }
