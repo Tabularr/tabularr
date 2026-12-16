@@ -24,6 +24,7 @@ final class VobSubIndexTest extends TestCase
         yield 'Windows line ends and a delay' => [str_replace("\n", "\r\n", "id: en, index: 0\ndelay: 00:00:01:000\n{$picture}"), [1], ['en']];
         yield 'a language without pictures' => ["id: en, index: 0\n{$picture}id: fr, index: 1\nid: de, index: 2\n{$picture}{$picture}{$picture}", [1, 3], ['en', 'de']];
         yield 'a language twice, and one with no code' => ["id: de, index: 0\n{$picture}id: DE, index: 1\n{$picture}id: --, index: 2\n{$picture}", [1, 1, 1], ['de', 'de', '']];
+        yield 'the code Hebrew had' => ["id: iw, index: 0\n{$picture}", [1], ['he']];
         yield 'no language line' => [$picture, [1], ['']];
         yield 'no picture' => ["id: en, index: 0\n", [], []];
         yield 'an empty file' => ['', [], []];

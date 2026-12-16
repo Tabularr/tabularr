@@ -986,6 +986,52 @@ final class EmbedSubtitlesTest extends TestCase
         self::assertFileExists($this->tmp . '/Movie.idx');
     }
 
+    /** A file whose name says a language the run does not ask for keeps no other file out of the video, readable or not. */
+    public function testAnUnreadableVobSubFileInAnotherLanguageIsLeftAlone(): void
+    {
+        $this->idxLanguages = ['Movie.fr.idx' => []];
+
+        $run = $this->embedRun(['subtitle_extensions' => ['idx', 'srt'], 'languages' => ['en']], ['Movie.fr.idx', 'Movie.fr.sub', 'Movie.en.srt']);
+
+        self::assertSame(['Movie.en.srt'], array_keys(self::embeddedTracks($run['tracks'])));
+        self::assertFileExists($this->tmp . '/Movie.fr.idx');
+        self::assertFileExists($this->tmp . '/Movie.fr.sub');
+    }
+
+    /** An index that names no picture has nothing to embed, so it stays beside the video and the other files are embedded. */
+    public function testAVobSubFileWithNoPictureIsLeftAlone(): void
+    {
+        $this->idxLanguages = ['Movie.fr.idx' => []];
+
+        $run = $this->embedRun(['subtitle_extensions' => ['idx', 'srt']], ['Movie.fr.idx', 'Movie.fr.sub', 'Movie.en.srt'], contents: ['Movie.fr.idx' => self::twoLanguages(0, 0)]);
+
+        self::assertSame(['Movie.en.srt'], array_keys(self::embeddedTracks($run['tracks'])));
+        self::assertFileExists($this->tmp . '/Movie.fr.idx');
+        self::assertFileExists($this->tmp . '/Movie.fr.sub');
+    }
+
+    /**
+     * A run that takes only the language an earlier run left out gives the video every language of
+     * the file, so the file goes to the trash and no language is named as left out. A run that
+     * replaces the tracks takes the earlier language out of the video, so the file stays.
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([true])]
+    #[\PHPUnit\Framework\Attributes\TestWith([false])]
+    public function testAFileWhoseOtherLanguageTheVideoHoldsIsNotKeptForIt(bool $keepsTracks): void
+    {
+        $this->idxLanguages = ['Movie.idx' => ['en', 'fr']];
+        $this->videoTextTracks = [self::vobSub('en', 3)];
+
+        $run = $this->embedRun(['subtitle_extensions' => ['idx'], 'languages' => ['fr'], 'keep_existing_subtitles' => $keepsTracks], ['Movie.idx', 'Movie.sub'], contents: ['Movie.idx' => self::twoLanguages(3, 2)]);
+
+        self::assertSame(['fr'], array_map(static fn(SubtitleTrack $track): string => $track->getLanguage(), $run['tracks']->toArray()));
+        $details = implode("\n", self::detailTexts(self::outcome($run['result'])));
+        self::assertSame(!$keepsTracks, str_contains($details, 'Left out of Movie.idx: English.'));
+        self::assertSame($keepsTracks, str_contains($details, 'Already embedded: Movie.idx (English)'));
+        self::assertSame(!$keepsTracks, is_file($this->tmp . '/Movie.idx'));
+        self::assertSame(!$keepsTracks, is_file($this->tmp . '/Movie.sub'));
+    }
+
     /** An index of two languages, with that many pictures in each. */
     private static function twoLanguages(int $first, int $second): string
     {

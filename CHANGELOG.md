@@ -509,7 +509,7 @@ All notable changes to this project are documented here. The format follows
   picks among the languages of the file, and when it leaves one out, the `.idx` and its `.sub` stay
   beside the video and the run names that language. A later run adds only the languages the video does
   not hold yet. A VobSub file you marked as checked on New Subtitles stays checked as a track.
-- **Library — New Subtitles and Edit Subtitles name every language of a VobSub file.** An `.idx` that
+- **UI — New Subtitles and Edit Subtitles name every language of a VobSub file.** An `.idx` that
   holds several languages was listed with the language of its file name alone, or with none. It is
   still one row with one check, and the row now names each language. Languages to List keeps the file
   when one of its languages is in the list, and the language filters of both find it by any of them.
