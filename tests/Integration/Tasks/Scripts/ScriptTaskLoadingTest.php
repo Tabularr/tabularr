@@ -131,6 +131,28 @@ final class ScriptTaskLoadingTest extends TestCase
         self::assertStringContainsString('Worker fatal shutdown: Declaration of Tabularr\ScriptTasks\FatalAtLoad::processItem', $error);
     }
 
+    /**
+     * A script that calls exit() ends its worker with no PHP error, so the job does not blame the last
+     * warning PHP kept, such as one of a read the script or Tabularr had silenced.
+     */
+    public function testAScriptThatExitsIsNotBlamedOnASilencedWarning(): void
+    {
+        $file = AppDataRoot::tasksDir() . '/FindSampleFiles.php';
+        $source = preg_replace('/(function processItem\([^{]*\{)/', "$1\n        @file_get_contents(__DIR__ . '/not-there.txt');\n        exit(3);\n", (string) file_get_contents($file), 1, $replaced);
+        self::assertSame(1, $replaced);
+        file_put_contents($file, $source);
+        $this->runChild([ScriptTaskProbe::SCRIPT, ...\App\Tasks\Scripts\ScriptTaskProbeLauncher::UNANSWERED_FILES]);
+        $this->sql("UPDATE script_tasks SET state = 'on', approved_sha256 = probe_sha256, approved_definition_json = probe_definition_json");
+        $job = $this->queue(self::KEY);
+
+        $this->runChild([self::WORKER, (string) $job], expectSuccess: false);
+
+        [$status, $error] = $this->job($job, 'status, error_message');
+        self::assertSame('failed', $status);
+        self::assertIsString($error);
+        self::assertStringStartsWith('Worker exited unexpectedly.', $error);
+    }
+
     /** The worker that ran a script job starts the next queued one in a fresh process rather than chaining. */
     public function testBackToBackScriptJobsRunInWorkersOfTheirOwn(): void
     {

@@ -467,6 +467,9 @@ All notable changes to this project are documented here. The format follows
 - **Connections — A scan while Lidarr is off no longer marks albums as missing from Lidarr.** The scan
   took the artist list it could not read for an empty one, so later scans did not look for a new album
   in Lidarr again until Get Latest from Media Managers ran. The next scan now looks for it again.
+- **Tasks — A script task that ends itself no longer fails with a message about something else.** A
+  script task that called `exit()` failed with the last warning PHP had kept, such as a file that could
+  not be read and did not matter. The run now says that its worker exited unexpectedly.
 - **Library — A title keeps its history when a folder rename is stopped partway.** When Rename Title
   Folders to Match Media Manager was canceled just after Sonarr or Radarr had moved a folder, the next
   run of the task added that folder as a second title. The first title was left empty, with the tags and

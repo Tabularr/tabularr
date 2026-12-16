@@ -29,6 +29,9 @@ use App\Tasks\Logging\StoppedRunLog;
  */
 final class TaskWorkerRunner
 {
+    /** The types of a PHP error that ends the process. */
+    private const int ENDING_ERRORS = E_ERROR | E_PARSE | E_CORE_ERROR | E_COMPILE_ERROR | E_USER_ERROR;
+
     private bool $workerFinishedNormally = false;
 
     public function __construct(
@@ -166,9 +169,10 @@ final class TaskWorkerRunner
                 return;
             }
 
+            // PHP also keeps the last warning, a suppressed one included, which ended nothing.
             $lastError = error_get_last();
             $reason = 'Worker exited unexpectedly.';
-            if (is_array($lastError) && !empty($lastError['message'])) {
+            if (is_array($lastError) && ($lastError['type'] & self::ENDING_ERRORS) !== 0 && $lastError['message'] !== '') {
                 $reason = 'Worker fatal shutdown: ' . Cast::toString($lastError['message']);
             }
             // A memory exhaustion reads as an opaque fatal without these two figures, and it
