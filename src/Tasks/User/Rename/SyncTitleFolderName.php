@@ -8,7 +8,6 @@ use App\Config\Config;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionRunWatch;
-use App\Connections\Registry\ConnectionTypes;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -112,9 +111,6 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
     #[SkipReason(when: '*Replace Special Characters* or *Shorten Long Titles* would give two titles of the run the same folder name in one folder, so both keep their own. The details name the other title\'s folder.', blocked: true)]
     private const string SAME_NEW_NAME = 'Another title of this run would get the same folder name';
 
-    #[SkipReason(when: '*Shorten Long Titles* would cut the title, and the new folder name holds no ID tag that each media server showing the library reads, so a media server could match the shorter folder name to another series or movie. The folder keeps its name, and the details say how to add the ID.', blocked: true)]
-    private const string NO_ID_TO_SHORTEN = 'The title is not shortened, because the folder name holds no ID a media server reads';
-
     #[SkipReason(when: 'The file sits directly in a library root, or outside every library, so it has no title folder to rename.', blocked: true)]
     private const string NO_TITLE_FOLDER = 'The file is not inside a title folder';
 
@@ -172,7 +168,6 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
         private readonly TitleFolderNameOptions $nameOptions,
         private readonly KeptTitleFolderMove $folderMove,
         private readonly MovedTitleFolder $movedTitleFolder,
-        private readonly ShorterFolderNameId $shorterNameId,
         private readonly TaskDeadline $deadline,
     ) {
         parent::__construct($config, $logger, $resultHandler);
@@ -221,7 +216,7 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
             $this->suggestions[$key] = $suggested;
             $given = $suggested->isSuccess() && !$suggested->getValue()->holdsAnotherTitle() ? $suggested->getValue()->suggestedFolder : null;
             $name = $given === null ? basename($titlePath) : $this->nameOptions->nameFor($given);
-            if ($given !== null && $name !== basename($titlePath) && $this->noIdToShorten($titlePath, $name, $this->nameOptions->reasonFor($given), $context->type) === null) {
+            if ($given !== null && $name !== basename($titlePath)) {
                 $newPaths[$titlePath] = PathNormalizer::join(dirname($titlePath), $name);
             }
         }
@@ -291,7 +286,7 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
 
         // What the options make of the name is worked out first, because a title they leave as it is
         // waits for no file and asks for no move.
-        $planned = $this->nameOptions->any() ? $this->planByOptions($renamer, $titlePath, $source, $context->type) : null;
+        $planned = $this->nameOptions->any() ? $this->planByOptions($renamer, $titlePath, $source) : null;
         if ($planned instanceof ProcessOutcome) {
             $this->setOutcomes($batch, $planned, $titlePath);
             return;
@@ -451,7 +446,7 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
      *
      * @return ProcessOutcome|array{name: string, reason: string}|null
      */
-    private function planByOptions(MediaManagerFolderRenamer $renamer, string $titlePath, string $source, string $managerType): ProcessOutcome|array|null
+    private function planByOptions(MediaManagerFolderRenamer $renamer, string $titlePath, string $source): ProcessOutcome|array|null
     {
         $suggested = $this->suggestionFor($renamer, $titlePath);
         if ($suggested->isNoOp() && $suggested->getFailureReason() === MediaManagerNoItemReason::HeldAtAnotherFolder) {
@@ -497,14 +492,6 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
             return ProcessOutcome::unchanged(TaskSkip::of(self::HAS_OPTION_NAME));
         }
 
-        $noId = $this->noIdToShorten($titlePath, $name, $reason, $managerType);
-        if ($noId !== null) {
-            $advice = $this->shorterNameId->adviceFor(PathNormalizer::join(dirname($titlePath), $name), $managerType, $source);
-
-            return ProcessOutcome::skipped()->withReport(TaskSkip::of(self::NO_ID_TO_SHORTEN)
-                ->withDetail(FileReportDetail::text('The title folder keeps its name, because ' . $noId . '.' . ($advice === null ? '' : ' ' . $advice . '.'))));
-        }
-
         return ['name' => $name, 'reason' => $reason];
     }
 
@@ -530,17 +517,6 @@ class SyncTitleFolderName extends AbstractBatchProcessor implements RunStartProc
             ->recordMetadataChange(MetadataChangeFact::mediaManagerTitlePathUpdated($name))
             ->report(FileReport::summary('Asked ' . $source . ' to rename the title folder to ' . $name))
             ->build(), $titlePath, $name);
-    }
-
-    /**
-     * Why Shorten Long Titles may not give the title folder the name `$name`, as
-     * {@see ShorterFolderNameId} says, or null when it may or when the title is not cut in it.
-     */
-    private function noIdToShorten(string $titlePath, string $name, string $reason, string $managerType): ?string
-    {
-        return MediaTitleFolderChoice::cutsTheTitle($reason)
-            ? $this->shorterNameId->missing(PathNormalizer::join(dirname($titlePath), $name), ConnectionTypes::find($managerType)?->libraryKind)
-            : null;
     }
 
     /**

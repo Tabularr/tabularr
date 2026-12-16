@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\User\Rename;
 
 use App\Config\Config;
-use App\Config\Registry\LibraryRegistry;
-use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Servarr\Models\ServarrLanguageMapper;
 use App\Connections\Servarr\Services\ServarrTitleRecords;
 use App\Connections\Servarr\Updates\ServarrProcessor;
@@ -35,7 +33,6 @@ use App\MediaManager\Models\MediaManagerFolderSuggestion;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
-use App\MediaServer\MediaServerFolderIds;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
@@ -51,7 +48,6 @@ use App\Tasks\Logging\BatchLogPresenter;
 use App\Tasks\User\Rename\KeptTitleFolderMove;
 use App\Tasks\User\Rename\MovedTitleFolder;
 use App\Tasks\User\Rename\RenameReport;
-use App\Tasks\User\Rename\ShorterFolderNameId;
 use App\Tasks\User\Rename\SpecialCharacterOptions;
 use App\Tasks\User\Rename\SyncTitleFolderName;
 use App\Tasks\User\Rename\TitleFolderFileUse;
@@ -752,26 +748,19 @@ final class SyncTitleFolderNameTest extends TestCase
         self::assertSame([RenameReport::NEW_NAME => 'Alpha... (2002) {tvdb-1}'], self::tags($this->unitReport));
     }
 
-    /**
-     * A title is never cut in a folder name with no ID, because a media server would match the
-     * shorter name by its words. The folder keeps its name, nothing is asked, and the details say
-     * where the ID is added.
-     */
-    public function testATitleIsNotCutInANameWithNoId(): void
+    /** A person who turns Shorten Long Titles on gets the shorter name, also in a folder name with no ID. */
+    public function testATitleIsCutInANameWithNoId(): void
     {
         $title = $this->suggestsFor('/media/Series/Old', 'Garden Stories from the Old Farm House (2019)');
-        $this->servarrProcessor->expects(self::never())->method('moveTitleDirectory');
-        $this->servarrProcessor->expects(self::never())->method('renameTitleDirectory');
+        $this->movesTo('Garden... (2019)');
         $file = new TaskRunFile($title . '/S01/e01.mkv');
         $task = $this->processor(options: ['shorten_long_titles' => true, 'most_title_characters' => 12]);
 
         $task->beforeRun([$file->getRealPath()]);
         $task->processBatch($batch = new BatchContext([$file]));
 
-        $report = $batch->getOutcome($file)?->report;
-        self::assertSame('The title is not shortened, because the folder name holds no ID a media server reads', $report?->summary);
-        self::assertSame(['The title folder keeps its name, because its folder name holds no ID, so a media server could match the shorter folder name to another work. Add the ID to the Series Folder Format in Main\'s Media Management settings, such as {tvdb-{TvdbId}}.'], self::texts($report));
-        self::assertSame([], $this->asked);
+        self::assertTrue($batch->getOutcome($file)?->changed);
+        self::assertContains('move Garden... (2019)', $this->asked);
     }
 
     /** A name neither option changes goes to the media manager as it does without them, and nothing is kept. */
@@ -1069,7 +1058,6 @@ final class SyncTitleFolderNameTest extends TestCase
             new TitleFolderNameOptions($runOptions, new SpecialCharacterOptions($runOptions, new StringUtils($logger), $logger)),
             new KeptTitleFolderMove($router, $renamers, $keeps, $moved, self::createStub(ResultHandler::class)),
             $moved,
-            new ShorterFolderNameId(new MediaServerFolderIds(self::createStub(LibraryRegistry::class), self::createStub(ConnectionRegistry::class))),
             new TaskDeadline(new SettableMonotonicClock()),
         );
     }

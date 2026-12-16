@@ -69,9 +69,8 @@ final readonly class ConnectionTypeDescriptor
      * @param string|null $seasonsPage A metadata provider's page where a person changes how a series is split in seasons, with `{id}` for the provider's id, or null.
      * @param string|null $detailsSource Where a media manager's own details come from, as the key a title's stored metadata sources name it by, such as `thetvdb` for Sonarr, which the detail band's Metadata line names beside the manager, or null for every other type.
      * @param string|null $slugSeasonsPage A metadata provider's series page opened on its seasons, with `{slug}` for the word the provider names the series by in its addresses, which a series whose slug is kept opens in place of `$seasonsPage`, or null when the provider has none.
-     * @param array<string, list<string>> $folderIdTags The ID tags a media server matches a title folder by, keyed by the `MediaKind` value of the library, each as the text before its number in lowercase, such as `{tmdb-` or `[tmdbid=`, which Shorten the Title Folder looks for before it shortens a folder the server shows, or none for another role. A server can read a tag in a movie's folder that it passes over in a series' folder, as Emby does with a TMDB ID. `FolderIdParser::tagPrefixes()` reads a name's tags the same way.
-     * @param string|null $folderFormatName The name of a media manager's setting that names its title folders, such as Series Folder Format, or null for another role.
-     * @param array<string, string> $folderIdTokens A media manager's tokens for the IDs its folder format can write, keyed by provider in the order a title folder's name best carries them, such as `tvdb` for `{TvdbId}` in Sonarr, or none for another role.
+     * @param array<string, list<string>> $folderIdTags The ID tags a media server matches a title folder by, keyed by the `MediaKind` value of the library, each as the text before its number in lowercase, such as `{tmdb-` or `[tmdbid=`, or none for another role. A server can read a tag in a movie's folder that it passes over in a series' folder, as Emby does with a TMDB ID. `FolderIdParser::tagPrefixes()` reads a name's tags the same way.
+     * @param array<string, array<string, list<string>>> $earlierFolderIdTags The ID tags an older version of the media server matches a title folder by, shaped as `$folderIdTags` and keyed by the version that replaced them, the oldest first, such as `12.0` for what Jellyfin read before 12.0, or none when every version reads the same.
      * @param array<string, list<string>> $takesIds The schemes of the other sites' IDs a metadata provider's record holds, keyed as `$titlePages`, such as `imdb`, which are the IDs its edit page has a field for. Metadata Matches compares no other ID with a record of that kind.
      * @param string $rematchControl The name of a media server's own control that matches a series or a movie to its record again, which Metadata Matches names where no episode order has the file at its own episode number. Defaults to Identify, as Jellyfin and Emby name it.
      * @param string $credentialName What the service calls the credential Tabularr sends it, which a sentence about a refused credential names, such as token for Plex. Defaults to API key.
@@ -134,21 +133,27 @@ final readonly class ConnectionTypeDescriptor
         public array $ownGroupFields = [],
         public ?string $detailsSource = null,
         public array $folderIdTags = [],
-        public ?string $folderFormatName = null,
-        public array $folderIdTokens = [],
+        public array $earlierFolderIdTags = [],
         public array $takesIds = [],
         public string $rematchControl = 'Identify',
         public string $credentialName = 'API key',
     ) {}
 
     /**
-     * The ID tags this media server matches a title folder of `$kind` by, or none when it matches
-     * no folder of that kind by an ID.
+     * The ID tags this media server matches a title folder of `$kind` by at `$version`, or none when
+     * it matches no folder of that kind by an ID. An empty version is one nobody has seen yet and
+     * counts as the newest.
      *
      * @return list<string>
      */
-    public function folderIdTagsFor(MediaKind $kind): array
+    public function folderIdTagsFor(MediaKind $kind, string $version = ''): array
     {
+        foreach ($version === '' ? [] : $this->earlierFolderIdTags as $replacedIn => $tags) {
+            if (version_compare($version, $replacedIn, '<')) {
+                return $tags[$kind->value] ?? [];
+            }
+        }
+
         return $this->folderIdTags[$kind->value] ?? [];
     }
 

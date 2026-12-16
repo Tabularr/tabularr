@@ -21,6 +21,7 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Paths\TitlePathResolver;
+use App\Library\Rename\EmptyIdTag;
 use App\Library\Rename\RepeatedYear;
 use App\Library\Scanner\FolderIdParser;
 use App\MediaManager\Models\MediaManagerFolderRename;
@@ -193,9 +194,9 @@ class ServarrFolderRenameProcessor
      * Reads the folder name the media manager suggests for the item, and sends nothing.
      *
      * The suggestion is the lookup's `folder`, or the last part of its `path`, by the item's
-     * external id, with a repeated year removed. An item the media manager marks deleted at the
-     * provider keeps no readable suggestion on Radarr, so it answers with no folder rather
-     * than failing. A lookup that answers an unheld record under another id names the
+     * external id, without an ID tag that holds no ID and with a repeated year removed. An item
+     * the media manager marks deleted at the provider keeps no readable suggestion on Radarr, so
+     * it answers with no folder rather than failing. A lookup that answers an unheld record under another id names the
      * provider's replacement.
      *
      * A folder whose own id differs from the item's is looked up by that id too. An answer
@@ -256,7 +257,7 @@ class ServarrFolderRenameProcessor
         // it matches the title and the path Sonarr or Radarr holds for it.
         return Result::successWithObject(new MediaManagerFolderSuggestion(
             currentFolder  : $currentFolder,
-            suggestedFolder: $lookupFolder === '' ? null : RepeatedYear::keptOnce($lookupFolder),
+            suggestedFolder: $lookupFolder === '' ? null : RepeatedYear::keptOnce(EmptyIdTag::leftOut($lookupFolder)),
             supported      : true,
             idType         : $idType,
             managerId      : $externalId,

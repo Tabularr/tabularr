@@ -11,6 +11,13 @@ use App\MetadataProvider\Models\TvdbId;
 final class FolderIdParser
 {
     private const string TOKEN_PATTERN = '~(?|\{(tvdb|tmdb)-(\d+)\}|\{(imdb)-(tt\d+)\}|\[(tvdb|tmdb)id[-=](\d+)\]|\[(imdb)id[-=](tt\d+)\])~i';
+
+    /**
+     * An ID tag in any spelling a media server reads: with or without `id` after the provider,
+     * with either separator, in braces, brackets, or parentheses.
+     */
+    private const string ANY_TAG_PATTERN = '~(?|\{(tvdb|tmdb)(?:id)?[-=](\d+)\}|\[(tvdb|tmdb)(?:id)?[-=](\d+)\]|\((tvdb|tmdb)(?:id)?[-=](\d+)\)|\{(imdb)(?:id)?[-=](tt\d+)\}|\[(imdb)(?:id)?[-=](tt\d+)\]|\((imdb)(?:id)?[-=](tt\d+)\))~i';
+
     private const int MAX_EXTERNAL_ID_DIGITS = 12;
 
     /**
@@ -52,7 +59,7 @@ final class FolderIdParser
      * The text before the number of each ID tag in the final path component, in lowercase, such
      * as `{tmdb-` for `{tmdb-603}` and `[tmdbid=` for `[tmdbid=603]`, in the order the name holds
      * them. A media server reads some spellings and not others, and its connection type lists
-     * the ones it reads the same way. A tag whose number is no ID, such as a TheTVDB number
+     * the ones it reads the same way, so this reads more spellings than {@see parse()} does. A tag whose number is no ID, such as a TheTVDB number
      * TheTVDB never issued, gives none, because no media server finds a work by it.
      *
      * @return list<string>
@@ -60,7 +67,7 @@ final class FolderIdParser
     public static function tagPrefixes(string $titlePath): array
     {
         $folder = basename(PathNormalizer::normalize($titlePath));
-        preg_match_all(self::TOKEN_PATTERN, $folder, $matches, PREG_SET_ORDER);
+        preg_match_all(self::ANY_TAG_PATTERN, $folder, $matches, PREG_SET_ORDER);
         $prefixes = [];
         foreach ($matches as $match) {
             if (isset($match[1], $match[2]) && self::idOf(strtolower($match[1]), $match[2]) !== null) {

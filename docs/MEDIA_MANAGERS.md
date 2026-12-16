@@ -385,8 +385,9 @@ source in `/api/v5/series`, which the app does not read. Read from three such pr
   episodes fit the files.
 - A `seasonType` that is a TMDB group's ID names no order `EpisodeOrder::fromMediaManager()` knows, so
   the media manager's step of the episode order chain does not answer, and the steps after it do.
-- Rename Title Folders to Match Media Manager takes Sonarr's own suggestion, which Sonarr's lookup by the item's ID gives, so
-  a stand-in in the folder name is Sonarr's spelling, and the app reads none back as TheTVDB's.
+- Rename Title Folders to Match Media Manager takes Sonarr's own suggestion, which Sonarr's lookup by
+  the item's ID gives, without an empty ID tag, as CONNECTIONS.md [Folder IDs](CONNECTIONS.md#folder-ids)
+  says. So a stand-in in the folder name is Sonarr's spelling, and the app reads none back as TheTVDB's.
 - A row a sync stored before the rule keeps its stand-in until a read replaces it: Scan & Update for
   Sonarr and the media servers, and Get Latest from NFO Files for NFO files.
 - A proxy that only translates names and plots leaves the IDs and the numbers TheTVDB's, and the

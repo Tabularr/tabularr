@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\User\Rename;
 
 use App\Config\Config;
+use App\Config\Model\LibraryPath;
 use App\Config\Model\MediaKind;
 use App\Config\Registry\LibraryRegistry;
+use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
@@ -20,6 +22,8 @@ use App\Library\FileUse\FileUseProbe;
 use App\Library\FileUse\FileUseVerdict;
 use App\Library\Libraries\Location\MediaLocationMove;
 use App\Library\Libraries\Location\MediaLocationMoveRepository;
+use App\Library\OwedRefreshes\ConnectionVersion;
+use App\Library\OwedRefreshes\ConnectionVersionRepository;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Rename\NamingFormats;
 use App\Library\Rename\TemplateContext;
@@ -39,12 +43,12 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\User\Rename\MovedTitleFolder;
 use App\Tasks\User\Rename\RenameTitleFoldersFromTemplate;
-use App\Tasks\User\Rename\ShorterFolderNameId;
 use App\Tasks\User\Rename\SpecialCharacterOptions;
 use App\Tasks\User\Rename\TitleFolderFileUse;
 use App\Tasks\User\Rename\TitleFolderNameOptions;
 use App\Tasks\User\Rename\TitleFolderTemplateRename;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\FileTransferFactory;
@@ -94,6 +98,9 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
 
     /** @var list<string> Each folder name kept or no longer kept for an option. */
     private array $marks = [];
+
+    /** The version the Jellyfin that shows the library was last seen at, '' for none, or null when no media server shows it. */
+    private ?string $jellyfinVersion = null;
 
     protected function setUp(): void
     {
@@ -311,6 +318,37 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
         self::assertDirectoryExists($this->root . '/Show {tvdb-81189}');
     }
 
+    /**
+     * Whether a new spelling of the ID drops it depends on the Jellyfin that shows the library:
+     * 12.0 and later read it in braces, and 10.11 reads it only in brackets.
+     */
+    #[DataProvider('jellyfinVersions')]
+    public function testANewSpellingOfTheIdDropsItOnlyWhereJellyfinDoesNotReadIt(string $version, bool $drops): void
+    {
+        rename($this->title, $this->root . '/Show [tvdbid-81189]');
+        $this->formats = ['library.sonarr_series_folder_format' => '{Series TitleYear} {tvdb-{TvdbId}}'];
+        $this->values = ['seriestitleyear' => 'Show', 'tvdbid' => 81189];
+        $this->jellyfinVersion = $version;
+        $file = self::file($this->root . '/Show [tvdbid-81189]/Season 1/Show - S01E01.mkv');
+        $batch = new BatchContext([$file]);
+
+        $this->task(title: $this->root . '/Show [tvdbid-81189]')->processBatch($batch);
+
+        $report = $batch->getOutcome($file)?->report;
+        self::assertSame($drops, is_dir($this->root . '/Show [tvdbid-81189]'), (string) $report?->summary);
+        self::assertSame(!$drops, is_dir($this->root . '/Show {tvdb-81189}'));
+        self::assertSame($drops ? 'The new folder name holds no ID that Den reads, and the folder name now holds one, so Den could match the new folder name to another work. Add the ID to the Series Folder Format on the File Naming settings page, such as [tvdbid-{TvdbId}].' : null, $drops ? $report?->details[0]->text : null);
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function jellyfinVersions(): iterable
+    {
+        yield '12.4' => ['12.4.0', false];
+        yield '12.0' => ['12.0.0', false];
+        yield '10.11' => ['10.11.11', true];
+        yield 'no version seen yet, which counts as the newest' => ['', false];
+    }
+
     public function testAFolderThatHasItsNameAlreadyIsLeftAsItIs(): void
     {
         $file = self::file($this->title . '/Season 1/Show - S01E01.mkv');
@@ -344,6 +382,17 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
         self::assertSame([], $this->marks);
     }
 
+    /** An ID tag the library has no ID for is left out, in a spelling the format writes as plain text too. */
+    public function testAnEmptyIdTagIsLeftOut(): void
+    {
+        $this->formats = ['library.sonarr_series_folder_format' => '{Series TitleYear} [tvdbid-{TvdbId}] [tmdbid-{TmdbId}]'];
+        $this->values = ['seriestitleyear' => 'Hunter x Hunter (1999)', 'tvdbid' => 79076];
+
+        $this->task()->processBatch(new BatchContext([self::file($this->title . '/Season 1/Show - S01E01.mkv')]));
+
+        self::assertDirectoryExists($this->root . '/Hunter x Hunter (1999) [tvdbid-79076]/Season 1');
+    }
+
     /** With an option on, the folder gets the name the option makes of the format's, and the name is kept on purpose. */
     public function testAnOptionChangesTheNameTheFormatGivesAndKeepsIt(): void
     {
@@ -358,8 +407,8 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
         self::assertSame(['keep Café _ Alpha Beta... (2020) {tvdb-81189} characters_and_title_length'], $this->marks);
     }
 
-    /** A title is never cut in a folder name with no ID, because a media server would match the shorter name by its words. */
-    public function testATitleIsNotCutInANameWithNoId(): void
+    /** A person who turns Shorten Long Titles on gets the shorter name, also in a folder name with no ID. */
+    public function testATitleIsCutInANameWithNoId(): void
     {
         $this->values = ['seriestitleyear' => 'Garden Stories from the Old Farm House (2019)'];
         $file = self::file($this->title . '/Season 1/Show - S01E01.mkv');
@@ -367,11 +416,9 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
 
         $this->task(options: ['shorten_long_titles' => true, 'most_title_characters' => 12])->processBatch($batch);
 
-        $report = $batch->getOutcome($file)?->report;
-        self::assertSame('The title is not shortened, because the folder name holds no ID a media server reads', $report?->summary);
-        self::assertSame('The title folder keeps its name, because its folder name holds no ID, so a media server could match the shorter folder name to another work. The Series Folder Format on the File Naming settings page writes the ID, such as {tvdb-{TvdbId}}, once the library knows it.', $report->details[0]->text ?? '');
-        self::assertDirectoryExists($this->title);
-        self::assertSame([], $this->marks);
+        self::assertTrue($batch->getOutcome($file)?->changed);
+        self::assertDirectoryExists($this->root . '/Garden... (2019)/Season 1');
+        self::assertSame(['keep Garden... (2019) title_length'], $this->marks);
     }
 
     /** A dry run shows the option's name, moves nothing, and keeps nothing. */
@@ -445,6 +492,20 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
         self::assertDirectoryExists($this->title);
         self::assertDirectoryExists($this->root . '/other');
         self::assertSame([], $this->marks);
+    }
+
+    /** The media servers that show the library: none, or a Jellyfin last seen at the version the test sets. */
+    private function folderIds(): MediaServerFolderIds
+    {
+        $jellyfin = new Connection('jf', 'Den', 'jellyfin', true, 'localhost', 8096, false, '', 'key', '');
+        $libraries = self::createStub(LibraryRegistry::class);
+        $libraries->method('findLibraryPathForPath')->willReturn($this->jellyfinVersion === null ? null : new LibraryPath($this->root, 'series', 1, null, false, ['jf']));
+        $registry = self::createStub(ConnectionRegistry::class);
+        $registry->method('getConnections')->willReturn([$jellyfin]);
+        $versions = self::createStub(ConnectionVersionRepository::class);
+        $versions->method('find')->willReturn(Result::successWithNullableObject(in_array($this->jellyfinVersion, [null, ''], true) ? null : new ConnectionVersion($this->jellyfinVersion, []), ConnectionVersion::class));
+
+        return new MediaServerFolderIds($libraries, $registry, $versions, new ResultHandler(self::createStub(LoggerInterface::class)));
     }
 
     private static function file(string $path, int $id = 13): TaskRunFile
@@ -532,8 +593,7 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
             $keeps,
             new NamingFormats($config),
             $contexts,
-            new MediaServerFolderIds(self::createStub(LibraryRegistry::class), self::createStub(ConnectionRegistry::class)),
-            new ShorterFolderNameId(new MediaServerFolderIds(self::createStub(LibraryRegistry::class), self::createStub(ConnectionRegistry::class))),
+            $this->folderIds(),
             FileTransferFactory::sameDevice(),
             new TitleFolderFileUse(new FileUseInspector([$probe])),
             $stored,

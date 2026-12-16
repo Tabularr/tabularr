@@ -53,6 +53,8 @@ final class TitleFolderComparerTest extends TestCase
         yield 'letter case and accents' => [self::sonarr('pokemon (1997) {tvdb-1}', 'Pokémon (1997) {tvdb-1}', '1'), [D::CaseOrPunctuation]];
         yield 'a colon spelled as a dash' => [self::sonarr('9-1-1 - Nashville (2025) {tvdb-1}', '9-1-1: Nashville (2025) {tvdb-1}', '1'), [D::CaseOrPunctuation]];
         yield 'another token spelling of the same id' => [self::sonarr('Show (2020) [tvdbid-1]', 'Show (2020) {tvdb-1}', '1'), [D::CaseOrPunctuation]];
+        yield 'an empty tag in the folder' => [self::sonarr('Show (2020) {tvdb-1} {tmdb-}', 'Show (2020) {tvdb-1}', '1'), [D::CaseOrPunctuation]];
+        yield 'a tag the media manager can fill in now' => [self::sonarr('Show (2020) {tvdb-1} {tmdb-}', 'Show (2020) {tvdb-1} {tmdb-2}', '1'), [D::IdMissing]];
         yield 'a cut from the end' => [
             self::sonarr('Magical Girl Lyrical Nanoha EXCEEDS (2026) {tvdb-1}', 'Magical Girl Lyrical NANOHA EXCEEDS Gun Blaze Vengeance (2026) {tvdb-1}', '1'),
             [D::Shortened],

@@ -100,6 +100,8 @@ final class FolderIdParserTest extends TestCase
         self::assertSame(['{tvdb-', '[tmdbid=', '[imdbid-'], FolderIdParser::tagPrefixes('/media/TV/Show (2020) {TVDB-81189} [tmdbid=603] [imdbid-tt0133093]'));
         self::assertSame(['{tmdb-', '{tmdb-'], FolderIdParser::tagPrefixes('Film {tmdb-603} {tmdb-604}'), 'every tag counts, the second of a provider included');
         self::assertSame(['{tmdb-'], FolderIdParser::tagPrefixes('Title (2020) {tvdb-1000012345} {tmdb-12345}'), 'a stand-in TheTVDB number is no ID');
+        self::assertSame(['(tvdbid=', '{tmdb=', '[imdb-'], FolderIdParser::tagPrefixes('Title (2020) (tvdbid=81189) {tmdb=603} [imdb-tt0133093]'), 'a spelling parse() does not read counts');
+        self::assertSame([], FolderIdParser::tagPrefixes('Title (2020) {tvdb-81189] [tmdbid-]'), 'a tag closes as it opens and holds a number');
         self::assertSame([], FolderIdParser::tagPrefixes('Title (2020)'));
         self::assertSame([], FolderIdParser::tagPrefixes('/media/TV {tvdb-1}/Kids'), 'only the final component counts');
     }
