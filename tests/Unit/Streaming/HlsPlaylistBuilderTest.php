@@ -57,6 +57,25 @@ final class HlsPlaylistBuilderTest extends TestCase
      * Each EXTINF is the gap to the next keyframe, so the player's cumulative time for a
      * segment is the source time its content starts at. TARGETDURATION covers the longest.
      */
+    /**
+     * A restart close to the end can write more segments than the guess has names for. The spare
+     * ones are named after the last, and too short to change the length a person sees.
+     */
+    public function testSpareSegmentsFollowTheLastOneAndAddNoLengthAPersonSees(): void
+    {
+        $builder = new HlsPlaylistBuilder();
+
+        $playlist = $builder->withSpareSegments($builder->buildSkeletonPlaylist(10.0, '?sid=abc'), '?sid=abc');
+
+        $listed = $builder->listedSegments($playlist);
+        self::assertSame(range(0, 102), array_keys($listed['durations']));
+        self::assertSame([4.0, 4.0, 2.0, 0.001], array_slice($listed['durations'], 0, 4));
+        self::assertEqualsWithDelta(10.1, array_sum($listed['durations']), 0.0001);
+        self::assertStringEndsWith("seg_00001.ts?sid=abc\n#EXTINF:2.000000,\nseg_00002.ts?sid=abc\n" . substr($playlist, (int) strpos($playlist, '#EXTINF:0.001000,')), $playlist);
+        self::assertFalse($listed['isFinished']);
+        self::assertTrue($builder->listedSegments("#EXTM3U\n#EXTINF:4,\nseg_00000.ts\n#EXT-X-ENDLIST\n")['isFinished']);
+    }
+
     public function testBuildLayoutPlaylistDeclaresEveryKeyframeIntervalAndEnds(): void
     {
         $layout = HlsSegmentLayout::fromKeyframes([0.0, 6.632, 17.059, 19.562], 21.0);

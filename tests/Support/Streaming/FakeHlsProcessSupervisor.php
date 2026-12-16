@@ -23,6 +23,7 @@ final class FakeHlsProcessSupervisor extends HlsProcessSupervisor
     public array $stopped = [];
     public bool $running = true;
     public ?\Closure $duringSpawn = null;
+    public ?\Closure $duringStop = null;
     public mixed $lastLock = null;
 
     #[Override]
@@ -39,6 +40,9 @@ final class FakeHlsProcessSupervisor extends HlsProcessSupervisor
     public function stopPid(int $pid): void
     {
         $this->stopped[] = $pid;
+        if ($this->duringStop !== null) {
+            ($this->duringStop)();
+        }
     }
 
     #[Override]

@@ -87,6 +87,53 @@ final class HlsProcessSupervisorTest extends TestCase
         self::assertTrue($ended('stopped:1790000000'));
     }
 
+    /** Only an encoder nobody stopped can have read its file to the end. */
+    public function testAnEncoderEndedByItselfWhenItsPidIsGoneAndNothingStoppedIt(): void
+    {
+        $own = ProcessIdentity::current();
+        $lock = $this->createTemporaryFile('hls_test', 'hls_by_itself.tmp');
+        $byItself = function (string $text) use ($lock): bool {
+            file_put_contents($lock, $text);
+
+            return $this->supervisor->endedByItself($lock);
+        };
+
+        self::assertTrue($byItself(HlsProcessSupervisor::lockText(new ProcessIdentity($own->pid, 'boot:1'))));
+        self::assertFalse($byItself(HlsProcessSupervisor::lockText($own)));
+        self::assertFalse($byItself('ts:1790000000'));
+        self::assertFalse($byItself('stopped:1790000000'));
+    }
+
+    /**
+     * ffmpeg closes its list of segments as a stop ends it. A request that read the lock before the
+     * stop was written down would take that for the end of the file.
+     */
+    public function testAStopIsWrittenDownBeforeTheEncoderIsSignaled(): void
+    {
+        $lock = $this->createTemporaryFile('hls_test', 'hls_stop_order.tmp');
+        $supervisor = new class (new ResultHandler(self::createStub(\App\Core\Logging\LoggerInterface::class))) extends HlsProcessSupervisor {
+            public string $lock = '';
+            public ?bool $looksEnded = null;
+
+            #[\Override]
+            protected function presenceOf(ProcessIdentity $process, bool $bySpawning): \App\Core\Process\ProcessPresence
+            {
+                return $bySpawning ? \App\Core\Process\ProcessPresence::Running : \App\Core\Process\ProcessPresence::Gone;
+            }
+
+            #[\Override]
+            public function stopPid(int $pid): void
+            {
+                $this->looksEnded = $this->endedByItself($this->lock);
+            }
+        };
+        $supervisor->lock = $lock;
+        file_put_contents($lock, HlsProcessSupervisor::lockText(new ProcessIdentity(42, 'boot:1')));
+
+        self::assertTrue($supervisor->stopProcessFromLock($lock));
+        self::assertFalse($supervisor->looksEnded);
+    }
+
     public function testReadPidFromLockReturnsNullForMissingFile(): void
     {
         $pid = $this->supervisor->readPidFromLock('/nonexistent/path/hls.lock');
