@@ -1407,7 +1407,8 @@ class ServarrSyncService implements MediaManagerScanSync
             // An album kept for the next full sync is one Lidarr does not have all the same, so the
             // closing line counts it as it counts the one let go.
             foreach ($kept as $albumTitleId) {
-                $stats->noteNotListed(basename((string) ($albumFolders[$albumTitleId] ?? '')), self::connectionLabel($bucket['context']), leavesLibraryOpen: false);
+                $albumFolder = (string) ($albumFolders[$albumTitleId] ?? '');
+                $stats->noteNotListed(basename($albumFolder), self::connectionLabel($bucket['context']), leavesLibraryOpen: false, libraryFolder: self::libraryFolderOf($albumFolder, $libraryFolders));
             }
             // The walk answers for an artist's albums together, so a failed fetch anywhere in
             // it leaves every album of the bucket unanswered, and a walk that failed keeps no
