@@ -101,8 +101,8 @@ class MovedTitleFolder
 
     /**
      * Moves the stored paths, unless a scan that the folder watcher started during the move was
-     * faster. A scan that moved the title itself leaves nothing at the old folder, so there is nothing
-     * to do. One that has only added a title at the new folder merges the two when it ends, because
+     * faster. A scan that moved the title itself leaves no title at the old folder, so there is nothing
+     * to do, and a file row it left there is marked as gone by the scan of that folder. One that has only added a title at the new folder merges the two when it ends, because
      * each file of the old one is at the new one, so the rows stay where they are until then, as they
      * do when another title already had that folder: two titles cannot share one.
      */
@@ -117,9 +117,10 @@ class MovedTitleFolder
         if ($conflicts->isFailure()) {
             return;
         }
-        if (self::holdsAny($conflicts->getValue())) {
+        $standing = $conflicts->getValue();
+        if ($standing['titles'] > 0 || $standing['live_files'] > 0 || $standing['library_paths'] > 0) {
             $left = $this->storedPaths->conflictsUnder($oldPath)->log($this->resultHandler, __METHOD__);
-            if ($left->isSuccess() && !self::holdsAny($left->getValue())) {
+            if ($left->isSuccess() && $left->getValue()['titles'] === 0) {
                 $this->logger->verbose('A library scan has moved the title to ' . LogText::path($newPath) . ' already.', $category);
                 return;
             }
@@ -138,11 +139,5 @@ class MovedTitleFolder
             return;
         }
         $rewritten->log($this->resultHandler, __METHOD__);
-    }
-
-    /** @param array{live_files: int, titles: int, library_paths: int} $standing */
-    private static function holdsAny(array $standing): bool
-    {
-        return $standing['titles'] > 0 || $standing['live_files'] > 0 || $standing['library_paths'] > 0;
     }
 }

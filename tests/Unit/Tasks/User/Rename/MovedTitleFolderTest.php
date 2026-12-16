@@ -39,6 +39,9 @@ final class MovedTitleFolderTest extends TestCase
     /** @var array<string, int> How many titles the library holds at each folder. */
     private array $titlesAt = [self::OLD => 1, self::NEW => 0];
 
+    /** @var array<string, int> How many live files the library holds at each folder. */
+    private array $filesAt = [];
+
     protected function setUp(): void
     {
         $this->logger = new SpyLogger();
@@ -50,10 +53,17 @@ final class MovedTitleFolderTest extends TestCase
         self::assertSame(['library ' . self::OLD . ' > ' . self::NEW, 'servers'], $this->asked);
     }
 
-    /** A scan that has moved the title already leaves nothing to do, and no warning about two titles. */
-    public function testATitleAScanHasMovedAlreadyIsLeftWithoutAWarning(): void
+    /**
+     * A scan that has moved the title already leaves nothing to do, and no warning about two titles.
+     * A file row it has not marked as gone yet can still be at the old folder, which the scan of that
+     * folder settles.
+     */
+    #[TestWith([0])]
+    #[TestWith([1])]
+    public function testATitleAScanHasMovedAlreadyIsLeftWithoutAWarning(int $filesLeft): void
     {
         $this->titlesAt = [self::OLD => 0, self::NEW => 1];
+        $this->filesAt = [self::OLD => $filesLeft];
 
         self::assertTrue($this->settle(Result::success(), true)->isSuccess());
         self::assertSame(['servers'], $this->asked);
@@ -88,7 +98,7 @@ final class MovedTitleFolderTest extends TestCase
     private function settle(Result $await, bool $askMediaServers, bool $seen = true): Result
     {
         $locations = self::createStub(MediaLocationMoveRepository::class);
-        $locations->method('conflictsUnder')->willReturnCallback(fn(string $path): Result => Result::successWithArray(['live_files' => 0, 'titles' => $this->titlesAt[$path] ?? 0, 'library_paths' => 0]));
+        $locations->method('conflictsUnder')->willReturnCallback(fn(string $path): Result => Result::successWithArray(['live_files' => $this->filesAt[$path] ?? 0, 'titles' => $this->titlesAt[$path] ?? 0, 'library_paths' => 0]));
         $locations->method('rewrite')->willReturnCallback(function (MediaLocationMove $move): Result {
             $this->asked[] = 'library ' . $move->oldPrefix . ' > ' . $move->newPrefix;
 
