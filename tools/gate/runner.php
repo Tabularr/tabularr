@@ -741,6 +741,12 @@ final class GateTests
     /**
      * Keeps compiled PHP on disk for processes that load most of the source, which saves a sixth of their time.
      *
+     * Each process loads the compiled files into shared memory of its own, named by a cache id no
+     * other process has, so two processes never share one. With the file cache alone PHP keeps a
+     * loaded copy of a file for every include until the process ends, about 32 KB for each include
+     * of a view that calls functions, and a class that draws a view thousands of times then runs
+     * out of memory among the fast classes while it passes alone.
+     *
      * @return list<string>
      */
     private function compiled(): array
@@ -748,8 +754,9 @@ final class GateTests
         $folder = self::makeCompiledFolder($this->tree);
 
         return is_dir($folder) && extension_loaded('Zend OPcache') ? [
-            '-d', 'opcache.enable_cli=1', '-d', 'opcache.file_cache=' . $folder, '-d', 'opcache.file_cache_only=1',
-            '-d', 'opcache.validate_timestamps=1', '-d', 'opcache.jit=disable',
+            '-d', 'opcache.enable_cli=1', '-d', 'opcache.file_cache=' . $folder, '-d', 'opcache.file_cache_only=0',
+            '-d', 'opcache.cache_id=gate-' . bin2hex(random_bytes(6)), '-d', 'opcache.validate_timestamps=1',
+            '-d', 'opcache.revalidate_freq=0', '-d', 'opcache.jit=disable',
         ] : [];
     }
 

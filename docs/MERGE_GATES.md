@@ -407,7 +407,11 @@ ESLint keeps a cache in `var/local/eslint-cache` of the tree it lints.
 The test processes keep the PHP they compile in `var/local/opcache` of the tree, which saves later
 processes a sixth of their time. OPcache adds a file there for each source file it compiles and
 removes none, so at the start of a check or a landing the gate empties the folder when it was last
-emptied over a week ago or holds more than 300 MB, and says so.
+emptied over a week ago or holds more than 300 MB, and says so. Each process loads those files into
+shared memory of its own, under a cache id no other process has, because with the file cache alone
+PHP keeps a copy of a file for every time a process includes it, about 32 KB for each include of a
+view that calls functions, and a class that draws a view thousands of times runs out of memory
+among the fast classes while it passes alone.
 
 `composer security` is not among them. Its audits fetch advisory databases, so without a
 network most of them report a clean result while checking nothing.

@@ -18,9 +18,12 @@ use Tests\Support\Web\EpisodeOrderCards;
  * the clicked order alone, and a click on an order changes only that order's row and the panels below
  * the table, on every card of {@see EpisodeOrderCards::cards()} drawn open on each of its orders.
  *
- * It draws the card about 15,000 times, which takes about 30 seconds and keeps about 2.4 KB of each
- * render in its process, so it is a class of its own, which the merge gate runs in a process of its
- * own, apart from the fast classes `EpisodeOrderCardRulesTest` runs among.
+ * It draws the card about 15,000 times, which takes about 30 seconds, so it is a class of its own,
+ * apart from the fast classes `EpisodeOrderCardRulesTest` runs among. Each render keeps about 2.4 KB
+ * in its process only where OPcache loads the compiled views into shared memory, as every process
+ * the merge gate starts does, because with OPcache's file cache alone PHP keeps a copy of a view
+ * for each time it is included, about 220 KB for each card, and the class then runs out of its
+ * 1 GB. The gate measures a new class among the fast classes, so this class runs beside them too.
  */
 final class EpisodeOrderCardDrawnTest extends TestCase
 {
