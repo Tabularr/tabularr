@@ -427,7 +427,7 @@ enforces.
   sign-in, a restore, a migration, or the server back after a restart. `PageStaysInPlaceTest`
   holds the reasoned allowlist of those places and the live regions.
   ([CODING_STANDARDS.md](CODING_STANDARDS.md#the-page-stays-where-the-person-left-it))
-- The Episode Matching card keeps its law, which the owner set and no change reopens, because each
+- The Episode Matching card keeps its law, which no change reopens, because each
   time a change let a panel act for another order than the one a person clicked, the card set an
   order nobody chose. A series' order changes on a card in two steps: a click on the order's name
   in the season table, then an action in a panel below it. Every panel is about the clicked order
