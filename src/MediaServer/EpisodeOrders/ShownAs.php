@@ -28,6 +28,8 @@ enum ShownAs: string
      * the server holds under no GUID of a provider is judged the same way where the server still tells
      * which episode it shows, by an ID such as IMDb's or by a title, and its title is right where it
      * holds a known name, as a file name Emby shows does, so the dialog judges it as a follow-up read does.
+     * A file the server shows as the episode at the server's own number, by an ID a match proves for that
+     * one, is another episode where Tabularr has the file elsewhere, {@see HeldEpisode::isShownAsNumbered()}.
      * An episode the server says nothing of, {@see ServerEpisode::tellsNothing()}, is not known.
      */
     public static function of(?HeldEpisode $held, ?ServerEpisode $shown): self
@@ -52,6 +54,7 @@ enum ShownAs: string
         return match (true) {
             $episode->kind() === ShownEpisodeKind::Another => self::Another,
             $episode->nameAgrees() || (!$shown->matched() && $shown->holdsName($held->names)) => self::Right,
+            $held->isShownAsNumbered($shown->season, $shown->number, $shown->ids) => self::Another,
             $held->isSeriesName($shown->title)             => self::Unknown,
             $agrees && !($episode->nameContradicts() && $episode->dateContradicts()) => self::Right,
             default                                        => self::Unknown,

@@ -823,8 +823,11 @@ class ShownEpisodeRepository
      * Where an episode holds two files, its matches are of the file Sonarr has on it, and a copy that
      * Sonarr has on another episode is judged by the matches of that one, as
      * {@see HeldEpisodeRepository::ofTitle()} judges it for the dialog. So is a file that is on another
-     * episode than the server's row, as one of two files the server plays as versions of one episode. A
-     * server that shows such a file as the episode of the other shows it wrong.
+     * episode than the server's row, as one of two files the server plays as versions of one episode.
+     *
+     * A server numbers a file by its name, so it shows a file Sonarr has on another episode than its name
+     * numbers as the episode at that number. Where it shows the ID a proved match gives that one, it
+     * shows the file wrong, `shown_as_numbered`, as {@see HeldEpisode::isShownAsNumbered()} says for the dialog.
      *
      * @param non-empty-list<int> $titleIds
      * @param list<int> $several The series with an episode of more than one file.
@@ -840,7 +843,7 @@ class ShownEpisodeRepository
         $allocator = new SqlPlaceholderAllocator();
         $in = SqlBoundList::in('oe.media_title_id', $titleIds, $allocator);
         $known = $this->shownKnown($allocator);
-        $asNumbered = $this->shownKnown($allocator, 'oe');
+        $asNumbered = $this->shownKnown($allocator, 'ne');
         $ofItsItem = '(SELECT x.media_entry_id FROM media_entry_items x WHERE x.media_item_id = COALESCE(named.media_item_id, mf.media_item_id) ORDER BY x.media_entry_id <> oe.id, x.position LIMIT 1)';
         $judgedEntry = $judgedBy === [] ? $ofItsItem : 'COALESCE(json_extract(:judged_by, \'$."\' || COALESCE(named.id, mf.id) || \':\' || oe.id || \'"\'), ' . $ofItsItem . ')';
         $episodes = '(SELECT COUNT(*) FROM media_entry_items oi JOIN media_entries o ON o.id = oi.media_entry_id JOIN media_volumes ov ON ov.id = o.media_volume_id AND ov.number <> 0
@@ -855,7 +858,8 @@ class ShownEpisodeRepository
                         'sonarr_title', (SELECT mme.title FROM mediamanager_entries mme WHERE mme.id = " . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . "),
                         'managed', " . MediaManagerWinningRow::listsFile('COALESCE(named.id, mf.id)') . ",
                         'is_copy', me.id <> oe.id,
-                        'shown_as_numbered', CASE WHEN me.id <> oe.id THEN " . $asNumbered->sql . ' ELSE 0 END,
+                        'shown_as_numbered', EXISTS (SELECT 1 FROM media_volumes nv JOIN media_entries ne ON ne.media_volume_id = nv.id AND ne.number = COALESCE(s.entry_number, oe.number) AND ne.id <> me.id
+                                                      WHERE nv.media_title_id = oe.media_title_id AND nv.number = COALESCE(s.volume_number, mv.number) AND " . $asNumbered->sql . '),
                         \'known\', ' . $known->sql . ",
                         'episodes', " . $episodes . '))
                       FILTER (WHERE me.id IS NOT NULL AND (s.shown_episode IS NOT NULL OR me.id <> oe.id OR ' . $episodes . ' > 1 OR NOT ' . $known->sql . ')) AS suspects

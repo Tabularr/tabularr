@@ -151,13 +151,21 @@ final class ServerCellAndDialogCountAlikeTest extends LibraryMutationDatabaseTes
     public function testAFileSonarrHasOnAnotherEpisodeCountsAsShownWrong(string $service): void
     {
         $this->exec('UPDATE media_files SET media_item_id = 5 WHERE id = 22');
-        $right = [[1, [1], 'The Amber Gate', '1', '2024-01-01'], [3, [3], 'A Quiet Harbor', '3', '2024-03-01'], [5, [5], 'Ember', '5', '2024-05-01']];
-        $numbered = ['Salt and Copper', '2', '2024-02-01'];
-        $items = $service === 'plex' ? [...$right, [4, [3], 'Landfall', '4', '2024-04-01'], [2, [2, 22], ...$numbered]] : [...$right, [2, [2], ...$numbered], [2, [22], ...$numbered]];
+        // Every episode of a streaming series can come out on one day, so no date tells two of them apart.
+        $this->exec("UPDATE metadataprovider_entries SET air_date = '2024-01-01'");
+        $right = [[1, [1], 'The Amber Gate', '1', '2024-01-01'], [3, [3], 'A Quiet Harbor', '3', '2024-01-01'], [5, [5], 'Ember', '5', '2024-01-01']];
+        $numbered = ['Salt and Copper', '2', '2024-01-01'];
+        $items = $service === 'plex' ? [...$right, [4, [3], 'Landfall', '4', '2024-01-01'], [2, [2, 22], ...$numbered]] : [...$right, [2, [2], ...$numbered], [2, [22], ...$numbered]];
         $expected = ['another' => 1, 'missing' => 0, 'unknown' => $service === 'plex' ? 0 : 1];
 
         self::assertSame($expected, $this->afterSync($service, $items), 'After a sync.');
         self::assertSame($expected, self::counts(EpisodeServerShows::ofKeptRead($this->afterRead($service, $items), 'Attic', $service)), 'After a read.');
+        if ($service !== 'plex') {
+            // The sync of Sonarr and the server's next sync both put the row on the episode the file is on now.
+            $this->exec("UPDATE mediaserver_entries SET media_entry_id = 5 WHERE remote_id = 'r4'");
+            $repository = new ShownEpisodeRepository($this->main, $this->logger, $this->factory, $this->providers());
+            self::assertSame($expected, self::counts(EpisodeServerShows::of(self::assertSucceeded($repository->seriesOnServers([1]))[1][0], false, $service)), 'With the row beside the file.');
+        }
     }
 
     /** @return iterable<string, array{string}> */
