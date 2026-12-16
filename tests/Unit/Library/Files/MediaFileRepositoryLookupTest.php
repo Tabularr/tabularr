@@ -799,9 +799,10 @@ final class MediaFileRepositoryLookupTest extends TestCase
             $holder->close();
         }
 
+        $read = self::assertSucceeded($identity);
         self::assertSame(
-            [$fileId, ['id' => $fileId, 'media_item_id' => $itemId], true],
-            [Cast::toInt(self::assertSucceeded($live)['media_file_id'] ?? null), self::assertSucceeded($identity), $seconds < 1.0],
+            [$fileId, $fileId, $itemId, null, true],
+            [Cast::toInt(self::assertSucceeded($live)['media_file_id'] ?? null), $read['id'] ?? null, $read['media_item_id'] ?? null, $read['deleted_at'] ?? null, $seconds < 1.0],
             sprintf('The reads took %.3f s.', $seconds),
         );
     }
