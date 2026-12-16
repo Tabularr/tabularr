@@ -162,8 +162,16 @@ The title is the only part that is cut. `FileNameTitle` finds it.
   a cut of the first title, trimmed of spaces and dots only. Two titles skip the first form, because
   the first and the last title with the dots are as long as the joined titles. So a name that has the
   room Sonarr gives it gets the name Sonarr gives it, while the room it keeps for the names of
-  subtitle files stays as "Sidecar allowance" says. A title of one episode that holds ` + ` is cut at
-  its end as before.
+  subtitle files stays as "Sidecar allowance" says. The episode numbers are read outside the title
+  token, so a title of one episode that holds ` + `, or one that starts with a number range such as
+  `1-800-Collect`, is cut at its end as before. `FileNameTitle::$episodes` counts the episodes those
+  numbers name, a range from its first to its last, and a title that splits into more pieces than
+  that holds the joiner itself, as the clean title `Pride and Prejudice` does, so the name cannot say
+  where one title ends and its joined titles are cut at their end as one title is. Sonarr knows its
+  titles and writes the first one before `...` there, which only carrying the episode titles from the
+  rename into Long Name Handling could match. Sonarr 5.0.0.2742 and 5.0.0.3119 have the same
+  `FileNameBuilder`, and Sonarr 5.0.0.2742 on a lab guest wrote the same names as Long Name Handling
+  for three titles in Japanese, for joined titles that fit, and for a first title too long alone.
 
 ### Whole-word cuts for Shorten Long Paths for Windows
 
@@ -245,7 +253,8 @@ A title that holds braces or brackets, such as Sonarr's `Lord El-Melloi II's Cas
 Zeppelin} Grace note`, would end at its first brace, and the rest would be read as tags. Rename Title
 Folders to Match Media Manager therefore passes the title the media manager holds, the
 `managerTitle` of `MediaManagerFolderSuggestion`, and when the suggested name starts with that title,
-as written or as a file name writes it, the title runs to its end and is cut there, while the year
+as written, in another case, or with its colon written in any of the ways Sonarr and Radarr offer
+under Colon Replacement, the title runs to its end and is cut there, while the year
 and every real tag after it stay. A title no media manager holds, as in Rename Title Folders from
 Template, which renames only the titles no Sonarr or Radarr manages, ends at its first brace or
 bracket as before: the part from there on is kept whole, so the folder keeps its name when the part

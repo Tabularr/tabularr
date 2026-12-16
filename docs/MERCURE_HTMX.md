@@ -426,7 +426,9 @@ and history regions, the Staged Files page, the Title Tags page's nav and pane, 
 Libraries page's list and notices, Setup's webhook results, the Status page's Health section, the
 Title Tags page's app cards, each card of Metadata Matches' Episode Matching, and the settings
 lists an action draws again, such as Notifications, Triggers, Trash, and the Events history, opt
-in, and a new region that live events or an action refresh opts in too. The region's `hx-select`
+in, and a new region that live events or an action refresh opts in too. An answer to a control inside
+the region whose `hx-swap` is `none`, such as the Trash list's Restore button, which only queues a job,
+is not the region's, so it is left to HTMX, which swaps nothing, and the region keeps its rows. The region's `hx-select`
 and `hx-select-oob` apply as HTMX would apply them, and each `hx-swap-oob` part of the answer,
 such as the top bar's health badge or a page's header line, is patched into the element of its ID
 the same way: `true` and `outerHTML` patch the element and `innerHTML` its children. An error, a

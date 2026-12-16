@@ -127,13 +127,20 @@ moves and writes nothing.
    sentence, which Restore File Version adds to its message, says which came back and which
    stayed. A restore that stopped after its move and before its record change brings them back
    when the next restore finishes it.
-   A video Move to Trash trashed brings back the NFO files it took to the trash with it, which
-   `VideoNfoFiles` decides: an NFO file named for the video, and the folder's `movie.nfo` when the
-   video was the last video in its folder. Each is a `task_trash_copies` row of role `trashed` with
-   the video's `media_file_id` and its `original_path`, which `TrashCopyRepository::trashedWith()`
-   reads, and `RestoredNfoFiles::putBackWith()` puts each back through `BackupCopyRestorer::restore()`
-   when nothing stands at its path. One whose path another file took stays in the trash, where Restore
-   on the Trash page puts it back on its own.
+   A video or an audio file brings back the NFO files a trash move took with it. Move to Trash
+   takes what `VideoNfoFiles` decides, which is an NFO file named for the video, and the folder's
+   `movie.nfo` when the video was the last video in its folder. Delete Title takes what
+   `TitleNfoFiles` decides once the title's files stayed in the trash, which is every NFO file of a
+   folder in which no video or audio file stays, in it or below it, each with the first file the run
+   moved from that folder or below it, and from a folder that holds another title's files only the NFO
+   files named for a video it moved. Each is a `task_trash_copies` row of role `trashed` with the
+   file's `media_file_id` and its `original_path`, which Record Trash Moves writes from the owed
+   record once the run ended, so a restore in the seconds before that finds none yet.
+   `TrashCopyRepository::trashedWith()` reads them, and `RestoredNfoFiles::putBackWith()` moves each
+   copy back itself when nothing stands at its path, because `BackupCopyRestorer` restores through this
+   service. One whose path another file took stays in the trash, where Restore on the Trash page puts
+   it back on its own. A restore that stopped after its move puts them back when the next restore
+   finishes it, as `finishStoppedRestore()` does.
    A part put back on its own after its original's restore set it aside brings back the files set
    aside with it the same way. No event names them, so `RestoredSidecars::setAsideWith()` reads
    them from the rows that retired as `rolled_back` within a minute of the part, either beside it
