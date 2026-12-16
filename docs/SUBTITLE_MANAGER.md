@@ -160,7 +160,10 @@ through the file.
 - Every time it keeps is one of the clock the player shows the video on, which counts from 0. ffmpeg
   writes such times, and mkvextract writes the times an MKV holds, so every track of an MKV whose
   clock starts far from 0 is read with ffmpeg. Manifest version 3 marks extractions made under this
-  rule, and one of an earlier version is made again when asked for.
+  rule, and one of an earlier version is made again when asked for. Extract Subtitles writes the
+  files beside such an MKV from 0 as well, as Plex, Jellyfin, and mpv place a file beside a video,
+  through `SubtitleExtractorUsingMkvMerge`, which has mkvmerge copy the tracks into a temporary MKV
+  with the start taken off before mkvextract reads them, so every codec keeps its format.
 - An extraction past `EMBEDDED_TEXT_EXTRACTION_MAX_BYTES`, 4 GB, is stopped and fails, because a
   small video can hold far more once it is unpacked.
 - `EmbeddedTextCachePruner` deletes entries unread for 7 days, then the least recently read
