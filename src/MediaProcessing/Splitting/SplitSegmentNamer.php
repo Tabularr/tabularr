@@ -299,18 +299,18 @@ final class SplitSegmentNamer
 
     /**
      * One title per episode, from titles joined with " + ", as Sonarr's Episode Title token joins
-     * them, or with " and ", as its Episode CleanTitle token does. A plus sign is read as the join
-     * when it parts the text into at most one title per episode, because a title rarely holds one.
+     * them, or with " and ", as its Episode CleanTitle token does. A plus sign is read as the join,
+     * because a title rarely holds one, unless it gives more pieces than episodes and " and " gives
+     * a title for each.
      *
      * @return list<string> Exactly $episodeCount entries, padded with blanks.
      */
     private function splitTitles(string $titlesPart, int $episodeCount): array
     {
-        $joined = preg_split('/\s+\+\s+/', trim($titlesPart));
-        $parts = is_array($joined) && count($joined) > 1 && count($joined) <= $episodeCount
-            ? $joined
-            : preg_split('/\s+and\s+/i', trim($titlesPart));
-        $parts = is_array($parts) ? $parts : [];
+        $byPlus = preg_split('/\s+\+\s+/', trim($titlesPart)) ?: [];
+        $byWord = preg_split('/\s+and\s+/i', trim($titlesPart)) ?: [];
+        $isPlus = count($byPlus) > 1 && (count($byPlus) <= $episodeCount || count($byWord) < $episodeCount);
+        $parts = $isPlus ? $byPlus : $byWord;
 
         $parts = array_values(array_filter(
             array_map('trim', $parts),
@@ -333,11 +333,11 @@ final class SplitSegmentNamer
             return $parts;
         }
 
-        // Too many "and" splits: the last (episodeCount - 1) separators are the boundaries.
+        // Too many pieces: the last (episodeCount - 1) separators are the boundaries.
         $firstTitlePartCount = $count - $episodeCount + 1;
 
         return array_merge(
-            [implode(' and ', array_slice($parts, 0, $firstTitlePartCount))],
+            [implode($isPlus ? ' + ' : ' and ', array_slice($parts, 0, $firstTitlePartCount))],
             array_slice($parts, $firstTitlePartCount),
         );
     }

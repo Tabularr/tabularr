@@ -139,6 +139,16 @@ final class SplitSegmentNamerTest extends TestCase
             ],
         ];
 
+        yield 'a plus sign inside the first title stays in it when there are more pieces than episodes' => [
+            'S01E01-E02 Romeo + Juliet + Fire.mkv',
+            1,
+            [1, 2],
+            [
+                self::ep('S01', 'E01', 'Romeo + Juliet'),
+                self::ep('S01', 'E02', 'Fire'),
+            ],
+        ];
+
         yield 'one title for three episodes leaves the rest blank' => [
             'S01E01-E03 Only One Title.mkv',
             1,

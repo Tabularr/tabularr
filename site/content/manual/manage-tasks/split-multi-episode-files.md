@@ -174,7 +174,7 @@ With no chapter mark either, the file is not split, and the task monitor says "N
 
 ### Titles come from the file name when none is stored
 
-A file whose episodes have no stored title, such as in a library no connected app or metadata provider gives episode titles for, takes the titles from its name. The task splits the titles in the name at each " + ", which Sonarr and Tabularr write between them. A name without one is split at each " and ", and when there are more pieces than episodes, the extra pieces go to the first title. So a second title that contains "and" is cut apart:
+A file whose episodes have no stored title, such as in a library no connected app or metadata provider gives episode titles for, takes the titles from its name. The task splits the titles in the name at each " + ", which Sonarr and Tabularr write between them. A name without one is split at each " and ", and when there are more pieces than episodes, the extra pieces go to the first title. So a second title that contains "and" is cut apart, and so is a title that contains " + ":
 
 | Source | Part 1 title | Part 2 title |
 |---|---|---|

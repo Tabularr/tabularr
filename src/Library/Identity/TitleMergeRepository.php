@@ -744,8 +744,19 @@ class TitleMergeRepository
                 $changed += $ran->getValue();
             }
         }
+        // A title a media manager holds goes by that, so what the merged one was let go with is done.
+        $done = $this->runner->execute(
+            "DELETE FROM mediamanager_released_titles WHERE media_title_id = :to
+                AND EXISTS (SELECT 1 FROM mediamanager_titles WHERE media_title_id = :to AND trim(COALESCE(remote_id, '')) NOT IN ('', '0'))",
+            [':to' => [$toTitleId, SQLITE3_INTEGER]],
+            'moveSourceRows',
+            LogCategory::forClass(self::class),
+        );
+        if ($done->isFailure()) {
+            return $done;
+        }
 
-        return Result::successWithInt($changed);
+        return Result::successWithInt($changed + $done->getValue());
     }
 
     /**

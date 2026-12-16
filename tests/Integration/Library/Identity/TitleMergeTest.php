@@ -95,6 +95,29 @@ final class TitleMergeTest extends TestCase
         self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM media_title_events WHERE media_title_id = $old AND action = 3 AND other_title_id = $new"));
     }
 
+    /**
+     * What Sonarr held a title with before it let it go moves to the kept title while Sonarr holds
+     * neither, and is done once Sonarr holds the kept title, which goes by that.
+     */
+    public function testAMergeKeepsWhatALetGoTitleWasHeldWithOnlyWhileTheKeptOneIsNotHeld(): void
+    {
+        foreach ([[false, 1], [true, 0]] as [$held, $rows]) {
+            $this->db()->exec('DELETE FROM mediamanager_released_titles');
+            [$old, $oldFiles] = $this->series($this->old . ($held ? ' h' : ''), [1, 2], live: false, hashSeed: $held ? 'held' : 'free');
+            [$new] = $this->series($this->new . ($held ? ' h' : ''), [1, 2], live: true, foundAt: self::HOUR_AGO, hashSeed: $held ? 'held' : 'free');
+            $this->db()->exec("DELETE FROM mediamanager_titles WHERE media_title_id = $old");
+            $this->db()->exec("INSERT INTO mediamanager_released_titles (media_title_id, connection_id, service, quality_profile, released_at) VALUES ($old, 1, 'sonarr', 'HD', '" . self::NOW . "')");
+            if (!$held) {
+                $this->db()->exec("DELETE FROM mediamanager_titles WHERE media_title_id = $new");
+            }
+
+            self::assertSame([$this->new . ($held ? ' h' : '')], self::assertSucceeded($this->merges()->settle($oldFiles, [], self::NOW)));
+
+            self::assertSame($rows, $this->scalar("SELECT COUNT(*) FROM mediamanager_released_titles WHERE media_title_id = $new"));
+            self::assertSame(0, $this->scalar("SELECT COUNT(*) FROM mediamanager_released_titles WHERE media_title_id = $old"));
+        }
+    }
+
     /** A folder name a task gave on purpose stays with the kept title, with which option gave it. */
     public function testAMergeKeepsWhyTheFolderNameIsKept(): void
     {
