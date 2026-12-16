@@ -4,16 +4,24 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaServer\EpisodeOrders;
 
+use App\Core\Files\MountTable;
+use App\Core\Files\UnreachableRootGuard;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
+use App\Library\Scanner\FilesGoneFromDisk;
 use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
 use App\MediaServer\EpisodeOrders\OrderTarget;
 use App\MediaServer\EpisodeOrders\PlannedEpisode;
+use App\MediaServer\EpisodeOrders\ServerEpisode;
 use App\MetadataProvider\MetadataProviderTitles;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use App\Web\Presenters\EpisodeServerShows;
+use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\EpisodeOrderDatabaseTest;
+use Tests\Support\Files\InProcessDiskQuestions;
+use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -28,6 +36,9 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 final class EpisodeOrderPlannerTest extends EpisodeOrderDatabaseTest
 {
     use CreatesTemporaryDirectories;
+
+    /** The answers of a share whose disk a test makes up, or null for the real disk. */
+    private ?InProcessDiskQuestions $share = null;
 
     protected function setUp(): void
     {
@@ -208,6 +219,38 @@ final class EpisodeOrderPlannerTest extends EpisodeOrderDatabaseTest
             ['5101' => true, '5102' => false, '5201' => true, '5202' => true],
             array_column(array_map(static fn(PlannedEpisode $episode): array => [$episode->now->remoteId, $episode->onDisk], $this->shownNow()->all()), 1, 0),
         );
+    }
+
+    /**
+     * Two file names may differ in letter case alone on Linux, so a file a server lists at a Linux path
+     * is gone when the disk says so, also beside a file Tabularr holds whose file name differs from it
+     * in letter case alone. A server's Windows path names one file under any letter case, so there the
+     * file it lists is the one Tabularr holds.
+     */
+    public function testAFileWhoseNameDiffersInCaseAloneIsGoneUnlessTheServerIsOnWindows(): void
+    {
+        $this->localRoot = '//nas/tv';
+        $this->exec("UPDATE media_files SET file_path = REPLACE(file_path, '/tv/', '//nas/tv/')");
+        $this->exec("UPDATE media_files SET file_path = '//nas/tv/Some Show/S01E01.MKV' WHERE id = 101");
+        $this->share = new InProcessDiskQuestions();
+        $this->share->answers = ['//nas/tv/Some Show/S01E01.mkv' => false, '//nas/tv/Some Show' => true];
+        $onDisk = fn(): array => array_column(array_map(static fn(PlannedEpisode $episode): array => [$episode->now->remoteId, $episode->onDisk], $this->shownNow()->all()), 1, 0);
+
+        self::assertSame(['5101' => false, '5102' => true, '5201' => true, '5202' => true], $onDisk(), 'A server on Linux lists the file at its own path.');
+
+        $this->remoteRoot = 'D:/data';
+        $this->orders->shown['900'] = array_map(
+            static fn(ServerEpisode $episode): ServerEpisode => new ServerEpisode($episode->remoteId, $episode->season, $episode->number, $episode->guid, $episode->title, paths: array_map(static fn(string $path): string => 'D:' . $path, $episode->paths)),
+            $this->orders->shown['900'],
+        );
+        self::assertSame(['5101' => true, '5102' => true, '5201' => true, '5202' => true], $onDisk(), 'A server on Windows lists the file under any case.');
+    }
+
+    protected function filesGone(): FilesGoneFromDisk
+    {
+        return $this->share === null
+            ? parent::filesGone()
+            : new FilesGoneFromDisk(new UnreachableRootGuard(new SpyLogger(), new SettableMonotonicClock(), $this->share, new MountTable(sys_get_temp_dir() . '/tabularr-no-such-mounts-file')), FixedLibraryRegistry::withPaths([]));
     }
 
     /** Sonarr renamed the files of seasons one and two, and Tabularr's index has them under their new file names. */

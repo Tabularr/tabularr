@@ -672,17 +672,19 @@ There are three separate matching questions, and they do not all depend on the m
 
 | What is being matched | How | Needs a path mapping? |
 |---|---|---|
-| A title to a Sonarr, Radarr, or Lidarr entry | The `{tmdb-...}` or `{tvdb-...}` token in the folder name, then a lookup, and failing that a path match against the service's catalog | Only for the path match. The ID token works without one. |
+| A title to a Sonarr, Radarr, or Lidarr entry | The stored ID of an earlier match, the `{tmdb-...}` or `{tvdb-...}` token in the folder name, the service's import history, and failing those a path match against the service's catalog | Yes. Every route takes an entry only where the service's path of it, mapped, is the title's folder. |
 | A file to a `mediamanager_files` row, for quality, custom formats, release group, and edition | Exact path equality | Yes. Without one, nothing matches. |
 | A media server library to your library | The library's locations, mapped, overlapping a configured library path, then exact path equality per file | Yes, unless both see identical paths |
 
-A missing mapping does not look like an error. Titles keep matching on their ID token, so
-the library fills with names, years, posters, and ratings while the file-level columns stay
-blank, which looks the same as a library before anything has been enriched. Measured on
-2026-08-17: 1025 file records fetched from Radarr, 1025 unmatched, `mediamanager_files` empty,
-and two full scans reporting success. The app says it now: a scan warns when a connection
-returned file records and matched none of them, and a media server that could not overlap
-any of your libraries names the comparison it failed.
+A missing or wrong mapping leaves the titles of the folders it covers without a match. A
+connection that has none of the titles of a library folder, or none of any, gets a warning on
+the Events page and in the run's closing line. Where the service's own list holds those titles,
+found by their TMDB or TheTVDB ID, at a path that leads to no folder Tabularr can see, the warning
+names that path and the titles stay managed by the service, because the mapping is what is wrong
+([`ServarrTitlesElsewhere`](../src/Connections/Servarr/Resolution/ServarrTitlesElsewhere.php)).
+Where the list does not hold them, they are titles nobody added there, and no warning is written.
+A scan also warns when a connection returned file records and matched none of them, and a media
+server that could not overlap any of your libraries names the comparison it failed.
 
 A file record that names a file this app indexed and has since seen leave is stale rather than
 mismapped. A file renamed or moved outside Sonarr, Radarr, or Lidarr keeps its old record until

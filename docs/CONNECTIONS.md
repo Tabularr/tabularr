@@ -741,7 +741,13 @@ A scan's sync pass decides for each title alone, in `ServarrSyncService::process
   none gets the warning, with the folder's name, because the path mapping may be wrong for that folder
   alone. A folder counts only where the pass read it whole: the service answered for every title the
   pass asked about there, and the pass asked about every title there that has a file. Lidarr's albums
-  are judged the same way.
+  are judged the same way. For Sonarr and Radarr, `ServarrTitlesElsewhere` then looks for those
+  titles by their TheTVDB or TMDB ID in the service's list, which the pass already holds. A title the
+  service has under another path stays managed, and the warning names that path. Where the service has
+  none of them, no warning is written, and where none has such an ID, the warning stays as it is.
+  [MEDIA_MANAGERS.md](MEDIA_MANAGERS.md#the-role-and-the-adapter) has the rules.
+- A record without an ID of the service's own, in its list as in a lookup, is no item it holds, so
+  `ServarrBulkClient` leaves it out of the list and no title row lacks that ID.
 
 An action finds its item through `ServarrTitleResolver`, from any path inside the title.
 

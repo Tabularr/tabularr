@@ -135,6 +135,7 @@ final class SonarrAbsoluteEpisodesTest extends LibraryMutationDatabaseTest
             new AbsoluteEpisodeLinks($this->main, $this->logger, $this->factory, $identity),
             self::createConfiguredStub(\App\MediaManager\SonarrFilePlacer::class, ['place' => \App\Core\Models\Result::successWithArray(['files' => [], 'entries' => []]), 'withAnotherFilesRecord' => \App\Core\Models\Result::successWithArray([])]),
             self::createConfiguredStub(\App\Connections\Servarr\Services\ServarrHistoryLookup::class, ['recentImports' => \App\Connections\Servarr\Models\ServarrHistoryImports::none()]),
+            self::createStub(\App\Connections\Servarr\Resolution\ServarrTitlesElsewhere::class),
         );
     }
 }

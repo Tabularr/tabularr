@@ -8,6 +8,7 @@ use App\Connections\Servarr\Models\ServarrCatalog;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Models\ServarrTypeMeta;
 use App\Core\Logging\LogCategory;
+use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\JsonArrayStream;
 use App\Core\Utils\PathNormalizer;
@@ -66,7 +67,10 @@ class ServarrBulkClient extends AbstractServarrClient
             }
             $pathValue = $item['path'] ?? '';
             $rawPath = is_scalar($pathValue) ? (string) $pathValue : '';
-            if ($rawPath === '') {
+            // A record without a folder, or without an ID of the service's own, is no item the
+            // service holds, as a record it only looked up is none, so a title is never matched to
+            // one and its row never lacks that ID.
+            if ($rawPath === '' || Cast::toInt($item['id'] ?? 0) < 1) {
                 continue;
             }
             /** @var array<string, mixed> $item */
