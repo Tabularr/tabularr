@@ -25,7 +25,9 @@ final readonly class EpisodeCompareRow
      * @param bool $namedOtherwise Whether the file's own name gives another episode title than Sonarr gives the
      *                             episode, which Compare Episodes' Named Otherwise filter lists: for a file
      *                             Sonarr manages an out-of-date name, which Rename in Sonarr puts right, and
-     *                             for any other file one that is {@see $named}.
+     *                             for any other file one that is {@see $named}, and a copy named for another episode.
+     * @param bool $copy Whether the row is a further copy of the episode's file, such as another version,
+     *                   listed under the episode's own row with its own file name and the episode's match.
      */
     public function __construct(
         public int $entryId,
@@ -45,12 +47,40 @@ final readonly class EpisodeCompareRow
         public ?array $play = null,
         public bool $managed = false,
         public bool $namedOtherwise = false,
+        public bool $copy = false,
     ) {}
 
-    /** Whether a person may add another episode to the file's answer, which holds one already. */
+    /**
+     * The row of a further copy of this row's file: its own file name in place of the episode's name,
+     * the episode's match, and nothing to choose, play, or add, because an answer is the episode's
+     * and the episode's own row gives it.
+     */
+    public function asCopy(string $fileName, bool $namedOtherwise): self
+    {
+        return new self(
+            $this->entryId,
+            $this->number,
+            $fileName,
+            $this->date,
+            $this->orderNumber,
+            $this->orderName,
+            $this->orderDate,
+            $this->state,
+            $this->proofs,
+            $this->fit,
+            [],
+            $this->chosen,
+            $this->further,
+            managed: $this->managed,
+            namedOtherwise: $namedOtherwise,
+            copy: true,
+        );
+    }
+
+    /** Whether a person may add another episode to the file's answer, which holds one already, on the episode's own row. */
     public function canAdd(): bool
     {
-        return $this->state === EpisodeMatchState::Person && $this->chosen !== 'none';
+        return !$this->copy && $this->state === EpisodeMatchState::Person && $this->chosen !== 'none';
     }
 
     public function stateLabel(): string

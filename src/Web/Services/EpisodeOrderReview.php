@@ -37,6 +37,8 @@ use App\MediaServer\Plexmatch\PlexmatchNoLineRepository;
 use App\MediaServer\Plexmatch\PlexmatchReaders;
 use App\MediaServer\Plexmatch\PlexmatchRepository;
 use App\MediaServer\Plexmatch\PlexmatchState;
+use App\MetadataProvider\EpisodeMap\EpisodeCopy;
+use App\MetadataProvider\EpisodeMap\EpisodeFiles;
 use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
 use App\MetadataProvider\EpisodeMap\EpisodeMatch;
 use App\MetadataProvider\EpisodeMap\EpisodeMatchRun;
@@ -898,14 +900,14 @@ class EpisodeOrderReview
             ], 'No order is chosen to compare yet.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $members = $this->members($titleId, $line->service, $line->value);
-        $files = $this->map->files($titleId);
+        $files = $this->map->filesAndCopies($titleId);
         $matches = $this->map->matches($titleId, $line->service);
         if ($members->isFailure() || $files->isFailure() || $matches->isFailure()) {
             return Result::databaseFailure('The episodes could not be read.')->withCategory(LogCategory::forClass(self::class));
         }
         // A file to play only adds a button, so a failed read draws the list without them.
         $playable = $this->map->playable($titleId)->log($this->resultHandler, __METHOD__);
-        [$rows, $free, $held] = $this->compareRows($files->getValue(), $matches->getValue(), $members->getValue(), $playable->isSuccess() ? $playable->getValue() : []);
+        [$rows, $free, $held] = $this->compareRows($files->getValue()->files, $matches->getValue(), $members->getValue(), $playable->isSuccess() ? $playable->getValue() : [], $files->getValue()->copies);
 
         return Result::successWithArray([
             'title'    => $title,
@@ -2059,12 +2061,17 @@ class EpisodeOrderReview
      * A file named for another episode than the one Sonarr has it under, which no person decided yet,
      * offers first the two episodes it can be, the one its name gives and Sonarr's, and its file to play.
      *
+     * Each further copy of an episode's file has a row of its own right under the episode's row, with
+     * its own file name and the episode's match, because the match is the episode's and not one file's.
+     * A copy named for another episode is under Named Otherwise until a person answers for the episode.
+     *
      * @param list<FileEpisode> $files
      * @param array<int, EpisodeMatch> $matches
      * @param array<int, array{fileId: int, extension: string, fileName: string}> $playable The file of each entry to play.
+     * @param array<int, list<EpisodeCopy>> $copies The copies of each entry's files, {@see EpisodeFiles::$copies}.
      * @return array{0: list<EpisodeCompareRow>, 1: list<array{value: string, label: string}>, 2: list<array{value: string, label: string}>}
      */
-    private function compareRows(array $files, array $matches, EpisodeOrderMembers $members, array $playable = []): array
+    private function compareRows(array $files, array $matches, EpisodeOrderMembers $members, array $playable = [], array $copies = []): array
     {
         $places = $members->places();
         $byId = [];
@@ -2139,6 +2146,11 @@ class EpisodeOrderReview
                 $file->managed,
                 $named || $outOfDate,
             );
+            $episode = $rows[array_key_last($rows)];
+            // A copy of an episode a person answered leaves Named Otherwise, as an answered file does.
+            foreach ($copies[$file->entryId] ?? [] as $copy) {
+                $rows[] = $episode->asCopy($copy->fileName, $copy->namesOther && $state !== EpisodeMatchState::Person);
+            }
         }
 
         return [$rows, $free, $held];

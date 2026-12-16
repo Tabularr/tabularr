@@ -151,9 +151,30 @@ class EpisodeMapRepository
      * A file {@see \App\MediaManager\SonarrFilePlacer} put on Sonarr's episode is marked the same way where its
      * name numbers another, so its match is the same before and after.
      *
+     * The file of an entry is the video file of its first media item. Where the item holds several,
+     * it is the one Sonarr has on one of the item's episodes, else one Sonarr keeps a record of, else
+     * the first, because the first file in the database need not be Sonarr's. The other video files
+     * of an item are copies, which {@see filesAndCopies()} reads.
+     *
      * @return Result<list<FileEpisode>>
      */
     public function files(int $titleId): Result
+    {
+        $read = $this->filesAndCopies($titleId);
+
+        return $read->isFailure() ? $read : Result::successWithArray($read->getValue()->files, 'Entries read.', LogLevel::Debug);
+    }
+
+    /**
+     * {@see files()} with the copies of each entry's files: each further video file of a media item
+     * beside the one its entry's match rests on, which a scan keeps on the same item, with whether
+     * its name names another episode, {@see FileNamedOtherwise::copyNamesOther()}. A subtitle beside
+     * the video is no copy, and neither is a part of an episode split in parts or a file of two
+     * episodes, because each of those is an item of its own.
+     *
+     * @return Result<EpisodeFiles>
+     */
+    public function filesAndCopies(int $titleId): Result
     {
         $bindings = [':media_title_id' => [$titleId, SQLITE3_INTEGER]];
         /* sql-identifier: the winning subquery is a static title correlation */
@@ -174,7 +195,7 @@ class EpisodeMapRepository
         // CROSS JOIN keeps the read inside the title. Without it the planner may start at the live files.
         /* sql-identifier: listsFile() is literal SQL over a column of this statement */
         $items = $this->runner->fetchAll(
-            'SELECT mei.media_entry_id, mei.media_item_id, mf.id AS media_file_id, mf.filename, mf.file_extension, g.duration, ' . MediaManagerWinningRow::listsFile('mf.id') . ' AS listed
+            'SELECT mei.media_entry_id, mei.media_item_id, mei.position, mf.id AS media_file_id, mf.filename, mf.file_extension, g.duration, ' . MediaManagerWinningRow::listsFile('mf.id') . ' AS listed
                FROM media_entries me
               CROSS JOIN media_entry_items mei ON mei.media_entry_id = me.id
                LEFT JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
@@ -190,22 +211,45 @@ class EpisodeMapRepository
         }
         $primary = array_fill_keys(FileTypeService::primaryMediaExtensions(), true);
         $held = [];
+        /** @var array<int, array<int, array{id: int, name: string, seconds: float|null, listed: bool}>> $videos The video files of each item, by file. */
+        $videos = [];
+        /** @var array<int, array<int, int>> $itemEntries The entries of each item, by the item's place on each. */
+        $itemEntries = [];
         foreach ($items->getValue() as $row) {
             $entryId = RowCast::int($row['media_entry_id'] ?? null);
-            $held[$entryId]['items'][RowCast::int($row['media_item_id'] ?? null)] = true;
+            $itemId = RowCast::int($row['media_item_id'] ?? null);
+            $held[$entryId]['items'][$itemId] = true;
             $held[$entryId]['listed'] = ($held[$entryId]['listed'] ?? false) || RowCast::int($row['listed'] ?? null) === 1;
+            $itemEntries[$itemId][$entryId] = RowCast::int($row['position'] ?? null);
             if (isset($primary[strtolower(RowCast::string($row['file_extension'] ?? null))])) {
-                $held[$entryId]['file'] ??= ['id' => RowCast::int($row['media_file_id'] ?? null), 'name' => RowCast::string($row['filename'] ?? null), 'seconds' => RowCast::nullableFloat($row['duration'] ?? null)];
+                $fileId = RowCast::int($row['media_file_id'] ?? null);
+                $videos[$itemId][$fileId] ??= ['id' => $fileId, 'name' => RowCast::string($row['filename'] ?? null), 'seconds' => RowCast::nullableFloat($row['duration'] ?? null), 'listed' => RowCast::int($row['listed'] ?? null) === 1];
             }
         }
-
         $sonarr = SonarrFilePlacement::ofTitles($this->runner, [$titleId]);
         if ($sonarr->isFailure()) {
             return $sonarr;
         }
         $placement = $sonarr->getValue();
 
-        return Result::successWithArray(array_map(static function (array $row) use ($held, $placement): FileEpisode {
+        // Where an item holds several files, its file is the one Sonarr has on one of the item's
+        // episodes, else one Sonarr keeps a record of, else its first.
+        $main = [];
+        foreach ($videos as $itemId => $itemFiles) {
+            foreach ($itemFiles as $file) {
+                if (!isset($main[$itemId]) || self::rank($file, $itemEntries[$itemId] ?? [], $placement) > self::rank($main[$itemId], $itemEntries[$itemId] ?? [], $placement)) {
+                    $main[$itemId] = $file;
+                }
+            }
+        }
+        foreach ($held as $entryId => $entry) {
+            $first = array_find(array_keys($entry['items']), static fn(int $itemId): bool => isset($main[$itemId]));
+            if ($first !== null) {
+                $held[$entryId]['file'] = $main[$first];
+            }
+        }
+
+        $files = array_map(static function (array $row) use ($held, $placement): FileEpisode {
             $entryId = RowCast::int($row['id'] ?? null);
             $file = $held[$entryId]['file'] ?? null;
             $managed = ($held[$entryId]['listed'] ?? false) && ($row['manager_id'] ?? null) !== null;
@@ -232,7 +276,69 @@ class EpisodeMapRepository
                 sonarrSeason: $numbersOther ? RowCast::nullableInt($row['season_number'] ?? null) : $placed?->season,
                 sonarrNumber: $numbersOther ? RowCast::int($row['number'] ?? null) : $placed?->number,
             );
-        }, $entries->getValue()), 'Entries read.', LogLevel::Debug);
+        }, $entries->getValue());
+
+        return Result::successWithObject(new EpisodeFiles($files, self::copies($files, $videos, $main, $itemEntries, $placement)), 'Entries read.', LogLevel::Debug);
+    }
+
+    /**
+     * How much a file of an item is the item's own file: 2 for the file Sonarr has on one of the
+     * item's episodes, 1 for one Sonarr keeps a record of, and 0 for any other.
+     *
+     * @param array{id: int, name: string, seconds: float|null, listed: bool} $file
+     * @param array<int, int> $entries The item's entries, by entry.
+     */
+    private static function rank(array $file, array $entries, SonarrFilePlacement $placement): int
+    {
+        return match (true) {
+            array_any($placement->ofFile($file['id']), static fn(SonarrEpisode $episode): bool => isset($entries[$episode->entryId])) => 2,
+            $file['listed'] => 1,
+            default => 0,
+        };
+    }
+
+    /**
+     * The copies of each entry's files: every video file of an item beside the item's own file,
+     * under each entry the item is on. A file Sonarr has on another episode than the item's holds
+     * no copy of them, because {@see \App\MediaManager\SonarrFilePlacer} puts it on Sonarr's episode.
+     *
+     * @param list<FileEpisode> $files
+     * @param array<int, array<int, array{id: int, name: string, seconds: float|null, listed: bool}>> $videos
+     * @param array<int, array{id: int, name: string, seconds: float|null, listed: bool}> $main
+     * @param array<int, array<int, int>> $itemEntries
+     * @return array<int, list<EpisodeCopy>>
+     */
+    private static function copies(array $files, array $videos, array $main, array $itemEntries, SonarrFilePlacement $placement): array
+    {
+        $byEntry = [];
+        foreach ($files as $file) {
+            $byEntry[$file->entryId] = $file;
+        }
+        $copies = [];
+        foreach ($videos as $itemId => $itemFiles) {
+            if (count($itemFiles) < 2) {
+                continue;
+            }
+            $places = $itemEntries[$itemId] ?? [];
+            asort($places);
+            $on = array_values(array_filter(array_map(static fn(int $entryId): ?FileEpisode => $byEntry[$entryId] ?? null, array_keys($places))));
+            if ($on === []) {
+                continue;
+            }
+            $own = $main[$itemId];
+            foreach ($itemFiles as $fileId => $file) {
+                $sonarrs = $placement->ofFile($fileId);
+                if ($fileId === $own['id'] || ($sonarrs !== [] && !array_any($sonarrs, static fn(SonarrEpisode $episode): bool => isset($places[$episode->entryId])))) {
+                    continue;
+                }
+                $copy = new EpisodeCopy($fileId, $file['name'], FileNamedOtherwise::copyNamesOther($file['name'], $own['name'], $on));
+                foreach ($on as $entry) {
+                    $copies[$entry->entryId][] = $copy;
+                }
+            }
+        }
+
+        return $copies;
     }
 
     /**

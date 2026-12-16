@@ -47,7 +47,61 @@ final readonly class FileNamedOtherwise
      */
     public static function numbersOther(string $fileName, array $on): bool
     {
-        return $on !== [] && array_diff(self::numbersIn($fileName), array_map(static fn(SonarrEpisode $episode): string => $episode->season . ':' . $episode->number, $on)) !== [];
+        return self::numbersOtherThan($fileName, array_map(static fn(SonarrEpisode $episode): string => $episode->season . ':' . $episode->number, $on));
+    }
+
+    /**
+     * Whether a copy of an episode's file, {@see EpisodeCopy}, is named for another episode, by the two
+     * comparisons above. It is where its name numbers an episode its item does not hold, as
+     * {@see numbersOther()} reads the numbers of the episodes Sonarr has the file on, else of the
+     * entries the item is on. A copy whose title agrees with the title in the name of the file the
+     * episode's match rests on names the same episode, so two copies named alike are no doubt, even
+     * where Sonarr gives the episode another title since. Two file titles are compared both ways, so
+     * that either may be the one cut short. Otherwise the copy's title is compared with the title
+     * Sonarr gives each episode, where Sonarr gives one, because Sonarr's placement is the check,
+     * and else it differs from the file's title. A copy whose name gives no title, only a placeholder
+     * such as "Episode 7", or a title cut short is no doubt, because it names no other episode.
+     *
+     * @param string $fileName The name of the file the episode's match rests on.
+     * @param list<FileEpisode> $on The entries the copy's media item is on, in their order.
+     */
+    public static function copyNamesOther(string $copyName, string $fileName, array $on): bool
+    {
+        $numbers = [];
+        foreach ($on as $episode) {
+            if ($episode->sonarrSeason() !== null) {
+                $numbers[] = $episode->sonarrSeason() . ':' . $episode->sonarrNumber();
+            }
+        }
+        if (self::numbersOtherThan($copyName, $numbers)) {
+            return true;
+        }
+        $copyTitle = EpisodeMatchRun::titleText($copyName);
+        if (EpisodeTitleAgreement::placeholder($copyTitle)) {
+            return false;
+        }
+        $fileTitle = EpisodeMatchRun::titleText($fileName);
+        $fileTold = $fileTitle !== '' && !EpisodeTitleAgreement::placeholder($fileTitle);
+        if ($fileTold && !(EpisodeTitleAgreement::differs($copyTitle, [$fileTitle]) && EpisodeTitleAgreement::differs($fileTitle, [$copyTitle]))) {
+            return false;
+        }
+        $sonarrs = array_map(static fn(FileEpisode $episode): string => $episode->name, $on);
+        if (!in_array('', $sonarrs, true)) {
+            return self::namesOther($copyName, $sonarrs);
+        }
+
+        return $fileTold && EpisodeTitleAgreement::differs($copyTitle, [$fileTitle]);
+    }
+
+    /**
+     * Whether a file name numbers an episode outside these, each as `<season>:<episode>`, none where
+     * there are none to compare with.
+     *
+     * @param list<string> $episodes
+     */
+    private static function numbersOtherThan(string $fileName, array $episodes): bool
+    {
+        return $episodes !== [] && array_diff(self::numbersIn($fileName), $episodes) !== [];
     }
 
     /**
