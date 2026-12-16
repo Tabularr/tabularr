@@ -880,9 +880,23 @@ All notable changes to this project are documented here. The format follows
   check a file of two episodes. Two files of one episode count as two in both. Emby showed the second
   one as missing, because Tabularr asked Emby in a way that leaves it out. An episode that Jellyfin
   shows with no ID, no air date, and no title of its own is not known in both.
+  A file the server lists and has matched to no episode is now called not matched in both, such as
+  "7 not matched", and missing only means a file on disk that the server holds no episode of. After
+  Sonarr moves a series to another library folder, the files the server still lists at the old folder
+  read Not on disk in the dialog and no longer count in the cell as not known.
   Write .plexmatch Files counts the same files, so it now also gives the right episode to a file that
   Plex plays as a second version of another episode, such as one of two episodes that aired on one day
   and are named by that day.
+- **Connections — Get Latest from Media Managers finishes normally when Sonarr, Radarr, or Lidarr does
+  not have a title.** One such title ended every run with errors, as "1 could not be refreshed". The
+  closing line now says how many titles each connection does not have, such as "3 titles are not in
+  Sonarr", which it never said of Lidarr, and the log names them. The run still finishes with errors when
+  a connection did not answer or Tabularr could not save what it read. When a connection has none of the
+  titles it was asked about, or none of the titles in a library folder of at least ten, the line and a
+  warning on the Events page say so and where to check its path mappings. A series or movie that Sonarr
+  or Radarr does not have but finds by the ID in its folder name is no longer shown as managed by it, and
+  Add Titles Back to Media Manager still adds it back the way it was. A connection that
+  could not be asked in the run no longer counts as having been asked about the whole library.
 - **Library — A renamed file moves to the episode its new name gives.** Rename in Sonarr could leave a
   file on the episode of its old name, so a file renamed from S01E02 to S01E03 still counted under
   S01E02 on its Episode Matching card and in the Media Table. Every rename now moves the file to the

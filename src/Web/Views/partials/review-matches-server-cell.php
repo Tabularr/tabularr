@@ -8,9 +8,9 @@ use App\Web\Presenters\ViewEscape;
 
 /**
  * A media server's cell in a season table, on the row of the order the server shows the series
- * in: how many files it shows as the wrong episode, how many are missing, and how many it shows as
- * an episode Tabularr cannot tell, each value on a line of its own, whose non-breaking space the
- * presenter puts in so a number never wraps apart from its word, or All correct, or Not read yet. On a card a cell with wrong, missing, or not known files is a button
+ * in: how many files it shows as the wrong episode, how many it has not matched, how many are
+ * missing, and how many it shows as an episode Tabularr cannot tell, each value on a line of its own, whose non-breaking space the
+ * presenter puts in so a number never wraps apart from its word, or All correct, or Not read yet. On a card a cell with wrong, not matched, missing, or not known files is a button
  * that opens the dialog of the files that server shows wrong over the page, which changes
  * nothing, because only a card's panels change an order. Elsewhere the count is orange text. A server that holds a read of the series Set Episode Order kept asks for
  * its cell from that read as the table is drawn, which asks the server nothing, and the answer

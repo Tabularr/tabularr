@@ -675,14 +675,10 @@ final class ServarrPathMappingTest extends TestCase
     }
 
     /**
-     * An item carrying no path is not held anywhere, so it passes as it always has.
-     *
-     * Sonarr and Radarr answer a lookup for a series or film they do not hold with an item that
-     * has no path, and adopting it is what fills in the title, the year and the artwork.
-     * Refusing it would remove the metadata-only enrichment the fallback exists for, so the
-     * case is pinned rather than left to be inferred from the path test.
+     * An item whose record names no folder is not known to be held at this title's, so it is no
+     * match, as an item held at another folder is none.
      */
-    public function testAnItemWithNoPathIsStillAdopted(): void
+    public function testAnItemWithNoPathIsNotAdopted(): void
     {
         $asked = [];
         $upserted = [];
@@ -701,7 +697,7 @@ final class ServarrPathMappingTest extends TestCase
         $this->syncWith($mediaRepository, null, $lookupClient, externalId: '1')
             ->syncForce(preferBulkPathLookup: false);
 
-        self::assertSame([4242], $upserted);
+        self::assertSame([], $upserted);
     }
 
     // Fixture

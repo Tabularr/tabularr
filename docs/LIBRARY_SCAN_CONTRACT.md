@@ -190,8 +190,9 @@ existing title waited for a Scan & Update.
   reads every enabled connection of its type over those libraries, because the scan family
   has no per-connection scope. Each forced pass that read a library
   whole records it as filled: a forced media-server pass with each connection that read with
-  no failed page, and Get Latest from Media Managers with each manager of a type whose pass failed
-  no title. The record is the safety net when that run is canceled. A forced pass whose lanes
+  no failed page, and Get Latest from Media Managers with each manager of a type whose pass settled every
+  title, so a title that failed, one whose manager could not be asked, and one Sonarr or Radarr does not
+  have at its folder each leave the library to the next plain scan. The record is the safety net when that run is canceled. A forced pass whose lanes
   read the servers records nothing, because their reads are not seen in the scanning process.
 - An existing install's upgrade, runtime migration R52, keeps a media server's settled library
   for each server that serves it and holds one of its titles, and records a media manager's

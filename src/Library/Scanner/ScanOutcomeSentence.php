@@ -112,6 +112,10 @@ final class ScanOutcomeSentence
             // A media server that left a page unanswered left its library unread in part too,
             // and its rows as they were, so it is said with the folders the walk could not enter.
             self::unreadServerPagesClause($stats),
+            // A media manager that has none of the titles it was asked about, or none of a library
+            // folder's, is nearly always a wrong path mapping, so it is said with its fix beside
+            // what the run could not read.
+            self::pathMappingClause($stats),
             self::unownedFilesClause($stats),
             self::unreadableFilesClause($stats),
             // Last, because it is the least severe. Where the clause above names files that
@@ -138,33 +142,38 @@ final class ScanOutcomeSentence
         // A run that walked no files has no file counts to report, so the counts wording would
         // say no files were found. It opens with what its enrichment phases did instead.
         if ($stats->isEnrichmentOnly()) {
-            $opening = 'Completed: ' . ($stats->getNfoRead() === null
+            return self::opened($stats->getNfoRead() === null
                 ? self::enrichmentSummary($stats->getEnrichmentOutcomes(), $stats->getPhasesLeftOut(), $stats->getMissingApiKeys())
-                : self::nfoSummary($stats->getNfoRead()));
-
-            return $clauses === [] ? $opening . '.' : $opening . ', but ' . implode(' ', $clauses);
+                : self::nfoSummary($stats->getNfoRead()), $clauses);
         }
 
         // A recheck says what each source checked and corrected, so a clean library is seen to
         // come back clean rather than to have said nothing. The sentence replaces the counts a
         // walk closes with, so it says first what the walk found on disk.
         if ($stats->isRecheck()) {
-            $opening = 'Completed: ' . self::walkSummary($stats) . self::recheckSummary($stats->getEnrichmentOutcomes());
-
-            return $clauses === [] ? $opening . '.' : $opening . ', but ' . implode(' ', $clauses);
+            return self::opened(implode('; ', array_filter([self::walkSummary($stats), self::recheckSummary($stats->getEnrichmentOutcomes())], static fn(string $part): bool => $part !== '')), $clauses);
         }
 
-        if ($clauses === []) {
-            return null;
-        }
+        return $clauses === [] ? null : self::opened('', $clauses);
+    }
 
-        return 'Completed, but ' . implode(' ', $clauses);
+    /**
+     * The sentence of a run that did `$did`, '' where the clauses say all there is, with the clauses after it.
+     *
+     * @param list<string> $clauses
+     */
+    private static function opened(string $did, array $clauses): string
+    {
+        $opening = $did === '' ? 'Completed' : 'Completed: ' . $did;
+
+        return $clauses === [] ? $opening . '.' : $opening . ', but ' . implode(' ', $clauses);
     }
 
     /**
      * What each source of a recheck checked and corrected, such as "120 titles checked against
      * Sonarr, none corrected; 48 files checked against NFO files, 1 corrected". MediaInfo is left
-     * out, because a recheck reads only the files that lack it, as Scan & Update does.
+     * out, because a recheck reads only the files that lack it, as Scan & Update does. It is ''
+     * where {@see pathMappingClause()} says all there is.
      *
      * @param list<EnrichmentOutcome> $outcomes
      */
@@ -177,6 +186,7 @@ final class ScanOutcomeSentence
             // provider that stopped before its first answer is not such a source.
             $nothing = $outcome->refreshed === 0 && $outcome->changed === 0 && $outcome->failed === 0 && $outcome->endedBy === null;
             if ($outcome->phase === ScanPhase::mediaInfo() || $outcome->changed === null || $nothing) {
+                array_push($parts, ...self::notListedParts($outcome));
                 continue;
             }
             $unit = $outcome->phase === ScanPhase::nfo() ? ['file', 'files'] : ['title', 'titles'];
@@ -200,10 +210,45 @@ final class ScanOutcomeSentence
             if ($outcome->endedBy !== null) {
                 $part .= ', and the rest were not checked' . self::endedEarly($outcome, 'them');
             }
-            $parts[] = $part;
+            array_push($parts, $part, ...self::notListedParts($outcome));
         }
 
-        return $parts === [] ? 'no source had anything to check' : implode('; ', $parts);
+        return match (true) {
+            $parts !== []                        => implode('; ', $parts),
+            self::hintsAtAPathMapping($outcomes) => '',
+            default                              => 'no source had anything to check',
+        };
+    }
+
+    /** @param list<EnrichmentOutcome> $outcomes */
+    private static function hintsAtAPathMapping(array $outcomes): bool
+    {
+        return array_any($outcomes, static fn(EnrichmentOutcome $outcome): bool => $outcome->unlisted->hintsAtAPathMapping());
+    }
+
+    /**
+     * How many titles each media manager answered that it does not have, such as "3 titles are not
+     * in Sonarr". Each is named by its connection, because another Sonarr may have the title. The
+     * titles {@see pathMappingClause()} counts are left out, so no title is counted twice, and the
+     * ones beside a library folder it names are said to be in other folders.
+     *
+     * @return list<string>
+     */
+    private static function notListedParts(EnrichmentOutcome $outcome): array
+    {
+        $named = $outcome->unlisted->foldersWithoutAny();
+        $parts = [];
+        foreach ($outcome->unlisted->others() as $connection => $count) {
+            $parts[] = sprintf(
+                '%s not in %s',
+                isset($named[$connection])
+                    ? CountFormatter::withNoun($count, 'title in another folder is', 'titles in other folders are')
+                    : CountFormatter::withNoun($count, 'title is', 'titles are'),
+                $connection,
+            );
+        }
+
+        return $parts;
     }
 
     /**
@@ -217,7 +262,7 @@ final class ScanOutcomeSentence
     }
 
     /**
-     * What a recheck's walk found on disk, such as "4 files checked on disk, 1 changed; ", or
+     * What a recheck's walk found on disk, such as "4 files checked on disk, 1 changed", or
      * nothing when it walked no file.
      */
     private static function walkSummary(ScanStats $stats): string
@@ -230,7 +275,7 @@ final class ScanOutcomeSentence
             + $stats->getRelinked() + $stats->getChanged() + $stats->getMissing();
 
         return sprintf(
-            '%s checked on disk, %s changed; ',
+            '%s checked on disk, %s changed',
             CountFormatter::withNoun($walked, 'file', 'files'),
             $changed === 0 ? 'none' : CountFormatter::format($changed),
         );
@@ -249,7 +294,8 @@ final class ScanOutcomeSentence
      * "1 title refreshed from Sonarr, none changed".
      *
      * A phase that touched nothing is left out when another phase touched something, because a
-     * Radarr pass over a TV folder is expected to find nothing there.
+     * Radarr pass over a TV folder is expected to find nothing there. It is '' where
+     * {@see pathMappingClause()} says all there is.
      *
      * @param list<EnrichmentOutcome> $outcomes
      * @param list<ScanPhase> $leftOut
@@ -278,7 +324,10 @@ final class ScanOutcomeSentence
             $unit = $outcome->phase === ScanPhase::mediaInfo() ? ['file', 'files'] : ['title', 'titles'];
             $source = $outcome->phase->shortLabel();
             if ($outcome->refreshed === 0) {
-                $parts[] = sprintf('%s could not be refreshed from %s', CountFormatter::withNoun($outcome->failed, $unit[0], $unit[1]), $source);
+                if ($outcome->failed > 0 || $outcome->unlisted->total() === 0) {
+                    $parts[] = sprintf('%s could not be refreshed from %s', CountFormatter::withNoun($outcome->failed, $unit[0], $unit[1]), $source);
+                }
+                array_push($parts, ...self::notListedParts($outcome));
                 continue;
             }
 
@@ -289,10 +338,10 @@ final class ScanOutcomeSentence
             if ($outcome->failed > 0) {
                 $part .= sprintf(', %s could not be refreshed', CountFormatter::format($outcome->failed));
             }
-            $parts[] = $part;
+            array_push($parts, $part, ...self::notListedParts($outcome));
         }
 
-        if ($parts !== []) {
+        if ($parts !== [] || self::hintsAtAPathMapping($outcomes)) {
             return implode('; ', $parts);
         }
 
@@ -815,6 +864,37 @@ final class ScanOutcomeSentence
         }
 
         return $parts === [] ? null : implode(' ', $parts);
+    }
+
+    /**
+     * The media managers that answered that they have none of the titles they were asked about, or
+     * none of a library folder's, with how many those are. The count alone would read as titles a
+     * person never added there, where a wrong path mapping is nearly always why, as the sync's own
+     * warning on the Events page says. The folders of a connection that has no title at all are not
+     * named, because the fault is then the whole connection's.
+     */
+    private static function pathMappingClause(ScanStats $stats): ?string
+    {
+        $parts = [];
+        foreach ($stats->getEnrichmentOutcomes() as $outcome) {
+            foreach ($outcome->unlisted->connectionsWithoutAny() as $connection => $titles) {
+                $parts[] = sprintf('%s has none of the %s Tabularr asked it about', $connection, CountFormatter::withNoun($titles, 'title', 'titles'));
+            }
+            foreach ($outcome->unlisted->foldersWithoutAny() as $connection => $folders) {
+                $parts[] = sprintf(
+                    '%s has none of the %s in %s',
+                    $connection,
+                    CountFormatter::withNoun(array_sum($folders), 'title', 'titles'),
+                    ListWords::bounded(array_map(strval(...), array_keys($folders))),
+                );
+            }
+        }
+        if ($parts === []) {
+            return null;
+        }
+
+        return (count($parts) === 2 ? implode(', and ', $parts) : ListWords::joined($parts))
+            . '. The usual cause is a missing or wrong path mapping. Check ' . SettingsPath::Connections->then('Path Mappings') . '.';
     }
 
     private static function unplacedAlbumsClause(ScanStats $stats): ?string

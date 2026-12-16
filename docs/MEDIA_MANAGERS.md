@@ -57,7 +57,27 @@ the same section says.
 
 A pass that could not read some titles names them in one info line after its closing counts,
 the first `MediaManagerSyncStats::FAILURES_NAMED` with the reason for each, such as that the
-manager lists no title in the folder or did not answer, and then counts the rest.
+manager did not answer, and then counts the rest.
+
+A title the manager answered that it does not have is no failure, because it answered. The pass
+counts it apart, by the name of the connection, since another Sonarr may have the series, and names
+it in an info line of its own, `MediaManagerSyncStats::notListedLines()`. An album Lidarr holds no
+track file of counts the same way. `UnlistedTitles` holds the count through every pass of a run, in
+the pass's stats, the lane's counts, and `EnrichmentOutcome::$unlisted`, to
+the closing line, which says "3 titles are not in Sonarr", and a run with no other fault finishes
+as completed. It finishes with errors where a manager did not answer or where Tabularr could not
+save what it read. Nothing else differs for such a title: it keeps its absence row, and it leaves a
+library that had no first fill open for the next plain scan,
+`MediaManagerSyncStats::settledEveryTitle()`, as a title that failed does.
+
+A manager that answers that it has none of at least
+`SettingsRegistry::SERVARR_NO_MATCH_WARNING_TITLES` titles, none of that many titles that make up a
+whole library folder, or none of the two or more titles Tabularr
+holds for it, nearly always has a wrong path mapping. The pass logs a warning, and the run's closing line
+says so with the count, the library folder where it is not the whole connection, and where to look, and
+the run closes at warning level, `UnlistedTitles::hintsAtAPathMapping()`, so it
+does not read as one with nothing wrong. The line counts those titles there alone. A connection that
+had a title in another pass of the same run, or did not answer for one, is not said to have none.
 
 A manager that answers that it lists no title in a title's folder no longer manages the title, so
 the pass removes that connection's rows of the title through `MediaManagerTitleRepository::release()`,
@@ -91,6 +111,10 @@ every album of it. `LidarrArtistResolver::settleAlbumsOfDeletedArtists()` keeps 
 - A sync of any kind that finds the album again takes its mark away.
 - A list that leaves out the artist of every album the connection holds marks none, and the guard above
   keeps them all and warns.
+
+A row with no ID of the manager's own is no holding. An earlier version wrote one for a title the manager
+only looked up, with the quality profile of an earlier holding where there was one, so it neither counts
+among the titles a connection holds nor stays with the ones the guard keeps, and the next sync removes it.
 
 `release()` first copies the connection, the quality profile, the monitoring, the series type, the
 genres, and the IDs into `mediamanager_released_titles`, so
@@ -223,11 +247,10 @@ of the file has an absolute number, and every other file takes the Standard Epis
   wrong path mapping or a folder that just moved answers that way.
 - Add Titles Back to Media Manager adds a series with the stored type, and as Anime or Standard by
   its genres only when no type is stored.
-- A sync looks a title its manager no longer holds up by the ID in its folder name, and writes that
-  answer with no `remote_id`. `MediaManagerTitleRepository` then keeps the `quality_profile`,
-  `monitored`, and `series_type` the title was last held with, because the answer has none of them, or
-  has Sonarr's default for a new series. `SeriesTypeRepository` takes a row with no `remote_id` for a
-  series no Sonarr manages, so its files follow the Standard Episode Format.
+- A title its manager no longer holds has no row, and `mediamanager_released_titles` keeps the type
+  it was last held with for Add Titles Back. `SeriesTypeRepository` takes a row with no `remote_id`,
+  which an earlier version wrote for a series Sonarr only looked up, for a series no Sonarr manages,
+  so its files follow the Standard Episode Format until the next sync removes the row.
 - When two Sonarr connections hold a title, the one the library path of the title folder is bound to
   decides, and a title no Sonarr holds is Standard.
 - `App\Core\Files\NamingFormatOfFile` is the port through which the version tag and Long Name Handling

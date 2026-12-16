@@ -190,6 +190,7 @@ final class EnrichmentLaneRunner
             'unchanged' => $stats->getUnchanged(),
             'skipped' => $stats->getSkipped(),
             'failed' => $stats->getFailed(),
+            ...$stats->unlisted()->toCounts(),
         ];
     }
 

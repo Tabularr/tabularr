@@ -686,7 +686,7 @@ A scan's sync pass decides for each title alone, in `ServarrSyncService::process
 | Step | Source | Accepted when |
 |---|---|---|
 | 1 | `GET /series/{id}` or `GET /movie/{id}` for the remote ID the title's own connection stored | The service answers, and it holds the item at a path that translates to the title path. A 404 falls through and counts as no failure, and so does an item at another path, because a service whose database was built again gives every ID to another item. |
-| 2 | The folder ID in any spelling `FolderIdParser` reads, through `ServarrLookupClient` | The title sits under the connection's mapped roots, and the service holds the item at a path that translates to the title path |
+| 2 | The folder ID in any spelling `FolderIdParser` reads, through `ServarrLookupClient` | The title sits under the connection's mapped roots, and the service holds the item at a path that translates to the title path. Sonarr and Radarr answer a lookup from their metadata service, also for a title they do not have, and such a record carries no ID of the service's own, so it is no match. |
 | 3 | The item ID of the history records that name a file under the title's folder, from the service's history of the last `SettingsRegistry::SERVARR_HISTORY_LOOKUP_SECONDS`, a day, read a page at a time, newest first, then `GET /series/{id}` or `GET /movie/{id}` | The records under the folder name one item, and the service holds it at a path that translates to the title path |
 | 4 | The connection's whole catalog, downloaded once per pass and shared by every title that reaches it | One of the title path's remote candidates is an item's path |
 
@@ -731,10 +731,17 @@ A scan's sync pass decides for each title alone, in `ServarrSyncService::process
   skipped and that steps 3 and 4 do not find is left unanswered rather than recorded as probed
   with no match, so its owed read stays due. The memory lasts one pass, because the passes of a
   scan can run in separate processes, so a scan asks at most one such lookup in each of its passes.
-- A title no step matches is recorded as probed with no match.
+- A title no step matches is recorded as probed with no match, and nothing of a record that Sonarr or
+  Radarr only looked up is kept. A pass starts with no cached lookup, through
+  `ServarrLookupClient::clearCache()`, because the cache lives as long as the process and a title may
+  have been added to the service or deleted there since the last pass.
 - A connection that answers every lookup of a pass and matches none of at least
   `SettingsRegistry::SERVARR_NO_MATCH_WARNING_TITLES` titles logs one warning about its path
-  mappings.
+  mappings. Where it matches others, each library folder of at least that many titles of which it has
+  none gets the warning, with the folder's name, because the path mapping may be wrong for that folder
+  alone. A folder counts only where the pass read it whole: the service answered for every title the
+  pass asked about there, and the pass asked about every title there that has a file. Lidarr's albums
+  are judged the same way.
 
 An action finds its item through `ServarrTitleResolver`, from any path inside the title.
 

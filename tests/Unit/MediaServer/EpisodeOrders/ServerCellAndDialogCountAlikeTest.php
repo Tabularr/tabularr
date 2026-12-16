@@ -75,7 +75,7 @@ final class ServerCellAndDialogCountAlikeTest extends LibraryMutationDatabaseTes
     /**
      * Each server's items by number, each with the files it lists, its title, its ID, and its date.
      *
-     * @return iterable<string, array{string, list<array{int, list<int>, string, string, string}>, array{another: int, missing: int, unknown: int}}>
+     * @return iterable<string, array{string, list<array{int, list<int>, string, string, string}>, array{another: int, notMatched: int, missing: int, unknown: int}}>
      */
     public static function answers(): iterable
     {
@@ -83,17 +83,17 @@ final class ServerCellAndDialogCountAlikeTest extends LibraryMutationDatabaseTes
         $plex = [[1, [1], ...$right[1]], [2, [2, 22], ...$right[2]], [3, [3], ...$right[3]], [4, [3], ...$right[4]], [5, [5], ...$right[5]]];
         $byFile = [[1, [1], ...$right[1]], [2, [2], ...$right[2]], [2, [22], ...$right[2]], [3, [3], ...$right[3]], [5, [5], ...$right[5]]];
 
-        yield 'Plex shows every file right' => ['plex', $plex, ['another' => 0, 'missing' => 0, 'unknown' => 0]];
-        yield 'Plex matched the episode of two files to nothing' => ['plex', self::put($plex, 1, ['Episode 2', '', '']), ['another' => 0, 'missing' => 2, 'unknown' => 0]];
-        yield 'Plex shows the episode of two files as another' => ['plex', self::put($plex, 1, ['Ember', '5', '2024-05-01']), ['another' => 2, 'missing' => 0, 'unknown' => 0]];
-        yield 'Plex shows one half of a double episode as another' => ['plex', self::put($plex, 3, ['Ember', '5', '2024-05-01']), ['another' => 1, 'missing' => 0, 'unknown' => 0]];
-        yield 'Plex matched the series to nothing' => ['plex', self::nothing($plex), ['another' => 0, 'missing' => 5, 'unknown' => 0]];
+        yield 'Plex shows every file right' => ['plex', $plex, ['another' => 0, 'notMatched' => 0, 'missing' => 0, 'unknown' => 0]];
+        yield 'Plex matched the episode of two files to nothing' => ['plex', self::put($plex, 1, ['Episode 2', '', '']), ['another' => 0, 'notMatched' => 2, 'missing' => 0, 'unknown' => 0]];
+        yield 'Plex shows the episode of two files as another' => ['plex', self::put($plex, 1, ['Ember', '5', '2024-05-01']), ['another' => 2, 'notMatched' => 0, 'missing' => 0, 'unknown' => 0]];
+        yield 'Plex shows one half of a double episode as another' => ['plex', self::put($plex, 3, ['Ember', '5', '2024-05-01']), ['another' => 1, 'notMatched' => 0, 'missing' => 0, 'unknown' => 0]];
+        yield 'Plex matched the series to nothing' => ['plex', self::nothing($plex), ['another' => 0, 'notMatched' => 5, 'missing' => 0, 'unknown' => 0]];
         foreach (['jellyfin', 'emby'] as $server) {
-            yield $server . ' shows one item for the double episode' => [$server, $byFile, ['another' => 0, 'missing' => 0, 'unknown' => 1]];
-            yield $server . ' shows one of two files as another' => [$server, self::put($byFile, 2, ['Ember', '5', '2024-05-01']), ['another' => 1, 'missing' => 0, 'unknown' => 1]];
-            yield $server . ' holds one of two files' => [$server, array_values(array_diff_key($byFile, [2 => true])), ['another' => 0, 'missing' => 1, 'unknown' => 1]];
-            yield $server . ' gives no episode an ID, a date, or a title' => [$server, self::nothing($byFile), ['another' => 0, 'missing' => 0, 'unknown' => 5]];
-            yield $server . ' gives one episode alone nothing' => [$server, self::put($byFile, 4, ['Episode 5', '', '']), ['another' => 0, 'missing' => 1, 'unknown' => 1]];
+            yield $server . ' shows one item for the double episode' => [$server, $byFile, ['another' => 0, 'notMatched' => 0, 'missing' => 0, 'unknown' => 1]];
+            yield $server . ' shows one of two files as another' => [$server, self::put($byFile, 2, ['Ember', '5', '2024-05-01']), ['another' => 1, 'notMatched' => 0, 'missing' => 0, 'unknown' => 1]];
+            yield $server . ' holds one of two files' => [$server, array_values(array_diff_key($byFile, [2 => true])), ['another' => 0, 'notMatched' => 0, 'missing' => 1, 'unknown' => 1]];
+            yield $server . ' gives no episode an ID, a date, or a title' => [$server, self::nothing($byFile), ['another' => 0, 'notMatched' => 0, 'missing' => 0, 'unknown' => 5]];
+            yield $server . ' gives one episode alone nothing' => [$server, self::put($byFile, 4, ['Episode 5', '', '']), ['another' => 0, 'notMatched' => 1, 'missing' => 0, 'unknown' => 1]];
         }
     }
 
@@ -127,7 +127,7 @@ final class ServerCellAndDialogCountAlikeTest extends LibraryMutationDatabaseTes
 
     /**
      * @param list<array{int, list<int>, string, string, string}> $items
-     * @param array{another: int, missing: int, unknown: int} $expected
+     * @param array{another: int, notMatched: int, missing: int, unknown: int} $expected
      */
     #[DataProvider('answers')]
     public function testTheCellCountsTheSameAfterASyncAndAfterARead(string $service, array $items, array $expected): void
@@ -141,6 +141,12 @@ final class ServerCellAndDialogCountAlikeTest extends LibraryMutationDatabaseTes
         $listed = ServerShowsWrongRow::allOf(new OrderPreview(1, 'Some Show', $plan->shows, '', '', $plan));
         self::assertCount(count(self::FILES), $listed, 'The dialog lists each file once.');
         self::assertCount(array_sum($expected), array_filter($listed, static fn(ServerShowsWrongRow $row): bool => $row->problem), 'The dialog lists the files the cell counts.');
+        $marks = array_count_values(array_map(static fn(ServerShowsWrongRow $row): string => $row->shownAs, $listed));
+        self::assertSame(
+            array_values($expected),
+            [$marks['Wrong episode'] ?? 0, $marks['Not matched'] ?? 0, $marks['Missing'] ?? 0, $marks['Not known'] ?? 0],
+            'The dialog marks each file with the word the cell counts it by.',
+        );
     }
 
     /**
@@ -156,7 +162,7 @@ final class ServerCellAndDialogCountAlikeTest extends LibraryMutationDatabaseTes
         $right = [[1, [1], 'The Amber Gate', '1', '2024-01-01'], [3, [3], 'A Quiet Harbor', '3', '2024-01-01'], [5, [5], 'Ember', '5', '2024-01-01']];
         $numbered = ['Salt and Copper', '2', '2024-01-01'];
         $items = $service === 'plex' ? [...$right, [4, [3], 'Landfall', '4', '2024-01-01'], [2, [2, 22], ...$numbered]] : [...$right, [2, [2], ...$numbered], [2, [22], ...$numbered]];
-        $expected = ['another' => 1, 'missing' => 0, 'unknown' => $service === 'plex' ? 0 : 1];
+        $expected = ['another' => 1, 'notMatched' => 0, 'missing' => 0, 'unknown' => $service === 'plex' ? 0 : 1];
 
         self::assertSame($expected, $this->afterSync($service, $items), 'After a sync.');
         self::assertSame($expected, self::counts(EpisodeServerShows::ofKeptRead($this->afterRead($service, $items), 'Attic', $service)), 'After a read.');
@@ -175,7 +181,7 @@ final class ServerCellAndDialogCountAlikeTest extends LibraryMutationDatabaseTes
     public function testAFileTheServerGivesNoNumberCountsInBoth(): void
     {
         $items = [[1, [1], 'The Amber Gate', '1', '2024-01-01'], [2, [2], 'Salt and Copper', '2', '2024-02-01'], [2, [22], 'Salt and Copper', '2', '2024-02-01'], [3, [3], 'A Quiet Harbor', '3', '2024-03-01'], [5, [5], 'some.show.2024.05.01', '', '']];
-        $expected = ['another' => 0, 'missing' => 1, 'unknown' => 1];
+        $expected = ['another' => 0, 'notMatched' => 1, 'missing' => 0, 'unknown' => 1];
 
         $this->afterSync('jellyfin', $items);
         $this->exec("UPDATE mediaserver_entries SET volume_number = NULL, entry_number = NULL WHERE remote_id = 'r4'");
@@ -208,7 +214,7 @@ final class ServerCellAndDialogCountAlikeTest extends LibraryMutationDatabaseTes
 
     /**
      * @param list<array{int, list<int>, string, string, string}> $items
-     * @return array{another: int, missing: int, unknown: int}
+     * @return array{another: int, notMatched: int, missing: int, unknown: int}
      */
     private function afterSync(string $service, array $items): array
     {
@@ -259,6 +265,7 @@ final class ServerCellAndDialogCountAlikeTest extends LibraryMutationDatabaseTes
             new ResultHandler($this->logger),
             self::createStub(EpisodeOrderFetch::class),
             self::createStub(\App\MediaServer\EpisodeOrders\SameShowAnswerRepository::class),
+            new \App\Library\Scanner\FilesGoneFromDisk(\Tests\Support\Files\ProbeGuardFactory::probesEverything(), \Tests\Support\Config\FixedLibraryRegistry::of([])),
         );
 
         return self::assertSucceeded($planner->shownNow(
@@ -268,10 +275,10 @@ final class ServerCellAndDialogCountAlikeTest extends LibraryMutationDatabaseTes
         ));
     }
 
-    /** @return array{another: int, missing: int, unknown: int} */
+    /** @return array{another: int, notMatched: int, missing: int, unknown: int} */
     private static function counts(EpisodeServerShows $shows): array
     {
-        return ['another' => $shows->another, 'missing' => $shows->missing(), 'unknown' => $shows->unknown];
+        return ['another' => $shows->another, 'notMatched' => $shows->unmatched, 'missing' => $shows->notHeld, 'unknown' => $shows->unknown];
     }
 
     private static function path(int $file): string

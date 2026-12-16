@@ -71,6 +71,9 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
 
     private bool $catalogFails = false;
 
+    /** @var list<string> The library folders Radarr covers */
+    private array $libraries = [self::LIBRARY];
+
     /** @var list<array<string, mixed>> The history records Radarr answers, none by default */
     private array $history = [];
 
@@ -177,8 +180,9 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
             $this->seedTitle($id);
         }
 
-        $this->service()->syncChangedTitles('radarr', $this->titlePaths(10));
+        $stats = $this->service()->syncChangedTitles('radarr', $this->titlePaths(10));
 
+        self::assertSame([0, ['Movies' => 10], ['Movies' => 10]], [$stats->getFailed(), $stats->unlisted()->byConnection(), $stats->unlisted()->connectionsWithoutAny()], 'The closing line of the run says so too.');
         $warnings = $this->noMatchWarnings();
         self::assertCount(1, $warnings);
         self::assertStringStartsWith('Movies matched none of the 10 titles this scan asked it about, under /lib/Movies.', $warnings[0]);
@@ -210,7 +214,8 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
 
         $stats = $this->service()->syncChangedTitles('radarr', $this->titlePaths(11));
 
-        self::assertSame(11, $stats->getFailed());
+        self::assertSame([1, 10], [$stats->getFailed(), $stats->unlisted()->total()]);
+        self::assertSame([], $stats->unlisted()->connectionsWithoutAny());
         self::assertSame(1, $this->failures->count());
         self::assertSame(10, $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences'));
         self::assertSame([], $this->noMatchWarnings());
@@ -226,8 +231,90 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
 
         $stats = $this->service()->syncChangedTitles('radarr', $this->titlePaths(11));
 
-        self::assertSame(10, $stats->getFailed());
+        self::assertSame([0, 10], [$stats->getFailed(), $stats->unlisted()->total()]);
+        self::assertSame([], $stats->unlisted()->connectionsWithoutAny());
         self::assertSame([], $this->noMatchWarnings());
+    }
+
+    /**
+     * A library folder of ten titles of which Radarr has none gets the warning, with its own name,
+     * also where Radarr has the titles of another folder, because the path mapping may be wrong for
+     * that folder alone. The closing line of the run counts them by the folder.
+     */
+    public function testALibraryFolderWithoutAMatchWarnsWhereAnotherFolderMatches(): void
+    {
+        $this->seedSecondFolder(10);
+
+        $stats = $this->service()->syncForceForDirectories('radarr', $this->libraries, preferBulkPathLookup: true);
+
+        self::assertSame(3, $stats->getUpdated());
+        self::assertSame([['Movies' => 10], [], ['Movies' => ['/lib/Movies/Kids' => 10]]], [$stats->unlisted()->byConnection(), $stats->unlisted()->connectionsWithoutAny(), $stats->unlisted()->foldersWithoutAny()]);
+        $warnings = $this->noMatchWarnings();
+        self::assertCount(1, $warnings, implode("\n", $warnings));
+        self::assertStringStartsWith('Movies matched none of the 10 titles in /lib/Movies/Kids. It answered every request, so the usual cause is a missing or wrong path mapping.', $warnings[0]);
+        self::assertStringContainsString(SettingsPath::Connections->then('Path Mappings'), $warnings[0]);
+    }
+
+    /** A connection that has none of any folder is warned of once, and not once for each folder. */
+    public function testAConnectionWithoutAnyMatchWarnsOnceWhateverFoldersItHas(): void
+    {
+        $this->seedSecondFolder(10);
+        $this->held = [];
+
+        $stats = $this->service()->syncForceForDirectories('radarr', $this->libraries, preferBulkPathLookup: true);
+
+        self::assertSame([['Movies' => 13], []], [$stats->unlisted()->connectionsWithoutAny(), $stats->unlisted()->foldersWithoutAny()]);
+        $warnings = $this->noMatchWarnings();
+        self::assertCount(1, $warnings, implode("\n", $warnings));
+        self::assertStringStartsWith('Movies matched none of the 13 titles this scan asked it about, under /lib/Movies, /lib/Movies/Kids.', $warnings[0]);
+    }
+
+    /**
+     * A folder that was not read whole says nothing: one with a title Radarr did not answer for, one
+     * of which the pass left a title out, one with a title Radarr has, and one of nine titles.
+     */
+    public function testAFolderThatWasNotReadWholeStaysQuiet(): void
+    {
+        $this->seedSecondFolder(11);
+        $kids = array_map(static fn(int $id): string => '/lib/Movies/Kids/Kid ' . $id . ' (2002)', range(101, 111));
+        $asked = [...$this->titlePaths(3), ...$kids];
+
+        $this->storeRemoteId(111, 500);
+        $this->failingIds[500] = true;
+        $failed = $this->service()->syncChangedTitles('radarr', $asked);
+        self::assertSame([1, 10, []], [$failed->getFailed(), $failed->unlisted()->total(), $failed->unlisted()->foldersWithoutAny()]);
+        self::assertSame([], $this->noMatchWarnings(), 'Radarr did not answer for a title of the folder.');
+
+        $this->failingIds = [];
+        self::assertSame([], $this->service()->syncChangedTitles('radarr', array_slice($asked, 0, 13))->unlisted()->foldersWithoutAny());
+        self::assertSame([], $this->noMatchWarnings(), 'The pass did not ask about one title of the folder.');
+
+        self::assertSame([], $this->service()->syncForceForDirectories('radarr', $this->libraries, skipTitleIds: [111])->unlisted()->foldersWithoutAny());
+        self::assertSame([], $this->noMatchWarnings(), 'The pass left one title of the folder for later.');
+
+        $this->execute("UPDATE media_files SET deleted_at = '2026-01-01 00:00:00' WHERE id = 111");
+        self::assertSame(['/lib/Movies/Kids' => 10], $this->service()->syncChangedTitles('radarr', array_slice($asked, 0, 13))->unlisted()->foldersWithoutAny()['Movies'] ?? [], 'A title without a file is no title a scan asks about.');
+
+        $this->held[901] = $kids[10];
+        self::assertSame([], $this->service()->syncForceForDirectories('radarr', $this->libraries)->unlisted()->foldersWithoutAny());
+        self::assertSame([], $this->noMatchWarnings(), 'Radarr has the title without a file, so it knows the folder.');
+
+        $this->held[900] = $kids[0];
+        self::assertSame([], $this->service()->syncChangedTitles('radarr', array_slice($asked, 0, 13))->unlisted()->foldersWithoutAny());
+        self::assertSame([], $this->noMatchWarnings(), 'Radarr has a title of the folder.');
+    }
+
+    /** Three movies Radarr has in one library folder, and `$count` it does not have in a second one inside the first. */
+    private function seedSecondFolder(int $count): void
+    {
+        $this->libraries = [self::LIBRARY, self::LIBRARY . '/Kids'];
+        for ($id = 1; $id <= 3; $id++) {
+            $this->seedTitle($id);
+            $this->held[200 + $id] = $this->titlePath($id);
+        }
+        for ($id = 101; $id <= 100 + $count; $id++) {
+            $this->seedTrackedFile($id, '/lib/Movies/Kids/Kid ' . $id . ' (2002)/Kid ' . $id . '.mkv', 'Kid ' . $id);
+        }
     }
 
     /** An unmatched folder Radarr holds movies below warns once, naming the folder, the count and one of them. */
@@ -240,7 +327,7 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
 
         $stats = $this->service()->syncChangedTitles('radarr', [self::LIBRARY . '/Collections']);
 
-        self::assertSame(1, $stats->getFailed());
+        self::assertSame([0, 1], [$stats->getFailed(), $stats->unlisted()->total()]);
         self::assertSame([
             'Movies holds 3 movies below /lib/Movies/Collections, such as Star Wars/A New Hope (1977), and Tabularr '
             . 'reads that folder as one title. Set where its titles are with a Title Folder Exception on its library '
@@ -409,7 +496,7 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
 
         self::assertSame(1, $this->catalogDownloads());
         self::assertSame(1, $stats->getUpdated() + $stats->getUnchanged());
-        self::assertSame(2, $stats->getFailed());
+        self::assertSame([0, 2], [$stats->getFailed(), $stats->unlisted()->total()]);
         self::assertSame('101', $this->db->querySingle('SELECT remote_id FROM mediamanager_titles WHERE media_title_id = 1'));
         self::assertSame(2, $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences'));
         self::assertSame(['http://radarr.fixture/api/v3/movie/102', 'http://radarr.fixture/api/v3/movie/103'], $this->itemReads());
@@ -432,7 +519,7 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
         self::assertSame(1, $this->catalogDownloads());
         self::assertSame(1, $this->historyReads());
         self::assertSame(1, $stats->getUpdated() + $stats->getUnchanged());
-        self::assertSame(1, $stats->getFailed());
+        self::assertSame([0, 1], [$stats->getFailed(), $stats->unlisted()->total()]);
         self::assertSame(1, $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences'));
     }
 
@@ -794,7 +881,7 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
         $mappings = $this->pathMappings;
         $contexts->method('create')->willReturnCallback(static fn(string $path): ServarrContext => new ServarrContext($meta, $path, 'http://radarr.fixture', 'fixture-token', 1, 'Movies', $mappings));
         $contexts->method('extractExternalId')->willReturn(null);
-        $contexts->method('coveredLibraryPaths')->willReturn([self::LIBRARY]);
+        $contexts->method('coveredLibraryPaths')->willReturnCallback(fn(): array => $this->libraries);
         $merge = self::createStub(MetadataMergeService::class);
         $merge->method('mergeTitles')->willReturn(Result::successWithInt(0));
         $failures = $this->failures = new ServarrFetchFailureTracker();

@@ -20,8 +20,8 @@ use App\Web\Presenters\ViewEscape;
 /**
  * The dialog of the files a media server shows wrong, such as Files Plex Shows Wrong, which a media
  * server's cell in an Episode Matching card's season table and the server's line in the card's
- * warning open: each file the server shows as the wrong episode, as no episode, or as an episode
- * Tabularr cannot tell, in the order the server shows the series in now, each file on disk the server
+ * warning open: each file the server shows as the wrong episode, as no episode, which is marked Not
+ * matched, or as an episode Tabularr cannot tell, in the order the server shows the series in now, each file on disk the server
  * holds no episode of, as Missing, and each file the server lists at a path that is no longer on
  * disk, as Not on disk. The file name is the point
  * everything is compared with, so Title in Filename gives the episode title the file's own name

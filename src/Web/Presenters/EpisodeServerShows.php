@@ -13,8 +13,9 @@ use App\MediaServer\EpisodeOrders\ShownAs;
 
 /**
  * What one media server shows of one series on Metadata Matches' Episode Matching area: how many of the
- * series' files it holds, how many of them it shows as another episode or as none, how many of them
- * Tabularr cannot tell the episode of, and how many files on disk it holds no episode of. The
+ * series' files it holds, how many of them it shows as another episode, how many of them it lists and
+ * has matched to no episode, how many of them Tabularr cannot tell the episode of, and how many files
+ * on disk it holds no episode of. The
  * specials are counted apart, because Tabularr counts no special in an episode order, so no order
  * puts one right. A card's season table cell and the server's panel under it both read this one count,
  * so the two never disagree.
@@ -22,9 +23,10 @@ use App\MediaServer\EpisodeOrders\ShownAs;
 final readonly class EpisodeServerShows
 {
     /**
+     * @param int $unmatched The files it lists and has matched to no episode, which the cell calls not matched.
      * @param int $unknown The files it holds whose episode Tabularr cannot tell, which Set Episode
      *                     Order in Media Servers says Not known of.
-     * @param int $notHeld The files on disk, specials left out, that the server holds no episode of.
+     * @param int $notHeld The files on disk, specials left out, that the server holds no episode of, which the cell calls missing.
      * @param string $applyingAt When Tabularr reads the series again while the server does not show
      *                           the order Set Episode Order set yet, such as "at 10:42 AM", '' when it does.
      *                           Its counts then say nothing, so none is shown, see {@see applying()}.
@@ -56,7 +58,7 @@ final readonly class EpisodeServerShows
     /**
      * Whether the server is still applying the order Set Episode Order set to the series, which a
      * media server needs from under a minute to a few minutes for. Its files are then moving, so a
-     * read counts files as wrong, missing, or not known that are only on their way, and the card's
+     * read counts files as wrong, not matched, missing, or not known that are only on their way, and the card's
      * cell, the server's line in the card's warning, and the dialog of the files the server shows
      * wrong say so and show no count until a later read finds the server done.
      */
@@ -187,12 +189,6 @@ final readonly class EpisodeServerShows
         return $this->another + $this->unmatched;
     }
 
-    /** The files the server shows as no episode, with the files on disk it holds no episode of. */
-    public function missing(): int
-    {
-        return $this->unmatched + $this->notHeld;
-    }
-
     /** The files the server holds and shows as the right episode. */
     public function right(): int
     {
@@ -202,13 +198,15 @@ final readonly class EpisodeServerShows
     /** Whether the server shows every file on disk as the right episode, specials left out. */
     public function allCorrect(): bool
     {
-        return $this->another === 0 && $this->missing() === 0 && $this->unknown === 0;
+        return $this->wrong() === 0 && $this->notHeld === 0 && $this->unknown === 0;
     }
 
     /**
      * What a card's cell and the chip of the server's panel say of the files it does not show
      * right, each value apart, with a non-breaking space so a number never wraps apart from its
-     * word: "N wrong", "N missing", and "N not known". Empty where it shows every file right.
+     * word: "N wrong", "N not matched", "N missing", and "N not known". A file the server lists is
+     * not matched where the server has matched it to no episode, and a file is missing only where
+     * the server holds no episode of it. Empty where it shows every file right.
      *
      * @return list<string>
      */
@@ -218,7 +216,8 @@ final readonly class EpisodeServerShows
 
         return array_values(array_filter([
             $this->another > 0 ? CountFormatter::format($this->another) . $nbsp . 'wrong' : '',
-            $this->missing() > 0 ? CountFormatter::format($this->missing()) . $nbsp . 'missing' : '',
+            $this->unmatched > 0 ? CountFormatter::format($this->unmatched) . $nbsp . 'not' . $nbsp . 'matched' : '',
+            $this->notHeld > 0 ? CountFormatter::format($this->notHeld) . $nbsp . 'missing' : '',
             $this->unknown > 0 ? CountFormatter::format($this->unknown) . $nbsp . 'not' . $nbsp . 'known' : '',
         ], static fn(string $value): bool => $value !== ''));
     }

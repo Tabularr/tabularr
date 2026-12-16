@@ -10,7 +10,9 @@ use App\Library\Models\ScanStats;
 use App\Library\Scanner\ScanOutcomeSentence;
 use App\Library\ValueObjects\ScanPhase;
 use App\Library\ValueObjects\UnreachableDirectory;
+use App\MediaManager\UnlistedTitles;
 use App\MetadataProvider\MetadataProviderFailure;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Scanner\ScanPhases;
 
@@ -967,6 +969,114 @@ final class ScanOutcomeSentenceTest extends TestCase
         ]));
 
         $this->assertSame('Completed: 1 title could not be refreshed from Radarr.', $sentence);
+    }
+
+    /**
+     * A title the media manager answered it does not have is no failure, and each connection is named
+     * with its own count, because another Sonarr may have the series.
+     */
+    public function testTheTitlesEachMediaManagerDoesNotHaveAreCounted(): void
+    {
+        $sentence = ScanOutcomeSentence::forStats($this->statsWithoutAWalk([
+            new EnrichmentOutcome(ScanPhases::of('sonarr'), 40, 2, 3, unlisted: (new UnlistedTitles())->add('Lab Sonarr')->add('Anime Sonarr', 1200)),
+            new EnrichmentOutcome(ScanPhases::of('radarr'), 0, 0, 0, unlisted: (new UnlistedTitles())->add('Radarr')),
+            new EnrichmentOutcome(ScanPhases::of('lidarr'), 0, 1, 0, unlisted: (new UnlistedTitles())->add('Lidarr', 5)),
+        ]));
+
+        self::assertSame(
+            'Completed: 1 title is not in Radarr; 40 titles refreshed from Sonarr, 3 changed, 2 could not be refreshed;'
+            . ' 1 title is not in Lab Sonarr; 1,200 titles are not in Anime Sonarr;'
+            . ' 1 title could not be refreshed from Lidarr; 5 titles are not in Lidarr.',
+            $sentence,
+        );
+    }
+
+    /**
+     * A wrong path mapping has a connection answer that it has none of the titles of a run or of a
+     * library folder, which the line says with the count and where to look, and no title is counted twice.
+     *
+     * @param list<EnrichmentOutcome> $outcomes
+     */
+    #[DataProvider('managersWithoutTheirTitles')]
+    public function testAManagerThatHasNoneOfItsTitlesIsSaidWithItsCause(array $outcomes, string $expected): void
+    {
+        self::assertSame(
+            $expected . ' The usual cause is a missing or wrong path mapping. Check ' . SettingsPath::Connections->then('Path Mappings') . '.',
+            ScanOutcomeSentence::forStats($this->statsWithoutAWalk($outcomes)),
+        );
+    }
+
+    /** @return iterable<string, array{list<EnrichmentOutcome>, string}> */
+    public static function managersWithoutTheirTitles(): iterable
+    {
+        $radarr = static fn(int $refreshed, UnlistedTitles $unlisted): EnrichmentOutcome => new EnrichmentOutcome(ScanPhases::of('radarr'), $refreshed, 0, 0, unlisted: $unlisted);
+        $none = static fn(string $connection, int $titles): UnlistedTitles => (new UnlistedTitles())->add($connection, $titles)->noteNone($connection);
+        $sonarr = new EnrichmentOutcome(ScanPhases::of('sonarr'), 40, 0, 3);
+
+        yield 'none of any' => [[$radarr(0, $none('Lab Radarr', 12))], 'Completed, but Lab Radarr has none of the 12 titles Tabularr asked it about.'];
+        yield 'none of any, beside a manager that has its own' => [
+            [$sonarr, $radarr(0, $none('Lab Radarr', 1200))],
+            'Completed: 40 titles refreshed from Sonarr, 3 changed, but Lab Radarr has none of the 1,200 titles Tabularr asked it about.',
+        ];
+        yield 'two managers' => [
+            [$radarr(0, $none('Lab Radarr', 12)), new EnrichmentOutcome(ScanPhases::of('sonarr'), 0, 0, 0, unlisted: $none('Lab Sonarr', 14))],
+            'Completed, but Lab Radarr has none of the 12 titles Tabularr asked it about, and Lab Sonarr has none of the 14 titles Tabularr asked it about.',
+        ];
+        yield 'one folder' => [
+            [$radarr(10, (new UnlistedTitles())->add('Lab Radarr', 12)->noteSome('Lab Radarr')->noteFolder('Lab Radarr', '/media/Kids', 12))],
+            'Completed: 10 titles refreshed from Radarr, none changed, but Lab Radarr has none of the 12 titles in /media/Kids.',
+        ];
+        yield 'one folder and a title of another' => [
+            [$radarr(10, (new UnlistedTitles())->add('Lab Radarr', 13)->noteSome('Lab Radarr')->noteFolder('Lab Radarr', '/media/Kids', 12))],
+            'Completed: 10 titles refreshed from Radarr, none changed; 1 title in another folder is not in Lab Radarr, but Lab Radarr has none of the 12 titles in /media/Kids.',
+        ];
+        yield 'two folders' => [
+            [$radarr(10, (new UnlistedTitles())->add('Lab Radarr', 27)->noteSome('Lab Radarr')->noteFolder('Lab Radarr', '/media/Kids', 12)->noteFolder('Lab Radarr', '/media/Old', 15))],
+            'Completed: 10 titles refreshed from Radarr, none changed, but Lab Radarr has none of the 27 titles in /media/Kids and /media/Old.',
+        ];
+        yield 'a run that could not read something else as well' => [
+            [new EnrichmentOutcome(ScanPhases::of('plex'), 5, unreadPages: 2), $radarr(0, $none('Lab Radarr', 12))],
+            'Completed: 5 titles refreshed from Plex, but 2 pages that Plex was asked for could not be read, so the next run reads their libraries again.'
+            . ' Lab Radarr has none of the 12 titles Tabularr asked it about.',
+        ];
+    }
+
+    /** One pass of a scan found none of the titles and another found some, so the manager does not lack them all, and only the count stands. */
+    public function testAManagerThatHadATitleInAnotherPassIsNotSaidToHaveNone(): void
+    {
+        $stats = $this->statsWithoutAWalk([
+            new EnrichmentOutcome(ScanPhases::of('radarr'), 0, 0, 0, unlisted: (new UnlistedTitles())->add('Lab Radarr', 12)->noteNone('Lab Radarr')),
+            new EnrichmentOutcome(ScanPhases::of('radarr'), 3, 0, 0, unlisted: (new UnlistedTitles())->noteSome('Lab Radarr')),
+        ]);
+
+        self::assertSame('Completed: 3 titles refreshed from Radarr, none changed; 12 titles are not in Lab Radarr.', ScanOutcomeSentence::forStats($stats));
+    }
+
+    /** A recheck and a scan that walked files say the same of a manager that has none of its titles. */
+    public function testARecheckAndAPlainScanSayTheSameOfAManagerThatHasNone(): void
+    {
+        $says = ', but Lab Radarr has none of the 12 titles Tabularr asked it about. The usual cause is a missing or wrong path mapping. Check ' . SettingsPath::Connections->then('Path Mappings') . '.';
+        $outcome = new EnrichmentOutcome(ScanPhases::of('radarr'), 0, 0, 0, unlisted: (new UnlistedTitles())->add('Lab Radarr', 12)->noteNone('Lab Radarr'));
+        $plain = new ScanStats();
+        $plain->addEnrichmentOutcome($outcome);
+        $recheck = new ScanStats();
+        $recheck->recordRecheck();
+        $recheck->addEnrichmentOutcome($outcome);
+
+        self::assertSame(['Completed' . $says, 'Completed' . $says], [ScanOutcomeSentence::forStats($plain), ScanOutcomeSentence::forStats($recheck)]);
+    }
+
+    public function testARecheckCountsTheTitlesAMediaManagerDoesNotHaveApart(): void
+    {
+        $stats = new ScanStats();
+        $stats->recordRecheck();
+        $stats->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('sonarr'), 120, 1, 0, unlisted: (new UnlistedTitles())->add('Sonarr', 3)));
+        $stats->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('radarr'), 0, 0, 0, unlisted: (new UnlistedTitles())->add('Radarr')));
+
+        self::assertSame(
+            'Completed: 1 title is not in Radarr; 120 titles checked against Sonarr, none corrected, 1 could not be checked; 3 titles are not in Sonarr.',
+            ScanOutcomeSentence::forStats($stats),
+        );
     }
 
     public function testPhasesThatAllFoundNothingAreNamed(): void

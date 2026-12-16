@@ -1002,7 +1002,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
     /**
      * The planner's item 6 of round 2 (owner, 2026-12-12): while a server does not show the order Set
      * Episode Order set yet, its series' card says that the server is still applying the order and when
-     * Tabularr reads it again, and gives no wrong, missing, or not known count, because the server is
+     * Tabularr reads it again, and gives no wrong, not matched, missing, or not known count, because the server is
      * moving the files. Once the server shows the same files otherwise at two reads in a row, or the
      * follow-up ends, the count is the read's own again.
      */
