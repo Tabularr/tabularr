@@ -76,6 +76,14 @@ All notable changes to this project are documented here. The format follows
   Titles sets the title stored inside a video file, which often holds a release name, to its episode
   or movie title, or clears it.
 
+- **Tasks — Find Low Bitrate for Resolution, Find Interlaced Videos, Find Duplicate Episode Files, and
+  Find Duplicate Movie Files.** Find Low Bitrate for Resolution lists videos whose bitrate is under the
+  lowest bitrate set for their resolution, with figures from Apple's streaming guidance for H.264 and a
+  smaller share of them for HEVC, AV1, and VP9, which you can change in its options. Find Interlaced
+  Videos lists videos that MediaInfo reads as interlaced, or as partly interlaced. Find Duplicate
+  Episode Files and Find Duplicate Movie Files list the files of an episode or a film that another file
+  holds too in the same picture, and leave out a copy at another resolution, in HDR beside SDR, or of
+  another edition, such as a director's cut, because you keep those on purpose.
 - **Tasks — Keep Tracks, Choose Parts, and Open in Edit Subtitles adjust more outputs that wait in
   Staged Files.** Keep Tracks, in the row's Outputs of Remove Audio Tracks, Remove Subtitle Tracks,
   Remove Audio in Other Languages, and Remove Subtitles in Other Languages, lists each track the task
@@ -564,11 +572,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — Get Recent Changes from Managers and Servers ends With errors when a media server
+  does not answer.** A run in which Plex, Jellyfin, or Emby did not answer some of the requests for
+  the titles it reads after the last connection, such as a server that stopped during the reads,
+  ended Completed although it had not read those titles. Such a run now ends With errors, and its
+  message says, for example, "Lab Jellyfin did not answer 10 of the requests for the titles it read
+  by themselves, so the next run reads those titles again." The message of a run whose reads of the
+  titles a server's recent changes name failed now says that the server did not answer, as in "Lab
+  Jellyfin did not answer 8 of the requests for the 26 titles its recent changes name, so the next
+  run reads those changes again."
 - **MediaInfo — An MP4 whose edit list starts late counts the frames it holds.** MediaInfo counts the
   frames of such a file from 0 of its clock, as 17,263 frames for two minutes of film that start at
   10:00, and the Frame Count column and a filter on it showed that number. A read now counts the
   frames of the video's own length at its frame rate, 2,877 there, and the update corrects the stored
-  files without reading them again.
+  files without reading them again. A variable frame rate MP4 keeps the count MediaInfo gives it,
+  because MediaInfo counts the frames such a file holds.
 - **Tasks — A deferred title says what holds it.** In a task's title list, a title whose folder waits
   for a file in use now names the file and what was found, such as the media server playing it,
   where it named only the file, and a title whose files a task deferred names the first file that
@@ -580,7 +598,9 @@ All notable changes to this project are documented here. The format follows
   Allow Setting Folder Times off, or in a folder that did not let Tabularr set its time, Plex kept
   the subtitle files beside the moved videos at the old folder, where they did not play. Once the
   task is over and Plex lists the title at its new folder, Tabularr now asks Plex to refresh that
-  one title's metadata, which reads the subtitles again.
+  one title's metadata, which reads the subtitles again. A task waits for Plex to list the moved
+  titles at most one minute after Plex last listed one of them, so a task that moved 40 titles that
+  Plex does not list waits one minute in all rather than one minute for each title.
 - **Connections — A movie loose in a library's folder appears in Plex after Write NFO Files.** Plex was not asked
   to read the NFO file of a movie that lies directly in a library's own folder, so the movie appeared
   only at Plex's own next library scan. Once a run of Write NFO Files is over, each such library now

@@ -1,6 +1,6 @@
-/* Font Awesome Free 6.5.1 solid, cut by tools/site-icons/build.py to the 204 glyphs a page
+/* Font Awesome Free 6.5.1 solid, cut by tools/site-icons/build.py to the 208 glyphs a page
    of the website can show. Icons: CC BY 4.0. Font: SIL OFL 1.1. https://fontawesome.com/license/free
-   icons.woff2 sha256: d836f0e8fecf07b76526ace3a5b61f49f9f97ebe5cc31bcb49cf0dba4e20c6df */
+   icons.woff2 sha256: e8e44041b3aaafa4f504427f87c7eacd76b0f6f7ec7bc98a67033eb4f3c87ddf */
 @font-face { font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-display: block; src: url("icons.woff2") format("woff2"); }
 /* stylelint-disable-next-line font-family-no-missing-generic-family-keyword -- a generic family would draw an icon's codepoint as a box. */
 .fa-solid { display: inline-block; font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-variant: normal; line-height: 1; text-rendering: auto; }
@@ -20,6 +20,7 @@
 .fa-backward-step::before { content: "\f048"; }
 .fa-bandage::before { content: "\f462"; }
 .fa-bars::before { content: "\f0c9"; }
+.fa-bars-staggered::before { content: "\f550"; }
 .fa-bell::before { content: "\f0f3"; }
 .fa-binoculars::before { content: "\f1e5"; }
 .fa-bolt::before { content: "\f0e7"; }
@@ -50,6 +51,7 @@
 .fa-clipboard-question::before { content: "\e4e3"; }
 .fa-clock::before { content: "\f017"; }
 .fa-clock-rotate-left::before { content: "\f1da"; }
+.fa-clone::before { content: "\f24d"; }
 .fa-closed-captioning::before { content: "\f20a"; }
 .fa-cloud-arrow-down::before { content: "\f0ed"; }
 .fa-code::before { content: "\f121"; }
@@ -102,6 +104,7 @@
 .fa-font::before { content: "\f031"; }
 .fa-forward::before { content: "\f04e"; }
 .fa-gauge::before { content: "\f624"; }
+.fa-gauge-simple::before { content: "\f629"; }
 .fa-gear::before { content: "\f013"; }
 .fa-gears::before { content: "\f085"; }
 .fa-globe::before { content: "\f0ac"; }
@@ -130,6 +133,7 @@
 .fa-lock-open::before { content: "\f3c1"; }
 .fa-magnifying-glass::before { content: "\f002"; }
 .fa-magnifying-glass-plus::before { content: "\f00e"; }
+.fa-masks-theater::before { content: "\f630"; }
 .fa-minus::before { content: "\f068"; }
 .fa-mobile-screen::before { content: "\f3cf"; }
 .fa-network-wired::before { content: "\f6ff"; }

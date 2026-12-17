@@ -2067,6 +2067,11 @@
             "description": "Every file the library holds of a title goes to the trash with the NFO files of its folders, and the folders left empty are removed. The series, movie, or album can also be removed from its media manager so it is not downloaded again.",
             "icon": "fa-folder-minus"
         },
+        "b055f6c7": {
+            "label": "Find Duplicate Episode Files",
+            "description": "Lists episode files whose episode another video file holds too, at the same resolution and dynamic range.",
+            "icon": "fa-clone"
+        },
         "b299c95a": {
             "label": "Get Latest from Emby",
             "description": "Emby data is read again for every library in scope that overlaps a Tabularr library. No file discovery, MediaInfo, Plex, or Jellyfin work runs.",
@@ -2081,6 +2086,11 @@
             "label": "Purge Scanned Data",
             "description": "The scanned data of one library, one library path, a work folder, the files no library claims, the empty titles, or the albums without audio or video is deleted for good, a library a batch at a time. The libraries, their settings, the files on disk, and the copies in the trash stay. It starts once you confirm a purge on the Settings → Libraries page or the Settings → Database page.",
             "icon": "fa-fire"
+        },
+        "b54ea11e": {
+            "label": "Find Duplicate Movie Files",
+            "description": "Lists movie files whose film another video file holds too, in the same edition, resolution, and dynamic range.",
+            "icon": "fa-masks-theater"
         },
         "b5c1ca5e": {
             "label": "Rename Temporary Episode Titles",
@@ -2277,6 +2287,11 @@
             "description": "Files in the trash that no record names are listed, so Trash can show them. A run can record them, so Restore can put them back, or delete them.",
             "icon": "fa-dumpster"
         },
+        "ee821e77": {
+            "label": "Find Low Bitrate for Resolution",
+            "description": "Lists videos whose bitrate is under the lowest bitrate set for their resolution and codec.",
+            "icon": "fa-gauge-simple"
+        },
         "f1a3180f": {
             "label": "Export Library List",
             "description": "Every title and file the library held on a day is written as CSV files with the IDs of each title, beside the list files Radarr, Sonarr, and Lidarr import.",
@@ -2306,6 +2321,11 @@
             "label": "Change Media Location",
             "description": "Tabularr follows files you moved to a new location. Every stored path under the current location takes the new one, so files keep their history, MediaInfo, and matches, nothing is rescanned, and no file on disk moves.",
             "icon": "fa-folder-tree"
+        },
+        "f75a07c5": {
+            "label": "Find Interlaced Videos",
+            "description": "Lists videos that MediaInfo reads as interlaced, or as mixed, partly interlaced and partly progressive.",
+            "icon": "fa-bars-staggered"
         },
         "f85b4440": {
             "label": "Check Keyframe Gaps",

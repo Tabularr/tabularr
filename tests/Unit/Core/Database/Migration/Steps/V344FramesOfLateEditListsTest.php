@@ -84,6 +84,23 @@ final class V344FramesOfLateEditListsTest extends TestCase
         self::assertSame($expected, $this->frames());
     }
 
+    /**
+     * A variable frame rate track holds the frames MediaInfo counted in it, because MediaInfo counts
+     * them from the track itself, 2,400 of 2,400 in the lab's copy, and its frame rate is that count
+     * over the track's own length rounded to three decimals. Two hours of 172,805 frames read 24.001
+     * frames a second, whose product with 7,200 s is 172,807, so the step leaves such a track and its
+     * file as they are.
+     */
+    public function testAVariableFrameRateTrackKeepsTheFramesMediaInfoCounted(): void
+    {
+        $this->exec("INSERT INTO media_files (id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (7, '/films/7.mp4', '7.mp4', 'mp4', 1, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO mediainfo_general_tracks (media_file_id, source_mtime, source_size, duration, frame_count, created_at, updated_at) VALUES (7, 1, 1, 7800.0, 172805, '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO mediainfo_video_tracks (media_file_id, duration, delay, frame_rate, frame_rate_mode, frame_count, extra_json, misc_json) VALUES (7, 7800.0, 600.0, 24.001, 'VFR', 172805, '{\"Source_Delay\":\"600000\"}', '{\"Source_Duration\":\"7200.000\"}')");
+
+        self::assertTrue($this->apply(new V344FramesOfLateEditLists()));
+        self::assertSame([7 => [172805, 172805]], $this->frames());
+    }
+
     private static function sql(int|string|null $value): string
     {
         return match (true) {
