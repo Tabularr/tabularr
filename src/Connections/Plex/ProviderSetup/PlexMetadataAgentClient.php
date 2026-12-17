@@ -177,16 +177,6 @@ class PlexMetadataAgentClient
     }
 
     /**
-     * Refresh All Metadata of a library. A scan alone asks no provider about what is there.
-     *
-     * @return Result<mixed>
-     */
-    public function refreshAll(string $baseUrl, #[\SensitiveParameter] string $token, string $libraryKey): Result
-    {
-        return $this->send('GET', $baseUrl, $token, '/library/sections/' . rawurlencode($libraryKey) . '/refresh', ['force' => '1']);
-    }
-
-    /**
      * @param array<string, string> $query
      * @return Result<array<array-key, mixed>>
      */

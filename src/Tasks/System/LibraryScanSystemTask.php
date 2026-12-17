@@ -102,6 +102,8 @@ class LibraryScanSystemTask implements ExecutableTask
          * once. Optional for the tests, and the container names it.
          */
         private readonly ?ConnectionRunWatch             $runWatch = null,
+        /** Queues the scan after the write of the files this scan left, which the container names. */
+        private readonly ?StillWrittenScanLauncher       $stillWrittenScans = null,
     ) {}
 
     /** @return Result<null> */
@@ -331,6 +333,7 @@ class LibraryScanSystemTask implements ExecutableTask
         if ($narrowedToPaths) {
             $this->refreshedPictures->askAgain($gates, array_values($resolvedPaths));
         }
+        $this->stillWrittenScans?->queue($stats->getStillWrittenPaths(), $context->getJobId());
         // A library is settled only when this run walked all of its paths.
         $this->owedRefreshSettler->settleScan($gates, array_values($resolvedPaths));
         $this->libraryChangeBroadcaster->afterScanLedger(
@@ -341,8 +344,8 @@ class LibraryScanSystemTask implements ExecutableTask
         );
         // A person's decision on Metadata Matches reaches the media servers that take the Tabularr
         // Metadata Provider's text once the fetch it queued is done.
-        foreach (TaskJob::decidedTitlesOf($config) as $titleId => $titleFolder) {
-            $this->providerTextRefresh->refresh($titleId, $titleFolder);
+        foreach (array_keys(TaskJob::decidedTitlesOf($config)) as $titleId) {
+            $this->providerTextRefresh->refresh($titleId);
         }
 
         // The run's one closing sentence rides on the summary rather than as the Result's

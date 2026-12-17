@@ -32,6 +32,7 @@ use App\Config\Model\MetadataSource;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
 use App\Connections\Registry\ConnectionDataClear;
+use App\Connections\Registry\ConnectionFolderTimes;
 use App\Connections\Registry\ConnectionOutage;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypeCatalog;
@@ -304,6 +305,9 @@ $missingActions = ViewEscape::jsonAttribute([
                                       <?php endif; ?>
                                       <?php if (ConnectionTypeCatalog::keepsDetails($type)): ?>
                                       data-conn-details-kept="<?= ViewEscape::escape(DetailsKept::fromStored($conn['details_kept'] ?? null)->value) ?>"
+                                      <?php endif; ?>
+                                      <?php if (ConnectionTypeCatalog::setsFolderTimes($type)): ?>
+                                      data-conn-folder-times="<?= ($conn[ConnectionFolderTimes::FIELD] ?? true) === false ? '0' : '1' ?>"
                                       <?php endif; ?>
                                       <?php if ($followsKinds !== []): ?>
                                       data-conn-follows="<?= ViewEscape::jsonAttribute((object) Connection::followsFrom($conn['follows'] ?? null, $type)) ?>"

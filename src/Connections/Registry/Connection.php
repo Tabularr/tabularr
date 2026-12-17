@@ -64,6 +64,10 @@ final readonly class Connection
      *        Tabularr holds, and a kind the map leaves out follows whichever connection the
      *        service's own settings name, which the subtitle manager's adapter reads. Every other
      *        role holds none.
+     * @param bool $folderTimes whether Tabularr sets the modified time of a title folder it moved or
+     *        renamed, or asked a media manager to rename, which only a type whose descriptor says
+     *        {@see ConnectionTypeDescriptor::$setsFolderTimes} offers. It is on unless a person
+     *        turns it off, see {@see ConnectionFolderTimes}.
      */
     public function __construct(
         public string $id,
@@ -84,6 +88,7 @@ final readonly class Connection
         public string $signedInDevice = '',
         public DetailsKept $detailsKept = DetailsKept::Standard,
         public array $follows = [],
+        public bool $folderTimes = true,
     ) {}
 
     /** The URL the connection's API answers at: its type's fixed base URL, else its own address. */
@@ -139,6 +144,12 @@ final readonly class Connection
     public static function signedInKeyRecord(#[\SensitiveParameter] string $key): string
     {
         return hash('sha256', $key);
+    }
+
+    /** Whether Tabularr sets the modified time of a title folder it moved or renamed, for this server. */
+    public function setsFolderTimes(): bool
+    {
+        return $this->folderTimes && ConnectionTypeCatalog::setsFolderTimes($this->type);
     }
 
     /** Whether the app may make this change in the service. A task asks before its first write. */
@@ -220,7 +231,8 @@ final readonly class Connection
      *     address: string, port: int, ssl: bool,
      *     base_url: string, api_key: string, web_url: string,
      *     path_mappings: list<array{remote: string, local: string}>, scan_requests?: string, allowed_changes?: list<string>,
-     *     signed_in_key_sha256?: string, signed_in_device?: string, details_kept?: string, follows?: array<string, string>
+     *     signed_in_key_sha256?: string, signed_in_device?: string, details_kept?: string, follows?: array<string, string>,
+     *     folder_times?: bool
      * }
      */
     public function toArray(): array
@@ -249,6 +261,9 @@ final readonly class Connection
         }
         if (ConnectionTypeCatalog::followsKinds($this->type) !== []) {
             $connection['follows'] = $this->follows;
+        }
+        if (ConnectionTypeCatalog::setsFolderTimes($this->type)) {
+            $connection[ConnectionFolderTimes::FIELD] = $this->folderTimes;
         }
         if ($this->signedInKeySha256 !== '') {
             $connection['signed_in_key_sha256'] = $this->signedInKeySha256;
@@ -307,7 +322,7 @@ final readonly class Connection
      *     name: string, type: string, enabled: bool, address: string, port: int,
      *     ssl: bool, base_url: string, api_key: string, web_url: string,
      *     path_mappings?: list<array{remote: string, local: string}>, scan_requests?: string, allowed_changes?: list<string>, details_kept?: string,
-     *     follows?: array<string, string>, signed_in_key_sha256?: string, signed_in_device?: string
+     *     follows?: array<string, string>, folder_times?: false, signed_in_key_sha256?: string, signed_in_device?: string
      * }
      */
     public function toConfigArray(): array
@@ -339,6 +354,10 @@ final readonly class Connection
         // A kind that follows what the service's own settings name is written as nothing.
         if ($this->follows !== []) {
             $config['follows'] = $this->follows;
+        }
+        // On is what a connection holds when config.json names nothing, so only off is written.
+        if (!$this->folderTimes && ConnectionTypeCatalog::setsFolderTimes($this->type)) {
+            $config[ConnectionFolderTimes::FIELD] = false;
         }
         if ($this->signedInKeySha256 !== '') {
             $config['signed_in_key_sha256'] = $this->signedInKeySha256;

@@ -92,6 +92,21 @@ final class SourceProbeTest extends TestCase
         self::assertNull(SourceFacts::parse('start:x video:0'));
     }
 
+    /**
+     * ffprobe's length of the file runs from its first picture or sound, which an MP4 whose edit
+     * list starts late plays for, and a session keeps it for its restarts.
+     */
+    public function testTheAnswerGivesTheLengthOfTheFileWhereFfprobeHasOne(): void
+    {
+        $facts = SourceProbe::parse('{"streams":[{"codec_type":"video","codec_name":"h264"}],"format":{"start_time":"9.978000","duration":"600.125000"}}');
+
+        self::assertNotNull($facts);
+        self::assertEqualsWithDelta(600.125, $facts->length, 1e-9);
+        self::assertEquals($facts, SourceFacts::parse($facts->serialize()));
+        self::assertNull(SourceProbe::parse('{"streams":[],"format":{"start_time":"1.4","duration":"N/A"}}')?->length);
+        self::assertNull(SourceFacts::parse('start:1.500000 video:0')?->length, 'A session kept before the length still reads.');
+    }
+
     public function testFfprobeIsAskedForTheStartAndTheVideoTracksAlone(): void
     {
         $argv = [];
@@ -105,7 +120,7 @@ final class SourceProbeTest extends TestCase
 
         $facts = (new SourceProbe(self::createStub(LoggerInterface::class), ToolPaths::offPath(), $runner))->read('/media/100% rec!.ts');
 
-        self::assertSame(['ffprobe', '-v', 'quiet', '-show_entries', 'format=start_time:stream=codec_type,codec_name,nb_frames:stream_disposition=attached_pic,still_image', '-print_format', 'json', '/media/100% rec!.ts'], $argv);
+        self::assertSame(['ffprobe', '-v', 'quiet', '-show_entries', 'format=start_time,duration:stream=codec_type,codec_name,nb_frames:stream_disposition=attached_pic,still_image', '-print_format', 'json', '/media/100% rec!.ts'], $argv);
         self::assertSame('start:40001.400000 video:-', $facts->serialize());
     }
 }

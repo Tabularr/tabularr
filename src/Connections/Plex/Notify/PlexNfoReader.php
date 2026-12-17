@@ -27,10 +27,9 @@ use Override;
  * agent is Plex NFO Movie or Plex NFO Series, or a custom agent holding one of them.
  *
  * A refresh of the movie or the show reads its files, the show's with its episodes', where a scan does
- * not (Plex 1.43.3, 2026-11-23). Where Plex holds no item of the title in such a library, a forced scan of
- * the folder adds it and reads its files. A folder the title shares is scanned without force, because a
- * forced scan refreshes every item in it, and one at or above a library's own folder is not scanned, as
- * {@see PlexFolderRefresh} keeps every such request out.
+ * not (Plex 1.43.3, 2026-11-23). Where Plex holds no item of the title in such a library, a plain scan
+ * of the folder adds it and reads its files (Plex 1.43.6.11212, 2026-12-16). A folder at or above a
+ * library's own folder is not scanned, as {@see PlexFolderRefresh} keeps every such request out.
  */
 final class PlexNfoReader implements MediaServerNfoReader
 {
@@ -92,13 +91,8 @@ final class PlexNfoReader implements MediaServerNfoReader
                 unset($holding[$item['library']]);
             }
         }
-        // A forced scan refreshes every item of the folder, so it is kept to a folder of the title's alone.
-        $forced = [];
-        foreach ($title->ownFolder ? $holding : [] as $key => $folder) {
-            $forced[$key] = in_array((string) $key, PlexSectionIndex::sectionKeysAbove($folder, $sections), true);
-        }
         foreach ($holding as $key => $folder) {
-            $scanned = $this->folderRefresh->refresh($connection, $baseUrl, (string) $key, $folder, $forced[$key] ?? false, MediaServerSender::NfoRead)->log($this->resultHandler, __METHOD__);
+            $scanned = $this->folderRefresh->refresh($connection, $baseUrl, (string) $key, $folder, MediaServerSender::NfoRead)->log($this->resultHandler, __METHOD__);
             if ($scanned->isFailure()) {
                 return $scanned;
             }

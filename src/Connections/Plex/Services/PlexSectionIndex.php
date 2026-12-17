@@ -159,26 +159,6 @@ final class PlexSectionIndex
     }
 
     /**
-     * The sections that hold the path below one of their folders, and none of whose folders the
-     * path is or holds. A forced refresh of a section's folder would refresh the whole section.
-     *
-     * @param list<array{key: string, locations: list<string>}> $sections
-     * @return list<string>
-     */
-    public static function sectionKeysAbove(string $path, array $sections): array
-    {
-        $normalizedPath = self::slashes($path);
-
-        return self::matchingSectionKeys($path, array_values(array_filter(
-            $sections,
-            static fn(array $section): bool => !array_any(
-                $section['locations'],
-                static fn(string $location): bool => PathNormalizer::isUnderRemoteRoot(self::slashes($location), $normalizedPath),
-            ),
-        )));
-    }
-
-    /**
      * The sections that hold both paths under two of their locations.
      *
      * @param list<array{key: string, locations: list<string>}> $sections

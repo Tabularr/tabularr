@@ -27,6 +27,12 @@ interface MediaServerNotifyClient extends ConnectionPort
     public function asksDifferentlyBesideACopy(): bool;
 
     /**
+     * Whether the server is sent one library scan of a title's folder for every folder inside it
+     * that changed, which Plex walks alone however deep the change lies.
+     */
+    public function asksForTitleFolders(): bool;
+
+    /**
      * The request of {@see requests()} that waits for the end of a run, made again from its key
      * after the run's process ended, or null for a key the client does not know.
      *

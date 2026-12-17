@@ -32,7 +32,13 @@ use Override;
  * but the provider stands ahead of the primary provider. Each kind of library has an agent of its
  * own, because Plex gives an agent one primary provider, and that provider names one kind of item.
  * A checked library that is on the app's agent already is left as it is, and is neither changed nor
- * failed in the report, because setting the agent again would start another refresh of it.
+ * failed in the report.
+ *
+ * Tabularr never asks Plex for a metadata refresh of a library, so giving a library the agent changes
+ * nothing that Plex shows yet: Plex queued no metadata refresh and no library scan for it on a library
+ * of 230 shows (Plex 1.43.6.11212, 2026-12-16), and each item takes the provider's text at its own next
+ * metadata refresh. {@see refreshItems()} is the metadata refresh of single items by their rating keys,
+ * which a decision on Metadata Matches sends for the one title a person confirmed.
  * See docs/METADATA_PROVIDERS.md "The Tabularr Metadata Provider".
  */
 final class PlexProviderSetup implements MediaServerProviderSetup
@@ -185,8 +191,8 @@ final class PlexProviderSetup implements MediaServerProviderSetup
                 if ($ofKind === [] && $type !== 'show') {
                     continue;
                 }
-                // The libraries of TV shows may have taken their agent and started a refresh already,
-                // so a refusal of the agent of movies leaves the movies and keeps what changed.
+                // The libraries of TV shows may have taken their agent already, so a refusal of the
+                // agent of movies leaves the movies and keeps what changed.
                 $refused ??= $agent;
                 foreach ($ofKind as $section) {
                     $failed[$section['title']] = $agent->getMessage();
@@ -206,7 +212,7 @@ final class PlexProviderSetup implements MediaServerProviderSetup
             foreach ($ofKind as $section) {
                 [$stand, $agentName] = self::stand($section, $ours, $nowAgents->getValue(), $providers->getValue(), $names, $kind);
                 // A library on the agent already is left as it is, as the agent made already is, so
-                // Plex is asked neither to set the agent again nor to refresh the whole library.
+                // Plex is not asked to set the agent again.
                 if ($stand === ProviderLibraryStand::Added) {
                     continue;
                 }
@@ -358,7 +364,7 @@ final class PlexProviderSetup implements MediaServerProviderSetup
             : array_find($agents->getValue(), static fn(PlexMetadataAgent $agent): bool => $agent->id === $agentId);
     }
 
-    /** Why a library did not take the agent, or '' when it has it and refreshes. */
+    /** Why a library did not take the agent, or '' when it has it. */
     private function giveAgent(string $baseUrl, #[\SensitiveParameter] string $token, string $libraryKey, int $agentId, string $primary): string
     {
         $set = $this->agents->setAgent($baseUrl, $token, $libraryKey, $primary, $agentId);
@@ -370,9 +376,22 @@ final class PlexProviderSetup implements MediaServerProviderSetup
         if ($section === null || $section['agent'] !== $primary || $section['agent_id'] !== $agentId) {
             return 'Plex did not keep the agent.';
         }
-        $refreshed = $this->agents->refreshAll($baseUrl, $token, $libraryKey);
+        return '';
+    }
 
-        return $refreshed->isFailure() ? 'It has the agent, and the refresh did not start. ' . $refreshed->getMessage() : '';
+    #[Override]
+    public function refreshItems(Connection $connection, string $baseUrl, array $remoteIds): Result
+    {
+        $held = 0;
+        foreach ($remoteIds as $ratingKey) {
+            $asked = $this->plex->refreshItem($baseUrl, $connection->apiKey, $ratingKey);
+            if ($asked->isFailure()) {
+                return $asked;
+            }
+            $held += $asked->getValue() ? 1 : 0;
+        }
+
+        return Result::successWithInt($held, '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** The provider an agent of this type of library holds: the address itself for TV shows, its provider of movies for movies. */

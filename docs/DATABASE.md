@@ -336,7 +336,9 @@ rule to. R114 sets every kept check to wait again, because the rules that read a
 changed after many were settled, and takes away the checks of videos that are gone. R119 takes away
 the settled checks, and the speech profiles, of every video whose MediaInfo track delays say its clock
 starts half a second or more from 0, because they were read on that clock before the player counted
-from 0, and has the New Subtitles rows of those checks read again. It is safe to
+from 0, and has the New Subtitles rows of those checks read again. R120 does the same for every
+video whose MediaInfo gives no track delay, whose start the player and the speech reader take from
+ffprobe, which a step does not run. It is safe to
 empty, because a lost check is asked for again. SUBTITLE_MANAGER.md
 "Sync to Audio" describes it.
 
@@ -533,6 +535,18 @@ of which holds two or more live video or audio files, so Rebuild Episode Matches
 those series alone again after the update and a copy of an episode's file named for another episode
 is judged then. It changes no match, and every other series keeps its key. METADATA_PROVIDERS.md
 "Copies of an episode's file" has the rules of a copy.
+
+`V341LengthsOnThePlayersClock` takes the start of a clock that starts half a second or more from 0
+off the stored length of each file, and off its subtitle tracks' lengths, where that length holds
+the start and the longest video or audio track, as `LateClockLength` does for a MediaInfo read, so an
+MKV that ffmpeg cut out of a longer recording keeps the length it plays for, and gives such a file the
+bit rate of that length, which MediaInfo gives as the file's size over its length.
+
+`V342StartsOfLateEditLists` gives each stored video and audio track that MediaInfo gave no delay the
+`Source_Delay` and `Source_Duration` its read stored, which is how MediaInfo gives the start of an MP4
+whose edit list starts late, and then takes that start off the file's length, and gives the file the
+bit rate of that length, by V341's rule. It reads every stored video and audio track once, which takes
+well under a second on a large library.
 
 ### Change journal
 

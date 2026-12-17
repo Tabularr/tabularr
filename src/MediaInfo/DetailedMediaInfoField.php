@@ -44,6 +44,13 @@ enum DetailedMediaInfoField: string
     /** A video track's HDR Format and its compatibility. */
     case VideoHdrFormat = 'video_hdr_format';
 
+    /**
+     * The file's length and each subtitle track's length, which count from the start of a clock
+     * that starts far from 0 only once a read gave the video track's delay, as
+     * {@see LateClockLength} reads them.
+     */
+    case Length = 'length';
+
     /** @var array<string, self> Each stored column, as `table.column`, that a fast read can get wrong, and its field. */
     private const array COLUMNS = [
         'audio.format'                     => self::AudioFormat,
@@ -68,6 +75,8 @@ enum DetailedMediaInfoField: string
         'video.delay_source'               => self::VideoDelay,
         'video.hdr_format'                 => self::VideoHdrFormat,
         'video.hdr_format_compatibility'   => self::VideoHdrFormat,
+        'general.duration'                 => self::Length,
+        'text.duration'                    => self::Length,
     ];
 
     /**
@@ -107,7 +116,7 @@ enum DetailedMediaInfoField: string
     {
         return match ($this) {
             self::AudioFormat, self::AudioChannelLayout, self::AudioBitRate, self::AudioDelay, self::AudioServiceKind => true,
-            self::VideoFrameRate, self::VideoFrameCount, self::VideoDelay, self::VideoHdrFormat => false,
+            self::VideoFrameRate, self::VideoFrameCount, self::VideoDelay, self::VideoHdrFormat, self::Length => false,
         };
     }
 }

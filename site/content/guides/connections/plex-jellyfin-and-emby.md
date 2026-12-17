@@ -35,7 +35,7 @@ covers:
 
 A media server knows how it presents each title: its name and summary there, its ratings, genres, labels, and collections, its editions, and whether it can find each file. A connection reads that for every title Tabularr tracks, and the *Media Table* gains a column group per server.
 
-In return, the server can hear about each change Tabularr makes. With *Scan Requests* on, when a task renames, moves, or replaces a file, Tabularr asks every server that holds the folder to look at that folder, and nothing else.
+In return, the server can hear about each change Tabularr makes. With *Scan Requests* on, when a task renames, moves, or replaces a file, Tabularr asks every server that holds the folder for a library scan of that title's folder, which reads the disk for what was added, moved, or removed, and for no metadata refresh.
 
 | Server | Port |
 |---|---|
@@ -68,12 +68,13 @@ Before the first scan, *Setup* asks your servers how many movies, episodes, and 
 | *Enabled* | On for a new connection. Off keeps the connection and its data, and Tabularr asks nothing of the server. |
 | *Use SSL* | Off for a new connection. Turn it on for a server that answers only on `https://`. |
 | *Scan Requests* | Labeled with the server's name, such as Plex Scan Requests. It asks the server to scan a folder when its files change, so new files appear there without waiting for the server's own scan. *Off* is the default, and a later section explains the choices. |
+| *Allow Setting Folder Times* | Plex only, on for a new connection. When Tabularr moves or renames a title folder, or asks Sonarr or Radarr to rename one, it sets the modified time of the folder and the folders inside it, because Plex reads the subtitle files beside the videos again only in a folder whose modified time changed. [Connections](/manual/settings/connections#allow-setting-folder-times) says more. |
 | *Allow Writing Watch History* | Lets {task:56b77da5} put a saved watch history back on this server, and lets {task:79e7bc1a} put back the marks an order change moved. Off until you turn it on. {task:eaed39c0} only reads and works without it. |
 | *Allow Setting Episode Orders* | Plex only. Lets {task:79e7bc1a} set the order a series follows. Off until you turn it on. The preview works without it. |
 | *Allow Changing Library Agents* | Plex only. Lets *Add to Plex* on {page:Settings.Metadata} give the libraries you check another metadata agent, as [Tabularr Metadata Provider](tabularr-metadata-provider.md) shows step by step. Off until you turn it on. |
 | *Allow Locking Metadata* | Lets {task:20c92dd9} and {task:f716a4f8} lock and unlock titles and summaries. Off until you turn it on. A dry run works without it. |
 
-The four rows that start with Allow are the connection's permissions, which stand under a heading with the server's name, such as Plex Permissions. Each says what Tabularr may change in the server, and reading needs none.
+The four rows from *Allow Writing Watch History* on are the connection's permissions, which stand under a heading with the server's name, such as Plex Permissions. Each says what Tabularr may change in the server, and reading needs none.
 
 *Save Connection* tests the server before it saves, and it stays disabled until that test and the save have answered. If the server is down right now, the test fails, and pressing *Save Connection* again without changing anything saves it anyway.
 

@@ -188,6 +188,22 @@ final class ConnectionTypeCatalog
         return ConnectionTypes::find(strtolower(trim($type)))->keepsDetails ?? false;
     }
 
+    /** Whether the type offers {@see ConnectionFolderTimes::LABEL} in its connection dialog. */
+    public static function setsFolderTimes(string $type): bool
+    {
+        return ConnectionTypes::find(strtolower(trim($type)))->setsFolderTimes ?? false;
+    }
+
+    /**
+     * The types that offer {@see ConnectionFolderTimes::LABEL}, in the catalog's order.
+     *
+     * @return list<string>
+     */
+    public static function folderTimesTypes(): array
+    {
+        return array_values(array_filter(array_column(self::all(), 'value'), self::setsFolderTimes(...)));
+    }
+
     /**
      * The library kinds of the media managers a type follows, one connection of each, which only
      * a subtitle manager declares.

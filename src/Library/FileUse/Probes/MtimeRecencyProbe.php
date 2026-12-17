@@ -95,6 +95,16 @@ final class MtimeRecencyProbe implements FileUseProbe
     /** The source a verdict of this probe names, which a deferral's report ends with in brackets. */
     public const string SOURCE = 'mtime';
 
+    /**
+     * How long a file whose end decodes must have been quiet to count as written. A copy writes
+     * more often than this, so a file last written sooner is looked at again once this long has
+     * passed since its last write, which costs no wait for a file quiet for longer.
+     */
+    public const int QUIET_SECONDS = 2;
+
+    /** @var \Closure(float): void waits the given seconds, which a test replaces */
+    private readonly \Closure $pause;
+
     public function __construct(
         private readonly MediaFileRepository     $mediaFileRepository,
         private readonly ResultHandler           $resultHandler,
@@ -102,7 +112,12 @@ final class MtimeRecencyProbe implements FileUseProbe
         private readonly LoggerInterface         $logger,
         private readonly MediaCompletenessInspector $completenessInspector,
         private readonly ?Config                 $config = null,
-    ) {}
+        ?\Closure                                $pause = null,
+    ) {
+        $this->pause = $pause ?? static function (float $seconds): void {
+            usleep((int) round($seconds * 1_000_000));
+        };
+    }
 
     #[\Override]
     public function probe(string $path): FileUseVerdict
@@ -157,6 +172,8 @@ final class MtimeRecencyProbe implements FileUseProbe
             // evidence in the stack drawn from the artifact rather than its metadata, and it
             // is decisive in both directions when it ran. Unknown falls through to the
             // inference.
+            // Read before the decode, from the stat the modification time came from.
+            $size = @filesize(WindowsLongPath::forPhp($path));
             $completenessEnabled = $this->config?->settingBool('tasks.file_use.completeness_enabled')
                 ?? SettingsRegistry::defaultBool('tasks.file_use.completeness_enabled');
             $completeness = $completenessEnabled
@@ -169,6 +186,18 @@ final class MtimeRecencyProbe implements FileUseProbe
                         'modified %d s ago and the end of the file will not decode, so it is still being written',
                         $age,
                     ),
+                    FileUseCause::IncompleteTail,
+                );
+            }
+
+            // The end of a file whose header names no length, as a transport stream's does,
+            // decodes while the file is still being copied, because its end is whatever is there.
+            // A copy in flight grows while ffmpeg reads that end, or within a moment of its last
+            // write, which stillGrows() looks at.
+            if ($completeness === CompletenessVerdict::Complete && $this->stillGrows($path, $mtime, $size)) {
+                return FileUseVerdict::inUse(
+                    self::SOURCE,
+                    sprintf('modified %d s ago, and the file grew while it was read, so it is still being written', $age),
                     FileUseCause::IncompleteTail,
                 );
             }
@@ -206,6 +235,40 @@ final class MtimeRecencyProbe implements FileUseProbe
         }
 
         return FileUseVerdict::free(self::SOURCE);
+    }
+
+    /**
+     * Whether a file whose end decodes is still growing: it grew while its end was read, or, last
+     * written less than {@see QUIET_SECONDS} ago, it grows before that much time has passed since.
+     * The end of a file is read in a fraction of a second on a local disk, between two writes of a
+     * copy that comes slowly over a network.
+     */
+    private function stillGrows(string $path, int $mtime, int|false $size): bool
+    {
+        if (self::grewSince($path, $mtime, $size)) {
+            return true;
+        }
+        $wait = $mtime + self::QUIET_SECONDS + 1 - microtime(true);
+        if ($wait <= 0.0 || $wait > self::QUIET_SECONDS + 1) {
+            return false;
+        }
+        ($this->pause)($wait);
+
+        return self::grewSince($path, $mtime, $size);
+    }
+
+    /**
+     * Whether the file at `$path` has another size or modified time than `$mtime` and `$size`,
+     * which it had before its end was decoded. A file that cannot be read again says nothing.
+     */
+    private static function grewSince(string $path, int $mtime, int|false $size): bool
+    {
+        $longPath = WindowsLongPath::forPhp($path);
+        clearstatcache(true, $longPath);
+        $nowMtime = @filemtime($longPath);
+        $nowSize = @filesize($longPath);
+
+        return $nowMtime !== false && $nowSize !== false && $size !== false && ($nowMtime !== $mtime || $nowSize !== $size);
     }
 
     /**

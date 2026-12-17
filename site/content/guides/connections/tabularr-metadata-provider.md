@@ -182,7 +182,7 @@ For your libraries of TV shows, Tabularr makes three changes in Plex:
 
 For a library of movies it does the same with a second provider and a second agent, both named *Tabularr Metadata Provider (Movies)*, with *Plex Movie* as the primary provider, because Plex refuses one provider for both movies and shows behind *Plex Series* or *Plex Movie*. The provider of movies is the same address with `/movies` after it.
 
-Plex then refreshes all the metadata of those libraries, which is when it asks Tabularr, and a message names the libraries, such as "Plex refreshes TV Shows now." An agent that an earlier Tabularr made under another name, such as Tabularr, Tabularr Series, or Plex and Tabularr, is used and takes the new name in place, so every library on it stays on it, and the message says so, such as "Plex now names the agent Tabularr Metadata Provider (TV Shows)." An agent you renamed keeps your name. An agent that you made yourself and put Tabularr's provider into, beside other providers, is given to the libraries you check only when Plex has no agent under one of Tabularr's names, and it keeps its name.
+Tabularr asks Plex for no metadata refresh of those libraries, because a metadata refresh of a whole library asks every provider again and downloads every image, which is heavy on a large library. A message names the libraries, such as "TV Shows uses the Tabularr Metadata Provider now." Plex asks Tabularr about a title when it next refreshes that title's metadata, as it does for a new title, when you choose *Refresh Metadata* on it, and when you confirm a match on {page:Metadata Matches}. An agent that an earlier Tabularr made under another name, such as Tabularr, Tabularr Series, or Plex and Tabularr, is used and takes the new name in place, so every library on it stays on it, and the message says so, such as "Plex now names the agent Tabularr Metadata Provider (TV Shows)." An agent you renamed keeps your name. An agent that you made yourself and put Tabularr's provider into, beside other providers, is given to the libraries you check only when Plex has no agent under one of Tabularr's names, and it keeps its name.
 
 *Agent* in the dialog shows each library's agent as Plex shows it: *Plex Series*, *Plex Movie*, *Tabularr Metadata Provider (TV Shows)*, *Tabularr Metadata Provider (Movies)*, or an agent you renamed, under its new name. In Plex, you see the same under Manage Library → Edit Library → Advanced in the library's menu, where *Agent* says *Tabularr Metadata Provider (TV Shows)* or *Tabularr Metadata Provider (Movies)* and the scanner stays the one the library had.
 
@@ -305,7 +305,7 @@ This page does not cover these, because Plex has not said how they behave with a
 ## Check one episode
 
 1. In Plex, open the show of the episode that was called Episode N.
-2. Choose *Refresh Metadata* from the show's menu, or wait until the refresh of the whole library has passed it.
+2. Choose *Refresh Metadata* from the show's menu.
 3. Open the episode. It now has its name, its date, and a summary.
 
 You do not need to refresh a show or a movie in Plex after you choose its match on {page:ReviewMatches}. When you confirm a candidate there, Tabularr fetches the title from TMDB or TVDB and then asks each Plex that takes the title's text from Tabularr to refresh it, and the line after *Confirm* says so. When that Plex has matched the title to another show or movie, the line says that too, because Tabularr's text follows the match Plex holds, so choose *Fix Match* in the show's or the movie's menu in Plex to change it.

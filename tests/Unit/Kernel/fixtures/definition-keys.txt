@@ -123,6 +123,7 @@ App\Core\Files\EndedOutputTemps
 App\Core\Files\FilePermissions
 App\Core\Files\FileTransfer
 App\Core\Files\FolderAccessAdvice
+App\Core\Files\FolderTimes
 App\Core\Files\HeldFileProbe
 App\Core\Files\HeldOutputTemps
 App\Core\Files\InheritedPermissions

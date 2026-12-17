@@ -44,6 +44,17 @@ final class Mp4KeyframeIndex
     ) {}
 
     /**
+     * Whether the file is an MP4 or a QuickTime movie, whose first box is one such a file starts
+     * with, as its file type or its movie.
+     */
+    public function isMp4(string $realFilePath): bool
+    {
+        $head = @file_get_contents(WindowsLongPath::forPhp($realFilePath), length: 8);
+
+        return is_string($head) && strlen($head) === 8 && in_array(substr($head, 4, 4), self::FIRST_BOXES, true);
+    }
+
+    /**
      * The keyframes of the file's video track $videoTrack, counted among its video tracks from 0
      * in the order of the file. A cover in the file's tags is no track, though ffmpeg counts it
      * among the video tracks, which {@see SourceFacts::trackInFile()} leaves out.

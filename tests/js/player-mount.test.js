@@ -1097,6 +1097,28 @@ describe("mountVideoPlayer()", () => {
         });
     });
 
+    it.each([
+        [404, "The file changed on disk after the player opened it. Open it again to play it as it is now.", true],
+        [503, "The drive that holds the file is not answering.", false],
+    ])("says why a stream it loads again after a stall is refused for good, and only then: %s", async (status, message, shown) => {
+        vi.useFakeTimers();
+        vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        const host = newHost();
+        const stalled = mountVideoPlayer(host, {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: false, autoplay: false});
+        await stalled.ready;
+        stalled.video.dispatchEvent(new Event("loadeddata"));
+        Object.defineProperty(stalled.video, "paused", {configurable: true, get: () => false});
+        stalled.video.currentTime = 300;
+        vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ok: false, status, json: () => Promise.resolve({ok: false, error: {code: "not_found", message}})})));
+
+        // The first kick nudges the video, and the second loads the stream again.
+        await vi.advanceTimersByTimeAsync(40000);
+        vi.useRealTimers();
+
+        expect(host.querySelector(".empty-state--error")?.textContent?.includes(message) ?? false).toBe(shown);
+        stalled.destroy();
+    });
+
     it("tells the person when shaka jumped away from the time they asked for, over HLS alone", async () => {
         for (const canDirectPlay of [false, true]) {
             const player = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/ui/files/7/serve", canDirectPlay});
@@ -1417,6 +1439,7 @@ describe("the real end of a converted stream", () => {
 
         expect(media.currentTime).toBe(1184);
         expect(moved).toHaveBeenCalledTimes(1);
+        expect(moved).toHaveBeenCalledWith("end");
     });
 
     it("takes a seek past what has been copied back to the newest part, and keeps the stream open", () => {
@@ -1427,6 +1450,7 @@ describe("the real end of a converted stream", () => {
 
         expect(media.currentTime).toBe(160);
         expect(moved).toHaveBeenCalledTimes(1);
+        expect(moved).toHaveBeenCalledWith("copying");
         expect(newest.endTime).toBe(604);
         media.currentTime = 900;
         take({startTime: 900, endTime: 904}, [160, 500]);

@@ -32,11 +32,15 @@ final readonly class SourceFacts
      * @param int $coversBefore how many of the video tracks before the played one are covers
      *     flagged as such, which ffmpeg counts among the video tracks though the file holds them
      *     outside its tracks, as an MP4 holds its cover in its tags
+     * @param float|null $length ffprobe's length of the file in seconds, or null when it gave none.
+     *     For an MP4 it runs from the first picture or sound, which MediaInfo's Duration does not
+     *     where the edit list starts late
      */
     public function __construct(
         public float $start = 0.0,
         public ?int $videoTrack = 0,
         public int $coversBefore = 0,
+        public ?float $length = null,
     ) {}
 
     /**
@@ -64,16 +68,22 @@ final readonly class SourceFacts
     /** The line a session keeps these facts in, which {@see parse()} reads back. */
     public function serialize(): string
     {
-        return sprintf('start:%.6f video:%s', $this->start, $this->videoTrack ?? '-') . ($this->coversBefore > 0 ? ' covers:' . $this->coversBefore : '');
+        return sprintf('start:%.6f video:%s', $this->start, $this->videoTrack ?? '-') . ($this->coversBefore > 0 ? ' covers:' . $this->coversBefore : '')
+            . ($this->length !== null ? sprintf(' length:%.6f', $this->length) : '');
     }
 
     /** The facts a session kept, or null for a line that is not one {@see serialize()} wrote. */
     public static function parse(string $text): ?self
     {
-        if (preg_match('/^start:(-?[0-9]+(?:\.[0-9]+)?) video:(\d+|-)(?: covers:(\d+))?$/', trim($text), $parts) !== 1) {
+        if (preg_match('/^start:(-?[0-9]+(?:\.[0-9]+)?) video:(\d+|-)(?: covers:(\d+))?(?: length:([0-9]+(?:\.[0-9]+)?))?$/', trim($text), $parts) !== 1) {
             return null;
         }
 
-        return new self((float) $parts[1], $parts[2] === '-' ? null : (int) $parts[2], (int) ($parts[3] ?? 0));
+        return new self(
+            (float) $parts[1],
+            $parts[2] === '-' ? null : (int) $parts[2],
+            (int) (($parts[3] ?? '') === '' ? 0 : $parts[3]),
+            ($parts[4] ?? '') === '' ? null : (float) $parts[4],
+        );
     }
 }

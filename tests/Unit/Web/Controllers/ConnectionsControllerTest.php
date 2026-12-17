@@ -1665,6 +1665,39 @@ final class ConnectionsControllerTest extends TestCase
     }
 
     /**
+     * A Plex connection stores Allow Setting Folder Times as the dialog's switch posts it, keeps what
+     * it stored when the form posts none, and a new one starts on. Any other type stores no choice.
+     */
+    public function testUpsertStoresAllowSettingFolderTimesForPlex(): void
+    {
+        $stored = new Connection('plex', 'Plex', 'plex', true, 'plex', 32400, false, '', 'key', '', folderTimes: false);
+        $this->connectionRegistry->method('getConnections')->willReturn([$stored]);
+        $this->libraryRepo->method('listLibrariesWithPaths')->willReturn(Result::successWithArray([]));
+        $this->viewRenderer->method('render')->willReturn('');
+        $saved = [];
+        $this->syncService->method('saveConnections')->willReturnCallback(static function (array $connections) use (&$saved): Result {
+            $kept = [];
+            foreach ($connections as $connection) {
+                if (is_array($connection)) {
+                    $kept[Cast::toString($connection['id'] ?? '')] = $connection['folder_times'] ?? null;
+                }
+            }
+            $saved[] = $kept;
+            return Result::success();
+        });
+        $body = ['id' => 'plex', '_prev_id' => 'plex', 'name' => 'Plex', 'type' => 'plex', 'address' => 'plex', 'port' => '32400'];
+        $this->controller->upsertConnection($this->mockRequest($body));
+        $this->controller->upsertConnection($this->mockRequest(['folder_times' => '1'] + $body));
+        $this->controller->upsertConnection($this->mockRequest(['id' => 'plex-2', 'name' => 'Plex 2', 'type' => 'plex', 'address' => 'plex2', 'port' => '32400']));
+        $this->controller->upsertConnection($this->mockRequest(['id' => 'sonarr', 'name' => 'Sonarr', 'type' => 'sonarr', 'address' => 'host', 'port' => '8989', 'folder_times' => '0']));
+
+        self::assertFalse($saved[0]['plex'], 'What was stored stays when the form posts nothing.');
+        self::assertTrue($saved[1]['plex']);
+        self::assertTrue($saved[2]['plex-2'], 'A new Plex connection starts on.');
+        self::assertNull($saved[3]['sonarr']);
+    }
+
+    /**
      * A subtitle manager stores the media manager connection it follows for each kind as the form
      * posts it: a key, None as a blank, and a blank post as nothing, which leaves the kind to the
      * service's own settings. A kind the form posts nothing for keeps what was stored, and any

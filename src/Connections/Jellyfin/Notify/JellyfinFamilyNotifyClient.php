@@ -44,6 +44,12 @@ final readonly class JellyfinFamilyNotifyClient implements MediaServerNotifyClie
         return false;
     }
 
+    /** Jellyfin and Emby are told each changed folder as it is. */
+    public function asksForTitleFolders(): bool
+    {
+        return false;
+    }
+
     public function atRunEnd(Connection $connection, string $baseUrl, string $key): ?\Closure
     {
         return null;

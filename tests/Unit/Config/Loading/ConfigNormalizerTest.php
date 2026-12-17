@@ -586,6 +586,23 @@ final class ConfigNormalizerTest extends TestCase
         $this->assertArrayNotHasKey('details_kept', $connections['sonarr']->toArray());
     }
 
+    /** A Plex connection sets folder times unless config.json turns it off, and no other type offers it. */
+    public function testAPlexConnectionSetsFolderTimesUnlessTurnedOff(): void
+    {
+        $result = $this->normalizer->normalizeConnections([
+            'plex'     => ['type' => 'plex', 'address' => 'plex', 'api_key' => 'k'],
+            'plex_off' => ['type' => 'plex', 'address' => 'plex2', 'api_key' => 'k', 'folder_times' => false],
+            'jf'       => ['type' => 'jellyfin', 'address' => 'jf', 'api_key' => 'k'],
+        ]);
+
+        $this->assertTrue($result->isSuccess());
+        $connections = $result->getValue();
+        $this->assertTrue($connections['plex']->setsFolderTimes());
+        $this->assertFalse($connections['plex_off']->setsFolderTimes());
+        $this->assertFalse($connections['plex_off']->toConfigArray()['folder_times'] ?? null);
+        $this->assertFalse($connections['jf']->setsFolderTimes());
+    }
+
     /** Media servers without a scan choice use their Off type default. */
     public function testAMediaServerConnectionWithoutAScanChoiceDefaultsToOff(): void
     {

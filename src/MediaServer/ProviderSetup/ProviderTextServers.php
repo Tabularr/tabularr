@@ -31,9 +31,10 @@ class ProviderTextServers
 
     /**
      * Each enabled server whose library with the provider in its agent holds an item of the title,
-     * with the TMDB and TheTVDB IDs its items there hold, which say what the server matched.
+     * with the server's own IDs of those items, and the TMDB and TheTVDB IDs they hold, which say
+     * what the server matched.
      *
-     * @return list<array{connection: Connection, tmdbIds: list<string>, tvdbIds: list<string>}>
+     * @return list<array{connection: Connection, remoteIds: list<string>, tmdbIds: list<string>, tvdbIds: list<string>}>
      */
     public function servers(int $mediaTitleId): array
     {
@@ -57,6 +58,7 @@ class ProviderTextServers
             }
             $out[] = [
                 'connection' => $connection,
+                'remoteIds' => array_values(array_unique(array_filter(array_column($inLibraries, 'remoteId'), static fn(string $id): bool => $id !== ''))),
                 'tmdbIds' => array_values(array_unique(array_filter(array_column($inLibraries, 'tmdbId'), static fn(string $id): bool => $id !== ''))),
                 'tvdbIds' => array_values(array_unique(array_filter(array_column($inLibraries, 'tvdbId'), static fn(string $id): bool => $id !== ''))),
             ];

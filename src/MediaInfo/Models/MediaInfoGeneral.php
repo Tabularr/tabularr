@@ -198,10 +198,22 @@ final readonly class MediaInfoGeneral
         ]]);
     }
 
-    /** A copy holding the file's length in seconds, which {@see \App\MediaInfo\LateClockLength} sets. */
+    /**
+     * A copy holding the file's length in seconds, which {@see \App\MediaInfo\LateClockLength} sets,
+     * with the bit rate of that length. MediaInfo gives the bit rate of a file as its size over its
+     * length, so a copy whose length changes takes the bit rate of its size over the new length, or
+     * the old bit rate scaled by the two lengths where the size is not known.
+     */
     public function withDuration(?float $duration): self
     {
-        return clone($this, ['duration' => $duration]);
+        $bitRate = $this->overallBitRate;
+        if ($duration !== null && $duration > 0 && $bitRate !== null) {
+            $bitRate = $this->fileSize !== null && $this->fileSize > 0
+                ? (int) round($this->fileSize * 8 / $duration)
+                : ($this->duration !== null && $this->duration > 0 ? (int) round($bitRate * $this->duration / $duration) : $bitRate);
+        }
+
+        return clone($this, ['duration' => $duration, 'overallBitRate' => $bitRate]);
     }
 
     /** A copy recording the level mediainfo read the file at. */

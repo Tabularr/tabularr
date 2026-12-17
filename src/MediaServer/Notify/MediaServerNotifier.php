@@ -16,6 +16,7 @@ use App\Connections\Registry\ConnectionRunWatch;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Connections\Registry\ConnectionTypes;
 use App\Connections\Registry\ScanRequests;
+use App\Core\Files\FolderTimes;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -51,7 +52,7 @@ use UnexpectedValueException;
  * {@see requestsOwedBy()} makes the requests of a run that was stopped.
  *
  * @phpstan-import-type MediaServerUpdate from MediaServerNotifyClient
- * @phpstan-type MediaServerEvent = array{sourcePath: string, directory: string, type: MediaServerUpdateType, arrived?: bool, gone?: bool, left?: array{from: string, to: list<string>}, removed?: array<string, list<string>|null>, sidecarOnly?: bool}
+ * @phpstan-type MediaServerEvent = array{sourcePath: string, directory: string, type: MediaServerUpdateType, gone?: bool, left?: array{from: string, to: list<string>}, removed?: array<string, list<string>|null>, sidecarOnly?: bool}
  * @phpstan-type ScanLedgerBatch = array{connection: Connection, events: list<MediaServerEvent>, media: array<string, true>, sidecar: array<string, true>, unread: array<string, true>}
  */
 class MediaServerNotifier
@@ -80,6 +81,14 @@ class MediaServerNotifier
     /** @var array<string, list<string>> The files this run removed, by the folder they were in. */
     private array $removedFromFolder = [];
 
+    /**
+     * The library scans of one folder each server was sent in the open run, by the server and the
+     * client's key, so a run sends each one once and counts them against the cap.
+     *
+     * @var array<string, array<string, true>>
+     */
+    private array $sentThisRun = [];
+
     /** The path the first owed request is about, as the progress of the run's end names it. */
     private ?string $owedPath = null;
 
@@ -101,6 +110,7 @@ class MediaServerNotifier
          * names it once. Optional for the tests, and the container names it.
          */
         private readonly ?ConnectionRunWatch $runWatch = null,
+        private readonly FolderTimes $folderTimes = new FolderTimes(),
     ) {}
 
     /** Starts holding what the run's changes owe at its end, and forgets what an earlier run left. */
@@ -144,6 +154,7 @@ class MediaServerNotifier
     {
         $this->runIsOpen = false;
         $this->owedAtRunEnd = [];
+        $this->sentThisRun = [];
         $this->owedPath = null;
         $this->removedBeside = [];
         $this->removedFromFolder = [];
@@ -278,8 +289,15 @@ class MediaServerNotifier
     }
 
     /**
-     * Each change is told twice, as the folder its files left and the folder they went to. A
-     * changed folder is marked as arrived, because a server may need to read more of it.
+     * Each change is told twice, as the folder its files left and the folder they went to, and a
+     * server is sent a library scan of each, never a metadata refresh.
+     *
+     * A folder renamed whole keeps its modified time, and Plex reads the subtitle files beside the
+     * videos of a folder again in a library scan only when that time is newer than the one it
+     * stored. So before the library scan, the folder each moved or renamed folder became, and every
+     * folder inside it, takes the time of now, where a server on its library path has
+     * {@see \App\Connections\Registry\ConnectionFolderTimes::LABEL} on. A folder whose time
+     * cannot be set is named in a warning, and its library scan is sent all the same.
      *
      * @param list<array{kind: string, oldPath: string, newPath: string}> $pathChanges
      */
@@ -295,6 +313,9 @@ class MediaServerNotifier
             $newPath = PathNormalizer::normalize($change['newPath']);
             $isFolder = $change['kind'] === 'folder';
             $newDirectory = $isFolder ? $newPath : dirname($newPath);
+            if ($isFolder) {
+                $this->setFolderTimes($newPath);
+            }
             $events[] = [
                 'sourcePath' => $oldPath,
                 'directory' => dirname($oldPath),
@@ -305,7 +326,6 @@ class MediaServerNotifier
                 'sourcePath' => $newPath,
                 'directory' => $newDirectory,
                 'type' => MediaServerUpdateType::Created,
-                'arrived' => $isFolder,
             ];
         }
 
@@ -313,8 +333,25 @@ class MediaServerNotifier
     }
 
     /**
-     * Each title whose files took other episode numbers is told once, as a folder the server reads
-     * anew, because a scan alone can keep what it knew of a number for the file that has it now.
+     * Sets the modified time of a folder the app moved or renamed, and of every folder inside it,
+     * when a server on its library path asks for it, whatever that server's Scan Requests says,
+     * because the server's own library scan reads the folder then too.
+     */
+    private function setFolderTimes(string $folder): void
+    {
+        if ($this->runOptions->isDryRun() || !array_any($this->connectionsForPath($folder, true, false), static fn(Connection $connection): bool => $connection->setsFolderTimes())) {
+            return;
+        }
+        $set = $this->folderTimes->setToNow($folder);
+        if ($set->isFailure()) {
+            $this->logger->warning($set->getMessage() . ' Plex finds the moved videos at their new place, and keeps the subtitle files beside them at the old one until it refreshes the show.', LogCategory::forClass(self::class));
+        }
+    }
+
+    /**
+     * Each title whose files took other episode numbers is told once, as a library scan of its
+     * folder: Plex lists each renamed file under its new number after the scan alone (Plex
+     * 1.43.6.11212, 2026-12-16).
      *
      * @param list<string> $titlePaths
      */
@@ -324,7 +361,6 @@ class MediaServerNotifier
             'sourcePath' => PathNormalizer::normalize($path),
             'directory' => PathNormalizer::normalize($path),
             'type' => MediaServerUpdateType::Modified,
-            'arrived' => true,
         ], $titlePaths), MediaServerSender::Renumber);
     }
 
@@ -366,39 +402,21 @@ class MediaServerNotifier
      * has gone since is left to the scan that finds where its files went.
      *
      * @param list<string> $titlePaths
-     * @param bool $renumbered Whether files there took other episode numbers, so the server reads each title anew.
      * @return list<string> The titles asked about.
      */
-    public function rescanTitlesFor(string $connectionId, array $titlePaths, bool $renumbered = false): array
+    public function rescanTitlesFor(string $connectionId, array $titlePaths): array
     {
         $events = [];
         $asked = [];
         foreach ($titlePaths as $path) {
             $directory = PathNormalizer::normalize($path);
             if ($directory !== '' && !$this->isGone($directory)) {
-                $events[] = ['sourcePath' => $directory, 'directory' => $directory, 'type' => MediaServerUpdateType::Modified, 'arrived' => $renumbered];
+                $events[] = ['sourcePath' => $directory, 'directory' => $directory, 'type' => MediaServerUpdateType::Modified];
                 $asked[] = $path;
             }
         }
 
         return $this->dispatch($events, MediaServerSender::FollowUpRead, onlyConnectionId: $connectionId) === [] ? [] : $asked;
-    }
-
-    /**
-     * Asks one connection to read a title's folder again in full, as a forced refresh, whatever
-     * the connection's Scan Requests choice says, because a person's match decision asked for it
-     * and no file changed. A folder that has gone since is not asked for.
-     *
-     * @return bool Whether the connection was asked.
-     */
-    public function refreshTitleFor(string $connectionId, string $titlePath): bool
-    {
-        $directory = PathNormalizer::normalize($titlePath);
-        if ($directory === '' || $this->isGone($directory)) {
-            return false;
-        }
-
-        return $this->dispatch([['sourcePath' => $directory, 'directory' => $directory, 'type' => MediaServerUpdateType::Modified, 'arrived' => true]], MediaServerSender::MatchDecision, true, onlyConnectionId: $connectionId) !== [];
     }
 
     /**
@@ -830,19 +848,22 @@ class MediaServerNotifier
         /** @var array<string, array<string, array<string, array<string, true>|null>>> $removed by connection, update key, and folder that goes, the folders of copies that stay, or null when they are not known */
         $removed = [];
         foreach ($events as $event) {
+            // A server that asks for title folders is sent one library scan of a title's folder,
+            // however many folders inside it changed. A folder that files left keeps its own,
+            // because a deletion is read there.
+            $titleFolder = in_array($event['type'], [MediaServerUpdateType::Created, MediaServerUpdateType::Modified], true) && !isset($event['left'])
+                ? $this->titleFolderOf($event['directory'])
+                : $event['directory'];
             foreach ($this->connectionsForPath($event['sourcePath'], $onRequest, $fromScan) as $connection) {
                 if ($onlyConnectionId !== null && $connection->id !== $onlyConnectionId) {
                     continue;
                 }
                 $mapper = new PathMapper($connection->pathMappings);
-                foreach ($mapper->toRemoteCandidates($event['directory']) as $remoteDirectory) {
+                $directory = $this->notifyClients->forType($connection->type)?->asksForTitleFolders() === true ? $titleFolder : $event['directory'];
+                foreach ($mapper->toRemoteCandidates($directory) as $remoteDirectory) {
                     $key = $event['type']->value . "\0" . PathNormalizer::normalize($remoteDirectory);
                     $batches[$connection->id]['connection'] = $connection;
-                    $update = $batches[$connection->id]['updates'][$key] ?? ['path' => $remoteDirectory, 'type' => $event['type']];
-                    if ($event['arrived'] ?? false) {
-                        $update['arrived'] = true;
-                    }
-                    $batches[$connection->id]['updates'][$key] = $update;
+                    $batches[$connection->id]['updates'][$key] ??= ['path' => $remoteDirectory, 'type' => $event['type']];
                     $gone[$connection->id][$key] = ($event['gone'] ?? false) && ($gone[$connection->id][$key] ?? true);
                     foreach ($event['removed'] ?? [] as $folder => $copies) {
                         $names = $copies === null ? null : $this->namesOnServer($copies, $connection, $keys);
@@ -903,6 +924,27 @@ class MediaServerNotifier
         return $names;
     }
 
+    /**
+     * The title folder a folder lies in, or the folder itself when it is the title folder, lies
+     * above one, or is in no library.
+     */
+    private function titleFolderOf(string $directory): string
+    {
+        $libraryPath = $this->libraryRegistry->findLibraryPathForPath($directory);
+        if ($libraryPath === null) {
+            return $directory;
+        }
+        $root = PathNormalizer::normalize($libraryPath->path);
+        $normalized = PathNormalizer::normalize($directory);
+        if (!PathNormalizer::isAncestorOrEqualOnDisk($root, $normalized) || strlen($normalized) <= strlen(rtrim($root, '/'))) {
+            return $directory;
+        }
+        $components = array_values(array_filter(explode('/', substr($normalized, strlen(rtrim($root, '/')) + 1)), static fn(string $part): bool => $part !== ''));
+        $count = $libraryPath->titleFolderLayout()->titleComponentCount($components);
+
+        return count($components) > $count ? rtrim($root, '/') . '/' . implode('/', array_slice($components, 0, $count)) : $directory;
+    }
+
     /** @return list<Connection> */
     private function connectionsForPath(string $path, bool $onRequest, bool $fromScan): array
     {
@@ -926,6 +968,50 @@ class MediaServerNotifier
         }
 
         return $connections;
+    }
+
+    /**
+     * The batch's requests that the open run still sends. A library scan of a folder this run
+     * already asked the server for is sent once, however many batches name the folder. Past
+     * {@see SettingsRegistry::MEDIA_SERVER_NOTIFY_STORM_CAP} folders in one run, a library scan of
+     * a folder that a library scan of its whole library also reaches is not sent, and that one
+     * library scan of the whole library is held for the run's end instead, which a line says once.
+     * Neither is ever a metadata refresh.
+     *
+     * @return array<array-key, \Closure(): void>
+     */
+    private function keptToTheRun(Connection $connection, string $baseUrl, string $pacingKey, MediaServerNotifyClient $client, MediaServerRequests $built): array
+    {
+        $kept = [];
+        foreach ($built->now as $key => $request) {
+            if (!is_string($key)) {
+                $kept[$key] = $request;
+                continue;
+            }
+            if (isset($this->sentThisRun[$pacingKey][$key])) {
+                continue;
+            }
+            $whole = $built->coveredBy[$key] ?? null;
+            if ($whole !== null && count($this->sentThisRun[$pacingKey] ?? []) >= SettingsRegistry::MEDIA_SERVER_NOTIFY_STORM_CAP) {
+                $send = $built->atRunEnd[$whole] ?? $client->atRunEnd($connection, $baseUrl, $whole);
+                if ($send !== null && !isset($this->owedAtRunEnd[$pacingKey][$whole])) {
+                    $this->owedAtRunEnd[$pacingKey][$whole] = new OwedRequest($pacingKey, $connection->id, $whole, $send);
+                    $this->ledger?->held($connection->id, $whole);
+                    $this->logger->info(sprintf(
+                        'This run changed more than %d folders that %s holds, so it is sent a library scan of its whole library once the run is over in place of a library scan of each further folder.',
+                        SettingsRegistry::MEDIA_SERVER_NOTIFY_STORM_CAP,
+                        LogText::name($connection->name),
+                    ), LogCategory::forClass(self::class));
+                }
+                if ($send !== null) {
+                    continue;
+                }
+            }
+            $this->sentThisRun[$pacingKey][$key] = true;
+            $kept[$key] = $request;
+        }
+
+        return $kept;
     }
 
     /**
@@ -960,6 +1046,7 @@ class MediaServerNotifier
         $built = $client->requests($connection, $baseUrl, $updates, $sender);
         $requests = $built->now;
         if ($this->runIsOpen) {
+            $requests = $this->keptToTheRun($connection, $baseUrl, $pacingKey, $client, $built);
             foreach ($built->atRunEnd as $key => $request) {
                 if (!isset($this->owedAtRunEnd[$pacingKey][$key])) {
                     $this->owedAtRunEnd[$pacingKey][$key] = new OwedRequest($pacingKey, $connection->id, (string) $key, $request);

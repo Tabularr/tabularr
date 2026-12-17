@@ -58,7 +58,7 @@ final class PlexNfoReaderTest extends TestCase
 
             return Result::successWithBool(in_array($key, $this->held, true));
         });
-        $api->method('refreshSectionPath')->willReturnCallback(function (string $baseUrl, string $token, string $section, string $path, bool $force): Result {
+        $api->method('refreshSectionPath')->willReturnCallback(function (string $baseUrl, string $token, string $section, string $path, bool $force = false): Result {
             $this->asked[] = 'scan ' . $section . ' ' . $path . ($force ? ' forced' : '');
 
             return Result::success();
@@ -109,23 +109,26 @@ final class PlexNfoReaderTest extends TestCase
         self::assertSame(['refresh 77', 'refresh 78'], $this->asked, 'Plex Series alone and a custom agent without NFO read no file.');
     }
 
-    public function testALibraryWithoutTheTitleScansItsFolder(): void
+    /**
+     * A plain scan of the folder adds a title Plex does not hold, with what its NFO file says. A forced
+     * one would refresh every item of the library, so none is sent.
+     */
+    public function testALibraryWithoutTheTitleScansItsFolderPlain(): void
     {
         $answer = $this->reader()->read(self::connection(), 'http://plex', self::title([['library' => '1', 'id' => '99']]));
 
         self::assertTrue($answer->isSuccess());
         self::assertSame(NfoReadAnswer::Asked, $answer->getValue());
-        self::assertSame(['refresh 99', 'scan 1 ' . self::SHOW . ' forced', 'scan 3 ' . self::SHOW . ' forced'], $this->asked, 'An item Plex no longer holds is none.');
+        self::assertSame(['refresh 99', 'scan 1 ' . self::SHOW, 'scan 3 ' . self::SHOW], $this->asked, 'An item Plex no longer holds is none.');
     }
 
     /**
-     * A forced scan of a folder is Refresh All Metadata of every item in it, so a movie that shares its folder
-     * with others has the folder scanned as Plex scans for new files. A library's own folder is not scanned at
-     * all, because a scan of it walks the whole library.
+     * A movie that shares its folder with others has the folder scanned as Plex scans for new files. A
+     * library's own folder is not scanned at all, because a scan of it walks the whole library.
      */
-    public function testAFolderThatIsNotTheTitlesOwnIsScannedWithoutForce(): void
+    public function testAFolderThatIsNotTheTitlesOwnIsScannedPlain(): void
     {
-        $loose = new NfoReadTitle(3, MediaKind::Movie, '/media/tv/Loose', ['/media/tv/Loose/Alien.nfo'], [], ownFolder: false);
+        $loose = new NfoReadTitle(3, MediaKind::Movie, '/media/tv/Loose', ['/media/tv/Loose/Alien.nfo'], []);
         self::assertTrue($this->reader()->read(self::connection(), 'http://plex', $loose)->isSuccess());
         self::assertSame(['scan 1 /data/tv/Loose', 'scan 3 /data/tv/Loose'], $this->asked, 'Loose movies share the folder.');
 

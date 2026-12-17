@@ -41,10 +41,7 @@ enum MediaServerSender: string
         };
     }
 
-    /**
-     * Whether a person asked for the scan itself, so a plain scan of a library's own folder is
-     * sent. A forced refresh of one is never sent, whoever asked.
-     */
+    /** Whether a person asked for the scan itself, so a scan of a library's own folder is sent. */
     public function byPerson(): bool
     {
         return $this === self::PersonRescan;

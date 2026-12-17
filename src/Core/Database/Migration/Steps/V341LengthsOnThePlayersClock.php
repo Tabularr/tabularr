@@ -19,7 +19,8 @@ use App\Core\Models\Result;
  * An MKV that ffmpeg cut out of a longer recording, whose clock starts at 10 minutes, kept 19:35 as
  * its length for 9:35 of film, and each of its subtitle tracks kept a length 10 minutes too long,
  * because ffmpeg writes those on the file's own clock. The step takes the start off them with the
- * read's rule, from what the earlier read stored, so no file is read again. The start is the
+ * read's rule, from what the earlier read stored, so no file is read again, and gives the file the bit
+ * rate of the length it keeps, which MediaInfo gives as the file's size over its length. The start is the
  * earliest delay of the file's video and audio tracks, from 0.5 seconds on, and the file's length
  * counts from 0 when it is at least that start and the longest of those tracks less 0.25 seconds.
  * A subtitle track loses the start only when its length is longer than the start. A delay or a
@@ -75,7 +76,15 @@ final class V341LengthsOnThePlayersClock implements MigrationStep
             'UPDATE mediainfo_text_tracks SET duration = duration - (SELECT l.start FROM temp.late_clock_files l WHERE l.media_file_id = mediainfo_text_tracks.media_file_id)
               WHERE media_file_id IN (SELECT media_file_id FROM temp.late_clock_files)
                 AND duration > (SELECT l.start FROM temp.late_clock_files l WHERE l.media_file_id = mediainfo_text_tracks.media_file_id)',
-            'UPDATE mediainfo_general_tracks SET duration = duration - (SELECT l.start FROM temp.late_clock_files l WHERE l.media_file_id = mediainfo_general_tracks.media_file_id)
+            // MediaInfo gives a file's bit rate as its size over its length, so the bit rate follows
+            // the length, from the size where it is known. SQLite reads every value of the row as it
+            // was before the update, so `duration` here is the length that counts from 0.
+            'UPDATE mediainfo_general_tracks SET duration = duration - (SELECT l.start FROM temp.late_clock_files l WHERE l.media_file_id = mediainfo_general_tracks.media_file_id),
+                    overall_bit_rate = CASE
+                        WHEN overall_bit_rate IS NULL THEN NULL
+                        WHEN file_size > 0 THEN CAST(round(file_size * 8.0 / (duration - (SELECT l.start FROM temp.late_clock_files l WHERE l.media_file_id = mediainfo_general_tracks.media_file_id))) AS INTEGER)
+                        ELSE CAST(round(overall_bit_rate * duration / (duration - (SELECT l.start FROM temp.late_clock_files l WHERE l.media_file_id = mediainfo_general_tracks.media_file_id))) AS INTEGER)
+                    END
               WHERE media_file_id IN (SELECT media_file_id FROM temp.late_clock_files)',
         ];
         foreach ($statements as $sql) {

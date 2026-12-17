@@ -20,11 +20,13 @@ use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Identity\MediaIdentityRepository;
+use App\Library\Models\MediaFile;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Worker\MediaFileReferences;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\Streaming\SourceFacts;
+use App\Streaming\SourceProbe;
 use App\Streaming\VideoCopyCheck;
 use App\Tasks\Execution\History\TrashCompanionLocator;
 use App\Tasks\Staging\StagedOutputLocator;
@@ -78,6 +80,7 @@ final class FileMediaInfoController
         private readonly TrashCompanionLocator $trashCompanions,
         private readonly CliViewerTurn $cliViewerTurn,
         private readonly VideoCopyCheck $videoCopyCheck,
+        private readonly SourceProbe $sourceProbe,
     ) {}
 
     /** GET /ui/files/{mediaFileId}/mediainfo */
@@ -108,7 +111,7 @@ final class FileMediaInfoController
         $playback = [
             'container_mime' => self::containerMime($extension),
             'needs_video_encode' => $file !== null && $this->videoCopyCheck->needsEncode($file->filePath, $extension, self::videoFormat($record)),
-            'starts_far_from_zero' => self::startsFarFromZero($record),
+            'starts_far_from_zero' => $file !== null && $this->clockStartsFarFromZero($record, $file),
         ];
         if ($record === null) {
             return ApiResponder::ok([
@@ -218,12 +221,37 @@ final class FileMediaInfoController
      */
     public static function startsFarFromZero(?MediaInfoRecord $record): bool
     {
+        $earliest = self::earliestDelay($record);
+
+        return $earliest !== null && abs($earliest) >= SourceFacts::FAR_SECONDS;
+    }
+
+    /**
+     * Whether a library file's clock starts far from 0, by its MediaInfo track delays, or by
+     * ffprobe where MediaInfo gives none, as for a file whose MediaInfo was read fast. Detailed
+     * MediaInfo set to Fast Scan Only leaves every file so, so ffprobe is the rule there, and it
+     * is the start the stream and the speech of the file are read on. A file the player cannot
+     * open is said to start at 0, and the stream that opens it then says why.
+     */
+    private function clockStartsFarFromZero(?MediaInfoRecord $record, MediaFile $file): bool
+    {
+        if (self::earliestDelay($record) !== null) {
+            return self::startsFarFromZero($record);
+        }
+        $located = $this->playableFileLocator->locateFile($file, '[FileMediaInfoController] mediainfo');
+
+        return is_string($located) && $this->sourceProbe->read($located)->shift() !== 0.0;
+    }
+
+    /** The earliest delay MediaInfo gives the file's video and sound tracks, or null when it gives none. */
+    private static function earliestDelay(?MediaInfoRecord $record): ?float
+    {
         $delays = array_filter(
             [...array_map(static fn($track): ?float => $track->delay, $record->videoTracks ?? []), ...array_map(static fn($track): ?float => $track->delay, $record->audioTracks ?? [])],
             static fn(?float $delay): bool => $delay !== null && is_finite($delay),
         );
 
-        return $delays !== [] && abs(min($delays)) >= SourceFacts::FAR_SECONDS;
+        return $delays === [] ? null : min($delays);
     }
 
     /** The format of the file's first video track, or null when the record names none. */

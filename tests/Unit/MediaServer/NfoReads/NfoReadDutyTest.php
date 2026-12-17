@@ -102,7 +102,7 @@ final class NfoReadDutyTest extends TestCase
     /** @return Result<NfoReadAnswer> */
     public function read(Connection $connection, NfoReadTitle $title): Result
     {
-        $this->asked[] = $connection->id . ' ' . $title->folder . ($title->ownFolder ? '' : ' shared');
+        $this->asked[] = $connection->id . ' ' . $title->folder;
         if (!($this->answers[$connection->id] ?? true)) {
             return Result::dependencyFailure($connection->name . ' did not answer.', LogLevel::Warning);
         }
@@ -237,7 +237,7 @@ final class NfoReadDutyTest extends TestCase
         $this->settle();
         $this->pass($this->duty(), 3);
 
-        self::assertSame(['plex1 /media/movies shared', 'jf /media/movies shared'], $this->asked);
+        self::assertSame(['plex1 /media/movies', 'jf /media/movies'], $this->asked);
     }
 
     public function testAServerThatDoesNotAnswerIsAskedAgainAndNamedAfterADay(): void

@@ -18,11 +18,14 @@ use App\MediaServer\Notify\MediaServerRequests;
 use App\MediaServer\Notify\MediaServerSender;
 
 /**
- * Tells Plex that directories changed, with one section refresh per changed directory and
- * section that contains it. Plex has no change kind, so a deletion is a refresh too.
+ * Tells Plex that directories changed, with one plain scan per changed directory and section that
+ * contains it. Plex has no change kind, so a deletion is a scan too. No request is forced, because
+ * Plex turns `force=1` with a path into a metadata refresh of every item in the section: one forced
+ * library scan of a show's folder refreshed all 230 shows of a lab library (Plex 1.43.6.11212, 2026-12-16).
+ * A folder the app moved or renamed reads right after the plain scan once its modified time is new,
+ * which {@see \App\Core\Files\FolderTimes} sets before the request is sent.
  *
- * A folder the app moved or renamed is asked for with a forced refresh, which mends the
- * subtitles beside its videos. The folder its files left is asked for only in a section that
+ * The folder its files left is asked for only in a section that
  * holds none of the folders they went to. In one that does, the items follow their files, and a
  * refresh of the old folder can remove them with their added dates and collections, before the
  * new one is read and, when Plex saw both copies of a move between disks, after it too. A changed
@@ -64,6 +67,15 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
         return true;
     }
 
+    /**
+     * A library scan of a title folder walks that folder alone, known or new, renamed whole or
+     * made new (Plex 1.43.6.11212, 230 shows, 2026-12-16), so one per title reaches every change in it.
+     */
+    public function asksForTitleFolders(): bool
+    {
+        return true;
+    }
+
     public function requests(Connection $connection, string $baseUrl, array $updates, MediaServerSender $sender): MediaServerRequests
     {
         $sections = $this->plexSectionIndex->sections($connection, $baseUrl, self::paths($updates));
@@ -77,7 +89,7 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
         $scans = [];
         /** @var array<string, list<string>> $covered by section, the folders its whole scan is for */
         $covered = [];
-        /** @var array<string, array{sectionKey: string, path: string, force: bool}> $refreshes */
+        /** @var array<string, array{sectionKey: string, path: string}> $refreshes */
         $refreshes = [];
         $left = [];
         foreach ($updates as $update) {
@@ -95,7 +107,6 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
         // A folder that files left and others stayed in follows the folders they went to.
         usort($changed, static fn(array $a, array $b): int => isset($vacated[PathNormalizer::normalize($a['path'])]) <=> isset($vacated[PathNormalizer::normalize($b['path'])]));
         foreach ($changed as $update) {
-            $forced = ($update['arrived'] ?? false) ? PlexSectionIndex::sectionKeysAbove($update['path'], $sections) : [];
             $copied = [];
             foreach ($update['removed'] ?? [] as $folder) {
                 if ($folder['copies'] === null) {
@@ -114,12 +125,7 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
                     $scans[self::SECTION . $sectionKey] = $this->sectionScan($connection, $baseUrl, $sectionKey);
                     continue;
                 }
-                $key = self::refreshKey($sectionKey, $update['path']);
-                $refreshes[$key] = [
-                    'sectionKey' => $sectionKey,
-                    'path' => $update['path'],
-                    'force' => in_array($sectionKey, $forced, true) || ($refreshes[$key]['force'] ?? false),
-                ];
+                $refreshes[self::refreshKey($sectionKey, $update['path'])] = ['sectionKey' => $sectionKey, 'path' => $update['path']];
             }
         }
         // After the folders the files went to, so a section that lists none of them learns of
@@ -130,27 +136,45 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
                 $kept = [...$kept, ...PlexSectionIndex::matchingSectionKeys($path, $sections)];
             }
             foreach (array_diff($this->sectionKeys($move['from'], $sections), $kept) as $sectionKey) {
-                $refreshes[self::refreshKey($sectionKey, $move['from'])] ??= ['sectionKey' => $sectionKey, 'path' => $move['from'], 'force' => false];
+                $refreshes[self::refreshKey($sectionKey, $move['from'])] ??= ['sectionKey' => $sectionKey, 'path' => $move['from']];
             }
         }
 
         $requests = [];
+        $coveredBy = [];
         foreach ($refreshes as $refresh) {
-            if (array_any($covered[$refresh['sectionKey']] ?? [], static fn(string $path): bool => PathNormalizer::isUnderRemoteRoot(PathNormalizer::normalize($refresh['path']), PathNormalizer::normalize($path)))
-                || $this->folderRefresh->leavesOut($connection, $sections, $refresh['path'], $refresh['force'], $sender)) {
+            if (array_any($covered[$refresh['sectionKey']] ?? [], static fn(string $path): bool => PathNormalizer::isUnderRemoteRoot(PathNormalizer::normalize($refresh['path']), PathNormalizer::normalize($path)))) {
                 continue;
             }
-            $requests[self::refreshKey($refresh['sectionKey'], $refresh['path'])] = function () use ($baseUrl, $connection, $refresh, $method, $sender): void {
+            // A changed file that lies in the library's own folder, with no title folder around it,
+            // is reached by no library scan of a folder below it, so the run scans the whole library
+            // once at its end. That is a library scan, never a metadata refresh.
+            if (!$sender->byPerson() && self::isLocationOf($refresh['path'], $sections, $refresh['sectionKey'])) {
+                $scans[self::SECTION . $refresh['sectionKey']] ??= $this->sectionScan($connection, $baseUrl, $refresh['sectionKey']);
+                $this->logger->verbose(sprintf(
+                    '%s is asked for a library scan of its whole library %s once the run is over, because a changed file lies in the library\'s own folder %s.',
+                    LogText::name($connection->name),
+                    $refresh['sectionKey'],
+                    LogText::path($refresh['path']),
+                ), LogCategory::forClass(self::class));
+                continue;
+            }
+            if ($this->folderRefresh->leavesOut($connection, $sections, $refresh['path'], $sender)) {
+                continue;
+            }
+            $key = self::refreshKey($refresh['sectionKey'], $refresh['path']);
+            $coveredBy[$key] = self::SECTION . $refresh['sectionKey'];
+            $requests[$key] = function () use ($baseUrl, $connection, $refresh, $method, $sender): void {
                 if (!$this->stillHolds($connection, $baseUrl, $refresh['sectionKey'])) {
                     return;
                 }
                 $this->folderRefresh
-                    ->refresh($connection, $baseUrl, $refresh['sectionKey'], $refresh['path'], $refresh['force'], $sender)
+                    ->refresh($connection, $baseUrl, $refresh['sectionKey'], $refresh['path'], $sender)
                     ->log($this->resultHandler, $method);
             };
         }
 
-        return new MediaServerRequests($requests, $scans, $answered);
+        return new MediaServerRequests($requests, $scans, $answered, $coveredBy);
     }
 
     /**
@@ -206,6 +230,23 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
                 ->refreshSection($baseUrl, $connection->apiKey, $sectionKey)
                 ->log($this->resultHandler, __METHOD__);
         };
+    }
+
+    /**
+     * Whether the path is one of the section's own folders, as the server names it.
+     *
+     * @param list<array{key: string, locations: list<string>}> $sections
+     */
+    private static function isLocationOf(string $path, array $sections, string $sectionKey): bool
+    {
+        $section = array_find($sections, static fn(array $one): bool => $one['key'] === $sectionKey);
+        $asked = PathNormalizer::toUnix(rtrim($path, '/\\'));
+
+        return $section !== null && array_any(
+            $section['locations'],
+            static fn(string $location): bool => PathNormalizer::isUnderRemoteRoot($asked, PathNormalizer::toUnix(rtrim($location, '/\\')))
+                && PathNormalizer::isUnderRemoteRoot(PathNormalizer::toUnix(rtrim($location, '/\\')), $asked),
+        );
     }
 
     private static function refreshKey(string $sectionKey, string $path): string

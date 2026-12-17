@@ -199,9 +199,33 @@ final class LibraryScanSystemTaskTest extends TestCase
     }
 
     /**
+     * The files a scan left because they were still being written are handed on for a scan of
+     * their folders once they stop changing, so a setup with no watcher and no page that shows
+     * them still reads them. The run that left them goes with them, because the wait of the next
+     * scan depends on it.
+     */
+    public function testTheFilesAScanLeftWhileWrittenAreHandedOnForTheScanAfterTheWrite(): void
+    {
+        $stats = new ScanStats();
+        $stats->incrementStillWritten('/media/Movies/Heat (1995)/Heat (1995).ts');
+        $scanner = self::createStub(LibraryScanner::class);
+        $scanner->method('stageSnapshot')->willReturn(StageSnapshot::empty());
+        $scanner->method('scan')->willReturn(Result::successWithObject($stats));
+        $launcher = $this->createMock(\App\Tasks\System\StillWrittenScanLauncher::class);
+        $launcher->expects(self::once())->method('queue')->with(['/media/Movies/Heat (1995)/Heat (1995).ts'], 41);
+
+        $result = $this->createTask(scanner: $scanner, stillWrittenScans: $launcher)->execute(
+            new TaskExecutionContext(41, TaskKeys::scan('scan-and-update'), ['target_paths' => ['/media/Movies/Heat (1995)']], [], null),
+            self::createStub(TaskProgressReporter::class),
+        );
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+    }
+
+    /**
      * A scan a person's decision on Metadata Matches queued asks the media servers that take the
-     * Tabularr Metadata Provider's text to refresh each decided title once the scan's fetch is
-     * done, and a scan that carries no decided title asks nothing.
+     * Tabularr Metadata Provider's text for a metadata refresh of each decided title once the scan's
+     * fetch is done, and a scan that carries no decided title asks nothing.
      */
     public function testTheScanOfADecisionRefreshesTheTitleInTheServersThatTakeTheProvidersText(): void
     {
@@ -209,7 +233,7 @@ final class LibraryScanSystemTaskTest extends TestCase
         $scanner->method('stageSnapshot')->willReturn(StageSnapshot::empty());
         $scanner->method('scan')->willReturn(Result::successWithObject(new ScanStats()));
         $refresh = $this->createMock(\App\MediaServer\ProviderSetup\ProviderTextRefresh::class);
-        $refresh->expects(self::once())->method('refresh')->with(4, '/media/Movies/Heat (1995)')->willReturn(['Plex']);
+        $refresh->expects(self::once())->method('refresh')->with(4)->willReturn(['Plex']);
         $this->providerText = $refresh;
 
         $decided = $this->createTask(scanner: $scanner)->execute(
@@ -437,6 +461,7 @@ final class LibraryScanSystemTaskTest extends TestCase
         ?ScanNotifier $notifier = null,
         ?NewSubtitlesNotifier $newSubtitles = null,
         ?\App\Connections\Registry\ConnectionRunWatch $runWatch = null,
+        ?\App\Tasks\System\StillWrittenScanLauncher $stillWrittenScans = null,
     ): LibraryScanSystemTask {
         $logger ??= self::createStub(LoggerInterface::class);
         if ($libraryRepository === null) {
@@ -467,6 +492,7 @@ final class LibraryScanSystemTaskTest extends TestCase
             new \App\Library\Scanner\ScanMediaInfoSwitch(self::createConfiguredStub(\App\Config\Config::class, ['settingBool' => true])),
             $this->providerText ?? self::createStub(\App\MediaServer\ProviderSetup\ProviderTextRefresh::class),
             $runWatch,
+            $stillWrittenScans,
         );
     }
 

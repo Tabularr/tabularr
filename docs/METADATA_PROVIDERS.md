@@ -596,8 +596,10 @@ title steps 1 to 6 anchor, so a title a source identified since leaves the list.
 a `user` match through `MetadataProviderMatchDecisions` and queues the folder's Get Latest from the
 provider. The launch carries the title's ID and folder in the scan's `decided_titles` option, which
 is engine plumbing as `scan_gates` is, and the scan ends by asking `ProviderTextRefresh` to have each
-media server that takes the Tabularr Metadata Provider's text for that title refresh it, through
-`MediaServerNotifier::refreshTitleFor()`, so the server shows the text of the new match. The
+media server that takes the Tabularr Metadata Provider's text for that title send a metadata
+refresh of that title's own items by their IDs on the server, through
+`MediaServerProviderSetup::refreshItems()`, so the server shows the text of the new match. It is
+never a library scan with `force=1` and never a metadata refresh of a library. The
 notice names the record and the title with their years, says which servers refresh the title,
 and says when a server's own IDs for the title name another record, because the provider's text
 follows the server's match and only the server's Fix Match changes it. Each ID the page lists
@@ -2433,8 +2435,10 @@ one before that one is taken out, so it stands above Plex Series where a person 
 there, and behind Plex Series otherwise. Plex Media Server 1.43.3 puts a provider an agent does not hold
 yet at the end of the agent whatever place the request names, and moves a provider the agent holds, so
 Tabularr sends the request twice. The two values `agent` and `metadataAgentProviderGroupId` keep a library's
-name, folders, language, and settings. Refresh All Metadata follows, because a scan asks nothing about
-what is there. When Plex refuses the agent of one kind, its checked libraries stay as they were with Plex's
+name, folders, language, and settings. No metadata refresh follows: Tabularr never asks Plex for a
+metadata refresh of a library, and Plex queued none for the agent change on a library of 230 shows
+(Plex 1.43.6.11212, 2026-12-16), so each title takes the provider's text at its own next metadata
+refresh, and a Confirm on Metadata Matches asks for one of the title confirmed. When Plex refuses the agent of one kind, its checked libraries stay as they were with Plex's
 answer as their reason and the other kind goes on, so the report names the libraries that took the agent.
 The refusal is the whole answer only when no library took it.
 

@@ -125,6 +125,8 @@ final class ScanOutcomeSentence
             // Files replaced while the scan ran are not failures, so they follow the failures
             // and say what became of the new copies.
             self::mediaInfoGoneClause($stats),
+            // Files still being written are no failure either, and say which scan reads them.
+            self::stillWrittenClause($stats),
             // Albums with no media manager match yet are a gap the run leaves, with its fix.
             self::unplacedAlbumsClause($stats),
             // After every clause about work the run could not do, because this one is about
@@ -834,6 +836,28 @@ final class ScanOutcomeSentence
             $stats->wereMediaInfoGoneRewalked()
                 ? 'this scan indexed what replaced ' . ($gone === 1 ? 'it' : 'them')
                 : 'the next scan indexes what replaced ' . ($gone === 1 ? 'it' : 'them'),
+        );
+    }
+
+    /**
+     * New or changed files the scan left as they were, because they were still being written,
+     * as a copy in flight is. A changed one keeps its row, and the next scan of its folder,
+     * which the folder watcher starts when the write ends, reads it.
+     */
+    private static function stillWrittenClause(ScanStats $stats): ?string
+    {
+        $written = $stats->getStillWritten();
+        if ($written <= 0) {
+            return null;
+        }
+        $one = $written === 1;
+
+        return sprintf(
+            '%s still being written, so this scan left %s; the next scan of %s reads %s.',
+            CountFormatter::withNoun($written, 'file was', 'files were'),
+            $one ? 'it as it was' : 'them as they were',
+            $one ? 'its folder' : 'their folders',
+            $one ? 'it' : 'them',
         );
     }
 

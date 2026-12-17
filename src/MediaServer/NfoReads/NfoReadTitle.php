@@ -13,7 +13,6 @@ final readonly class NfoReadTitle
      * @param string $folder The folder the files are in on this machine: a series' folder, or the folder of a movie's video.
      * @param list<string> $files The files the run wrote, on this machine.
      * @param list<array{library: string, id: string}> $items What the server holds of the title, by its own ids.
-     * @param bool $ownFolder Whether the folder is the title's own, which a movie without a folder of its own shares.
      */
     public function __construct(
         public int $titleId,
@@ -21,6 +20,5 @@ final readonly class NfoReadTitle
         public string $folder,
         public array $files,
         public array $items,
-        public bool $ownFolder = true,
     ) {}
 }

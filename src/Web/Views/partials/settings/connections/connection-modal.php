@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use App\Config\ServiceIconCatalog;
 use App\Connections\Registry\ConnectionChange;
+use App\Connections\Registry\ConnectionFolderTimes;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Connections\Registry\ConnectionTypes;
@@ -415,6 +416,24 @@ foreach (ConnectionRole::cases() as $role) {
                             ], ScanRequests::cases()),
                         ]) ?>"></div>
                         <p class="field-help" id="connection-folder-watch-warning" role="status" hidden></p>
+                    </div>
+                </div>
+                <?php // Whether Tabularr sets the modified time of a title folder it moved or renamed. The
+                // script shows the row for the types that offer it, which the row names, and enables its
+                // field only then, so any other type posts nothing. It is on unless a person turns it off.?>
+                <div class="field modal-form-row modal-form-row--check modal-form-row--switch" id="connection-folder-times-row"
+                     data-folder-times-types="<?= ViewEscape::escape(implode(' ', ConnectionTypeCatalog::folderTimesTypes())) ?>" hidden>
+                    <div class="modal-form-key">
+                        <span class="modal-form-label" id="connection-folder-times-label"><?= ViewEscape::escape(ConnectionFolderTimes::LABEL) ?></span>
+                        <p class="modal-form-desc" id="connection-folder-times-help"><?= ViewEscape::escape(ConnectionFolderTimes::DESCRIPTION) ?></p>
+                    </div>
+                    <div class="modal-form-control">
+                        <?= ToggleSwitch::html(
+                            true,
+                            ['id' => 'connection-folder-times', 'name' => ConnectionFolderTimes::FIELD, 'value' => '1', 'disabled' => true, 'aria-labelledby' => 'connection-folder-times-label', 'aria-describedby' => 'connection-folder-times-help'],
+                            small: true,
+                            hidden: ['name' => ConnectionFolderTimes::FIELD, 'value' => '0', 'disabled' => true],
+                        ) ?>
                     </div>
                 </div>
                 <?php // How much of the provider's answer the connection keeps. The script shows the row

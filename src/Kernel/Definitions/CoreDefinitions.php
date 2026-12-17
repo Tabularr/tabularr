@@ -65,6 +65,7 @@ use App\Core\Files\EndedOutputTemps;
 use App\Core\Files\FilePermissions;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\FolderAccessAdvice;
+use App\Core\Files\FolderTimes;
 use App\Core\Files\HeldFileProbe;
 use App\Core\Files\HeldOutputTemps;
 use App\Core\Files\InheritedPermissions;
@@ -304,6 +305,7 @@ final class CoreDefinitions
             // alone, which is what gives production the real fwrite and sleep.
             DeviceIdentity::class   => autowire(),
             FileTransfer::class     => autowire(),
+            FolderTimes::class      => autowire(),
             // The `library.long_names` setting applied to a name a task writes.
             LongNamePolicy::class   => autowire(),
             // Only the library knows the series of a file, whose type decides its naming format.

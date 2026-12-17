@@ -4,41 +4,30 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaServer\ProviderSetup;
 
-use App\Config\Cli\RunOptions;
-use App\Config\Config;
-use App\Config\Model\LibraryPath;
-use App\Config\Registry\LibraryRegistry;
 use App\Connections\Plex\Clients\PlexApiClient;
-use App\Connections\Plex\Notify\PlexNotifyClient;
-use App\Connections\Plex\Services\PlexSectionIndex;
+use App\Connections\Plex\ProviderSetup\PlexMetadataAgentClient;
+use App\Connections\Plex\ProviderSetup\PlexProviderAgentLibraries;
+use App\Connections\Plex\ProviderSetup\PlexProviderSetup;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ScanRequests;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
-use App\MediaServer\Notify\MediaServerNotifier;
-use App\MediaServer\Notify\MediaServerNotifyClients;
-use App\MediaServer\Notify\RemovalLedgers;
-use App\MediaServer\Notify\RequestPacer;
-use App\MediaServer\Notify\ServerKeyReader;
-use App\MediaServer\Notify\ServerKeys;
+use App\MediaServer\ProviderSetup\MediaServerProviderSetups;
 use App\MediaServer\ProviderSetup\ProviderAgentLibraries;
 use App\MediaServer\ProviderSetup\ProviderTextRefresh;
 use App\MediaServer\ProviderSetup\ProviderTextServers;
-use App\MediaServer\Repositories\MediaServerItemCopyRepository;
 use App\MediaServer\Repositories\MediaServerTitleRepository;
 use PHPUnit\Framework\TestCase;
-use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Http\AnswersByUrlHttpClient;
-use Tests\Support\Logging\SpyLogger;
-use Tests\Support\RecordingSleeper;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * A person's decision on Metadata Matches reaches Plex through a forced refresh of the title's
- * folder in each server whose library with the Tabularr Metadata Provider in its agent holds the
- * title, proved against a Plex stand-in that records every request it is sent.
+ * A person's decision on Metadata Matches reaches Plex through a metadata refresh of the title's own
+ * item by its rating key in each server whose library with the Tabularr Metadata Provider in its
+ * agent holds the title, and through no library scan and no metadata refresh of a library, proved
+ * against a Plex stand-in that records every request it is sent.
  *
  * Mirrors: src/MediaServer/ProviderSetup/ProviderTextRefresh.php
  */
@@ -60,31 +49,30 @@ final class ProviderTextRefreshTest extends TestCase
     }
 
     /**
-     * The title's folder is refreshed with force in the section that holds it, whatever the
-     * connection's Scan Requests choice says, because no file changed and a person asked.
+     * The title's item is sent a metadata refresh by its rating key, whatever the connection's Scan
+     * Requests choice says, because no file changed and a person asked. Nothing else is sent.
      */
-    public function testTheTitleIsRefreshedWithForceInTheServerThatTakesTheProvidersText(): void
+    public function testTheTitlesItemIsSentAMetadataRefreshByItsRatingKey(): void
     {
-        $asked = $this->refresh(['plex' => ['7']], [['connection' => 'plex', 'libraryId' => '7', 'tmdbId' => '949', 'tvdbId' => '']])
-            ->refresh(4, $this->root . '/media/Heat (1995)');
+        $asked = $this->refresh(['plex' => ['7']], [['connection' => 'plex', 'libraryId' => '7', 'remoteId' => '4412', 'tmdbId' => '949', 'tvdbId' => '']])
+            ->refresh(4);
 
         self::assertSame(['Plex'], $asked);
-        $refreshes = array_values(array_filter($this->plex->asked, static fn(string $url): bool => str_contains($url, '/refresh')));
-        self::assertSame(['http://plex:32400/library/sections/7/refresh?path=%2Fsrv%2Fmedia%2FHeat+%281995%29&force=1'], $refreshes);
+        self::assertSame(['http://plex:32400/library/metadata/4412/refresh'], $this->plex->asked);
     }
 
     /** A server whose library that holds the title lacks the provider in its agent is asked nothing. */
     public function testAServerWhoseLibraryLacksTheProviderIsAskedNothing(): void
     {
-        $refresh = $this->refresh(['plex' => ['8']], [['connection' => 'plex', 'libraryId' => '7', 'tmdbId' => '949', 'tvdbId' => '']]);
+        $refresh = $this->refresh(['plex' => ['8']], [['connection' => 'plex', 'libraryId' => '7', 'remoteId' => '4412', 'tmdbId' => '949', 'tvdbId' => '']]);
 
-        self::assertSame([], $refresh->refresh(4, $this->root . '/media/Heat (1995)'));
+        self::assertSame([], $refresh->refresh(4));
         self::assertSame([], $this->plex->asked);
     }
 
     /**
      * @param array<string, list<string>> $held The libraries with the provider in their agent, by connection key.
-     * @param list<array{connection: string, libraryId: string, tmdbId: string, tvdbId: string}> $items
+     * @param list<array{connection: string, libraryId: string, remoteId: string, tmdbId: string, tvdbId: string}> $items
      */
     private function refresh(array $held, array $items): ProviderTextRefresh
     {
@@ -106,34 +94,18 @@ final class ProviderTextRefreshTest extends TestCase
         $registry->method('getConnections')->willReturn([$connection]);
         $registry->method('getConnection')->willReturnCallback(static fn(?string $id): ?Connection => $id === 'plex' ? $connection : null);
         $registry->method('buildConnectionBaseUrl')->willReturn('http://plex:32400');
-        $libraries = self::createStub(LibraryRegistry::class);
-        $libraries->method('findLibraryPathForPath')->willReturn(new LibraryPath($this->root . '/media', 'movies', 1, null, false, ['plex']));
-        $config = self::createStub(Config::class);
-        $runOptions = self::createStub(RunOptions::class);
-        $config->method('runOptions')->willReturn($runOptions);
-        $serverKeys = self::createStub(ServerKeyReader::class);
-        $serverKeys->method('current')->willReturn(ServerKeys::group([$connection], static fn(): string => 'http://plex:32400', []));
-        $sleeper = new RecordingSleeper();
-        $logger = new SpyLogger();
         $plex = new PlexApiClient(self::createStub(LoggerInterface::class), $this->plex);
-        $notifier = new MediaServerNotifier(
-            $config,
-            $runOptions,
-            $libraries,
-            $registry,
-            new MediaServerNotifyClients(['plex' => new PlexNotifyClient($plex, $index = new PlexSectionIndex($plex, self::createStub(ResultHandler::class), new SettableMonotonicClock()), new \App\Connections\Plex\Services\PlexFolderRefresh($plex, $index, $logger), $logger, self::createStub(ResultHandler::class))]),
-            new RequestPacer($this->root . '/pacing', $logger, $sleeper->now(...), $sleeper->sleep(...)),
-            self::createStub(MediaServerItemCopyRepository::class),
-            new RemovalLedgers($this->root . '/owed', $logger),
-            $logger,
-            self::createStub(ResultHandler::class),
-            $serverKeys,
-        );
+        $setup = new PlexProviderSetup($plex, new PlexMetadataAgentClient($this->plex), new PlexProviderAgentLibraries(new PlexMetadataAgentClient($this->plex)), self::createStub(ResultHandler::class));
         $agentLibraries = self::createStub(ProviderAgentLibraries::class);
         $agentLibraries->method('held')->willReturn($held);
         $titles = self::createStub(MediaServerTitleRepository::class);
         $titles->method('itemsOfTitle')->willReturn(Result::successWithArray($items));
 
-        return new ProviderTextRefresh(new ProviderTextServers($agentLibraries, $registry, $titles, self::createStub(ResultHandler::class)), $notifier);
+        return new ProviderTextRefresh(
+            new ProviderTextServers($agentLibraries, $registry, $titles, self::createStub(ResultHandler::class)),
+            new MediaServerProviderSetups(['plex' => $setup]),
+            $registry,
+            self::createStub(ResultHandler::class),
+        );
     }
 }
