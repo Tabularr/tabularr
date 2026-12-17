@@ -14,7 +14,7 @@ namespace App\Tasks\Execution\Models;
  * count that makes sense only inside a sentence may stay in the line. A task that counts nothing,
  * such as a backup, passes no count, and its line says what it did. The closing message every
  * other place reads, the notifications, the Events page, the task monitor and the Active Now card,
- * is the count's sentence followed by the line, so it is still a whole sentence.
+ * is the line followed by the count's sentence, so it is still read whole.
  *
  * A connection-level failure can leave the rest of a run completed, while a fatal task failure
  * returns a failure `Result` to the worker.
@@ -56,8 +56,9 @@ final readonly class SystemTaskOutcome implements TaskOutcome
     }
 
     /**
-     * The closing message of a run with `$count` and `$line`: the count's sentence and then the
-     * line, or the line alone for a run that counts nothing.
+     * The closing message of a run with `$count` and `$line`: the line and then the count's
+     * sentence, so the connections a run could not read lead it, as they lead a user task's, or
+     * the line alone for a run that counts nothing.
      */
     public static function closingMessage(?SystemTaskCount $count, string $line): string
     {
@@ -66,7 +67,7 @@ final readonly class SystemTaskOutcome implements TaskOutcome
             return $line;
         }
 
-        return trim($count->sentence() . ' ' . $line);
+        return trim($line . ' ' . $count->sentence());
     }
 
     /** @inheritDoc */

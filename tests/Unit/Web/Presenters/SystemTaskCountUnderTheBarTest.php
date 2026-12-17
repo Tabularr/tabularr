@@ -75,12 +75,12 @@ final class SystemTaskCountUnderTheBarTest extends TestCase
     public function testTheLineUnderTheNameLeavesOutTheCountTheBarShows(): void
     {
         $count = new SystemTaskCount(1, 12, 'title', 'titles', 'changed');
-        $outcome = new SystemTaskOutcome('Plex did not answer, so its titles are read again at the next run.', count: $count);
+        $outcome = new SystemTaskOutcome('Plex did not answer, so the next run asks it again.', count: $count);
         $job = $this->finished($count, $outcome->terminalMessage());
 
-        self::assertSame('1 of 12 titles changed. Plex did not answer, so its titles are read again at the next run.', $outcome->terminalMessage());
+        self::assertSame('Plex did not answer, so the next run asks it again. 1 of 12 titles changed.', $outcome->terminalMessage());
         self::assertSame(
-            'Plex did not answer, so its titles are read again at the next run.',
+            'Plex did not answer, so the next run asks it again.',
             (new TaskResultPresenter())->lineWithoutCount($job, TaskResultProfile::System, $count->wording(), $outcome->terminalMessage()),
         );
     }

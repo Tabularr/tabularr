@@ -364,7 +364,7 @@ final class TaskResultPresenter
     /**
      * The closing message of a finished system task's run without the count its results bar
      * shows, which is what the Task Dashboard writes under the task's name, as "Plex did not
-     * answer." from "1 of 12 titles changed. Plex did not answer.", or '' where the message said
+     * answer." from "Plex did not answer. 1 of 12 titles changed.", or '' where the message said
      * nothing more. A run that counted nothing keeps its message whole.
      */
     public function lineWithoutCount(TaskJob $job, TaskResultProfile $profile, TaskResultWording $wording, string $message): string
@@ -373,11 +373,11 @@ final class TaskResultPresenter
             return $message;
         }
         $count = SystemTaskCount::sentenceOf(SystemTaskCount::clauses($job->resultChanged, $job->resultTotal, $job->resultFailed, $wording));
-        if (!str_starts_with($message, $count)) {
+        if (!str_ends_with($message, $count)) {
             return $message;
         }
 
-        return trim(substr($message, strlen($count)));
+        return trim(substr($message, 0, -strlen($count)));
     }
 
     /** Whether a system task's run stored a count, whose words name what it counted. */

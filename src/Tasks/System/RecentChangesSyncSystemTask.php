@@ -11,6 +11,8 @@ use App\Library\RecentChanges\RecentChangesSync;
 use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Library\RecentChanges\RecentChangesOutcome;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -56,15 +58,34 @@ final class RecentChangesSyncSystemTask implements ExecutableTask
                 $reporter->emit('running', 10, $line);
             },
         );
-        $message = $outcome->sentence();
+        $closing = new SystemTaskOutcome($outcome->sentence(), $outcome->didWork() || $outcome->hasErrors(), $outcome->hasErrors(), count: self::countOf($outcome));
+        $message = $closing->terminalMessage();
         if ($outcome->stopped) {
             return Result::runtimeFailure($message)->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::successWithObject(
-            new SystemTaskOutcome($message, $outcome->didWork() || $outcome->hasErrors(), $outcome->hasErrors()),
+            $closing,
             $message,
             $outcome->didWork() ? LogLevel::Verbose : LogLevel::Debug,
         );
+    }
+
+    /**
+     * The run's count, which the results bar shows: the connections it checked, as "2 connections
+     * checked", and where none had a change, "No changes needed" beside it, or null for a run that
+     * read no connection. A server whose libraries were read once says so in
+     * its own sentence, which "No changes needed" would contradict, so that run counts nothing.
+     */
+    public static function countOf(RecentChangesOutcome $outcome): ?SystemTaskCount
+    {
+        if ($outcome->connections === 0) {
+            return null;
+        }
+        if ($outcome->changes > 0 || $outcome->librariesRead !== []) {
+            return SystemTaskCount::all($outcome->connections, 'connection', 'connections', 'checked');
+        }
+
+        return new SystemTaskCount(0, $outcome->connections, 'connection', 'connections', 'changed');
     }
 }

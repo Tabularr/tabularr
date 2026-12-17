@@ -25,6 +25,7 @@ use App\MediaServer\Sync\MediaServerSyncRequest;
 use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -183,26 +184,31 @@ final class MediaServerSyncSystemTask implements ExecutableTask
         }
         $this->logger->debug($label . ' sync breakdown. ' . implode(' | ', $parts), LogCategory::forClass(self::class));
 
-        $message = $titles === 0 && $files === 0
-            ? match (true) {
-                $partlyRead > 0 => $label . ' sync finished with errors.',
-                $paused !== [] || $failedConnections > 0 => $label . ' sync read nothing.',
-                default => $label . ' sync finished; nothing had changed.',
-            }
-        : sprintf(
-            '%s sync finished: %s and %s updated.',
-            $label,
-            CountFormatter::withNoun($titles, 'title', 'titles'),
-            CountFormatter::withNoun($files, 'file', 'files'),
-        );
+        // The titles the sync updated are the run's count, which the results bar shows, or the files
+        // where it updated files of no title. The files of the titles it updated stay in the line,
+        // because they count another thing. A run that read nothing because a server failed counts
+        // nothing, because "No changes needed" would hide that it could not look.
+        $count = match (true) {
+            $titles > 0 => SystemTaskCount::all($titles, 'title', 'titles', 'updated'),
+            $files > 0 => SystemTaskCount::all($files, 'file', 'files', 'updated'),
+            $partlyRead > 0 || $paused !== [] || $failedConnections > 0 => null,
+            default => SystemTaskCount::all(0, 'title', 'titles', 'updated'),
+        };
+        $message = match (true) {
+            $titles > 0 && $files > 0 => sprintf('The sync also brought %s up to date.', CountFormatter::withNoun($files, 'file', 'files')),
+            $titles > 0 || $files > 0 => '',
+            $partlyRead > 0 => '',
+            $paused !== [] || $failedConnections > 0 => $label . ' sync read nothing.',
+            default => '',
+        };
         if ($partlyRead > 0) {
-            $message .= sprintf(' %s could not be read completely.', CountFormatter::withNoun($partlyRead, 'server', 'servers'));
+            $message = trim($message . sprintf(' %s could not be read completely.', CountFormatter::withNoun($partlyRead, 'server', 'servers')));
         }
         if ($unmatched > 0) {
-            $message .= sprintf(' %s could not be matched.', CountFormatter::withNoun($unmatched, 'file', 'files'));
+            $message = trim($message . sprintf(' %s lists %s that match no file in the library.', $label, CountFormatter::withNoun($unmatched, 'video', 'videos')));
         }
         if ($paused !== []) {
-            $message .= ' ' . implode(' ', $paused);
+            $message = trim($message . ' ' . implode(' ', $paused));
             $failedConnections += count($paused);
         }
         // Each connection records the read of the titles whose labels its sync read, as
@@ -226,12 +232,13 @@ final class MediaServerSyncSystemTask implements ExecutableTask
         // no tag gateway has no tag sync connection, so nothing is queued for it.
         $this->tagSyncTrigger->afterAppSync([$type])
             ->log($this->resultHandler, __METHOD__);
-        $message = trim($notRead->sentences('its titles were not read', 'their titles were not read') . ' ' . $message);
-        $this->logger->debug($message, LogCategory::forClass(self::class));
+        $message = trim($notRead->sentences('nothing was read from it', 'nothing was read from them') . ' ' . $message);
+        $outcome = new SystemTaskOutcome($message, $titles > 0 || $files > 0 || $failedConnections > 0, $failedConnections > 0, count: $count);
+        $this->logger->debug($outcome->terminalMessage(), LogCategory::forClass(self::class));
 
         return Result::successWithObject(
-            new SystemTaskOutcome($message, $titles > 0 || $files > 0 || $failedConnections > 0, $failedConnections > 0),
-            $message,
+            $outcome,
+            $outcome->terminalMessage(),
             $titles > 0 || $files > 0 || $failedConnections > 0 ? LogLevel::Info : LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }
