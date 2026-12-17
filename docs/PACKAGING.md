@@ -248,9 +248,10 @@ Before it compiles, the build compares the whole staged runtime once more, and a
 that neither the list nor the build put there stops it.
 `deploy/check-frankenphp-pin.php` refuses a binary whose checksum differs, and the Linux
 stager, `build-installer.ps1`, and the image build run it. The pin names each platform, so the
-two Linux runtimes are `linux-x86_64` and `linux-aarch64`. An aarch64 entry carries `pending`
-in place of `sha256` while no arm64 runner has built the recipe, and the check then refuses
-every binary with that reason, so the arm64 image cannot ship an older runtime. The Docker base is pinned by digest
+two Linux runtimes are `linux-x86_64` and `linux-aarch64`. An aarch64 or macOS entry carries
+`pending` in place of `sha256` while GitHub's runners have not built the recipe, and the check then
+refuses every binary with that reason, so the arm64 image and the Mac app cannot ship an older
+runtime. The Docker base is pinned by digest
 in the default of `ARG DEBIAN_IMAGE`, and `DockerPayloadTest` fails an outside image named
 without one.
 
@@ -475,7 +476,7 @@ files that a php.ini loads, and the installer adds four things the zip lacks.
 |---|---|
 | `php.ini` rendered from `deploy/php.windows.ini` by `deploy/render-php-ini.ps1` | It loads the extensions from `extension_dir = "ext"`, which PHP finds beside the running exe, because PHP opens an absolute extension folder in the ANSI code page and finds none in a program folder named with letters outside it. It turns off PHP's URL reads and OPcache's docblocks, and points `curl.cainfo` and `openssl.cafile` at the CA bundle. `PHPRC` names it for the server and for every CLI child. Every server start renders it again with a new `opcache.cache_id`, so no two servers share an OPcache segment, and the supervisor log names it as `OPcache segment: <id>`. Before it writes the file, the renderer checks that every extension file the template loads is in the bundle's `ext` folder, and when one is missing the supervisor refuses the start and Setup stops, each with a sentence that names the missing file and says how to put it back. |
 | `cacert.pem` | The runtime ships no CA store, so without it every outbound HTTPS request fails certificate validation. [The certificate list](#the-certificate-list) says which list it is. |
-| The `Microsoft.VC14x.CRT\x64` folder | `frankenphp.exe` imports the Visual C++ runtime, which a clean Windows lacks. A missing DLL kills the process with `0xC0000135` before any app code runs. The build takes the folder whose `vcruntime140.dll` is newest, and refuses one older than the toolset that linked any file of the bundle, which it reads from each file's PE header, because Microsoft supports a C++ runtime only at that toolset's version or a later one. PHP 8.6 in FrankenPHP 1.14's zip is linked by the 14.51 toolset of Visual Studio 2026, so the build host needs the Visual Studio 2026 Build Tools with the C++ workload, or `-VcRedistDir` naming the folder of a newer redistributable. |
+| The `Microsoft.VC14x.CRT\x64` folder | `frankenphp.exe` imports the Visual C++ runtime, which a clean Windows lacks. A missing DLL kills the process with `0xC0000135` before any app code runs. The build takes the folder whose `vcruntime140.dll` is newest, and refuses one older than the toolset that linked any file of the bundle, which it reads from each file's PE header, because Microsoft supports a C++ runtime only at that toolset's version or a later one. PHP 8.6 in FrankenPHP 1.14's zip is linked by the 14.52 toolset of Visual Studio 2026, so the build host needs the Visual Studio 2026 Build Tools with the C++ workload, or `-VcRedistDir` naming the folder of a newer redistributable. |
 | `libsqlite3.dll` rebuilt by `deploy/windows/sqlite/build-sqlite.ps1` | The bundle's DLL is built with `/Qspectre`, and every query runs about 1.45 times slower on it. |
 
 `libwatcher-c.dll` ships whether or not `server.worker_watch` is on, because it is a load-time
@@ -585,6 +586,8 @@ upstream's asset: fetch the bundle from
 --cert-identity https://github.com/tabularr/tabularr/.github/workflows/runtimes.yml@<ref> <file>`, where
 `<ref>` is `refs/heads/<branch>` for a run started by the button and `refs/tags/<tag>` for one a tag started.
 The checked files then go into `deploy/linux/dist` and `deploy/macos/dist`, and the pins follow them.
+A move of the recipe lands with the aarch64 and macOS pins at `pending`, because the runners build from
+develop's own recipe, so the run comes after that landing and the two pins land after the run.
 
 ### The Windows and macOS runtime files
 

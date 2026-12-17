@@ -319,6 +319,8 @@ final class ThirdPartyNoticesTest extends TestCase
     {
         self::assertMatchesRegularExpression('/apt-get install[^\n]*\bffmpeg mediainfo mkvtoolnix\b/', self::read('deploy/docker/Dockerfile'));
         $names = array_map(static fn(array $tool): mixed => $tool['name'] ?? null, self::components('Media tools in the container image'));
-        self::assertSame(['FFmpeg', 'MKVToolNix', 'MediaInfo'], $names);
+        // dovi_tool is no Debian package, so the image adds its release's static build.
+        self::assertMatchesRegularExpression('~github\.com/quietvoid/dovi_tool/releases/download/~', self::read('deploy/docker/Dockerfile'));
+        self::assertSame(['FFmpeg', 'MKVToolNix', 'MediaInfo', 'dovi_tool'], $names);
     }
 }

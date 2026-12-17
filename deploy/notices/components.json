@@ -291,56 +291,56 @@
       "title": "FrankenPHP, the runtime",
       "rpm": true,
       "intro": [
-        "The .deb, the .rpm, the Arch package and the container image carry a FrankenPHP built from FrankenPHP 1.14.1's source by deploy/linux/build-frankenphp.sh, under runtime/frankenphp/ in the packages and at /usr/local/bin/frankenphp in the image. It is FrankenPHP's own static build with only the PHP extensions Tabularr declares, from the sources deploy/linux/frankenphp-build.json pins, built for x86_64 for the packages and the amd64 image and for aarch64 for the arm64 image. deploy/frankenphp.json pins the SHA-256 of each.",
+        "The .deb, the .rpm, the Arch package and the container image carry a FrankenPHP built from FrankenPHP 1.14.2's source by deploy/linux/build-frankenphp.sh, under runtime/frankenphp/ in the packages and at /usr/local/bin/frankenphp in the image. It is FrankenPHP's own static build with only the PHP extensions Tabularr declares, from the sources deploy/linux/frankenphp-build.json pins, built for x86_64 for the packages and the amd64 image and for aarch64 for the arm64 image. deploy/frankenphp.json pins the SHA-256 of each.",
         "The Mac app carries a FrankenPHP built from the same sources by deploy/macos/build-frankenphp.sh, with the same PHP extensions, under Tabularr.app's Resources/server/runtime/. The Windows installer carries an unmodified FrankenPHP release, under runtime\\frankenphp\\. deploy/frankenphp.json pins its version and its SHA-256 for each platform. The Windows installer ships only the extension DLLs deploy/php.windows.ini loads.",
         "Each binary is FrankenPHP, PHP, Caddy and the Go modules of the next section, linked with the C libraries of the sections after it.",
-        "A Tabularr release also publishes the two runtimes a build needs and cannot make on every system, the Windows zip as FrankenPHP released it and the macOS binary this project built. This file is published beside them. The sources of the Windows zip are in frankenphp-1.14.1-windows-sources.tar: FrankenPHP, PHP with its libmbfl and libbcmath, and every library under the GNU LGPL the zip holds. Every source of the macOS binary, with the recipe it is built from, is in frankenphp-mac-arm64-sources.tar."
+        "A Tabularr release also publishes the two runtimes a build needs and cannot make on every system, the Windows zip as FrankenPHP released it and the macOS binary this project built. This file is published beside them. The sources of the Windows zip are in frankenphp-1.14.2-windows-sources.tar: FrankenPHP, PHP with its libmbfl and libbcmath, and every library under the GNU LGPL the zip holds. Every source of the macOS binary, with the recipe it is built from, is in frankenphp-mac-arm64-sources.tar."
       ],
       "components": [
         {
-          "name": "FrankenPHP", "version": "1.14.1",
+          "name": "FrankenPHP", "version": "1.14.2",
           "what": "Runs Tabularr, serves its pages and keeps its PHP workers warm between requests.",
           "where": "runtime/frankenphp/",
           "license": "MIT", "url": "https://frankenphp.dev",
-          "source": "https://github.com/php/frankenphp/releases/tag/v1.14.1",
+          "source": "https://github.com/php/frankenphp/releases/tag/v1.14.2",
           "texts": [{"file": "texts/frankenphp.LICENSE"}]
         },
         {
-          "name": "PHP", "version": "8.6.0",
+          "name": "PHP", "version": "8.6.1",
           "what": "Runs every line of Tabularr's own code, inside FrankenPHP.",
           "where": "inside the FrankenPHP binary on Linux and macOS, and php8ts.dll beside it on Windows",
           "license": "BSD-3-Clause, with the bundled libraries under the licenses README.REDIST.BINS lists", "url": "https://www.php.net",
           "spdx": "Apache-1.0 AND BSD-2-Clause AND BSD-3-Clause AND BSD-3-Clause WITH PCRE2-exception AND BSD-4-Clause-UC AND GD AND ISC AND OLDAP-2.8 AND TCL AND Zlib",
-          "source": "https://www.php.net/distributions/php-8.6.0.tar.xz",
-          "notes": ["The Windows build carries PHP's own license.txt and readme-redist-bins.txt beside php8ts.dll, and README.REDIST.BINS below is the same file from the PHP 8.6.0 source.", "The Linux runtime compiles the parts of README.REDIST.BINS that belong to its extensions: PCRE2, the crypt, rand, scanf, strnatcmp and uuencode code of the standard library, snprintf, strlcat and strlcpy, libgd, the tar and zip code of phar, the ucgendat tables of mbstring, xxHash and libcperciva. libmagic and libbcmath stay out, as fileinfo and bcmath do.", "The email check of the filter extension is based on a regex under this notice: Copyright © Michael Rushton 2009-10, http://squiloople.com/. Feel free to use and redistribute this code. But please keep this copyright notice."],
+          "source": "https://www.php.net/distributions/php-8.6.1.tar.xz",
+          "notes": ["The Windows build carries PHP's own license.txt and readme-redist-bins.txt beside php8ts.dll, and README.REDIST.BINS below is the same file from the PHP 8.6.1 source.", "The Linux runtime compiles the parts of README.REDIST.BINS that belong to its extensions: PCRE2, the crypt, rand, scanf, strnatcmp and uuencode code of the standard library, snprintf, strlcat and strlcpy, libgd, the tar and zip code of phar, the ucgendat tables of mbstring, xxHash and libcperciva. libmagic and libbcmath stay out, as fileinfo and bcmath do.", "The email check of the filter extension is based on a regex under this notice: Copyright © Michael Rushton 2009-10, http://squiloople.com/. Feel free to use and redistribute this code. But please keep this copyright notice."],
           "texts": [{"file": "texts/php.LICENSE"}, {"file": "texts/php.README.REDIST.BINS", "label": "README.REDIST.BINS"}]
         },
         {
-          "name": "Boost.Context's fiber switch, inside the Zend Engine", "version": "PHP 8.6.0",
-          "license": "BSL-1.0", "url": "https://github.com/php/php-src/tree/php-8.6.0/Zend/asm",
+          "name": "Boost.Context's fiber switch, inside the Zend Engine", "version": "PHP 8.6.1",
+          "license": "BSL-1.0", "url": "https://github.com/php/php-src/tree/php-8.6.1/Zend/asm",
           "notes": ["The assembly that switches between PHP fibers, from Boost.Context."],
           "texts": [{"file": "texts/php-boost-context.NOTICE", "label": "Notice"}, {"spdx": "BSL-1.0"}]
         },
         {
-          "name": "David M. Gay's strtod and dtoa, inside the Zend Engine", "version": "PHP 8.6.0",
-          "license": "dtoa", "url": "https://github.com/php/php-src/blob/php-8.6.0/Zend/zend_strtod.c",
+          "name": "David M. Gay's strtod and dtoa, inside the Zend Engine", "version": "PHP 8.6.1",
+          "license": "dtoa", "url": "https://github.com/php/php-src/blob/php-8.6.1/Zend/zend_strtod.c",
           "notes": ["The conversion between numbers and their text in Zend/zend_strtod.c."],
           "texts": [{"file": "texts/php-zend_strtod.NOTICE"}]
         },
         {
-          "name": "libc++'s sort, inside the Zend Engine", "version": "PHP 8.6.0",
-          "license": "MIT, chosen from the NCSA OR MIT choice libc++ offers", "url": "https://github.com/php/php-src/blob/php-8.6.0/Zend/zend_sort.c",
+          "name": "libc++'s sort, inside the Zend Engine", "version": "PHP 8.6.1",
+          "license": "MIT, chosen from the NCSA OR MIT choice libc++ offers", "url": "https://github.com/php/php-src/blob/php-8.6.1/Zend/zend_sort.c",
           "notes": ["The hybrid insertion sort in Zend/zend_sort.c, derived from LLVM's libc++."],
           "texts": [{"file": "texts/php-zend_sort.LICENSE"}]
         },
         {
-          "name": "xsse, inside the Zend Engine", "version": "PHP 8.6.0",
-          "license": "MIT", "url": "https://github.com/php/php-src/blob/php-8.6.0/Zend/zend_simd.h",
+          "name": "xsse, inside the Zend Engine", "version": "PHP 8.6.1",
+          "license": "MIT", "url": "https://github.com/php/php-src/blob/php-8.6.1/Zend/zend_simd.h",
           "notes": ["The SIMD helpers in Zend/zend_simd.h."],
           "texts": [{"file": "texts/php-zend_simd.LICENSE"}]
         },
         {
-          "name": "IR, the JIT framework inside PHP's OPcache", "version": "PHP 8.6.0",
+          "name": "IR, the JIT framework inside PHP's OPcache", "version": "PHP 8.6.1",
           "license": "MIT", "url": "https://github.com/dstogov/ir",
           "notes": ["OPcache is part of every PHP 8.5 build, with the JIT compiler in ext/opcache/jit/ir. Its Adler-32 checksum is zlib's, under the license printed for zlib."],
           "texts": [{"file": "texts/php-opcache-ir.LICENSE"}]
@@ -352,7 +352,7 @@
           "texts": [{"file": "texts/php-opcache-dynasm.NOTICE"}]
         },
         {
-          "name": "SIMD Base64 code, inside PHP's standard library", "version": "PHP 8.6.0",
+          "name": "SIMD Base64 code, inside PHP's standard library", "version": "PHP 8.6.1",
           "license": "BSD-2-Clause", "url": "https://github.com/aklomp/base64",
           "notes": ["The SSSE3, AVX2, AVX-512 and NEON code of ext/standard/base64.c, from aklomp/base64 and WojciechMula/base64simd."],
           "texts": [{"file": "texts/php-base64.NOTICE"}]
@@ -363,81 +363,81 @@
           "texts": [{"file": "texts/php-timelib.LICENSE.rst"}]
         },
         {
-          "name": "Keccak Code Package, inside PHP's hash extension", "version": "PHP 8.6.0",
+          "name": "Keccak Code Package, inside PHP's hash extension", "version": "PHP 8.6.1",
           "spdx": "CC0-1.0 AND Brian-Gladman-3-Clause",
-          "license": "CC0-1.0, with brg_endian.h under Brian Gladman's license", "url": "https://github.com/php/php-src/tree/php-8.6.0/ext/hash/sha3",
+          "license": "CC0-1.0, with brg_endian.h under Brian Gladman's license", "url": "https://github.com/php/php-src/tree/php-8.6.1/ext/hash/sha3",
           "notes": ["The SHA-3 code of ext/hash/sha3 is dedicated to the public domain under CC0. Its brg_endian.h, which tells the code the byte order, is Brian Gladman's, whose license asks a binary to carry the notice that follows."],
           "texts": [{"spdx": "CC0-1.0"}, {"file": "texts/php-brg_endian.NOTICE", "label": "brg_endian.h"}]
         },
         {
-          "name": "crypt_blowfish, inside PHP's standard library", "version": "PHP 8.6.0",
+          "name": "crypt_blowfish, inside PHP's standard library", "version": "PHP 8.6.1",
           "license": "LicenseRef-Fedora-Public-Domain, a public domain dedication with a permissive fallback", "url": "https://www.openwall.com/crypt/",
           "notes": ["The bcrypt behind password_hash(). SPDX has no id for its dedication, so the .rpm names it as Fedora names public-domain code, and this notice is the text that id stands for here.", "The MD5, SHA-256 crypt and SHA-512 crypt code of the standard library, PMurHash in hash, and charclass.h and xpfpa in PHP's core are public domain too and ask for no notice."],
           "texts": [{"file": "texts/php-crypt_blowfish.NOTICE", "label": "Notice"}]
         },
         {
-          "name": "libmbfl, inside PHP's mbstring", "version": "PHP 8.6.0",
+          "name": "libmbfl, inside PHP's mbstring", "version": "PHP 8.6.1",
           "spdx": "LGPL-2.1-or-later",
-          "license": "LGPL-2.1, as ext/mbstring/libmbfl/LICENSE states", "url": "https://github.com/php/php-src/tree/php-8.6.0/ext/mbstring/libmbfl",
+          "license": "LGPL-2.1, as ext/mbstring/libmbfl/LICENSE states", "url": "https://github.com/php/php-src/tree/php-8.6.1/ext/mbstring/libmbfl",
           "copyright": ["Copyright (c) 1998,1999,2000,2001 HappySize, Inc. All rights reserved."],
           "notes": ["README.REDIST.BINS above names this file and the five that follow without printing them, so they are printed here."],
           "texts": [{"spdx": "LGPL-2.1-or-later"}]
         },
         {
-          "name": "libbcmath, inside PHP's bcmath", "version": "PHP 8.6.0",
+          "name": "libbcmath, inside PHP's bcmath", "version": "PHP 8.6.1",
           "rpm": false,
           "where": "inside PHP on Windows. The Linux and macOS runtimes have no bcmath.",
-          "license": "LGPL-2.1, as ext/bcmath/libbcmath/LICENSE states", "url": "https://github.com/php/php-src/tree/php-8.6.0/ext/bcmath/libbcmath",
+          "license": "LGPL-2.1, as ext/bcmath/libbcmath/LICENSE states", "url": "https://github.com/php/php-src/tree/php-8.6.1/ext/bcmath/libbcmath",
           "copyright": ["Copyright (C) 1991, 1992, 1993, 1994, 1997 Free Software Foundation, Inc.", "Copyright (C) 2000 Philip A. Nelson"],
           "texts": [{"spdx": "LGPL-2.1-or-later"}]
         },
         {
-          "name": "libmagic, inside PHP's fileinfo", "version": "PHP 8.6.0",
+          "name": "libmagic, inside PHP's fileinfo", "version": "PHP 8.6.1",
           "rpm": false,
           "where": "inside php_fileinfo.dll of the FrankenPHP release zip for Windows. No package carries it.",
-          "license": "BSD-2-Clause", "url": "https://github.com/php/php-src/tree/php-8.6.0/ext/fileinfo/libmagic",
+          "license": "BSD-2-Clause", "url": "https://github.com/php/php-src/tree/php-8.6.1/ext/fileinfo/libmagic",
           "texts": [{"file": "texts/php-libmagic.LICENSE"}]
         },
         {
-          "name": "avifinfo, inside PHP's standard library", "version": "PHP 8.6.0",
-          "license": "BSD-2-Clause", "url": "https://github.com/php/php-src/tree/php-8.6.0/ext/standard/libavifinfo",
+          "name": "avifinfo, inside PHP's standard library", "version": "PHP 8.6.1",
+          "license": "BSD-2-Clause", "url": "https://github.com/php/php-src/tree/php-8.6.1/ext/standard/libavifinfo",
           "texts": [{"file": "texts/php-libavifinfo.LICENSE"}]
         },
         {
-          "name": "FreeType's outline rasterizer, inside PHP's GD", "version": "PHP 8.6.0",
-          "license": "FTL, the FreeType project license its files name", "url": "https://github.com/php/php-src/tree/php-8.6.0/ext/gd/libgd/ftraster",
+          "name": "FreeType's outline rasterizer, inside PHP's GD", "version": "PHP 8.6.1",
+          "license": "FTL, the FreeType project license its files name", "url": "https://github.com/php/php-src/tree/php-8.6.1/ext/gd/libgd/ftraster",
           "notes": ["The anti-aliasing rasterizer, its fixed-point math, and its stroker, which libgd 2.4 copies from FreeType 2 to draw paths."],
           "copyright": ["Portions of this software are copyright © 2000-2020 The FreeType Project (https://freetype.org). All rights reserved.", "Copyright (C) 2000-2020 by David Turner, Robert Wilhelm, and Werner Lemberg."],
           "texts": [{"file": "texts/freetype.FTL"}]
         },
         {
-          "name": "cairo's arc code, inside PHP's GD", "version": "PHP 8.6.0",
-          "license": "MPL-1.1, chosen from LGPL-2.1-only OR MPL-1.1, the choice its notice gives", "url": "https://github.com/php/php-src/blob/php-8.6.0/ext/gd/libgd/gd_path_arc.c",
+          "name": "cairo's arc code, inside PHP's GD", "version": "PHP 8.6.1",
+          "license": "MPL-1.1, chosen from LGPL-2.1-only OR MPL-1.1, the choice its notice gives", "url": "https://github.com/php/php-src/blob/php-8.6.1/ext/gd/libgd/gd_path_arc.c",
           "notes": ["The code that turns an arc into curves, which libgd 2.4 ported from the cairo graphics library. Its source is in PHP's source, which the sources archive of each runtime holds."],
           "texts": [{"file": "texts/php-gd-path-arc.NOTICE", "label": "Notice"}, {"spdx": "MPL-1.1"}]
         },
         {
-          "name": "NeuQuant, inside PHP's GD", "version": "PHP 8.6.0",
-          "license": "LicenseRef-NeuQuant, a permissive grant that asks only that its notice stay intact", "url": "https://github.com/php/php-src/blob/php-8.6.0/ext/gd/libgd/gd_nnquant.c",
+          "name": "NeuQuant, inside PHP's GD", "version": "PHP 8.6.1",
+          "license": "LicenseRef-NeuQuant, a permissive grant that asks only that its notice stay intact", "url": "https://github.com/php/php-src/blob/php-8.6.1/ext/gd/libgd/gd_nnquant.c",
           "notes": ["The neural-net color quantizer libgd uses to reduce a true-color image to a palette."],
           "texts": [{"file": "texts/php-gd-nnquant.NOTICE", "label": "Notice"}]
         },
         {
-          "name": "QOI, inside PHP's GD", "version": "PHP 8.6.0",
-          "license": "MIT", "url": "https://github.com/php/php-src/blob/php-8.6.0/ext/gd/libgd/gd_qoi.h",
+          "name": "QOI, inside PHP's GD", "version": "PHP 8.6.1",
+          "license": "MIT", "url": "https://github.com/php/php-src/blob/php-8.6.1/ext/gd/libgd/gd_qoi.h",
           "notes": ["The encoder and decoder of the Quite OK Image format, which libgd 2.4 carries."],
           "copyright": ["Copyright (c) 2021, Dominic Szablewski - https://phoboslab.org"],
           "texts": [{"spdx": "MIT"}]
         },
         {
-          "name": "Lexbor, inside PHP's lexbor extension", "version": "PHP 8.6.0",
-          "license": "Apache-2.0", "url": "https://github.com/php/php-src/tree/php-8.6.0/ext/lexbor",
+          "name": "Lexbor, inside PHP's lexbor extension", "version": "PHP 8.6.1",
+          "license": "Apache-2.0", "url": "https://github.com/php/php-src/tree/php-8.6.1/ext/lexbor",
           "copyright": ["Copyright (C) 2018-2025 Alexander Borisov"],
           "texts": [{"file": "texts/php-lexbor.NOTICE", "label": "NOTICE"}, {"spdx": "Apache-2.0"}]
         },
         {
-          "name": "uriparser, inside PHP's uri extension", "version": "PHP 8.6.0",
-          "license": "BSD-3-Clause", "url": "https://github.com/php/php-src/tree/php-8.6.0/ext/uri/uriparser",
+          "name": "uriparser, inside PHP's uri extension", "version": "PHP 8.6.1",
+          "license": "BSD-3-Clause", "url": "https://github.com/php/php-src/tree/php-8.6.1/ext/uri/uriparser",
           "texts": [{"file": "texts/php-uriparser.COPYING.BSD-3-Clause"}]
         },
         {
@@ -454,7 +454,7 @@
       "rpm": true,
       "generated": "go",
       "intro": [
-        "The packages that carry FrankenPHP. These are the Go modules the Linux and macOS runtimes and the FrankenPHP 1.14.1 release for Windows link, read from each binary's own build record, with Caddy, Mercure and Vulcain among them. Each text is the module's own license file at the version it links, and a NOTICE file follows the license it belongs to.",
+        "The packages that carry FrankenPHP. These are the Go modules the Linux and macOS runtimes and the FrankenPHP 1.14.2 release for Windows link, read from each binary's own build record, with Caddy, Mercure and Vulcain among them. Each text is the module's own license file at the version it links, and a NOTICE file follows the license it belongs to.",
         "Mercure and Vulcain are under the GNU Affero General Public License, version 3, the license of Tabularr itself, whose full text is in LICENSE beside this file."
       ]
     },
@@ -462,7 +462,7 @@
       "title": "C libraries inside the Linux runtime",
       "rpm": true,
       "intro": [
-        "The .deb, the .rpm, the Arch package and the container image on both architectures. deploy/linux/build-frankenphp.sh builds the runtime with StaticPHP, as FrankenPHP's releases are built, from FrankenPHP 1.14.1 and PHP 8.6.0 with only the extensions Tabularr declares, and links the libraries below into the one file. The list is the build's own linker command. deploy/linux/frankenphp-build.json pins each library's version, and its source by SHA-256 or commit.",
+        "The .deb, the .rpm, the Arch package and the container image on both architectures. deploy/linux/build-frankenphp.sh builds the runtime with StaticPHP, as FrankenPHP's releases are built, from FrankenPHP 1.14.2 and PHP 8.6.1 with only the extensions Tabularr declares, and links the libraries below into the one file. The list is the build's own linker command. deploy/linux/frankenphp-build.json pins each library's version, and its source by SHA-256 or commit.",
         "Each entry prints the library's own license file at that version, which carries its copyright lines, or gives those lines from the library's source above a canonical text in the appendix.",
         "The libraries under the GNU LGPL are GNU libiconv, which PHP's iconv extension links, and libmbfl, which PHP's mbstring carries. curl is built without international domain names, LDAP, SSH, and Kerberos, so it links no LGPL library. The GNU C++ library is under the GPL with the GCC Runtime Library Exception. Each release publishes frankenphp-linux-x86_64-sources.tar beside the Linux packages and frankenphp-linux-aarch64-sources.tar beside the arm64 image. Each holds every source archive its runtime was built from, the recipe and both build scripts, so you can build the runtime again with a changed library, as docs/PACKAGING.md \"The sources a release publishes\" describes."
       ],
@@ -503,7 +503,7 @@
       "title": "Windows installer extras",
       "intro": [
         "The Windows installer. The FrankenPHP release for Windows is a folder of PHP's own Windows build: php8ts.dll, the DLLs of its extensions and the libraries they link, such as OpenSSL, ICU, libssh2, nghttp2 and Brotli. The installer keeps the extensions deploy/php.windows.ini loads and the libraries they need. PHP's license.txt and readme-redist-bins.txt sit beside them in runtime\\frankenphp\\ and carry those libraries' notices.",
-        "php8ts.dll and the extensions link libraries under the GNU LGPL: GNU libiconv, libheif, which php_gd.dll links, and PHP's own libmbfl and libbcmath. The FrankenPHP release zip, which a Tabularr release publishes for people who build its packages, also holds GLib, Enchant with Hunspell, GNU gettext's libintl, QDBM, and MPIR, which the installer leaves out. Their license texts are in the readme-redist-bins.txt inside that zip, and the sources of them all are in the same release, in frankenphp-1.14.1-windows-sources.tar.",
+        "php8ts.dll and the extensions link libraries under the GNU LGPL: GNU libiconv, libheif, which php_gd.dll links, and PHP's own libmbfl and libbcmath. The FrankenPHP release zip, which a Tabularr release publishes for people who build its packages, also holds GLib, Enchant with Hunspell, GNU gettext's libintl, QDBM, and MPIR, which the installer leaves out. Their license texts are in the readme-redist-bins.txt inside that zip, and the sources of them all are in the same release, in frankenphp-1.14.2-windows-sources.tar.",
         "FrankenPHP's release adds pthreadVC3.dll to PHP's files, and the installer adds the files listed after it."
       ],
       "components": [
@@ -593,6 +593,15 @@
           "source": "https://sources.debian.org/src/mediainfo/",
           "copyright": ["Copyright 2002-2015, MediaArea.net SARL"],
           "texts": [{"spdx": "BSD-2-Clause"}]
+        },
+        {
+          "name": "dovi_tool", "version": "2.3.4",
+          "what": "Converts Dolby Vision profile 7 to profile 8.1.",
+          "where": "/usr/local/bin/dovi_tool, the release's static build for the image's processor, unchanged",
+          "license": "MIT", "url": "https://github.com/quietvoid/dovi_tool",
+          "source": "https://github.com/quietvoid/dovi_tool/releases/tag/2.3.4",
+          "copyright": ["Copyright (c) 2026 quietvoid"],
+          "texts": [{"spdx": "MIT"}]
         }
       ]
     },
@@ -621,35 +630,34 @@
           "source": "https://mediaarea.net/en/MediaInfo/Download/Source"
         },
         {
-          "name": "sherpa-onnx",
-          "version": "2.0.4 on Windows, Linux, and macOS",
+          "name": "dovi_tool", "version": "2.3.4 on Windows, Linux, and macOS",
+          "what": "Converts Dolby Vision profile 7 to profile 8.1.",
+          "license": "MIT", "url": "https://github.com/quietvoid/dovi_tool",
+          "source": "https://github.com/quietvoid/dovi_tool/releases/tag/2.3.4",
+          "copyright": ["Copyright (c) 2026 quietvoid"]
+        },
+        {
+          "name": "sherpa-onnx", "version": "2.0.4 on Windows, Linux, and macOS",
           "what": "Finds the speech in an audio track and names its language, for Set Languages of Undetermined Audio Tracks.",
-          "license": "Apache-2.0",
-          "url": "https://github.com/k2-fsa/sherpa-onnx",
+          "license": "Apache-2.0", "url": "https://github.com/k2-fsa/sherpa-onnx",
           "source": "https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.4"
         },
         {
-          "name": "ONNX Runtime, inside sherpa-onnx's archive",
-          "version": "the one sherpa-onnx 2.0.4 ships",
+          "name": "ONNX Runtime, inside sherpa-onnx's archive", "version": "the one sherpa-onnx 2.0.4 ships",
           "what": "Runs the two speech models for sherpa-onnx.",
-          "license": "MIT",
-          "url": "https://onnxruntime.ai",
+          "license": "MIT", "url": "https://onnxruntime.ai",
           "source": "https://github.com/microsoft/onnxruntime"
         },
         {
-          "name": "Whisper base, multilingual, in sherpa-onnx's int8 export",
-          "version": "revision bb53ee2 of csukuangfj/sherpa-onnx-whisper-base",
+          "name": "Whisper base, multilingual, in sherpa-onnx's int8 export", "version": "revision bb53ee2 of csukuangfj/sherpa-onnx-whisper-base",
           "what": "Names the language of the speech in an audio track.",
-          "license": "MIT",
-          "url": "https://github.com/openai/whisper",
+          "license": "MIT", "url": "https://github.com/openai/whisper",
           "source": "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base"
         },
         {
-          "name": "Silero VAD",
-          "version": "the silero_vad.onnx of sherpa-onnx's asr-models release",
+          "name": "Silero VAD", "version": "the silero_vad.onnx of sherpa-onnx's asr-models release",
           "what": "Finds the speech in a stretch of an audio track.",
-          "license": "MIT",
-          "url": "https://github.com/snakers4/silero-vad",
+          "license": "MIT", "url": "https://github.com/snakers4/silero-vad",
           "source": "https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models"
         }
       ]

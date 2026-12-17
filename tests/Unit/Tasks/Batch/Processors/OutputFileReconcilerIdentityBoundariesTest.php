@@ -51,6 +51,9 @@ final class OutputFileReconcilerIdentityBoundariesTest extends TestCase
     /** @var list<array{0: string, 1: mixed, 2?: mixed}> */
     private array $calls = [];
 
+    /** @var array<int, string|null> The trash path each soft-delete recorded, by row. */
+    private array $trashedPaths = [];
+
     private string $temporaryDir = '';
 
     protected function setUp(): void
@@ -473,6 +476,28 @@ final class OutputFileReconcilerIdentityBoundariesTest extends TestCase
     }
 
     /**
+     * A file that went to the trash with another, such as an NFO file Delete Title took with its
+     * video, leaves the library with no trash entry of its own, because Record Trash Moves records
+     * its copy as trashed with that file.
+     */
+    public function testATrashWithAnotherFileRecordsNoTrashEntryOfItsOwn(): void
+    {
+        $item = $this->item('/library/Show/tvshow.nfo', mediaFileId: 21);
+        $item->setItemDataValue(OutputFileReconciler::TRASHED_WITH_ITEM, 11);
+        $plain = $this->item('/library/Show/Episode.mkv', mediaFileId: 11);
+        $context = $this->contextFor($item, (new ProcessOutcomeBuilder())
+            ->markChanged()
+            ->withOutput(new OutputFile('/trash/Show/tvshow.nfo', OutputKind::Trash))
+            ->build());
+        $context->setOutcome($plain, (new ProcessOutcomeBuilder())->markChanged()->withOutput(new OutputFile('/trash/Show/Episode.mkv', OutputKind::Trash))->build());
+        $runHistoryIds = [];
+
+        $this->reconciler(replacementIds: ['old_media_file_id' => 0, 'new_media_file_id' => 0])->reconcile([$item, $plain], $context, $runHistoryIds);
+
+        self::assertSame([21 => null, 11 => '/trash/Show/Episode.mkv'], $this->trashedPaths);
+    }
+
+    /**
  * A trash accompanied by independent adds is a SPLIT. One source consumed into N
  * new rows. Not a trash plus N unrelated additions. The distinction is what the
  * file-history modal draws, and it is decided by whether the adds registered ids at
@@ -723,8 +748,9 @@ final class OutputFileReconcilerIdentityBoundariesTest extends TestCase
         $mediaFileLifecycleRepository = self::createStub(MediaFileLifecycleRepository::class);
         $mediaFileRepository->method('findMediaFileIdentityByPath')->willReturn(FileRowLookup::found($consumedIdentity));
         $mediaFileLifecycleRepository->method('softDeleteFile')->willReturnCallback(
-            function (int $mediaFileId): \App\Core\Models\Result {
+            function (int $mediaFileId, string $deletedAt = '', string $reason = '', ?string $trashedPath = null): \App\Core\Models\Result {
                 $this->calls[] = ['softDeleteFile', $mediaFileId];
+                $this->trashedPaths[$mediaFileId] = $trashedPath;
 
                 return \App\Core\Models\Result::successWithInt(1);
             },

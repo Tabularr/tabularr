@@ -54,8 +54,20 @@ final class FrankenPhpPinTest extends TestCase
         if ($this->macIsBuilt($pin)) {
             self::assertSame('deploy/macos/frankenphp-build.json', $this->field($pin, 'macos', 'build'));
             self::assertSame('frankenphp-mac-arm64-sources.tar', $this->field($pin, 'macos', 'sources'));
-            self::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $this->field($pin, 'macos', 'sources_sha256'));
             self::assertSame($this->field($pin, 'linux-x86_64', 'php'), $this->field($pin, 'macos', 'php'));
+            $macos = $pin['macos'];
+            self::assertIsArray($macos);
+            // GitHub's macOS runner builds the runtime, so between a move of the recipe and that run the
+            // pin names no file and says why, as an aarch64 pin does.
+            if (!array_key_exists('sha256', $macos)) {
+                self::assertNotSame('', $this->field($pin, 'macos', 'pending'), 'A macOS pin with no checksum names no reason.');
+                self::assertArrayNotHasKey('sources_sha256', $macos, 'A pending macOS pin names the sources of no runtime.');
+
+                return;
+            }
+            self::assertArrayNotHasKey('pending', $macos, 'macos has a checksum and a pending reason.');
+            self::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $this->field($pin, 'macos', 'sha256'));
+            self::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $this->field($pin, 'macos', 'sources_sha256'));
         }
     }
 
@@ -206,6 +218,11 @@ final class FrankenPhpPinTest extends TestCase
 
         self::assertSame(1, $run['status']);
         self::assertStringContainsString('no linux-aarch64 runtime is pinned for FrankenPHP 9.9.9. Build it on an arm64 machine.', $run['text']);
+
+        [$check, $binary] = $this->pinnedCopy('macos', 'built_from', 'a binary', ['build' => 'deploy/macos/frankenphp-build.json', 'pending' => 'GitHub\'s macOS runner builds it.']);
+        $run = $this->runCheck($check, ['--platform=macos', '--binary=' . $binary]);
+        self::assertSame(1, $run['status']);
+        self::assertStringContainsString('no macos runtime is pinned for FrankenPHP 9.9.9. GitHub\'s macOS runner builds it.', $run['text']);
     }
 
     public function testTheCheckReadsNamedOptionsWherePhpCliShiftsArgv(): void

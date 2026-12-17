@@ -7,6 +7,7 @@ namespace App\Tasks\User\Manage;
 use App\Config\Config;
 use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Files\FilesystemLink;
+use App\Core\Files\NfoWriteGate;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -31,6 +32,7 @@ use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Processors\OutputFileReconciler;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\OutputFile;
@@ -159,6 +161,15 @@ class DeleteTitle extends AbstractBatchProcessor
      */
     private array $trashed = [];
 
+    /**
+     * The file each NFO file of this batch goes to the trash with, by the `spl_object_id()` of the
+     * NFO file's TaskRunFile, as the `media_file_id` of that file. A library that lists NFO files
+     * hands the run each one as a file of its own. Per-run state, cleared in {@see beforeBatch()}.
+     *
+     * @var array<int, int>
+     */
+    private array $nfoOwners = [];
+
     public function __construct(
         Config                                       $config,
         LoggerInterface                              $logger,
@@ -203,11 +214,13 @@ class DeleteTitle extends AbstractBatchProcessor
         $this->titles = [];
         $this->removals = [];
         $this->trashed = [];
+        $this->nfoOwners = [];
 
         $taskRunFiles = $batch->getTaskRunFiles();
         if ($taskRunFiles === []) {
             return;
         }
+        $this->nfoOwners = $this->nfoOwnersOf($taskRunFiles);
 
         // A title goes to the trash whole or not at all, so one file the trash refuses keeps
         // every file of the batch where it is, before a media manager hears anything.
@@ -495,6 +508,40 @@ class DeleteTitle extends AbstractBatchProcessor
         }
     }
 
+    /**
+     * The file each NFO file of the batch goes to the trash with, among the batch's files of the
+     * same title, as {@see TitleNfoFiles::ownerAmong()} chooses it, by the NFO file's
+     * `spl_object_id()`. An NFO file with no such file, or whose file has no row, goes on its own.
+     *
+     * @param array<array-key, TaskRunFile> $taskRunFiles
+     * @return array<int, int>
+     */
+    private function nfoOwnersOf(array $taskRunFiles): array
+    {
+        $byTitle = [];
+        foreach ($taskRunFiles as $file) {
+            $titlePath = $this->titlePathFor($file);
+            if ($titlePath !== '' && TitleNfoFiles::isMedia($file->getBaseName())) {
+                $byTitle[PathNormalizer::onDiskKey($titlePath)][PathNormalizer::onDiskKey($file->getRealPath())] = $file;
+            }
+        }
+        $owners = [];
+        foreach ($taskRunFiles as $file) {
+            if (!NfoWriteGate::names($file->getBaseName())) {
+                continue;
+            }
+            $titlePath = $this->titlePathFor($file);
+            $media = $titlePath === '' ? [] : ($byTitle[PathNormalizer::onDiskKey($titlePath)] ?? []);
+            $owner = TitleNfoFiles::ownerAmong($file->getRealPath(), array_values(array_map(static fn(TaskRunFile $video): string => $video->getRealPath(), $media)));
+            $ownerId = $owner === null ? 0 : ($media[PathNormalizer::onDiskKey($owner)]?->getMediaFileId() ?? 0);
+            if ($ownerId > 0) {
+                $owners[spl_object_id($file)] = $ownerId;
+            }
+        }
+
+        return $owners;
+    }
+
     /** Lets the files held for a title stay in the trash once its removal went out. */
     private function releaseHeldFiles(string $titlePath): void
     {
@@ -591,15 +638,20 @@ class DeleteTitle extends AbstractBatchProcessor
         // a run ended before the removal puts it back rather than leave the title half deleted.
         $titlePath = $this->titlePathFor($taskRunFile);
         $held = $titlePath !== '' && isset($this->removals[PathNormalizer::onDiskKey($titlePath)]) ? $titlePath : null;
-        $moved = $this->trashFileMover->moveToTrash(
-            $realPath,
-            $trashFile,
-            $this->transferOptions('trash', $realPath),
-            new TrashRecordHint(mediaFileId: $taskRunFile->getMediaFileId() ?? 0, heldTitlePath: $held),
-        );
+        // An NFO file the library lists goes as trashed with its video, so restoring the video
+        // puts it back, as it does an NFO file the library does not list.
+        $owner = $this->nfoOwners[spl_object_id($taskRunFile)] ?? 0;
+        $hint = $owner > 0
+            ? new TrashRecordHint(role: TrashCopyRole::TRASHED_WITH, mediaFileId: $owner, originalPath: $realPath, heldTitlePath: $held)
+            : new TrashRecordHint(mediaFileId: $taskRunFile->getMediaFileId() ?? 0, heldTitlePath: $held);
+        $moved = $this->trashFileMover->moveToTrash($realPath, $trashFile, $this->transferOptions('trash', $realPath), $hint);
         if ($moved->isFailure()) {
             $this->libraryChangeBroadcaster->filePutBack($realPath);
             return Result::fileSystemFailure('Could not move the file to the trash')->withCause($moved);
+        }
+
+        if ($owner > 0) {
+            $taskRunFile->setItemDataValue(OutputFileReconciler::TRASHED_WITH_ITEM, $owner);
         }
 
         // Recorded here, while $realPath still holds the original location.

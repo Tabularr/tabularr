@@ -767,6 +767,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Security — Every package runs FrankenPHP 1.14.2 with PHP 8.6.1.** PHP 8.6.1 and FrankenPHP 1.14.2,
+  both released on December 17, 2026, fix 15 vulnerabilities in PHP and 13 in FrankenPHP, and Go
+  1.27.5, which builds them, fixes 2 in its web server. Two of PHP's reach Tabularr: a web server
+  worker could crash while pages load scripts the server has not compiled yet, as right after an
+  update, and on a Linux or macOS system set to a Chinese or Japanese legacy character set, a file
+  name made for it could break the quoting of one command Tabularr runs. The hub that updates open
+  pages is Mercure 1.1.9.
 - **Tasks — Two rows of one name in a task's list name their library.** A series whose folders of
   one name sit in two libraries, such as an anime library and its dual-audio twin, gave a task that
   reports by season or title two rows such as "Show (2020) {tvdb-1}: Season 01" that a person could
@@ -1008,12 +1015,15 @@ All notable changes to this project are documented here. The format follows
   a `tvshow.nfo` or `season.nfo`, stay where they are. Delete Title takes every NFO file of a folder in
   which no video or audio file of another title stays, as a series' `tvshow.nfo`, its `season.nfo`
   files, its episodes' NFO files, a film's `movie.nfo`, and an album's `album.nfo`, and from a folder
-  that holds another title's files only the NFO files named for a file it deleted. Both do so whether
-  Allow Tabularr to Write NFO Files is on or off. Restoring a file, or every file of a title, puts its
-  NFO files back, and an NFO file whose path another file took since stays in the trash. Where the
-  library does not list NFO files as files of their own, such an NFO file says "Trashed with" and the
-  name of its video on Settings, Trash, its tooltip says that restoring that file puts it back, and a
-  restore right after the task ended puts it back too.
+  that holds another title's files, or from a library's own folder, only the NFO files named for a file
+  it deleted. A disc image takes its NFO files as a video does, and keeps the folder's `movie.nfo` while
+  it stays. Both do so whether Allow Tabularr to Write NFO Files is on or off, and whether the library
+  lists NFO files as files of their own, as it does unless Extensions Kept Out of the Library names
+  them. Restoring a file,
+  or every file of a title, puts its NFO files back, and an NFO file whose path another file took since
+  stays in the trash. On Settings, Trash such an NFO file says "Trashed with" and the file name of its
+  video, its tooltip says that restoring that file puts it back, and a restore right after the task
+  ended puts it back too.
 - **Processing — Keep Every Line no longer shows the lines it holds at the start all at once.** Lines
   a sync would move to before the start of the video were each held at 0:00 for their own length, so
   several showed at the same time, and the signs of a cold open, which the check reads as lines of a

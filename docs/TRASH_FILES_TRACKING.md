@@ -258,6 +258,7 @@ each row from the disk.
 | A file held for a title Delete Title did not remove | Put back where it was, or recorded when something took its place |
 | A file moved aside for another to take its name, role `replaced`, while neither name holds a file | Put back where it was |
 | The source gone from a library that answers, while a live row sits there | The row is soft-deleted as `trashed` with the copy's path, as the run would have done |
+| The same, for a file of role `trashed_with` that names another file, such as a video's NFO file on a library that lists NFO files | The row is soft-deleted as `trashed` with no trash entry of its own, and a `task_trash_copies` row of role `trashed_with` names the other file, so that file's restore puts it back |
 | Anything else | A `task_trash_copies` row, with the role the variant marker named, else `trashed` when the source is gone or `unfinished` when it stayed |
 | The trash root or the library does not answer | The row waits for a later pass |
 
