@@ -627,6 +627,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — Library Scans no longer queue one another without end.** When a media server named a
+  file that Tabularr does not hold and then did not answer, or the server's changes named a title
+  outside the folders being scanned, each Library Scan queued another scan of the same folders, about
+  two a second, until Tabularr was restarted and the queue emptied by hand. A folder the server's
+  changes name is now queued for a scan once, by the scan or the run of Get Recent Changes from
+  Managers and Servers that reads every title those changes name, and a server that does not answer
+  leaves the changes for the next run, which reads them again.
 - **Tasks — A run on named files lists a file that was deleted since.** A run started on named files,
   such as Run for Real on the files a dry run found, Retry Failed, or a run a connection starts for an
   imported file, now lists such a file as *File not found* under *Blocked* and counts it, where only
