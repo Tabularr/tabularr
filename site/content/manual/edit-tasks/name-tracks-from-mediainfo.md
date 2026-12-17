@@ -16,13 +16,13 @@ Reach for it when a player's audio or subtitle menu shows titles that say nothin
 
 ## What it does
 
-A player shows a track's title in its menus, and falls back to the language alone when a track has none. Titles written by hand or by a release group read differently from file to file. The task writes each title from the track itself: its language, its channels, its format, and the words of its flags, such as SDH, Forced, and Commentary. The templates take the same tokens as the title formats of [Edit Tracks](/manual/edit-tasks/edit-tracks), so a template reads alike in both.
+A player shows a track's title in its menus, and falls back to the language alone when a track has none. Titles written by hand or by a release group read differently from file to file. The task writes each title from the track itself: its language, its channels, its format, and the words of its flags, such as `SDH`, `Forced`, and `Commentary`. The templates take the same tokens as the title formats of [Edit Tracks](/manual/edit-tasks/edit-tracks), so a template reads alike in both.
 
 ## How it works
 
 <!-- task:summary 3294319a -->
 
-1. It reads each video's tracks from the library's media information, or from the file when the scan has none. With an audio template that names the format, a file whose Detailed MediaInfo is not read yet waits for it, because a fast read can give DTS for a DTS-HD Master Audio track.
+1. It reads each video's tracks from the library's media information, or from the file when the scan has none. With an audio template that names the format, a file whose *Detailed MediaInfo* is not read yet waits for it, because a fast read can give DTS for a DTS-HD Master Audio track.
 2. For each track whose kind has a template, it fills in the template. A template that leaves nothing keeps the track's title.
 3. With *Tracks to Title* set to *Tracks with No Title*, a track that has a title keeps it.
 4. A video whose tracks already have the titles their templates give is left with "Every track already has its title".

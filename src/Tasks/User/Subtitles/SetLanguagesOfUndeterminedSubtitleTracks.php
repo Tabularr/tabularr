@@ -75,7 +75,7 @@ use App\Tasks\TrackEdit\TrackPropertyRecorder;
     keepsNoCopy         : true,
     fileHistoryRestores : true,
     description         : 'A text subtitle track tagged undetermined is tagged with the language its text reads as.',
-    icon                : 'fa-language',
+    icon                : 'fa-earth-americas',
     category            : 'subtitles',
     defaults            : [
         'include_extensions' => self::DEFAULT_INCLUDE_EXTS,

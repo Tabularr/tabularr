@@ -69,7 +69,7 @@ use App\Tasks\TrackEdit\TrackSnapshotService;
     keepsNoCopy         : true,
     fileHistoryRestores : true,
     description         : 'The audio and subtitle tracks of video files are titled from what MediaInfo reads, such as English 5.1 DTS-HD MA.',
-    icon                : 'fa-tags',
+    icon                : 'fa-font',
     category            : 'edit',
     defaults            : [
         'include_extensions'      => self::DEFAULT_INCLUDE_EXTS,
@@ -214,7 +214,7 @@ class NameTracksFromMediaInfo extends AbstractBatchProcessor implements UsesDeta
             return $claim;
         }
         foreach ($updates as $update) {
-            $this->logger->verbose(sprintf('%s: %s → %s', $update['trackLabel'], LogText::name($update['oldTitle']), LogText::name($update['newTitle'])), LogCategory::forClass(self::CATEGORY));
+            $this->logger->verbose(sprintf('%s: %s → %s', LogText::name($update['trackLabel']), LogText::name($update['oldTitle']), LogText::name($update['newTitle'])), LogCategory::forClass(self::CATEGORY));
         }
         $applied = $matroska ? $this->applyWithMkvPropEdit($taskRunFile, $updates) : $this->applyWithFfmpeg($taskRunFile, $updates);
         // Each writer words its own cause, so the failure goes up as it is.

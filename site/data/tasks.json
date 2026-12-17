@@ -8368,7 +8368,7 @@
                 },
                 {
                     "key": "add_movie_year",
-                    "label": "Add the Year to Movie Titles",
+                    "label": "Add Movie Years",
                     "type": "checkbox",
                     "description": "A movie title is written with its year after it, such as Heat (1995).",
                     "default": false,
@@ -8433,6 +8433,14 @@
                 {
                     "reason": "The movie title is not this file's own",
                     "when": "The file is a film's extra, such as a trailer, or one of a disc's own files, so the film's title is not its own."
+                },
+                {
+                    "reason": "The title's {provider} match must be confirmed first",
+                    "when": "TMDB or TVDB found the title by searching its folder name, and no app, media server, NFO file, folder ID, or confirmed match names it, so the task writes no file from that guess. Confirm the match in the *Metadata Matches* dialog, which the *Edit* menu of the title's right-click menu opens, and run the task again."
+                },
+                {
+                    "reason": "Whether the title's match is confirmed could not be read",
+                    "when": "The library could not be read to learn whether the title's match is confirmed, so the task writes nothing for it. The cause is in the log."
                 }
             ]
         },

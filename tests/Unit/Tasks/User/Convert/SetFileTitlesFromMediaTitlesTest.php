@@ -18,6 +18,7 @@ use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\FfmpegProcessor;
 use App\MediaProcessing\Pipeline\Processors\MkvPropEditProcessor;
+use App\MetadataProvider\SearchMatchHolds;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\TrackEdit\TrackPropertyRecorder;
@@ -112,6 +113,16 @@ final class SetFileTitlesFromMediaTitlesTest extends TestCase
         self::assertSame([], $this->mkvTitles);
     }
 
+    /** A title found only by searching its name is a guess, so nothing of it goes into a file until a person confirms it. */
+    public function testATitleMatchedOnlyByASearchWritesNothing(): void
+    {
+        $outcome = $this->runOn('Show.mkv', 'Show.S01E01', self::episode(), heldBy: ['TMDB']);
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame("The title's TMDB match must be confirmed first", $outcome->report?->summary);
+        self::assertSame([], $this->mkvTitles);
+    }
+
     public function testAnMp4IsCopiedWithTheNewTitle(): void
     {
         $this->runOn('Show.mp4', 'Show.S01E01.720p', self::episode());
@@ -136,12 +147,13 @@ final class SetFileTitlesFromMediaTitlesTest extends TestCase
 
     /**
      * @param array<string, mixed> $options
+     * @param list<string> $heldBy the providers whose search match holds the title back
      */
-    private function runOn(string $video, string $storedTitle, ?TemplateContext $context, array $options = [], bool $dryRun = false): ProcessOutcome
+    private function runOn(string $video, string $storedTitle, ?TemplateContext $context, array $options = [], bool $dryRun = false, array $heldBy = []): ProcessOutcome
     {
         $file = new TaskRunFile('/library/' . $video);
         $file->setDbIdentityResolver(static fn(): array => ['media_file_id' => self::FILE_ID]);
-        $result = $this->task($options, $dryRun, $storedTitle, $context)->processItem($file);
+        $result = $this->task($options, $dryRun, $storedTitle, $context, $heldBy)->processItem($file);
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
@@ -151,9 +163,12 @@ final class SetFileTitlesFromMediaTitlesTest extends TestCase
 
     /**
      * @param array<string, mixed> $options
+     * @param list<string> $heldBy
      */
-    private function task(array $options, bool $dryRun, string $storedTitle, ?TemplateContext $context): SetFileTitlesFromMediaTitles
+    private function task(array $options, bool $dryRun, string $storedTitle, ?TemplateContext $context, array $heldBy = []): SetFileTitlesFromMediaTitles
     {
+        $holds = self::createStub(SearchMatchHolds::class);
+        $holds->method('heldByFile')->willReturn(Result::successWithArray($heldBy));
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn(RunOptionsFactory::with(['dry_run' => $dryRun]));
         $taskOptions = new TaskRunOptions();
@@ -186,6 +201,7 @@ final class SetFileTitlesFromMediaTitlesTest extends TestCase
             new ResultHandler(FileTransferFactory::silentLogger()),
             $mediainfo,
             $contexts,
+            $holds,
             $ffmpeg,
             $mkvPropEdit,
             $recorder,

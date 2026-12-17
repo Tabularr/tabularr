@@ -1700,7 +1700,7 @@
         "3294319a": {
             "label": "Name Tracks from MediaInfo",
             "description": "The audio and subtitle tracks of video files are titled from what MediaInfo reads, such as English 5.1 DTS-HD MA.",
-            "icon": "fa-tags"
+            "icon": "fa-font"
         },
         "344efb6d": {
             "label": "Read Detailed MediaInfo",
@@ -1785,7 +1785,7 @@
         "49e33208": {
             "label": "Set File Titles from Media Titles",
             "description": "The title stored inside each video file is set to its episode or movie title, or cleared.",
-            "icon": "fa-heading"
+            "icon": "fa-quote-right"
         },
         "49f1f2b8": {
             "label": "Remove ASS Tags from SRT Files",
@@ -2200,7 +2200,7 @@
         "de89cee9": {
             "label": "Set Languages of Undetermined Subtitle Tracks",
             "description": "A text subtitle track tagged undetermined is tagged with the language its text reads as.",
-            "icon": "fa-language"
+            "icon": "fa-earth-americas"
         },
         "df67aee3": {
             "label": "Scan & Update",
@@ -2320,7 +2320,7 @@
         "f9075c79": {
             "label": "Set Languages of Undetermined Subtitle Files",
             "description": "A subtitle file whose name names no language is renamed with the language its text reads as.",
-            "icon": "fa-language"
+            "icon": "fa-file-signature"
         },
         "fa5b0d84": {
             "label": "Rename from MediaInfo",

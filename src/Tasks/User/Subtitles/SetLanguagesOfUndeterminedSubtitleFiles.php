@@ -69,7 +69,7 @@ use App\Tasks\Execution\TaskRunOptions;
     renamesOnly         : true,
     description         : 'A subtitle file whose name names no language is renamed with the language its text reads as.',
     changeVerb          : 'renamed',
-    icon                : 'fa-language',
+    icon                : 'fa-file-signature',
     category            : 'subtitles',
     defaults            : [
         'include_extensions' => self::DEFAULT_INCLUDE_EXTS,
@@ -205,7 +205,7 @@ class SetLanguagesOfUndeterminedSubtitleFiles extends AbstractBatchProcessor imp
             return Result::fileSystemFailure('Could not rename the subtitle')->withCause($renamed)
                 ->withCategory(LogCategory::forClass(self::CATEGORY));
         }
-        $this->logger->info('Renamed ' . LogText::path($realPath) . ' to ' . LogText::name($newName) . ', because its text reads as ' . $languageName . '.', LogCategory::forClass(self::CATEGORY));
+        $this->logger->info('Renamed ' . LogText::path($realPath) . ' to ' . LogText::name($newName) . ', because its text reads as ' . LogText::name($languageName) . '.', LogCategory::forClass(self::CATEGORY));
         $this->renamed[] = ['kind' => 'file', 'oldPath' => $realPath, 'newPath' => $newPath];
 
         // A file the library records moves its row. One it does not record is registered under

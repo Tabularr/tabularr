@@ -24,9 +24,10 @@ The title stored in a file is a line of text in its header, which a release grou
 
 1. It reads the episode or movie title of each file from the library. A file no library holds, a file of a music library, and an episode no scan matched keep their title, and their rows say so.
 2. A film's extra, such as a trailer, and a disc's own files keep their title, because the film's title is not theirs.
-3. It reads the title the file stores from its media information. A file that already has the title is left with "The file already has this title".
-4. For an MKV, it writes the title into the file's header with mkvpropedit, where the file stands, or deletes it for *No Title*.
-5. For an MP4 or an M4V, it writes a new file with FFmpeg that copies every track and carries the new title, and installs it in the original's place.
+3. A title whose only match is one that TMDB or TheTVDB found by searching its name keeps its stored title until you confirm the match in the *Metadata Matches* dialog, because the title may be a wrong guess.
+4. It reads the title the file stores from its media information. A file that already has the title is left with "The file already has this title".
+5. For an MKV, it writes the title into the file's header with mkvpropedit, where the file stands, or deletes it for *No Title*.
+6. For an MP4 or an M4V, it writes a new file with FFmpeg that copies every track and carries the new title, and installs it in the original's place.
 
 The task monitor's line says "Set the file title to Pilot", with a *Replaced* tag that shows the title it had.
 
@@ -54,9 +55,9 @@ It needs mkvpropedit for an MKV and FFmpeg for an MP4 or an M4V. {page:Settings.
 
 *Episode Title* writes the episode's title alone, such as "Pilot". *Series, Number, and Episode Title* writes "Breaking Bad - S01E01 - Pilot", which reads well in a player that shows the stored title with no series name around it. It sits in the *Advanced* section.
 
-### Add the Year to Movie Titles
+### Add Movie Years
 
-Off by default, and in the *Advanced* section. Turned on, a movie title is written as "Heat (1995)".
+The option is off by default and sits in the *Advanced* section. Turned on, a movie title is written as "Heat (1995)".
 
 ## What it skips
 

@@ -25,6 +25,8 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\FfmpegProcessor;
 use App\MediaProcessing\Pipeline\Processors\MkvPropEditProcessor;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
+use App\MetadataProvider\SearchMatchHolds;
+use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -32,6 +34,7 @@ use App\Tasks\Batch\Results\FileReportTagTone;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\SkipsSearchMatchedTitles;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
@@ -48,7 +51,8 @@ use App\Tasks\TrackEdit\TrackPropertyRecorder;
  * The title comes from the library, through {@see TemplateContextSource}, the source Rename
  * Files reads its tokens from, so a file of two episodes takes both titles joined as Sonarr joins
  * them. A film's extra and a disc's own files keep their titles, because the film's title is not
- * theirs.
+ * theirs. A title whose only match is one TMDB or TVDB found by searching its name writes nothing
+ * until a person confirms the match, as every task that writes a title's data into a file holds it.
  *
  * A Matroska file is edited where it stands by mkvpropedit, and its properties are stored first
  * so File History can put them back. Every other container is copied by FFmpeg with its streams as
@@ -65,7 +69,7 @@ use App\Tasks\TrackEdit\TrackPropertyRecorder;
     keepsNoCopy         : true,
     fileHistoryRestores : true,
     description         : 'The title stored inside each video file is set to its episode or movie title, or cleared.',
-    icon                : 'fa-heading',
+    icon                : 'fa-quote-right',
     category            : 'edit',
     defaults            : [
         'include_extensions' => self::DEFAULT_INCLUDE_EXTS,
@@ -99,7 +103,7 @@ use App\Tasks\TrackEdit\TrackPropertyRecorder;
         [
             'key'         => 'add_movie_year',
             'type'        => 'checkbox',
-            'label'       => 'Add the Year to Movie Titles',
+            'label'       => 'Add Movie Years',
             'description' => 'A movie title is written with its year after it, such as Heat (1995).',
             'depends_on'  => 'file_title',
             'folded'      => true,
@@ -115,6 +119,8 @@ use App\Tasks\TrackEdit\TrackPropertyRecorder;
 )]
 class SetFileTitlesFromMediaTitles extends AbstractBatchProcessor
 {
+    use SkipsSearchMatchedTitles;
+
     /** @var list<string> The containers whose header Edit Tracks edits, the same tools writing the title. */
     public const array DEFAULT_INCLUDE_EXTS = VideoContainers::EDIT_TRACKS;
 
@@ -145,12 +151,21 @@ class SetFileTitlesFromMediaTitles extends AbstractBatchProcessor
         ResultHandler                          $resultHandler,
         private readonly MediaInfoService      $mediainfoService,
         private readonly TemplateContextSource $contexts,
+        private readonly SearchMatchHolds      $searchMatchHolds,
         private readonly FfmpegProcessor       $ffmpegProcessor,
         private readonly MkvPropEditProcessor  $mkvPropEditProcessor,
         private readonly TrackPropertyRecorder $trackPropertyRecorder,
         private readonly TaskRunOptions        $taskRunOptions,
     ) {
         parent::__construct($config, $logger, $resultHandler);
+    }
+
+    /** A match a person confirmed between two runs counts in the next, so each batch asks again. */
+    #[\Override]
+    protected function beforeBatch(BatchContext $batch): void
+    {
+        $this->searchMatchSkips = [];
+        $this->searchMatchFileSkips = [];
     }
 
     #[\Override]
@@ -225,6 +240,10 @@ class SetFileTitlesFromMediaTitles extends AbstractBatchProcessor
         $mediaFileId = $taskRunFile->getMediaFileId();
         if ($mediaFileId === null) {
             return TaskSkip::of(self::NO_MEDIA_TITLE);
+        }
+        $held = $this->searchMatchFileSkip($this->searchMatchHolds, $mediaFileId);
+        if ($held !== null) {
+            return $held;
         }
         $loaded = $this->contexts->load([$mediaFileId], [])->log($this->resultHandler, __METHOD__);
         if ($loaded->isFailure()) {

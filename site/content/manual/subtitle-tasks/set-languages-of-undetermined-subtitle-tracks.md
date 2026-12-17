@@ -13,7 +13,7 @@ help:
 
 ## When to use it
 
-Reach for it when a player lists a subtitle track inside a video as Unknown or Undetermined, because the track carries no language tag. The task reads the track's text, and when the text reads clearly as one language it tags the track with that language. A track Tabularr is not sure of, and a picture subtitle such as PGS, keep their tag and are listed, so you choose their language yourself in *Edit Tracks*.
+Reach for it when a player lists a subtitle track inside a video as an unknown or undetermined language, because the track carries no language tag. The task reads the track's text, and when the text reads clearly as one language it tags the track with that language. A track Tabularr is not sure of, and a picture subtitle such as PGS, keep their tag and are listed, so you choose their language yourself in *Edit Tracks*.
 
 ## What it does
 
