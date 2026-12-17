@@ -627,7 +627,11 @@ asks nothing itself, so no request holds it.
   library scan that would walk a whole library, as MEDIA_SERVERS.md "No request reads a whole library"
   says.
 - Jellyfin and Emby are told the folders of the written files in one `/Library/Media/Updated` request, as of
-  any changed file. Each reads it about a minute later. Both read a file only where its modification time is
+  any changed file, when the server holds the title and reads its folder alone. A title it does not hold, one
+  in a library's own folder, and in Jellyfin a movie, which it reaches only through its whole library, answer
+  `NfoReadAnswer::Held`: the reader sends each library one library scan of the whole library after the last
+  title of the run, from `afterLedger()`, and the duty counts those titles as asked only then, so a runner
+  that stops first asks them again. Each server reads the files about a minute later. Both read a file only where its modification time is
   later than their last save of the item, so a file written while they refresh that title is read at its next
   change or at a full refresh, and neither a second notice nor a plain item refresh reads it (Jellyfin 10.11.11,
   Emby 4.9.5, 2026-11-26). Plex has no such window.
