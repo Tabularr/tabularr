@@ -81,6 +81,6 @@ A library of about 10,900 series took about three minutes in all, less than a fi
 
 | Moment | The closing line |
 |---|---|
-| The run after an update that changed how Tabularr matches | "10,888 series were matched again, and 2,980 matches of 82 series changed." |
-| A run a library scan ended | "Paused for a library scan after 2,000 of 10,888 series: 2,000 series were matched again, and 310 matches of 12 series changed. The next run goes on after the scan." |
+| The run after an update that changed how Tabularr matches | "The changes reach 2,980 matches. 82 of 10,888 series changed." |
+| A run a library scan ended | "Paused for a library scan. The next run goes on after the scan. The changes reach 310 matches. 12 of 2,000 series changed." |
 | A run with nothing left to do | "Every series was matched by this version of Tabularr already, so none was matched again." |

@@ -88,5 +88,5 @@ A purge frees space inside the database file without making the file smaller. [O
 A purge of a music library with 317,000 files, closed with *Close* while it ran and finished on {page:Tasks}.
 
 ```text title="Closing line"
-Purged the scanned data of Music: 317,117 files and 22,852 titles.
+The scanned data of Music is gone, along with 22,852 titles. 317,117 files purged.
 ```
