@@ -405,9 +405,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- **Tasks — Choose Parts and Keep Tracks say what Apply does with an item you change.** A part
-  or a track whose box you check or uncheck reads, for example, Joined when you apply or Removed
-  when you apply in place of the task's reason, which comes back when you set the box back. The
+- **Tasks — Choose Parts, Keep Tracks, and Choose New Tracks say what Apply does with an item you
+  change.** A part or a track whose box you check or uncheck reads, for example, Joined when you
+  apply or Removed when you apply in place of the task's reason, which comes back when you set the box back. The
   line that asks you to change something before Apply is a hint now, and only Keeping every track
   leaves the original as it is is in the warning color.
 - **Tasks — The Staged Files page opens however many files wait.** It reads only the files of the
