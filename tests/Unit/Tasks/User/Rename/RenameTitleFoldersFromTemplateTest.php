@@ -177,6 +177,29 @@ final class RenameTitleFoldersFromTemplateTest extends TestCase
         self::assertSame([], $this->storedMoves);
     }
 
+    /**
+     * A file directly in a library's folder sits in no title folder, so the dry run and the real run
+     * both leave it with the same reason, and the dry run promises no rename the run cannot make.
+     */
+    public function testAFileDirectlyInTheLibraryFolderIsLeftInTheDryRunAndTheRealRun(): void
+    {
+        $loose = $this->root . '/Loose Root Show - S01E01 - Pilot.mkv';
+        file_put_contents($loose, 'c');
+        foreach ([true, false] as $dryRun) {
+            $file = self::file($loose);
+            $batch = new BatchContext([$file]);
+
+            $this->task(dryRun: $dryRun, title: $loose)->processBatch($batch);
+
+            $outcome = $batch->getOutcome($file);
+            self::assertTrue($outcome?->isSkipped(), $dryRun ? 'dry run' : 'real run');
+            self::assertFalse($outcome->wouldChange);
+            self::assertSame('The file sits directly in the library\'s folder, in no title folder', $outcome->report?->summary);
+            self::assertFileExists($loose);
+            self::assertSame([], $this->storedMoves);
+        }
+    }
+
     public function testATitleSonarrManagesKeepsItsFolderAndNamesTheTaskThatRenamesIt(): void
     {
         $file = self::file($this->title . '/Season 1/Show - S01E01.mkv');

@@ -1429,7 +1429,7 @@ final class MediaServerSyncPipeline
         } else {
             // Named, because this runs after the page counter has stopped moving and can take
             // minutes on a large connection.
-            $progress->note('removing stale rows');
+            $progress->note('forgetting the items the server no longer lists');
             // A library removed on the server is never walked again, so its rows join the
             // sweep here, and none of them was seen, so all of them go. A pass over the
             // libraries a scan holds whole cannot tell which library a removed one served, so
@@ -1517,7 +1517,7 @@ final class MediaServerSyncPipeline
      */
     private function sweepProvenLibrary(MediaServerSyncRun $run, Connection $connection, MediaServerLibrary $library, MediaServerSyncStats $stats, WorkProgressListener $progress): array
     {
-        $progress->note(sprintf('removing the stale rows of %s', $run->progressName($library->name)));
+        $progress->note(sprintf('forgetting the items no longer listed in %s', $run->progressName($library->name)));
         $titleIds = $this->sweepRepository->titleIdsWithStaleRows($run->connectionId, $run->runNow, [$library->id]);
         $swept = $this->sweepRepository->sweepStale($run->connectionId, $run->runNow, [$library->id]);
         $this->resultHandler->log($swept, __METHOD__);

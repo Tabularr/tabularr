@@ -398,6 +398,38 @@ final class ScanProgressReporterConcurrentGroupTest extends TestCase
         self::assertStringContainsString('done', $message, 'The finished lanes still report as finished.');
     }
 
+    /**
+     * Once MediaInfo ends, the scan waits for the lanes still working, and the line names them, as
+     * in "waiting for Plex and Emby", one fewer as each ends, so a person can tell what it waits
+     * for. The task window's tail says the same.
+     */
+    public function testTheWaitForTheOtherLanesNamesTheLanesStillWorking(): void
+    {
+        $reporter = $this->makeReporter(ScanGates::scan());
+        $reporter->beginConcurrentGroup(
+            [ScanPhase::mediaInfo(), ScanPhases::of('plex'), ScanPhases::of('jellyfin'), ScanPhases::of('emby')],
+            ScanPhase::mediaInfo(),
+        );
+        $reporter->endLane(ScanPhase::mediaInfo());
+        $reporter->endLane(ScanPhases::of('jellyfin'));
+
+        $reporter->waitForLanes();
+        self::assertStringStartsWith('waiting for Plex and Emby; ', $this->lastEmitted()['message']);
+        self::assertSame('waiting for Plex and Emby', $reporter->snapshot()->tail);
+
+        $reporter->endLane(ScanPhases::of('emby'));
+        self::assertStringStartsWith('waiting for Plex; ', $this->lastEmitted()['message']);
+
+        $reporter->endLane(ScanPhases::of('plex'));
+        self::assertStringNotContainsString('waiting for', $this->lastEmitted()['message']);
+
+        $reporter->note('reconciling metadata');
+        self::assertStringStartsWith('reconciling metadata', $this->lastEmitted()['message']);
+        foreach ($this->emitted as $emitted) {
+            self::assertStringNotContainsString('satellite', $emitted['message']);
+        }
+    }
+
     public function testTheGroupTailIsClearedWhenALaneTakesOverAgain(): void
     {
         // Wave 2 picks a phase back up after a tail note was published. The line must go

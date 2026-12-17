@@ -10,21 +10,29 @@ use App\Core\Database\Changes\SharedCountRefresher;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\TaskLogCapture;
+use App\Core\Progress\StageSnapshot;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Models\ScanStats;
 use App\Library\Scanner\LibraryScanner;
 use App\Library\Scanner\LibraryScanRunner;
+use App\Library\Scanner\NullScanProgressListener;
 use App\Library\Scanner\RowUpdatePublisherFactory;
+use App\Library\Scanner\ScanProgressReporterFactory;
 use App\Library\Services\LibraryConfigSyncService;
 use App\Library\ValueObjects\ScanGates;
+use App\Library\ValueObjects\ScanPlan;
 use App\Tasks\Execution\Models\TaskTerminalVerdict;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Execution\Support\TaskProgressReporterFactory;
+use App\Tasks\Execution\Support\TaskScanProgressListenerFactory;
 use App\Tasks\Execution\TaskJobLifecycle;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\WorkerMemoryLimit;
 use App\Tasks\Logging\TaskLogRepository;
 use App\Tasks\System\LibraryScanSummary;
 use App\Tasks\System\ScanNotifier;
+use App\Tasks\System\ScanStageChecklist;
 
 /**
  * The CLI runner for bin/library-scan.php.
@@ -33,6 +41,10 @@ use App\Tasks\System\ScanNotifier;
  * wiring for the task-engine subprocess path, and the scan execution and its error handling.
  * The thin entry script strips `--row-updates-job` from argv before `Bootstrap::initialize()`,
  * so Config never sees it.
+ *
+ * A run it opens writes its line and its step list as a scan the task worker runs does, through
+ * the same reporter and {@see ScanStageChecklist}, so the Tasks page follows it to its end, and
+ * the command line prints its own lines as before.
  */
 final class LibraryScanCliRunner
 {
@@ -52,6 +64,9 @@ final class LibraryScanCliRunner
         private readonly LibraryConfigSyncService $libraryConfigSyncService,
         private readonly WorkerMemoryLimit $workerMemoryLimit,
         private readonly SharedCountRefresher $sharedCounts,
+        private readonly TaskProgressReporterFactory $progressReporters,
+        private readonly ScanProgressReporterFactory $scanProgress,
+        private readonly TaskScanProgressListenerFactory $scanListeners,
     ) {}
 
     /**
@@ -115,6 +130,18 @@ final class LibraryScanCliRunner
             }
         }
 
+        // A run this process opened writes its line and its step list as the worker's scan does.
+        $reporter = null;
+        $plan = $this->scanProgress->plan($gates);
+        $lastSnapshot = null;
+        if ($cliTaskJobId !== null) {
+            $reporter = $this->progressReporters->create($cliTaskJobId, $taskKey);
+            $reporter->setStageSnapshotProvider(ScanStageChecklist::provider($this->libraryScanner, $plan, $lastSnapshot));
+            $paths = CliTargetPathResolver::dirsOnly($this->runOptions);
+            $reporter->emit('running', 1, ScanStageChecklist::startMessage($plan), null, 'info', ['target_paths' => $paths]);
+            $this->libraryScanner->setProgressListener($this->scanListeners->create($reporter, count($paths) === 1 ? $paths[0] : null));
+        }
+
         // The row-update publisher, for the task-engine subprocess path.
         if (is_string($scanJobId) && trim($scanJobId) !== '') {
             $publisher = $this->rowUpdatePublisherFactory->create(trim($scanJobId));
@@ -159,6 +186,13 @@ final class LibraryScanCliRunner
             $scanError = $e;
             $scanFailureMessage = $e->getMessage();
             $this->logger->error('Scan failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
+        } finally {
+            if ($reporter !== null) {
+                $this->libraryScanner->setProgressListener(new NullScanProgressListener());
+            }
+        }
+        if ($reporter !== null && $scanStats !== null) {
+            $this->writeFinishedChecklist($reporter, $lastSnapshot, $plan, $scanStats);
         }
 
         // The counts every page shows are stored once for every worker, and the process that
@@ -204,6 +238,18 @@ final class LibraryScanCliRunner
         }
 
         return $scanFailureMessage !== null ? 1 : 0;
+    }
+
+    /**
+     * Writes the finished step list with the run's counts, as the worker's scan does before its
+     * closing write, which keeps the list it finds.
+     */
+    private function writeFinishedChecklist(TaskProgressReporter $reporter, ?StageSnapshot $last, ScanPlan $plan, ScanStats $stats): void
+    {
+        $finished = ScanStageChecklist::finished($last, $plan, LibraryScanSummary::metrics($stats));
+        $reporter->setStageSnapshotProvider(static fn(): StageSnapshot => $finished);
+        $reporter->forceNextStageFlush();
+        $reporter->emit('running', 99, 'Finishing the library scan.');
     }
 
     /**

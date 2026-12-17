@@ -1103,7 +1103,7 @@ final class ScanProgressReporterTest extends TestCase
         $reporter->advance(1, 4, 'Music');
         $before = $this->listener->last()[1];
 
-        $reporter->note('removing stale rows');
+        $reporter->note('forgetting the items the server no longer lists');
 
         self::assertSame($before, $this->listener->last()[1]);
     }

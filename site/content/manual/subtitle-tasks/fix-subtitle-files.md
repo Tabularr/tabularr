@@ -92,7 +92,7 @@ The task monitor's line for a fixed file says *Fixed the subtitle*, or what the 
 
 ### Undo
 
-With *Finished Output* at *Always Wait*, the fixed subtitle waits in [Staged Files](/manual/tasks/staged-files) and the original stays in place and in use. *Accept* installs the fixed text and keeps a copy of the original, and *Reject* moves the fixed copy to the trash, so nothing has changed.
+With *Finished Output* at *Always Wait*, the fixed subtitle waits in [Staged Files](/manual/tasks/staged-files) and the original stays in place and in use. *Accept* installs the fixed text and keeps a copy of the original, and *Reject* moves the fixed copy to the trash, so nothing has changed. At *Wait When Unsure*, with *Subtitle Cleaning* on, a fixed subtitle waits there only when the cleaner removed a cue whose score is exactly the *Removal Score Threshold*, as [Clean Subtitle Files](/manual/subtitle-tasks/clean-subtitle-files) holds such a cue, and its row names the cue by its time and its words. Every other fixed subtitle takes the original's place at once.
 
 *Open in Edit Subtitles*, in the *Outputs* of the row in [Staged Files](/manual/tasks/staged-files#adjust-a-tasks-output), opens [Edit Subtitles](/manual/media-table/edit-subtitles) on the original, on the *Fix* step with the options of the run, so you can change an option or undo a change to one cue and apply it again. The new subtitle takes the place of the one that waits in *Staged Files*.
 

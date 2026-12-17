@@ -91,7 +91,10 @@ before the run's first write, so no page opened during the run builds one, as CA
 views" says. `bin/library-scan.php` makes it before the scan, and `bin/run.php --run` before a batch
 task. A run from the command line makes the same call as it ends: `bin/library-scan.php` before it ends its job, and `bin/run.php --run` after a batch task, which
 runs outside the worker. A system task run there goes through `TaskWorkerService::runJob()`, which
-already makes it.
+already makes it. A run the command line opens writes its line and its step list as a run of the
+worker does: `bin/library-scan.php` through a `TaskProgressReporter` and `ScanStageChecklist`, and
+`bin/run.php --run` through `BatchProgressBridge` with a `BatchRunStages` and the lines of
+`ConnectionUpdateLines`, so the Tasks page follows it to its end.
 
 ## Execution flow
 
@@ -787,7 +790,7 @@ opens it the same way, in place of Run for Real, and a second press, such as one
 is refused with a sentence, after which that tab's footer is drawn again and offers the real run.
 
 A finished dry run can also run for real on the files it found alone, which the footer offers as
-"Run for Real on 5 Files" beside Run for Real on Every File. `runForReal($jobId, true)` asks
+"Run for Real on 5 Files" beside Run for Real. `runForReal($jobId, true)` asks
 `DryRunFoundFiles::filesFor()` for the dry run's files that would change, that failed, or that
 were deferred, read from `job_listed_files` by `TaskFileHistoryRepository::foundFilesOfDryRun()`,
 which takes the whole unit of a unit run and leaves out what a person unchecked. The real run gets
@@ -1469,15 +1472,15 @@ and [Remove Dolby Vision Layer](../site/content/manual/convert-tasks/remove-dolb
 | Join Video Parts | A part a fifth of the longest part or shorter |
 | Fix Audio Sync Delay | A delay only one of mkvmerge and MediaInfo reads |
 | Convert to MP4 | A subtitle left out, or an ASS or SSA subtitle kept without its styling |
-| Clean Subtitle Files, Clean Embedded Subtitles | A cue the cleaner removed with a score of exactly the Removal Score Threshold, which `SubtitleAdDetector` records as a threshold removal and the extract, clean, and embed workflow carries out in `SubtitleConversionOutcome::$thresholdRemovals` |
+| Clean Subtitle Files, Clean Embedded Subtitles, and Fix Subtitle Files and Fix Embedded Subtitles with Subtitle Cleaning on | A cue the cleaner removed with a score of exactly the Removal Score Threshold, which `SubtitleAdDetector` records as a threshold removal, the extract, clean, and embed workflow carries out in `SubtitleConversionOutcome::$thresholdRemovals`, and `FixPreview` carries out of a fix in its `thresholdRemovals` |
 | Convert Dolby Vision Profile 7 to 8.1 | A file whose enhancement layer, which the conversion drops, is full, as dovi_tool reads the RPUs of the whole video |
 | Remove Dolby Vision Layer | A profile 7 file, whose enhancement layer the removal drops |
 | Retime Subtitle Files, Retime Embedded Subtitles | A sync against the audio whose match `SpeechCertainty` calls Fairly sure, which `SpeechCheckWords::weakMatch()` words |
 
 Every other task installs under `wait-when-unsure`. Clean Subtitle Files cleans a copy of the
 file while its run may hold the output, through `SubtitlesWorkflow::cleanSubtitleCopy()`, and
-installs a copy it is sure of as Accept would, and Clean Embedded Subtitles embeds first and
-installs after its measure, so the hold is set before the install reads it. A hold for a look, such as a split whose subtitle file cannot be cut, holds
+installs a copy it is sure of as Accept would, and Clean Embedded Subtitles and Fix Embedded
+Subtitles embed first and install after their measure, so the hold is set before the install reads it. A hold for a look, such as a split whose subtitle file cannot be cut, holds
 under every value. Schema step 343 moved every stored value of the old switch, `auto_accept`, to
 `install` or `always-wait` in the setting, presets, schedules, and runs, and the API and the
 command line take only the new values.
@@ -1494,12 +1497,13 @@ through `ProcessOutcome::needingALook()`, and the reason shows on the Staged Fil
 | `staged_outputs` | One row per staged original in the main database, because staged output is user work in progress. It holds the run, the original's size and modified time at staging, each output with its probe, the report, and the total bytes. |
 | `StagedOutputHolder` | Holds the verified outputs and writes the row. |
 | `TempDirectorySweeper`, `EndedOutputTemps`, `OrphanedOutputTempSweeper` | Consult `staged_outputs` before deleting under `.tmp/`, because a staged output outlives its run and the sweep age. |
-| [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) | A plan-driven user task hidden from the modal, launched by Accept. It checks the original still has its recorded size and modified time, ends every player conversion still reading an output, installs through `StagedOutputInstaller`, which leaves the output waiting when the install fails, writes the original task's processed-file row for a replacement, and for the installed file too when that task declares `outputIsProcessed`, resolves the staging run's file to changed and deletes the row. It carries the staging run's push choices. |
+| [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) | A plan-driven user task hidden from the modal, launched by Accept. It checks the original still has its recorded size and modified time, ends every player conversion still reading an output, installs through `StagedOutputInstaller`, which leaves the output waiting when the install fails and refuses a file staged beside the original, such as a cover, when a file took its name, the file at its name is gone, or that file changed since staging, saying which, writes the original task's processed-file row for a replacement, and for the installed file too when that task declares `outputIsProcessed`, resolves the staging run's file to changed and deletes the row. It carries the staging run's push choices. |
 | [Ask Connections to Rescan](../site/content/manual/connection-tasks/ask-connections-to-rescan.md) | `ask-connections-to-rescan` | `eb7dd9e5` | `AskConnectionsToRescan` |
 | Reject | Ends every player conversion still reading an output, writes the row to `staged_output_rejections`, keyed by run and file, then moves the outputs to the trash, recording each as a `rejected` copy in `task_trash_copies`. With no trash to move to, it deletes them and keeps no snapshot. With Skip on later runs checked, it writes a `task_processed_files` row with status `rejected`. |
 | `StagedOutputReturner` | Return to Staged Files on Settings, Trash, run by [Restore Backup Copy](../site/content/manual/system-tasks/restore-backup-copy.md). It moves every file of the output into a fresh output temp, writes the `staged_outputs` row back, deletes the snapshot and the copies, lifts a skip on later runs, and sets the run's file back to staged. It refuses while a file is gone from the trash, while another output of that task and file waits, and when the original's size or modified time no longer match. A purge does not refuse it, because a staged output finds its original by path. |
 | `staged_output_rejections` | The snapshot a return reads. Its foreign key to `jobs` refuses to lose the run, so `JobsPruner` and the bulk delete keep the run while the snapshot lasts. `TrashCopyRepository::delete()` deletes a snapshot once its last copy is gone, whichever of Delete, Empty, or retention removed it, which releases the run. It releases only the outputs of the copies it deletes, because Reject writes the snapshot before it moves the files, and a snapshot with no copy yet belongs to a Reject still moving them. |
-| `StagingSkipSet` | Skips a file whose output already waits, "Output is waiting in Staged Files", and a rejected file, "Rejected on <date>, so this task skips it". Neither skip depends on Skip Processed Files or Allow Unconfirmed Cuts, because the user decided each file by name. |
+| `StagingSkipSet` | Skips a file whose output already waits, "Output is waiting in Staged Files", and a rejected file, "Rejected on <date>, so this task skips it". A task that declares `mutatesFiles` also skips a file whose output from another task waits, "The output of <task> is waiting in Staged Files, so accept or reject it first", with the code `FileReport::CODE_STAGED_BY_OTHER_TASK`, because the changed original is a new file with a new row, so the waiting output would have no original to replace and its own rerun would stage a second row beside it. Accept Staged Output is the one task that changes files and skips no waiting output. None of these skips depends on Skip Processed Files or Allow Unconfirmed Cuts, because the user decided each file by name. |
+| `WaitingOutputCheck` | Answers `App\Library\Restore\WaitingOutputs` for the restores, which change an original outside a task run: Restore File Version refuses when an output waits for the file it puts back, for the live version it sets aside, or for a split part it sets aside, and Restore Backup Copy refuses when an output waits for the file its copy replaces. Each refusal names the task and changes nothing. |
 | `StagedSizeHealthCheck` | Raises a health issue past `tasks.staged.size_warning_gb`, reading the `bytes` column and never the disk. |
 
 `/staged` is the Staged Files page, reached from its alert in the top bar at any count, which is

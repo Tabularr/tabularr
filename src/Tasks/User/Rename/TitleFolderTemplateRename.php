@@ -19,6 +19,7 @@ use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\Location\MediaLocationMoveRepository;
+use App\Library\Paths\TitleFolderPlace;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Rename\EmptyIdTag;
 use App\Library\Rename\FilenameTemplate;
@@ -81,10 +82,16 @@ class TitleFolderTemplateRename
         private readonly SearchMatchHolds $searchMatchHolds,
     ) {}
 
-    /** The title folder of the file at `$path`, or '' when it sits in a library root or outside every library. */
+    /** The title folder of the file at `$path`, or '' when it sits in no title folder, as directly in a library's folder or outside every library. */
     public function titlePathOf(string $path): string
     {
-        return $this->titlePaths->getTitlePath($path);
+        return TitleFolderPlace::titleFolderOf($this->titlePaths, $path);
+    }
+
+    /** Where the file at `$path` sits against its library's title folders. */
+    public function placeOf(string $path): TitleFolderPlace
+    {
+        return TitleFolderPlace::of($this->titlePaths, $path);
     }
 
     /**

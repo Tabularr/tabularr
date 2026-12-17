@@ -219,6 +219,10 @@
             "reason": "Output is waiting in Staged Files",
             "when": "This task's earlier output for the file waits in [Staged Files](/manual/tasks/staged-files)."
         },
+        "staged-by-other-task": {
+            "reason": "The output of (task) is waiting in Staged Files, so accept or reject it first",
+            "when": "Another task's output for the file waits in [Staged Files](/manual/tasks/staged-files), and a change to the file would leave that output with nothing to replace."
+        },
         "rejected": {
             "reason": "Rejected on (date), so this task skips it",
             "when": "You rejected this task's output for the file and chose to skip it on later runs."
@@ -306,6 +310,7 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "outside-library",
                 "protected",
@@ -617,6 +622,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -818,6 +824,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -1240,6 +1247,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -1658,6 +1666,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -2444,6 +2453,7 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",
@@ -3011,6 +3021,7 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",
@@ -3112,6 +3123,7 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",
@@ -3665,6 +3677,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -3925,6 +3938,7 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",
@@ -4205,6 +4219,7 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",
@@ -4486,6 +4501,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -5570,6 +5586,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -5897,6 +5914,7 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",
@@ -6076,6 +6094,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "outside-library",
@@ -6461,6 +6480,7 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",
@@ -6709,6 +6729,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -7340,6 +7361,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -8715,6 +8737,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -8944,6 +8967,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -9110,6 +9134,7 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",
@@ -9235,6 +9260,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -9763,6 +9789,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -9911,6 +9938,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -10104,6 +10132,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -10729,6 +10758,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -10970,6 +11000,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -11108,6 +11139,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -11404,6 +11436,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -11753,6 +11786,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -11922,6 +11956,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -11991,6 +12026,7 @@
             "skips": [
                 "not-found",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "outside-library",
                 "protected",
@@ -12161,6 +12197,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -12393,6 +12430,7 @@
             "skips": [
                 "not-found",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "protected",
                 "read-only",
@@ -12509,6 +12547,7 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",
@@ -12900,6 +12939,7 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",
@@ -13102,6 +13142,7 @@
             "skips": [
                 "not-found",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",
@@ -13133,10 +13174,6 @@
                     "when": "*Replace Special Characters* or *Shorten Long Titles* would give two titles of the run the same folder name in one folder, so both keep their own. The details name the other title's folder."
                 },
                 {
-                    "reason": "The file is not inside a title folder",
-                    "when": "The file sits directly in a library root, or outside every library, so it has no title folder to rename."
-                },
-                {
                     "reason": "No media manager owns this title",
                     "when": "No Sonarr or Radarr connection has a root folder over the title, or its kind of title has no folder rename."
                 },
@@ -13159,6 +13196,18 @@
                 {
                     "reason": "{manager} holds the wrong title for this folder",
                     "when": "The folder's own ID names a live title, and the media manager holds another one, so its suggested name is the other title's. The details name both titles and say what to fix or check."
+                },
+                {
+                    "reason": "The file sits directly in the library's folder, in no title folder",
+                    "when": "The file sits directly in a library's folder rather than in a title folder of its own, so it has no title folder."
+                },
+                {
+                    "reason": "The file sits in a folder of the library above its title folders, in no title folder",
+                    "when": "The file sits in a folder of a library above the level of its title folders, as in a library whose title folders are two levels down, so it has no title folder."
+                },
+                {
+                    "reason": "The file is in no library, so it has no title folder",
+                    "when": "No library holds the file, so it has no title folder."
                 }
             ]
         },
@@ -13788,6 +13837,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -14045,6 +14095,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -14428,6 +14479,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -14747,6 +14799,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -15139,6 +15192,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -15540,6 +15594,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -15911,6 +15966,7 @@
             "skips": [
                 "not-found",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",
@@ -16488,6 +16544,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -16939,6 +16996,7 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",
@@ -17766,6 +17824,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -18252,6 +18311,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -18393,6 +18453,7 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",
@@ -18587,6 +18648,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -18713,6 +18775,7 @@
             "skips": [
                 "not-found",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",
@@ -18770,6 +18833,7 @@
             "skips": [
                 "not-found",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "outside-library",
                 "protected",
@@ -18886,10 +18950,6 @@
             ],
             "own_skips": [
                 {
-                    "reason": "The file is not inside a title folder",
-                    "when": "The file sits directly in a library root, or outside every library, so it has no title folder to compare."
-                },
-                {
                     "reason": "This report covers series and movies",
                     "when": "The title is music or another kind that no Sonarr or Radarr folder format names."
                 },
@@ -18916,6 +18976,18 @@
                 {
                     "reason": "{option} gave the folder name, which is kept on purpose",
                     "when": "The folder still has the folder name that *Replace Special Characters* or *Shorten Long Titles* of a task that renames title folders gave it, its ID is unchanged, and *Include Kept Folder Names* is off."
+                },
+                {
+                    "reason": "The file sits directly in the library's folder, in no title folder",
+                    "when": "The file sits directly in a library's folder rather than in a title folder of its own, so it has no title folder."
+                },
+                {
+                    "reason": "The file sits in a folder of the library above its title folders, in no title folder",
+                    "when": "The file sits in a folder of a library above the level of its title folders, as in a library whose title folders are two levels down, so it has no title folder."
+                },
+                {
+                    "reason": "The file is in no library, so it has no title folder",
+                    "when": "No library holds the file, so it has no title folder."
                 }
             ]
         },
@@ -19213,6 +19285,7 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",
@@ -19377,6 +19450,7 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",
@@ -19889,6 +19963,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -20095,6 +20170,7 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",
@@ -20301,6 +20377,7 @@
             "skips": [
                 "not-found",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",
@@ -20332,10 +20409,6 @@
                     "when": "*Replace Special Characters* or *Shorten Long Titles* would give two titles of the run the same folder name in one folder, so both keep their own. The details name the other title's folder."
                 },
                 {
-                    "reason": "The file is not inside a title folder",
-                    "when": "The file sits directly in a library root, or outside every library, so it has no title folder to rename."
-                },
-                {
                     "reason": "The title is not in the library",
                     "when": "No file of the title has a library record, as when no library scan has found it yet, so the format has no title or year to fill in."
                 },
@@ -20354,6 +20427,18 @@
                 {
                     "reason": "The folder already has the name of its folder format",
                     "when": "The title folder and its season folders already have the names the formats give."
+                },
+                {
+                    "reason": "The file sits directly in the library's folder, in no title folder",
+                    "when": "The file sits directly in a library's folder rather than in a title folder of its own, so it has no title folder."
+                },
+                {
+                    "reason": "The file sits in a folder of the library above its title folders, in no title folder",
+                    "when": "The file sits in a folder of a library above the level of its title folders, as in a library whose title folders are two levels down, so it has no title folder."
+                },
+                {
+                    "reason": "The file is in no library, so it has no title folder",
+                    "when": "No library holds the file, so it has no title folder."
                 },
                 {
                     "reason": "The title's {provider} match must be confirmed first",
@@ -21352,6 +21437,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -21580,6 +21666,7 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",
@@ -22121,6 +22208,7 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",
@@ -22346,6 +22434,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -22663,6 +22752,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -23333,6 +23423,7 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",
@@ -23441,6 +23532,7 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "outside-library",
                 "protected",
@@ -23761,6 +23853,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -24484,6 +24577,7 @@
                 "disc-tree",
                 "hidden",
                 "staged",
+                "staged-by-other-task",
                 "rejected",
                 "in-use",
                 "processed",
@@ -25205,6 +25299,7 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",
@@ -25430,6 +25525,7 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
+                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",

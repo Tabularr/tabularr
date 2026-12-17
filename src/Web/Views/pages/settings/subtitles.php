@@ -37,7 +37,7 @@ require __DIR__ . '/../../partials/settings/_advanced.php';
 $showAdvancedSettings = (bool) ($showAdvancedSettings ?? false);
 
 $shellSections = [
-    'subtitle-cleaning' => ['title' => 'Subtitle Cleaning', 'icon' => SettingsDestination::Subtitles->icon()->glyph(), 'description' => 'The strings every task that cleans subtitles keeps or removes, in every run.'],
+    'subtitle-cleaning' => ['title' => 'Subtitle Cleaning', 'icon' => SettingsDestination::Subtitles->icon()->glyph(), 'description' => ''],
 ];
 require __DIR__ . '/../../partials/settings/_shell.php';
 /** @var callable(string, string=): string $sectionHead */

@@ -156,6 +156,34 @@ final class StagedOutputRepositoryTest extends TestCase
         self::assertSame([40 => true, 41 => true], $set->getValue());
     }
 
+    /** Every waiting output is listed under its original, so one read serves a run of a task that changes files. */
+    public function testTheTasksWaitingForEachOriginalAreReadInOneList(): void
+    {
+        $repository = $this->repository();
+        $split = TaskKeys::of(SplitMultiEpisodeFile::class);
+        $mkv = TaskKeys::of(ConvertToMkv::class);
+        self::assertTrue($this->stageOne($repository, $split, 40)->isSuccess());
+        self::assertTrue($this->stageOne($repository, $mkv, 40)->isSuccess());
+        self::assertTrue($this->stageOne($repository, $mkv, 41)->isSuccess());
+
+        $keys = $repository->stagedTaskKeysByFile();
+
+        self::assertTrue($keys->isSuccess());
+        $expected = [$split, $mkv];
+        sort($expected);
+        self::assertSame([40 => $expected, 41 => [$mkv]], $keys->getValue());
+    }
+
+    /** A restore finds the tasks whose output waits for the original at its path, as the disk matches a path. */
+    public function testTheTasksWaitingAtAPathAreFoundByThePath(): void
+    {
+        $repository = $this->repository();
+        self::assertTrue($this->stageOne($repository, TaskKeys::of(ConvertToMkv::class), 40)->isSuccess());
+
+        self::assertSame([TaskKeys::of(ConvertToMkv::class)], $repository->taskKeysWaitingAt('/tv/source.mkv')->getValue());
+        self::assertSame([], $repository->taskKeysWaitingAt('/tv/other.mkv')->getValue());
+    }
+
     public function testHeldPathKeysNameEveryStagedTempPathOnDisk(): void
     {
         $repository = $this->repository();

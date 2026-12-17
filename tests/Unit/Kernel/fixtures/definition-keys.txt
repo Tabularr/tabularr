@@ -88,6 +88,7 @@ App\Core\Database\Migration\MigrationRunnerStartClaim
 App\Core\Database\Migration\MigrationState
 App\Core\Database\Migration\OwedRefreshCatalog
 App\Core\Database\Migration\SchemaMigrator
+App\Core\Database\Migration\SharedCopyHold
 App\Core\Database\Migration\UpdateBackup
 App\Core\Database\NewDatabaseConsent
 App\Core\Database\PageCacheCeiling
@@ -207,6 +208,7 @@ App\Library\Rename\TemplateContextLoader
 App\Library\Rename\TemplateContextSource
 App\Library\Rename\TemplateFieldValueSource
 App\Library\Restore\RestoreCompletionQueue
+App\Library\Restore\WaitingOutputs
 App\Library\Scanner\FileSearch
 App\Library\Scanner\FollowedLinkRecord
 App\Library\Scanner\LibraryRootWait

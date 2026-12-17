@@ -62,6 +62,21 @@ final class MainVideoStream
      * The file's main video stream: the first track in stream order that is no cover image and
      * has a size, or null when the file has none.
      */
+    /**
+     * The file's video tracks that hold a picture a person watches: each with a picture size that is
+     * not a cover image.
+     *
+     * @return list<MediaInfoVideo>
+     */
+    public static function pictureStreams(MediaInfoRecord $record): array
+    {
+        return array_values(array_filter(
+            $record->videoTracks,
+            static fn(MediaInfoVideo $track): bool => (($track->width ?? 0) > 0 || ($track->height ?? 0) > 0)
+                && !self::isCoverImage($track, $record->videoTracks),
+        ));
+    }
+
     public static function of(MediaInfoRecord $record): ?MediaInfoVideo
     {
         $tracks = $record->videoTracks;

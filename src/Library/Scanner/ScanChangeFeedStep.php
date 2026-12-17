@@ -26,8 +26,9 @@ use App\MediaServer\Sync\MediaServerWalkCover;
  * so a change is acted on once, whichever reads it first, and a scan that stops in the middle
  * leaves the part for the next reader.
  *
- * A scan that Get Recent Changes from Managers and Servers queued for a folder Tabularr did not
- * hold carries the ids each server's change gave the folder, because that read took the change
+ * A scan that Get Recent Changes from Managers and Servers, or another scan's read of the feed,
+ * queued for a folder Tabularr did not hold carries the ids each server's change gave the folder,
+ * because that read took the change
  * and the scan's own read of the feed names nothing. {@see begin()} takes them, and they join the
  * connection's titles and the titles its feed named as the feed's own would, with no cursor of
  * their own to save.

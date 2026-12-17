@@ -72,6 +72,103 @@ final class PlexChangeFeedTest extends TestCase
     }
 
     /**
+     * A read lists only the sections with a folder that a library path covers, in whole or in
+     * part, because a change in any other section names no file Tabularr reads, and a Library Scan
+     * of one folder asked a lab Plex of 20 sections for 40 listings where Tabularr's libraries
+     * covered 4 sections. A section that lists no folder is listed, because nothing tells it apart.
+     * A section left out keeps no stamps, so once a library path covers it the read asks both
+     * questions from the cursor's moment and misses no item added before that.
+     */
+    public function testAReadListsOnlyTheSectionsALibraryPathCovers(): void
+    {
+        $asked = [];
+        $sections = [
+            ['key' => '1', 'type' => 'movie', 'updatedAt' => 5, 'contentChangedAt' => 5, 'Location' => [['id' => 1, 'path' => '/data/movies']]],
+            ['key' => '2', 'type' => 'show', 'updatedAt' => 5, 'contentChangedAt' => 5, 'Location' => [['id' => 2, 'path' => '/data/other'], ['id' => 3, 'path' => '/data/tv']]],
+            ['key' => '3', 'type' => 'show', 'updatedAt' => 5, 'contentChangedAt' => 5, 'Location' => [['id' => 4, 'path' => '/data/anime']]],
+            ['key' => '4', 'type' => 'artist', 'updatedAt' => 5, 'contentChangedAt' => 5],
+        ];
+        $client = self::createStub(PlexApiClient::class);
+        $client->method('getIdentity')->willReturn(Result::successWithString('machine-1'));
+        $client->method('getSections')->willReturnCallback(static function () use (&$sections): Result {
+            return Result::successWithArray($sections);
+        });
+        $listing = static function (string $field) use (&$asked): \Closure {
+            return static function (string $baseUrl, string $token, string $key) use (&$asked, $field): Result {
+                $asked[] = $field . ' ' . $key;
+
+                return Result::successWithArray(['items' => [], 'total' => 0]);
+            };
+        };
+        $client->method('getSectionItemsUpdatedSince')->willReturnCallback($listing('updatedAt'));
+        $client->method('getSectionItemsAddedSince')->willReturnCallback($listing('addedAt'));
+        $feed = new PlexChangeFeed($client, self::createStub(ConnectionRegistry::class));
+        $covered = ['/data/movies', '/data/tv/Kids'];
+        $reads = static function (string $folder) use (&$covered): bool {
+            foreach ($covered as $path) {
+                if (str_starts_with($path . '/', rtrim($folder, '/') . '/') || str_starts_with($folder . '/', $path . '/')) {
+                    return true;
+                }
+            }
+
+            return false;
+        };
+
+        $page = $feed->changesSince($this->connection(), new ConnectionChangeQuery(1000, ['server' => 'machine-1'], readsFolder: $reads));
+
+        self::assertTrue($page->isSuccess(), $page->getMessage());
+        self::assertSame(['updatedAt 1', 'addedAt 1', 'updatedAt 2', 'addedAt 2', 'updatedAt 4', 'addedAt 4'], $asked, 'section 3 holds no folder a library path covers');
+        $state = $page->getValue()->state;
+        self::assertSame(['server' => 'machine-1', 'section:1' => '5:5', 'section:2' => '5:5', 'section:4' => '5:5'], $state);
+
+        // The next read asks a quiet section once. A section Plex added since is asked both
+        // questions, a section Plex removed is asked nothing, and a section a library path
+        // covers from now on is asked both questions from the cursor's moment.
+        $asked = [];
+        $sections[] = ['key' => '5', 'type' => 'movie', 'updatedAt' => 9, 'contentChangedAt' => 9, 'Location' => [['id' => 5, 'path' => '/data/movies/4k']]];
+        unset($sections[0]);
+        $sections = array_values($sections);
+        $covered[] = '/data/anime';
+
+        $page = $feed->changesSince($this->connection(), new ConnectionChangeQuery(1000, $state, readsFolder: $reads));
+
+        self::assertTrue($page->isSuccess(), $page->getMessage());
+        self::assertSame(['updatedAt 2', 'updatedAt 3', 'addedAt 3', 'updatedAt 4', 'updatedAt 5', 'addedAt 5'], $asked);
+        self::assertSame(['server' => 'machine-1', 'section:2' => '5:5', 'section:3' => '5:5', 'section:4' => '5:5', 'section:5' => '9:9'], $page->getValue()->state);
+    }
+
+    /**
+     * A read in parts that stopped in a section which no library path covers any more lists the
+     * covered sections from their first item, so it passes over none of them.
+     */
+    public function testAReadThatStoppedInASectionNoLongerCoveredReadsTheCoveredSectionsAgain(): void
+    {
+        $asked = [];
+        $client = self::createStub(PlexApiClient::class);
+        $client->method('getIdentity')->willReturn(Result::successWithString('machine-1'));
+        $client->method('getSections')->willReturn(Result::successWithArray([
+            ['key' => '1', 'type' => 'movie', 'updatedAt' => 5, 'contentChangedAt' => 5, 'Location' => [['id' => 1, 'path' => '/data/movies']]],
+            ['key' => '2', 'type' => 'show', 'updatedAt' => 5, 'contentChangedAt' => 5, 'Location' => [['id' => 2, 'path' => '/data/tv']]],
+        ]));
+        $client->method('getSectionItemsUpdatedSince')->willReturnCallback(static function (string $baseUrl, string $token, string $key, int $type, int $since, int $start) use (&$asked): Result {
+            $asked[] = $key . '@' . $start;
+
+            return Result::successWithArray(['items' => [], 'total' => 0]);
+        });
+        $client->method('getSectionItemsAddedSince')->willReturn(Result::successWithArray(['items' => [], 'total' => 0]));
+        $feed = new PlexChangeFeed($client, self::createStub(ConnectionRegistry::class));
+
+        $page = $feed->changesSince($this->connection(), new ConnectionChangeQuery(
+            1000,
+            ['server' => 'machine-1', 'section:1' => '5:5', 'section:2' => '5:5', 'resume_section' => '2', 'resume_start' => '400'],
+            readsFolder: static fn(string $folder): bool => $folder === '/data/movies',
+        ));
+
+        self::assertTrue($page->isSuccess(), $page->getMessage());
+        self::assertSame(['1@0'], $asked);
+    }
+
+    /**
      * Each change names the server's id of its title, as Jellyfin's and Emby's do, so a scan
      * reads a movie whose file Plex replaced under a new rating key by that key: a movie's own
      * rating key, an episode's show, its `grandparentRatingKey`, and a track's album, its

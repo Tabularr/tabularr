@@ -23,6 +23,7 @@ final readonly class ConnectionChangeQuery
      * @param ?\Closure(): bool $mayGoOn whether the read may ask for another page
      * @param ?\Closure(int, int): void $progress hears the changes read so far and the changes the service reports in all
      * @param ?ChangedTitles $titles counts the titles the changes name, and says when a part names enough, or null for no such limit
+     * @param ?\Closure(string): bool $readsFolder whether a folder as the service names it overlaps a library path, so a feed that lists its changes library by library lists only such libraries, or null to list every library
      */
     public function __construct(
         public int $since,
@@ -31,7 +32,29 @@ final readonly class ConnectionChangeQuery
         public ?\Closure $mayGoOn = null,
         public ?\Closure $progress = null,
         public ?ChangedTitles $titles = null,
+        public ?\Closure $readsFolder = null,
     ) {}
+
+    /**
+     * Whether a library of the service whose folders are `$folders`, as the service names them,
+     * holds a file Tabularr reads, which is so when one of them overlaps a library path, and when
+     * the service names no folder for it, because nothing then tells it apart.
+     *
+     * @param list<string> $folders
+     */
+    public function readsOneOf(array $folders): bool
+    {
+        if ($this->readsFolder === null || $folders === []) {
+            return true;
+        }
+        foreach ($folders as $folder) {
+            if (($this->readsFolder)($folder)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /** Whether the read may ask for another page after holding `$read` changes. */
     public function mayReadMore(int $read): bool

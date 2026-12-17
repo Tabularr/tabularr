@@ -2148,6 +2148,8 @@ final class LibraryConfigSyncServiceTest extends TestCase
             $this->owedScanMerges ?? self::createStub(ScanOwedMergeRepository::class),
             $this->appFolderPlaces ?? self::createStub(AppFolderPlaces::class),
             $this->publisher ?? new \Tests\Support\Realtime\RecordingMercurePublisher(),
+            // No marker in the test's folders, so the hold never applies.
+            new \App\Core\Database\Migration\SharedCopyHold($this->tempDir, $this->tempDir, $this->tempDir . '/tabularr.db'),
         );
     }
 

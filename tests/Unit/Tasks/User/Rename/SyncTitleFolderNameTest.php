@@ -376,7 +376,7 @@ final class SyncTitleFolderNameTest extends TestCase
     public static function reportPaths(): iterable
     {
         yield 'no owner' => ['owner', 'No media manager owns this title'];
-        yield 'outside title' => ['outside', 'The file is not inside a title folder'];
+        yield 'outside title' => ['outside', 'The file is in no library, so it has no title folder'];
         yield 'already matches' => ['unchanged', 'The folder already matches Main'];
         yield 'already requested' => ['already requested', 'Main already uses the suggested title path'];
         yield 'asked to rename' => ['asked', 'Asked Main to rename the title folder to New Folder'];

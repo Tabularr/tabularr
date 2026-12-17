@@ -155,6 +155,8 @@ final class LibraryDefinitions
             // library sync service is what writes the tables.
             \App\Config\Migration\LibraryProjection::class => get(LibraryConfigSyncService::class),
             \App\Library\Restore\RestoreCompletionQueue::class => get(\App\Tasks\System\FinishRestoresLauncher::class),
+            // Staged Files belong to the task engine, which answers for a file a restore would set aside.
+            \App\Library\Restore\WaitingOutputs::class => get(\App\Tasks\Staging\WaitingOutputCheck::class),
             LibraryWriteAccess::class => autowire(),
             \App\Library\Rename\TemplateContextSource::class => get(\App\Library\Rename\TemplateContextLoader::class),
             \App\Library\Rename\TemplateContextLoader::class => autowire()
@@ -289,6 +291,7 @@ final class LibraryDefinitions
                     self::resolve($container, \App\Library\Merge\ScanOwedMergeRepository::class),
                     self::resolve($container, \App\Library\Exclusions\AppFolderPlaces::class),
                     self::resolve($container, \App\Realtime\Mercure\MercurePublisher::class),
+                    self::resolve($container, \App\Core\Database\Migration\SharedCopyHold::class),
                 );
             }),
             LibraryPathGuard::class => autowire(),

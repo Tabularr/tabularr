@@ -156,6 +156,8 @@ final class LibraryConfigCoverageTest extends TestCase
             new \App\Library\Merge\ScanOwedMergeRepository($main, $this->logger, $factory),
             self::createStub(\App\Library\Exclusions\AppFolderPlaces::class),
             new \Tests\Support\Realtime\RecordingMercurePublisher(),
+            // No marker in the test's folders, so the hold never applies.
+            new \App\Core\Database\Migration\SharedCopyHold($this->tempDir, $this->tempDir, $this->tempDir . '/tabularr.db'),
         );
         $this->webSettingsConfig = $this->settingsConfig();
         $this->pathListRepository = new PathNavRepository($this->settings, $this->webSettings($this->settings, $this->webSettingsConfig));

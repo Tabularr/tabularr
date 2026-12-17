@@ -77,6 +77,7 @@ final class TaskMonitorRowStatusTest extends TestCase
         yield 'failed' => ['failed', '', false, $mutation, 'files', null, false, false, TaskMonitorRowStatus::Failed];
         yield 'deferred' => ['skipped', 'deferred', false, $mutation, 'files', null, false, false, TaskMonitorRowStatus::Deferred];
         yield 'waiting in Staged Files' => ['skipped', '', false, $mutation, 'files', FileReport::summary(FileReport::REASON_STAGED), false, false, TaskMonitorRowStatus::WaitingInStaged];
+        yield 'waiting in Staged Files from another task' => ['skipped', '', false, $mutation, 'files', FileReport::summary(sprintf(FileReport::REASON_STAGED_BY_OTHER_TASK, 'Add Stereo AAC Track'))->withCode(FileReport::CODE_STAGED_BY_OTHER_TASK), false, false, TaskMonitorRowStatus::WaitingInStaged];
         yield 'rejected skip' => ['skipped', '', false, $mutation, 'files', new FileReport('Rejected', [], FileReport::CODE_REJECTED), false, false, TaskMonitorRowStatus::Rejected];
         yield 'skipped' => ['skipped', '', false, $mutation, 'files', null, false, false, TaskMonitorRowStatus::Skipped];
         yield 'blocked' => ['skipped', '', false, $mutation, 'files', null, true, false, TaskMonitorRowStatus::Blocked];

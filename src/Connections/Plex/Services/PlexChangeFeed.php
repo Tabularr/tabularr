@@ -102,6 +102,10 @@ final class PlexChangeFeed implements ConnectionChangeFeed
             return $sections;
         }
 
+        // A section with no folder a library path covers holds no file Tabularr reads, so it is not
+        // listed and keeps no stamps, and once a library path covers it, it is asked both
+        // questions from the cursor's moment, as a section Plex added since the last read is.
+        $sections = array_values(array_filter($sections->getValue(), static fn(array $section): bool => $query->readsOneOf(self::folders($section))));
         $sameServer = ($query->state[self::SERVER_STATE] ?? $identity->getValue()) === $identity->getValue();
         $resumeSection = $sameServer ? $query->state[self::RESUME_SECTION_STATE] ?? '' : '';
         $resumeStart = Cast::toInt($query->state[self::RESUME_START_STATE] ?? 0);
@@ -111,8 +115,8 @@ final class PlexChangeFeed implements ConnectionChangeFeed
         $state = [self::SERVER_STATE => $identity->getValue()];
         $next = null;
         // The sections listed before the one an earlier part stopped in, which that part read.
-        $readBefore = $resumeSection !== '' && in_array($resumeSection, array_map(static fn(array $section): string => Cast::toString($section['key'] ?? ''), $sections->getValue()), true);
-        foreach ($sections->getValue() as $section) {
+        $readBefore = $resumeSection !== '' && in_array($resumeSection, array_map(static fn(array $section): string => Cast::toString($section['key'] ?? ''), $sections), true);
+        foreach ($sections as $section) {
             $key = Cast::toString($section['key'] ?? '');
             $type = self::LEAF_TYPES[Cast::toString($section['type'] ?? '')] ?? null;
             if ($key === '' || $type === null) {
@@ -287,6 +291,25 @@ final class PlexChangeFeed implements ConnectionChangeFeed
         };
 
         return $titleKey === '' ? null : $titleKey;
+    }
+
+    /**
+     * The folders of a section, as Plex names them in its `Location` list.
+     *
+     * @param array<array-key, mixed> $section
+     * @return list<string>
+     */
+    private static function folders(array $section): array
+    {
+        $folders = [];
+        foreach (is_array($section['Location'] ?? null) ? $section['Location'] : [] as $location) {
+            $path = is_array($location) ? Cast::toString($location['path'] ?? '') : '';
+            if ($path !== '') {
+                $folders[] = $path;
+            }
+        }
+
+        return $folders;
     }
 
     /**

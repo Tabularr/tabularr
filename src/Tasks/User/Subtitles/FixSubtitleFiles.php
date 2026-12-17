@@ -24,6 +24,7 @@ use App\MediaProcessing\Pipeline\Services\FileInstaller;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaner;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
+use App\MediaProcessing\Subtitles\Cleaning\ThresholdRemovalWords;
 use App\MediaProcessing\Subtitles\Cues\CueHolds;
 use App\MediaProcessing\Subtitles\Fixing\CueLossGuard;
 use App\MediaProcessing\Subtitles\Fixing\FixPreview;
@@ -377,21 +378,32 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
                 $srtText = SubtitleLayout::of($before->getValue())->bytesFor($outcome->srtText);
                 $unchanged = $srtText === $before->getValue() || ($cleanedFile === null && $outcome->provenance->changesNoCue($before->getValue()));
                 $report = fn(bool $dryRun = false): FileReport => $this->fixedReport($cleanedFile, $outcome->reportSections, $dryRun);
+                $thresholdRemovals = $cleanedFile === null ? [] : array_map(ThresholdRemovalWords::entry(...), $cleanedFile->getCleanerData()->getThresholdRemovals());
             } else {
                 $held = $this->fixHolding($realPath, $before->getValue(), $taskOptions, $holds);
                 if ($held->isFailure()) {
                     return Result::commandFailure('Could not fix the subtitle')->withCause($held);
                 }
-                ['srtText' => $srtText, 'unchanged' => $unchanged] = $held->getValue();
+                ['srtText' => $srtText, 'unchanged' => $unchanged, 'thresholdRemovals' => $thresholdRemovals] = $held->getValue();
                 $report = static fn(bool $dryRun = false): FileReport => FileReport::summary($dryRun ? 'Would fix the subtitle' : 'Fixed the subtitle');
             }
             if ($unchanged) {
                 return ItemResult::unchanged(TaskSkip::of(self::NEEDS_NO_FIX))->withCategory(LogChannel::SUBFIXER);
             }
 
+            // Wait When Unsure holds a fix whose clean removed a cue at exactly the Removal Score
+            // Threshold, as Clean Subtitle Files holds such a clean, so the same cleaner holds the
+            // same cue whichever task ran it.
+            $reviewReason = $this->runOptions->isDryRun() ? null : $this->holdWhenUnsure(
+                $taskRunFile,
+                ThresholdRemovalWords::clause($thresholdRemovals, $this->optionsMapper->cleaningOptions($taskOptions)->purgeThreshold),
+                'the fixed subtitle waits',
+            );
+            $waits = $this->holdsOutput() || $reviewReason !== null;
+
             // The install writes over the subtitle where it stands, so the hard link policy
             // runs first. A staged copy replaces the file later and leaves its links alone.
-            if (!$this->holdsOutput()) {
+            if (!$waits) {
                 $linked = $this->hardLinkGuard->beforeInPlaceEdit($taskRunFile, $this->runOptions->isDryRun())
                     ->log($this->resultHandler, __METHOD__);
                 if ($linked->isFileInUseNoOp()) {
@@ -409,7 +421,7 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
                 return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()
                     ->report($report(true))->build());
             }
-            if (!$this->holdsOutput()) {
+            if (!$waits) {
                 $installResult = $this->install($taskRunFile, $realPath, $srtText);
                 if ($installResult->isFailure()) {
                     return Result::fileSystemFailure('Could not install the fixed subtitle')->withCause($installResult);
@@ -431,10 +443,9 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
             }
             $keepTemp = true;
 
-            return Result::successWithObject(
-                ProcessOutcome::staged(new StagedFile($tempPath, $realPath, StagedFileRole::InPlace))
-                    ->withReport($report()),
-            );
+            $staged = ProcessOutcome::staged(new StagedFile($tempPath, $realPath, StagedFileRole::InPlace))->withReport($report());
+
+            return Result::successWithObject($reviewReason === null ? $staged : $staged->needingALook($reviewReason));
         } finally {
             if (!$keepTemp) {
                 if (is_file(WindowsLongPath::forPhp($tempPath))) {
@@ -524,7 +535,7 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
      * result that keeps too few cues, as there.
      *
      * @param array<string, mixed> $taskOptions
-     * @return Result<array{srtText: string, unchanged: bool}>
+     * @return Result<array{srtText: string, unchanged: bool, thresholdRemovals: list<array{at: float, text: string, track: string}>}>
      */
     private function fixHolding(string $realPath, string $source, array $taskOptions, CueHolds $holds): Result
     {
@@ -539,7 +550,7 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
         }
         $srtText = SubtitleLayout::of($source)->bytesFor($fix['srtText']);
 
-        return Result::successWithArray(['srtText' => $srtText, 'unchanged' => !$fix['wouldWrite'] || $srtText === $source]);
+        return Result::successWithArray(['srtText' => $srtText, 'unchanged' => !$fix['wouldWrite'] || $srtText === $source, 'thresholdRemovals' => $fix['thresholdRemovals']]);
     }
 
     /**

@@ -22,6 +22,7 @@ use App\Connections\Registry\MissingConnections;
 use App\Core\Background\BackgroundSupervisor;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
+use App\Core\Database\Migration\SharedCopyHold;
 use App\Core\Events\EventRecorder;
 use App\Core\Events\EventType;
 use App\Core\Files\AppFileBoundary;
@@ -114,6 +115,7 @@ class LibraryConfigSyncService implements LibraryProjection
         private readonly ScanOwedMergeRepository $scanOwedMerges,
         private readonly AppFolderPlaces            $appFolderPlaces,
         private readonly MercurePublisher           $publisher,
+        private readonly SharedCopyHold             $sharedCopyHold,
     ) {}
 
     /**
@@ -145,10 +147,23 @@ class LibraryConfigSyncService implements LibraryProjection
      * that failed again, and the page that says to restore a backup answered that late. A
      * changed config.json and a forced sync are never held.
      *
+     * Code held on the shared database copy, as {@see SharedCopyHold} says, never syncs, forced or
+     * not, because its data root's config.json is not the one the copy's libraries and connections
+     * come from. Another data root that names the copy's folder in `db_dir` would otherwise write
+     * its own connections over the main checkout's.
+     *
      * @return Result<mixed>
      */
     public function syncFromConfigIfNeeded(bool $force = false, string $direction = 'file_to_db'): Result
     {
+        if ($this->sharedCopyHold->holdsThisCode()) {
+            return Result::noOp(sprintf(
+                'This config.json is not synced into the shared database copy %s, because this worktree\'s code is held on that copy, '
+                . 'and the copy takes its libraries and connections only from the main checkout\'s data root.',
+                LogText::path($this->sharedCopyHold->databasePath()),
+            ), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
         // A media location move rewrites config.json before its commit, so config.json is
         // read only once no move is in flight and none was left half done.
         $moveResult = $this->mediaLocationMoveJournal

@@ -78,6 +78,26 @@ final class SharedCopyCliTest extends TestCase
         $this->assertNothingChanged($before, $this->root . '/other');
     }
 
+    /**
+     * 726-REVIEW-STAGED-SECOND-ROUND 2: a script on a data root with no marker of its own whose
+     * config.json names the shared copy's folder in `db_dir` is held by the marker in that folder.
+     */
+    /** @param list<string> $arguments */
+    #[DataProvider('scripts')]
+    public function testAScriptOnARootThatNamesTheSharedCopysFolderIsHeld(string $script, array $arguments): void
+    {
+        $this->seed($this->root . '/db', SchemaMigrator::SCHEMA_VERSION + 1);
+        file_put_contents($this->root . '/db/shared-copy.json', (string) json_encode(['reference_checkout' => str_replace('\\', '/', $this->createTemporaryDirectory('main-checkout'))]));
+        $before = $this->fingerprints($this->root . '/db');
+
+        [$exitCode, $output] = $this->runScript($script, $arguments, '');
+
+        self::assertFileDoesNotExist($this->root . '/shared-copy.json', 'The data root carries no marker of its own.');
+        self::assertSame(1, $exitCode, $output);
+        self::assertStringContainsString('which is newer than this worktree\'s code', $output . $this->appLog());
+        $this->assertNothingChanged($before, $this->root . '/db');
+    }
+
     /** The checkout the marker names runs as it does on any root, and meets the newer copy's own refusal. */
     public function testTheCheckoutTheMarkerNamesIsNotHeld(): void
     {

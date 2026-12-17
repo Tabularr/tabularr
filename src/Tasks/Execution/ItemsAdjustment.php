@@ -9,6 +9,8 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\DurationFormatter;
+use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Contracts\StagedAdjustment;
@@ -81,6 +83,7 @@ class ItemsAdjustment
             'items' => $items,
             'keeping_all_is_original' => $staged->getValue()['keepingAllIsOriginal'],
             'keeping_none_is_original' => $staged->getValue()['keepingNoneIsOriginal'],
+            'trim_line' => self::trimLine($row->report->adjustment ?? [], $definition->stagedAdjustmentOf(StagedAdjustmentKind::Timeline)?->text('label') ?? ''),
         ], 'Read the items of the staged output.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -193,6 +196,46 @@ class ItemsAdjustment
         }
 
         return $items;
+    }
+
+    /**
+     * The line beside Apply on an output that a timeline adjustment of the same task cut stretches
+     * out of, as Trim at the Joins cuts them out of a join, which names each stretch, because the
+     * task runs again with the person's items and no stretch cut out, since a stretch marked on
+     * one order of the parts lies elsewhere in another. It is empty for an output with no stretch
+     * cut out. The stretches cut out lie between the stretches the output keeps, in the times of
+     * the parts joined whole, which the adjustment's `whole` gives the length of.
+     *
+     * @param array<string, mixed> $adjustment
+     */
+    private static function trimLine(array $adjustment, string $label): string
+    {
+        $also = is_array($adjustment['also'] ?? null) ? $adjustment['also'] : [];
+        $timeline = array_find($also, static fn(mixed $entry): bool => is_array($entry) && ($entry['kind'] ?? null) === StagedAdjustmentKind::Timeline->value);
+        if (!is_array($timeline) || $label === '' || !is_array($timeline['kept'] ?? null) || $timeline['kept'] === []) {
+            return '';
+        }
+        $cut = [];
+        $at = 0.0;
+        foreach ($timeline['kept'] as $stretch) {
+            if (!is_array($stretch)) {
+                continue;
+            }
+            $from = Cast::toFloat($stretch[0] ?? 0.0);
+            if ($from - $at > 0.0005) {
+                $cut[] = DurationFormatter::position($at) . ' to ' . DurationFormatter::position($from);
+            }
+            $at = Cast::toFloat($stretch[1] ?? $at);
+        }
+        $whole = Cast::toFloat($timeline['whole'] ?? $at);
+        if ($whole - $at > 0.0005) {
+            $cut[] = DurationFormatter::position($at) . ' to ' . DurationFormatter::position($whole);
+        }
+        if ($cut === []) {
+            return '';
+        }
+
+        return $label . ' cut out ' . ListWords::joined($cut) . ', and the new output keeps ' . (count($cut) === 1 ? 'that stretch.' : 'those stretches.');
     }
 
     /**
