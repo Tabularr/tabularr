@@ -86,7 +86,7 @@ use App\Tasks\TrackEdit\UndeterminedLanguageFinder;
     triggerable  : Triggerable::Yes,
     keepsNoCopy  : true,
     fileHistoryRestores: true,
-    description  : 'An audio track tagged undetermined takes the title\'s original language when a media manager confirms it, or the language it speaks when the speech language model from Settings, Media Tools hears it, in MKV, MP4, and M4V files. Every other undetermined track is listed with why it was left.',
+    description  : 'An audio track tagged undetermined takes the title\'s original language when a media manager confirms it, or the language it speaks when the speech language model from Settings → Media Tools hears it, in MKV, MP4, and M4V files. Every other undetermined track is listed with why it was left.',
     icon         : 'fa-earth-europe',
     category     : 'audio',
     changeVerb   : 'tagged',
@@ -165,7 +165,7 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
     }
 
     /** What a run without the speech language model says once. */
-    public const string NO_MODEL_NOTE = 'The speech language model is not installed. Installing it on Settings, Media Tools lets this task hear which language a track speaks, so it can confirm more tracks.';
+    public const string NO_MODEL_NOTE = 'The speech language model is not installed. Installing it on Settings → Media Tools lets this task hear which language a track speaks, so it can confirm more tracks.';
 
     #[\Override]
     public function getDefaultSearchMode(): string

@@ -65,7 +65,7 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - **Tasks — Set Languages of Undetermined Audio Tracks hears which language a track speaks, with
-  the speech language model you install on Settings, Media Tools.** The model is sherpa-onnx with
+  the speech language model you install on Settings → Media Tools.** The model is sherpa-onnx with
   Silero VAD and OpenAI's Whisper, about 200 MB, and Tabularr installs it on Windows, Linux, and
   macOS only when you press its Install. The task then listens to the speech of each undetermined
   track, never its opening music, and a language it hears confirms the track, the title's original
