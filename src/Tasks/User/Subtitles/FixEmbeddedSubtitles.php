@@ -18,6 +18,8 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Subtitles\Cleaning\ThresholdRemovalWords;
+use App\MediaProcessing\Subtitles\Conversion\SubtitleTrackSummary;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
 use App\MediaProcessing\Subtitles\Fixing\EmbeddedFixFailureReason;
 use App\MediaProcessing\Subtitles\Fixing\EmbeddedFixOutcome;
@@ -227,11 +229,28 @@ class FixEmbeddedSubtitles extends AbstractBatchProcessor
             $taskOptions[self::MP4_OVERLAP_REMOVAL] ?? self::DEFAULT_MP4_OVERLAP_REMOVAL,
             self::DEFAULT_MP4_OVERLAP_REMOVAL,
         );
+        // At Wait When Unsure the video is embedded first and installed below, once the run knows
+        // whether a clean removed a cue at exactly the Removal Score Threshold, as Clean Embedded
+        // Subtitles does, so the same cleaner holds the same cue whichever task ran it.
+        $installsAfter = $this->waitsWhenUnsure();
+        $thresholdRemovals = [];
+        $threshold = 0;
         $result = $this->subtitlesWorkflow->extractFixEmbed(
             $taskRunFile,
             $tracks,
             $planned,
-            fn(SubtitleTrack $track, string $text): Result => $this->trackFixer->fix($track, $text, $taskOptions, $oneCueAtATime, $removeOverlaps, $planned?->holds($track)),
+            function (SubtitleTrack $track, string $text) use ($taskOptions, $oneCueAtATime, $removeOverlaps, $planned, &$thresholdRemovals, &$threshold): Result {
+                $summary = SubtitleTrackSummary::of($track);
+                $name = implode(', ', array_filter(['track ' . $summary->trackId, $summary->language], static fn(string $part): bool => $part !== ''));
+
+                return $this->trackFixer->fix($track, $text, $taskOptions, $oneCueAtATime, $removeOverlaps, $planned?->holds($track), static function (array $removed, int $purgeThreshold) use ($name, &$thresholdRemovals, &$threshold): void {
+                    $threshold = $purgeThreshold;
+                    foreach ($removed as $cue) {
+                        $thresholdRemovals[] = [...$cue, 'track' => $name];
+                    }
+                });
+            },
+            !$installsAfter,
             // SubFixer merges, splits, and retimes cues, so a check of the old timing no longer holds.
             retimes: true,
         )->log($this->resultHandler, __METHOD__);
@@ -248,6 +267,18 @@ class FixEmbeddedSubtitles extends AbstractBatchProcessor
         }
 
         $outcome = $result->getValue();
+        $reviewReason = null;
+        if ($installsAfter && $outcome->embeddedFile !== null) {
+            $reviewReason = $this->holdWhenUnsure(
+                $taskRunFile,
+                ThresholdRemovalWords::clause($thresholdRemovals, $threshold),
+                'the fixed file waits',
+            );
+            $installed = $this->subtitlesWorkflow->finalize($taskRunFile, $tracks, $outcome->embeddedFile)->log($this->resultHandler, __METHOD__);
+            if ($installed->isFailure()) {
+                return Result::commandFailure('Could not fix the subtitles')->withCause($installed);
+            }
+        }
         foreach ($outcome->unchanged as $left) {
             $this->logger->verbose('Track ' . $left['track']->trackId . ' left as it is: ' . $left['reason'], LogCategory::forClass(self::CATEGORY));
         }
@@ -266,9 +297,9 @@ class FixEmbeddedSubtitles extends AbstractBatchProcessor
 
         // The workflow installed the new version through the install choke point, which
         // recorded the replacement on the item, so no path is declared.
-        return Result::successWithObject(
-            (new ProcessOutcomeBuilder())->markChanged()->markNeedsUpdate()->report($report)->build(),
-        );
+        $built = (new ProcessOutcomeBuilder())->markChanged()->markNeedsUpdate()->report($report)->build();
+
+        return Result::successWithObject($reviewReason === null ? $built : $built->needingALook($reviewReason));
     }
 
     /** The reason a video whose selected tracks all stay as they were is left alone. */
