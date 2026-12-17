@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryFirstScans;
 use App\Tasks\Execution\Models\TaskDefinition;
@@ -116,5 +119,24 @@ class TaskFirstScanGate
             . ' and it finds no Sonarr, Radarr, Lidarr, or media server IDs.',
             $names,
         );
+    }
+
+    /**
+     * The answer of a launch that asks the first-scan question and starts nothing, which the
+     * browser shows before it sends the launch again with Run Anyway.
+     *
+     * @param list<array{id: int, name: string}> $libraries
+     * @return Result<array{job_id: int, task_key: string, first_scan_notice: array{message: string, libraries: list<array{id: int, name: string}>}}>
+     */
+    public static function noticeAnswer(string $taskKey, array $libraries): Result
+    {
+        return Result::successWithArray([
+            'job_id' => 0,
+            'task_key' => $taskKey,
+            'first_scan_notice' => [
+                'message' => self::noticeMessage($libraries),
+                'libraries' => $libraries,
+            ],
+        ], 'The launch waits for the first-scan notice to be answered.', LogLevel::Debug)->withCategory(LogCategory::forClass(TaskHandler::class));
     }
 }

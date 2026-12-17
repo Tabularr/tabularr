@@ -15,6 +15,7 @@ use App\Core\Diagnostics\MemoryMetric;
 use App\Core\Diagnostics\ProcessMemoryReader;
 use App\Core\Diagnostics\ProcessRole;
 use App\Core\Diagnostics\SpawnedProcessTable;
+use App\Core\Diagnostics\TaskWorkerRuns;
 use App\Core\Diagnostics\WindowsProcessTable;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
@@ -49,22 +50,36 @@ final class AppMemoryProbeTest extends TestCase
         self::assertSame(901, $snapshot->processes[1]->pid);
     }
 
-    public function testOnlyNumericTaskWorkerArgumentsReceiveTheTaskPrefix(): void
+    /**
+     * A worker drains the queue, so its row names the run the run rows say it holds, never the
+     * run its command line names, and a worker the rows could not be read for names no run.
+     */
+    public function testATaskWorkersDetailIsTheRunItHoldsRatherThanItsArgument(): void
     {
         $this->makeProcess('self', 10, null);
-        $this->makeProcess('900', 20, null, 'php /srv/app/bin/task-worker.php pending');
+        $this->makeProcess('900', 20, null, 'php /srv/app/bin/task-worker.php 17');
         $this->makeProcess('901', 30, null, 'php /srv/app/bin/library-scan.php 42');
+        $this->makeProcess('902', 20, null, 'php /srv/app/bin/task-worker.php 18');
+        $this->workerRuns = [900 => 'Library Scan (run #45934)'];
 
         $byPid = [];
         foreach ($this->probe()->snapshot()->processes as $process) {
             $byPid[$process->pid] = $process->detail;
         }
 
-        self::assertSame('pending', $byPid[900]);
+        self::assertSame('Library Scan (run #45934)', $byPid[900]);
         self::assertSame('42', $byPid[901]);
+        self::assertSame('', $byPid[902]);
+        self::assertSame([[900, 902]], $this->askedWorkers, 'one read for every worker of the snapshot');
     }
 
     private string $procRoot = '';
+
+    /** @var array<int, string> What the fake run rows say each worker holds, by process ID. */
+    private array $workerRuns = [];
+
+    /** @var list<list<int>> The process IDs each read of the run rows was asked about. */
+    private array $askedWorkers = [];
 
     private const string APP_DIR = '/srv/app';
 
@@ -121,7 +136,30 @@ final class AppMemoryProbeTest extends TestCase
             // whichever test happened to run first.
             $tableCache ?? new AppProcessTableCache($this->procRoot . '/process-table.json'),
             new \App\Core\Utils\ResultHandler(self::createStub(\App\Core\Logging\LoggerInterface::class)),
+            $this->fakeWorkerRuns(),
         );
+    }
+
+    /** Run rows that answer {@see $workerRuns} and record what they were asked in {@see $askedWorkers}. */
+    private function fakeWorkerRuns(): TaskWorkerRuns
+    {
+        return new class ($this->workerRuns, function (array $pids): void {
+            $this->askedWorkers[] = $pids;
+        }) implements TaskWorkerRuns {
+            /**
+             * @param array<int, string> $runs
+             * @param \Closure(list<int>): void $asked
+             */
+            public function __construct(private readonly array $runs, private readonly \Closure $asked) {}
+
+            #[\Override]
+            public function describe(array $pids): array
+            {
+                ($this->asked)($pids);
+
+                return array_intersect_key($this->runs, array_flip($pids));
+            }
+        };
     }
 
     /**
@@ -171,6 +209,7 @@ final class AppMemoryProbeTest extends TestCase
     /** Roles and their qualifiers come from the command line, with no PID bookkeeping. */
     public function testProcessesAreLabeledFromTheirEntryPoint(): void
     {
+        $this->workerRuns = [910 => 'Library Scan (run #1234)'];
         $this->makeProcess('self', pssKb: 10 * 1024, rssKb: null);
         $this->makeProcess('910', pssKb: 50 * 1024, rssKb: null, cmdline: 'php -f /srv/app/bin/task-worker.php 1234');
         $this->makeProcess('911', pssKb: 40 * 1024, rssKb: null, cmdline: 'php -f /srv/app/bin/background-runner.php');
@@ -181,7 +220,7 @@ final class AppMemoryProbeTest extends TestCase
         }
 
         self::assertSame(ProcessRole::TaskWorker, $byPid[910]->role);
-        self::assertSame('task #1234', $byPid[910]->detail);
+        self::assertSame('Library Scan (run #1234)', $byPid[910]->detail);
         self::assertSame(ProcessRole::Background, $byPid[911]->role);
         self::assertSame('', $byPid[911]->detail);
     }
@@ -288,6 +327,8 @@ final class AppMemoryProbeTest extends TestCase
         $selfPid = getmypid();
         self::assertNotFalse($selfPid, 'fixture assumption: this process has a pid');
 
+        $this->workerRuns = [1300 => 'between runs'];
+
         $snapshot = $this->probe(
             procRoot: $this->procRoot . '/absent',
             table: $this->windowsTable([
@@ -305,7 +346,7 @@ final class AppMemoryProbeTest extends TestCase
         self::assertSame(3, $snapshot->processCount());
         self::assertSame(ProcessRole::Background, $byPid[1224]->role);
         self::assertSame(ProcessRole::TaskWorker, $byPid[1300]->role);
-        self::assertSame('task #4471', $byPid[1300]->detail);
+        self::assertSame('between runs', $byPid[1300]->detail);
         self::assertSame((300 + 36 + 64) * 1024 * 1024, $snapshot->totalBytes);
     }
 
@@ -329,6 +370,8 @@ final class AppMemoryProbeTest extends TestCase
             '',
         ]);
 
+        $this->workerRuns = [65900 => 'run #4471'];
+
         $snapshot = $this->probe(
             procRoot: $this->procRoot . '/absent',
             table: new MacOsProcessTable(new CountingCommandOutputReader($table), HostPlatform::MacOs),
@@ -345,7 +388,7 @@ final class AppMemoryProbeTest extends TestCase
         self::assertSame(ProcessRole::Web, $byPid[$selfPid]->role);
         self::assertSame(146128 * 1024, $byPid[$selfPid]->bytes);
         self::assertSame(ProcessRole::Background, $byPid[65801]->role);
-        self::assertSame('task #4471', $byPid[65900]->detail);
+        self::assertSame('run #4471', $byPid[65900]->detail);
         self::assertSame((146128 + 101152 + 51200) * 1024, $snapshot->totalBytes);
     }
 
@@ -366,6 +409,8 @@ final class AppMemoryProbeTest extends TestCase
 
         $appDir = 'C:\\Program Files\\Tabularr';
         $exe = '"' . $appDir . '\\runtime\\frankenphp\\frankenphp.exe"';
+
+        $this->workerRuns = [25692 => 'Export Library List (run #3)'];
 
         $snapshot = $this->probe(
             procRoot: $this->procRoot . '/absent',
@@ -402,7 +447,7 @@ final class AppMemoryProbeTest extends TestCase
         self::assertSame(ProcessRole::Background, $byPid[23516]->role);
         self::assertSame('', $byPid[23516]->detail, 'a quote is not an argument');
         self::assertSame(ProcessRole::TaskWorker, $byPid[25692]->role);
-        self::assertSame('task #3', $byPid[25692]->detail);
+        self::assertSame('Export Library List (run #3)', $byPid[25692]->detail);
     }
 
     /**

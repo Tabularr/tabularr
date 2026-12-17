@@ -145,7 +145,7 @@ class TaskWorkerService
 
     /**
      * Logs one run's end in the worker's own log, naming the run and its task, with the run's
-     * peak memory against its limit. A worker takes the next run after its own, so this line
+     * peak PHP memory against its PHP memory limit. A worker takes the next run after its own, so this line
      * is written once per run rather than once when the worker exits, which would put the end
      * of the first run after every run the worker took.
      *
@@ -186,8 +186,10 @@ class TaskWorkerService
                 rtrim($result->getMessage(), '.'),
             ), LogCategory::forClass(self::class));
         }
+        // The peak is PHP's own memory, which its memory limit bounds. The process also holds the
+        // PHP program, the SQLite page cache, and more, so the line says where the whole figure is.
         $this->logger->debug(sprintf(
-            'Job #%d peaked at %dM of memory against a limit of %s.',
+            'Run #%d peaked at %d MB of PHP memory, against its PHP memory limit of %s. The whole process used more, which the memory panel shows.',
             $jobId,
             (int) round(memory_get_peak_usage(true) / 1048576),
             (string) ini_get('memory_limit'),

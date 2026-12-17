@@ -1364,6 +1364,26 @@ final class BatchItemProcessorTest extends TestCase
         self::assertSame($row, $resolve->invoke($instance, '/lib/A/e1.mkv', '/lib/A'), 'map is cached per run');
     }
 
+    /**
+     * A task that writes no files, such as a Find task, looks each file up on its own and never
+     * loads the scope's map, which cost it more memory and time than it saved.
+     */
+    public function testATaskThatWritesNoFilesLoadsNoScopeMap(): void
+    {
+        $repo = $this->createMock(MediaFileScopeRepository::class);
+        $repo->expects($this->never())->method('countLiveFilesByPathPrefix');
+        $repo->expects($this->never())->method('findLiveFilesByPathPrefix');
+        $registrar = $this->createMock(LiveFileRegistrar::class);
+        $registrar->expects($this->once())->method('register')->with('/lib/A/e1.mkv')->willReturn(['media_file_id' => 55]);
+        $reads = (new \ReflectionClass(\App\Tasks\User\Find\FindMixedReleaseGroups::class))->getAttributes(\App\Tasks\Contracts\Task::class)[0]->newInstance();
+        self::assertFalse($reads->writesFiles, 'fixture assumption: a Find task writes no files');
+
+        $instance = $this->identityInstance(directories: ['/lib'], repo: $repo, registrar: $registrar, task: $reads);
+        $resolve = new ReflectionMethod(BatchItemProcessor::class, 'resolveIdentityRow');
+
+        self::assertSame(['media_file_id' => 55], $resolve->invoke($instance, '/lib/A/e1.mkv', '/lib/A'));
+    }
+
     /** A file an earlier item consumed keeps the row it had, and no live row is made for it. */
     public function testAFileThatIsGoneIsNotRegisteredAgain(): void
     {
@@ -1562,6 +1582,7 @@ final class BatchItemProcessorTest extends TestCase
         string $triggerSource = 'manual',
         ?\App\Tasks\SubtitleChecks\TaskSubtitleCheckFollower $follower = null,
         ?ProcessorInterface $processor = null,
+        ?\App\Tasks\Contracts\Task $task = null,
     ): BatchItemProcessor {
         $runOptions = self::createStub(RunOptions::class);
         $runOptions->method('getDirectories')->willReturn($directories);
@@ -1581,6 +1602,7 @@ final class BatchItemProcessorTest extends TestCase
         $this->setProp($instance, 'resultHandler', self::createStub(ResultHandler::class));
         $this->setProp($instance, 'jobId', $jobId);
         $this->setProp($instance, 'subtitleCheckFollower', $follower);
+        $this->setProp($instance, 'task', $task);
 
         return $instance;
     }

@@ -89,6 +89,7 @@ final class SystemMemoryControllerTest extends TestCase
                     sys_get_temp_dir() . '/system-memory-process-table-' . uniqid('', true) . '.json',
                 ),
                 new \App\Core\Utils\ResultHandler(self::createStub(\App\Core\Logging\LoggerInterface::class)),
+                self::createStub(\App\Core\Diagnostics\TaskWorkerRuns::class),
             ),
             new MemoryCompositionProbe(
                 self::createStub(SqlitePageCacheReporter::class),

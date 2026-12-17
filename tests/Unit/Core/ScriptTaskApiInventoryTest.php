@@ -61,6 +61,7 @@ final class ScriptTaskApiInventoryTest extends TestCase
         \App\Core\ValueCatalog::class,
         \App\MediaInfo\Models\MediaInfoAudio::class,
         \App\MediaInfo\Models\MediaInfoRecord::class,
+        \App\MediaInfo\Models\MediaInfoVideo::class,
         \App\MediaInfo\Services\MediaInfoService::class,
         \App\MediaProcessing\Metadata\Providers\MkvMergeProvider::class,
         \App\MediaProcessing\Pipeline\Models\TaskRunFile::class,
@@ -96,6 +97,8 @@ final class ScriptTaskApiInventoryTest extends TestCase
         \App\Tasks\Facts\MediaManagerFiles::class,
         \App\Tasks\Facts\ReleaseNames::class,
         \App\Tasks\Facts\SubtitleFiles::class,
+        \App\Tasks\Facts\VideoCopies::class,
+        \App\Tasks\Facts\VideoPictures::class,
         \App\Tasks\Logging\BatchLogPresenter::class,
     ];
 

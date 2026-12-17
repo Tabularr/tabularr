@@ -96,7 +96,7 @@ The run takes every one of these choices with the step's options. *Clear the Cho
 
 ### Close with unsaved edits
 
-Your choices and edits, and the cues you change in *Edit*, wait until you apply them. Esc or *Close* on a step that holds any asks first: *Discard Edits* closes the dialog and drops them, and *Keep Editing* takes you back to where you were. Esc in a text box only leaves the box, and in a cue's box of *Edit* it also puts back what the box held.
+Your choices and edits, and the cues you change in *Edit*, wait until you apply them. Esc or *Close* on a step that holds any asks first: *Discard Edits* closes the dialog and drops them, and *Keep Editing* takes you back to where you were. *Back* asks the same before it returns to the list of subtitles. Esc in a text box only leaves the box, and in a cue's box of *Edit* it also puts back what the box held.
 
 ### Save again soon after
 

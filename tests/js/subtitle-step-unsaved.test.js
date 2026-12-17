@@ -69,6 +69,34 @@ describe("unsaved edits of a step", () => {
     });
 });
 
+describe("Back on a step", () => {
+    it("goes back at once with nothing unsaved, and asks before it drops unsaved edits", async () => {
+        /** @type {string[]} */
+        const left = [];
+        table.beginStep("edit", ["a"]);
+        await table.leaveStepAsking(() => left.push("back"));
+        expect(left).toEqual(["back"]);
+        expect(confirmDialog).not.toHaveBeenCalled();
+
+        table.beginStep("edit", ["a"]);
+        table.setCues("a", [{start: 0, end: 1000, text: "Hi.", from: ""}]);
+        confirmDialog.mockResolvedValueOnce(false);
+        await table.leaveStepAsking(() => left.push("back"));
+        expect(left).toEqual(["back"]);
+        expect(confirmDialog).toHaveBeenCalledWith(expect.objectContaining({
+            title: "Discard your edits?",
+            message: "Going back discards the edits you have not saved.",
+            okLabel: "Discard Edits",
+            cancelLabel: "Keep Editing",
+        }));
+        expect(table.hasUnsavedEdits()).toBe(true);
+
+        confirmDialog.mockResolvedValueOnce(true);
+        await table.leaveStepAsking(() => left.push("back"));
+        expect(left).toEqual(["back", "back"]);
+    });
+});
+
 describe("Escape in a text box of the dialog", () => {
     /** @returns {{root: HTMLElement, closed: string[]}} */
     function dialog() {
