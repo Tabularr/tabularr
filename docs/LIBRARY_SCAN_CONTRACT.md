@@ -852,9 +852,11 @@ in full. `JellyfinFamilySyncService::checkEachShow()` lists every show of the li
 number of episodes the server holds under it, which is one request a page of 500 shows, and
 compares each count with the episodes Tabularr holds a file row of for that show, which
 `MediaServerTargetRepository::showEpisodeRows()` counts by the server's episode ID. It reads again,
-by the server's ID for it, only a show whose count differs, which is three requests: its episodes,
-its seasons, and the series item. A show the listing no longer names is asked for by its ID, which
-answers that it is gone. A pass that may remove rows, as the next section says, then removes the
+by the server's ID for it, only a show whose count differs, which is three requests: the series
+item, its episodes, and its seasons. A show the listing no longer names is asked for by its ID, which
+answers that it is gone, and then its episodes and seasons are not asked for, because Jellyfin
+10.11.11 and 12.4.0 answer a listing under a parent ID they no longer hold with HTTP 400, which
+failed both listings, kept the gone show's rows, and made every later run ask for it again. A pass that may remove rows, as the next section says, then removes the
 rows of each show it read again that the read did not see, and the title rows of the shows that
 are gone. Measured on lab guest 648 on 2026-11-30 with 1,000 stand-in shows of 20,000 episodes,
 the listing took 0.8 s on Jellyfin 10.11 and 0.2 s on Emby 4.9, and the count of every show

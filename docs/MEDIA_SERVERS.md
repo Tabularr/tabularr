@@ -462,7 +462,8 @@ request and no walk.
   `RecursiveItemCount`, which needs the administrator as the user, and each count is compared with
   the episodes Tabularr holds a file row of for the show, which
   `MediaServerTargetRepository::showEpisodeRows()` counts. Only a show whose count differs is read
-  again, by its ID, in the three requests of a targeted show, and the pass removes its stale rows
+  again, by its ID, in the three requests of a targeted show, the series item first, so a show the
+  server no longer holds costs that one request, and the pass removes its stale rows
   when it may remove rows. A show that changed in the last five minutes waits, and the library's
   count is recorded only when every show adds up. LIBRARY_SCAN_CONTRACT.md
   [A differing count reads only the shows that differ](LIBRARY_SCAN_CONTRACT.md#a-differing-count-reads-only-the-shows-that-differ)
@@ -510,7 +511,12 @@ request and no walk.
 - A page that fails, or that comes back with no items while its total says more follow, is asked
   for once more after `SettingsRegistry::MEDIASERVER_PAGE_RETRY_WAIT_SECONDS`, on Plex,
   Jellyfin, and Emby, through `MediaServerSatelliteWriter::timedFetch()`. The first failure is
-  logged at info with the page's offset, and only a page that fails twice counts as failed.
+  logged at info with the page's offset, and only a page that fails twice counts as failed. A page
+  the server refused as a request, a client error other than 408, 425, and 429, which
+  `ConnectionFailure::refusesTheRequest()` reads, counts as failed at once and is not asked for
+  again, because the same request gets the same answer. Jellyfin 10.11.11 and 12.4.0 answer
+  HTTP 400 to every listing under a parent ID they no longer hold, and the second request got the
+  same 400 each time.
 - A walk with a failed page skips the stale sweep, so a partial read never deletes rows.
 - A walk places each page it failed in the library it was reading, through
   `MediaServerSyncStats::placeFailedPages()`, so a plain scan that reads a server's libraries for

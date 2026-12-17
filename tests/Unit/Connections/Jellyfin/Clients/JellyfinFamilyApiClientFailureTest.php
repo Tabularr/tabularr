@@ -51,6 +51,39 @@ final class JellyfinFamilyApiClientFailureTest extends TestCase
         ]);
     }
 
+    /** @return iterable<string, array{int, ?string, ResultSubtype}> */
+    public static function pageAnswers(): iterable
+    {
+        foreach ([400, 401, 404, 410] as $status) {
+            yield 'HTTP ' . $status => [$status, null, ResultSubtype::InvalidArgumentFailure];
+        }
+        foreach ([408, 425, 429, 500, 503] as $status) {
+            yield 'HTTP ' . $status => [$status, null, ResultSubtype::RuntimeFailure];
+        }
+        yield 'timeout' => [0, 'Operation timed out', ResultSubtype::RuntimeFailure];
+    }
+
+    /**
+     * A page of a listing the server refused as a request is an invalid argument failure, which
+     * the walk does not ask for again, on Jellyfin and on Plex, and every answer a second request
+     * can get past stays a runtime failure, which the walk asks for once more. Other requests keep
+     * the runtime failure for every status, as {@see testReadFailuresKeepTypedReasonsAndRedactTheUrl()} pins.
+     */
+    #[DataProvider('pageAnswers')]
+    public function testAListingPageTheServerRefusedIsAnInvalidArgumentFailure(int $status, ?string $error, ResultSubtype $subtype): void
+    {
+        $http = self::createStub(HttpClient::class);
+        $http->method('get')->willReturn(['ok' => false, 'status' => $status, 'body' => $status > 0 ? 'Error processing request.' : '', 'error' => $error, 'content_type' => 'text/plain']);
+        $jellyfin = new JellyfinFamilyApiClient(new SpyLogger(), $http);
+        $plex = new PlexApiClient(new SpyLogger(), $http);
+
+        self::assertSame([$subtype, $subtype, $subtype], [
+            $jellyfin->getItems('http://host.test', 'key', 'series-gone', ['Episode'], 0, 500)->getSubtype(),
+            $jellyfin->getSeriesCounts('http://host.test', 'key', 'library', 'admin', 0, 500, JellyfinFamilyApiClient::WALK_ORDER)->getSubtype(),
+            $plex->getSectionItems('http://host.test', 'token', '1', 1, 0, 500)->getSubtype(),
+        ]);
+    }
+
     /** Transport exceptions produce a logged runtime failure. */
     public function testTransportExceptionBecomesALoggedRuntimeFailure(): void
     {

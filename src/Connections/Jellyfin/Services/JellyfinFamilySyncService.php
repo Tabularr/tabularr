@@ -985,11 +985,14 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
     }
 
     /**
-     * Reads one show by the server's id for it in three requests: the episodes under it, its
-     * seasons, and the series item. Each is parented on the show, never the library, so it
-     * reads nothing of another show. A series the server answers it no longer holds is recorded
-     * gone for `$mediaTitleId`, which is the title a stored row links the show to, or null for a
-     * show Tabularr holds no row of. Returns the title the show's episodes or that row name.
+     * Reads one show by the server's id for it in three requests: the series item, the episodes
+     * under it, and its seasons. Each listing is parented on the show, never the library, so it
+     * reads nothing of another show. The series item is asked for first, because Jellyfin answers
+     * a listing under a parent id it no longer holds with HTTP 400, measured on 10.11.11 and
+     * 12.4.0, where Emby answers an empty page. A series the server answers it no longer holds is
+     * recorded gone for `$mediaTitleId`, which is the title a stored row links the show to, or
+     * null for a show Tabularr holds no row of, and its episodes and seasons are not asked for.
+     * Returns the title the show's episodes or that row name.
      */
     private function readShowById(MediaServerSyncRun $run, JellyfinFamilyLibraryContext $ctx, string $remoteId, ?int $mediaTitleId): ?int
     {
@@ -1001,12 +1004,28 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
         /** @var array<string, int> $seasonNumbers */
         $seasonNumbers = [];
 
-        // Pass 1, the episodes under this series only.
+        // The series item first, which is written last, because writing it takes the title its
+        // episodes name. A series the server no longer holds ends the read here.
+        $seriesResult = $this->apiClient->getItemsByIds($run->baseUrl, $run->token, [$remoteId], false, $ctx->userId, series: true);
+        $this->resultHandler->log($seriesResult, __METHOD__);
+        $seriesItems = $seriesResult->isFailure() ? [] : $seriesResult->getValue();
+        if ($seriesResult->isSuccess() && $seriesItems === []) {
+            if ($mediaTitleId !== null) {
+                $stats->recordGoneTitle($mediaTitleId, $remoteId);
+            }
+
+            return $mediaTitleId;
+        }
+        if ($seriesResult->isFailure()) {
+            $stats->failedRead($seriesResult);
+        }
+
+        // The episodes under this series only.
         $this->eachChildItem($run, $ctx, $remoteId, ['Episode'], function (array $item) use ($run, $ctx, &$volumeIdBySeasonId, &$titleIdBySeriesId, &$seasonNumbers): void {
             $this->processEpisodeItem($run, $ctx, $item, $volumeIdBySeasonId, $titleIdBySeriesId, $seasonNumbers);
         }, batchPageWrites: true);
 
-        // Pass 2, this series' seasons, into an in-memory map, so no transaction.
+        // This series' seasons, into an in-memory map, so no transaction.
         /** @var array<string, array<array-key, mixed>> $seasonsById */
         $seasonsById = [];
         $this->eachChildItem($run, $ctx, $remoteId, ['Season'], static function (array $item) use (&$seasonsById): void {
@@ -1016,22 +1035,10 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
             }
         });
 
-        // Pass 3, the series item itself.
-        $seriesResult = $this->apiClient->getItemsByIds($run->baseUrl, $run->token, [$remoteId], false, $ctx->userId, series: true);
-        $this->resultHandler->log($seriesResult, __METHOD__);
-        if ($seriesResult->isFailure()) {
-            $stats->failedRead($seriesResult);
-        } else {
-            $seriesItems = $seriesResult->getValue();
-            if ($seriesItems === []) {
-                if ($mediaTitleId !== null) {
-                    $stats->recordGoneTitle($mediaTitleId, $remoteId);
-                }
-            } else {
-                $this->writer->inPageTransaction($stats, function () use ($run, $ctx, $seriesItems, $titleIdBySeriesId, $mediaTitleId): void {
-                    $this->processSeriesItem($run, $ctx, $seriesItems[0], $titleIdBySeriesId, $mediaTitleId);
-                });
-            }
+        if ($seriesItems !== []) {
+            $this->writer->inPageTransaction($stats, function () use ($run, $ctx, $seriesItems, $titleIdBySeriesId, $mediaTitleId): void {
+                $this->processSeriesItem($run, $ctx, $seriesItems[0], $titleIdBySeriesId, $mediaTitleId);
+            });
         }
 
         $this->writeVolumes($run, $ctx, $volumeIdBySeasonId, $seasonsById, $seasonNumbers);

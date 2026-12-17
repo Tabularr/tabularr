@@ -202,6 +202,10 @@ from the response, the cURL error number before an answer and the HTTP status af
 it as a sentence that names the connection and its address. The Test button, the connection
 monitor's outage reason on the Connections settings page, and the tasks all use it, and a client
 that knows the kind carries it on its failure `Result` with `withFailureReason()`.
+`refusesTheRequest()` says whether an answer refused the request itself, a 4xx status other than
+408, 425, and 429, which a second request meets again, so a media server listing page the server
+refused fails as an invalid argument and is not asked again, while a timeout, a 5xx, and those
+three are asked again after the wait docs/MEDIA_SERVERS.md gives.
 `ConnectionsNotRead` collects the connections a run could not read and words the one sentence that
 leads the run's message, and `ConnectionReach` asks the connection monitor which connections it
 holds unavailable, so a run sends those no request and says since when and why. The monitor holds
