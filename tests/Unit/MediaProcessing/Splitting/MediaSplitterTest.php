@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Splitting;
 
+use App\Core\Files\OutputTempPathProvider;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
@@ -21,6 +22,7 @@ use Tests\Support\Files\FailsReads;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\OutputTempPaths;
+use Tests\Support\RecordingOutputTemps;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolPaths;
 
@@ -71,6 +73,52 @@ final class MediaSplitterTest extends TestCase
         self::assertFileDoesNotExist($segments[0]->finalPath, 'nothing is installed by the cut');
         self::assertFileExists($source);
         self::assertSame([basename($segments[0]->tempPath), basename($segments[1]->tempPath)], $this->tmpFiles(), 'no muxer-named segment is left over');
+    }
+
+    /**
+     * A split stopped while ffmpeg cuts is ended by a signal, so the names ffmpeg writes, the
+     * segment list and each segment, are recorded as outputs of the source before it starts beside
+     * the anchor name they are named after, which
+     * the stop and the next run on the file remove, and each is given back once the cut is done.
+     */
+    public function testWhatFfmpegWritesIsRecordedForTheSourceUntilTheCutIsDone(): void
+    {
+        $source = $this->source('Show - S01E01-E02.mkv');
+        $temps = new RecordingOutputTemps($this->tmp);
+        $whileCutting = [];
+        $runner = self::createStub(CommandRunner::class);
+        $runner->method('run')->willReturnCallback(function (CommandLine $command) use ($temps, &$whileCutting): Result {
+            $whileCutting = $temps->recordedFor();
+            $argv = $command->argv();
+            $template = (string) end($argv);
+            for ($i = 0; $i < 2; $i++) {
+                file_put_contents(str_replace('%03d', str_pad((string) $i, 3, '0', STR_PAD_LEFT), $template), 'segment ' . $i);
+            }
+
+            return Result::success();
+        });
+
+        $result = $this->splitterWith($runner, $temps)->cut($source, [0.0, 1351.7], self::EPISODES, 2700.0, new SplitOptions());
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $written = array_map(static fn(string $path): string => basename($path), array_keys(array_filter($whileCutting, static fn(string $from): bool => $from === $source)));
+        sort($written);
+        self::assertSame(['Show - S01E01-E02.1.mkv', 'Show - S01E01-E02.1_000.mkv', 'Show - S01E01-E02.1_001.mkv', 'Show - S01E01-E02.1_002.mkv', 'Show - S01E01-E02.1_segments.csv'], $written);
+        /** @var list<SplitSegment> $segments */
+        $segments = $result->getValue();
+        self::assertSame([$segments[0]->tempPath, $segments[1]->tempPath], array_keys($temps->recordedFor()), 'only the parts stay recorded');
+    }
+
+    public function testAFailedCutGivesBackEveryNameFfmpegWasToWrite(): void
+    {
+        $source = $this->source('Show - S01E01-E02.mkv');
+        $temps = new RecordingOutputTemps($this->tmp);
+
+        $result = $this->splitterWith($this->ffmpegWriting(2, fails: true), $temps)->cut($source, [0.0, 1351.7], self::EPISODES, 2700.0, new SplitOptions());
+
+        self::assertTrue($result->isFailure());
+        self::assertSame([], $temps->recordedFor());
+        self::assertSame([], $this->tmpFiles());
     }
 
     /**
@@ -268,6 +316,23 @@ final class MediaSplitterTest extends TestCase
         );
 
         return $runner;
+    }
+
+    private function splitterWith(CommandRunner $runner, OutputTempPathProvider $temps): MediaSplitter
+    {
+        $logger = FileTransferFactory::silentLogger();
+
+        return new MediaSplitter(
+            new SplitSegmentNamer(),
+            $runner,
+            new ResultHandler($logger),
+            $logger,
+            ToolPaths::offPath(),
+            FileTransferFactory::sameDevice(),
+            $temps,
+            namePolicy: \Tests\Support\Config\FixedLongNameConfig::policy(),
+            partWriter: \Tests\Support\SplitPartWriterFactory::plain(),
+        );
     }
 
     private function splitter(CommandRunner $runner, ?\App\Core\Files\LongNamePolicy $policy = null, ?SplitPartWriter $writer = null): MediaSplitter

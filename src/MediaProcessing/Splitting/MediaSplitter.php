@@ -135,6 +135,13 @@ final class MediaSplitter
         // the path is doubled.
         $template = str_replace('%', '%%', $prefix) . '_%03d.' . $ext;
         $listPath = $prefix . self::LIST_SUFFIX;
+        // A split stopped while ffmpeg cuts ends before it cleans up, so every name ffmpeg may
+        // write is recorded as an output of the source first, which the stop and the next run on
+        // the file remove. Each is given back once it is renamed or deleted.
+        $this->outputTemps->recordWritten($listPath, $file);
+        for ($i = 0; $i <= count($episodes); $i++) {
+            $this->outputTemps->recordWritten(self::writtenSegment($prefix, $ext, $i), $file);
+        }
 
         // Each cut to the thousandth, as ffmpeg is given it. The task rounds a cut it found itself
         // down to a whole second, and a cut a person set arrives as the person set it.
@@ -161,6 +168,7 @@ final class MediaSplitter
             ->with('-c', 'copy', $template);
         $prepared = $this->partWriter->prepareCut($cmd, $source);
         if ($prepared->isFailure()) {
+            $this->discardWritten($prefix, $ext, count($episodes));
             $this->outputTemps->release($anchor);
             return Result::commandFailure('Splitting failed: ' . $prepared->getMessage());
         }
@@ -221,10 +229,16 @@ final class MediaSplitter
                 return $tempResult;
             }
 
+            // The segment was renamed to its part's temp, or written again and deleted. One that
+            // could not be deleted stays recorded, for the next run on the source to remove.
+            if (!self::stillOnDisk($written)) {
+                $this->outputTemps->release($written);
+            }
             $segments[] = new SplitSegment($tempResult->getValue(), $final, $start, max(0.0, $end - $start));
         }
 
-        $this->deleteSegmentList($listPath);
+        // The list goes, and so does the extra segment ffmpeg may write past the last episode.
+        $this->discardWritten($prefix, $ext, count($episodes), from: count($episodes));
         $this->outputTemps->release($anchor);
 
         return Result::successWithArray(
@@ -334,11 +348,16 @@ final class MediaSplitter
         return $parts;
     }
 
-    private function deleteSegmentList(string $listPath): void
+    /** Deletes the segment list, and answers whether it is gone. */
+    private function deleteSegmentList(string $listPath): bool
     {
         if (is_file(WindowsLongPath::forPhp($listPath)) && !@unlink(WindowsLongPath::forPhp($listPath))) {
             $this->logger->warning('Could not remove the split segment list: ' . LogText::path($listPath));
+
+            return false;
         }
+
+        return true;
     }
 
     /** A cut as ffmpeg reads it, in seconds with no trailing zeros, such as 1325.4 or 1349. */
@@ -347,23 +366,40 @@ final class MediaSplitter
         return rtrim(rtrim(sprintf('%.3F', $cut), '0'), '.');
     }
 
+    /** Whether `$path` is on the disk now, asked again after a rename or a delete of it. */
+    private static function stillOnDisk(string $path): bool
+    {
+        clearstatcache(true, WindowsLongPath::forPhp($path));
+
+        return is_file(WindowsLongPath::forPhp($path));
+    }
+
     /** The path ffmpeg writes the segment at `$index` to. */
     private static function writtenSegment(string $prefix, string $ext, int $index): string
     {
         return $prefix . '_' . str_pad((string) $index, 3, '0', STR_PAD_LEFT) . '.' . $ext;
     }
 
-    /** Delete whatever ffmpeg wrote under the segment template. */
-    private function discardWritten(string $prefix, string $ext, int $episodeCount): void
+    /**
+     * Deletes the segment list and whatever ffmpeg wrote under the segment template from segment
+     * `$from` on, and gives each name back to the ledger. A name whose file cannot be deleted stays
+     * recorded, so the next run on the source or the daily sweep removes it.
+     */
+    private function discardWritten(string $prefix, string $ext, int $episodeCount, int $from = 0): void
     {
-        $this->deleteSegmentList($prefix . self::LIST_SUFFIX);
+        $listPath = $prefix . self::LIST_SUFFIX;
+        if ($this->deleteSegmentList($listPath)) {
+            $this->outputTemps->release($listPath);
+        }
         // ffmpeg can write one more segment than there are episodes when a cut lands short
         // of the end, so the sweep looks one past the last.
-        for ($i = 0; $i <= $episodeCount; $i++) {
+        for ($i = $from; $i <= $episodeCount; $i++) {
             $written = self::writtenSegment($prefix, $ext, $i);
             if (is_file(WindowsLongPath::forPhp($written)) && !@unlink(WindowsLongPath::forPhp($written))) {
                 $this->logger->warning('Could not remove a split segment: ' . $written);
+                continue;
             }
+            $this->outputTemps->release($written);
         }
     }
 }
