@@ -1,0 +1,311 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\User\Audio;
+
+use App\Config\Config;
+use App\Core\Database\BuiltQuery;
+use App\Core\Database\SqlFragment;
+use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogText;
+use App\Core\Models\LogLevel;
+use App\Core\Models\MessageAudience;
+use App\Core\Models\Result;
+use App\Core\Process\ExternalTool;
+use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\Library\Files\MediaFileRepository;
+use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaInfo\Services\MediaInfoService;
+use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
+use App\MediaProcessing\Formats\VideoContainers;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
+use App\Tasks\Batch\Models\SearchMode;
+use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\FileReportTagTone;
+use App\Tasks\Batch\Results\ItemResult;
+use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\Task;
+use App\Tasks\Contracts\ToolFiles;
+use App\Tasks\Contracts\Triggerable;
+use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Facts\LiveFileQuery;
+use App\Tasks\TrackEdit\TrackEditApplier;
+use App\Tasks\TrackEdit\TrackEditDisposition;
+use App\Tasks\TrackEdit\TrackFileSnapshot;
+use App\Tasks\TrackEdit\TrackLabel;
+use App\Tasks\TrackEdit\TrackPropertyEdit;
+use App\Tasks\TrackEdit\TrackSnapshotService;
+use App\Tasks\TrackEdit\UndeterminedLanguage;
+use App\Tasks\TrackEdit\UndeterminedLanguageFinder;
+
+/**
+ * Gives an audio track tagged undetermined, or tagged with no language, the title's original
+ * language, where {@see UndeterminedLanguageFinder} finds it and a media manager confirms it.
+ *
+ * Tabularr hears no speech, so a track's language comes from what the library knows of its title
+ * alone, and a dub in another language looks the same. A run therefore sets only a language a
+ * media manager confirms, and lists every other undetermined track with the language it found, if
+ * any, and why it left the track. With Allow Unconfirmed Languages on, it also sets a language
+ * nothing confirms but nothing names another for, which a person turns on after reading what a
+ * dry run lists, and the dry run's check boxes leave out a file whose track is a dub.
+ *
+ * The edit goes through {@see TrackEditApplier}, as an Edit Tracks edit of the language alone
+ * does: in place with mkvpropedit for an MKV, which File History puts back, and as a new version
+ * of the file for an MP4 or an M4V.
+ */
+#[Task(
+    key          : 'cf3a9da4',
+    label        : 'Set Languages of Undetermined Audio Tracks',
+    writesFiles  : true,
+    schedulable  : Schedulable::Yes,
+    triggerable  : Triggerable::Yes,
+    keepsNoCopy  : true,
+    fileHistoryRestores: true,
+    description  : 'An audio track tagged undetermined takes the title\'s original language when a media manager confirms it, in MKV, MP4, and M4V files. Every other undetermined track is listed with why it was left.',
+    icon         : 'fa-earth-europe',
+    category     : 'audio',
+    changeVerb   : 'tagged',
+    defaults     : [
+        'include_extensions' => VideoContainers::EDIT_TRACKS,
+        'set_unconfirmed'    => self::DEFAULT_SET_UNCONFIRMED,
+    ],
+    optionsSchema: [
+        [
+            'key'         => 'set_unconfirmed',
+            'type'        => 'checkbox',
+            'label'       => 'Allow Unconfirmed Languages',
+            'description' => 'A track also takes the original language when nothing confirms it but nothing names another language, such as the only audio track of a file no media manager lists.',
+            'warning'     => 'A dub takes the original language too, because Tabularr cannot hear which language a track speaks. Run a dry run first and clear the check box of each file whose track is a dub.',
+            'folded'      => true,
+        ],
+    ],
+    mutatesFiles : true,
+    leavesDiscTreesWhole: true,
+    toolsFor: [
+        'An MKV' => [ExternalTool::MkvPropEdit],
+        'An MP4 or M4V' => [ExternalTool::Ffmpeg, ExternalTool::MediaInfo],
+        ToolFiles::UNREAD => [ExternalTool::MediaInfo],
+        ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
+    ],
+)]
+class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
+{
+    /** A language nothing confirms could be a dub's, so a run sets one only when a person asks. */
+    public const bool DEFAULT_SET_UNCONFIRMED = false;
+
+    #[SkipReason(when: 'Every audio track of the file names its language.')]
+    private const string NONE_UNDETERMINED = 'No audio track is undetermined';
+
+    #[SkipReason(when: 'The file has undetermined audio tracks, and none of them takes a language in this run, for the reason the report gives for each one.')]
+    private const string EVERY_TRACK_LEFT = 'Left {tracks} undetermined, for the reason the report gives';
+
+    #[SkipReason(when: 'The file is not an MKV, an MP4, or an M4V, which are the containers whose track languages Tabularr can write.', blocked: true)]
+    private const string OTHER_CONTAINER = 'Track languages are set in MKV, MP4, and M4V files only. Convert this video to MKV first';
+
+    public function __construct(
+        Config $config,
+        LoggerInterface $logger,
+        ResultHandler $resultHandler,
+        private readonly MediaInfoService $mediaInfo,
+        private readonly TrackSnapshotService $snapshots,
+        private readonly MediaFileRepository $files,
+        private readonly MediaManagerSatelliteRepository $managerFiles,
+        private readonly UndeterminedLanguageFinder $finder,
+        private readonly TrackEditApplier $applier,
+        private readonly LanguageUtils $languageUtils,
+        private readonly TaskRunOptions $taskRunOptions,
+        private readonly LiveFileQuery $liveFileQuery,
+    ) {
+        parent::__construct($config, $logger, $resultHandler);
+    }
+
+    #[\Override]
+    public function getDefaultSearchMode(): string
+    {
+        return SearchMode::QUERY;
+    }
+
+    /** The videos with an audio track tagged with no language or `und`, as {@see processItem()} reads each tag. */
+    #[\Override]
+    public function getSearchQuery(): ?BuiltQuery
+    {
+        $allocator = new SqlPlaceholderAllocator();
+
+        return $this->liveFileQuery->select(SqlFragment::raw(
+            "EXISTS (SELECT 1 FROM mediainfo_audio_tracks ma WHERE ma.media_file_id = mf.id AND (ma.language IS NULL OR TRIM(ma.language) = '' OR LOWER(TRIM(ma.language)) = 'und'))",
+        ), $allocator);
+    }
+
+    /** @return Result<ProcessOutcome> */
+    #[\Override]
+    public function processItem(TaskRunFile $taskRunFile): Result
+    {
+        $this->logger->debug('processItem: ' . LogText::path($taskRunFile->getRealPath()), LogCategory::forClass(self::class));
+        $read = $this->mediaInfo->getMediaInfoWithInMemoryFallback($taskRunFile)->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return Result::dependencyFailure('Could not read the MediaInfo')->withCause($read);
+        }
+        $record = $read->getValue();
+        $snapshot = $this->snapshot($taskRunFile, $record);
+        if ($snapshot->isFailure()) {
+            return $snapshot;
+        }
+        $file = $snapshot->getValue();
+        $id = $taskRunFile->getMediaFileId();
+        $managerLanguages = $id === null ? [] : ($this->managerFiles->findFileByMediaFileId($id)->languages ?? []);
+
+        $answers = $this->finder->find($file, array_values(array_map(Cast::toString(...), $managerLanguages)), PathNormalizer::baseName($taskRunFile->getRealPath()));
+        if ($answers === []) {
+            return ItemResult::unchanged(TaskSkip::of(self::NONE_UNDETERMINED));
+        }
+        $setUnconfirmed = $this->setsUnconfirmed();
+        $set = array_values(array_filter($answers, static fn(UndeterminedLanguage $answer): bool => $answer->isSet($setUnconfirmed)));
+        $left = array_values(array_filter($answers, static fn(UndeterminedLanguage $answer): bool => !$answer->isSet($setUnconfirmed)));
+        if ($set === []) {
+            $skip = TaskSkip::of(self::EVERY_TRACK_LEFT, tracks: CountFormatter::withNoun(count($left), 'audio track', 'audio tracks'));
+            foreach ($this->leftLines($left, $setUnconfirmed) as $line) {
+                $skip = $skip->withDetail($line);
+            }
+
+            return ItemResult::unchanged($skip);
+        }
+        if (!VideoContainers::has(VideoContainers::EDIT_TRACKS, $taskRunFile->getExtension())) {
+            return ItemResult::skipped(TaskSkip::of(self::OTHER_CONTAINER));
+        }
+
+        $edit = new TrackPropertyEdit($file);
+        foreach ($set as $answer) {
+            $edit->setLanguage($answer->track, (string) $answer->language);
+        }
+        $dryRun = $this->runOptions->isDryRun();
+        // The applier both decides and writes, in place for an MKV, so the claim comes first. A
+        // dry run claims nothing.
+        $claim = $this->claimFileForMutation($taskRunFile);
+        if ($claim->isFailureOrNoOp()) {
+            return $claim;
+        }
+        $applied = $this->applier->apply($taskRunFile, $edit->entry(), $record, $dryRun)->log($this->resultHandler, __METHOD__);
+        if ($applied->isFileInUseNoOp()) {
+            return HardLinkGuard::deferral($applied);
+        }
+        if ($applied->isFailure()) {
+            return Result::commandFailure('Could not set the track languages')->withCause($applied);
+        }
+
+        return match ($applied->getValue()) {
+            TrackEditDisposition::Completed => ItemResult::unchanged(TaskSkip::of(self::NONE_UNDETERMINED)),
+            TrackEditDisposition::Skipped => ItemResult::skipped(TaskSkip::of(self::OTHER_CONTAINER)),
+            TrackEditDisposition::Changed => Result::successWithObject(
+                ($dryRun ? (new ProcessOutcomeBuilder())->markWouldChange() : (new ProcessOutcomeBuilder())->markChanged()->markNeedsUpdate())
+                    ->report($this->setReport($set, $left, $dryRun, $setUnconfirmed))
+                    ->build(),
+                $dryRun ? 'Dry run: would set the track languages.' : '',
+                LogLevel::Verbose,
+            )->withCategory(LogCategory::forClass(self::class)),
+        };
+    }
+
+    #[\Override]
+    public function processItemCleanup(TaskRunFile $taskRunFile): void
+    {
+        $this->applier->cleanup();
+    }
+
+    /** @return Result<TrackFileSnapshot> */
+    private function snapshot(TaskRunFile $taskRunFile, MediaInfoRecord $record): Result
+    {
+        $id = $taskRunFile->getMediaFileId();
+        // A file the database did not answer about fails rather than reading as one whose title
+        // has no original language, which would leave its tracks for the wrong reason.
+        $file = $id !== null ? $this->files->findFileById($id)->log($this->resultHandler, __METHOD__) : null;
+        if ($file?->isFailure() === true) {
+            return Result::databaseFailure('The database did not answer about this file, so its tracks were left as they are.')
+                ->withFailureReason(MessageAudience::Reader)->withCause($file)->withCategory(LogCategory::forClass(self::class));
+        }
+        $built = $this->snapshots->fromMediaInfo($record, $id ?? 0, $taskRunFile->getRealPath(), strtolower($taskRunFile->getExtension()), $file?->getValue()->originalLanguage ?? 'und')
+            ->log($this->resultHandler, __METHOD__);
+        if ($built->isFailure()) {
+            return Result::invalidMetadataFailure('Could not read the tracks')->withCause($built);
+        }
+
+        return $built;
+    }
+
+    /**
+     * @param list<UndeterminedLanguage> $set
+     * @param list<UndeterminedLanguage> $left
+     */
+    private function setReport(array $set, array $left, bool $dryRun, bool $setUnconfirmed): FileReport
+    {
+        $verb = $dryRun ? 'Would set' : 'Set';
+        $languages = array_values(array_unique(array_map(fn(UndeterminedLanguage $answer): string => TrackLabel::language($this->languageUtils, (string) $answer->language), $set)));
+        $report = FileReport::summary(sprintf(
+            '%s the language of %s to %s',
+            $verb,
+            CountFormatter::withNoun(count($set), 'audio track', 'audio tracks'),
+            implode(' and ', $languages),
+        ))->withDetail(FileReportDetail::tags($verb, array_map(fn(UndeterminedLanguage $answer): array => [
+            'text' => TrackLabel::language($this->languageUtils, (string) $answer->language),
+            'title' => TrackLabel::place($answer->track) . ($answer->confirmed ? '. The media manager lists the file in this language' : '. Nothing confirms this language'),
+        ], $set), FileReportTagTone::Changed));
+        foreach ($set as $answer) {
+            if (!$answer->confirmed) {
+                $report = $report->withDetail(FileReportDetail::text(
+                    ($dryRun ? 'Would set ' : 'Set ') . TrackLabel::place($answer->track) . ' to ' . TrackLabel::language($this->languageUtils, (string) $answer->language)
+                    . ', which nothing confirms, because ' . $answer->why . '.',
+                ));
+            }
+        }
+
+        foreach ($this->leftLines($left, $setUnconfirmed) as $line) {
+            $report = $report->withDetail($line);
+        }
+
+        return $report;
+    }
+
+    /**
+     * A line for each track the run left, which says why and names the language Tabularr found
+     * for it, if any.
+     *
+     * @param list<UndeterminedLanguage> $left
+     * @return list<FileReportDetail>
+     */
+    private function leftLines(array $left, bool $setUnconfirmed): array
+    {
+        $lines = [];
+        foreach ($left as $answer) {
+            $track = TrackLabel::place($answer->track);
+            $line = match (true) {
+                $answer->language === null => 'Left ' . $track . ' undetermined, because ' . $answer->why . '.',
+                $answer->contradicted => 'Left ' . $track . ' undetermined. The title\'s original language is '
+                    . TrackLabel::language($this->languageUtils, $answer->language) . ', but ' . $answer->why . '.',
+                default => 'Left ' . $track . ' undetermined. It may be in ' . TrackLabel::language($this->languageUtils, $answer->language)
+                    . ', the title\'s original language, but ' . $answer->why . '.'
+                    . ($setUnconfirmed ? '' : ' Allow Unconfirmed Languages sets it.'),
+            };
+            $lines[] = FileReportDetail::text($line);
+        }
+
+        return $lines;
+    }
+
+    private function setsUnconfirmed(): bool
+    {
+        return Cast::toBool($this->taskRunOptions->get('set_unconfirmed', self::DEFAULT_SET_UNCONFIRMED), self::DEFAULT_SET_UNCONFIRMED);
+    }
+}

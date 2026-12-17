@@ -79,6 +79,12 @@ final class TunableConstOwnershipTest extends TestCase
  */
     private const array ALLOWLIST = [
         // STAYS (permanent)
+        'Tasks/AudioTracks/AbstractAddAudioTrackTask.php::DEFAULT_EVERY_LANGUAGE'
+            => 'STAY: tier-3 feeder, the default of an option both Add Stereo AAC Track and Add AC3 Track from DTS or TrueHD declare in #[Task(defaults)], held on their shared base so the two cannot differ.',
+        'Tasks/AudioTracks/AbstractAddAudioTrackTask.php::DEFAULT_MAKE_DEFAULT'
+            => 'STAY: tier-3 feeder, the default of an option both Add Stereo AAC Track and Add AC3 Track from DTS or TrueHD declare in #[Task(defaults)], held on their shared base so the two cannot differ.',
+        'Tasks/AudioTracks/AbstractAddAudioTrackTask.php::DEFAULT_TRACK_TITLE'
+            => 'STAY: tier-3 feeder, the default of an option both Add Stereo AAC Track and Add AC3 Track from DTS or TrueHD declare in #[Task(defaults)], held on their shared base so the two cannot differ.',
         'Core/Database/Migration/Steps/V304ShortenTitleFloor.php::OLD_DEFAULT'
             => 'STAY: the default a saved run held before schema step 304, a fact about databases written before it that the step reads, not a value anyone tunes.',
         'Core/Database/Migration/Steps/V304ShortenTitleFloor.php::NEW_DEFAULT'

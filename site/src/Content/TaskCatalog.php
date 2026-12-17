@@ -134,7 +134,7 @@ final readonly class TaskCatalog
     {
         $now  = $this->catalog['tasks'] ?? [];
         $then = $before->catalog['tasks'] ?? [];
-        $sharedChanged = json_encode($this->catalog['run_options'] ?? []) !== json_encode($before->catalog['run_options'] ?? [])
+        $sharedChanged = json_encode(self::byKey($this->catalog['run_options'] ?? [])) !== json_encode(self::byKey($before->catalog['run_options'] ?? []))
             || json_encode($this->catalog['skips'] ?? []) !== json_encode($before->catalog['skips'] ?? []);
 
         $changed = [];
@@ -146,6 +146,20 @@ final readonly class TaskCatalog
         sort($changed);
 
         return $changed;
+    }
+
+    /**
+     * The run options in the order of their keys, because every task reads them by key, so the
+     * same options in another order say the same to every page.
+     *
+     * @return array<array-key, mixed>
+     */
+    private static function byKey(mixed $options): array
+    {
+        $options = is_array($options) ? $options : [];
+        ksort($options);
+
+        return $options;
     }
 
     /**
