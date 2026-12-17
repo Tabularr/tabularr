@@ -329,11 +329,11 @@ final class HlsSessionManager
      * is that less the shift. A muxer that wrote the length itself is told apart by its cues, whose
      * last one then lies past the Duration, and so is a length {@see \App\MediaInfo\LateClockLength}
      * already took the shift off when MediaInfo read it. MediaInfo counts the Duration of an MP4
-     * whose edit list starts late from 0 too and gives its tracks no delay, so
-     * {@see \App\MediaInfo\LateClockLength} leaves it, and such an MP4 plays for the length
-     * ffprobe gives it, which runs from its first picture or sound, or for its Duration less the
-     * shift where ffprobe gives none. Every other container gives the time from its first picture
-     * or sound to its last.
+     * whose edit list starts late from 0 too, and gives its start only as its tracks' source delays,
+     * which {@see \App\MediaInfo\LateClockLength} reads to take the shift off the Duration, so such
+     * an MP4 plays for the length ffprobe gives it, which runs from its first picture or sound, and
+     * never for more than its Duration, which it plays for where ffprobe gives none. Every other
+     * container gives the time from its first picture or sound to its last.
      */
     private function lengthOnTheClock(?float $duration, string $realFilePath, SourceFacts $source): ?float
     {
@@ -342,7 +342,7 @@ final class HlsSessionManager
             return $duration;
         }
         if ($this->mp4KeyframeIndex->isMp4($realFilePath)) {
-            return $source->length !== null ? min($duration, $source->length) : $duration - $shift;
+            return $source->length !== null ? min($duration, $source->length) : $duration;
         }
         if (!$this->keyframeIndex->isMatroska($realFilePath)) {
             return $duration;

@@ -21,7 +21,11 @@ use PHPUnit\Framework\TestCase;
  * MediaInfo 24.01 on lab guest 1374 (2026-12-16) in each shape. ffmpeg's MKV on a clock that starts
  * at 10:00 says 12:00 and its subtitle track 11:44, and keeps 2:00 and 1:44 once read. mkvmerge's MKV
  * of the same film says 2:00 and keeps it, as do the transport stream and the MKV whose clock starts
- * at 0. MediaInfo gives the MP4 whose edit list starts at 10:00 no delay, so it keeps 12:00.
+ * at 0.
+ *
+ * 700 1 THE-LENGTH-OF-AN-MP4-WHOSE-EDIT-LIST-STARTS-LATE: MediaInfo gives the MP4 whose edit list
+ * starts at 10:00 its length and its tracks' lengths as 12:00 with no delay, and its start and its
+ * tracks' own lengths only as Source_Delay and Source_Duration, so a read takes those and keeps 2:00.
  */
 final class LateClockLengthTest extends TestCase
 {
@@ -34,7 +38,7 @@ final class LateClockLengthTest extends TestCase
         yield 'mkvmerge MKV at 10:00' => ['mkvmerge-mkv-at-10-minutes.json', 120.021, [101.0], 119.995];
         yield 'transport stream at 10:00' => ['ts-at-10-minutes.json', 119.953166667, [], 119.974];
         yield 'MKV from 0' => ['mkv-from-0.json', 120.021, [104.021], 119.995];
-        yield 'MP4 with an edit list at 10:00' => ['mp4-edit-list-at-10-minutes.json', 720.0, [], 719.995];
+        yield 'MP4 with an edit list at 10:00' => ['mp4-edit-list-at-10-minutes.json', 120.022, [], 119.995];
     }
 
     /** @param list<float> $textLengths */
@@ -47,6 +51,47 @@ final class LateClockLengthTest extends TestCase
         self::assertEqualsWithDelta($length, $record->general->duration, 0.0005);
         self::assertEqualsWithDelta($textLengths, array_map(static fn($track): ?float => $track->duration, $record->textTracks), 0.0005);
         self::assertEqualsWithDelta($videoLength, $record->videoTracks[0]->duration ?? null, 0.0005, 'The video track keeps its own length.');
+    }
+
+    public function testAnMp4WhoseEditListStartsLateStartsWhereItsTracksStart(): void
+    {
+        $record = self::read('mp4-edit-list-at-10-minutes.json');
+
+        self::assertEqualsWithDelta(600.0, $record->videoTracks[0]->delay ?? null, 0.0005);
+        self::assertSame('Container', $record->videoTracks[0]->delaySource ?? null);
+        self::assertEqualsWithDelta(599.978, $record->audioTracks[0]->delay ?? null, 0.0005);
+        self::assertEqualsWithDelta(120.021, $record->audioTracks[0]->duration ?? null, 0.0005);
+    }
+
+    /** A track that gives its delay keeps it and its length, whatever it gives as its source's. */
+    public function testATrackThatGivesItsDelayKeepsItsOwnTimes(): void
+    {
+        $json = self::withTracks(self::json('mp4-edit-list-at-10-minutes.json'), static fn(array $track): array => ($track['@type'] ?? null) === 'Video' ? ['Delay' => '0.000'] + $track : $track);
+        $record = (new MediaInfoJsonParser(self::createStub(LoggerInterface::class), new LanguageUtils(), new MusicTagNormalizer()))->parse($json, 1, 0, 0);
+
+        self::assertEqualsWithDelta(0.0, $record->videoTracks[0]->delay ?? null, 0.0005);
+        self::assertEqualsWithDelta(719.995, $record->videoTracks[0]->duration ?? null, 0.0005);
+        self::assertEqualsWithDelta(720.0, $record->general?->duration, 0.0005, 'A clock that starts at 0 keeps the file\'s length.');
+    }
+
+    /** A source delay that is no number says nothing, and a track without a source length keeps its own. */
+    public function testSourceTimesThatAreNoNumbersSayNothing(): void
+    {
+        $json = self::withTracks(self::json('mp4-edit-list-at-10-minutes.json'), static function (array $track): array {
+            if (($track['@type'] ?? null) === 'Video') {
+                $track['extra'] = ['Source_Delay' => 'none'];
+            }
+            if (($track['@type'] ?? null) === 'Audio') {
+                unset($track['Source_Duration']);
+            }
+
+            return $track;
+        });
+        $record = (new MediaInfoJsonParser(self::createStub(LoggerInterface::class), new LanguageUtils(), new MusicTagNormalizer()))->parse($json, 1, 0, 0);
+
+        self::assertNull($record->videoTracks[0]->delay ?? null);
+        self::assertEqualsWithDelta(599.978, $record->audioTracks[0]->delay ?? null, 0.0005);
+        self::assertEqualsWithDelta(720.0, $record->audioTracks[0]->duration ?? null, 0.0005);
     }
 
     public function testALengthThatCountsFromTheStartNeverLosesTheStart(): void

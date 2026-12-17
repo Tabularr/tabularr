@@ -166,9 +166,10 @@ final class HlsSessionManagerTest extends TestCase
      * The Duration of an MKV counts from 0 of its clock, so an MKV whose clock starts at 10 seconds
      * plays for its Duration less 10 seconds. One whose last cue lies past its Duration was given
      * its length, which stays. MediaInfo counts the Duration of an MP4 whose edit list starts late
-     * from 0 too, 610.146 s for 600.125 of film after an empty edit of 10 s on the lab, so it plays
-     * for ffprobe's length of it, or that less its start where ffprobe gives none, and never for more
-     * than its Duration, which has lost its start already where MediaInfo gave its tracks a delay. A transport stream's length runs from its first time, which stays.
+     * from 0 too, 610.146 s for 600.125 of film after an empty edit of 10 s on the lab, and gives its
+     * start only as its tracks' source delays, which a MediaInfo read takes to take the start off the
+     * Duration, so it plays for ffprobe's length of it, never for more than its Duration, and for its
+     * Duration where ffprobe gives none. A transport stream's length runs from its first time, which stays.
      */
     public function testAShiftedMatroskaFilePlaysForItsDurationLessItsStart(): void
     {
@@ -201,7 +202,7 @@ final class HlsSessionManagerTest extends TestCase
         self::assertSame(15.0, $lengthFor('cut.mkv', 10.0, 15.0), 'its last cue, at 17 seconds, lies past its Duration');
         self::assertSame(30.0, $lengthFor('cut.mkv', 0.2, 30.0));
         self::assertSame(30.0, $lengthFor('rec.ts', 10.0, 30.0));
-        self::assertSame(20.0, $lengthFor('late.mp4', 10.0, 30.0));
+        self::assertSame(30.0, $lengthFor('late.mp4', 10.0, 30.0), 'a MediaInfo read takes the start off an MP4\'s Duration itself');
         self::assertSame(19.5, $lengthFor('late.mp4', 10.0, 30.0, 19.5), 'ffprobe gives the length from the first picture or sound');
         self::assertSame(20.0, $lengthFor('late.mp4', 10.0, 20.0, 20.1), 'a Duration that has lost its start already stays');
         self::assertSame(30.0, $lengthFor('late.mp4', 0.083, 30.0));

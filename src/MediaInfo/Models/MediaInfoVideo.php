@@ -292,4 +292,14 @@ final readonly class MediaInfoVideo
     {
         return clone($this, ['misc' => $misc]);
     }
+
+    /**
+     * A copy starting at `$delay` seconds with `$delaySource`, and lasting `$duration` seconds,
+     * which {@see \App\MediaInfo\LateClockLength} sets from the times MediaInfo gives the track's
+     * source when it gives the track no delay.
+     */
+    public function withSourceTimes(float $delay, ?string $delaySource, ?float $duration): self
+    {
+        return clone($this, ['delay' => $delay, 'delaySource' => $delaySource, 'duration' => $duration]);
+    }
 }
