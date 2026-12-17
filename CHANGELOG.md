@@ -102,16 +102,17 @@ All notable changes to this project are documented here. The format follows
   recap or credits that one part repeats, clear its Keep box, and Apply runs Join Video Parts again
   without it, cutting the same stretch out of the joined subtitles and moving the chapters after it
   earlier. Nothing finds the stretch for you. The new file waits in Staged Files or is installed at
-  once, as you choose beside Apply.
+  once, as you choose beside Apply. Choose Parts runs the join again with no stretch cut out, so on
+  a join you trimmed it names the stretches beside Apply before you go on.
 - **Tasks — Open in Edit Tracks adjusts an Edit Tracks output that waits in Staged Files.** The
   button in the row's Outputs opens the Edit Tracks dialog on the original video with the presets
   of the run and the edits the new file holds, and Apply Edits runs Edit Tracks again, so the new
   file waits in Staged Files in place of the one that waited, which goes to the trash once the new
   one exists.
 - **Tasks — Wait When Unsure holds a clean that removed a cue at the threshold, and a weak sync
-  against the audio.** Clean Subtitle Files and Clean Embedded Subtitles hold an output whose
-  cleaner removed a cue with a score of exactly the Removal Score Threshold, and the row names the
-  cue by its time and its words. Retime Subtitle Files and Retime Embedded Subtitles hold a sync
+  against the audio.** Clean Subtitle Files and Clean Embedded Subtitles, and Fix Subtitle Files and
+  Fix Embedded Subtitles with Subtitle Cleaning on, hold an output whose cleaner removed a cue with a
+  score of exactly the Removal Score Threshold, and the row names the cue by its time and its words. Retime Subtitle Files and Retime Embedded Subtitles hold a sync
   Against the Audio whose match the Sync to Audio step calls Fairly sure, and the row says how much
   better the lines fit the place Tabularr found than anywhere else.
 - **Tasks — Write ReplayGain Tags and Embed Cover Art in Music Files are new.** Write ReplayGain

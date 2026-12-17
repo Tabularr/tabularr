@@ -50,7 +50,7 @@ The task monitor's line says "Fixed 2 subtitles", with a tag for each fixed trac
 
 ### Undo
 
-With *Finished Output* at *Always Wait*, the new video waits in [Staged Files](/manual/tasks/staged-files), and the original stays in place and in use. *Accept* installs it, and *Reject* moves it to the trash, so nothing has changed.
+With *Finished Output* at *Always Wait*, the new video waits in [Staged Files](/manual/tasks/staged-files), and the original stays in place and in use. *Accept* installs it, and *Reject* moves it to the trash, so nothing has changed. At *Wait When Unsure*, with *Subtitle Cleaning* on, a new video waits there only when the cleaner removed a cue whose score is exactly the *Removal Score Threshold*, as [Clean Embedded Subtitles](/manual/subtitle-tasks/clean-embedded-subtitles) holds such a cue, and its row names the cue by its time, its track, and its words. Every other new video is installed at once.
 
 *Open in Edit Subtitles*, in the *Outputs* of the row in [Staged Files](/manual/tasks/staged-files#adjust-a-tasks-output), opens [Edit Subtitles](/manual/media-table/edit-subtitles) on the original, on the *Fix* step with the options of the run, so you can change an option or undo a change to one cue and apply it again. The new video takes the place of the one that waits in *Staged Files*.
 

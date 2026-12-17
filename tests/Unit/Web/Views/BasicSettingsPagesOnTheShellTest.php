@@ -241,6 +241,21 @@ final class BasicSettingsPagesOnTheShellTest extends TestCase
         self::assertStringNotContainsString('tbr_live_secretsecretsecret', $section, 'The page carries the mask, never the token.');
     }
 
+    /**
+     * The Subtitles page's line says what it holds, so its one section has no line that says it
+     * again, and each list spans the card under its text, so a string of a cue's length fits.
+     */
+    public function testSubtitlesSaysWhatItHoldsOnceAndGivesEachListTheCardsWidth(): void
+    {
+        $html = $this->render('subtitles');
+        $section = $this->section($html, 'subtitle-cleaning');
+
+        self::assertStringContainsString('What the tasks that clean subtitles always keep and always remove.', $html);
+        self::assertStringNotContainsString('<p>', substr($section, 0, (int) strpos($section, '<div class="card">')), 'The section adds no line of its own.');
+        self::assertSame(2, substr_count($section, '<div class="settings-row settings-row--block">'));
+        self::assertSame(2, substr_count($section, '<textarea '));
+    }
+
     public function testScanningLoadsTheExtensionGroupsCardUnderAHeaderThePageOwns(): void
     {
         $section = $this->section($this->render('scanning'), 'extension-groups');
