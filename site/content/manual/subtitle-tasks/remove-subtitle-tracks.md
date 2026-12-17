@@ -41,6 +41,8 @@ The task monitor's line says "Removed 3 subtitle tracks", with a *Removed* tag f
 
 With *Finished Output* at *Always Wait*, the new file waits in [Staged Files](/manual/tasks/staged-files), and the original stays in place and in use. *Accept* installs it, and *Reject* moves it to the trash.
 
+*Keep Tracks*, in the *Outputs* of the file's row in [Staged Files](/manual/tasks/staged-files#adjust-a-tasks-output), lists each track the task removed with the reason. Check a track to keep it, and *Apply* runs the task again on the original keeping it. *Keep This Track*, beside each removed track in the row's *Changes*, opens the same list with that track checked.
+
 Unless *Finished Output* is *Always Wait*, the original moves to [the trash](/manual/tasks/trash) and the new file takes its path. [File History](/manual/tasks/file-history) records the new file as the next version, and *Restore* there, or *Restore Original* in the run's task monitor, puts the original back with every track while the trash keeps it.
 
 ## What it needs

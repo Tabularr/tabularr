@@ -613,7 +613,10 @@ renames an external file to match.
 Cover, whether each original stays or is kept in the trash, from the options the tasks run with.
 With Finished Output at Always Wait, `StagedOutputNote` says beside Apply, here and in Edit Tracks, that each
 new file or video waits in [Staged Files](TASK_ENGINE.md#staged-output). A label change of an MKV
-track is made in place, so it says nothing.
+track is made in place, so it says nothing. Edit Subtitles opened from a staged row, by Open in Edit
+Subtitles, sends the row's ID with each step as `replaces_staged`, and its Apply runs Always Wait
+whatever the setting says, so the sentence says the new file takes the place of the output waiting
+in Staged Files, and the originals note is left out.
 After an Apply, step 1's note names each task that did not start with its reason and counts the
 subtitles left out, as `startedNote()` builds it.
 

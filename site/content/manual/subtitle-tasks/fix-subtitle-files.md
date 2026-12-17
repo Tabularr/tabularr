@@ -94,6 +94,8 @@ The task monitor's line for a fixed file says *Fixed the subtitle*, or what the 
 
 With *Finished Output* at *Always Wait*, the fixed subtitle waits in [Staged Files](/manual/tasks/staged-files) and the original stays in place and in use. *Accept* installs the fixed text and keeps a copy of the original, and *Reject* moves the fixed copy to the trash, so nothing has changed.
 
+*Open in Edit Subtitles*, in the *Outputs* of the row in [Staged Files](/manual/tasks/staged-files#adjust-a-tasks-output), opens [Edit Subtitles](/manual/media-table/edit-subtitles) on the original, on the *Fix* step with the options of the run, so you can change an option or undo a change to one cue and apply it again. The new subtitle takes the place of the one that waits in *Staged Files*.
+
 Unless *Finished Output* is *Always Wait*, the task copies the original subtitle to [the trash](/manual/tasks/trash) before it writes, in the folder of its title. [File History](/manual/tasks/file-history) records the fix as a new version of the subtitle, and *Restore* there, or *Restore Original* in the run's task monitor, puts the original back. The copy lasts as long as the trash keeps it. A run that stopped after it copied the original leaves that copy in the trash, and the next run takes it rather than copying the original again. A subtitle that is read only, or that another program has locked, fails on its own with the reason and stays as it was. A write that stops partway, as on a full disk, puts back what the file held.
 
 ## What it needs

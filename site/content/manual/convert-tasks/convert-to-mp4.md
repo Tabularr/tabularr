@@ -37,7 +37,7 @@ The task rewrites each such file with FFmpeg as an MP4, puts the index at the st
 
    The new file goes to the `.tmp` folder beside the source. If the source cannot be read to the end, as on a share that drops or a failing disk, it stays as it was.
 6. It reads the new file's duration with MediaInfo and refuses it when the duration drifted further than *Output Duration Tolerance* allows.
-7. Unless *Finished Output* is *Always Wait*, the MP4 takes the source's place under the `.mp4` extension, and the source goes to the trash. At *Always Wait*, the MP4 waits in *Staged Files*.
+7. Unless *Finished Output* is *Always Wait*, the MP4 takes the source's place under the `.mp4` extension, and the source goes to the trash. At *Always Wait*, the MP4 waits in *Staged Files*. At *Wait When Unsure*, an MP4 that leaves out a subtitle it cannot hold, or keeps the words of an ASS or SSA subtitle without its styling, waits in *Staged Files*, and its row says which subtitle and what it loses.
 
 The task monitor reports each file as "Converted MKV to MP4", with the sizes before and after.
 
