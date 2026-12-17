@@ -47,8 +47,15 @@ class ReportUnitGrouper
             return [];
         }
 
-        /** @var array<string, array{titlePath: string, own: bool}> $titles */
-        $titles = [];
+        // Each title folder is held once, and each file keeps only the number of its title folder,
+        // negative for a file that is a unit of its own, because an array for each file of a run
+        // over a few hundred thousand files took over 100 MB.
+        /** @var list<string> $titlePaths */
+        $titlePaths = [];
+        /** @var array<string, int> $titleNumber */
+        $titleNumber = [];
+        /** @var list<int> $titleOf */
+        $titleOf = [];
         $seriesTitles = [];
         $unplaced = [];
         /** @var array<string, array<int, string>> $folderOf each title's season folders by the season they hold */
@@ -56,7 +63,11 @@ class ReportUnitGrouper
         foreach ($files as $file) {
             $titlePath = $this->titlePathResolver->getTitlePath($file);
             $own = $titlePath === '' || PathNormalizer::equalsOnDisk(PathNormalizer::normalize($titlePath), PathNormalizer::normalize($file));
-            $titles[$file] = ['titlePath' => $titlePath, 'own' => $own];
+            if (!isset($titleNumber[$titlePath])) {
+                $titleNumber[$titlePath] = count($titlePaths);
+                $titlePaths[] = $titlePath;
+            }
+            $titleOf[] = $own ? -1 - $titleNumber[$titlePath] : $titleNumber[$titlePath];
             if ($unit === ReportUnit::Season && !$own) {
                 $seriesTitles[$titlePath] ??= $this->mediaTypeClassifier->getMediaKind($file) === MediaKind::Series;
                 $folder = $seriesTitles[$titlePath] ? $this->titlePathResolver->extractSeasonFolder($file) : null;
@@ -72,12 +83,19 @@ class ReportUnitGrouper
         }
         $dbSeasons = $this->seasonsOf($unplaced);
 
-        /** @var array<string, ReportUnitGroup> $groups */
-        $groups = [];
-        foreach ($files as $file) {
-            ['titlePath' => $titlePath, 'own' => $own] = $titles[$file];
+        // Each unit's files are gathered in a plain list and the unit is made once at the end, so
+        // adding a file never copies the files gathered before it.
+        /** @var array<string, array{string, string, ?string}> $units each unit's label, title folder, and season, by its key */
+        $units = [];
+        /** @var array<string, list<string>> $paths */
+        $paths = [];
+        foreach ($files as $index => $file) {
+            $number = $titleOf[$index];
+            $own = $number < 0;
+            $titlePath = $titlePaths[$own ? -1 - $number : $number];
             if ($own) {
-                $group = new ReportUnitGroup($file, basename(PathNormalizer::toUnix($file)), $titlePath, null, []);
+                $key = $file;
+                $units[$key] ??= [basename(PathNormalizer::toUnix($file)), $titlePath, null];
             } elseif ($unit === ReportUnit::Season && ($seriesTitles[$titlePath] ?? false)) {
                 // A file the database places in a season one of the title's season folders holds
                 // joins that folder, so the season is one row whatever the folder's spelling.
@@ -85,14 +103,21 @@ class ReportUnitGrouper
                     ?? (isset($dbSeasons[$file])
                         ? ($folderOf[$titlePath][$dbSeasons[$file]] ?? ($dbSeasons[$file] === 0 ? 'Specials' : 'Season ' . $dbSeasons[$file]))
                         : self::UNKNOWN_SEASON);
-                $group = new ReportUnitGroup($titlePath . '|' . $seasonKey, basename(PathNormalizer::toUnix($titlePath)) . ': ' . $seasonKey, $titlePath, $seasonKey, []);
+                $key = $titlePath . '|' . $seasonKey;
+                $units[$key] ??= [basename(PathNormalizer::toUnix($titlePath)) . ': ' . $seasonKey, $titlePath, $seasonKey];
             } else {
-                $group = new ReportUnitGroup($titlePath, basename(PathNormalizer::toUnix($titlePath)), $titlePath, null, []);
+                $key = $titlePath;
+                $units[$key] ??= [basename(PathNormalizer::toUnix($titlePath)), $titlePath, null];
             }
-            $groups[$group->key] = ($groups[$group->key] ?? $group)->with($file);
+            $paths[$key][] = $file;
         }
 
-        return array_values($groups);
+        $groups = [];
+        foreach ($units as $key => [$label, $titlePath, $seasonKey]) {
+            $groups[] = new ReportUnitGroup((string) $key, $label, $titlePath, $seasonKey, $paths[$key]);
+        }
+
+        return $groups;
     }
 
     /**

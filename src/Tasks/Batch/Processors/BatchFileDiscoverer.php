@@ -82,6 +82,11 @@ class BatchFileDiscoverer
      * later run, so it never renames one under the old name of its video. A folder there stands for
      * every file below it. The run counts the files that are left.
      *
+     * With `$listsGoneFiles`, which a run the worker starts sends, a named file that is gone from
+     * disk is an item of the run after the files the processor took, so the item check lists it as
+     * a row "File not found", skipped. Without it, as on the command line, the file stays one the
+     * run did not see, which the command line counts as failed and names.
+     *
      * @param list<string> $leftOut from {@see StoppedSidecarMoves::leftOut()}
      * @return string[]
      */
@@ -91,6 +96,7 @@ class BatchFileDiscoverer
         ?BatchProgressListener $listener = null,
         ?FileMutationClaim     $claim = null,
         array                  $leftOut = [],
+        bool                   $listsGoneFiles = false,
     ): array {
         if ($processor instanceof ProvidesOwnFilesInterface) {
             // A report from the library's history scopes its rows by the run's folders too.
@@ -110,11 +116,15 @@ class BatchFileDiscoverer
         $prefilter = $this->compileFilter($allocator);
 
         $relocated = [];
+        $missing = [];
         if ($this->source($processor, $effectiveSearchMode, $prefilter) === SearchMode::FILESYSTEM) {
             $this->fileSearch->search();
             $unseen = $this->fileSearch->getUnseenFiles();
             $relocated = self::relocatedOf($processor, $unseen);
-            $this->processState->setUnseenFiles(array_values(array_diff($unseen, $relocated)));
+            // A named file that is gone is an item of the run, so the item check lists it as a row
+            // "File not found", skipped, rather than the run saying nothing of it.
+            $missing = $listsGoneFiles ? array_values(array_diff($this->fileSearch->getMissingFiles(), $relocated)) : [];
+            $this->processState->setUnseenFiles(array_values(array_diff($unseen, $relocated, $missing)));
         } else {
             $this->spellFoldersAsStored();
             $directories = $this->runOptions->getDirectories();
@@ -145,6 +155,13 @@ class BatchFileDiscoverer
         }
         if ($processor instanceof OrdersFoundFilesInterface) {
             $files = $processor->orderFoundFiles(array_values($files));
+        }
+        // The gone files come after the processor took and ordered the files on disk, because a
+        // processor reads the files it takes.
+        if ($missing !== []) {
+            $files = [...array_values($files), ...$missing];
+            $this->processState->setTotalItems($this->processState->getTotalItems() + count($missing));
+            $this->processState->setScopeFileCount($this->processState->getScopeFileCount() + count($missing));
         }
 
         // Release the path list immediately: it can hold tens of thousands of paths, and

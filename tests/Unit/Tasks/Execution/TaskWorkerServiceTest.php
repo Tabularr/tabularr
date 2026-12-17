@@ -640,6 +640,24 @@ final class TaskWorkerServiceTest extends TestCase
     }
 
     /**
+     * The peak line gives PHP's own memory against its PHP memory limit, which is about half of
+     * what the process holds, so it says so and names where the whole figure is, at debug level.
+     */
+    public function testEachRunsPeakLineSaysItIsPhpMemory(): void
+    {
+        $logger = new \Tests\Support\Logging\SpyLogger();
+
+        self::assertSucceeded($this->runWithExecuteResult(Result::success('', LogLevel::Debug), logger: $logger));
+
+        $peaks = array_values(array_filter($logger->messagesAt(LogLevel::Debug), static fn(string $line): bool => str_contains($line, ' peaked at ')));
+        self::assertCount(1, $peaks);
+        self::assertMatchesRegularExpression(
+            '/^Run #42 peaked at \d+ MB of PHP memory, against its PHP memory limit of \S+\. The whole process used more, which the memory panel shows\.$/',
+            $peaks[0],
+        );
+    }
+
+    /**
      * The hub closes an idle keep-alive connection from its side, and on 2026-11-27 the worker of
      * run #25 still held two such sockets in CLOSE-WAIT. The worker closes both of its kept
      * connections to the hub after each run it takes.
