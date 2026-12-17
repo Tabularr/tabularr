@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Audio;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Config;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqlPlaceholderAllocator;
@@ -86,6 +87,10 @@ use DI\NotFoundException;
         'skip_encoders'              => self::DEFAULT_SKIP_ENCODERS,
         'duration_tolerance_seconds' => self::DEFAULT_DURATION_TOLERANCE_SECONDS,
         'fallback_audio_bitrate'     => self::DEFAULT_FALLBACK_AUDIO_BITRATE,
+        // A delay only one of mkvmerge and MediaInfo reads is a doubt about the file, so that
+        // output waits in Staged Files and every other output is installed, unless the run says
+        // otherwise.
+        FinishedOutput::OPTION       => 'wait-when-unsure',
     ],
     optionsSchema: [
         [

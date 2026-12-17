@@ -285,6 +285,73 @@ function restoreSourceBaseline() {
 }
 
 /**
+ * The hand edits that make a file show what a plan entry holds, over what the applied presets
+ * give its tracks, for Open in Edit Tracks on an output that waits in Staged Files: the run's
+ * plan holds the edit the output has, whether the presets or a person's hand edits made it. A
+ * track the entry leaves out is removed, and the kept tracks take the entry's order, followed by
+ * the removed ones.
+ *
+ * @param {*} entry a TrackEditPlan entry
+ * @returns {{overrides: Map<string, Record<string, any>>, orders: Map<string, string[]>}}
+ */
+function handEditsFromPlan(entry) {
+    /** @type {Map<string, Record<string, any>>} */
+    const overrides = new Map();
+    /** @type {Map<string, string[]>} */
+    const orders = new Map();
+    const file = fileById(String(entry?.media_file_id || ""));
+    if (!file || !Array.isArray(entry.tracks)) {
+        return {overrides, orders};
+    }
+    const planned = new Map(entry.tracks.map((/** @type {*} */ track) => [streamIdentity(track), track]));
+    const kept = [];
+    const removed = [];
+    file.tracks.forEach((track) => {
+        const planTrack = planned.get(streamIdentity(sourceTrack(track)));
+        const base = trackBase(track);
+        /** @type {Record<string, any>} */
+        const override = {};
+        if (!planTrack) {
+            removed.push(track.identity);
+            if (base.keep) {
+                override.keep = false;
+            }
+        } else {
+            kept.push({identity: track.identity, at: entry.tracks.indexOf(planTrack)});
+            if (!base.keep) {
+                override.keep = true;
+            }
+            const language = planTrack.language_edit !== null && planTrack.language_edit !== undefined ? String(planTrack.language_edit) : track.originalLanguage;
+            if (language.trim() !== base.language.trim()) {
+                override.language = {value: language.trim(), original: track.originalLanguage};
+            }
+            const title = planTrack.title_edit?.operation === "set" ? String(planTrack.title_edit.value || "") : track.originalTitle;
+            if (title !== base.title) {
+                override.title = {value: title, original: track.originalTitle};
+            }
+            /** @type {Record<string, string>} */
+            const flags = {};
+            FLAG_FIELDS.forEach((field) => {
+                const wanted = String(planTrack.flags?.[field] || "leave");
+                const decision = wanted === "on" || wanted === "off" ? wanted : "leave";
+                if (!sameFlagState(track, field, decision, base.flags[field] ?? "leave")) {
+                    flags[field] = decision;
+                }
+            });
+            if (Object.keys(flags).length > 0) {
+                override.flags = flags;
+            }
+        }
+        if (Object.keys(override).length > 0) {
+            overrides.set(file.id + ":" + track.identity, override);
+        }
+    });
+    kept.sort((left, right) => left.at - right.at);
+    orders.set(file.id, [...kept.map((track) => track.identity), ...removed]);
+    return {overrides, orders};
+}
+
+/**
  * The hand edits as they stand, for an Undo step.
  *
  * @returns {{overrides: Map<string, object>, orders: Map<string, string[]>}}
@@ -574,6 +641,7 @@ export {
     cycleFlagDecision,
     flagDecision,
     handEditsByStreamOrder,
+    handEditsFromPlan,
     heldPresetChanges,
     isHandEdited,
     isKept,

@@ -16,6 +16,8 @@ class SubtitleCleanerFileData
     private array $whitelistLines = [];
     /** @var list<SubtitleLine> */
     private array $trimmedLines = [];
+    /** @var list<SubtitleLine> */
+    private array $thresholdRemovals = [];
 
 
     public function addPurgeBlock(SubtitleLine $line): void
@@ -74,5 +76,21 @@ class SubtitleCleanerFileData
     public function getTrimmedLines(): array
     {
         return $this->trimmedLines;
+    }
+
+    /**
+     * Records a cue the patterns removed with a score of exactly the Removal Score Threshold, the
+     * closest call the cleaner makes, which Wait When Unsure holds for a look. The cue is also a
+     * purge line.
+     */
+    public function addThresholdRemoval(SubtitleLine $line): void
+    {
+        $this->thresholdRemovals[] = $line;
+    }
+
+    /** @return list<SubtitleLine> */
+    public function getThresholdRemovals(): array
+    {
+        return $this->thresholdRemovals;
     }
 }

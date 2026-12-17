@@ -134,6 +134,10 @@ final readonly class ScriptTaskDeclaration
      */
     private static function stagedAdjustment(mixed $value): mixed
     {
+        // A list of adjustments, one button each, reads back entry by entry.
+        if (is_array($value) && array_is_list($value) && $value !== []) {
+            return array_map(self::stagedAdjustment(...), $value);
+        }
         if (!is_array($value) || !is_string($value['kind'] ?? null) || !is_array($value['parameters'] ?? [])) {
             return $value;
         }
@@ -209,6 +213,11 @@ final readonly class ScriptTaskDeclaration
     /** Whether the value fits the parameter's declared type, so constructing the attribute cannot fail. */
     private static function matches(\ReflectionParameter $parameter, mixed $value): bool
     {
+        // The one argument of more than one type: an adjustment, a list of adjustments, or none.
+        if ($parameter->getName() === 'stagedAdjustment') {
+            return $value === null || $value instanceof StagedAdjustment
+                || (is_array($value) && array_is_list($value) && array_all($value, static fn(mixed $adjustment): bool => $adjustment instanceof StagedAdjustment));
+        }
         $type = $parameter->getType();
         if (!$type instanceof ReflectionNamedType) {
             return false;

@@ -14,6 +14,11 @@
  * Apply sends the cuts in milliseconds and the episode each part becomes, and the choice beside it
  * says whether the new parts wait in Staged Files or are installed at once, which the browser
  * remembers for the next time.
+ *
+ * A task that declares its timeline with `removes`, as Join Video Parts does for Trim at the Joins,
+ * opens the dialog on the output that waits, the joined file, with no mark set and a line at each
+ * join. Its marks bound stretches, each with a Keep box in place of an episode, and Apply sends
+ * each stretch left unchecked as a start and an end in milliseconds to cut out.
  */
 
 import {registerActions} from "app/actions";
@@ -47,14 +52,17 @@ const THEN_KEY = "tabularr.timeline-adjust.then";
  * @typedef {{source: string, staged_id?: number, job_id?: number, media_file_id?: number, title: string, task_label: string,
  *     mark: string, marks: string, adds: boolean, keyframes: boolean, duration: number, cuts: number[], expected: number[],
  *     windows: number[][], blacks: number[][], chapters: number[], season: number, parts: number[], episodes: EpisodeChoice[],
- *     file_name: string, play: {file_id: number, staged_id: number, index: number|null, ext: string}}} TimelineData
+ *     removes?: boolean, joins?: number[], file_name: string, play: {file_id: number, staged_id: number, index: number|null, ext: string}}} TimelineData
  */
 
+/** The least length of a stretch to cut out, in seconds, as the task refuses a shorter one. */
+const MINIMUM_TRIM_SECONDS = 1;
+
 /**
- * @type {{data: TimelineData|null, cuts: number[], episodes: number[], selected: number, keyframes: Map<number, number[]>,
+ * @type {{data: TimelineData|null, cuts: number[], episodes: number[], keeps: boolean[], selected: number, keyframes: Map<number, number[]>,
  *     frame: number, applying: boolean, opener: HTMLElement|null, dragging: number}}
  */
-const dialog = {data: null, cuts: [], episodes: [], selected: 0, keyframes: new Map(), frame: DEFAULT_FRAME_SECONDS, applying: false, opener: null, dragging: -1};
+const dialog = {data: null, cuts: [], episodes: [], keeps: [true], selected: 0, keyframes: new Map(), frame: DEFAULT_FRAME_SECONDS, applying: false, opener: null, dragging: -1};
 
 /** @type {import("app/combobox").ComboboxApi[]} The episode pickers of the parts, drawn again with the dialog. */
 let pickers = [];
@@ -71,7 +79,7 @@ function modal() {
     root.hidden = true;
     root.innerHTML = `<div class="modal-content modal-size--wide tla" role="dialog" aria-modal="true" aria-labelledby="timeline-adjust-title">
         <div class="modal-header"><div class="modal-header__main" data-tla-title></div>
-            <div class="modal-header__actions">${modalHelpHtml("timeline-adjust")}${modalCloseHtml({action: "timeline.close"})}</div></div>
+            <div class="modal-header__actions" data-tla-actions></div></div>
         <div class="modal-body modal-body--scrollable" data-tla-body></div>
         <div class="modal-footer" data-tla-footer></div>
     </div>`;
@@ -99,6 +107,7 @@ async function open(url, opener) {
     dialog.data = data;
     dialog.cuts = [...data.cuts];
     dialog.episodes = partEpisodes(data);
+    dialog.keeps = dialog.cuts.map(() => true).concat(true);
     dialog.selected = 0;
     dialog.keyframes = new Map();
     dialog.frame = DEFAULT_FRAME_SECONDS;
@@ -108,6 +117,13 @@ async function open(url, opener) {
     const title = root.querySelector("[data-tla-title]");
     if (title) {
         title.innerHTML = modalTitleHtml(data.title, {icon: "staged-adjust", id: "timeline-adjust-title"});
+    }
+    // The help names the page of the dialog's own task: the split's cuts or the join's trims.
+    const actions = root.querySelector("[data-tla-actions]");
+    if (actions) {
+        actions.innerHTML = data.removes
+            ? `${modalHelpHtml("trim-at-the-joins")}${modalCloseHtml({action: "timeline.close"})}`
+            : `${modalHelpHtml("timeline-adjust")}${modalCloseHtml({action: "timeline.close"})}`;
     }
     draw();
     openModal(root);
@@ -225,6 +241,9 @@ function problem() {
     if (!data) {
         return "";
     }
+    if (data.removes) {
+        return trimProblem(data);
+    }
     if (dialog.cuts.length === 0) {
         return `A split needs at least one ${data.mark}.`;
     }
@@ -244,6 +263,27 @@ function problem() {
     return "";
 }
 
+/**
+ * Why Apply cannot cut out the stretches as they are, or "" when it can.
+ * @param {TimelineData} data
+ * @returns {string}
+ */
+function trimProblem(data) {
+    const bounds = [0, ...dialog.cuts, data.duration];
+    const cut = dialog.keeps.map((keep, index) => (keep ? null : [bounds[index], bounds[index + 1]])).filter((stretch) => stretch !== null);
+    if (cut.length === 0) {
+        return `Add a ${data.mark} on each side of the stretch to cut out, and clear its Keep box.`;
+    }
+    const short = cut.find(([from, to]) => to - from < MINIMUM_TRIM_SECONDS);
+    if (short) {
+        return `A stretch to cut out is at least a second long, and the one at ${at(short[0])} is shorter.`;
+    }
+    if (!dialog.keeps.some((keep) => keep)) {
+        return "Keep some of the joined file, because cutting out all of it leaves nothing.";
+    }
+    return "";
+}
+
 /** Draws the dialog from its state. */
 function draw() {
     const data = dialog.data;
@@ -256,11 +296,14 @@ function draw() {
     const cut = dialog.cuts[dialog.selected];
     pickers.forEach((picker) => picker.destroy());
     pickers = [];
+    const lead = data.removes
+        ? `The join copies the streams without re-encoding, so each stretch starts and ends on the first keyframe at or after its ${escapeHtml(data.mark)}. A blue line marks each join, where the next part starts.`
+        : `The split copies the streams without re-encoding, so a part starts on the first keyframe at or after its ${escapeHtml(data.mark)}. Black screens and chapter marks show where an episode may end.`;
     body.innerHTML = `<p class="tla-file">${nameHtml(data.file_name)}</p>`
-        + `<p class="tla-lead">The split copies the streams without re-encoding, so a part starts on the first keyframe at or after its ${escapeHtml(data.mark)}. Black screens and chapter marks show where an episode may end.</p>`
+        + `<p class="tla-lead">${lead}</p>`
         + overviewHtml(data)
-        + (cut === undefined ? "" : stretchHtml(data, cut))
-        + partsHtml(data);
+        + (cut === undefined ? noMarkHtml(data) : stretchHtml(data, cut))
+        + (data.removes ? stretchesHtml(data) : partsHtml(data));
     body.querySelectorAll("[data-tla-episode]").forEach((slot) => {
         if (!(slot instanceof HTMLElement)) {
             return;
@@ -282,7 +325,8 @@ function draw() {
     });
     const then = rememberedThen();
     const reason = problem();
-    footer.innerHTML = "<div class=\"tla-footer\"><fieldset class=\"tla-then\"><legend>New parts</legend>"
+    const legend = data.removes ? "<legend>New file</legend>" : "<legend>New parts</legend>";
+    footer.innerHTML = `<div class="tla-footer"><fieldset class="tla-then">${legend}`
         + `<label><input type="radio" name="tla-then" value="wait"${then === "wait" ? " checked" : ""}> Wait in Staged Files</label>`
         + `<label><input type="radio" name="tla-then" value="install"${then === "install" ? " checked" : ""}> Install at Once</label></fieldset>`
         + `<span class="tla-problem" role="status">${escapeHtml(reason)}</span>`
@@ -302,7 +346,9 @@ function overviewHtml(data) {
     const bounds = [0, ...dialog.cuts, end];
     let html = `<div class="tla-overview" data-tla-strip="overview" data-from="0" data-to="${end}">`;
     for (let i = 0; i + 1 < bounds.length; i++) {
-        html += `<span class="tla-part tla-part--${i % 2 === 0 ? "odd" : "even"}" style="left: ${share(bounds[i], 0, end)}; width: calc(${share(bounds[i + 1], 0, end)} - ${share(bounds[i], 0, end)})">Part ${i + 1}</span>`;
+        const tone = data.removes && !dialog.keeps[i] ? "cut" : (i % 2 === 0 ? "odd" : "even");
+        const label = data.removes ? (dialog.keeps[i] ? `Stretch ${i + 1}` : "Cut out") : `Part ${i + 1}`;
+        html += `<span class="tla-part tla-part--${tone}" style="left: ${share(bounds[i], 0, end)}; width: calc(${share(bounds[i + 1], 0, end)} - ${share(bounds[i], 0, end)})">${escapeHtml(label)}</span>`;
     }
     data.windows.forEach(([from, to]) => {
         html += `<span class="tla-window" style="left: ${share(from, 0, end)}; width: calc(${share(to, 0, end)} - ${share(from, 0, end)})"></span>`;
@@ -312,6 +358,18 @@ function overviewHtml(data) {
         html += markerHtml(data, cut, index, 0, end);
     });
     return html + `</div><div class="tla-scale"><span>0:00</span><span>${escapeHtml(position(end))}</span></div>`;
+}
+
+/**
+ * The line in place of the selected mark's stretch while no mark is set, as Trim at the Joins
+ * opens, with the button that adds the first one.
+ * @param {TimelineData} data
+ * @returns {string}
+ */
+function noMarkHtml(data) {
+    return data.adds
+        ? `<div class="tla-stretch-head"><span class="tla-spacer"></span><button type="button" class="btn btn--sm" data-action="timeline.add">${iconHtml("add-item")} Add ${escapeHtml(capitalized(data.mark))}</button></div>`
+        : "";
 }
 
 /**
@@ -326,10 +384,10 @@ function stretchHtml(data, cut) {
     const to = Math.min(data.duration, cut + STRETCH_SECONDS);
     const start = landing(cut);
     let html = `<div class="tla-stretch-head"><strong>${escapeHtml(capitalized(data.mark))} ${dialog.selected + 1} at ${escapeHtml(at(cut))}</strong>`
-        + `<span>${data.keyframes ? (start === null ? "Reading the keyframes near it…" : `Part ${dialog.selected + 2} starts on the keyframe at ${escapeHtml(at(start))}.`) : ""}</span>`
+        + `<span>${data.keyframes ? (start === null ? "Reading the keyframes near it…" : `${data.removes ? `Stretch ${dialog.selected + 2}` : `Part ${dialog.selected + 2}`} starts on the keyframe at ${escapeHtml(at(start))}.`) : ""}</span>`
         + "<span class=\"tla-spacer\"></span>"
         + `<button type="button" class="btn btn--sm" data-action="timeline.play">${iconHtml("staged-play")} Play Around the ${escapeHtml(capitalized(data.mark))}</button>`
-        + (data.adds && dialog.cuts.length > 1 ? `<button type="button" class="btn btn--sm" data-action="timeline.remove">${iconHtml("close")} Remove ${escapeHtml(capitalized(data.mark))}</button>` : "")
+        + (data.adds && dialog.cuts.length > (data.removes ? 0 : 1) ? `<button type="button" class="btn btn--sm" data-action="timeline.remove">${iconHtml("close")} Remove ${escapeHtml(capitalized(data.mark))}</button>` : "")
         + (data.adds ? `<button type="button" class="btn btn--sm" data-action="timeline.add">${iconHtml("add-item")} Add ${escapeHtml(capitalized(data.mark))}</button>` : "")
         + `</div><div class="tla-stretch" data-tla-strip="stretch" data-from="${from}" data-to="${to}">`;
     html += candidatesHtml(data, from, to);
@@ -341,12 +399,15 @@ function stretchHtml(data, cut) {
     }
     html += markerHtml(data, cut, dialog.selected, from, to);
     return html + `</div><div class="tla-scale"><span>${escapeHtml(at(from))}</span><span>${escapeHtml(at(to))}</span></div>`
-        + `<p class="tla-keys">${keysHtml()}</p>`;
+        + `<p class="tla-keys">${keysHtml(data)}</p>`;
 }
 
-/** @returns {string} the line that names the keys a selected cut takes */
-function keysHtml() {
-    return "The arrow keys move the selected cut by a frame, with Shift by a second, and Page Up and Page Down by five seconds.";
+/**
+ * @param {TimelineData} data
+ * @returns {string} the line that names the keys a selected mark takes
+ */
+function keysHtml(data) {
+    return `The arrow keys move the selected ${escapeHtml(data.mark)} by a frame, with Shift by a second, and Page Up and Page Down by five seconds.`;
 }
 
 /**
@@ -374,6 +435,13 @@ function candidatesHtml(data, from, to) {
         }
         html += `<button type="button" class="tla-chapter" style="left: ${share(chapter, from, to)}" data-action="timeline.move" data-to="${chapter}"`
             + ` data-tooltip="Chapter mark at ${escapeHtml(at(chapter))}" aria-label="Move the ${escapeHtml(data.mark)} to the chapter mark at ${escapeHtml(at(chapter))}"></button>`;
+    });
+    (data.joins ?? []).forEach((join, index) => {
+        if (join < from || join > to) {
+            return;
+        }
+        html += `<button type="button" class="tla-chapter" style="left: ${share(join, from, to)}" data-action="timeline.move" data-to="${join}"`
+            + ` data-tooltip="Join at ${escapeHtml(at(join))}, where part ${index + 2} starts" aria-label="Move the ${escapeHtml(data.mark)} to the join at ${escapeHtml(at(join))}"></button>`;
     });
     return html;
 }
@@ -409,6 +477,22 @@ function partsHtml(data) {
             + `<td><span class="tla-episode" data-tla-episode="${i}"></span></td></tr>`;
     }
     return `<table class="data-table data-table--sm tla-parts"><thead><tr><th>Part</th><th>Starts</th><th>Length</th><th>Becomes</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+/**
+ * The stretches the marks bound, with where each starts, its length, and a Keep box, which a person
+ * clears on a stretch to cut out.
+ * @param {TimelineData} data
+ * @returns {string}
+ */
+function stretchesHtml(data) {
+    const bounds = [0, ...dialog.cuts.map((cut) => landing(cut) ?? cut), data.duration];
+    let rows = "";
+    for (let i = 0; i + 1 < bounds.length; i++) {
+        rows += `<tr><th scope="row">Stretch ${i + 1}</th><td>${escapeHtml(at(bounds[i]))}</td><td>${escapeHtml(position(bounds[i + 1] - bounds[i]))}</td>`
+            + `<td><input type="checkbox" data-tla-keep="${i}"${dialog.keeps[i] ? " checked" : ""} aria-label="Keep stretch ${i + 1}"></td></tr>`;
+    }
+    return `<table class="data-table data-table--sm tla-parts"><thead><tr><th>Stretch</th><th>Starts</th><th>Length</th><th>Keep</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 /**
@@ -478,6 +562,12 @@ function moveCut(index, seconds) {
 /** @param {Event} event */
 function changed(event) {
     const target = event.target;
+    if (target instanceof HTMLInputElement && target.dataset.tlaKeep !== undefined) {
+        dialog.keeps[Number(target.dataset.tlaKeep)] = target.checked;
+        draw();
+        document.querySelector(`#timeline-adjust-modal [data-tla-keep="${target.dataset.tlaKeep}"]`)?.focus();
+        return;
+    }
     if (target instanceof HTMLInputElement && target.name === "tla-then") {
         try {
             localStorage.setItem(THEN_KEY, target.value === "install" ? "install" : "wait");
@@ -606,10 +696,36 @@ function nearestCut(seconds) {
     return nearest;
 }
 
+/**
+ * Adds a mark that bounds stretches: at the first join no mark is on yet, so a person starts where
+ * a repeat usually is, or in the middle of the longest stretch when every join has one. The new
+ * stretch is kept until the person clears its box.
+ * @param {TimelineData} data
+ */
+function addTrimMark(data) {
+    const taken = (/** @type {number} */ time) => dialog.cuts.some((cut) => Math.abs(cut - time) < 0.5);
+    const bounds = [0, ...dialog.cuts, data.duration];
+    let longest = 0;
+    for (let i = 1; i + 1 < bounds.length; i++) {
+        if (bounds[i + 1] - bounds[i] > bounds[longest + 1] - bounds[longest]) {
+            longest = i;
+        }
+    }
+    const place = (data.joins ?? []).find((join) => !taken(join)) ?? Math.round((bounds[longest] + bounds[longest + 1]) / 2);
+    const after = dialog.cuts.filter((cut) => cut < place).length;
+    dialog.keeps.splice(after + 1, 0, dialog.keeps[after] ?? true);
+    dialog.cuts.push(place);
+    moveCut(dialog.cuts.length - 1, place);
+}
+
 /** Adds a cut in the middle of the longest part, with the next episode for the new part. */
 function addCut() {
     const data = dialog.data;
     if (!data) {
+        return;
+    }
+    if (data.removes) {
+        addTrimMark(data);
         return;
     }
     const bounds = [0, ...dialog.cuts, data.duration];
@@ -627,13 +743,14 @@ function addCut() {
     moveCut(dialog.cuts.length - 1, middle);
 }
 
-/** Removes the selected cut, and the episode of the part after it. */
+/** Removes the selected cut, and the episode of the part after it, or the stretch after it. */
 function removeCut() {
-    if (dialog.cuts.length < 2) {
+    if (dialog.cuts.length < (dialog.data?.removes ? 1 : 2)) {
         return;
     }
     dialog.cuts.splice(dialog.selected, 1);
     dialog.episodes.splice(dialog.selected + 1, 1);
+    dialog.keeps.splice(dialog.selected + 1, 1);
     dialog.selected = Math.max(0, dialog.selected - 1);
     draw();
     void readKeyframes();
@@ -648,7 +765,9 @@ async function apply() {
     dialog.applying = true;
     draw();
     const then = rememberedThen();
-    const body = {cuts_ms: dialog.cuts.map((cut) => Math.round(cut * 1000)), episodes: dialog.episodes, then};
+    const bounds = [0, ...dialog.cuts, data.duration].map((time) => Math.round(time * 1000));
+    const trims = dialog.keeps.map((keep, index) => (keep ? null : [bounds[index], bounds[index + 1]])).filter((stretch) => stretch !== null);
+    const body = data.removes ? {trims_ms: trims, then} : {cuts_ms: dialog.cuts.map((cut) => Math.round(cut * 1000)), episodes: dialog.episodes, then};
     const response = data.source === "staged"
         ? await requestJson(`/ui/timeline/staged/${encodeURIComponent(String(data.staged_id))}`, {json: body})
         : await requestJson("/ui/timeline/skipped", {json: {...body, job_id: data.job_id, file_id: data.media_file_id}});
@@ -660,7 +779,9 @@ async function apply() {
     }
     const jobId = Number(response.data?.data?.job_id || 0);
     close();
-    toast.success(`${data.task_label} runs with your ${data.marks}${jobId > 0 ? ` as task #${jobId}` : ""}, and the new parts ${then === "install" ? "are installed at once" : "wait in Staged Files"}.`);
+    const made = data.removes ? "the new file" : "the new parts";
+    const placed = then === "install" ? (data.removes ? "is installed at once" : "are installed at once") : (data.removes ? "waits in Staged Files" : "wait in Staged Files");
+    toast.success(`${data.task_label} runs with your ${data.marks}${jobId > 0 ? ` as task #${jobId}` : ""}, and ${made} ${placed}.`);
 }
 
 /**

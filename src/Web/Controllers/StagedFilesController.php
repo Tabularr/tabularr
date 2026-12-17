@@ -70,14 +70,21 @@ class StagedFilesController
     }
 
     /**
-     * POST /ui/timeline/staged/{id} with `cuts_ms`, `episodes`, and `then`: runs the task again for
-     * the staged output with the person's marks.
+     * POST /ui/timeline/staged/{id} with `cuts_ms`, `episodes`, and `then`, or for a timeline of
+     * stretches to cut out `trims_ms`, each a start and an end: runs the task again for the staged
+     * output with the person's marks.
      */
     public function applyStagedTimeline(Request $request): Response
     {
         [$cuts, $episodes, $then] = $this->timelineBody($request);
+        $trims = [];
+        foreach (Cast::toList($request->getBodyParam('trims_ms', [])) as $trim) {
+            if (is_array($trim) && is_numeric($trim[0] ?? null) && is_numeric($trim[1] ?? null)) {
+                $trims[] = [Cast::toInt($trim[0]), Cast::toInt($trim[1])];
+            }
+        }
 
-        return $this->answer($this->timeline->applyStaged($request->getRouteId() ?? 0, $cuts, $episodes, $then), 'timeline_apply_failed');
+        return $this->answer($this->timeline->applyStaged($request->getRouteId() ?? 0, $cuts, $episodes, $then, $trims), 'timeline_apply_failed');
     }
 
     /** GET /ui/timeline/skipped with `job_id` and `file_id`: what the dialog draws for a skipped file. */

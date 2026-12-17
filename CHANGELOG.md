@@ -76,6 +76,24 @@ All notable changes to this project are documented here. The format follows
 - **Settings — Media Tools installs dovi_tool on Windows, Linux, and macOS.** Convert Dolby Vision
   Profile 7 to 8.1 needs dovi_tool, which no package manager carries, so the Media Tools page of
   Settings offers it with an Install button on every system, and the container image includes it.
+- **Tasks — Trim at the Joins cuts a stretch out of a joined file that waits in Staged Files.** The
+  button, beside Choose Parts in the row's Outputs, opens a timeline of the joined file with a blue
+  line at each join, where the next part starts. Add a mark on each side of a stretch, such as a
+  recap or credits that one part repeats, clear its Keep box, and Apply runs Join Video Parts again
+  without it, cutting the same stretch out of the joined subtitles and moving the chapters after it
+  earlier. Nothing finds the stretch for you. The new file waits in Staged Files or is installed at
+  once, as you choose beside Apply.
+- **Tasks — Open in Edit Tracks adjusts an Edit Tracks output that waits in Staged Files.** The
+  button in the row's Outputs opens the Edit Tracks dialog on the original video with the presets
+  of the run and the edits the new file holds, and Apply Edits runs Edit Tracks again, so the new
+  file waits in Staged Files in place of the one that waited, which goes to the trash once the new
+  one exists.
+- **Tasks — Wait When Unsure holds a clean that removed a cue at the threshold, and a weak sync
+  against the audio.** Clean Subtitle Files and Clean Embedded Subtitles hold an output whose
+  cleaner removed a cue with a score of exactly the Removal Score Threshold, and the row names the
+  cue by its time and its words. Retime Subtitle Files and Retime Embedded Subtitles hold a sync
+  Against the Audio whose match the Sync to Audio step calls Fairly sure, and the row says how much
+  better the lines fit the place Tabularr found than anywhere else.
 - **Tasks — Write ReplayGain Tags and Embed Cover Art in Music Files are new.** Write ReplayGain
   Tags measures each song, and each album as a whole, with FFmpeg as ReplayGain 2.0 measures them,
   and writes the track and album gains and peaks in FLAC, Ogg Vorbis, Opus, MP3, M4A, WavPack,
@@ -374,6 +392,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — Clean Subtitle Files can wait in Staged Files, as Fix Subtitle Files does.** With
+  Finished Output at Always Wait, it cleans a copy of the subtitle, the copy waits in Staged Files,
+  and the subtitle stays as it is until you accept the copy. Open in Edit Subtitles, in the row's
+  Outputs, opens the Clean step on the original with the run's options. At Install, the default,
+  it cleans the file where it stands as before.
+- **Tasks — Fix Audio Sync Delay starts at Wait When Unsure.** If you never set its Finished
+  Output, a fixed file whose audio delay only one of mkvmerge and MediaInfo reads now waits in
+  Staged Files with a sentence that names the track and the reader, and every other fixed file is
+  installed at once, as before. A preset, a schedule, or a run that sets Finished Output keeps its
+  value, and Finished Output on Settings, Tasks no longer decides it for this task, as it does not
+  for Split Multi-Episode Files and Join Video Parts.
 - **Diagnostics — The memory panel names the run each task worker holds.** A task worker's row reads
   "Task worker: Library Scan (run #45934)" where it read "Task worker task #45934", "Task worker:
   between runs" for a worker that has finished its run and not yet taken the next, and "Task worker:
@@ -648,6 +677,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Join Video Parts joins parts that have subtitle files again.** A join whose parts had
+  subtitle files beside them read the subtitle files in place of the parts, so it failed with "The
+  joined file does not have the tracks of part 1" and joined nothing. It now reads the parts.
 - **Library — Library Scans no longer queue one another without end.** When a media server named a
   file that Tabularr does not hold and then did not answer, or the server's changes named a title
   outside the folders being scanned, each Library Scan queued another scan of the same folders, about

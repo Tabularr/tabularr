@@ -475,8 +475,8 @@ document.addEventListener("htmx:afterSwap", (event) => {
 
 /**
  * Opens the adjustment a staged row's task declares, by its kind: the timeline of Adjust Cuts,
- * the list of Choose Items, or the editor of Open Editor on the original. Each loads when it is
- * first opened, so the page fetches it only then.
+ * the list of Choose Items, or the editor of Open Editor, Edit Subtitles or Edit Tracks, on the
+ * original. Each loads when it is first opened, so the page fetches it only then.
  *
  * @param {HTMLElement} element
  */
@@ -485,6 +485,8 @@ function openAdjustment(element) {
     const kind = String(element.dataset.kind || "");
     if (kind === "open-editor" && element.dataset.editor === "edit-subtitles") {
         void import("app/context-menus").then((menus) => menus.loadCtxDialog("/partials/subtitles", new URLSearchParams({staged_id: id})));
+    } else if (kind === "open-editor" && element.dataset.editor === "track-editor") {
+        void import("app/context-menus").then((menus) => menus.loadCtxDialog("/partials/ctx-dialog/edit-tracks", new URLSearchParams({staged_id: id})));
     } else if (kind === "choose-items") {
         void import("app/choose-items").then((choose) => choose.openStagedItems(id, element, String(element.dataset.focusItem || "")));
     } else {

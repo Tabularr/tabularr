@@ -180,6 +180,8 @@ final class CleanSubtitleFilesTest extends TestCase
             $runOptions,
             SubtitleFilePlanAdmissionFactory::withoutPlan(),
             new \App\Core\Utils\SubtitleLanguageFromName(new \App\Core\Utils\LanguageUtils(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils())),
+            self::createStub(\App\Core\Files\OutputTempPathProvider::class),
+            self::createStub(\App\MediaProcessing\Pipeline\Services\FileInstaller::class),
         );
     }
 
