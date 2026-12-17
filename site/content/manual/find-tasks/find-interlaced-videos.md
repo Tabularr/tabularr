@@ -64,7 +64,7 @@ A mixed video is partly interlaced and partly progressive, as a television recor
 
 ### A video with no scan type
 
-MediaInfo does not give every codec a scan type. AV1, VP9, and VP8 have no interlaced form, so a video in one of them is listed as *Progressive*. MediaInfo gives no HEVC video a scan type, an HEVC coded as interlaced fields included, and FFmpeg's FFprobe cannot tell either. A run that names an HEVC file skips it as "MediaInfo gives the video no scan type", and the task monitor lists it under *Blocked*, because nobody knows whether it is interlaced. A run over a library passes HEVC videos by, because the library holds no scan type to find them by.
+MediaInfo does not give every codec a scan type. AV1, VP9, and VP8 have no interlaced form, so a video in one of them is listed as *Progressive*. MediaInfo gives no HEVC video a scan type, an HEVC coded as interlaced fields included, and FFmpeg's FFprobe cannot tell either. A run that names an HEVC file skips it as "MediaInfo gives the video no scan type", and the task monitor lists it under *Blocked*, because nobody knows whether it is interlaced. A run over a library cannot find HEVC videos, because the library holds no scan type to find them by, so its closing line on the {page:Tasks} says how many it did not check, such as "3 HEVC videos were not checked, because MediaInfo does not say whether an HEVC video is interlaced."
 
 ## Examples
 

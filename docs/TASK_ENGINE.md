@@ -2300,7 +2300,9 @@ to a script too, except that a script cannot declare `stagesOutput`.
    A task whose work and verdict cover a whole season or title declares
    `reportUnit: ReportUnit::Season` or `ReportUnit::Title`, and names its unit in the `noun` and
    `nouns` of `resultWords`, as 'title folder'. The runner then gives each unit one row, raises a
-   smaller batch mode to the unit, and counts the run in units. The task gives each file its own
+   smaller batch mode to the unit, and counts the run in units. A task that reports by file but
+   whose rows are no files, as Remove Empty Title Folders' folders, names them in the `row` and
+   `rows` of `resultWords`, so the task monitor counts them as folders. The task gives each file its own
    outcome, and the unit its report with `reportUnit()`. A task that only batches by title for
    speed, as a media manager rename does, keeps `ReportUnit::File`.
    [TASK_OUTCOMES.md](TASK_OUTCOMES.md) "Report units" holds the rules.

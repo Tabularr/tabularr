@@ -21,6 +21,7 @@ use App\MediaProcessing\Subtitles\Embedding\SidecarSubtitleScanner;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingFfmpeg;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingMkvMerge;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
+use App\MediaProcessing\Subtitles\Metadata\ContainerSubtitleTracks;
 use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
 use App\MediaProcessing\Subtitles\SubtitleCleanerFileData;
 use App\MediaProcessing\Subtitles\SubtitleFile;
@@ -38,7 +39,8 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 /**
  * Builds `CheckSubtitleLanguages` over the real detector, parser and sidecar scanner.
  *
- * Mkvmerge, the extractors, and an optional trash provider use test doubles.
+ * Mkvmerge, the container track reader, the extractors, and an optional trash provider use test
+ * doubles, and both readers list `$tracks` unless a test gives its own.
  * A track's "extracted" text is written to its temp path by the test, so the task reads it as
  * it would read a real extraction.
  */
@@ -75,14 +77,19 @@ trait BuildsMislabeledSubtitleTask
         return $path;
     }
 
-    /** An embedded text track whose extracted copy already holds the given text. */
-    private function track(int $id, string $language, string $text, string $extension = 'srt'): SubtitleTrack
+    /**
+     * An embedded text track whose extracted copy already holds the given text. A track of a video
+     * that is no MKV is numbered by its place among the subtitles, with its stream's index as
+     * `$streamOrder`.
+     */
+    private function track(int $id, string $language, string $text, string $extension = 'srt', ?int $streamOrder = null): SubtitleTrack
     {
         $track = new SubtitleTrack();
         $track->setId($id);
+        $track->setStreamOrder($streamOrder);
         $track->setLanguage($language);
         $track->setExtension($extension);
-        $track->setSubtitleFile(new SubtitleFile($this->file('track' . $id . '.' . $extension, $text), new SubtitleCleanerFileData()));
+        $track->setSubtitleFile(new SubtitleFile($this->file('track' . $id . ($extension !== '' ? '.' . $extension : ''), $text), new SubtitleCleanerFileData()));
 
         return $track;
     }
@@ -100,6 +107,7 @@ trait BuildsMislabeledSubtitleTask
         string $trashDir = '',
         ?SubtitleTrackProvider $trackProvider = null,
         ?TrashPathProvider $trashPathProvider = null,
+        ?ContainerSubtitleTracks $containerTracks = null,
     ): CheckSubtitleLanguages {
         $config = self::createStub(Config::class);
         $config->method('getTrashDir')->willReturn($trashDir);
@@ -108,6 +116,11 @@ trait BuildsMislabeledSubtitleTask
             $trackProvider = self::createStub(SubtitleTrackProvider::class);
             $trackProvider->method('getTrackCollection')
                 ->willReturn(Result::successWithObject(new SubtitleTrackCollection($tracks), 'ok'));
+        }
+
+        if ($containerTracks === null) {
+            $containerTracks = self::createStub(ContainerSubtitleTracks::class);
+            $containerTracks->method('read')->willReturn(Result::successWithObject(new SubtitleTrackCollection($tracks), 'ok'));
         }
 
         $mkvMerge = self::createStub(MkvMergeProvider::class);
@@ -144,6 +157,7 @@ trait BuildsMislabeledSubtitleTask
             $trashPathProvider ?? new FlatTrashPathProvider(static fn(): string => $trashDir),
             FileTransferFactory::sameDevice(),
             new LanguageMatcher(new LanguageUtils()),
+            $containerTracks,
         );
     }
 

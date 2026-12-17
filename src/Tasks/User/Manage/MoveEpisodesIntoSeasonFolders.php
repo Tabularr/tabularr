@@ -49,7 +49,8 @@ use App\Tasks\Contracts\Triggerable;
 
 /**
  * Moves an episode that sits loose in its series folder into the folder of its season, with its
- * subtitles and other sidecars, and keeps its file name.
+ * subtitles and other sidecars, and keeps its file name. An episode is a video or a disc image,
+ * an ISO or IMG file, which Sonarr holds as an episode file too.
  *
  * The season comes from the file name, as a library scan reads it, so a file whose name gives no
  * season stays where it is. The folder is the one the series already has for the season, in
@@ -79,7 +80,8 @@ use App\Tasks\Contracts\Triggerable;
     icon         : 'fa-folder-tree',
     category     : 'manage',
     defaults     : [
-        'include_extensions' => ['@video'],
+        // A disc image is an episode file to Sonarr, Jellyfin, and Emby, so it moves as a video does.
+        'include_extensions' => ['@video', '@disc'],
         'skip_processed'     => false,
     ],
     optionsSchema: [],

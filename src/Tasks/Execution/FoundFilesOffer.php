@@ -58,8 +58,8 @@ final readonly class FoundFilesOffer
     public function refusal(TaskResultWording $wording): string
     {
         if ($this->clearedDays > 0) {
-            return "Tabularr cleared this dry run's list of files " . CountFormatter::withNoun($this->clearedDays, 'day', 'days')
-                . ' after it finished, as set on ' . SettingsPath::Tasks->value . ', so it no longer knows every file the dry run found.';
+            return "Tabularr cleared this dry run's list of " . $wording->itemNoun(2) . ' ' . CountFormatter::withNoun($this->clearedDays, 'day', 'days')
+                . ' after it finished, as set on ' . SettingsPath::Tasks->value . ', so it no longer knows every ' . $wording->itemNoun(1) . ' the dry run found.';
         }
 
         return $this->noneChecked
@@ -67,10 +67,10 @@ final readonly class FoundFilesOffer
             : '';
     }
 
-    /** The question the button asks before it runs, which says which files it takes. */
+    /** The question the button asks before it runs, which says which files, or folders, seasons, or titles, it takes. */
     public function question(TaskResultWording $wording, int $dryRunId): string
     {
         return 'The task runs for real on the ' . $wording->items($this->count) . ' that dry run #' . $dryRunId
-            . ' would change, failed on, or put off, and checks each one again first, so one that changed since then is handled as it is now. No other file is read.';
+            . ' would change, failed on, or put off, and checks each one again first, so one that changed since then is handled as it is now. No other ' . $wording->itemNoun(1) . ' is read.';
     }
 }
