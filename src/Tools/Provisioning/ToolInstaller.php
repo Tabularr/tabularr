@@ -132,7 +132,9 @@ final class ToolInstaller
         // models are larger than its programs.
         $total = $download->totalBytes();
         $done = 0;
-        $progress = $onProgress === null ? null : static function (int $received, int $expected) use (&$done, $total, $onProgress): void {
+        // A package with no files beside its archive reports the downloader's own figures, as it
+        // always has.
+        $progress = $onProgress === null || $download->files === [] ? $onProgress : static function (int $received, int $expected) use (&$done, $total, $onProgress): void {
             $onProgress($done + $received, $total);
         };
         $downloaded = $this->downloader->download($download, $archivePath, $progress);

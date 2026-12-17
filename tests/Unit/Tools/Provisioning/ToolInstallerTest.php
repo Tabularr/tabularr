@@ -786,6 +786,22 @@ final class ToolInstallerTest extends TestCase
         self::assertFalse($installer->isCurrent($download), 'a copy whose model is gone is installed again');
     }
 
+    /** A package with files beside its archive reports one progress over every byte it downloads. */
+    public function testTheProgressOfAPackageWithFilesCountsEveryDownload(): void
+    {
+        $seen = [];
+        $installer = new ToolInstaller(
+            $this->downloaderYielding('payload'),
+            $this->extractorPlanting(['bin/tool.exe' => 'binary']),
+            resultHandler: new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger()),
+        );
+
+        self::assertTrue($installer->install($this->withFile(hash('sha256', 'payload')), static function (int $received, int $expected) use (&$seen): void {
+            $seen[] = [$received, $expected];
+        })->isSuccess());
+        self::assertSame([[7, 14], [14, 14]], $seen);
+    }
+
     /** A pinned file whose SHA-256 differs installs nothing. */
     public function testAPinnedFileWhoseHashDiffersRefusesTheInstall(): void
     {
