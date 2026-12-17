@@ -438,7 +438,8 @@ mapper lays them under a run's own options.
   edited with its pencil, a Fix change left out with Undo, or the Edit step's cues, asks before
   the dialog closes, with Discard Edits and Keep Editing. `hasUnsavedEdits()` of
   `subtitle-step-table.js` answers it, and the dialog's close guard in `subtitle-tree.js` asks
-  `discardEditsBeforeClose()` before it discards received files. Escape in a text box of the
+  `discardEditsBeforeClose()` before it discards received files. Back asks the same through
+  `leaveStepAsking()`, because returning to the list drops the step's edits. Escape in a text box of the
   dialog only leaves the box, because `leaveTextBoxesOnEscape()` gives a focused box an Escape
   layer of its own, and a cue's box of the Edit step puts back what it held.
 - A step folds the fields its task folds. More Options holds them, as Advanced does in Run Task,

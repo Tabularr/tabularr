@@ -193,7 +193,7 @@ final class StagedOutputRepositoryTest extends TestCase
     {
         $repository = $this->repository();
         $split = $this->stageOne($repository, TaskKeys::of(SplitMultiEpisodeFile::class), 40)->getValue();
-        $this->stageOne($repository, TaskKeys::of(ConvertToMkv::class), 41);
+        self::assertTrue($this->stageOne($repository, TaskKeys::of(ConvertToMkv::class), 41)->isSuccess());
 
         self::assertSame($split, $repository->findWaitingFor(TaskKeys::of(SplitMultiEpisodeFile::class), 40)->getValue()?->id);
         self::assertNull($repository->findWaitingFor(TaskKeys::of(SplitMultiEpisodeFile::class), 41)->getValue());
