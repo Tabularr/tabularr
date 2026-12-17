@@ -599,6 +599,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A run on named files lists a file that was deleted since.** A run started on named files,
+  such as Run for Real on the files a dry run found, Retry Failed, or a run a connection starts for an
+  imported file, now lists such a file as *File not found* under *Blocked* and counts it, where only
+  the run's log said it gave up on the file. A run from the command line names it and fails it, as
+  before.
+
+- **Library — The Library Scan dialog's finished rows say what they read.** A Jellyfin or Emby row
+  whose read ended while another server still read kept "Finishing up" beside its name until the
+  whole scan ended, and it now says what it read, such as "4 titles, 4 files", as soon as its read
+  ends. A Sonarr, Radarr, or Lidarr row that read in two passes said, for example, "Radarr read 7
+  all but the unfinished libraries, then 162 titles not yet answered.", and it now says "Radarr
+  read 7 titles in every library but the unfinished ones, then 162 titles not yet answered."
 - **Tasks — A staged split or join that a person adjusts is never lost when the new run fails.**
   Adjust Cuts and Choose Parts with Install at Once, and Run Again with Other Options on a split or a
   join that installs at once, now leave the output that waits in Staged Files as it was until the
