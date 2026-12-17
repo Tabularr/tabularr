@@ -87,6 +87,8 @@ final class RecentChangesSyncTest extends TestCase
     private array $connections;
     /** @var list<string> the library paths Tabularr reads */
     private array $libraryPaths = [];
+    /** @var list<string> the verbose lines the sync logged */
+    private array $verbose = [];
 
     protected function setUp(): void
     {
@@ -2360,6 +2362,21 @@ final class RecentChangesSyncTest extends TestCase
         self::assertSame([['/lib/New Film'], ['/lib/Later Film']], $queued, 'the change the run recorded is still recorded');
     }
 
+    /** A scan's line about what it read counts one folder and many folders in whole sentences. */
+    public function testAScansLineCountsTheFoldersItsChangesName(): void
+    {
+        $this->connections = [self::connection('emby_main', 'emby')];
+        $this->storeCursor(self::NOW - 900, [], 'emby_main');
+        $this->scanQueue->method('queue')->willReturn(Result::successWithInt(81));
+        $this->answers[] = Result::successWithObject(new ConnectionChangePage([
+            new ConnectionChange('b:e', null, ['/lib/New Film/Film.mkv'], titleItemId: 'movie-7'),
+        ], self::NOW - 30, ['user' => 'u']));
+
+        $this->sync()->readForScan($this->connections[0], ScanFence::everyLibrary(), self::NOW);
+
+        self::assertContains('A scan read 1 recent change of Emby up to the present: 0 titles to read in the scan, and 1 folder that Tabularr does not hold.', $this->verbose);
+    }
+
     /** The runtime database takes writes of a cursor again. */
     private function allowCursorWrites(): void
     {
@@ -2530,6 +2547,9 @@ final class RecentChangesSyncTest extends TestCase
         $database = self::createStub(MainDatabase::class);
         $database->method('getDb')->willReturn($this->db);
         $logger = self::createStub(LoggerInterface::class);
+        $logger->method('verbose')->willReturnCallback(function (string $message): void {
+            $this->verbose[] = $message;
+        });
         $titles = self::createStub(TitlePathResolver::class);
         $titles->method('getTitlePath')->willReturnCallback(static function (string $path): string {
             $parts = explode('/', $path);
