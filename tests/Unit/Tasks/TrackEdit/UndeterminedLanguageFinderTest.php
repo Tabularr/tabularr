@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\TrackEdit;
 
 use App\Core\Utils\LanguageUtils;
+use App\MediaProcessing\SpokenLanguage\HeardLanguage;
 use App\Tasks\TrackEdit\StreamKind;
 use App\Tasks\TrackEdit\TrackFileSnapshot;
 use App\Tasks\TrackEdit\TrackFlagState;
@@ -104,5 +105,39 @@ final class UndeterminedLanguageFinderTest extends TestCase
         self::assertTrue($unconfirmed->isSet(true));
         self::assertFalse($contradicted->isSet(true));
         self::assertFalse($unknown->isSet(true));
+    }
+
+    /** @return iterable<string, array{list<TrackSnapshot>, string, list<string>, string, ?string, ?string, bool, bool}> */
+    public static function heardCases(): iterable
+    {
+        yield 'the original the media manager confirms' => [[self::track(1, 'und')], 'ja', ['Japanese'], 'Film.mkv', 'ja', 'ja', true, false];
+        yield 'another language than the media manager lists' => [[self::track(1, 'und')], 'ja', ['Japanese'], 'Film.mkv', 'de', 'ja', false, true];
+        yield 'the language the media manager names for a dub' => [[self::track(1, 'und')], 'en', ['German'], 'Film.mkv', 'de', 'de', true, false];
+        yield 'another language than the file name names' => [[self::track(1, 'und')], 'en', ['English'], 'Film.2001.GERMAN.1080p.mkv', 'fr', 'en', false, true];
+        yield 'the original in a file named MULTI' => [[self::track(1, 'und')], 'en', [], 'Film.2001.MULTI.1080p.mkv', 'en', 'en', false, true];
+        yield 'another language in a file named MULTI' => [[self::track(1, 'und')], 'en', [], 'Film.2001.MULTI.1080p.mkv', 'fr', 'fr', true, false];
+        yield 'a dub nothing lists' => [[self::track(1, 'und')], 'ja', [], 'Film.mkv', 'ko', 'ko', true, false];
+        yield 'a commentary' => [[self::track(1, 'en'), self::track(2, 'und', 'Commentary')], 'ja', [], 'Film.mkv', 'en', 'en', true, false];
+        yield 'one of two undetermined tracks' => [[self::track(1, 'und'), self::track(2, 'und')], 'ja', [], 'Film.mkv', 'ja', 'ja', true, false];
+        yield 'nothing heard' => [[self::track(1, 'und')], 'ja', ['Japanese'], 'Film.mkv', null, 'ja', true, false];
+    }
+
+    /**
+     * What the speech language model hears confirms the track, unless a source names a different
+     * language for it, and a model that hears nothing leaves the library's answer as it was.
+     *
+     * @param list<TrackSnapshot> $tracks
+     * @param list<string> $managers
+     */
+    #[DataProvider('heardCases')]
+    public function testWhatTheModelHearsConfirmsTheTrackUnlessASourceNamesAnother(array $tracks, string $original, array $managers, string $name, ?string $heard, ?string $language, bool $confirmed, bool $contradicted): void
+    {
+        $utils = new LanguageUtils();
+        $finder = new UndeterminedLanguageFinder(new TrackLanguageNormalizer($utils), $utils, new TrackRoleDetector());
+        $answers = self::find($tracks, $original, $managers, $name);
+        $answer = $finder->withHeard($answers[array_key_last($answers)], $heard === null ? HeardLanguage::nothing('none of 3 stretches of the track held enough speech') : HeardLanguage::heard($heard, [$heard, $heard]));
+
+        self::assertSame([$language, $confirmed, $contradicted, $heard, true], [$answer->language, $answer->confirmed, $answer->contradicted, $answer->heard, $answer->listened]);
+        self::assertSame($heard !== null && $contradicted, $answer->disagrees());
     }
 }

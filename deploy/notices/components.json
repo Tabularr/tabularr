@@ -599,7 +599,7 @@
     {
       "title": "Media tools the other packages install but do not ship",
       "intro": [
-        "No other package carries these programs. On Windows, Settings → Media Tools downloads each one from its publisher at the version below and installs it unchanged, with the license file its archive holds. On Linux the package manager installs them, with the distribution's copyright files, and on macOS Homebrew does."
+        "No other package carries these programs. On Windows, Settings → Media Tools downloads each one from its publisher at the version below and installs it unchanged, with the license file its archive holds. On Linux the package manager installs them, with the distribution's copyright files, and on macOS Homebrew does. dovi_tool and the speech language model are the exceptions: no package manager carries them, so Settings → Media Tools downloads them from their publishers on every system, the speech language model only when a person installs it."
       ],
       "components": [
         {
@@ -619,6 +619,38 @@
           "what": "Reads the codec, language and format of every track.",
           "license": "BSD-2-Clause", "url": "https://mediaarea.net/MediaInfo",
           "source": "https://mediaarea.net/en/MediaInfo/Download/Source"
+        },
+        {
+          "name": "sherpa-onnx",
+          "version": "2.0.4 on Windows, Linux, and macOS",
+          "what": "Finds the speech in an audio track and names its language, for Set Languages of Undetermined Audio Tracks.",
+          "license": "Apache-2.0",
+          "url": "https://github.com/k2-fsa/sherpa-onnx",
+          "source": "https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.4"
+        },
+        {
+          "name": "ONNX Runtime, inside sherpa-onnx's archive",
+          "version": "the one sherpa-onnx 2.0.4 ships",
+          "what": "Runs the two speech models for sherpa-onnx.",
+          "license": "MIT",
+          "url": "https://onnxruntime.ai",
+          "source": "https://github.com/microsoft/onnxruntime"
+        },
+        {
+          "name": "Whisper base, multilingual, in sherpa-onnx's int8 export",
+          "version": "revision bb53ee2 of csukuangfj/sherpa-onnx-whisper-base",
+          "what": "Names the language of the speech in an audio track.",
+          "license": "MIT",
+          "url": "https://github.com/openai/whisper",
+          "source": "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base"
+        },
+        {
+          "name": "Silero VAD",
+          "version": "the silero_vad.onnx of sherpa-onnx's asr-models release",
+          "what": "Finds the speech in a stretch of an audio track.",
+          "license": "MIT",
+          "url": "https://github.com/snakers4/silero-vad",
+          "source": "https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models"
         }
       ]
     }

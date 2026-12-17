@@ -21,7 +21,8 @@ use FilesystemIterator;
  *
  *   1. download to staging, never into the activated directory
  *   2. verify the SHA-256, before a single entry is unpacked
- *   3. extract into staging
+ *   3. extract into staging, keep only what the package runs, and add each pinned file it needs
+ *      beside the archive, each verified as the archive is
  *   4. check that the executables the catalog promised are there
  *   5. activate by `rename()`, so a reader sees the old tree or the new one
  *   6. write the marker last, so a marker always describes a complete install
@@ -74,8 +75,11 @@ final class ToolInstaller
      */
     public function isCurrent(ToolDownload $download): bool
     {
+        $dir = ManagedToolPaths::packageDir($download->package);
+
         return $this->installedVersion($download->package) === $download->version
-            && $this->missingExecutables($download, ManagedToolPaths::packageDir($download->package)) === [];
+            && $this->missingExecutables($download, $dir) === []
+            && $this->missingFiles($download, $dir) === [];
     }
 
     /**
@@ -124,7 +128,14 @@ final class ToolInstaller
     {
         $archivePath = $stagingDir . DIRECTORY_SEPARATOR . 'download.' . $download->archiveExtension();
 
-        $downloaded = $this->downloader->download($download, $archivePath, $onProgress);
+        // The progress counts every file the package downloads, so one bar covers a package whose
+        // models are larger than its programs.
+        $total = $download->totalBytes();
+        $done = 0;
+        $progress = $onProgress === null ? null : static function (int $received, int $expected) use (&$done, $total, $onProgress): void {
+            $onProgress($done + $received, $total);
+        };
+        $downloaded = $this->downloader->download($download, $archivePath, $progress);
         if ($downloaded->isFailure()) {
             return $downloaded;
         }
@@ -160,6 +171,16 @@ final class ToolInstaller
             }
         }
 
+        $this->keepOnly($download, $sourceDir);
+        $done = $download->bytes;
+        foreach ($download->files as $file) {
+            $placed = $this->placeFile($download, $file, $sourceDir, $progress);
+            if ($placed->isFailure()) {
+                return $placed;
+            }
+            $done += $file->bytes;
+        }
+
         $missing = $this->missingExecutables($download, $sourceDir);
         if ($missing !== []) {
             return Result::unexpectedValueFailure(
@@ -184,6 +205,79 @@ final class ToolInstaller
             "Installed " . LogText::name($download->package->label()) . " " . $download->version . " into "
             . ManagedToolPaths::packageDir($download->package),
         );
+    }
+
+    /**
+     * Deletes every file of the unpacked archive that is not under a path the download keeps, so a
+     * package installs the programs it runs rather than every program its archive holds.
+     */
+    private function keepOnly(ToolDownload $download, string $sourceDir): void
+    {
+        if ($download->keep === [] || !is_dir($sourceDir)) {
+            return;
+        }
+        $files = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($sourceDir, FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST,
+        );
+        $prefixLength = strlen($sourceDir) + 1;
+        foreach ($files as $entry) {
+            if (!$entry instanceof \SplFileInfo || $entry->isDir()) {
+                continue;
+            }
+            $relative = str_replace('\\', '/', substr($entry->getPathname(), $prefixLength));
+            $kept = false;
+            foreach ($download->keep as $keep) {
+                if ($relative === $keep || str_starts_with($relative, rtrim($keep, '/') . '/')) {
+                    $kept = true;
+                    break;
+                }
+            }
+            if (!$kept) {
+                @unlink($entry->getPathname());
+            }
+        }
+    }
+
+    /**
+     * Downloads one pinned file of the package into its place in the unpacked folder, and refuses
+     * it as an archive is refused when its size or its SHA-256 is not the pinned one.
+     *
+     * @param null|callable(int, int): void $onProgress
+     * @return Result<null>
+     */
+    private function placeFile(ToolDownload $download, ToolDownloadFile $file, string $sourceDir, ?callable $onProgress): Result
+    {
+        $target = $sourceDir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $file->path);
+        if (!$this->makeDirectory(dirname($target))) {
+            return Result::fileSystemFailure('Could not create ' . LogText::path(dirname($target)) . '.');
+        }
+        $fileDownload = $download->forFile($file);
+        $downloaded = $this->downloader->download($fileDownload, $target, $onProgress);
+        if ($downloaded->isFailure()) {
+            return $downloaded;
+        }
+
+        return $this->verify($fileDownload, $target);
+    }
+
+    /**
+     * The pinned files of the package that are not in its folder, by their paths.
+     *
+     * @return list<string>
+     */
+    private function missingFiles(ToolDownload $download, string $dir): array
+    {
+        $missing = [];
+        foreach ($download->files as $file) {
+            $path = $dir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $file->path);
+            clearstatcache(true, $path);
+            if (!is_file($path) || (int) @filesize($path) !== $file->bytes) {
+                $missing[] = $file->path;
+            }
+        }
+
+        return $missing;
     }
 
     /** @return Result<null> */

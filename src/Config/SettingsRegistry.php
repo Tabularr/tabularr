@@ -855,6 +855,8 @@ final class SettingsRegistry
         'tools.mkvextract_path' => ['type' => 'string', 'category' => 'server', 'default' => '', 'store' => self::STORE_FILE, 'advanced' => true],
         'tools.mkvpropedit_path' => ['type' => 'string', 'category' => 'server', 'default' => '', 'store' => self::STORE_FILE, 'advanced' => true],
         'tools.dovi_tool_path' => ['type' => 'string', 'category' => 'server', 'default' => '', 'store' => self::STORE_FILE, 'advanced' => true],
+        'tools.sherpa_onnx_vad_path' => ['type' => 'string', 'category' => 'server', 'default' => '', 'store' => self::STORE_FILE, 'advanced' => true],
+        'tools.sherpa_onnx_language_id_path' => ['type' => 'string', 'category' => 'server', 'default' => '', 'store' => self::STORE_FILE, 'advanced' => true],
         // The folders a person at the server trusts to hold tools, as a JSON list. No page offers it.
         'tools.trusted_folders' => ['type' => 'json', 'category' => 'server', 'default' => '[]', 'store' => self::STORE_FILE],
         // Sign out after this many idle minutes. Zero never signs out.

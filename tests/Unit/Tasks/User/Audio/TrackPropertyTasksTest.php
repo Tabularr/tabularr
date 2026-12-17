@@ -18,6 +18,8 @@ use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoText;
 use App\MediaInfo\Models\MediaInfoVideo;
 use App\MediaInfo\Services\MediaInfoService;
+use App\MediaProcessing\SpokenLanguage\HeardLanguage;
+use App\MediaProcessing\SpokenLanguage\SpokenLanguageListener;
 use App\MediaManager\Models\MediaManagerFileRecord;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -159,7 +161,7 @@ final class TrackPropertyTasksTest extends TestCase
      * @param array<string, mixed> $options
      * @return Result<ProcessOutcome>
      */
-    private function setLanguages(MediaInfoRecord $record, ?string $original, array $managerLanguages, array $options = [], bool $dry = false, string $name = 'Movie (2001).mkv'): Result
+    private function setLanguages(MediaInfoRecord $record, ?string $original, array $managerLanguages, array $options = [], bool $dry = false, string $name = 'Movie (2001).mkv', ?HeardLanguage $heard = null): Result
     {
         $this->set = [];
         [$config, $logger] = self::config($dry);
@@ -184,9 +186,22 @@ final class TrackPropertyTasksTest extends TestCase
             $utils,
             $options_,
             \Tests\Support\Tasks\LiveFileQueryFactory::create(),
+            self::listener($heard),
         );
 
         return $task->processItem(self::file($name));
+    }
+
+    /** A speech language model that is not installed, or one that hears `$heard` in every track. */
+    private static function listener(?HeardLanguage $heard): SpokenLanguageListener
+    {
+        $listener = self::createStub(SpokenLanguageListener::class);
+        $listener->method('isInstalled')->willReturn($heard !== null);
+        if ($heard !== null) {
+            $listener->method('listen')->willReturn(Result::successWithObject($heard));
+        }
+
+        return $listener;
     }
 
     private static function outcome(mixed $result): ProcessOutcome
@@ -384,6 +399,45 @@ final class TrackPropertyTasksTest extends TestCase
         $outcome = self::outcome($this->setLanguages(self::record([self::audio(1, 'en')]), 'English', ['English']));
 
         self::assertSame('No audio track is undetermined', $outcome->report?->summary);
+    }
+
+    /** The model hears a language other than the title's original one, which confirms it, as a dub's would be. */
+    public function testALanguageTheModelHearsIsSetWhenItIsNotTheOriginalOne(): void
+    {
+        $outcome = self::outcome($this->setLanguages(self::record([self::audio(1, 'und', format: 'AAC')]), 'Japanese', [], heard: HeardLanguage::heard('ko', ['ko', 'ko', 'ko'])));
+
+        self::assertSame(['101 language=ko'], $this->set);
+        self::assertSame('Set the language of 1 audio track to Korean', $outcome->report?->summary);
+        self::assertStringContainsString('Tabularr heard this language in the track', (string) $outcome->report->toJson());
+    }
+
+    /** The model confirms the original language where no media manager lists the file. */
+    public function testTheModelConfirmsTheOriginalLanguageWhereNothingElseDoes(): void
+    {
+        self::outcome($this->setLanguages(self::record([self::audio(1, '', format: 'AAC')]), 'Japanese', [], heard: HeardLanguage::heard('ja', ['ja', 'ja'])));
+
+        self::assertSame(['101 language=ja'], $this->set);
+    }
+
+    /** A track where the model and the media manager name different languages is left, and its line names both. */
+    public function testATrackWhereTheModelAndTheMediaManagerDisagreeIsLeftWithBoth(): void
+    {
+        $outcome = self::outcome($this->setLanguages(self::record([self::audio(1, 'und', format: 'AAC')]), 'Japanese', ['Japanese'], ['set_unconfirmed' => true], heard: HeardLanguage::heard('de', ['de', 'de', 'de'])));
+
+        self::assertSame([], $this->set);
+        self::assertStringContainsString('Left Audio 1', implode("\n", self::lines($outcome)));
+        self::assertStringContainsString('undetermined. Tabularr heard German in it, but the media manager lists the file in Japanese.', implode("\n", self::lines($outcome)));
+    }
+
+    /** A track the model hears nothing clear in keeps the library's answer, and its line says why. */
+    public function testATrackTheModelCannotHearKeepsTheLibrarysAnswer(): void
+    {
+        $left = self::outcome($this->setLanguages(self::record([self::audio(1, '', format: 'AAC')]), 'Japanese', [], heard: HeardLanguage::nothing('none of 7 stretches of the track held enough speech')));
+        self::assertSame([], $this->set);
+        self::assertStringContainsString('Tabularr could not hear its language, because none of 7 stretches of the track held enough speech.', implode("\n", self::lines($left)));
+
+        self::outcome($this->setLanguages(self::record([self::audio(1, 'und', format: 'AAC')]), 'Japanese', ['Japanese'], heard: HeardLanguage::nothing('its stretches sounded like different languages')));
+        self::assertSame(['101 language=ja'], $this->set, 'the media manager still confirms the original language');
     }
 
     public function testADryRunWouldSetTheConfirmedLanguage(): void
