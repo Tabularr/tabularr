@@ -1,6 +1,6 @@
 # The desktop window's own tests, on a change that can reach them. They compile in the image the
-# Linux packages' window is built in, so they cover the Linux half of the code. The Windows and
-# macOS halves compile on the maintainer's machines.
+# Linux packages' window is built in, so they cover the Linux half of the code. The Windows half
+# compiles on the maintainer's machines, and the macOS half in runtimes.yml on GitHub's macOS runner.
 name: Desktop window
 
 on:
