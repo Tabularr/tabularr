@@ -113,6 +113,31 @@ final class LateClockLengthTest extends TestCase
         self::assertSame(2400, $record->general?->frameCount);
     }
 
+    /**
+     * A long variable frame rate MP4 keeps the frames MediaInfo counted, because its frame rate is
+     * that count over the track's own length rounded to three decimals: two hours of 172,805 frames
+     * read 24.001 frames a second, whose product with 7,200 s is 172,807.
+     */
+    public function testALongVariableFrameRateMp4KeepsTheFramesMediaInfoCounted(): void
+    {
+        $json = self::withTracks(self::json('mp4-edit-list-at-10-minutes.json'), static function (array $track): array {
+            if (in_array($track['@type'] ?? null, ['General', 'Video'], true)) {
+                $track['FrameCount'] = '172805';
+                $track['FrameRate'] = '24.001';
+            }
+            if (($track['@type'] ?? null) === 'Video') {
+                $track['FrameRate_Mode'] = 'VFR';
+                $track['Source_Duration'] = '7200.000';
+            }
+
+            return $track;
+        });
+        $record = (new MediaInfoJsonParser(self::createStub(LoggerInterface::class), new LanguageUtils(), new MusicTagNormalizer()))->parse($json, 1, 0, 0);
+
+        self::assertSame(172805, $record->videoTracks[0]->frameCount ?? null);
+        self::assertSame(172805, $record->general?->frameCount);
+    }
+
     /** A track that gives its delay keeps it and its length, whatever it gives as its source's. */
     public function testATrackThatGivesItsDelayKeepsItsOwnTimes(): void
     {

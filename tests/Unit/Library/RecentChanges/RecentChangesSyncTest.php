@@ -395,7 +395,7 @@ final class RecentChangesSyncTest extends TestCase
         self::assertSame([['jellyfin_main', self::NOW - 60, '["9:' . (self::NOW - 60) . '"]'], ['plex_main', self::NOW - 900, '[]']], $this->cursorRows());
         self::assertSame(['Plex'], array_keys($outcome->failed));
         self::assertSame(1, $outcome->titlesRead, 'only the read that finished counts');
-        self::assertStringContainsString('Reading again the 1 title that the recent changes of Plex name failed on 1 page, so the next run reads these changes again.', $outcome->sentence());
+        self::assertStringContainsString('Plex did not answer 1 of the requests for the 1 title its recent changes name, so the next run reads those changes again.', $outcome->sentence());
     }
 
     public function testACursorWaitsWhenTheScanItAskedForCouldNotBeQueued(): void
@@ -640,6 +640,30 @@ final class RecentChangesSyncTest extends TestCase
             'Reading 355 titles again from Jellyfin and Emby.',
             'Reading titles again from Jellyfin and Emby: 12 of 355.',
         ], $said);
+    }
+
+    /**
+     * A media server that did not answer some of the requests for the titles the run read by
+     * themselves after the last connection, such as a 5xx twice, a timeout, or a server that
+     * stopped during the reads, makes the run end with errors, and its closing sentence names the
+     * server, how many requests it did not answer, and that the next run reads those titles again.
+     */
+    public function testARunWhoseTitleReadsWereNotAnsweredEndsWithErrors(): void
+    {
+        $this->storeCursor(self::NOW - 900, []);
+        $this->answers[] = Result::successWithObject(new ConnectionChangePage([]));
+        $this->serverWaits->expects(self::once())->method('runLibraryWaits')->willReturnCallback(static function (mixed $changes, ?\Closure $listenerFor, ?\Closure $unanswered): int {
+            self::assertNotNull($unanswered);
+            $unanswered('Lab Jellyfin', 10);
+
+            return 0;
+        });
+
+        $outcome = $this->sync()->run(self::NOW);
+
+        self::assertTrue($outcome->hasErrors());
+        self::assertStringContainsString('Lab Jellyfin did not answer 10 of the requests for the titles it read by themselves, so the next run reads those titles again.', $outcome->sentence());
+        self::assertStringNotContainsString('Read 0 titles again', $outcome->sentence());
     }
 
     /** A run stopped before its end leaves the waiting titles for the next run. */
