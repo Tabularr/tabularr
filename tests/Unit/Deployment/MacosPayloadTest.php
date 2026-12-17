@@ -30,8 +30,14 @@ final class MacosPayloadTest extends TestCase
         $macos = $pin['macos'] ?? null;
         self::assertIsArray($macos);
         self::assertSame('frankenphp-mac-arm64', $macos['asset'] ?? null);
-        self::assertIsString($macos['sha256'] ?? null);
-        self::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $macos['sha256']);
+        // Between a move of the recipe and GitHub's macOS build the pin says why it names no file.
+        if (isset($macos['pending'])) {
+            self::assertIsString($macos['pending']);
+            self::assertArrayNotHasKey('sha256', $macos);
+        } else {
+            self::assertIsString($macos['sha256'] ?? null);
+            self::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $macos['sha256']);
+        }
         self::assertStringContainsString("'macos'", (string) file_get_contents(self::root() . '/deploy/check-frankenphp-pin.php'));
     }
 
@@ -172,14 +178,14 @@ final class MacosPayloadTest extends TestCase
         self::assertIsArray($pin);
         self::assertIsArray($pin['macos'] ?? null);
         $inputs = [
-            'the macOS FrankenPHP in deploy/frankenphp.json' => $pin['macos']['sha256'] ?? null,
+            'the macOS FrankenPHP in deploy/frankenphp.json' => $pin['macos']['sha256'] ?? (isset($pin['macos']['pending']) ? 'pending' : null),
             'deploy/macos/server-bundle/Info.plist'          => hash_file('sha256', self::root() . '/deploy/macos/server-bundle/Info.plist'),
             'desktop/icons/icon.icns'                        => hash_file('sha256', self::root() . '/desktop/icons/icon.icns'),
         ];
 
         self::assertSame(
             [
-                'the macOS FrankenPHP in deploy/frankenphp.json' => 'bea2da929c4f3e903c41566056b4f1ec7631a3d20b573fa36df42ec276ad9c6e',
+                'the macOS FrankenPHP in deploy/frankenphp.json' => 'pending',
                 'deploy/macos/server-bundle/Info.plist'          => '6d36c3739ed47c1a78e76bae2b55822d1938243c7ba57aa17d003c8c426602de',
                 'desktop/icons/icon.icns'                        => '4a271ed6bfb88cac7d905d62321ff5099c4a2d71a449a22300a05dbe0f7335af',
             ],

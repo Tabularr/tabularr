@@ -1,9 +1,9 @@
 {
     "frankenphp": {
-        "version": "1.14.1",
+        "version": "1.14.2",
         "repository": "https://github.com/php/frankenphp.git",
-        "tag": "v1.14.1",
-        "commit": "5254154b4d361a40eb8ba938d7989e53b54fd1b7"
+        "tag": "v1.14.2",
+        "commit": "8a98937b7884166142b1afa02639fc14145cc34e"
     },
     "static_php_cli": {
         "repository": "https://github.com/crazywhalecc/static-php-cli.git",
@@ -22,7 +22,7 @@
     },
     "caddy_modules": [
         "github.com/dunglas/caddy-cbrotli@v1.0.1",
-        "github.com/dunglas/mercure/caddy@v1.1.7",
+        "github.com/dunglas/mercure/caddy@v1.1.9",
         "github.com/dunglas/vulcain/caddy@v1.4.6"
     ],
     "libraries": ["brotli", "bzip2", "freetype", "libavif", "libcares", "libjpeg", "libwebp", "libxml2", "nghttp2", "nghttp3", "ngtcp2", "watcher", "zstd"],
@@ -134,41 +134,41 @@
             }
         },
         "go-xcaddy": {
-            "version": "1.27.4",
+            "version": "1.27.5",
             "platforms": {
                 "linux-x86_64": {
-                    "url": "https://go.dev/dl/go1.27.4.linux-amd64.tar.gz",
-                    "sha256": "7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840",
+                    "url": "https://go.dev/dl/go1.27.5.linux-amd64.tar.gz",
+                    "sha256": "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91",
                     "spc": {
                         "lock_type": "binary",
                         "cache_type": "archive",
-                        "filename": "go1.27.4.linux-amd64.tar.gz",
+                        "filename": "go1.27.5.linux-amd64.tar.gz",
                         "extract": "{pkg_root_path}/go-xcaddy",
-                        "hash": "65a9177f607320c8d70096c12a883b6da496c268",
+                        "hash": "f1a13ea590bd01b130c963c985d279ee228a39a9",
                         "time": 0,
-                        "version": "go1.27.4",
+                        "version": "go1.27.5",
                         "config": {
-                            "url": "https://go.dev/dl/go1.27.4.linux-amd64.tar.gz",
-                            "version": "go1.27.4"
+                            "url": "https://go.dev/dl/go1.27.5.linux-amd64.tar.gz",
+                            "version": "go1.27.5"
                         },
                         "downloader": null,
                         "platform": "linux-x86_64"
                     }
                 },
                 "linux-aarch64": {
-                    "url": "https://go.dev/dl/go1.27.4.linux-arm64.tar.gz",
-                    "sha256": "3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92",
+                    "url": "https://go.dev/dl/go1.27.5.linux-arm64.tar.gz",
+                    "sha256": "6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb",
                     "spc": {
                         "lock_type": "binary",
                         "cache_type": "archive",
-                        "filename": "go1.27.4.linux-arm64.tar.gz",
+                        "filename": "go1.27.5.linux-arm64.tar.gz",
                         "extract": "{pkg_root_path}/go-xcaddy",
-                        "hash": "80c0deda6fbec5976137edafc02a82366e9ceda8",
+                        "hash": "e4653a28fdf79366864b69ccbf52cb1561cbbc8e",
                         "time": 0,
-                        "version": "go1.27.4",
+                        "version": "go1.27.5",
                         "config": {
-                            "url": "https://go.dev/dl/go1.27.4.linux-arm64.tar.gz",
-                            "version": "go1.27.4"
+                            "url": "https://go.dev/dl/go1.27.5.linux-arm64.tar.gz",
+                            "version": "go1.27.5"
                         },
                         "downloader": null,
                         "platform": "linux-aarch64"

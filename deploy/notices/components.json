@@ -291,18 +291,18 @@
       "title": "FrankenPHP, the runtime",
       "rpm": true,
       "intro": [
-        "The .deb, the .rpm, the Arch package and the container image carry a FrankenPHP built from FrankenPHP 1.14.1's source by deploy/linux/build-frankenphp.sh, under runtime/frankenphp/ in the packages and at /usr/local/bin/frankenphp in the image. It is FrankenPHP's own static build with only the PHP extensions Tabularr declares, from the sources deploy/linux/frankenphp-build.json pins, built for x86_64 for the packages and the amd64 image and for aarch64 for the arm64 image. deploy/frankenphp.json pins the SHA-256 of each.",
+        "The .deb, the .rpm, the Arch package and the container image carry a FrankenPHP built from FrankenPHP 1.14.2's source by deploy/linux/build-frankenphp.sh, under runtime/frankenphp/ in the packages and at /usr/local/bin/frankenphp in the image. It is FrankenPHP's own static build with only the PHP extensions Tabularr declares, from the sources deploy/linux/frankenphp-build.json pins, built for x86_64 for the packages and the amd64 image and for aarch64 for the arm64 image. deploy/frankenphp.json pins the SHA-256 of each.",
         "The Mac app carries a FrankenPHP built from the same sources by deploy/macos/build-frankenphp.sh, with the same PHP extensions, under Tabularr.app's Resources/server/runtime/. The Windows installer carries an unmodified FrankenPHP release, under runtime\\frankenphp\\. deploy/frankenphp.json pins its version and its SHA-256 for each platform. The Windows installer ships only the extension DLLs deploy/php.windows.ini loads.",
         "Each binary is FrankenPHP, PHP, Caddy and the Go modules of the next section, linked with the C libraries of the sections after it.",
-        "A Tabularr release also publishes the two runtimes a build needs and cannot make on every system, the Windows zip as FrankenPHP released it and the macOS binary this project built. This file is published beside them. The sources of the Windows zip are in frankenphp-1.14.1-windows-sources.tar: FrankenPHP, PHP with its libmbfl and libbcmath, and every library under the GNU LGPL the zip holds. Every source of the macOS binary, with the recipe it is built from, is in frankenphp-mac-arm64-sources.tar."
+        "A Tabularr release also publishes the two runtimes a build needs and cannot make on every system, the Windows zip as FrankenPHP released it and the macOS binary this project built. This file is published beside them. The sources of the Windows zip are in frankenphp-1.14.2-windows-sources.tar: FrankenPHP, PHP with its libmbfl and libbcmath, and every library under the GNU LGPL the zip holds. Every source of the macOS binary, with the recipe it is built from, is in frankenphp-mac-arm64-sources.tar."
       ],
       "components": [
         {
-          "name": "FrankenPHP", "version": "1.14.1",
+          "name": "FrankenPHP", "version": "1.14.2",
           "what": "Runs Tabularr, serves its pages and keeps its PHP workers warm between requests.",
           "where": "runtime/frankenphp/",
           "license": "MIT", "url": "https://frankenphp.dev",
-          "source": "https://github.com/php/frankenphp/releases/tag/v1.14.1",
+          "source": "https://github.com/php/frankenphp/releases/tag/v1.14.2",
           "texts": [{"file": "texts/frankenphp.LICENSE"}]
         },
         {
@@ -454,7 +454,7 @@
       "rpm": true,
       "generated": "go",
       "intro": [
-        "The packages that carry FrankenPHP. These are the Go modules the Linux and macOS runtimes and the FrankenPHP 1.14.1 release for Windows link, read from each binary's own build record, with Caddy, Mercure and Vulcain among them. Each text is the module's own license file at the version it links, and a NOTICE file follows the license it belongs to.",
+        "The packages that carry FrankenPHP. These are the Go modules the Linux and macOS runtimes and the FrankenPHP 1.14.2 release for Windows link, read from each binary's own build record, with Caddy, Mercure and Vulcain among them. Each text is the module's own license file at the version it links, and a NOTICE file follows the license it belongs to.",
         "Mercure and Vulcain are under the GNU Affero General Public License, version 3, the license of Tabularr itself, whose full text is in LICENSE beside this file."
       ]
     },
@@ -462,7 +462,7 @@
       "title": "C libraries inside the Linux runtime",
       "rpm": true,
       "intro": [
-        "The .deb, the .rpm, the Arch package and the container image on both architectures. deploy/linux/build-frankenphp.sh builds the runtime with StaticPHP, as FrankenPHP's releases are built, from FrankenPHP 1.14.1 and PHP 8.6.1 with only the extensions Tabularr declares, and links the libraries below into the one file. The list is the build's own linker command. deploy/linux/frankenphp-build.json pins each library's version, and its source by SHA-256 or commit.",
+        "The .deb, the .rpm, the Arch package and the container image on both architectures. deploy/linux/build-frankenphp.sh builds the runtime with StaticPHP, as FrankenPHP's releases are built, from FrankenPHP 1.14.2 and PHP 8.6.1 with only the extensions Tabularr declares, and links the libraries below into the one file. The list is the build's own linker command. deploy/linux/frankenphp-build.json pins each library's version, and its source by SHA-256 or commit.",
         "Each entry prints the library's own license file at that version, which carries its copyright lines, or gives those lines from the library's source above a canonical text in the appendix.",
         "The libraries under the GNU LGPL are GNU libiconv, which PHP's iconv extension links, and libmbfl, which PHP's mbstring carries. curl is built without international domain names, LDAP, SSH, and Kerberos, so it links no LGPL library. The GNU C++ library is under the GPL with the GCC Runtime Library Exception. Each release publishes frankenphp-linux-x86_64-sources.tar beside the Linux packages and frankenphp-linux-aarch64-sources.tar beside the arm64 image. Each holds every source archive its runtime was built from, the recipe and both build scripts, so you can build the runtime again with a changed library, as docs/PACKAGING.md \"The sources a release publishes\" describes."
       ],
@@ -503,7 +503,7 @@
       "title": "Windows installer extras",
       "intro": [
         "The Windows installer. The FrankenPHP release for Windows is a folder of PHP's own Windows build: php8ts.dll, the DLLs of its extensions and the libraries they link, such as OpenSSL, ICU, libssh2, nghttp2 and Brotli. The installer keeps the extensions deploy/php.windows.ini loads and the libraries they need. PHP's license.txt and readme-redist-bins.txt sit beside them in runtime\\frankenphp\\ and carry those libraries' notices.",
-        "php8ts.dll and the extensions link libraries under the GNU LGPL: GNU libiconv, libheif, which php_gd.dll links, and PHP's own libmbfl and libbcmath. The FrankenPHP release zip, which a Tabularr release publishes for people who build its packages, also holds GLib, Enchant with Hunspell, GNU gettext's libintl, QDBM, and MPIR, which the installer leaves out. Their license texts are in the readme-redist-bins.txt inside that zip, and the sources of them all are in the same release, in frankenphp-1.14.1-windows-sources.tar.",
+        "php8ts.dll and the extensions link libraries under the GNU LGPL: GNU libiconv, libheif, which php_gd.dll links, and PHP's own libmbfl and libbcmath. The FrankenPHP release zip, which a Tabularr release publishes for people who build its packages, also holds GLib, Enchant with Hunspell, GNU gettext's libintl, QDBM, and MPIR, which the installer leaves out. Their license texts are in the readme-redist-bins.txt inside that zip, and the sources of them all are in the same release, in frankenphp-1.14.2-windows-sources.tar.",
         "FrankenPHP's release adds pthreadVC3.dll to PHP's files, and the installer adds the files listed after it."
       ],
       "components": [

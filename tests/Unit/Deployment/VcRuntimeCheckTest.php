@@ -13,7 +13,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * `deploy\build.ps1 -CheckOnly` finds the C++ runtime the installer build refuses.
  *
  * On 2026-12-03 the check reported nothing missing while the build refused the runtime 14.44 of
- * Visual Studio 2022, because the pinned FrankenPHP 1.14.1 was linked by the toolset 14.52 and only
+ * Visual Studio 2022, because the pinned FrankenPHP 1.14.2 was linked by the toolset 14.52 and only
  * the build read the staged files. The check now judges the runtime the build would take against
  * the toolset `deploy/windows/frankenphp-files.json` pins, through `vc-runtime.ps1`, which both
  * dot-source.
