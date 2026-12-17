@@ -80,7 +80,7 @@ Use HTTPS if Plex reaches Tabularr over a network you don't trust. Plex checks t
 - It adds Tabularr as the provider *Tabularr Metadata Provider (TV Shows)*, and creates the agent *Tabularr Metadata Provider (TV Shows)* with *Plex Series* as its primary provider and the provider *Tabularr Metadata Provider (TV Shows)* behind it. It checks that order before it touches a library.
 - For libraries of movies, it adds a second provider at the address with `/movies` after it and a second agent, both named *Tabularr Metadata Provider (Movies)*, with *Plex Movie* as the primary provider, because Plex refuses one provider of movies and shows behind *Plex Series* or *Plex Movie*.
 - An agent an earlier Tabularr made under another name, such as Tabularr, Tabularr Series, or Plex and Tabularr, is found by that name and takes the new name in place, so every library on it stays on it. An agent you renamed keeps your name. An agent of your own that holds Tabularr's provider beside other providers is used only when no agent has one of Tabularr's names.
-- The checked libraries switch to the agent of their kind, and Plex refreshes all their metadata.
+- The checked libraries switch to the agent of their kind. Plex asks Tabularr about each title at that title's next metadata refresh, because Tabularr asks Plex for no metadata refresh of a whole library.
 
 *Type* and *Agent* in the dialog show each library's kind and its agent as Plex names it. Only a library on *Plex Series* or *Plex Movie* can be checked, a library already on Tabularr's agent has its box turned off, and a library Plex kept from before its new agents counts as on *Plex Series* or *Plex Movie*.
 

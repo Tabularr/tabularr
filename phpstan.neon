@@ -536,6 +536,16 @@ services:
         tags:
             - phpstan.rules.rule
     -
+        class: Tests\PHPStan\Rules\MediaServerRequestMustStayOnOneTitleRule
+        arguments:
+            # The code that builds requests to media servers. A library scan and a metadata refresh
+            # are two different requests, and nothing here may ask for a forced one or an analysis.
+            namespacePrefixes:
+                - App\Connections\Plex\
+                - App\MediaServer\
+        tags:
+            - phpstan.rules.rule
+    -
         class: Tests\PHPStan\Rules\NoMercureTopicLiteralRule
         arguments:
             allowlistedClasses:
@@ -954,6 +964,9 @@ services:
                 - App\Core\Files\DirectoryWriteProbe
                 - App\Config\Loading\DatabaseDirectoryPreflight
                 - App\Core\Files\DeviceIdentity
+                # Sets the modified time of folders that exist, and creates nothing: it checks each
+                # one is a folder before touch(), so no file or folder is ever made at the umask.
+                - App\Core\Files\FolderTimes
                 # Staging in a library's `.tmp/`, placed by FileTransfer, which settles the
                 # file it renames into place. touch() only stamps the staging file's mtime.
                 - App\Core\Files\UploadStaging

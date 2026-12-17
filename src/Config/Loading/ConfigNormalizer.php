@@ -18,6 +18,7 @@ use App\Config\Model\TitleFolderException;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
+use App\Connections\Registry\ConnectionFolderTimes;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypes;
 use App\Connections\Registry\DetailsKept;
@@ -152,6 +153,7 @@ final class ConfigNormalizer
                 self::normalizeSignedInDevice($definition['signed_in_device'] ?? null),
                 DetailsKept::fromStored($definition['details_kept'] ?? null),
                 Connection::followsFrom($definition['follows'] ?? null, $type),
+                self::toBool($definition[ConnectionFolderTimes::FIELD] ?? true),
             );
         }
 

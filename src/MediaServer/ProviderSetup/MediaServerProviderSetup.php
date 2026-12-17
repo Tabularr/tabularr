@@ -54,4 +54,14 @@ interface MediaServerProviderSetup extends ConnectionPort
      * @return Result<ProviderSetupReport>
      */
     public function add(Connection $connection, string $baseUrl, ProviderAddress $provider, array $libraryKeys): Result;
+
+    /**
+     * A metadata refresh of each item by its own id on the server, which has the server ask its
+     * agents again for that one title and no other. It is never a metadata refresh of a whole
+     * library.
+     *
+     * @param list<string> $remoteIds
+     * @return Result<int> how many items the server held and took the refresh for
+     */
+    public function refreshItems(Connection $connection, string $baseUrl, array $remoteIds): Result;
 }

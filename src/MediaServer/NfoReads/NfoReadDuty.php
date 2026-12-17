@@ -14,7 +14,6 @@ use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
-use App\Core\Utils\PathNormalizer;
 use App\MediaServer\Notify\RequestPacer;
 use App\MediaServer\Notify\RescanConnections;
 use App\MediaServer\SeriesWriters\SeriesWriterClaim;
@@ -229,9 +228,7 @@ final class NfoReadDuty implements BackgroundDuty, DutyWithBacklog
         }
         $items = $this->servers->items($title['id'], $connection->id);
         try {
-            // A movie without a folder of its own is noted by its video, and shares the folder it lies in.
-            $ownFolder = PathNormalizer::normalize($title['folder']) === PathNormalizer::normalize($pending['title']);
-            $answer = $items->isFailure() ? $items : $reader->read($connection, $this->servers->baseUrl($connection), new NfoReadTitle($title['id'], $kind, $title['folder'], $title['files'], $items->getValue(), $ownFolder));
+            $answer = $items->isFailure() ? $items : $reader->read($connection, $this->servers->baseUrl($connection), new NfoReadTitle($title['id'], $kind, $title['folder'], $title['files'], $items->getValue()));
         } catch (Throwable $e) {
             $answer = Result::runtimeFailure($e->getMessage());
         }
@@ -268,7 +265,7 @@ final class NfoReadDuty implements BackgroundDuty, DutyWithBacklog
         }
         unset($this->away[$server]);
         $this->logger->warning(sprintf(
-            '%s did not answer for a day, so it was not asked to read the NFO files Tabularr wrote for %s. Refresh All Metadata of its libraries reads them. %s',
+            '%s did not answer for a day, so it was not asked to read the NFO files Tabularr wrote for %s. A metadata refresh of each of those titles in it reads them. %s',
             LogText::name($name),
             CountFormatter::withNoun($count, 'title', 'titles'),
             $reason,

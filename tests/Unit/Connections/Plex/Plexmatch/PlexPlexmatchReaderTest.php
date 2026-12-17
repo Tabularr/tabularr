@@ -76,16 +76,20 @@ final class PlexPlexmatchReaderTest extends TestCase
         self::assertTrue($this->reader()->show(self::connection(), 'http://plex', '900')->isFailure());
     }
 
-    public function testTheFolderIsScannedWithForce(): void
+    /**
+     * A library scan of the series folder puts a .plexmatch line to use (Plex 1.43.6.11212), so it is
+     * never forced, because Plex turns force=1 into a metadata refresh of every item in the library.
+     */
+    public function testTheFolderIsSentALibraryScanThatIsNeverForced(): void
     {
         $this->answers = ['/library/sections/2/refresh' => [], '/library/sections' => ['Directory' => [['key' => '2', 'Location' => [['path' => '/data']]]]]];
 
         self::assertTrue(self::assertSucceeded($this->reader()->scanFolder(self::connection(), 'http://plex', '2', '/data/Some Show')));
 
-        self::assertSame(['/library/sections', '/library/sections/2/refresh?path=/data/Some Show&force=1'], $this->asked);
+        self::assertSame(['/library/sections', '/library/sections/2/refresh?path=/data/Some Show'], $this->asked);
     }
 
-    /** A series folder that is a library's own folder is not refreshed in full, because the whole library would be. */
+    /** A series folder that is a library's own folder is not sent a library scan, because it would walk the whole library. */
     public function testASeriesFolderThatIsALibrarysFolderIsNotRefreshed(): void
     {
         $this->answers = ['/library/sections/2/refresh' => [], '/library/sections' => ['Directory' => [['key' => '2', 'Location' => [['path' => '/data/Some Show/']]]]]];

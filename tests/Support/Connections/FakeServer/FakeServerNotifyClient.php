@@ -27,6 +27,11 @@ final class FakeServerNotifyClient implements MediaServerNotifyClient
         return false;
     }
 
+    public function asksForTitleFolders(): bool
+    {
+        return false;
+    }
+
     public function atRunEnd(Connection $connection, string $baseUrl, string $key): ?\Closure
     {
         return null;

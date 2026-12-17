@@ -9,7 +9,7 @@ edge cases in matching sections.
 
 The engineering standards (architecture, Result pattern, SQL, Mercure, DI, testing) live in
 [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md), are binding, and are enforced by
-84 custom PHPStan rules. `PhpstanRuleInventoryTest` keeps that count, the registrations and
+85 custom PHPStan rules. `PhpstanRuleInventoryTest` keeps that count, the registrations and
 the doc's rules index in step, and this sentence with them.
 
 Before writing code, read that document's opening rules. Its table
@@ -27,6 +27,29 @@ for the reasoning.
   maintainer's words, "The app is used by other people. Do not use my library as a reference for
   what is acceptable or unacceptable." A case is never called rare, or left, because that library,
   its database copy, or the lab does not hold it.
+- A request that Tabularr sends another app on its own touches only the titles Tabularr changed.
+  A library scan and a metadata refresh are two different requests: a library scan reads the disk
+  for files that were added, moved, or removed, and is light, while a metadata refresh asks the
+  agents and providers again, downloads images, and matches again, and is heavy. Tabularr never
+  asks Plex for a forced request (`force=1`), an analysis, or a metadata refresh of a whole library
+  or section, whoever starts it, a person's button included, because Plex turns `force=1` into a
+  metadata refresh of every item in the section. The one metadata refresh it sends is of a single
+  item by its own id, as Confirm on Metadata Matches sends for the one title a person confirmed. Its
+  library scans are of a changed title's folder, one per title per run, and one library scan of a
+  whole section per run only where no folder scan reaches the change: past 25 folders in a run, or
+  for a file directly in a library's own folder. Name which of the two requests you mean in every
+  sentence, comment, and test. A lab check of a request to another app uses a library of many
+  titles and counts what else the app did, because with one title a request for a folder and a
+  request for the whole library look the same. `MediaServerRequestMustStayOnOneTitleRule` and
+  `ServerScanRequestsPassTheGuardTest` hold this, and docs/MEDIA_SERVERS.md "Library scans and
+  metadata refreshes" lists every request with which of the two it is.
+- Tabularr makes a move or a rename come out right in Plex only when Tabularr made it or asked
+  Sonarr or Radarr for it. Then it sets the modified time of the title folder and the folders
+  inside it, because Plex reads the subtitle files beside the videos again only in a folder whose
+  modified time changed, and sends a library scan of the title folder. The Plex connection's Allow
+  Setting Folder Times turns the first off. A folder that Sonarr or Radarr renamed on their own is
+  not Tabularr's to mend, so Tabularr sends at most a library scan of it, never a metadata refresh
+  and never a changed folder time.
 - LF line endings, which `.gitattributes` holds.
 - Every comment, docblock and doc you write follows CODING_STANDARDS "Prose — comments,
   docblocks and docs", whose first rule is to be understandable: a developer who has not seen

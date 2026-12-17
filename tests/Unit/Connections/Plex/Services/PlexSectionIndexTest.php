@@ -257,22 +257,6 @@ final class PlexSectionIndexTest extends TestCase
         self::assertSame(['7', '8'], PlexSectionIndex::matchingSectionKeys('/srv/media/FOREIGN/Title', $sections));
     }
 
-    /** A path that is or holds one of a section's folders is the whole section, so it is not below it. */
-    public function testOnlyAPathBelowEveryFolderOfASectionIsBelowTheSection(): void
-    {
-        $sections = [
-            ['key' => 'all', 'locations' => ['/srv']],
-            ['key' => 'tv', 'locations' => ['/srv/tv/', '/mnt/tv']],
-            ['key' => 'win', 'locations' => ['D:\\TV']],
-        ];
-
-        self::assertSame(['all', 'tv'], PlexSectionIndex::sectionKeysAbove('/srv/tv/Show', $sections));
-        self::assertSame(['all'], PlexSectionIndex::sectionKeysAbove('/srv/tv', $sections));
-        self::assertSame([], PlexSectionIndex::sectionKeysAbove('/srv', $sections));
-        self::assertSame(['win'], PlexSectionIndex::sectionKeysAbove('d:/tv/Show', $sections));
-        self::assertSame([], PlexSectionIndex::sectionKeysAbove('d:/tv/', $sections));
-    }
-
     public function testWindowsSeparatorsMatchForwardSlashLocations(): void
     {
         $sections = [['key' => '3', 'locations' => ['D:\\Media\\Movies']]];

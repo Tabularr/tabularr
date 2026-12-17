@@ -875,37 +875,79 @@ already ingested. [CONNECTIONS.md](CONNECTIONS.md) "Scan requests" has the conne
 and which events each choice permits.
 
 `MediaServerNotifier` takes each changed path, finds the connections its library path names,
-keeps those whose choice covers the event, coalesces the paths to one request per directory
-and connection, and maps each through the connection's `PathMapper`. A move tells both ends,
-the old parent as deleted and the new place as created. It also names the folder files left with
-the folders they went to, and marks a folder the app moved or renamed as arrived.
+keeps those whose choice covers the event, raises each created or changed folder to the title folder it lies in, coalesces the paths to one
+request per folder and connection, and maps each through the connection's `PathMapper`. A move
+tells both ends, the old parent as deleted and the new place as created, and names the folder files
+left with the folders they went to. Every request is a library scan, never a metadata refresh, as
+"Library scans and metadata refreshes" below lists. In a run that `LibraryChangeBroadcaster::beginRun()`
+opened, a server is sent each library scan of a folder once, however many batches name it, and past
+`SettingsRegistry::MEDIA_SERVER_NOTIFY_STORM_CAP`, 25 folders, the client's one library scan of the
+whole library is held for the run's end in place of the rest, which a line at Info says once.
 
 | Server | Request |
 |---|---|
-| Plex | `PlexNotifyClient` refreshes each section whose location contains the directory, with the directory as its path. The list of sections is read again after five minutes, and at once for a path no section contains, once in those five minutes. A read that fails keeps the list until it is ten minutes old. A request checks that its section is still listed before it leaves. A path no section contains is skipped with a warning, never widened to a whole section. A folder that goes with its files while another location of the section holds a copy of one is not asked for there, and the whole section is, once, at the end of the run. An arrived folder is refreshed with `force=1`, unless it is or holds a section's location. A folder files left is refreshed only in a section that holds none of the folders they went to, and after them. Every refresh of a folder leaves through `PlexFolderRefresh`, see "No request reads a whole library" below. |
+| Plex | `PlexNotifyClient` asks for a library scan of each section whose location contains the directory, with the directory as its path. The list of sections is read again after five minutes, and at once for a path no section contains, once in those five minutes. A read that fails keeps the list until it is ten minutes old. A request checks that its section is still listed before it leaves. A path no section contains is skipped with a warning, never widened to a whole section. A folder that goes with its files while another location of the section holds a copy of one is not asked for there, and the whole section is, once, at the end of the run. No request carries `force=1`. A folder that is a section's own location, because a changed file lies directly in it, is asked for as one library scan of the whole section at the run's end. A folder files left is scanned only in a section that holds none of the folders they went to, and after them. Every library scan of a folder leaves through `PlexFolderRefresh`, see "No request reads a whole library" below. |
 | Jellyfin, Emby | `JellyfinFamilyNotifyClient` posts every path of one connection in one `POST /Library/Media/Updated`, as `Created`, `Modified`, or `Deleted`, through `JellyfinFamilyMediaUpdates`, which leaves out a library's own folder as the next section says. |
+
+### Library scans and metadata refreshes
+
+A library scan and a metadata refresh are two different requests. A library scan reads the disk for
+files that were added, moved, or removed, and is light. A metadata refresh asks the agents and
+providers again, downloads images, and matches again, and is heavy. A request whose name says scan
+can be a metadata refresh: Plex turns `force=1` on a library scan into a metadata refresh of every
+item in the section. So every request Tabularr sends a media server is listed here with which of the
+two it is, as measured, and every sentence, comment, and test about one names which it means.
+`MediaServerRequestMustStayOnOneTitleRule` refuses `force`, an analysis, and a request for every
+Plex section in the code that talks to media servers.
+
+Plex measured on 1.43.6.11212, the newest public release on 2026-12-16, in a library of 230 matched
+shows of two episodes each, with an embedded and an external subtitle per episode, debug logging on,
+and automatic scans off. The counts are from Plex's debug log and its scanner's logs. The
+evidence is in the private `verify/plex-force-investigation-and-requests-2026-12-16/`.
+
+| Server | Request | Sent when | Which it is | What the server did |
+|---|---|---|---|---|
+| Plex | `GET /library/sections/{key}/refresh?path={title folder}` | A move, rename, copy, change in place, or deletion of files, new episode numbers, a follow-up read, Watch History put back, a `.plexmatch` file, and an NFO file for a title Plex does not list, each under Scan Requests | Library scan | Walked the 2 folders of the title folder and nothing else, whether Plex knew the folder or not. It refreshed no metadata, except of a show it never had, which it matched: 1 show, 2 match jobs, and an analysis of the 2 new files. |
+| Plex | `GET /library/sections/{key}/refresh` | Once at the end of a run: a deletion beside a copy under another location, past 25 folders, or a file directly in the section's own folder | Library scan | Walked 461 folders and skipped every one, in under a second. It refreshed no metadata. |
+| Plex | `PUT /library/metadata/{rating key}/refresh` | A Confirm on Metadata Matches, for the title confirmed; an NFO file for a title Plex lists; Set Episode Order and Look for New Orders | Metadata refresh of one item | Queued that show alone: 1 show, 2 match jobs, 0.5 s. |
+| Plex | `PUT /library/sections/{key}` with an agent | Add to Plex gives a library the agent | Neither | Queued nothing: no metadata refresh and no library scan. |
+| Plex | `GET /library/sections/{key}/refresh?path=…&force=1`, removed | Sent until this change after the work in the first row, a Confirm on Metadata Matches included | Metadata refresh of the whole section | Queued all 230 shows for a metadata refresh, ran 460 match jobs, tried about 1,000 image downloads, and was busy 24.5 s, for one folder. |
+| Plex | `GET /library/sections/{key}/refresh?force=1`, Refresh All Metadata, removed | Sent until this change by Add to Plex | Metadata refresh of the whole section | Queued all 230 shows, ran 460 match jobs, and was busy 16 s. |
+| Jellyfin, Emby | `POST /Library/Media/Updated` with the changed folders | The same work as the first Plex row | Library scan | Jellyfin scans a folder it does not hold yet from the nearest folder it holds, which for a new title folder is the library's own folder (lab, 2026-12-16). |
+| Jellyfin, Emby | `POST /Items/{id}/Refresh?Recursive=true&MetadataRefreshMode=FullRefresh` | Set Episode Order in Media Servers, for the one series | Metadata refresh of one item with its seasons and episodes | Not measured here. |
+
+An analyze is neither and is never sent: an analyze of a moved show, or of each moved episode, ran
+one analysis per request in 0.06 to 0.24 s per item on already analyzed files and changed no
+subtitle.
 
 ### No request reads a whole library
 
-A forced refresh of a library's own folder, or of a folder that holds one, reads every item of the
-library again, and a plain scan of one walks the whole library, so Tabularr never asks for either
-on its own. `LibraryFolderGuard` holds the rule, and every request that names a folder passes it:
-Plex's through `PlexFolderRefresh`, the only caller of `PlexApiClient::refreshSectionPath()`, and
-Jellyfin's and Emby's through `JellyfinFamilyMediaUpdates`, the only caller of
-`JellyfinFamilyApiClient::notifyLibraryUpdates()`. `ServerScanRequestsPassTheGuardTest` keeps
-both so.
+A library scan of a library's own folder, or of a folder that holds one, walks the whole library,
+so Tabularr sends one only for a rescan a person asked for, or as the one library scan of a whole
+section a run sends at its end where no folder reaches its changes. It never sends a metadata
+refresh of a library, whoever asks. `LibraryFolderGuard` holds the rule, and every library scan
+that names a folder passes it: Plex's through `PlexFolderRefresh`, the only caller of
+`PlexApiClient::refreshSectionPath()`, and Jellyfin's and Emby's through
+`JellyfinFamilyMediaUpdates`, the only caller of `JellyfinFamilyApiClient::notifyLibraryUpdates()`.
+`ServerScanRequestsPassTheGuardTest` keeps both so, and keeps `PlexNotifyClient` the only sender of
+`PlexApiClient::refreshSection()`.
 
-- A forced refresh of a path that is or holds the folder of any library on the server is never
-  sent, whoever asked for it. The folder of another library counts, because a refresh in one
-  library of a folder that is another library's folder reads all of that library's files.
-- A plain scan of such a path is sent only for a rescan a person asked for,
-  `MediaServerNotifier::rescanOnRequest()`. Every other sender leaves it out: a move or rename, new
-  episode numbers, a copy, a change in place, a deletion, a library scan, a follow-up read, a match
-  decision, a read of NFO files, and a `.plexmatch` file.
-- Each request left out is logged at Info with its path, whether it was a full refresh or a scan,
-  and the work that asked for it, as "Plex was not asked to scan /srv/tv, because that folder is a
-  library's folder or holds one, so the whole library would be scanned. The request came from a
-  copy of files."
+- A library scan of a path that is or holds the folder of any library on the server is sent only for
+  a rescan a person asked for, `MediaServerNotifier::rescanOnRequest()`. The folder of another
+  library counts, because a library scan in one library of a folder that is another library's folder
+  walks all of that library's files.
+- For Plex, a changed file that lies directly in a section's own folder, with no title folder around
+  it, as a loose film in a library of movies or any change in a library whose own folder is one
+  series' folder, is asked for as one library scan of the whole section at the run's end, once
+  however many such files changed. A library scan of the file's own path does not do it, because
+  Plex 1.43.6.11212 takes the path of a file as a folder, logs "Failed to create iterator to ...:
+  Not a directory", and adds nothing (2026-12-16). Jellyfin and Emby are not asked about such a
+  file, because Jellyfin reads a path it does not hold from the library's own folder.
+- Every other request for such a path is left out: from a move or rename, new episode numbers, a
+  copy, a change in place, a deletion, a library scan, a follow-up read, a match decision, a read of
+  NFO files, and a `.plexmatch` file. Each is logged at Info with its path and the work that asked
+  for it, as "Plex was not asked to scan /srv/tv, because that folder is a library's folder or holds
+  one, so the whole library would be scanned. The request came from a copy of files."
 - The folders are the ones the server lists, Plex's section locations through `PlexSectionIndex`
   and Jellyfin's and Emby's `Locations` of `/Library/VirtualFolders`, kept for five minutes. A path
   is compared with them as the server names it, after the path mappings, in any letter case on a
@@ -913,23 +955,45 @@ both so.
   each. When the server does not list them, nothing can be checked, so the request is not sent.
 - A client that builds its requests before it sends them leaves such a request out while it builds
   them, so the work that asked does not count it as sent, and the check runs again when it leaves.
-- A file that lies in a library's own folder, with no title folder around it, is therefore not
-  asked for by Tabularr. The server finds it by its own folder watch or its scheduled scan.
-- Two requests stay as they are, because a person asks for them: a rescan a person asks for, and the
-  Refresh All Metadata that Plex provider setup sends when a person gives a library an agent. The
-  scan of a whole Plex section at the end of a run that removed a folder while another location of
-  the section holds a copy stays too, because a scan of the folder alone would remove the copy's
-  item.
+- The library scan of a whole Plex section at the end of a run that removed a folder while another
+  location of the section holds a copy stays, because a library scan of the folder alone would
+  remove the copy's item.
 - Jellyfin scans a path it does not hold yet from the nearest folder it holds, which for a new
   title folder is the library's own folder: told only of a renamed title folder, with its folder
-  watch off, it refreshed the whole library a minute later and dropped the items of the old name
+  watch off, it ran a library scan of the whole library a minute later and dropped the items of the old name
   (lab, 2026-12-16). Tabularr cannot ask for less, because the new folder is what the request is
   for. Emby was not measured, because its library there watched the folder itself.
 
-- A renamed folder keeps its modified time, so Plex's plain scan finds the videos and leaves the
-  subtitles beside them at the old path. They answer 404 and playing with one burned in answers
-  500 until the items are refreshed, which a forced scan of the new folder does. A move that makes
-  the new folder and moves each file into it broke none in the lab.
+- A folder renamed whole keeps its modified time, and Plex reads the subtitle files beside the
+  videos of a folder again in a library scan only when that time is newer than the one it stored.
+  So after a library scan of a renamed folder Plex finds each video by its contents ("Part rename
+  detected") and moves it to the new path, and keeps each external subtitle's stream with the old
+  path: `/library/streams/{id}` answers 404, playing with it burned in answers 500, and Plex holds no
+  other row for the subtitle. A second library scan, either order with the old folder, a wait of
+  five minutes, a library scan of the whole section, and an analyze of the show or of each episode
+  change none of it. The same rename with the folders' times set to now, files moved one by one
+  into a newly made folder, and files renamed inside the folder all have Plex make new streams at
+  the new path, which play (Plex 1.43.6.11212, a library of 230 shows, 2026-12-16).
+- So `MediaServerNotifier::afterMoveOrRename()` sets the modified time of each folder the app moved
+  or renamed, and of every folder inside it, through `FolderTimes`, before the library scan, where a
+  server on the folder's library path has `ConnectionFolderTimes::LABEL` on, as a Plex connection has
+  unless a person turns it off. That covers the app's own moves and renames and
+  Rename Title Folders to Match Media Manager, which `MovedTitleFolder::settle()` reports here once
+  Sonarr or Radarr moved the folder. A folder whose time cannot be set is named in a warning, and its
+  library scan is sent all the same. A folder that Sonarr or Radarr renamed on its own reaches the
+  servers only through a library scan's ledger, so it keeps its time and is sent at most a library
+  scan, never a metadata refresh.
+- Setting the times starts no scan of Tabularr's own folder watch: on Linux it raises an attribute
+  event, which `InotifyWaitProcess` does not listen to, on macOS an attribute flag that
+  `FsWatchProcess` maps to nothing, and on Windows a change of a folder entry, which
+  `DirectoryChangeWatch` drops for a folder. On a Windows share, where the watch cannot tell a folder
+  from a file, it is a change of the title folder the rename itself raised events for, so the
+  debounce folds it into the one Tabularr Library Scan the rename starts.
+- A folder whose name changes the title's words, as Pokemon to Pokémon, has Plex itself analyze the
+  moved episodes in the scanner's Media Analysis stage and queue that show for a metadata refresh,
+  in a library scan alone, which also reads its subtitles again. A rename that only adds an ID tag
+  such as `{tmdb-60572}` does neither. That explains the seven analyses the refresh loop of
+  2026-12-16 left unexplained.
 - Plex empties its trash after every scan by default. A scan of the folder files left, or of a
   folder above it, before the one they went to, removes the title and adds it again: new rating
   keys and added dates, and its collections gone. When Plex listed the files at both places, as
@@ -982,7 +1046,8 @@ both so.
   A server whose folders with a changed video, audio, or subtitle file pass the
   cap is sent nothing on any of its connections, and one log line names them all. Skipping beats
   truncating, because a server told part of a batch is worse off than one told nothing. A task's
-  own changes are exact and have no cap.
+  own changes are exact: each folder is sent, up to the same 25 in a run, and past them Plex is sent
+  one library scan of each section the rest lie in, at the run's end.
 - A folder whose only changed files are NFO files or images, `ScanState::sidecarOnlyTitlePaths()`,
   takes no room under that cap. A folder that files moved out of counts the same way, by the
   files that left it, so a moved NFO file or image is NFO-only at both ends and a moved video is
@@ -1692,13 +1757,14 @@ things that write one, and a scan never does. `PlexmatchReader` is the port, and
 
 ### What Plex does
 
-Plex 1.43.3, measured 2026-11-24.
+Plex 1.43.3, measured 2026-11-24, and Plex 1.43.6.11212 in a library of 230 shows, 2026-12-16.
 
 - A line that begins with `#` is skipped wherever it stands, with a hint or an ID in it too.
-- `GET /library/sections/{key}/refresh?path=&force=1` of the series folder takes added, changed, and
-  dropped lines and an emptied file, and refreshes what moved. An idle server shows the numbers within
-  about a second.
-- A file deleted without being emptied is not taken back by a forced scan.
+- A library scan of the series folder, `GET /library/sections/{key}/refresh?path=`, takes an added
+  line, a changed line, and an emptied file, and lists each file under the episode its line gives. A
+  forced library scan gave the same and queued a metadata refresh of every show in the library, 231
+  of them, so Tabularr never sends one. An idle server shows the numbers within about a second.
+- A file deleted without being emptied is not taken back by a library scan.
 - A moved file is another item, so `mediaserver_files` is read again before the watch history is put back.
 - Two lines that trade their numbers put the watch state of both files on one. With the save and the
   restore both files kept theirs.

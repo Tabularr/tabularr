@@ -15,6 +15,7 @@ use App\Config\SettingsStoreReader;
 use App\Config\Writing\ConfigJsonStore;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
+use App\Connections\Registry\ConnectionFolderTimes;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionTarget;
 use App\Core\Logging\LogCategory;
@@ -359,6 +360,7 @@ class ConfigBundleSection
             $scanRequests = $row['scan_requests'] ?? $kept['scan_requests'] ?? null;
             $detailsKept = $row['details_kept'] ?? $kept['details_kept'] ?? null;
             $follows = $row['follows'] ?? $kept['follows'] ?? null;
+            $folderTimes = $row[ConnectionFolderTimes::FIELD] ?? $kept[ConnectionFolderTimes::FIELD] ?? null;
             $mappings = is_array($row['path_mappings'] ?? null) ? $row['path_mappings'] : [];
             $payload[$id] = [
                 'id'       => $id,
@@ -375,6 +377,7 @@ class ConfigBundleSection
                 ...($scanRequests === null ? [] : ['scan_requests' => Cast::toString($scanRequests)]),
                 ...($detailsKept === null ? [] : ['details_kept' => Cast::toString($detailsKept)]),
                 ...(is_array($follows) ? ['follows' => Connection::followsFrom($follows, $type)] : []),
+                ...($folderTimes === false ? [ConnectionFolderTimes::FIELD => false] : []),
                 'allowed_changes' => ConnectionChange::keptBy($known, ['type' => $row['type'] ?? ''] + $target),
                 // The connection keeps its key, so it keeps the record of who created that key.
                 ...($currentKey !== '' && $known !== null ? ['signed_in_key_sha256' => $known->signedInKeySha256, 'signed_in_device' => $known->signedInDevice] : []),

@@ -617,22 +617,22 @@ asks nothing itself, so no request holds it.
   connections to one server ask it once.
 - The servers are those of the title's library path that take this app's changes by their Scan Requests
   choice and have a `MediaServerNfoReader`.
-- Plex refreshes the movie or the show in each library whose agent is Plex NFO Movie, Plex NFO Series, or a
-  custom agent that holds one of them, because a refresh reads the files and a scan does not (Plex 1.43.3).
-  A show's refresh reads its episodes' files too. Where Plex holds no item of the title in such a library, a
-  forced scan of the folder adds it. A library on any other agent is not asked.
-- A forced scan refreshes the metadata of every item in its folder. So the folder of a movie without a folder of
-  its own, which other movies share, is scanned without force, as Plex scans for new files, and
-  `NfoReadTitle::$ownFolder` says which. A folder at or above a library's own folder is not scanned at all,
-  because `PlexFolderRefresh` leaves out every request that would read a whole library, as MEDIA_SERVERS.md
-  "No request reads a whole library" says.
+- Plex is asked for a metadata refresh of the movie or the show by its rating key in each library whose agent
+  is Plex NFO Movie, Plex NFO Series, or a custom agent that holds one of them, because a metadata refresh
+  reads the files and a library scan does not (Plex 1.43.3). A show's metadata refresh reads its episodes'
+  files too. Where Plex holds no item of the title in such a library, a library scan of the folder adds it
+  with what its NFO file says (Plex 1.43.6.11212, 2026-12-16). A library on any other agent is not asked.
+- No request is forced, because Plex turns `force=1` into a metadata refresh of every item in the library.
+  A folder at or above a library's own folder is not scanned, because `PlexFolderRefresh` leaves out every
+  library scan that would walk a whole library, as MEDIA_SERVERS.md "No request reads a whole library"
+  says.
 - Jellyfin and Emby are told the folders of the written files in one `/Library/Media/Updated` request, as of
   any changed file. Each reads it about a minute later. Both read a file only where its modification time is
   later than their last save of the item, so a file written while they refresh that title is read at its next
   change or at a full refresh, and neither a second notice nor a plain item refresh reads it (Jellyfin 10.11.11,
   Emby 4.9.5, 2026-11-26). Plex has no such window.
 - A server that does not answer is asked again every five minutes. After a day a warning names it and the
-  number of titles it was not asked about, and Refresh All Metadata of its libraries reads them.
+  number of titles it was not asked about, and says that a metadata refresh of each of those titles reads them.
 - A series that `SeriesWriters` holds for another task, such as Set Episode Order in Media Servers, is not asked about until
   that task lets it go, because a refresh in the middle reads a file whose numbers the other task is changing.
   The duty holds the series itself while it asks. After a day of waiting a warning names the series.

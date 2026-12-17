@@ -2433,8 +2433,10 @@ one before that one is taken out, so it stands above Plex Series where a person 
 there, and behind Plex Series otherwise. Plex Media Server 1.43.3 puts a provider an agent does not hold
 yet at the end of the agent whatever place the request names, and moves a provider the agent holds, so
 Tabularr sends the request twice. The two values `agent` and `metadataAgentProviderGroupId` keep a library's
-name, folders, language, and settings. Refresh All Metadata follows, because a scan asks nothing about
-what is there. When Plex refuses the agent of one kind, its checked libraries stay as they were with Plex's
+name, folders, language, and settings. No metadata refresh follows: Tabularr never asks Plex for a
+metadata refresh of a library, and Plex queued none for the agent change on a library of 230 shows
+(Plex 1.43.6.11212, 2026-12-16), so each title takes the provider's text at its own next metadata
+refresh, and a Confirm on Metadata Matches asks for one of the title confirmed. When Plex refuses the agent of one kind, its checked libraries stay as they were with Plex's
 answer as their reason and the other kind goes on, so the report names the libraries that took the agent.
 The refusal is the whole answer only when no library took it.
 

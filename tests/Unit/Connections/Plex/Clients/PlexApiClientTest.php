@@ -277,12 +277,20 @@ final class PlexApiClientTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
     }
 
-    public function testAForcedRefreshOfASectionPathSaysSo(): void
+    /**
+     * A scan of a folder is never forced, because Plex refreshes every item of the section for
+     * `force=1` with a path, so the method takes no way to ask for it.
+     */
+    public function testAScanOfASectionPathCanNeverBeForced(): void
     {
         $sut = $this->make($this->client(['status' => 200]));
 
-        self::assertTrue($sut->refreshSectionPath('http://plex:32400', 'tok', '1', '/srv/tv', true)->isSuccess());
-        self::assertSame('http://plex:32400/library/sections/1/refresh?path=%2Fsrv%2Ftv&force=1', $this->requestedUrl);
+        self::assertTrue($sut->refreshSectionPath('http://plex:32400', 'tok', '1', '/srv/tv')->isSuccess());
+        self::assertSame('http://plex:32400/library/sections/1/refresh?path=%2Fsrv%2Ftv', $this->requestedUrl);
+        self::assertSame(
+            ['baseUrl', 'token', 'sectionKey', 'serverPath'],
+            array_map(static fn(\ReflectionParameter $parameter): string => $parameter->getName(), (new \ReflectionMethod(PlexApiClient::class, 'refreshSectionPath'))->getParameters()),
+        );
     }
 
     /** A whole section is asked for with no path and no force, which would refresh every item. */

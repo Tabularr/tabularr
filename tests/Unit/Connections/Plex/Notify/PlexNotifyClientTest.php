@@ -68,10 +68,11 @@ final class PlexNotifyClientTest extends TestCase
     }
 
     /**
-     * A folder that arrived is forced below a section's folder. One that is or holds the folder of
-     * any section is asked for in none, forced or plain, and the line says so.
+     * A folder that arrived is scanned plain like any other, because Plex turns `force=1` with a path
+     * into a refresh of every item in the section. One that is or holds the folder of any section is
+     * asked for in none, and the line says so for each of the two sections that hold it.
      */
-    public function testAnArrivedFolderIsForcedOnlyBelowASectionsFolder(): void
+    public function testAnArrivedFolderIsScannedPlain(): void
     {
         $sent = $this->sent([
             ['key' => '7', 'Location' => [['path' => '/srv/media']]],
@@ -83,9 +84,9 @@ final class PlexNotifyClientTest extends TestCase
             ['path' => '/srv/other/Film/', 'type' => MediaServerUpdateType::Created, 'arrived' => true],
         ]);
 
-        self::assertSame([['7', '/srv/media/Film', true], ['8', '/srv/other/Film/', true]], $sent);
+        self::assertSame([['7', '/srv/media/Film'], ['8', '/srv/other/Film/']], $sent);
         self::assertSame([
-            'Plex was not asked for a full refresh of /srv/media/Show/, because that folder is a library\'s folder or holds one, so the whole library would be read again. The request came from a copy of files.',
+            'Plex was not asked to scan /srv/media/Show/, because that folder is a library\'s folder or holds one, so the whole library would be scanned. The request came from a copy of files.',
             'Plex was not asked to scan /srv/media/Show/, because that folder is a library\'s folder or holds one, so the whole library would be scanned. The request came from a copy of files.',
         ], $this->logger->messagesAt(LogLevel::Info));
     }
@@ -104,7 +105,7 @@ final class PlexNotifyClientTest extends TestCase
             ['path' => '/srv/anime/Left', 'type' => MediaServerUpdateType::Created, 'arrived' => true],
         ]);
 
-        self::assertSame([['8', '/srv/anime/Left', true], ['7', '/srv/tv/Left', false]], $sent);
+        self::assertSame([['8', '/srv/anime/Left'], ['7', '/srv/tv/Left']], $sent);
     }
 
     /** A vacated folder that also changed is asked for after the folders its files went to, and a gone one never. */
@@ -117,13 +118,13 @@ final class PlexNotifyClientTest extends TestCase
             ['path' => '/srv/tv/Left', 'type' => MediaServerUpdateType::Deleted, 'left' => [['from' => '/srv/tv/Left', 'to' => ['/srv/tv/New']]]],
         ]);
 
-        self::assertSame([['7', '/srv/tv/New', false], ['7', '/srv/tv/Left', false]], $sent);
+        self::assertSame([['7', '/srv/tv/New'], ['7', '/srv/tv/Left']], $sent);
     }
 
     /** A deletion with nowhere the files went is asked for as it is. */
     public function testADeletedFolderIsAskedFor(): void
     {
-        self::assertSame([['7', '/srv/tv/Gone', false]], $this->sent([['key' => '7', 'Location' => [['path' => '/srv/tv']]]], [
+        self::assertSame([['7', '/srv/tv/Gone']], $this->sent([['key' => '7', 'Location' => [['path' => '/srv/tv']]]], [
             ['path' => '/srv/tv/Gone', 'type' => MediaServerUpdateType::Deleted],
         ]));
     }
@@ -131,7 +132,7 @@ final class PlexNotifyClientTest extends TestCase
     /** A folder below one the whole scan is for is not asked for beside it, and its neighbor is. */
     public function testTheWholeScanCoversTheFoldersBelowTheOneItIsFor(): void
     {
-        self::assertSame([['7', '/srv/a/Show 2', false]], $this->sent([
+        self::assertSame([['7', '/srv/a/Show 2']], $this->sent([
             ['key' => '7', 'Location' => [['path' => '/srv/a'], ['path' => '/srv/b']]],
         ], [
             ['path' => '/srv/a/Show/S2', 'type' => MediaServerUpdateType::Deleted],
@@ -179,8 +180,8 @@ final class PlexNotifyClientTest extends TestCase
         )));
         $folder = dirname($removed[0]['from']);
         $asked = [];
-        $api->method('refreshSectionPath')->willReturnCallback(static function (string $baseUrl, string $token, string $sectionKey, string $path, bool $force) use (&$asked, $folder): Result {
-            self::assertSame([$folder, false], [$path, $force]);
+        $api->method('refreshSectionPath')->willReturnCallback(static function (string $baseUrl, string $token, string $sectionKey, string $path, mixed ...$more) use (&$asked, $folder): Result {
+            self::assertSame([$folder, []], [$path, $more]);
             $asked[] = $sectionKey;
             return Result::success();
         });
@@ -208,15 +209,16 @@ final class PlexNotifyClientTest extends TestCase
     /**
      * @param list<array<string, mixed>> $sections
      * @param list<array{path: string, type: MediaServerUpdateType, arrived?: true, gone?: true, left?: list<array{from: string, to: list<string>}>, removed?: list<array{from: string, copies: list<string>|null}>}> $updates
-     * @return list<array{string, string, bool}>
+     * @return list<array{string, string}>
      */
     private function sent(array $sections, array $updates): array
     {
         $sent = [];
         $api = self::createStub(PlexApiClient::class);
         $api->method('getSections')->willReturn(Result::successWithArray($sections));
-        $api->method('refreshSectionPath')->willReturnCallback(static function (string $baseUrl, string $token, string $sectionKey, string $path, bool $force) use (&$sent): Result {
-            $sent[] = [$sectionKey, $path, $force];
+        $api->method('refreshSectionPath')->willReturnCallback(static function (string $baseUrl, string $token, string $sectionKey, string $path, mixed ...$more) use (&$sent): Result {
+            self::assertSame([], $more, 'A scan of a folder carries nothing but its path.');
+            $sent[] = [$sectionKey, $path];
 
             return Result::success();
         });

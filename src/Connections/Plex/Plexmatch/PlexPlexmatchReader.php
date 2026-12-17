@@ -23,10 +23,11 @@ use App\MediaServer\Plexmatch\PlexmatchShow;
 use Override;
 
 /**
- * Plex's side of the `.plexmatch` files. Measured on Plex 1.43.3 on 2026-11-24: a forced scan of the
- * series folder takes added, changed, and dropped lines and an emptied file, and refreshes what moved.
- * The scan leaves through {@see PlexFolderRefresh}, so a series folder that is a library's own folder,
- * or holds one, is not refreshed in full.
+ * Plex's side of the `.plexmatch` files. A plain scan of the series folder takes an added line, a
+ * changed line, and an emptied file, and lists each file under the episode its line gives (Plex
+ * 1.43.6.11212, 2026-12-16). A forced scan gave the same and refreshed every show of the section, so
+ * it is never sent. The scan leaves through {@see PlexFolderRefresh}, so a series folder that is a
+ * library's own folder, or holds one, is not scanned.
  */
 final class PlexPlexmatchReader implements PlexmatchReader
 {
@@ -105,7 +106,7 @@ final class PlexPlexmatchReader implements PlexmatchReader
     #[Override]
     public function scanFolder(Connection $connection, string $baseUrl, string $libraryKey, string $serverFolder): Result
     {
-        return $this->folderRefresh->refresh($connection, $baseUrl, $libraryKey, $serverFolder, true, MediaServerSender::Plexmatch);
+        return $this->folderRefresh->refresh($connection, $baseUrl, $libraryKey, $serverFolder, MediaServerSender::Plexmatch);
     }
 
     #[Override]

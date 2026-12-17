@@ -318,9 +318,9 @@ async function add(button) {
     const changed = /** @type {string[]} */ (response.data?.data?.changed ?? []);
     const failed = /** @type {{library: string, reason: string}[]} */ (response.data?.data?.failed ?? []);
     if (failed.length > 0) {
-        // The libraries that took the agent refresh already, so they are named, and the list shows their new agent.
+        // The libraries that took the agent have it already, so they are named, and the list shows their new agent.
         if (changed.length > 0) {
-            toast.success("Plex refreshes " + joinedList(changed) + " now.");
+            toast.success(usesTheProvider(changed));
             readLibrariesAgain();
         }
         sayInDialog(failed.map((one) => one.library + ": " + one.reason).join(" "));
@@ -335,7 +335,17 @@ async function add(button) {
         toast.success(names === "" ? "Plex has the new address." : names);
         return;
     }
-    toast.success("Plex refreshes " + joinedList(changed) + " now." + (names === "" ? "" : " " + names));
+    toast.success(usesTheProvider(changed) + (names === "" ? "" : " " + names));
+}
+
+/**
+ * The sentence that names the libraries that took the agent. Tabularr asks Plex for no metadata
+ * refresh of a library, so it says what changed and nothing about a refresh.
+ * @param {string[]} libraries
+ * @returns {string}
+ */
+function usesTheProvider(libraries) {
+    return joinedList(libraries) + (libraries.length === 1 ? " uses" : " use") + " the Tabularr Metadata Provider now.";
 }
 
 /**

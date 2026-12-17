@@ -54,7 +54,7 @@ $steps = (bool) ($steps ?? false) || $servers === [];
                  hx-trigger="load, change from:#plex-provider-server" hx-target="this" hx-swap="innerHTML">
                 <?= EmptyState::loading('Reading the libraries…') ?>
             </div>
-            <?= Callout::html('The checked libraries change to the agent Tabularr Metadata Provider (TV Shows) or Tabularr Metadata Provider (Movies), and Plex refreshes all of their metadata. Watched marks, ratings, locked fields, posters, and collections stay, because Plex Series or Plex Movie stays the primary provider. Run Save Watch History before you change an agent, so that the marks can be put back.', CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
+            <?= Callout::html('The checked libraries change to the agent Tabularr Metadata Provider (TV Shows) or Tabularr Metadata Provider (Movies). Plex shows the text from Tabularr for each title once it next refreshes that title\'s metadata. Watched marks, ratings, locked fields, posters, and collections stay, because Plex Series or Plex Movie stays the primary provider. Run Save Watch History before you change an agent, so that the marks can be put back.', CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
         <?php endif; ?>
     </div>
     <div data-plex-provider-view="steps"<?= $steps ? '' : ' hidden' ?>>

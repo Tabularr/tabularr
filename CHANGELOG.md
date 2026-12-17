@@ -472,6 +472,32 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — Tabularr no longer asks Plex for a metadata refresh of a whole library.** A library
+  scan and a metadata refresh are two different requests: a library scan reads the disk for files
+  that were added, moved, or removed, and is light, while a metadata refresh asks Plex's agents and
+  providers again, downloads images, and matches every show again, and is heavy. Since 0.1.0-beta,
+  Tabularr asked Plex for a library scan of each title folder with `force=1` after a move or rename
+  of a title folder, Rename Title Folders to Match Media Manager and Rename Title Folders from
+  Template included, after files took other episode numbers, after a Confirm on Metadata Matches,
+  after Watch History was put back, and after a `.plexmatch` or NFO file was written, most of them
+  when the Plex connection's Scan Requests took Tabularr's changes, and a Confirm on Metadata Matches
+  whatever it said. Plex turns `force=1` into a metadata refresh of
+  every show in the library: one such request queued all 230 shows of a lab library on Plex Media
+  Server 1.43.6.11212, and a rename of 55 folders queued 55 full passes over a library of about 2,476
+  series, which Plex worked through for about ten hours. Add to Plex also asked for Refresh All
+  Metadata of each library it gave the agent. All of that is removed, whoever starts it. Tabularr now
+  sends a library scan of the changed title's folder, once per title in a run, and one library scan
+  of a whole library at the end of a run only where no folder reaches the change: past 25 folders in
+  a run, or for a file that lies directly in a library's own folder. The one metadata refresh it
+  sends is of the single title you confirmed on Metadata Matches. After Add to Plex, Plex shows the
+  text from Tabularr for each title at that title's next metadata refresh.
+- **Connections — Subtitles beside the videos of a folder Tabularr renamed play in Plex again.** A
+  folder renamed whole keeps its modified time, and Plex reads the subtitle files beside the videos
+  again only in a folder whose modified time changed, so after the library scan the subtitles stayed
+  listed at the old place and did not play. When Tabularr moves or renames a title folder, or asks
+  Sonarr or Radarr to rename one, it now sets the modified time of that folder and of the folders
+  inside it to now before the library scan, which the Plex connection's new Allow Setting Folder
+  Times, on by default, turns off. A folder that Sonarr or Radarr renames on its own keeps its time.
 - **Library — Long Name Handling cuts the titles of a file of several episodes as Sonarr does.** When
   the name of a file that holds two or more episodes was too long, Long Name Handling cut the end of
   the joined titles, as in `Pilot + The Second Ti...`, so Tabularr and Sonarr gave the file different

@@ -132,7 +132,7 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         $ledger->release();
         $notifier = $this->createMock(MediaServerNotifier::class);
         $this->notifier = $notifier;
-        $notifier->expects(self::once())->method('rescanTitlesFor')->with('plex-1', [self::SHOW], true)->willReturn([self::SHOW]);
+        $notifier->expects(self::once())->method('rescanTitlesFor')->with('plex-1', [self::SHOW])->willReturn([self::SHOW]);
         $looks = 0;
 
         $outcome = $this->putBack(pause: function () use (&$looks): void {
@@ -791,19 +791,19 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         $ledger->release();
         $refreshed = [];
         $notifier = self::createStub(MediaServerNotifier::class);
-        $notifier->method('refreshTitleFor')->willReturnCallback(function (string $connectionId, string $titlePath) use (&$refreshed): bool {
-            $refreshed[] = $titlePath;
+        $notifier->method('rescanTitlesFor')->willReturnCallback(function (string $connectionId, array $titlePaths) use (&$refreshed): array {
+            $refreshed = [...$refreshed, ...$titlePaths];
             $this->server->showAs('6101', '5102');
             $this->server->showAs('6102', '5101');
 
-            return true;
+            return $titlePaths;
         });
         $this->notifier = $notifier;
 
         $outcome = $this->putBack();
 
         self::assertSame([[], false], [$outcome->problems, $outcome->again]);
-        self::assertSame([self::SHOW], $refreshed, 'The series is refreshed once.');
+        self::assertSame([self::SHOW], $refreshed, 'The series is sent a library scan once, and no metadata refresh.');
         self::assertSame([true, 1, 0], [$this->server->state('1', '5102')->watched, $this->server->state('1', '5102')->plays, $this->server->state('1', '5102')->positionMs], 'S01E01 is watched in both libraries.');
         self::assertSame([false, 0, 600_000], [$this->server->state('1', '5101')->watched, $this->server->state('1', '5101')->plays, $this->server->state('1', '5101')->positionMs], 'S01E02 is stopped partway in both libraries, not watched.');
         self::assertTrue($this->server->state('1', '5201')->isEmpty());

@@ -195,7 +195,7 @@ describe("plex provider", () => {
         await run("add", commit());
         expect(request).toHaveBeenLastCalledWith("/settings/connections/plex-provider/add", {json: {connection: "plex-1", base: "http://192.0.2.20:7676", libraries: ["3"]}});
         expect(document.getElementById("plex-provider-modal").hidden).toBe(true);
-        expect(toast.success).toHaveBeenCalledWith("Plex refreshes Anime now.");
+        expect(toast.success).toHaveBeenCalledWith("Anime uses the Tabularr Metadata Provider now.");
     });
 
     it("needs no library where one has the agent already", async () => {
@@ -254,7 +254,7 @@ describe("plex provider", () => {
 
         expect(status.textContent).toContain("Films: Plex answered HTTP 400.");
         expect(status.scrollIntoView).toHaveBeenCalledWith({block: "nearest"});
-        expect(toast.success).toHaveBeenCalledWith("Plex refreshes PPT now.");
+        expect(toast.success).toHaveBeenCalledWith("PPT uses the Tabularr Metadata Provider now.");
         expect(window.htmx.ajax).toHaveBeenCalledWith("GET", "/partials/settings/plex-provider/libraries?connection=plex-1",
             {target: document.getElementById("plex-provider-libraries"), swap: "innerHTML"});
         expect(document.getElementById("plex-provider-modal").hidden).toBe(false);
