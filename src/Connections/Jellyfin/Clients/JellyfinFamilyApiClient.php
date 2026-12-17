@@ -1895,17 +1895,18 @@ class JellyfinFamilyApiClient
     }
 
     /**
-     * The failure of one page of a listing, which keeps a refused request an invalid argument
-     * failure, so the walk does not ask for the page again, and makes every other failure a
-     * runtime failure, which the walk asks for once more.
+     * The failure of one page of a listing, which keeps a request the server refused, the one
+     * invalid argument failure that carries the server's failure reason, an invalid argument
+     * failure, so the walk does not ask for the page again. Every other failure, a missing
+     * API key included, becomes a runtime failure, which the walk asks for once more.
      *
      * @param Result<mixed> $failed
      * @return Result<never>
      */
     private static function pageFailure(Result $failed): Result
     {
-        return $failed->isInvalidArgumentFailure()
-            ? Result::invalidArgumentFailure($failed->getMessage(), LogLevel::Warning)
+        return $failed->isInvalidArgumentFailure() && $failed->getFailureReason() !== null
+            ? Result::invalidArgumentFailure($failed->getMessage(), LogLevel::Warning, $failed->getFailureReason())
             : Result::runtimeFailure($failed->getMessage(), LogLevel::Warning);
     }
 
