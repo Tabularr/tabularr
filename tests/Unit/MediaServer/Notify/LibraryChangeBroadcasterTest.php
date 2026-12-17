@@ -207,6 +207,35 @@ final class LibraryChangeBroadcasterTest extends TestCase
         self::assertSame([[true, '/lib/Film'], [false, '/lib/Film']], $events);
     }
 
+    /**
+     * While the end of a run waits for a server to list moved titles before their metadata
+     * refreshes, the observer is told how many titles wait and for which app, inside the update.
+     */
+    public function testTheEndOfARunTellsTheObserverHowManyMovedTitlesWait(): void
+    {
+        $mediaServers = $this->createMock(MediaServerNotifier::class);
+        $mediaServers->method('pathOwedAtRunEnd')->willReturn('/lib/Film');
+        $mediaServers->expects(self::once())->method('endRun')->willReturnCallback(static function (?\Closure $beforeWaits = null): void {
+            self::assertNotNull($beforeWaits);
+            $beforeWaits(40, 'Plex');
+        });
+        $broadcaster = new LibraryChangeBroadcaster(self::createStub(MediaManagerChangeSink::class), $mediaServers, self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class));
+        $events = [];
+        $broadcaster->setUpdateObserver(
+            static function (bool $starting, string $path) use (&$events): void {
+                $events[] = [$starting, $path];
+            },
+            static function (int $titles, string $app) use (&$events): void {
+                $events[] = ['waits', $titles, $app];
+            },
+        );
+
+        $broadcaster->beginRun();
+        $broadcaster->endRun();
+
+        self::assertSame([[true, '/lib/Film'], ['waits', 40, 'Plex'], [false, '/lib/Film']], $events);
+    }
+
     /** Observer intervals close when the update fails so progress cannot remain active. */
     public function testAThrownUpdateStillClosesItsObserverInterval(): void
     {

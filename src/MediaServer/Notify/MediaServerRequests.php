@@ -19,6 +19,10 @@ use Closure;
  * {@see \App\Config\SettingsRegistry::MEDIA_SERVER_NOTIFY_STORM_CAP} folders sends that one scan
  * at its end in place of the rest. `atRunEnd` holds that scan's closure under the key only when the
  * batch needs it anyway, and {@see MediaServerNotifyClient::atRunEnd()} makes it from the key.
+ *
+ * `waitsForListing` names the requests of `atRunEnd` that each wait for the server to list a moved
+ * title at its new folder before they are sent, as Plex's metadata refresh of a moved title does,
+ * so the run's end can say how many titles wait while it waits.
  */
 final readonly class MediaServerRequests
 {
@@ -26,11 +30,13 @@ final readonly class MediaServerRequests
      * @param array<array-key, Closure(): void> $now
      * @param array<string, Closure(): void> $atRunEnd
      * @param array<string, string> $coveredBy
+     * @param list<string> $waitsForListing
      */
     public function __construct(
         public array $now,
         public array $atRunEnd = [],
         public bool $serverAnswered = true,
         public array $coveredBy = [],
+        public array $waitsForListing = [],
     ) {}
 }
