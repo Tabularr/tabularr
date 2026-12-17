@@ -32,6 +32,11 @@ final class FakeServerNotifyClient implements MediaServerNotifyClient
         return false;
     }
 
+    public function readsHeldTitles(): bool
+    {
+        return false;
+    }
+
     public function atRunEnd(Connection $connection, string $baseUrl, string $key): ?\Closure
     {
         return null;

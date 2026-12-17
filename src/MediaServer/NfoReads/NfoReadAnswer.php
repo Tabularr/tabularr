@@ -12,4 +12,11 @@ enum NfoReadAnswer
 
     /** No library of it that holds the title reads NFO files, so it was not asked. */
     case NotRead;
+
+    /**
+     * The server reaches the title only through its whole library, so the reader holds one library
+     * scan of that library for the end of the ledger, which {@see MediaServerNfoReader::afterLedger()}
+     * sends. The title counts as asked only once that request has gone.
+     */
+    case Held;
 }

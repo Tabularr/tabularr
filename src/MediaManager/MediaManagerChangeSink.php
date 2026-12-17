@@ -14,6 +14,16 @@ namespace App\MediaManager;
 interface MediaManagerChangeSink
 {
     /**
+     * Opens a run, whose changes the media managers hear of as each batch ends, except a rescan of
+     * a whole root folder, which waits for {@see endRun()} and is sent once however many changes
+     * asked for it.
+     */
+    public function beginRun(): void;
+
+    /** Closes the run and sends what it held for its end. */
+    public function endRun(): void;
+
+    /**
      * Waits until the services that track these title folders can take a move without a
      * refresh pass undoing it, and returns what {@see afterMoveOrRename()} needs to repair
      * one that began during the move. Without `$updateMediaManager` it waits for nothing.

@@ -10,11 +10,14 @@ use App\Core\Utils\PathNormalizer;
 /**
  * Keeps a media server from being asked to read a whole library when Tabularr changed a part of it.
  *
- * A scan of a library's own folder, or of a folder that holds one, walks the whole library, so
- * Tabularr sends it only for a rescan a person asked for. Tabularr sends no forced refresh at all. The folders are the ones the server
+ * A library scan of a library's own folder, or of a folder that holds one, walks the whole library,
+ * so Tabularr sends one only for a rescan a person asked for, or as the one library scan of a whole
+ * library a run sends at its end in place of every change the server reaches only through its whole
+ * library, which the notify client of the server holds for the end of the run. Tabularr sends no
+ * forced request and no metadata refresh of a library at all. The folders are the ones the server
  * lists for its libraries, and a path is compared with them as the server names it, after the path
  * mappings, in any letter case on a Windows server and with or without a trailing slash. The folder
- * of any library on the server counts, because a refresh in one library of a folder that is another
+ * of any library on the server counts, because a library scan in one library of a folder that is another
  * library's folder reads all of that library's files.
  */
 final class LibraryFolderGuard

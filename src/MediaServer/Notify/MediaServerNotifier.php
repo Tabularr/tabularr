@@ -27,6 +27,7 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Extensions\FileTypeService;
 use App\MediaServer\Repositories\MediaServerItemCopyRepository;
+use App\MediaServer\Repositories\MediaServerTitleRepository;
 use FilesystemIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -46,13 +47,13 @@ use UnexpectedValueException;
  * task worker on the machine, so a large batch cannot flood a media server. Only the requests are paced, and a read the
  * client makes to build them is not.
  *
- * A run's deletions can owe a server one request after the last of them, such as a scan of a
- * whole library. {@see beginRun()} and {@see endRun()} bound what is held, and without an open
- * run nothing is held. A {@see RemovalLedger} keeps it past the end of the process, and
+ * A run's changes can owe a server one request after the last of them, such as a library scan of
+ * a whole library. {@see beginRun()} and {@see endRun()} bound what is held, and a call made
+ * outside an open run is a run of its own, so every rule of a run holds for it too. A {@see RemovalLedger} keeps it past the end of the process, and
  * {@see requestsOwedBy()} makes the requests of a run that was stopped.
  *
  * @phpstan-import-type MediaServerUpdate from MediaServerNotifyClient
- * @phpstan-type MediaServerEvent = array{sourcePath: string, directory: string, type: MediaServerUpdateType, gone?: bool, left?: array{from: string, to: list<string>}, removed?: array<string, list<string>|null>, sidecarOnly?: bool}
+ * @phpstan-type MediaServerEvent = array{sourcePath: string, directory: string, type: MediaServerUpdateType, gone?: bool, arrived?: bool, left?: array{from: string, to: list<string>}, removed?: array<string, list<string>|null>, sidecarOnly?: bool}
  * @phpstan-type ScanLedgerBatch = array{connection: Connection, events: list<MediaServerEvent>, media: array<string, true>, sidecar: array<string, true>, unread: array<string, true>}
  */
 class MediaServerNotifier
@@ -111,6 +112,12 @@ class MediaServerNotifier
          */
         private readonly ?ConnectionRunWatch $runWatch = null,
         private readonly FolderTimes $folderTimes = new FolderTimes(),
+        /**
+         * The titles each server held at its last reading, which a client that
+         * {@see MediaServerNotifyClient::readsHeldTitles()} is told of. Optional for the tests,
+         * and the container names it. Without it no title counts as held.
+         */
+        private readonly ?MediaServerTitleRepository $heldTitles = null,
     ) {}
 
     /** Starts holding what the run's changes owe at its end, and forgets what an earlier run left. */
@@ -326,6 +333,7 @@ class MediaServerNotifier
                 'sourcePath' => $newPath,
                 'directory' => $newDirectory,
                 'type' => MediaServerUpdateType::Created,
+                'arrived' => $this->titleFolderOf($newDirectory) !== $this->titleFolderOf($isFolder ? $oldPath : dirname($oldPath)),
             ];
         }
 
@@ -593,6 +601,15 @@ class MediaServerNotifier
                     'type' => MediaServerUpdateType::Deleted,
                     'left' => ['from' => $directory, 'to' => [...$deleted[$key]['left']['to'] ?? [], ...array_map(PathNormalizer::normalize(...), $destinations)]],
                 ];
+                // A title folder files went to from another title's folder is one the server
+                // does not hold yet.
+                foreach ($destinations as $destination) {
+                    $to = PathNormalizer::normalize($destination);
+                    $toKey = PathNormalizer::onDiskKey($to);
+                    if (isset($created[$toKey]) && $this->titleFolderOf($to) !== $this->titleFolderOf($directory)) {
+                        $created[$toKey]['arrived'] = true;
+                    }
+                }
             }
         }
         $events = [...array_values($created), ...array_values($deleted)];
@@ -617,10 +634,34 @@ class MediaServerNotifier
             }
         }
 
-        foreach ($byServer as $batches) {
-            foreach ($this->withinScanCap($batches) as $connectionId => $sent) {
-                $this->dispatch($sent, MediaServerSender::LibraryScan, fromScan: true, onlyConnectionId: (string) $connectionId, keys: $keys);
+        $this->inRun(function () use ($byServer, $keys): void {
+            foreach ($byServer as $batches) {
+                foreach ($this->withinScanCap($batches) as $connectionId => $sent) {
+                    $this->dispatch($sent, MediaServerSender::LibraryScan, fromScan: true, onlyConnectionId: (string) $connectionId, keys: $keys);
+                }
             }
+        });
+    }
+
+    /**
+     * Runs the work in the open run, or in a run of its own that ends with it, so a call made
+     * outside a run sends each library scan of a folder once, folds what passes the cap into one
+     * library scan of the whole library, and sends what is held for a run's end when it is done.
+     *
+     * @template T
+     * @param \Closure(): T $work
+     * @return T
+     */
+    private function inRun(\Closure $work): mixed
+    {
+        if ($this->runIsOpen) {
+            return $work();
+        }
+        $this->beginRun();
+        try {
+            return $work();
+        } finally {
+            $this->endRun();
         }
     }
 
@@ -805,6 +846,9 @@ class MediaServerNotifier
         if ($events === [] || $this->runOptions->isDryRun()) {
             return [];
         }
+        if (!$this->runIsOpen) {
+            return $this->inRun(fn(): array => $this->dispatch($events, $sender, $onRequest, $fromScan, $onlyConnectionId, $keys));
+        }
         $keys ??= $this->serverKeys->current();
 
         // Read per dispatch rather than latched, so a saved gap reaches the next batch in a
@@ -847,6 +891,8 @@ class MediaServerNotifier
         $left = [];
         /** @var array<string, array<string, array<string, array<string, true>|null>>> $removed by connection, update key, and folder that goes, the folders of copies that stay, or null when they are not known */
         $removed = [];
+        /** @var array<string, array<string, string|false>> $heldAt by connection and update key, the title folder the server may hold there, or false where it holds none */
+        $heldAt = [];
         foreach ($events as $event) {
             // A server that asks for title folders is sent one library scan of a title's folder,
             // however many folders inside it changed. A folder that files left keeps its own,
@@ -860,10 +906,15 @@ class MediaServerNotifier
                 }
                 $mapper = new PathMapper($connection->pathMappings);
                 $directory = $this->notifyClients->forType($connection->type)?->asksForTitleFolders() === true ? $titleFolder : $event['directory'];
+                $titleOf = $this->notifyClients->forType($connection->type)?->readsHeldTitles() === true ? $this->heldTitleFolderOf($event) : false;
                 foreach ($mapper->toRemoteCandidates($directory) as $remoteDirectory) {
                     $key = $event['type']->value . "\0" . PathNormalizer::normalize($remoteDirectory);
                     $batches[$connection->id]['connection'] = $connection;
                     $batches[$connection->id]['updates'][$key] ??= ['path' => $remoteDirectory, 'type' => $event['type']];
+                    if (($event['arrived'] ?? false) === true) {
+                        $batches[$connection->id]['updates'][$key]['arrived'] = true;
+                    }
+                    $heldAt[$connection->id][$key] = isset($heldAt[$connection->id][$key]) && $heldAt[$connection->id][$key] !== $titleOf ? false : $titleOf;
                     $gone[$connection->id][$key] = ($event['gone'] ?? false) && ($gone[$connection->id][$key] ?? true);
                     foreach ($event['removed'] ?? [] as $folder => $copies) {
                         $names = $copies === null ? null : $this->namesOnServer($copies, $connection, $keys);
@@ -883,7 +934,12 @@ class MediaServerNotifier
 
         $built = [];
         foreach ($batches as $connectionId => $batch) {
+            $kinds = $this->heldKinds($batch['connection'], $heldAt[$connectionId] ?? []);
             foreach ($batch['updates'] as $key => $update) {
+                $titleFolder = $heldAt[$connectionId][$key] ?? false;
+                if ($titleFolder !== false && isset($kinds[$titleFolder])) {
+                    $batch['updates'][$key]['held'] = $kinds[$titleFolder];
+                }
                 if ($gone[$connectionId][$key]) {
                     $batch['updates'][$key]['gone'] = true;
                 }
@@ -898,6 +954,39 @@ class MediaServerNotifier
         }
 
         return $built;
+    }
+
+    /**
+     * The title folder the server may hold at the event's folder, or false when it cannot hold
+     * one there: the folder is one a moved title went to, or it is gone.
+     *
+     * @param MediaServerEvent $event
+     */
+    private function heldTitleFolderOf(array $event): string|false
+    {
+        if (($event['arrived'] ?? false) === true || ($event['gone'] ?? false) === true || $this->isGone($event['directory'])) {
+            return false;
+        }
+
+        return $this->titleFolderOf($event['directory']);
+    }
+
+    /**
+     * The kind of each title the connection's server held at its last reading, by its folder,
+     * for the folders given.
+     *
+     * @param array<string, string|false> $folders by update key
+     * @return array<string, string> title folder => `media_titles.kind`
+     */
+    private function heldKinds(Connection $connection, array $folders): array
+    {
+        $folders = array_values(array_unique(array_filter($folders, is_string(...))));
+        if ($folders === [] || $this->heldTitles === null) {
+            return [];
+        }
+        $kinds = $this->heldTitles->heldTitleKinds($connection->id, $folders)->log($this->resultHandler, __METHOD__);
+
+        return $kinds->isSuccess() ? $kinds->getValue() : [];
     }
 
     /**

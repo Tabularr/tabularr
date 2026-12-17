@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Connections\Jellyfin\Notify;
 
+use App\Config\Model\MediaKind;
 use App\Config\Model\PathMapper;
 use App\Connections\Jellyfin\Services\JellyfinFamilySyncService;
 use App\Connections\Registry\Connection;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\NfoReads\MediaServerNfoReader;
 use App\MediaServer\NfoReads\NfoReadAnswer;
@@ -18,15 +20,23 @@ use App\MediaServer\Notify\MediaServerUpdateType;
 use Override;
 
 /**
- * Tells Jellyfin or Emby that the folders of the written files changed, in one `/Library/Media/Updated`
- * request, as {@see JellyfinFamilyNotifyClient} tells them of any changed file, through
- * {@see JellyfinFamilyMediaUpdates}, so a folder that is a library's own folder is left out.
+ * Tells Jellyfin or Emby that the folders of the written files changed, as a library scan, never a
+ * metadata refresh, through {@see JellyfinFamilyMediaUpdates}.
+ *
+ * A title the server holds, other than a movie in Jellyfin, which holds a movie as its video file, is
+ * read alone, so its folders are sent at once in one `/Library/Media/Updated` request. Any other title
+ * the server reaches only through its whole library, so the reader holds one library scan of each
+ * library such a title lies in and sends it once, after the last title of the run, from
+ * {@see afterLedger()}, as {@see JellyfinFamilyNotifyClient} does at the end of a run of changes.
  */
-final readonly class JellyfinFamilyNfoReader implements MediaServerNfoReader
+final class JellyfinFamilyNfoReader implements MediaServerNfoReader
 {
+    /** @var array<string, array<string, non-empty-list<string>>> by connection, each held library's folders by their key */
+    private array $held = [];
+
     public function __construct(
-        private JellyfinFamilyMediaUpdates $mediaUpdates,
-        private ResultHandler $resultHandler,
+        private readonly JellyfinFamilyMediaUpdates $mediaUpdates,
+        private readonly ResultHandler $resultHandler,
     ) {}
 
     #[Override]
@@ -45,8 +55,39 @@ final readonly class JellyfinFamilyNfoReader implements MediaServerNfoReader
                 $updates[$folder] = ['path' => $folder, 'type' => MediaServerUpdateType::Modified];
             }
         }
-        $told = $this->mediaUpdates->send($connection, $baseUrl, array_values($updates), MediaServerSender::NfoRead)->log($this->resultHandler, __METHOD__);
+        if ($title->items !== [] && ($connection->type !== 'jellyfin' || $title->kind !== MediaKind::Movie)) {
+            $told = $this->mediaUpdates->send($connection, $baseUrl, array_values($updates), MediaServerSender::NfoRead)->log($this->resultHandler, __METHOD__);
 
-        return $told->isFailure() ? $told : Result::successWithObject(NfoReadAnswer::Asked, '', LogLevel::Debug);
+            return $told->isFailure() ? $told : Result::successWithObject(NfoReadAnswer::Asked, '', LogLevel::Debug);
+        }
+        $libraries = $this->mediaUpdates->libraries($connection, $baseUrl)->log($this->resultHandler, __METHOD__);
+        if ($libraries->isFailure()) {
+            return $libraries;
+        }
+        $held = false;
+        foreach (array_keys($updates) as $folder) {
+            foreach ($libraries->getValue() as $folders) {
+                if (array_any($folders, static fn(string $root): bool => PathNormalizer::isUnderRemoteRoot(PathNormalizer::toUnix(rtrim((string) $folder, '/\\')), PathNormalizer::toUnix(rtrim($root, '/\\'))))) {
+                    $this->held[$connection->id][implode("\0", $folders)] = $folders;
+                    $held = true;
+                }
+            }
+        }
+
+        return Result::successWithObject($held ? NfoReadAnswer::Held : NfoReadAnswer::NotRead, '', LogLevel::Debug);
+    }
+
+    #[Override]
+    public function afterLedger(Connection $connection, string $baseUrl): Result
+    {
+        foreach ($this->held[$connection->id] ?? [] as $key => $folders) {
+            $sent = $this->mediaUpdates->sendWholeLibrary($connection, $baseUrl, $folders)->log($this->resultHandler, __METHOD__);
+            if ($sent->isFailure()) {
+                return $sent;
+            }
+            unset($this->held[$connection->id][$key]);
+        }
+
+        return Result::success('', LogLevel::Debug);
     }
 }

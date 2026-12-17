@@ -408,36 +408,6 @@ class MediaManagerOwedReadRepository
     }
 
     /**
-     * How many titles each connection holds a row for.
-     *
-     * @param list<int> $connectionIds
-     * @return Result<array<int, int>>
-     */
-    public function heldTitleCounts(array $connectionIds): Result
-    {
-        $connectionIds = array_values(array_unique($connectionIds));
-        if ($connectionIds === []) {
-            return Result::successWithArray([]);
-        }
-        $in = SqlFragment::inList('connection_id', $connectionIds, new SqlPlaceholderAllocator());
-        $fetch = $this->runner->fetchAll(
-            'SELECT connection_id, COUNT(*) AS held FROM mediamanager_titles WHERE ' . $in->sql . ' GROUP BY connection_id',
-            $in->bindings,
-            'titles each media manager holds',
-            LogCategory::forClass(self::class),
-        );
-        if ($fetch->isFailure()) {
-            return $fetch;
-        }
-        $counts = [];
-        foreach ($fetch->getValue() as $row) {
-            $counts[RowCast::int($row['connection_id'] ?? null)] = RowCast::int($row['held'] ?? null);
-        }
-
-        return Result::successWithArray($counts, 'Held titles counted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
      * @param list<string> $titlePaths
      * @return Result<null>
      */

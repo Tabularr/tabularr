@@ -75,9 +75,11 @@ final class MediaServerDefinitions
             \App\MediaServer\MetadataLocks\MetadataLockRunFactory::class => autowire()
                 ->constructorParameter('reach', get(\App\Connections\Registry\ConnectionReach::class)),
             MediaServerNotifier::class => autowire()
-                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class))
+                ->constructorParameter('heldTitles', get(\App\MediaServer\Repositories\MediaServerTitleRepository::class)),
             \App\Connections\Jellyfin\Notify\JellyfinFamilyNotifyClient::class => autowire()
-                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class))
+                ->constructorParameter('logger', get(\App\Core\Logging\LoggerInterface::class)),
             ServerKeyReader::class => autowire(),
             MediaServerNotifyOptionsResolver::class => autowire(),
             AskConnectionsOptionsResolver::class => autowire(),

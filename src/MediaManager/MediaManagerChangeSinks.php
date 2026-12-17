@@ -15,6 +15,20 @@ final readonly class MediaManagerChangeSinks implements MediaManagerChangeSink
         $this->sinks = array_values($sinks);
     }
 
+    public function beginRun(): void
+    {
+        foreach ($this->sinks as $sink) {
+            $sink->beginRun();
+        }
+    }
+
+    public function endRun(): void
+    {
+        foreach ($this->sinks as $sink) {
+            $sink->endRun();
+        }
+    }
+
     public function beforeTitleFolderMove(array $titlePaths, bool $updateMediaManager): TitleMoveWatch
     {
         $watch = TitleMoveWatch::none();
