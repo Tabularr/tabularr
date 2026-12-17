@@ -106,6 +106,36 @@ final class TaskMonitorFooterViewTest extends TestCase
     }
 
     /**
+     * A task whose rows are folders names them as folders on both Run for Real buttons, in their
+     * questions, and in the reasons a button is held back, because a person reads "files" as the
+     * videos and subtitles the task does not touch.
+     */
+    public function testAFolderTaskOffersRunForRealOnItsFolders(): void
+    {
+        $definition = ['category' => 'manage', 'result_profile' => 'mutation', 'result_words' => ['noun' => 'folder', 'nouns' => 'folders', 'row' => 'folder', 'rows' => 'folders']];
+        $footer = $this->render('completed', true, foundOffer: FoundFilesOffer::ready(2), definition: $definition);
+        $found = $this->element($footer, '//button[@id="task-monitor-real-found"]');
+        $every = $this->element($footer, '//button[@id="task-monitor-real-every"]');
+
+        self::assertSame('Run for Real on 2 Folders', trim($found->textContent));
+        self::assertSame('Run for Real on 2 Folders', $found->getAttribute('data-confirm-title'));
+        self::assertSame('The task runs for real on the 2 folders that dry run #42 would change, failed on, or put off, and checks each one again first, so one that changed since then is handled as it is now. No other folder is read.', $found->getAttribute('hx-confirm'));
+        self::assertSame('Run for Real on Every Folder', trim($every->textContent));
+        self::assertSame('Run for Real on Every Folder', $every->getAttribute('data-confirm-title'));
+        self::assertSame("Reads every folder of the dry run's scope again, not only the folders it found", $every->getAttribute('data-tooltip'));
+        self::assertSame('The task runs for real over every folder dry run #42 was given and reads each one again, so folders can change.', $every->getAttribute('hx-confirm'));
+
+        $working = $this->element($this->render('running', true, definition: $definition), '//button[@id="task-monitor-real-every"]');
+        self::assertSame('The dry run stops first. Then the task runs for real over every folder the dry run was given, including the folders it has not reached yet, so those folders can change.', $working->getAttribute('hx-confirm'));
+
+        $cleared = $this->element($this->render('completed', true, foundOffer: FoundFilesOffer::cleared(30), definition: $definition), '//button[@id="task-monitor-real-found"]');
+        self::assertSame('Run for Real on Found Folders', trim($cleared->textContent));
+        self::assertSame("Tabularr cleared this dry run's list of folders 30 days after it finished, as set on " . SettingsPath::Tasks->value . ', so it no longer knows every folder the dry run found.', $cleared->getAttribute('data-tooltip'));
+        $unchecked = $this->element($this->render('completed', true, foundOffer: FoundFilesOffer::noneChecked(), definition: $definition), '//button[@id="task-monitor-real-found"]');
+        self::assertSame('No folder is checked. Check one under Would Change to run it for real.', $unchecked->getAttribute('data-tooltip'));
+    }
+
+    /**
      * Run for Real on the files found is offered only once the dry run finished, and not after it ran
      * for real, while one that found nothing offers every file alone, as its next step.
      */
@@ -331,8 +361,9 @@ final class TaskMonitorFooterViewTest extends TestCase
      * @param array<string, int> $counts
      * @param list<int> $retryIds
      * @param list<int> $realRunIds
+     * @param array<string, mixed>|null $definition
      */
-    private function render(string $status, bool $dryRun = false, TaskMonitorMode $mode = TaskMonitorMode::Files, array $counts = [], bool $cancelRequested = false, string $exportUrl = '', int $deferred = 0, array $retryIds = [], int $detailedWaits = 0, array $realRunIds = [], bool $retriesDeferredItself = false, bool $dialogStartsTask = true, ?FoundFilesOffer $foundOffer = null): DOMXPath
+    private function render(string $status, bool $dryRun = false, TaskMonitorMode $mode = TaskMonitorMode::Files, array $counts = [], bool $cancelRequested = false, string $exportUrl = '', int $deferred = 0, array $retryIds = [], int $detailedWaits = 0, array $realRunIds = [], bool $retriesDeferredItself = false, bool $dialogStartsTask = true, ?FoundFilesOffer $foundOffer = null, ?array $definition = null): DOMXPath
     {
         $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $html = $renderer->render('partials/task-monitor-footer.php', [
@@ -352,7 +383,7 @@ final class TaskMonitorFooterViewTest extends TestCase
             'foundOffer' => $foundOffer,
             'detailedWaits' => $detailedWaits,
             'retriesDeferredItself' => $retriesDeferredItself,
-            'definition' => ['category' => 'find', 'result_profile' => 'finder', 'task_picker_eligible' => $dialogStartsTask],
+            'definition' => $definition ?? ['category' => 'find', 'result_profile' => 'finder', 'task_picker_eligible' => $dialogStartsTask],
             'mode' => $mode,
             'dryRun' => $dryRun,
             'tabCounts' => $counts,
