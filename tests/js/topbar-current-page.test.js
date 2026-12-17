@@ -2,7 +2,10 @@
  * The top bar marks the current page in the mint neon on a faint wash of it, with no accent
  * line, and its buttons sit 4px apart now that they draw no edge.
  *
- * Reads web/assets/css/app/layout.css and tokens.css.
+ * A Filters or Libraries box that narrows the media table takes the same amount of the neon as
+ * its wash, from the one token both read.
+ *
+ * Reads web/assets/css/app/layout.css, tokens.css, toolbar.css, and combobox.css.
  */
 
 import fs from 'node:fs';
@@ -46,12 +49,30 @@ describe('the top bar', () => {
 
         const tokens = declarations('web/assets/css/app/tokens.css', ':root');
         expect(tokens['--topbar-btn-text-active']).toBe('var(--accent-highlight)');
-        expect(tokens['--topbar-btn-bg-active']).toBe('color-mix(in oklch, var(--accent-highlight) 13%, var(--topbar-bg))');
+        expect(tokens['--topbar-btn-bg-active']).toBe('color-mix(in oklch, var(--accent-highlight) var(--accent-highlight-wash), var(--topbar-bg))');
+        expect(tokens['--accent-highlight-wash']).toBe('13%');
         expect(tokens['--topbar-btn-active-line']).toBeUndefined();
     });
 
     it('spaces its buttons 4px apart', () => {
         expect(declarations('web/assets/css/app/layout.css', '.topbar-actions').gap).toBe('var(--space-2)');
+    });
+});
+
+describe('the media table toolbar', () => {
+    it('washes a narrowing Filters or Libraries box with the top bar\'s amount of the highlight', () => {
+        const atRest = declarations('web/assets/css/app/toolbar.css', '.toolbar-right .combobox--flat.is-active');
+        expect(atRest.background).toBe('var(--ctl-narrowing-bg)');
+
+        const hovered = declarations('web/assets/css/app/toolbar.css', '.toolbar-right .combobox--flat.is-active:hover');
+        expect(hovered.background).toBe('var(--ctl-narrowing-bg-hover)');
+        const tokens = declarations('web/assets/css/app/tokens.css', ':root');
+        expect(tokens['--ctl-narrowing-bg']).toBe('color-mix(in oklab, var(--accent-highlight) var(--accent-highlight-wash), var(--elevated-bg-mix))');
+        expect(tokens['--ctl-narrowing-bg-hover']).toBe('color-mix(in oklab, var(--accent-highlight) var(--accent-highlight-wash), var(--ctl-bg-hover))');
+
+        // The edge stays where it was, and nothing in the toolbar's sheet edges or washes a box
+        // that is not narrowing, so Styles and Columns keep their look.
+        expect(declarations('web/assets/css/app/combobox.css', '.combobox--flat.is-active')['border-color']).toBe('var(--modified)');
     });
 });
 

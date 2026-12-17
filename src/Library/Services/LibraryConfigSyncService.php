@@ -87,6 +87,13 @@ class LibraryConfigSyncService implements LibraryProjection
     /** How many of the folders Keep left read only its answer names. */
     private const int KEPT_FOLDERS_NAMED = 5;
 
+    /**
+     * The refusal of a save of the connections or the libraries on a data root that names another
+     * root's shared database copy, as {@see SharedCopyHold::refusesSaves()} decides it.
+     */
+    public const string SHARED_COPY_SAVE_REFUSAL = 'Nothing was saved, because this data root uses the shared database copy of another data root. '
+        . 'To change the connections or the libraries, use a private data root that holds its own copy of the database.';
+
     public function __construct(
         private readonly Config                     $config,
         private readonly AppSettingsRepository      $appSettingsRepository,
@@ -506,6 +513,11 @@ class LibraryConfigSyncService implements LibraryProjection
      */
     public function saveConnections(array $connections, array $deletedKeys = []): Result
     {
+        $sharedCopy = $this->sharedCopySaveRefusal();
+        if ($sharedCopy !== null) {
+            return $sharedCopy;
+        }
+
         $configPath = $this->config->getConfigJsonPath();
         $documentResult = $this->configJsonStore->read($configPath)->log($this->resultHandler, __METHOD__);
         if ($documentResult->isFailure()) {
@@ -907,6 +919,20 @@ class LibraryConfigSyncService implements LibraryProjection
         return self::heldRefusalResult();
     }
 
+    /**
+     * The refusal of a save on a data root that names another root's shared database copy, or
+     * null when the save may go on. The save writes the tables before config.json, so this root's
+     * connections and libraries would otherwise replace the ones the copy's own data root holds.
+     *
+     * @return Result<never>|null
+     */
+    private function sharedCopySaveRefusal(): ?Result
+    {
+        return $this->sharedCopyHold->refusesSaves()
+            ? Result::invalidArgumentFailure(self::SHARED_COPY_SAVE_REFUSAL, LogLevel::Notice)->withCategory(LogCategory::forClass(self::class))
+            : null;
+    }
+
     /** @return Result<never> */
     private static function heldRefusalResult(): Result
     {
@@ -1173,6 +1199,10 @@ class LibraryConfigSyncService implements LibraryProjection
         LibraryWriteOrigin $origin = LibraryWriteOrigin::Tables,
         bool  $deferAffinity = false,
     ): Result {
+        $sharedCopy = $this->sharedCopySaveRefusal();
+        if ($sharedCopy !== null) {
+            return $sharedCopy;
+        }
         $held = $this->heldRefusal($origin);
         if ($held !== null) {
             return $held;
