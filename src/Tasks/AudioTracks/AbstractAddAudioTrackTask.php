@@ -352,8 +352,13 @@ abstract class AbstractAddAudioTrackTask extends AbstractBatchProcessor
             || count($written->textTracks) !== count($record->textTracks)) {
             return Result::commandFailure(sprintf(
                 "The new file does not hold every track\nThe original has %d video, %d audio, and %d subtitle tracks, and the new file %d, %d, and %d, where it should have %d audio tracks.",
-                count($record->videoTracks), count($audio), count($record->textTracks),
-                count($written->videoTracks), count($writtenAudio), count($written->textTracks), count($audio) + count($added),
+                count($record->videoTracks),
+                count($audio),
+                count($record->textTracks),
+                count($written->videoTracks),
+                count($writtenAudio),
+                count($written->textTracks),
+                count($audio) + count($added),
             ));
         }
         $sourceDurations = [];
@@ -365,14 +370,18 @@ abstract class AbstractAddAudioTrackTask extends AbstractBatchProcessor
             if (strcasecmp((string) $new->format, $this->addedFormat()) !== 0 || $new->channels !== $track->channels) {
                 return Result::commandFailure(sprintf(
                     "The new audio track is not what was asked for\nIt is %s with %s channels, where %s with %d channels was asked for.",
-                    $new->format ?? 'an unknown format', $new->channels ?? 'no', $this->addedFormat(), $track->channels,
+                    $new->format ?? 'an unknown format',
+                    $new->channels ?? 'no',
+                    $this->addedFormat(),
+                    $track->channels,
                 ));
             }
             $expected = $sourceDurations[$sources[$offset]->streamOrder] ?? null;
             if ($expected !== null && $expected > 0 && $new->duration !== null && abs($new->duration - $expected) > self::DURATION_TOLERANCE_SECONDS) {
                 return Result::commandFailure(sprintf(
                     "The new audio track does not run as long as its source\nIt runs %.1f seconds, and its source %.1f seconds.",
-                    $new->duration, $expected,
+                    $new->duration,
+                    $expected,
                 ));
             }
         }

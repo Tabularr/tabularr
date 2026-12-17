@@ -99,7 +99,7 @@ final class AddAudioTrackTasksTest extends TestCase
         });
         $ffmpeg = self::createStub(FfmpegProcessor::class);
         $ffmpeg->method('addAudioTracks')->willReturnCallback(function (TaskRunFile $file, int $count, array $added): Result {
-            $this->writes[] = ['count' => $count, 'added' => array_values($added)];
+            $this->writes[] = ['count' => $count, 'added' => array_values(array_filter($added, static fn(mixed $track): bool => $track instanceof AddedAudioTrack))];
 
             return Result::success();
         });
@@ -169,10 +169,10 @@ final class AddAudioTrackTasksTest extends TestCase
 
     public function testTheFirstTrackIsTheMainOneWhenNoneIsDefaultAndACommentaryNeverIs(): void
     {
-        $this->process(AddStereoAacTrack::class, [
+        self::outcome($this->process(AddStereoAacTrack::class, [
             self::audio(1, 'en', 'AC-3', 2, title: "Director's Commentary"),
             self::audio(2, 'en', 'E-AC-3', 6),
-        ]);
+        ]));
 
         self::assertSame(1, $this->writes[0]['added'][0]->sourceAudioIndex);
     }
@@ -199,21 +199,21 @@ final class AddAudioTrackTasksTest extends TestCase
 
     public function testAStereoAacTrackInAnotherLanguageDoesNotCount(): void
     {
-        $this->process(AddStereoAacTrack::class, [
+        self::outcome($this->process(AddStereoAacTrack::class, [
             self::audio(1, 'en', 'DTS', 6, default: true),
             self::audio(2, 'fr', 'AAC', 2),
-        ]);
+        ]));
 
         self::assertCount(1, $this->writes);
     }
 
     public function testEveryLanguageGivesTheMainTrackOfEachLanguageItsOwnTrack(): void
     {
-        $this->process(AddStereoAacTrack::class, [
+        self::outcome($this->process(AddStereoAacTrack::class, [
             self::audio(1, 'en', 'DTS', 6, default: true),
             self::audio(2, 'en', 'AC-3', 2, title: 'Commentary'),
             self::audio(3, 'de', 'AC-3', 6),
-        ], ['every_language' => true]);
+        ], ['every_language' => true]));
 
         self::assertSame([0, 2], array_map(static fn(AddedAudioTrack $track): int => $track->sourceAudioIndex, $this->writes[0]['added']));
         self::assertSame(['eng', 'deu'], array_map(static fn(AddedAudioTrack $track): string => $track->language, $this->writes[0]['added']));
@@ -221,9 +221,9 @@ final class AddAudioTrackTasksTest extends TestCase
 
     public function testTheOptionsReachTheNewTrack(): void
     {
-        $this->process(AddStereoAacTrack::class, [self::audio(1, 'en', 'TrueHD', 8, default: true, rate: 96000)], [
+        self::outcome($this->process(AddStereoAacTrack::class, [self::audio(1, 'en', 'TrueHD', 8, default: true, rate: 96000)], [
             'bitrate_kbps' => 256, 'downmix' => AddStereoAacTrack::DOWNMIX_DIALOGUE, 'track_title' => 'Stereo', 'make_default' => true,
-        ]);
+        ]));
 
         $added = $this->writes[0]['added'][0];
         self::assertSame(256, $added->bitrateKbps);
@@ -248,7 +248,7 @@ final class AddAudioTrackTasksTest extends TestCase
 
     public function testAnAc3TrackIsMadeFromAStereoDtsTrackWithTwoChannels(): void
     {
-        $this->process(AddAc3TrackFromDtsOrTrueHd::class, [self::audio(1, 'ja', 'DTS', 2, default: true)]);
+        self::outcome($this->process(AddAc3TrackFromDtsOrTrueHd::class, [self::audio(1, 'ja', 'DTS', 2, default: true)]));
 
         self::assertSame(2, $this->writes[0]['added'][0]->channels);
         self::assertSame('jpn', $this->writes[0]['added'][0]->language);
@@ -267,10 +267,10 @@ final class AddAudioTrackTasksTest extends TestCase
 
     public function testAnEac3TrackInTheLanguageDoesNotStandInForAc3(): void
     {
-        $this->process(AddAc3TrackFromDtsOrTrueHd::class, [
+        self::outcome($this->process(AddAc3TrackFromDtsOrTrueHd::class, [
             self::audio(1, 'en', 'DTS', 6, default: true),
             self::audio(2, 'en', 'E-AC-3', 6),
-        ]);
+        ]));
         self::assertCount(1, $this->writes);
 
         $outcome = self::outcome($this->process(AddAc3TrackFromDtsOrTrueHd::class, [
@@ -291,13 +291,15 @@ final class AddAudioTrackTasksTest extends TestCase
         self::assertSame(0, $this->installs);
         self::assertTrue($outcome->wouldChange);
         self::assertSame('Would add 1 AC3 track', $outcome->report?->summary);
-        $adjustment = $outcome->report?->adjustment ?? [];
+        self::assertNotNull($outcome->report);
+        $adjustment = $outcome->report->adjustment;
         self::assertTrue($adjustment[ItemsAdjustment::KEEPING_NONE_IS_ORIGINAL] ?? false);
+        $items = ItemsAdjustment::itemsOf($adjustment);
         self::assertSame(
             [['stream:1', true], ['stream:2', false]],
-            array_map(static fn(array $item): array => [$item['id'], $item['kept']], $adjustment['items'] ?? []),
+            array_map(static fn(array $item): array => [$item['id'], $item['kept']], $items),
         );
-        self::assertStringStartsWith('AC3 track from English, Audio 1, DTS', $adjustment['items'][0]['label']);
+        self::assertStringStartsWith('AC3 track from English, Audio 1, DTS', $items[0]['label']);
     }
 
     public function testChooseNewTracksAddsTheTracksThePersonKept(): void
@@ -308,10 +310,10 @@ final class AddAudioTrackTasksTest extends TestCase
         ]])->getValue();
         $this->plans->initialize($plan, ['/library/Movie.mkv' => $plan->entries()[0]]);
 
-        $this->process(AddAc3TrackFromDtsOrTrueHd::class, [
+        self::outcome($this->process(AddAc3TrackFromDtsOrTrueHd::class, [
             self::audio(1, 'en', 'DTS', 6, default: true),
             self::audio(2, 'de', 'DTS', 6),
-        ]);
+        ]));
 
         self::assertSame([1], array_map(static fn(AddedAudioTrack $track): int => $track->sourceAudioIndex, $this->writes[0]['added']));
     }

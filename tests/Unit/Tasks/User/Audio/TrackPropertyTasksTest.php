@@ -54,7 +54,7 @@ final class TrackPropertyTasksTest extends TestCase
     /** @var list<string> */
     private array $ffmpegEdits = [];
 
-    /** @var array<string, array<string, bool|string|null>> the flags the file itself holds, as mkvmerge reads them */
+    /** @var array<array-key, array<string, bool|string|null>> the flags the file itself holds, as mkvmerge reads them */
     private array $inTheFile = [];
 
     private static function audio(int $order, string $language, string $title = '', ?bool $default = null, string $serviceKind = '', string $format = 'AC-3'): MediaInfoAudio
@@ -62,7 +62,10 @@ final class TrackPropertyTasksTest extends TestCase
         return new MediaInfoAudio(streamOrder: $order, streamKindOrder: $order - 1, uniqueId: (string) (100 + $order), format: $format, channels: 6, title: $title, language: $language, serviceKind: $serviceKind === '' ? null : $serviceKind, default: $default, forced: false);
     }
 
-    /** @param list<MediaInfoAudio> $audio @param list<MediaInfoText> $text */
+    /**
+     * @param list<MediaInfoAudio> $audio
+     * @param list<MediaInfoText> $text
+     */
     private static function record(array $audio, array $text = [], string $version = '26.05'): MediaInfoRecord
     {
         return new MediaInfoRecord(
@@ -169,8 +172,18 @@ final class TrackPropertyTasksTest extends TestCase
         $options_ = new TaskRunOptions();
         $options_->initialize($options);
         $task = new SetUndeterminedAudioLanguages(
-            $config, $logger, new ResultHandler($logger), $media, new TrackSnapshotService($normalizer), self::files($original), $managers,
-            new UndeterminedLanguageFinder($normalizer, $utils, new TrackRoleDetector()), $this->applier($dry), $utils, $options_, \Tests\Support\Tasks\LiveFileQueryFactory::create(),
+            $config,
+            $logger,
+            new ResultHandler($logger),
+            $media,
+            new TrackSnapshotService($normalizer),
+            self::files($original),
+            $managers,
+            new UndeterminedLanguageFinder($normalizer, $utils, new TrackRoleDetector()),
+            $this->applier($dry),
+            $utils,
+            $options_,
+            \Tests\Support\Tasks\LiveFileQueryFactory::create(),
         );
 
         return $task->processItem(self::file($name));
@@ -293,7 +306,7 @@ final class TrackPropertyTasksTest extends TestCase
             [self::audio(1, 'en', 'English', default: true), self::audio(2, 'en', 'Commentary', default: false)],
             [new MediaInfoText(streamOrder: 3, streamKindOrder: 0, uniqueId: '103', format: 'UTF-8', title: 'Commentary', language: 'en', default: false, forced: false)],
         );
-        $this->mark($record);
+        self::outcome($this->mark($record));
         self::assertSame(['102 commentary=1'], $this->set);
 
         $outcome = self::outcome($this->mark($record, ['include_subtitles' => true]));

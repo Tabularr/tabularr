@@ -552,9 +552,12 @@ class FfmpegProcessor implements RemuxProcessorInterface
             $output = $audioCount + $offset;
             array_push(
                 $arguments,
-                '-c:a:' . $output, $track->encoder,
-                '-b:a:' . $output, $track->bitrateKbps . 'k',
-                '-ac:a:' . $output, (string) $track->channels,
+                '-c:a:' . $output,
+                $track->encoder,
+                '-b:a:' . $output,
+                $track->bitrateKbps . 'k',
+                '-ac:a:' . $output,
+                (string) $track->channels,
             );
             if ($track->filter !== '') {
                 array_push($arguments, '-filter:a:' . $output, $track->filter);
@@ -564,8 +567,10 @@ class FfmpegProcessor implements RemuxProcessorInterface
             }
             array_push(
                 $arguments,
-                '-metadata:s:a:' . $output, 'language=' . ($track->language === '' ? 'und' : $track->language),
-                '-metadata:s:a:' . $output, 'title=' . $track->title,
+                '-metadata:s:a:' . $output,
+                'language=' . ($track->language === '' ? 'und' : $track->language),
+                '-metadata:s:a:' . $output,
+                'title=' . $track->title,
             );
             foreach (self::MKVMERGE_STATISTICS_TAGS as $tag) {
                 array_push($arguments, '-metadata:s:a:' . $output, $tag . '=');
