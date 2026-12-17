@@ -313,6 +313,7 @@ to Failed with the reason.
 | `Core\ValueCatalog` | An option's suggest names a vocabulary with it. |
 | `MediaInfo\Models\MediaInfoAudio` | A record's audio tracks. |
 | `MediaInfo\Models\MediaInfoRecord` | What MediaInfoService answers. |
+| `MediaInfo\Models\MediaInfoVideo` | A record's video tracks. |
 | `MediaInfo\Services\MediaInfoService` | A file's stored MediaInfo. |
 | `MediaProcessing\Metadata\Providers\MkvMergeProvider` | A Matroska file's tracks as mkvmerge reads them. |
 | `MediaProcessing\Pipeline\Models\TaskRunFile` | The file processItem() receives. |
@@ -348,6 +349,8 @@ to Failed with the reason.
 | `Tasks\Facts\MediaManagerFiles` | What Sonarr or Radarr records about a title's files. |
 | `Tasks\Facts\ReleaseNames` | Release facts parsed from a file name. |
 | `Tasks\Facts\SubtitleFiles` | Subtitle files beside a video, read from their names. |
+| `Tasks\Facts\VideoCopies` | The other live videos of the episodes or the film a file holds, with their editions. |
+| `Tasks\Facts\VideoPictures` | The picture a person watches in a file: its main video stream, its resolution, its dynamic range, and their search conditions. |
 | `Tasks\Logging\BatchLogPresenter` | The task log's title, season, and file headers. |
 
 `FileTransfer` stays out, because a script installs its output through `FileInstaller`, and
