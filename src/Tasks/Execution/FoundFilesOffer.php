@@ -14,7 +14,7 @@ use App\Tasks\Execution\Models\TaskResultWording;
  * files, or seasons or titles in a run that reports by one, or the button held back with the
  * reason, because every row is unchecked or because the task history cleared the dry run's list.
  * {@see DryRunFoundFiles::offerFor()} decides it, and a dry run that found nothing to change and
- * nothing it could not judge has no offer, so its footer shows Run for Real on Every File alone.
+ * nothing it could not judge has no offer, so its footer shows Run for Real alone.
  */
 final readonly class FoundFilesOffer
 {

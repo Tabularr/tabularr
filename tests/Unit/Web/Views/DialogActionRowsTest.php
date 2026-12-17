@@ -88,7 +88,7 @@ final class DialogActionRowsTest extends TestCase
      */
     private const array EXCEPTIONS = [
         'src/Web/Views/partials/task-monitor-footer.php' => [
-            'two solid buttons: "View Results", "View Staged Files", "#task-monitor-real-every", "#task-monitor-real-found", "Download CSV"' => "Each is btn--primary only when it is the run's next step, which \$footerNext names as one of them, and the two Run for Real buttons share that step, so Run for Real on Every File is solid only when the button for the files the dry run found does not run, and one is solid at a time.",
+            'two solid buttons: "View Results", "View Staged Files", "#task-monitor-real-every", "#task-monitor-real-found", "Download CSV"' => "Each is btn--primary only when it is the run's next step, which \$footerNext names as one of them, and the two Run for Real buttons share that step, so Run for Real is solid only when the button for the files the dry run found does not run, and one is solid at a time.",
         ],
         'src/Web/Views/partials/settings/triggers/wizard-modal.php' => [
             'two solid buttons: "Next", "Save Trigger", "Done"' => 'The wizard shows Next on the first step, Save Trigger on the second and Done on the last, so they replace each other.',
