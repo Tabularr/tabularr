@@ -32,9 +32,9 @@ final class RebuildTitleMetadataSystemTaskTest extends TestCase
     /** @return iterable<string, array{int, bool, string}> */
     public static function mergedCounts(): iterable
     {
-        yield 'no title changed' => [0, false, '0 titles'];
-        yield 'one title changed' => [1, true, '1 title'];
-        yield 'titles changed' => [3, true, '3 titles'];
+        yield 'no title changed' => [0, false, 'No changes needed.'];
+        yield 'one title changed' => [1, true, '1 title changed.'];
+        yield 'titles changed' => [3, true, '3 titles changed.'];
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('mergedCounts')]
@@ -62,7 +62,7 @@ final class RebuildTitleMetadataSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame([$notable, 'Every title took its details again in the order of Metadata Priority, and ' . $counted . ' changed.'], [$outcome->notable(), $outcome->terminalMessage()]);
+        self::assertSame([$notable, 'Every title took its details again in the order of Metadata Priority. ' . $counted], [$outcome->notable(), $outcome->terminalMessage()]);
         self::assertSame([['running', 5, 'Every title takes its details again in the order Plex, File Tags.']], $events);
     }
 
@@ -121,7 +121,7 @@ final class RebuildTitleMetadataSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('46 titles waiting for a merge were merged again under Plex.', $outcome->terminalMessage());
+        self::assertSame('They had waited for a merge, which followed Plex. 46 titles merged again.', $outcome->terminalMessage());
     }
 
     private static function nothingOwed(): MediaTitleOwedMerges

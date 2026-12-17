@@ -19,6 +19,7 @@ use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureTopics;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -83,7 +84,9 @@ class RebuildEpisodeMatchesSystemTask implements ExecutableTask
         if ($total === 0) {
             $message = 'Every series was matched by this version of Tabularr already, so none was matched again.';
 
-            return Result::successWithObject(new SystemTaskOutcome($message, false), $message, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            $outcome = new SystemTaskOutcome($message, false, count: SystemTaskCount::all(0, 'series', 'series', 'changed'));
+
+            return Result::successWithObject($outcome, $outcome->terminalMessage(), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
         $reporter->emit('running', 1, sprintf('Matching %s again.', CountFormatter::withNoun($total, 'series', 'series')), null, 'info');
@@ -112,11 +115,8 @@ class RebuildEpisodeMatchesSystemTask implements ExecutableTask
             }
             $merged += $written->getValue();
             $done += count($step);
-            $reporter->emit('running', max(1, min(99, intdiv(100 * $done, $total))), sprintf(
-                'Matched %s of %s again.',
-                CountFormatter::format($done),
-                CountFormatter::withNoun($total, 'series', 'series'),
-            ), null, 'info');
+            $reporter->systemCount($done, $total);
+            $reporter->emit('running', max(1, min(99, intdiv(100 * $done, $total))), 'Matching the series again.', null, 'info');
         }
         $this->tellPages($context, $changes, $merged);
 
@@ -132,11 +132,13 @@ class RebuildEpisodeMatchesSystemTask implements ExecutableTask
 
             return Result::noOp('Canceled by user.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
-        $message = $stopped === 'scan'
-            ? sprintf('Paused for a library scan after %s of %s: %s The next run goes on after the scan.', CountFormatter::format($done), CountFormatter::withNoun($total, 'series', 'series'), $counts)
-            : $counts;
+        // The series whose matches changed of those matched again are the run's count, which the
+        // results bar shows. How many matches changed stays in the line, because it counts another thing.
+        $line = $changedMatches === 0 ? '' : 'The changes reach ' . CountFormatter::withNoun($changedMatches, 'match', 'matches') . '.';
+        $message = trim(($stopped === 'scan' ? 'Paused for a library scan. The next run goes on after the scan. ' : '') . $line);
+        $outcome = new SystemTaskOutcome($message, $changedMatches > 0 || $merged > 0, count: new SystemTaskCount($changedSeries, $done, 'series', 'series', 'changed'));
 
-        return Result::successWithObject(new SystemTaskOutcome($message, $changedMatches > 0 || $merged > 0), $message, LogLevel::Info)
+        return Result::successWithObject($outcome, $outcome->terminalMessage(), LogLevel::Info)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

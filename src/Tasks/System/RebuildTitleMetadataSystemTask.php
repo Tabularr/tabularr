@@ -22,6 +22,7 @@ use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureTopics;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -130,15 +131,14 @@ class RebuildTitleMetadataSystemTask implements ExecutableTask
 
         // The order is a list of every source, which the progress line above names, so the
         // closing line, which names at most three of a list, leaves it to Metadata Priority.
-        $message = sprintf(
-            'Every title took its details again in the order of Metadata Priority, and %s changed.',
-            CountFormatter::withNoun($mergeResult->getValue(), 'title', 'titles'),
-        );
+        // The titles changed are the run's count, which the results bar shows.
+        $outcome = new SystemTaskOutcome('Every title took its details again in the order of Metadata Priority.', $mergeResult->getValue() > 0, count: SystemTaskCount::all($mergeResult->getValue(), 'title', 'titles', 'changed'));
+        $message = $outcome->terminalMessage();
 
         $this->logger->debug($message, LogCategory::forClass(self::class));
 
         return Result::successWithObject(
-            new SystemTaskOutcome($message, $mergeResult->getValue() > 0),
+            $outcome,
             $message,
             $mergeResult->getValue() > 0 ? LogLevel::Info : LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
@@ -166,14 +166,10 @@ class RebuildTitleMetadataSystemTask implements ExecutableTask
         if ($repaid->getValue() > 0) {
             $this->mercure->publishEvent(MercureTopics::titleTags(), TitleTagsChangedEvent::forCatalog())->log($this->resultHandler, __METHOD__);
         }
-        $message = sprintf(
-            '%s waiting for a merge %s merged again under %s.',
-            CountFormatter::withNoun($repaid->getValue(), 'title', 'titles'),
-            $repaid->getValue() === 1 ? 'was' : 'were',
-            $order,
-        );
+        // The titles merged are the run's count, which the results bar shows.
+        $outcome = new SystemTaskOutcome($repaid->getValue() === 0 ? '' : 'They had waited for a merge, which followed ' . $order . '.', $repaid->getValue() > 0, count: SystemTaskCount::all($repaid->getValue(), 'title', 'titles', 'merged again'));
 
-        return Result::successWithObject(new SystemTaskOutcome($message, $repaid->getValue() > 0), $message, $repaid->getValue() > 0 ? LogLevel::Info : LogLevel::Debug)
+        return Result::successWithObject($outcome, $outcome->terminalMessage(), $repaid->getValue() > 0 ? LogLevel::Info : LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 }
