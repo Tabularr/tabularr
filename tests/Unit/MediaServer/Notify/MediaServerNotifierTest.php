@@ -2485,6 +2485,52 @@ final class MediaServerNotifierTest extends TestCase
         }
     }
 
+    /**
+     * A run whose moved titles wait for Plex to list them at their new folders before their metadata
+     * refreshes says, once and before the first wait, how many moved titles wait and for which app,
+     * so the task's card names the run's own count rather than the folder of its first title.
+     */
+    public function testARunSaysHowManyMovedTitlesWaitForPlexBeforeTheFirstWait(): void
+    {
+        $connection = new Connection('plex', 'Lab Plex', 'plex', true, 'plex', 1, false, '', 'token', '', [['remote' => '/srv/media', 'local' => 'C:/media']], \App\Connections\Registry\ScanRequests::All, folderTimes: false);
+        [$notifier, $plex] = $this->notifier([$connection], folderTimes: $this->folderTimesSpy(), items: ['C:/media/TV/Old 1' => ['41'], 'C:/media/TV/Old 2' => ['42'], 'C:/media/TV/Old 3' => ['43']]);
+        $this->plexSections($plex, ['7' => ['/srv/media/TV']]);
+        $calls = [];
+        $plex->method('getMetadata')->willReturnCallback(static function (string $baseUrl, string $token, int $ratingKey) use (&$calls): Result {
+            $calls[] = 'read ' . $ratingKey;
+
+            return Result::successWithArray(['type' => 'movie', 'Media' => [['Part' => [['file' => '/srv/media/TV/New ' . ($ratingKey - 40) . '/a.mkv']]]]]);
+        });
+        $plex->method('refreshItem')->willReturn(Result::successWithBool(true));
+
+        $notifier->beginRun();
+        for ($i = 1; $i <= 3; $i++) {
+            $notifier->afterMoveOrRename([['kind' => 'folder', 'oldPath' => 'C:/media/TV/Old ' . $i, 'newPath' => 'C:/media/TV/New ' . $i]], true);
+        }
+        self::assertSame([], $calls, 'The metadata refreshes wait for the end of the run.');
+        $notifier->endRun(static function (int $titles, string $app) use (&$calls): void {
+            $calls[] = 'wait ' . $titles . ' ' . $app;
+        });
+
+        self::assertSame(['wait 3 Plex', 'read 41', 'read 42', 'read 43'], $calls);
+    }
+
+    /** A run whose end owes no title a wait for Plex to list it says nothing of a wait. */
+    public function testARunWithNoMovedTitleToWaitForSaysNothingOfAWait(): void
+    {
+        [$notifier, $plex] = $this->notifier([$this->connection('plex', 'plex')], folderTimes: $this->folderTimesSpy(), items: ['C:/media/TV/Old' => ['41']]);
+        $this->plexSections($plex, ['7' => ['/srv/media/TV']]);
+        $waits = [];
+
+        $notifier->beginRun();
+        $notifier->afterMoveOrRename([['kind' => 'folder', 'oldPath' => 'C:/media/TV/Old', 'newPath' => 'C:/media/TV/New']], true);
+        $notifier->endRun(static function (int $titles, string $app) use (&$waits): void {
+            $waits[] = $titles;
+        });
+
+        self::assertSame([], $waits);
+    }
+
     /** A folder whose time was set, and a file moved into a folder of its own, need no metadata refresh. */
     public function testAMovedFolderWhoseTimeWasSetGetsNoMetadataRefresh(): void
     {

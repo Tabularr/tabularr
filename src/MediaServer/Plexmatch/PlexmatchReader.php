@@ -21,9 +21,10 @@ interface PlexmatchReader extends ConnectionPort
     public function show(Connection $connection, string $baseUrl, string $remoteId): Result;
 
     /**
-     * Has the server read the series folder again, its `.plexmatch` with it, and refresh what
-     * moved. The answer comes before the work is done. A series folder that is a library's own
-     * folder, or holds one, is not asked for, because the refresh would read the whole library.
+     * Asks the server for a library scan of the series folder, which reads the folder again, its
+     * `.plexmatch` with it, and puts the episodes at the numbers the file gives. The answer comes
+     * before the work is done. A series folder that is a library's own folder, or holds one, is
+     * not asked for, because that library scan would read the whole library.
      *
      * @return Result<bool> whether the server was asked
      */

@@ -499,7 +499,7 @@ final class ScanOutcomeSentence
      */
     private static function vanishedRootsClause(ScanStats $stats): ?string
     {
-        $roots = $stats->getVanishedRoots();
+        $roots = $stats->getVanishedRootsThatHeldFiles();
         if ($roots === []) {
             return null;
         }

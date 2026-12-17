@@ -395,7 +395,7 @@ final class PlexmatchRunTest extends PlexmatchDatabaseTest
         $result = $this->plexmatchRun(refresh: false)->write($this->folder);
 
         self::assertSame([], $this->plex->scanned);
-        self::assertContains('Plex reads the file at its next scan. Some episodes may wait for a refresh of the series.', $result->details);
+        self::assertContains('Plex reads the file at its next scan.', $result->details);
         self::assertContains('Watch history was saved, and Restore Watch History puts it back after that.', $result->details);
         self::assertTrue($this->record()?->readOwed);
         self::assertRefused(PlexmatchRefusal::Current, $this->plexmatchRun(refresh: false)->write($this->folder));
@@ -510,7 +510,7 @@ final class PlexmatchRunTest extends PlexmatchDatabaseTest
         $record = $this->record();
         $second = $this->plexmatchRun(refresh: false)->remove($this->folder);
 
-        self::assertSame('Emptied the file, which a run that refreshes Plex deletes', $first->summary);
+        self::assertSame('Emptied the file, which a run that has Plex scan the series deletes', $first->summary);
         self::assertRefused(PlexmatchRefusal::WaitsForARefresh, $second);
         self::assertSame('', $this->file());
         self::assertEquals($record, $this->record(), 'The second run writes nothing.');

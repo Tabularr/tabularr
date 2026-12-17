@@ -59,7 +59,7 @@ The file holds episode lines alone and never a title or an ID, so what Plex matc
 4. It plans a line for each file whose episode Tabularr is sure of and whose name says another number, in the numbers of the TMDB order Plex uses now. [Episode orders](/manual/media-table/episode-orders) explains how Tabularr knows, and where you say which episode a file holds. Which episode Plex shows for each file comes from Tabularr's last read of Plex, so the task asks Plex for it only when Plex shows the series in another order than it did then, or when Plex plays a file as a second version of another episode, as it does with two episodes named by the one day they both aired.
 5. With *Keep Watch History* on, it saves what people watched of the series. One run writes one save for each Plex server, listed under {page:Settings.Backups}, and those of the ten newest runs are kept. Each series after the first is read again right before its turn, and gets a save of its own where a mark was set since. A series whose watch history cannot be read then is left as it is.
 6. It writes the file.
-7. With *Refresh Series in Plex* on, it:
+7. With *Scan Series in Plex* on, it:
    1. Asks Plex for a library scan of the series folder, which reads the file. It asks for no metadata refresh.
    2. Waits until Plex shows each file where its line says.
    3. Reads the series from Plex again.
@@ -103,9 +103,9 @@ A Plex connection that has been read since the series was added, and TMDB's epis
 
 Plex keeps what you watched by the episode, and a file that moves to another number can end up with the marks of the file that stood there before. The save and the restore keep each file's own. Plex takes no date, so a mark that is put back says it was watched today.
 
-### Refresh Series in Plex
+### Scan Series in Plex
 
-The option is on by default and sits in the *Advanced* section. It sends a library scan of the series folder, never a metadata refresh. With it off, Plex reads the file at its next scan, and some episodes wait for a refresh until then.
+The option is on by default and sits in the *Advanced* section. It sends a library scan of the series folder, never a metadata refresh, and that library scan puts the episodes at the numbers the file gives, for a series Plex already holds and for one it does not hold yet. With it off, Plex reads the file at its next scan.
 
 A series whose folder is a Plex library's own folder is not sent that library scan, even with the option on, because a library scan of that folder reads the whole library. Plex reads its file at its next scan, as with the option off.
 

@@ -56,7 +56,7 @@ final class MtimeRecencyProbeTest extends TestCase
      * takes no clock dependency to freeze, so the wording is pinned and the
      * digits are left to say whatever the clock said.
      */
-    private const string UNVOUCHED_REASON = '/^modified \d+ s ago, so it may still be open for writing$/';
+    private const string UNVOUCHED_REASON = '/^modified \d+ seconds? ago, so it may still be open for writing$/';
 
     private string $file = '';
 
@@ -164,7 +164,7 @@ final class MtimeRecencyProbeTest extends TestCase
 
             self::assertSame(FileUseState::InUse, $verdict->state, $ahead . ' s ahead');
             self::assertSame(FileUseCause::RecentModification, $verdict->cause);
-            self::assertMatchesRegularExpression('/^modified \d+ s ahead of this server\'s clock, so it is taken as still being written$/', $verdict->reason);
+            self::assertMatchesRegularExpression('/^modified \d+ seconds ahead of this server\'s clock, so it is taken as still being written$/', $verdict->reason);
         }
     }
 
@@ -413,7 +413,7 @@ final class MtimeRecencyProbeTest extends TestCase
 
         $verdict = $this->probeWithoutCustody()->probe($this->file);
 
-        self::assertStringContainsString('after the launch that vouched for it', $verdict->reason);
+        self::assertMatchesRegularExpression('/^modified \d+ seconds? ago, after the launch that vouched for it/', $verdict->reason);
     }
 
     /**
@@ -516,7 +516,7 @@ final class MtimeRecencyProbeTest extends TestCase
         $verdict = $this->probeWithCompleteness(CompletenessInspectors::reportingIncomplete())->probe($this->file);
 
         self::assertSame(FileUseState::InUse, $verdict->state);
-        self::assertStringContainsString('will not decode', $verdict->reason);
+        self::assertMatchesRegularExpression('/^modified \d+ seconds ago and the end of the file will not decode/', $verdict->reason);
         self::assertStringContainsString('still being written', $verdict->reason);
         self::assertSame(FileUseCause::IncompleteTail, $verdict->cause);
     }
@@ -534,7 +534,7 @@ final class MtimeRecencyProbeTest extends TestCase
 
         self::assertSame(FileUseState::InUse, $verdict->state);
         self::assertSame(FileUseCause::IncompleteTail, $verdict->cause);
-        self::assertStringContainsString('grew while it was read, so it is still being written', $verdict->reason);
+        self::assertMatchesRegularExpression('/^modified \d+ seconds ago, and the file grew while it was read, so it is still being written$/', $verdict->reason);
     }
 
     /**
