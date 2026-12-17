@@ -111,7 +111,8 @@ final readonly class SubtitleTreePresenter
         $ids = [];
         foreach ($opened === [] && $openedTracks === [] ? [] : $inventory->videos as $video) {
             foreach ($video->sources as $source) {
-                if (!$source->isExternal()) {
+                // An embedded track, and a file that waits in Staged Files, are opened by their key.
+                if (!$source->isExternal() || $source->isWaiting()) {
                     if (isset($openedTracks[$source->key()])) {
                         $ids[$source->key()] ??= self::shortId($source);
                     }
