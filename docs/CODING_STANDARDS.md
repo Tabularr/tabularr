@@ -2875,6 +2875,7 @@ not added, and the task takes the listed one.
 | Mark | Records a person's decision on what a page of Tabularr lists for review |
 | Measure | Records the sizes of folders |
 | Move | Moves files into another folder or the trash |
+| Name | Titles each track of a file from what the track holds |
 | Optimize | Compacts the databases |
 | Prune | Deletes history past its retention |
 | Purge | Deletes for good what the scans recorded about a library, a path, or the files no library claims |
@@ -2890,7 +2891,7 @@ not added, and the task takes the listed one.
 | Restore | Puts a saved copy or state back |
 | Retime | Moves or stretches subtitle cues in time |
 | Save | Writes state to a file the app reads back |
-| Set | Sets a value on a media server or a media manager |
+| Set | Sets one value on a media server or a media manager, or in a file's name or header |
 | Shorten | Shortens names |
 | Show | Shows a value for every file, without judging it |
 | Split | Splits one file into several |

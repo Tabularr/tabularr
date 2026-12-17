@@ -122,6 +122,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Optimize Databases'                            => null,
         'Prune History and Logs'                        => null,
         'Purge Scanned Data'                            => null,
+        'Name Tracks from MediaInfo'                    => Triggerable::Yes,
         'Re-read Absolute Numbers'                      => Triggerable::Yes,
         'Re-read MediaInfo'                             => Triggerable::Yes,
         'Re-read Release Facts'                         => Triggerable::WorksOnAFixedTarget,
@@ -172,6 +173,9 @@ final class TaskTriggerInventoryTest extends TestCase
         'Scan & Update'                                 => Triggerable::Yes,
         'Set Audio Languages in Media Manager'          => Triggerable::Yes,
         'Set Episode Order in Media Servers'            => null,
+        'Set File Titles from Media Titles'             => Triggerable::Yes,
+        'Set Languages of Undetermined Subtitle Files'  => Triggerable::Yes,
+        'Set Languages of Undetermined Subtitle Tracks' => Triggerable::Yes,
         'Shorten Long Paths for Windows'                        => Triggerable::Yes,
         'Show Custom Format Score'                      => Triggerable::Yes,
         'Split Multi-Episode Files'                     => Triggerable::NeedsAJudgment,
@@ -216,7 +220,7 @@ final class TaskTriggerInventoryTest extends TestCase
         sort($yes, SORT_STRING | SORT_FLAG_CASE);
 
         self::assertSame($yes, $offered);
-        self::assertCount(90, $offered);
+        self::assertCount(94, $offered);
     }
 
     public function testARefusalNamesTheTaskAndItsReason(): void

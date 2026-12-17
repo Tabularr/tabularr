@@ -2074,6 +2074,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Move Episodes into Season Folders](../site/content/manual/manage-tasks/move-episodes-into-season-folders.md) | `move-episodes-into-season-folders` | `1cd7fc9a` | `MoveEpisodesIntoSeasonFolders` |
 | [Move Files](../site/content/manual/manage-tasks/move-files.md) | `move-files` | `61183c70` | `MoveFiles` |
 | [Move to Trash](../site/content/manual/manage-tasks/move-to-trash.md) | `move-to-trash` | `cb0081ea` | `MoveToTrash` |
+| [Name Tracks from MediaInfo](../site/content/manual/edit-tasks/name-tracks-from-mediainfo.md) | `name-tracks-from-mediainfo` | `3294319a` | `NameTracksFromMediaInfo` |
 | [Rebuild Frame Count Metadata](../site/content/manual/fix-tasks/rebuild-frame-count-metadata.md) | `rebuild-frame-count-metadata` | `229f8faa` | `RebuildFrameCountMetadata` |
 | [Rebuild Track Size Metadata](../site/content/manual/fix-tasks/rebuild-track-size-metadata.md) | `rebuild-track-size-metadata` | `aaaae92c` | `RebuildTrackSizeMetadata` |
 | [Remove .plexmatch Files](../site/content/manual/metadata-tasks/remove-plexmatch-files.md) | `remove-plexmatch-files` | `7338df0c` | `RemovePlexmatchFiles` |
@@ -2103,6 +2104,9 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Retime Embedded Subtitles](../site/content/manual/subtitle-tasks/retime-embedded-subtitles.md) | `retime-embedded-subtitles` | `b3fc5052` | `SyncEmbeddedSubtitles` |
 | [Retime Subtitle Files](../site/content/manual/subtitle-tasks/retime-subtitle-files.md) | `retime-subtitle-files` | `e4fe9391` | `SyncSubtitleFiles` |
 | [Set Audio Languages in Media Manager](../site/content/manual/connection-tasks/set-audio-languages-in-media-manager.md) | `set-audio-languages-in-media-manager` | `1d5e6e3f` | `UpdateMediaManagerFileLanguages` |
+| [Set File Titles from Media Titles](../site/content/manual/edit-tasks/set-file-titles-from-media-titles.md) | `set-file-titles-from-media-titles` | `49e33208` | `SetFileTitlesFromMediaTitles` |
+| [Set Languages of Undetermined Subtitle Files](../site/content/manual/subtitle-tasks/set-languages-of-undetermined-subtitle-files.md) | `set-languages-of-undetermined-subtitle-files` | `f9075c79` | `SetLanguagesOfUndeterminedSubtitleFiles` |
+| [Set Languages of Undetermined Subtitle Tracks](../site/content/manual/subtitle-tasks/set-languages-of-undetermined-subtitle-tracks.md) | `set-languages-of-undetermined-subtitle-tracks` | `de89cee9` | `SetLanguagesOfUndeterminedSubtitleTracks` |
 | [Shorten Long Paths for Windows](../site/content/manual/rename-tasks/shorten-long-paths-for-windows.md) | `shorten-long-paths-for-windows` | `180674e4` | `ShortenFilenames` |
 | [Show Custom Format Score](../site/content/manual/find-tasks/show-custom-format-score.md) | `show-custom-format-score` | `4517b819` | `ShowCustomFormatScore` |
 | [Split Multi-Episode Files](../site/content/manual/manage-tasks/split-multi-episode-files.md) | `split-multi-episode-files` | `0dd0c39e` | `SplitMultiEpisodeFile` |

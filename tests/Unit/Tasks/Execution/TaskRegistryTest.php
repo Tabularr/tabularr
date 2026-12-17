@@ -496,6 +496,7 @@ final class TaskRegistryTest extends TestCase
         RenameFilesInMediaManager::class => 'renamed',
         RenameFiles::class               => 'renamed',
         RenameSubtitles::class           => 'renamed',
+        \App\Tasks\User\Subtitles\SetLanguagesOfUndeterminedSubtitleFiles::class => 'renamed',
         RenameTemporaryEpisodeNames::class                 => 'renamed',
         \App\Tasks\User\Rename\RenameToEpisodeOrder::class  => 'renamed',
         ShortenFilenames::class          => 'renamed',

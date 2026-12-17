@@ -1,6 +1,6 @@
-/* Font Awesome Free 6.5.1 solid, cut by tools/site-icons/build.py to the 207 glyphs a page
+/* Font Awesome Free 6.5.1 solid, cut by tools/site-icons/build.py to the 210 glyphs a page
    of the website can show. Icons: CC BY 4.0. Font: SIL OFL 1.1. https://fontawesome.com/license/free
-   icons.woff2 sha256: 3bc7238192b75fddccafb5c1208f3a49d24b096bba85c21768a2002eb0ee6d8b */
+   icons.woff2 sha256: ad5e0b114126a1cab4098c0a9748324881527b19744f7468e6634e748a7bf919 */
 @font-face { font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-display: block; src: url("icons.woff2") format("woff2"); }
 /* stylelint-disable-next-line font-family-no-missing-generic-family-keyword -- a generic family would draw an icon's codepoint as a box. */
 .fa-solid { display: inline-block; font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-variant: normal; line-height: 1; text-rendering: auto; }
@@ -70,6 +70,7 @@
 .fa-display::before { content: "\e163"; }
 .fa-download::before { content: "\f019"; }
 .fa-dumpster::before { content: "\f793"; }
+.fa-earth-americas::before { content: "\f57d"; }
 .fa-ellipsis-vertical::before { content: "\f142"; }
 .fa-eraser::before { content: "\f12d"; }
 .fa-expand::before { content: "\f065"; }
@@ -101,6 +102,7 @@
 .fa-folder-minus::before { content: "\f65d"; }
 .fa-folder-open::before { content: "\f07c"; }
 .fa-folder-tree::before { content: "\f802"; }
+.fa-font::before { content: "\f031"; }
 .fa-forward::before { content: "\f04e"; }
 .fa-gauge::before { content: "\f624"; }
 .fa-gauge-simple::before { content: "\f629"; }
@@ -147,6 +149,7 @@
 .fa-plug::before { content: "\f1e6"; }
 .fa-plug-circle-xmark::before { content: "\e560"; }
 .fa-plus::before { content: "\2b"; }
+.fa-quote-right::before { content: "\f10e"; }
 .fa-receipt::before { content: "\f543"; }
 .fa-rectangle-xmark::before { content: "\f410"; }
 .fa-recycle::before { content: "\f1b8"; }

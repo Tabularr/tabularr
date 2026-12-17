@@ -245,6 +245,67 @@ class FfmpegProcessor implements RemuxProcessorInterface
     }
 
     /**
+     * Writes the language of some tracks in one stream-copy pass, for the containers
+     * mkvpropedit cannot edit. Every other track keeps its language and its title.
+     *
+     * @param array<int, string> $languages the three-letter code each track takes, such as
+     *        `eng`, by MediaInfo's stream order, because an MP4 keeps a language only as three
+     *        letters
+     * @return Result<null>
+     */
+    public function updateTrackLanguages(TaskRunFile $taskRunFile, array $languages): Result
+    {
+        if ($languages === []) {
+            return Result::noOp('No track languages to write.', LogLevel::Debug);
+        }
+
+        $tempResult = $this->claimTempFile($taskRunFile, null);
+        if ($tempResult->isFailure()) {
+            return $tempResult;
+        }
+        if ($this->isDryRun) {
+            return Result::dryRunNoOp('Dry run: would write the track languages.');
+        }
+
+        $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
+            ->with('-i', $taskRunFile->getRealPath(), '-c', 'copy', '-map', '0');
+        foreach ($languages as $streamIndex => $language) {
+            $command = $command->with('-metadata:s:' . $streamIndex, 'language=' . $language);
+        }
+        $command = $command
+            ->withWhen(!$this->preserveContainer, '-f', 'matroska')
+            ->with($this->tempFile);
+        $this->logger->verbose(['FFmpeg Track Language Command' => CommandRedactor::redact($command->render())]);
+
+        $execResult = $this->runStreamCopy($command, $taskRunFile->getRealPath())->log($this->resultHandler, __METHOD__);
+        $interrupted = $this->execCommand->timedOut() || $execResult->isNoOp();
+        if ($interrupted || (!$this->ignoreErrors && $execResult->isFailure())) {
+            if ($interrupted) {
+                $this->cleanup();
+            }
+            return Result::commandFailure('Track language update failed: ' . $execResult->getMessage());
+        }
+        $unread = $this->unreadSource();
+        if ($unread !== null) {
+            return $unread;
+        }
+
+        $problem = ProducedFile::problem($this->tempFile, 'Track language update output file was not created or is empty.');
+        if ($problem !== null) {
+            return Result::fileSystemFailure($problem);
+        }
+
+        if ($this->finalize) {
+            $finalizeResult = $this->finalize($taskRunFile)->log($this->resultHandler, __METHOD__);
+            if ($finalizeResult->isFailure()) {
+                return Result::commandFailure($finalizeResult->getMessage());
+            }
+        }
+
+        return Result::success('Track language update complete.');
+    }
+
+    /**
      * Apply a track edit to an mp4 file in one stream-copy pass. The edit covers track
      * selection and order, dispositions and metadata. The caller builds the ffmpeg
      * argument tokens (maps, `-disposition:*`, `-metadata:s:*`) as raw argv elements, and
