@@ -506,7 +506,7 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->isSkipped());
-        self::assertSame('Changed after its preview', $outcome->report?->summary);
+        self::assertSame(basename($video) . ' changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again', $outcome->report?->summary);
     }
 
     public function testAPlanRunSkipsAVideoWhosePlannedTrackMoved(): void

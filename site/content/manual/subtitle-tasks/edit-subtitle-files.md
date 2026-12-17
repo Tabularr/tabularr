@@ -22,7 +22,7 @@ Some fixes no option makes, such as a cue that holds an advertisement and a line
 
 <!-- task:summary 364c2758 -->
 
-1. It takes the files the *Edit* step lists, each with every cue as you left it. A file that changed since the *Edit* step read it is skipped, so your changes never land on text you did not see.
+1. It takes the files the *Edit* step lists, each with every cue as you left it. A file that changed since the *Edit* step read it, by its size or modified time, is skipped, and the task monitor and the toast name it and tell you to open it in Edit Subtitles again, so your changes never land on text you did not see.
 2. A file whose cues are as the file holds them is counted as needing no change.
 3. It writes each cue in the file's own format. A cue you did not change keeps its time and text, an ASS cue keeps its style, a cue you inserted takes the style of the cue before it, and a cue with no text is left out.
 4. The new text keeps the original's encoding, byte order mark, and line endings.

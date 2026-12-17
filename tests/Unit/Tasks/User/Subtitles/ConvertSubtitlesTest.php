@@ -325,7 +325,7 @@ final class ConvertSubtitlesTest extends TestCase
         $result = $this->task($folder, ['target_format' => 'ass'], admission: SubtitleFilePlanAdmissionFactory::forPlan($plan->getValue()))->processItem(new TaskRunFile($source));
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        self::assertSame('Changed after its preview', $result->getValue()->report?->summary);
+        self::assertSame(basename($source) . ' changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again', $result->getValue()->report?->summary);
     }
 
     /** Conversion rejects a plan carrying line choices instead of ignoring those choices. */

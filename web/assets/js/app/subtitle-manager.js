@@ -42,6 +42,7 @@ import {
     beginUploadStep,
     beginStep,
     endStep,
+    leaveTextBoxesOnEscape,
     paintRows,
     selectRow,
     setIncluded,
@@ -1059,6 +1060,7 @@ function mount(root) {
     resetTree();
     endStep();
     stepSequence++;
+    leaveTextBoxesOnEscape(root);
     root.addEventListener("subtitles:selection", (event) => {
         const detail = /** @type {CustomEvent<{rows: HTMLElement[], hidden: number}>} */ (event).detail;
         renderSelection(detail.rows, detail.hidden);

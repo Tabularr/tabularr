@@ -160,10 +160,11 @@ mtime is clock skew from a network writer and reads as settled, so a skewed file
 deferred forever.
 
 A recent mtime is evidence of a writer only when the app cannot account for that writer. On
-the hot branch the probe asks three questions in order, and each can release the file.
+the hot branch the probe asks four questions in order, and each can release the file.
 
 | Step | Releases the file when | Cost |
 |---|---|---|
+| Plan from Edit Subtitles | The run's plan names this path and its task compares the file with what Edit Subtitles read | A hash lookup |
 | Writer handover | The run's launch named this path and declared its writer finished, and the mtime is no later than `queued_at` plus `FILE_USE_HANDOVER_CLOCK_GRACE_SECONDS` | A hash lookup |
 | Self-write custody | The newest live row at this path was produced by the app, and its recorded size and mtime equal the file on disk | One database read |
 | Copy completeness | ffmpeg decodes the file's last second | One process, up to `FILE_USE_COMPLETENESS_TIMEOUT_SECONDS`, and `POSIX_TIMEOUT_KILL_GRACE_SECONDS` more on Linux or a Mac when ffmpeg ignores TERM |
@@ -173,7 +174,20 @@ whose mtime then moved gets its own reason, "after the launch that vouched for i
 revoked handover never reads as one that failed to fire.
 
 `tasks.file_use.mtime_enabled` turns the probe off, and `tasks.file_use.completeness_enabled`
-turns off the third step alone.
+turns off the last step alone.
+
+### A plan from Edit Subtitles
+
+Edit Subtitle Files, Clean Subtitle Files, and Fix Subtitle Files implement
+`ComparesPlannedFilesInterface`. When one of them runs a plan from Edit Subtitles,
+`BatchTaskAdapter` names the plan's files to `WriterHandoverRegistry::admitPlannedFiles()`, and
+the probe leaves those files to the task. The task writes a file only while its size and
+modified time are what the dialog read, asked before it reads the file and again once it holds
+it, so a write since the person looked at the file fails the comparison where the wait would
+only have guessed at it. A person who saves twice within a minute has the second edit written,
+and a file another program changed is left as it is, with a row and a closing line that name it
+and say to open it in Edit Subtitles again. Every other run, and every file the plan does not
+name, keeps the wait. The next job's `initializeFromJob()` forgets the files.
 
 ### Writer handover
 

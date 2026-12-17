@@ -123,6 +123,21 @@ export function hasOpenSurface() {
 }
 
 /**
+ * Whether a layer of a surface inside `within` holds `element`, such as an inline editor that
+ * put its layer on the stack before it took the focus. `app/subtitle-step-table` asks it before
+ * it gives a text box of Edit Subtitles a layer of its own.
+ *
+ * @param {Element} within
+ * @param {Element} element
+ * @returns {boolean}
+ */
+export function hasLayerWithin(within, element) {
+    dropStaleLayers();
+    return stack.some((entry) => !entry.passive && !entry.background && entry.element instanceof Element
+        && entry.element !== within && within.contains(entry.element) && entry.element.contains(element));
+}
+
+/**
  * The element of the topmost open surface, or null when no surface is open or the topmost one
  * named no element. `app/builder-keys` asks it which builder is in front.
  *

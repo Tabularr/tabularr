@@ -13,8 +13,10 @@ use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
+use App\Library\FileUse\WriterHandoverRegistry;
 use App\Library\TitleTags\TitleTagTaskScope;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\Tasks\Batch\Contracts\ComparesPlannedFilesInterface;
 use App\Tasks\Batch\Contracts\PlansAtRunStartInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Processors\BatchProcessorFactory;
@@ -62,6 +64,7 @@ final class BatchTaskAdapter implements ExecutableTask
         private readonly ResultHandler                      $resultHandler,
         private readonly ?TitleTagTaskScope                 $titleTagTaskScope = null,
         private readonly ?LibraryChangeBroadcaster          $libraryChangeBroadcaster = null,
+        private readonly ?WriterHandoverRegistry            $writerHandoverRegistry = null,
     ) {}
 
     /** @return Result<null> */
@@ -218,6 +221,9 @@ final class BatchTaskAdapter implements ExecutableTask
             $this->taskPlanRegistry->initialize($planDto, $entriesByResolvedPath);
             $targetPaths = array_values($resolvedPaths);
             $planSeeded = true;
+            if ($processorInterface instanceof ComparesPlannedFilesInterface) {
+                $this->writerHandoverRegistry?->admitPlannedFiles($targetPaths);
+            }
         }
 
         // Re-resolve any missing file target to its current live file for the same durable

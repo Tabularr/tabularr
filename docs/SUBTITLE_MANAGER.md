@@ -94,8 +94,12 @@ A subtitle source is one of two kinds, and every layer names it by one key,
 | Embedded | `embedded:<video id>:uid:<unique id>`, or `embedded:<video id>:order:<stream order>` for a track with no UID | Size and mtime of the video |
 
 - A preview and a plan entry carry the key and the fingerprint the preview read. The task
-  refuses an entry whose fingerprint changed since with "Changed after its preview" in the
-  file's report, because the user approved a result that no longer applies. The fingerprint
+  refuses an entry whose fingerprint changed since, with "{file} changed after Edit Subtitles
+  read it, so it was left as it is. Open it in Edit Subtitles again" in the file's report,
+  because the user approved a result that no longer applies. Edit Subtitle Files, Clean
+  Subtitle Files, and Fix Subtitle Files say it in the run's closing line too, which the toast
+  shows, and compare the fingerprint again once they hold the file, in place of the two-minute
+  wait for a recently written file, as FILE_USE.md "A plan from Edit Subtitles" says. The fingerprint
   is checked first, so a changed file gets that reason even when its entry also carries
   Keep or Remove choices a task other than Clean Subtitle Files refuses.
 - An embedded track is numbered by its stream order, as mkvmerge and MKVToolNix number it,
@@ -423,6 +427,17 @@ mapper lays them under a run's own options.
 - Apply is off while the server counts nothing to apply, and while every included subtitle's
   preview found nothing to change, with `NOTHING_TO_APPLY` as its tooltip. A kind chip with no
   row is off and not pressed.
+- The kind chips above a Clean or Fix result follow the word Show, and each leads with an eye,
+  open while its rows show and crossed while they are hidden. `_diff-kinds.php` draws them with
+  `eyes`, and each kind's `DiffKind::$showTooltip` says which cues it shows or hides and that a
+  hidden change still applies.
+- A step that holds an edit or a choice a person has not saved, a Keep or Remove choice, a cue
+  edited with its pencil, a Fix change left out with Undo, or the Edit step's cues, asks before
+  the dialog closes, with Discard Edits and Keep Editing. `hasUnsavedEdits()` of
+  `subtitle-step-table.js` answers it, and the dialog's close guard in `subtitle-tree.js` asks
+  `discardEditsBeforeClose()` before it discards received files. Escape in a text box of the
+  dialog only leaves the box, because `leaveTextBoxesOnEscape()` gives a focused box an Escape
+  layer of its own, and a cue's box of the Edit step puts back what it held.
 - A step folds the fields its task folds. More Options holds them, as Advanced does in Run Task,
   so Fix and Cover open on the options most runs change.
 

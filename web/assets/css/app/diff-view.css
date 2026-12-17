@@ -644,6 +644,25 @@ i.track-diff__toggle {
     flex: 1;
 }
 
+/* Show, before the chips of Clean and Fix, says what a chip does. */
+.diff-kinds__lead {
+    align-self: center;
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+}
+
+/* The eye in place of a chip's dot, in its rows' tone: open while the chip's rows show and
+   crossed while they are hidden. */
+.diff-kinds__eye {
+    display: inline-flex;
+    color: var(--state-dot-color, currentcolor);
+}
+
+.diff-kinds [aria-pressed="true"] > .diff-kinds__eye > :last-child,
+.diff-kinds [aria-pressed="false"] > .diff-kinds__eye > :first-child {
+    display: none;
+}
+
 .diff-kind--danger {
     --state-dot-color: var(--danger-icon);
 }

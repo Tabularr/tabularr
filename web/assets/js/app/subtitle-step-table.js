@@ -15,6 +15,8 @@
  */
 import {formatCount} from "app/count-formatter";
 import {getComboboxFromElement} from "app/combobox";
+import {confirmDialog} from "app/confirm";
+import {hasLayerWithin, pushLayer} from "app/escape-layers";
 
 /**
  * The values of a Label row, as `SubtitleNameChange` reads them. `title` is null to keep it.
@@ -400,6 +402,96 @@ export function setCues(key, cues) {
 export function cuesOf(key) {
     const cues = step.cues.get(key);
     return cues ? cues.map((cue) => ({...cue})) : null;
+}
+
+/**
+ * Whether step 2 holds a change a person made and has not saved: a Keep or Remove choice, a cue
+ * edited with its pencil, a change of Fix left out with Undo, or the cues of the Edit step.
+ *
+ * @returns {boolean}
+ */
+export function hasUnsavedEdits() {
+    return step.action !== "" && (step.choices.size + step.edits.size + step.undone.size + step.cues.size) > 0;
+}
+
+/**
+ * Asks before the dialog closes on a step that holds unsaved edits, and answers whether it may
+ * close. A step with nothing unsaved closes at once. Keep Editing gives the focus back to where
+ * it was, as every confirmation does.
+ *
+ * @returns {Promise<boolean>}
+ */
+export async function discardEditsBeforeClose() {
+    if (!hasUnsavedEdits()) {
+        return true;
+    }
+    return Boolean(await confirmDialog({
+        title: "Discard your edits?",
+        message: "Closing Edit Subtitles discards the edits you have not saved.",
+        variant: "warning",
+        okLabel: "Discard Edits",
+        cancelLabel: "Keep Editing",
+        initialFocus: "cancel",
+    }));
+}
+
+/** The text boxes a press of Escape leaves rather than closing the dialog. */
+const TEXT_BOX = 'textarea, input:not([type]), input[type="text"], input[type="search"], input[type="number"]';
+
+/**
+ * Makes Escape in a text box of the dialog leave the box, so it never closes the dialog. A cue's
+ * box of the Edit step puts back what it held and hands the focus to the cue's play button, and
+ * any other box keeps what was typed and hands the focus to the dialog. A box inside a surface
+ * that has a layer of its own, such as the pencil's editor, is left to that layer.
+ *
+ * @param {HTMLElement} root the dialog
+ */
+export function leaveTextBoxesOnEscape(root) {
+    if (root.dataset.escapeLeavesBoxes === "1") {
+        return;
+    }
+    root.dataset.escapeLeavesBoxes = "1";
+    /** @type {{release: () => void} | null} */
+    let layer = null;
+    root.addEventListener("focusin", (event) => {
+        const box = event.target;
+        layer?.release();
+        layer = null;
+        if (!(box instanceof HTMLElement) || !box.matches(TEXT_BOX) || hasLayerWithin(root, box)) {
+            return;
+        }
+        layer = pushLayer({element: box, dismiss: () => {
+            layer?.release();
+            layer = null;
+            leaveBox(root, box);
+        }});
+    });
+    root.addEventListener("focusout", (event) => {
+        if (event.target instanceof HTMLElement && event.target.matches(TEXT_BOX)) {
+            layer?.release();
+            layer = null;
+        }
+    });
+}
+
+/**
+ * @param {HTMLElement} root
+ * @param {HTMLElement} box
+ */
+function leaveBox(root, box) {
+    const row = box.closest("[data-edit-row]");
+    if (row && (box instanceof HTMLInputElement || box instanceof HTMLTextAreaElement) && box.dataset.editField) {
+        box.value = box.defaultValue;
+        const play = row.querySelector(".sm-edit-play");
+        if (play instanceof HTMLElement) {
+            play.focus();
+            return;
+        }
+    }
+    if (!root.hasAttribute("tabindex")) {
+        root.setAttribute("tabindex", "-1");
+    }
+    root.focus({preventScroll: true});
 }
 
 /** @param {string} key @returns {Record<string, string>} the cues of one subtitle a person edited */

@@ -627,4 +627,37 @@ final class MtimeRecencyProbeTest extends TestCase
 
         return $config;
     }
+
+    /**
+     * A file a run from Edit Subtitles names was written a moment ago, often by the save before,
+     * and its task writes it only while its size and modified time are what the dialog read. That
+     * comparison takes the place of the wait, so the file reads free without the custody query.
+     */
+    public function testAHotFileAPlanFromEditSubtitlesNamesReadsFree(): void
+    {
+        $this->ageFileBy(5);
+        $this->handover->admitPlannedFiles([$this->file]);
+
+        /** @var MediaFileRepository&MockObject $repository */
+        $repository = $this->createMock(MediaFileRepository::class);
+        $repository->expects($this->never())->method('findProducedFingerprintByPath');
+        $probe = new MtimeRecencyProbe(
+            $repository,
+            self::createStub(ResultHandler::class),
+            $this->handover,
+            self::createStub(LoggerInterface::class),
+            CompletenessInspectors::silent(),
+        );
+
+        self::assertSame(FileUseState::Free, $probe->probe($this->file)->state);
+    }
+
+    /** Every other file of the run, and every run without such a plan, still waits. */
+    public function testAHotFileThePlanDoesNotNameStillWaits(): void
+    {
+        $this->ageFileBy(5);
+        $this->handover->admitPlannedFiles([dirname($this->file) . '/other.srt']);
+
+        self::assertSame(FileUseState::InUse, $this->probeWithoutCustody()->probe($this->file)->state);
+    }
 }

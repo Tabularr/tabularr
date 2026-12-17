@@ -601,6 +601,7 @@ final class BatchTaskAdapterTest extends TestCase
         ?BatchProcessorFactory $factory = null,
         ?\App\Library\TitleTags\TitleTagTaskScope $tagScope = null,
         ?\App\Tasks\Execution\Support\StaleTargetResolver $staleTargetResolver = null,
+        ?\App\Library\FileUse\WriterHandoverRegistry $handover = null,
     ): BatchTaskAdapter {
         $finalizer ??= self::createStub(BatchTaskFinalizer::class);
 
@@ -655,6 +656,7 @@ final class BatchTaskAdapterTest extends TestCase
             self::createStub(LoggerInterface::class),
             new ResultHandler(self::createStub(LoggerInterface::class)),
             $tagScope,
+            writerHandoverRegistry: $handover,
         );
     }
 
@@ -1109,6 +1111,42 @@ final class BatchTaskAdapterTest extends TestCase
 
         self::assertTrue($ran->isSuccess(), $ran->getMessage());
         self::assertSame([[['/media/plan.mkv'], []]], $seen);
+    }
+
+    /**
+     * A task that writes a planned file only while its size and modified time are what Edit
+     * Subtitles read names the plan's files to the file use checks, which then leave the two-minute
+     * wait to that comparison. A task that does not compare them names nothing.
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([true])]
+    #[\PHPUnit\Framework\Attributes\TestWith([false])]
+    public function testAPlannedRunOfATaskThatComparesItsFilesAdmitsThem(bool $compares): void
+    {
+        $master = new RunOptions([]);
+        $master->beginRun();
+        $catalog = $this->createCatalog(['plan-task' => [
+            'class' => 'Some\\Processor', 'defaults' => [],
+            'planClass' => \Tests\Unit\Tasks\Plans\Fixtures\StubPlan::class,
+            'resolvesStaleTargets' => false,
+        ]]);
+        $processor = $compares
+            ? self::createStubForIntersectionOfInterfaces([ProcessorInterface::class, \App\Tasks\Batch\Contracts\ComparesPlannedFilesInterface::class])
+            : self::createStub(ProcessorInterface::class);
+        $instantiator = self::createStub(TaskInstantiator::class);
+        $instantiator->method('instantiate')->willReturn($processor);
+        $handover = new \App\Library\FileUse\WriterHandoverRegistry();
+        $adapter = $this->createAdapter($master, $catalog, $instantiator, plans: new \App\Tasks\Plans\TaskPlanRegistry(), handover: $handover);
+        $context = new TaskExecutionContext(0, 'plan-task', [], [], null, ['version' => 1, 'entries' => [['media_file_id' => 23, 'path' => '/media/plan.srt']]]);
+        $previous = getenv('TASK_JOB_ID');
+        try {
+            putenv('TASK_JOB_ID=0');
+            $ran = $adapter->execute($context, self::createStub(TaskProgressReporter::class));
+        } finally {
+            putenv($previous === false ? 'TASK_JOB_ID' : 'TASK_JOB_ID=' . $previous);
+        }
+
+        self::assertTrue($ran->isSuccess(), $ran->getMessage());
+        self::assertSame($compares, $handover->isPlannedFile('/media/plan.srt'));
     }
 
     /**

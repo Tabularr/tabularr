@@ -81,6 +81,11 @@ use App\Library\FileUse\WriterHandoverRegistry;
  * a missing ffmpeg, a timeout and a spent probe budget. The inspector is blind to a live
  * encode, which the other two probes cover.
  *
+ * A file a run from Edit Subtitles names is the third exception. Its task writes the file only
+ * while its size and modified time are what the dialog read, and refuses it otherwise, so the
+ * comparison takes the place of the wait, and a person who saves twice within a minute has the
+ * second edit written. {@see WriterHandoverRegistry::isPlannedFile()} holds those files.
+ *
  * Each exception vetoes this probe's recency inference and nothing more. {@see DotSiblingProbe}
  * and {@see \App\Connections\Tdarr\TdarrQueueProbe} still run and can still report InUse on fresh output, whether the
  * app or an arr produced it.
@@ -146,6 +151,16 @@ final class MtimeRecencyProbe implements FileUseProbe
         }
 
         if ($age < SettingsRegistry::FILE_USE_HOT_WINDOW_SECONDS) {
+            if ($this->writerHandoverRegistry->isPlannedFile($path)) {
+                $this->logger->debug(sprintf(
+                    'Edit Subtitles read %s, modified %d s ago, so its task compares it with that read in place of the wait.',
+                    LogText::path($path),
+                    $age,
+                ), LogCategory::forClass(self::class));
+
+                return FileUseVerdict::free(self::SOURCE);
+            }
+
             // Handover first, because it is a hash lookup against this run's declaration
             // where self-write custody is a database read. A webhook-launched run hits this
             // on its own target file, so the common fresh-file case never reaches the
