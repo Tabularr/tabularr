@@ -20,7 +20,9 @@ use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
+use App\Library\Files\LiveFileSnapshotRepository;
 use App\MediaInfo\Database\MediaInfoRepository;
+use App\MediaInfo\Filter\FilterSqlCompiler;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Utils\QueryPathFilter;
@@ -32,6 +34,7 @@ use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\TrackLabels;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Facts\LiveFileQuery;
+use App\Tasks\Facts\ScopedLiveFiles;
 use App\Tasks\Facts\SubtitleFiles;
 use App\Tasks\User\Find\FindInterlacedVideos;
 use App\Tasks\User\Find\FindLowBitrateForResolution;
@@ -142,6 +145,51 @@ final class FinderSearchQueryTest extends TestCase
         self::assertSame($mkvOnly, $mp4LeftOut);
         self::assertSame($everything, $libraryFolder);
         self::assertSame([], $otherFolder);
+    }
+
+    /**
+     * A run of Find Interlaced Videos over the library reads only the files its query lists, and
+     * MediaInfo gives an HEVC video no scan type, so the query never lists one. The run's closing
+     * line says how many HEVC videos with a picture in the run's folders it did not check and why,
+     * so a run that found no interlaced video never reads as if every video was checked. A run that
+     * read every file, as a walk does, listed each HEVC video under Blocked and adds nothing, and so
+     * does a run of named files.
+     */
+    public function testALibraryRunOfFindInterlacedVideosSaysHowManyHevcVideosItCouldNotCheck(): void
+    {
+        $this->seedLibrary();
+        $this->seedFile('scan-hevc.mp4', videos: [['format' => 'HEVC', 'width' => 3840, 'height' => 2160]]);
+        $this->seedFile('scan-hevc-deleted.mkv', videos: [['format' => 'HEVC', 'width' => 1920, 'height' => 1080]], deleted: true);
+
+        $queryRun = $this->task(FindInterlacedVideos::class, [], ['run_all' => true]);
+        self::assertInstanceOf(FindInterlacedVideos::class, $queryRun);
+        $this->runOn($queryRun, $this->queried($queryRun));
+        self::assertSame('3 HEVC videos were not checked, because MediaInfo does not say whether an HEVC video is interlaced.', $queryRun->closingNote());
+
+        $mkvOnly = $this->task(FindInterlacedVideos::class, [], ['run_all' => true, 'include_extensions' => ['mkv']]);
+        self::assertInstanceOf(FindInterlacedVideos::class, $mkvOnly);
+        $this->runOn($mkvOnly, $this->queried($mkvOnly));
+        self::assertSame('2 HEVC videos were not checked, because MediaInfo does not say whether an HEVC video is interlaced.', $mkvOnly->closingNote());
+
+        $walk = $this->task(FindInterlacedVideos::class, [], ['run_all' => true]);
+        self::assertInstanceOf(FindInterlacedVideos::class, $walk);
+        $this->matched($walk);
+        self::assertSame('', $walk->closingNote(), 'A run that read every HEVC video listed each one under Blocked.');
+
+        $elsewhere = $this->task(FindInterlacedVideos::class, [], ['directories' => [$this->directory . '/elsewhere']]);
+        self::assertInstanceOf(FindInterlacedVideos::class, $elsewhere);
+        self::assertSame('', $elsewhere->closingNote());
+
+        $named = $this->task(FindInterlacedVideos::class, [], ['files' => [$this->path('scan-interlaced.ts')]]);
+        self::assertInstanceOf(FindInterlacedVideos::class, $named);
+        $this->runOn($named, [$this->path('scan-interlaced.ts')]);
+        self::assertSame('', $named->closingNote(), 'A run of named files checks only them.');
+    }
+
+    /** @param list<string> $paths */
+    private function runOn(AbstractBatchProcessor $task, array $paths): void
+    {
+        $task->processBatch(new BatchContext(array_map(static fn(string $path): TaskRunFile => new TaskRunFile($path), $paths)));
     }
 
     private function seedLibrary(): void
@@ -280,6 +328,12 @@ final class FinderSearchQueryTest extends TestCase
             SubtitleFiles::class => new SubtitleFiles(new SidecarSubtitleScanner(), new SubtitleNameParser($languages)),
             TrackLabels::class => new TrackLabels($languages),
             LiveFileQuery::class => new LiveFileQuery($runOptions, new QueryPathFilter()),
+            ScopedLiveFiles::class => new ScopedLiveFiles(
+                new LiveFileQuery($runOptions, new QueryPathFilter()),
+                new LiveFileSnapshotRepository($this->mainDatabase, $logger, new SqliteRunnerFactory()),
+                new FilterSqlCompiler(new LanguageMatcher($languages)),
+                $runOptions,
+            ),
         ];
         $constructor = (new \ReflectionClass($class))->getConstructor();
         self::assertNotNull($constructor);
