@@ -622,6 +622,43 @@ final class SyncSubtitlesTest extends TestCase
         self::assertContains('Taken out, because the video lacks their scene', array_column($result->getValue()->report->details ?? [], 'label'));
     }
 
+    /**
+     * At Wait When Unsure a sync against the audio whose match is weak, which the step calls Fairly
+     * sure, waits in Staged Files with the figures, and the file stays as it was.
+     */
+    public function testAgainstTheSpeechAWeakMatchWaitsWhenUnsure(): void
+    {
+        [$root, $path] = $this->sidecar(self::SRT);
+        $speech = self::createStub(SpeechSync::class);
+        $speech->method('check')->willReturn(Result::successWithObject(self::check(SpeechAlignment::lined(2, [SubtitleSyncPart::everyLine(1.0, -1_000)], [3.2], 2, 0.9, 3.2, 1.4, [SubtitleSpeed::None], 1.0, 1.0, -1_000, 1.0))));
+
+        $result = $this->fileTask($root, [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH], self::createStub(FileInstaller::class), speech: $speech, finished: 'wait-when-unsure')->processItem($this->tracked($path));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertTrue($result->getValue()->isStaged());
+        self::assertSame(
+            'Finished Output is Wait When Unsure, and the lines fit the place Tabularr found in the audio only 3.2 times better than anywhere else, where a sure match fits 5 times better, so the synced subtitle waits in Staged Files.',
+            $result->getValue()->reviewReason,
+        );
+        self::assertSame(self::SRT, file_get_contents($path));
+    }
+
+    public function testAgainstTheSpeechASureMatchIsInstalledWhenUnsure(): void
+    {
+        [$root, $path] = $this->sidecar(self::SRT);
+        $installer = self::createStub(FileInstaller::class);
+        $installer->method('recordInPlaceEdit')->willReturn(Result::success());
+        $speech = self::createStub(SpeechSync::class);
+        $speech->method('check')->willReturn(Result::successWithObject(self::check(SpeechAlignment::lined(2, [SubtitleSyncPart::everyLine(1.0, -1_000)], [8.0], 2, 0.9, 8.0, 1.4, [SubtitleSpeed::None], 1.0, 1.0, -1_000, 1.0))));
+
+        $result = $this->fileTask($root, [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH], $installer, speech: $speech, finished: 'wait-when-unsure')->processItem($this->tracked($path));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertFalse($result->getValue()->isStaged());
+        self::assertTrue($result->getValue()->changed);
+        self::assertNotSame(self::SRT, file_get_contents($path));
+    }
+
     /** A subtitle the speech does not line up clearly is left as it was, with the reason. */
     public function testAgainstTheSpeechARefusedSubtitleIsLeftWithTheReason(): void
     {
@@ -716,6 +753,38 @@ final class SyncSubtitlesTest extends TestCase
         self::assertSame('Synced to the audio: Earlier by 1 s', $result->getValue()->report?->summary);
     }
 
+    /** A track whose match against the audio is weak holds the video at Wait When Unsure, before the workflow installs it. */
+    public function testAgainstTheSpeechAWeakTrackHoldsTheVideoWhenUnsure(): void
+    {
+        $path = $this->createTemporaryFile('sync-embedded-weak', 'Movie.mkv');
+        $file = $this->tracked($path);
+        $weak = self::check(SpeechAlignment::lined(2, [SubtitleSyncPart::everyLine(1.0, -1_000)], [3.2], 2, 0.9, 3.2, 1.4, [SubtitleSpeed::None], 1.0, 1.0, -1_000, 1.0));
+        $speech = self::createStub(SpeechSync::class);
+        $speech->method('check')->willReturn(Result::successWithObject($weak));
+        $heldAtInstall = null;
+        $workflow = self::createStub(SubtitlesWorkflow::class);
+        $workflow->method('extractFixEmbed')->willReturnCallback(
+            /** @param callable(SubtitleTrack, string): Result<string> $fix */
+            static function (TaskRunFile $item, SubtitleTrackCollection $received, $planned, callable $fix) use (&$heldAtInstall): Result {
+                $track = new SubtitleTrack();
+                $track->setStreamOrder(3);
+                $fix($track, self::SRT);
+                $heldAtInstall = $item->holdsOutput();
+
+                return Result::successWithObject(EmbeddedFixOutcome::embedded([new SubtitleTrackSummary(3, 'eng', 'srt')], [], 'output.mkv'));
+            },
+        );
+
+        $result = $this->embeddedTask($workflow, $this->tracks(), [SubtitleSyncTaskOption::METHOD => SubtitleSyncTaskOption::METHOD_SPEECH], false, $speech, finished: 'wait-when-unsure')->processItem($file);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertTrue($heldAtInstall);
+        self::assertSame(
+            'Finished Output is Wait When Unsure, and in track 3, the lines fit the place Tabularr found in the audio only 3.2 times better than anywhere else, where a sure match fits 5 times better, so the synced file waits in Staged Files.',
+            $result->getValue()->reviewReason,
+        );
+    }
+
     /** With no change asked for, the method Against the Audio still reads the tracks. */
     public function testAgainstTheSpeechAnEmbeddedRunNeedsNoOffset(): void
     {
@@ -782,10 +851,10 @@ final class SyncSubtitlesTest extends TestCase
     }
 
     /** @param array<string, mixed> $options */
-    private function fileTask(string $root, array $options, FileInstaller $installer, bool $dry = false, bool $stage = false, ?HardLinkGuard $guard = null, ?SpeechSync $speech = null, ?int $videoId = 7, ?SubtitleFilePlanAdmission $admission = null): SyncSubtitleFiles
+    private function fileTask(string $root, array $options, FileInstaller $installer, bool $dry = false, bool $stage = false, ?HardLinkGuard $guard = null, ?SpeechSync $speech = null, ?int $videoId = 7, ?SubtitleFilePlanAdmission $admission = null, string $finished = ''): SyncSubtitleFiles
     {
         $runOptions = new RunOptions([]);
-        $runOptions->setScriptDefaults(['finished_output' => $stage ? 'always-wait' : 'install', 'dry_run' => $dry]);
+        $runOptions->setScriptDefaults(['finished_output' => $finished !== '' ? $finished : ($stage ? 'always-wait' : 'install'), 'dry_run' => $dry]);
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn($runOptions);
         $config->method('getTrashDir')->willReturn($root . '/trash');
@@ -821,10 +890,10 @@ final class SyncSubtitlesTest extends TestCase
     }
 
     /** @param array<string, mixed> $options */
-    private function embeddedTask(SubtitlesWorkflow $workflow, SubtitleTrackCollection $tracks, array $options, bool $dry, ?SpeechSync $speech = null, ?VideoSubtitlePlanAdmission $admission = null, string $start = '0.000000'): SyncEmbeddedSubtitles
+    private function embeddedTask(SubtitlesWorkflow $workflow, SubtitleTrackCollection $tracks, array $options, bool $dry, ?SpeechSync $speech = null, ?VideoSubtitlePlanAdmission $admission = null, string $start = '0.000000', string $finished = 'install'): SyncEmbeddedSubtitles
     {
         $runOptions = new RunOptions([]);
-        $runOptions->setScriptDefaults(['dry_run' => $dry, 'finished_output' => 'install']);
+        $runOptions->setScriptDefaults(['dry_run' => $dry, 'finished_output' => $finished]);
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn($runOptions);
         $provider = self::createStub(SubtitleTrackProvider::class);

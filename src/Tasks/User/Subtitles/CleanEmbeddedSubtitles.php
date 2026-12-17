@@ -25,6 +25,7 @@ use App\MediaProcessing\Subtitles\Conversion\TrackLeftReason;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
 use App\MediaProcessing\Subtitles\Metadata\ContainerSubtitleTracks;
 use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
+use App\MediaProcessing\Subtitles\Cleaning\ThresholdRemovalWords;
 use App\MediaProcessing\Subtitles\SubtitleHelper;
 use App\MediaProcessing\Subtitles\SubtitlesWorkflow;
 use App\Tasks\Batch\Models\SearchMode;
@@ -285,20 +286,36 @@ class CleanEmbeddedSubtitles extends AbstractBatchProcessor
             return $claim;
         }
 
-        // Track selection and the cleaner use the same language option.
+        // Track selection and the cleaner use the same language option. At Wait When Unsure the
+        // video is embedded first and installed below, once the run knows whether it is unsure.
+        $cleaningOptions = SubtitleCleaningTaskOption::optionsFrom($this->taskRunOptions);
+        $installsAfter = $this->waitsWhenUnsure();
         $result = $this->subtitlesWorkflow->extractCleanEmbed(
             $taskRunFile,
             $tracks,
             $subtitleTypes,
             $subtitleLanguages,
-            SubtitleCleaningTaskOption::optionsFrom($this->taskRunOptions),
+            $cleaningOptions,
             $planned,
+            !$installsAfter,
         )->log($this->resultHandler, __METHOD__);
 
         if ($result->isFailure()) {
             return Result::commandFailure('Could not clean the subtitles')->withCause($result);
         }
         $outcome = $result->getValue();
+        $reviewReason = null;
+        if ($installsAfter && $outcome->embeddedFile !== null) {
+            $reviewReason = $this->holdWhenUnsure(
+                $taskRunFile,
+                ThresholdRemovalWords::clause($outcome->thresholdRemovals, $cleaningOptions->purgeThreshold),
+                'the cleaned file waits',
+            );
+            $installed = $this->subtitlesWorkflow->finalize($taskRunFile, $tracks, $outcome->embeddedFile)->log($this->resultHandler, __METHOD__);
+            if ($installed->isFailure()) {
+                return Result::commandFailure('Could not clean the subtitles')->withCause($installed);
+            }
+        }
         if (!$outcome->hasChanges()) {
             $scope = $planned !== null
                 ? 'planned ' . SubtitleConversionReport::scope($this->languageUtils, [], $subtitleTypes)
@@ -314,7 +331,9 @@ class CleanEmbeddedSubtitles extends AbstractBatchProcessor
         } else {
             $builder->markChanged()->markNeedsUpdate();
         }
-        return Result::successWithObject($builder->build());
+        $built = $builder->build();
+
+        return Result::successWithObject($reviewReason === null ? $built : $built->needingALook($reviewReason));
     }
 
     /**

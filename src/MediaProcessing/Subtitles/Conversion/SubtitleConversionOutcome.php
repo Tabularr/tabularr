@@ -13,6 +13,9 @@ namespace App\MediaProcessing\Subtitles\Conversion;
  * the reason. On a dry run `converted` and `cleaned` say what a real run would change. An
  * unchanged outcome changed nothing, and an empty `left` there means no track matched.
  * `embeddedFile` is the rewritten video, and null when nothing was embedded.
+ * `thresholdRemovals` holds each cue the cleaner removed with a score of exactly the Removal
+ * Score Threshold, as {@see \App\MediaProcessing\Subtitles\Cleaning\ThresholdRemovalWords::entry()}
+ * gives it, which a task that waits when unsure holds the video for.
  */
 final readonly class SubtitleConversionOutcome
 {
@@ -20,6 +23,7 @@ final readonly class SubtitleConversionOutcome
      * @param list<SubtitleTrackSummary> $converted
      * @param list<SubtitleTrackSummary> $cleaned
      * @param list<array{track: SubtitleTrackSummary, reason: TrackLeftReason}> $left
+     * @param list<array{at: float, text: string, track: string}> $thresholdRemovals
      */
     private function __construct(
         public array   $converted,
@@ -27,6 +31,7 @@ final readonly class SubtitleConversionOutcome
         public array   $left,
         public ?string $embeddedFile,
         private bool   $dryRun,
+        public array   $thresholdRemovals = [],
     ) {}
 
     /**
@@ -68,5 +73,15 @@ final readonly class SubtitleConversionOutcome
     public function hasChanges(): bool
     {
         return $this->converted !== [] || $this->cleaned !== [];
+    }
+
+    /**
+     * The same outcome with the cues the cleaner removed at exactly the threshold.
+     *
+     * @param list<array{at: float, text: string, track: string}> $removals
+     */
+    public function withThresholdRemovals(array $removals): self
+    {
+        return new self($this->converted, $this->cleaned, $this->left, $this->embeddedFile, $this->dryRun, $removals);
     }
 }

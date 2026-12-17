@@ -19,6 +19,7 @@ final class StagedAdjustmentDeclarationTest extends TestCase
     /** Each task that stages its output, with the kind of adjustment it offers. */
     private const array KINDS = [
         'Clean Embedded Subtitles'                  => StagedAdjustmentKind::OpenEditor,
+        'Clean Subtitle Files'                      => StagedAdjustmentKind::OpenEditor,
         'Convert Embedded ASS to SRT'               => StagedAdjustmentKind::None,
         'Convert Embedded VTT to SRT'               => StagedAdjustmentKind::None,
         'Convert Subtitle Files'                    => StagedAdjustmentKind::None,
