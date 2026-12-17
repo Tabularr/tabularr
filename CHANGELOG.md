@@ -64,6 +64,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Cover Burned-in Subtitles can wait in Staged Files.** With Finished Output at Always
+  Wait, the cover waits beside the subtitle and no file changes until you accept it. Accept puts
+  the cover at its name, moves an earlier cover to the trash, and with Keep Original Subtitle off
+  moves the subtitle there too, and Reject leaves every file as it was. Accept refuses when a file
+  came to the cover's name or the earlier cover changed since the cover was staged. Open in Edit
+  Subtitles, in the row's Outputs, opens the Cover step on the subtitle with the run's options.
 - **Tasks — Keep Tracks, Choose Parts, and Open in Edit Subtitles adjust more outputs that wait in
   Staged Files.** Keep Tracks, in the row's Outputs of Remove Audio Tracks, Remove Subtitle Tracks,
   Remove Audio in Other Languages, and Remove Subtitles in Other Languages, lists each track the task

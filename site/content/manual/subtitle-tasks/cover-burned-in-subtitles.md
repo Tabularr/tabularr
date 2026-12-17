@@ -36,12 +36,17 @@ A run you start on a library or a folder looks in the library database for its f
 4. It writes the ASS script, one style from the *Box* options and one line per cue, to `<video name>.<language>.ass` beside the SRT, as the Cover step of *Edit Subtitles* previews it.
 5. A cover an earlier run wrote at that name is replaced. A styled subtitle at that name, which is not a cover, stops the task, and both files stay.
 6. With *Keep Original Subtitle* off, the SRT moves to the trash once the cover is in place.
+7. With *Finished Output* at *Always Wait*, it does neither yet: the cover waits in [Staged Files](/manual/tasks/staged-files) beside the SRT, as [Undo](#undo) says.
 
 The task monitor's line says "Covered 2 cues", with "Closed 1 gap" when it joined boxes and "Replaced the earlier cover" when one was there.
 
 ### Undo
 
-The task never holds its output in *Staged Files*. A cover an earlier run wrote moves to [the trash](/manual/tasks/trash) when the new one replaces it, and *Keep Original Subtitle* off moves the SRT there too. [File History](/manual/tasks/file-history) records the cover as a new file and the SRT as moved to the trash, and *Restore* there puts the SRT back while the trash keeps it. Deleting the cover undoes the rest, because the video and, by default, the SRT are never changed.
+With *Finished Output* at *Always Wait*, the cover waits in [Staged Files](/manual/tasks/staged-files), and nothing in the folder changes: a cover an earlier run wrote stays at its name, and the SRT stays too. *Accept* puts the new cover at its name, moves the earlier cover to the trash, and with *Keep Original Subtitle* off moves the SRT there as well. *Reject* moves the new cover to the trash and leaves every other file as it was. *Accept* refuses when a file came to the cover's name, or the earlier cover changed, since the cover was staged, because it replaces only the file that was there, so reject it and run the task again. At *Wait When Unsure*, the task has no measure of its own, so every cover takes its place at once.
+
+*Open in Edit Subtitles*, in the *Outputs* of the row in *Staged Files*, opens [Edit Subtitles](/manual/media-table/edit-subtitles) on the SRT, on the *Cover* step with the options of the run, where you move a box or change an option and apply it again. The new cover waits in *Staged Files* in place of the one that waited.
+
+When the cover is installed, a cover an earlier run wrote moves to [the trash](/manual/tasks/trash), and *Keep Original Subtitle* off moves the SRT there too. [File History](/manual/tasks/file-history) records the cover as a new file and the SRT as moved to the trash, and *Restore* there puts the SRT back while the trash keeps it. Deleting the cover undoes the rest, because the video and, by default, the SRT are never changed.
 
 ## What it needs
 
