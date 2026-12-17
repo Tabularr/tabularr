@@ -545,9 +545,8 @@ bit rate of that length, which MediaInfo gives as the file's size over its lengt
 `V342StartsOfLateEditLists` gives each stored video and audio track that MediaInfo gave no delay the
 `Source_Delay` and `Source_Duration` its read stored, which is how MediaInfo gives the start of an MP4
 whose edit list starts late, and then takes that start off the file's length, and gives the file the
-bit rate of that length, by V341's rule. On a
-copy of a library of 699,287 files it read 1,089,479 track rows in 0.22 seconds and gave 57 tracks
-their start, and the whole update from 330 to 342 took 4.5 seconds.
+bit rate of that length, by V341's rule. It reads every stored video and audio track once, which takes
+well under a second on a large library.
 
 ### Change journal
 
