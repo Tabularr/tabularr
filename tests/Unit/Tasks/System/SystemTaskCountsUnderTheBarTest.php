@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\System;
 
 use App\Library\RecentChanges\RecentChangesOutcome;
+use App\MediaInfo\Services\MediaInfoSyncRunner;
 use App\MediaServer\WatchHistory\WatchRestoreReport;
 use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\System\AskSubtitleManagerSystemTask;
 use App\Tasks\System\FindTrashFoldersSystemTask;
 use App\Tasks\System\MediaInfoSyncSystemTask;
-use App\MediaInfo\Services\MediaInfoSyncRunner;
 use App\Tasks\System\RecentChangesSyncSystemTask;
 use App\Tasks\System\WatchHistoryRestoreSystemTask;
 use PHPUnit\Framework\Attributes\DataProvider;
