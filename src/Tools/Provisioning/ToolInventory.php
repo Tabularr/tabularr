@@ -83,7 +83,7 @@ final class ToolInventory
 
     public function status(ToolPackage $package): ToolInstallStatus
     {
-        $download = $this->catalog->for($package);
+        $download = $this->catalog->find($package);
 
         $missing = [];
         $empty = [];

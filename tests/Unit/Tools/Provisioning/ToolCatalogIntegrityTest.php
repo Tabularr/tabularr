@@ -67,7 +67,7 @@ final class ToolCatalogIntegrityTest extends TestCase
         $catalog = new ToolDownloadCatalog();
 
         foreach (ToolPackage::cases() as $package) {
-            $download = $catalog->for($package);
+            $download = $catalog->find($package);
             // Tesseract's program comes from the system on every platform, so nothing downloads it.
             if ($package === ToolPackage::Tesseract) {
                 self::assertNull($download);

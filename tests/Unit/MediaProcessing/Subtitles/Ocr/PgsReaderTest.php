@@ -107,13 +107,13 @@ final class PgsReaderTest extends TestCase
             foreach ($rows as $row) {
                 foreach ($row as $index) {
                     // A pixel of index 0 is a run of one, and any other index is its own byte.
-                    $code .= $index === 0 ? "\x00\x01" : chr($index);
+                    $code .= $index === 0 ? "\x00\x01" : pack('C', $index);
                 }
                 $code .= "\x00\x00";
             }
             $data = pack('nn', count($rows[0]), count($rows)) . $code;
             $length = strlen($data);
-            $out .= self::segment(0x15, $pts, pack('nCC', $id, 0, 0xC0) . chr($length >> 16) . chr(($length >> 8) & 0xFF) . chr($length & 0xFF) . $data);
+            $out .= self::segment(0x15, $pts, pack('nCCCCC', $id, 0, 0xC0, $length >> 16, ($length >> 8) & 0xFF, $length & 0xFF) . $data);
         }
 
         return $out . self::segment(0x80, $pts, '');

@@ -146,7 +146,7 @@ class InstallExternalToolsSystemTask implements ExecutableTask
                 return $stopped;
             }
 
-            $download = $this->catalog->for($package);
+            $download = $this->catalog->find($package);
             if ($download === null) {
                 continue;
             }
@@ -277,7 +277,7 @@ class InstallExternalToolsSystemTask implements ExecutableTask
             ), null, 'debug');
         })->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
-            $reporter->emit('failed', 100, ReaderMessage::of($result), null, 'error');
+            $reporter->emit('failed', 100, FailedRunLine::of('The install of ' . $set->downloadName(), 'no model changed', 'Install External Tools', $result), null, 'error');
 
             return $result;
         }

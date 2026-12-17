@@ -11,6 +11,7 @@ use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\ToolLocator;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\MercureSettings;
 use App\Tasks\Execution\TaskHandler;
@@ -19,6 +20,7 @@ use App\Tasks\System\InstallExternalToolsSystemTask;
 use App\Tools\Provisioning\HostDistribution;
 use App\Tools\Provisioning\HostPackage;
 use App\Tools\Provisioning\HostPackageManager;
+use App\Tools\Provisioning\InstallInstruction;
 use App\Tools\Provisioning\ManagedToolPaths;
 use App\Tools\Provisioning\OcrModelCatalog;
 use App\Tools\Provisioning\OcrModels;
@@ -77,7 +79,7 @@ final class SettingsToolsControllerManagedTest extends TestCase
         $expectedRows = [];
         $notRunnable = [];
         foreach (ToolPackage::cases() as $index => $package) {
-            $download = $catalog->for($package);
+            $download = $catalog->find($package);
             // Tesseract's program comes from the system everywhere, so its row is one of the OCR rows.
             if ($download === null) {
                 continue;
@@ -119,7 +121,7 @@ final class SettingsToolsControllerManagedTest extends TestCase
         self::assertEquals($current ? null : $fedora->instruction($notRunnable), $data['instruction'] ?? null);
         self::assertSame($current ? [] : [HostPackage::MediaInfo, HostPackage::MkvToolNix], $notRunnable, 'The callout names only the packages that do not run.');
         unset($data['instruction']);
-        self::assertSame(['tesseract', 'tesseract-languages'], array_column($data['ocrRows'] ?? [], 'package'));
+        self::assertSame(['tesseract', 'tesseract-languages'], array_column(self::rows($data['ocrRows'] ?? []), 'package'));
         unset($data['ocrRows']);
         self::assertSame([
             ['partials/settings-managed-tools.php', ['supported' => DIRECTORY_SEPARATOR === '\\', 'rows' => $expectedRows,
@@ -244,14 +246,43 @@ final class SettingsToolsControllerManagedTest extends TestCase
         self::assertSame('Installing the Tesseract models of other subtitle languages is queued.', $this->rendered[0][1]['message'] ?? null);
     }
 
-    /** @return array{0: array<string, mixed>, 1: array<string, mixed>} */
+    /** @return array{0: array{package: string, label: string, size: string, badge: array{0: mixed, 1: mixed, 2: string, 3: mixed}, desc: string, instruction: ?InstallInstruction, actionable: bool}, 1: array{package: string, label: string, size: string, badge: array{0: mixed, 1: mixed, 2: string, 3: mixed}, desc: string, instruction: ?InstallInstruction, actionable: bool}} */
     private function ocrRows(): array
     {
-        /** @var list<array<string, mixed>> $rows */
-        $rows = $this->rendered[0][1]['ocrRows'] ?? [];
+        $rows = self::rows($this->rendered[0][1]['ocrRows'] ?? []);
         self::assertCount(2, $rows);
 
         return [$rows[0], $rows[1]];
+    }
+
+    /**
+     * The rows a view was given, each an array of its fields, so a test reads a label, a size, a
+     * badge, a description, or an instruction by name.
+     *
+     * @return list<array{package: string, label: string, size: string, badge: array{0: mixed, 1: mixed, 2: string, 3: mixed}, desc: string, instruction: ?InstallInstruction, actionable: bool}>
+     */
+    private static function rows(mixed $rows): array
+    {
+        self::assertIsArray($rows);
+        $out = [];
+        foreach ($rows as $row) {
+            self::assertIsArray($row);
+            $badge = $row['badge'] ?? null;
+            self::assertIsArray($badge);
+            $instruction = $row['instruction'] ?? null;
+            self::assertTrue($instruction === null || $instruction instanceof InstallInstruction);
+            $out[] = [
+                'package' => Cast::toString($row['package'] ?? ''),
+                'label' => Cast::toString($row['label'] ?? ''),
+                'size' => Cast::toString($row['size'] ?? ''),
+                'badge' => [$badge[0] ?? null, $badge[1] ?? null, Cast::toString($badge[2] ?? ''), $badge[3] ?? null],
+                'desc' => Cast::toString($row['desc'] ?? ''),
+                'instruction' => $instruction,
+                'actionable' => ($row['actionable'] ?? false) === true,
+            ];
+        }
+
+        return $out;
     }
 
     public function testUnknownPackageDoesNotQueueAnInstall(): void

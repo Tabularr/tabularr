@@ -81,7 +81,8 @@ final class InstallTesseractModelsTest extends TestCase
     public function testTheOtherLanguagesButtonInstallsTheirModelsAndASecondRunHasNothingToDo(): void
     {
         $task = $this->task();
-        $task->execute($this->context('tesseract-languages'), self::createStub(TaskProgressReporter::class));
+        $first = $task->execute($this->context('tesseract-languages'), self::createStub(TaskProgressReporter::class));
+        self::assertTrue($first->isSuccess(), $first->getMessage());
 
         $again = $task->execute($this->context('tesseract-languages'), self::createStub(TaskProgressReporter::class));
 

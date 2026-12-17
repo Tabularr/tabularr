@@ -191,7 +191,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
             $catalog = new class ($address) extends ToolDownloadCatalog {
                 public function __construct(private readonly string $address) {}
 
-                public function for(ToolPackage $package): ToolDownload
+                public function find(ToolPackage $package): ToolDownload
                 {
                     return new ToolDownload(
                         $package,
@@ -499,7 +499,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
         $catalog = new class ($payload) extends ToolDownloadCatalog {
             public function __construct(private readonly string $payload) {}
 
-            public function for(ToolPackage $package): ToolDownload
+            public function find(ToolPackage $package): ToolDownload
             {
                 return new ToolDownload(
                     package: $package,
@@ -568,12 +568,13 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
      */
     private function markPackageCurrent(ToolPackage $package): void
     {
-        if ((new ToolDownloadCatalog())->for($package) === null) {
+        $download = (new ToolDownloadCatalog())->find($package);
+        if ($download === null) {
             return;
         }
         $dir = ManagedToolPaths::packageDir($package);
         @mkdir($dir, 0o777, true);
-        foreach ((new ToolDownloadCatalog())->for($package)?->executables ?? [] as $relative) {
+        foreach ($download->executables as $relative) {
             $program = $dir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative);
             @mkdir(dirname($program), 0o777, true);
             file_put_contents($program, 'stub');
@@ -582,7 +583,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
             ManagedToolPaths::markerPath($package),
             (string) json_encode([
                 'package' => $package->value,
-                'version' => (new ToolDownloadCatalog())->for($package)?->version,
+                'version' => $download->version,
             ]),
         );
     }

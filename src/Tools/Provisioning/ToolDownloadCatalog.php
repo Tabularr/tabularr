@@ -108,7 +108,7 @@ class ToolDownloadCatalog
     {
         $downloads = [];
         foreach (ToolPackage::cases() as $package) {
-            $download = $this->for($package);
+            $download = $this->find($package);
             if ($download !== null) {
                 $downloads[$package->value] = $download;
             }
@@ -117,8 +117,18 @@ class ToolDownloadCatalog
         return $downloads;
     }
 
+    /**
+     * The pinned artifact of a package Tabularr downloads. Tesseract is no such package, and asking
+     * for it is a programmer error, as an enum's from() with a wrong value is, so a caller that
+     * walks every package asks {@see self::find()}.
+     */
+    public function for(ToolPackage $package): ToolDownload
+    {
+        return $this->find($package) ?? throw new \LogicException('Tabularr downloads no ' . $package->label() . ', so ToolDownloadCatalog::for() has no artifact of it; ask find().');
+    }
+
     /** The pinned artifact of the package, or null for Tesseract, which no system downloads from here. */
-    public function for(ToolPackage $package): ?ToolDownload
+    public function find(ToolPackage $package): ?ToolDownload
     {
         return match ($package) {
             // GyanD/codexffmpeg is gyan.dev's own release repository, serving the same

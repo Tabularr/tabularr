@@ -267,6 +267,10 @@ services:
                 # a sender it does not list, is a programmer error found when the container
                 # builds the catalog.
                 - App\Notifications\NotificationTargetTypes
+                # ToolDownloadCatalog::for() with Tesseract, which no system downloads from the
+                # catalog, is a programmer error, as an enum's from() is. A caller that walks
+                # every package goes through find().
+                - App\Tools\Provisioning\ToolDownloadCatalog
                 # MediaServerService::from() with a type that is no media server is a
                 # programmer error, as an enum's from() is. A stored type goes through tryFrom().
                 - App\MediaServer\MediaServerService
