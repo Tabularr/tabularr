@@ -207,7 +207,7 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
             return ItemResult::unchanged(TaskSkip::of(self::NONE_UNDETERMINED));
         }
         if ($this->modelInstalled ??= $this->listener->isInstalled()) {
-            $listened = $this->listenedTo($answers, $file, $taskRunFile->getRealPath(), $record->general?->duration ?? 0.0);
+            $listened = $this->listenedTo($answers, $file, $taskRunFile->getRealPath(), $record->general->duration ?? 0.0);
             if ($listened->isFailure()) {
                 return Result::commandFailure('Could not hear the language of the audio tracks')->withCause($listened);
             }
@@ -280,7 +280,7 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
             }
             $heard = $this->listener->listen($path, $index, $seconds)->log($this->resultHandler, __METHOD__);
             if ($heard->isFailure()) {
-                return $heard;
+                return Result::commandFailure('Could not hear the language of an audio track')->withCause($heard);
             }
             $listened[] = $this->finder->withHeard($answer, $heard->getValue());
         }

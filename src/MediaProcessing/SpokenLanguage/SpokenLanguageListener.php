@@ -13,6 +13,7 @@ use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolAvailability;
 use App\Core\Process\ToolPathResolver;
+use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Tools\Provisioning\ManagedToolPaths;
 use App\Tools\Provisioning\ToolPackage;
@@ -33,6 +34,8 @@ use App\Tools\Provisioning\ToolPackage;
  *
  * Each stretch is cut with FFmpeg to a 16 kHz mono WAV in the data root's runtime folder, never
  * beside the video, so a dry run writes nothing into a library, and every file is deleted after.
+ * The runtime folder is Tabularr's own, so nothing there needs the permissions a library's group
+ * reads, and FFmpeg and sherpa-onnx create the files themselves.
  */
 class SpokenLanguageListener
 {
@@ -51,7 +54,8 @@ class SpokenLanguageListener
     /** The threads each program uses, which keeps a run beside the server's other work. */
     private const int THREADS = 2;
 
-    private const string WORK_FOLDER = 'spoken-language';
+    /** How the names of the stretches in the runtime folder begin. */
+    private const string FILE_PREFIX = 'spoken-language-';
 
     public function __construct(
         private readonly ToolPathResolver $tools,
@@ -87,23 +91,19 @@ class SpokenLanguageListener
         if ($seconds < self::STRETCH_SECONDS * 2) {
             return Result::successWithObject(HeardLanguage::nothing('the track is too short to hear its language reliably'), '');
         }
-        $folder = AppDataRoot::runtimeDir() . DIRECTORY_SEPARATOR . self::WORK_FOLDER . DIRECTORY_SEPARATOR . bin2hex(random_bytes(6));
-        if (!is_dir($folder) && !@mkdir($folder, 0o775, true) && !is_dir($folder)) {
-            return Result::fileSystemFailure('Could not create the folder for the stretches of the track: ' . $folder)
-                ->withCategory(LogCategory::forClass(self::class));
-        }
+        // Each listen names its files apart in the runtime folder, which every install has.
+        $prefix = AppDataRoot::runtimeDir() . DIRECTORY_SEPARATOR . self::FILE_PREFIX . bin2hex(random_bytes(6)) . '-';
         try {
-            return $this->heardIn($folder, $path, $audioIndex, $seconds);
+            return $this->heardIn($prefix, $path, $audioIndex, $seconds);
         } finally {
-            foreach (glob($folder . DIRECTORY_SEPARATOR . '*.wav') ?: [] as $file) {
+            foreach (glob($prefix . '*.wav') ?: [] as $file) {
                 @unlink($file);
             }
-            @rmdir($folder);
         }
     }
 
     /** @return Result<HeardLanguage> */
-    private function heardIn(string $folder, string $path, int $audioIndex, float $seconds): Result
+    private function heardIn(string $prefix, string $path, int $audioIndex, float $seconds): Result
     {
         $heard = [];
         $places = 0;
@@ -115,8 +115,8 @@ class SpokenLanguageListener
             }
             $places++;
             $start = max(0.0, min($seconds - self::STRETCH_SECONDS, $seconds * $share - self::STRETCH_SECONDS / 2));
-            $stretch = $folder . DIRECTORY_SEPARATOR . $i . '.wav';
-            $speech = $folder . DIRECTORY_SEPARATOR . $i . '-speech.wav';
+            $stretch = $prefix . $i . '.wav';
+            $speech = $prefix . $i . '-speech.wav';
             $cut = $this->run($this->tools->commandLine(ExternalTool::Ffmpeg)->with(
                 '-hide_banner', '-loglevel', 'error', '-y', '-ss', sprintf('%.2F', $start), '-t', (string) self::STRETCH_SECONDS,
                 '-i', $path, '-map', '0:a:' . $audioIndex, '-vn', '-sn', '-dn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', $stretch,
@@ -205,14 +205,14 @@ class SpokenLanguageListener
                     return 0.0;
                 }
                 $unpacked = unpack('Vsize', substr($chunk, 4, 4));
-                $size = is_array($unpacked) ? (int) $unpacked['size'] : 0;
+                $size = is_array($unpacked) ? Cast::toInt($unpacked['size'] ?? 0) : 0;
                 $id = substr($chunk, 0, 4);
                 if ($id === 'fmt ') {
-                    $format = (string) fread($handle, $size);
-                    $fields = unpack('vformat/vchannels/Vrate/Vbytes/valign', $format);
+                    $format = (string) fread($handle, max(1, $size));
+                    $fields = strlen($format) >= 14 ? unpack('vformat/vchannels/Vrate/Vbytes/valign', $format) : false;
                     if (is_array($fields)) {
-                        $rate = max(1, (int) $fields['rate']);
-                        $blockAlign = max(1, (int) $fields['align']);
+                        $rate = max(1, Cast::toInt($fields['rate'] ?? 0));
+                        $blockAlign = max(1, Cast::toInt($fields['align'] ?? 0));
                     }
                     continue;
                 }
