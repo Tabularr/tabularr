@@ -43,6 +43,7 @@ import {
     beginUploadStep,
     beginStep,
     endStep,
+    leaveStepAsking,
     leaveTextBoxesOnEscape,
     paintRows,
     selectRow,
@@ -1230,7 +1231,7 @@ registerActions({
         void openStepAsking(String(element.dataset.subtitleAction || ""));
     },
     "subtitles.review-upload": () => openUploadStep(),
-    "subtitles.back": () => closeStep(),
+    "subtitles.back": () => void leaveStepAsking(closeStep),
     "subtitles.apply": (element) => void applyStep(element),
     "subtitles.refresh": () => refreshTree(),
     "subtitles.step-include": (element) => {
