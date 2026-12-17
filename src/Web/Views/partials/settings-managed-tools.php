@@ -76,7 +76,7 @@ $ocrRows = is_array($ocrRows ?? null) ? $ocrRows : [];
     <?= Callout::close() ?>
     <?php endif; ?>
 <?php endif; ?>
-<?php if ($rows !== [] || $ocrRows !== []): ?>
+<?php if ($rows !== []): ?>
     <div class="settings-list">
         <?php foreach ($rows as $row): ?>
             <?php
@@ -174,6 +174,43 @@ $ocrRows = is_array($ocrRows ?? null) ? $ocrRows : [];
                 </div>
             </div>
         <?php endforeach; ?>
+    </div>
+<?php endif; ?>
+<?php if ($supported): ?>
+    <div class="settings-tools">
+        <?php
+        // "Install all" is the button for a box with none of the three. It posts an empty
+        // package, which the task reads as all of them, and it is offered even when some
+        // are present because the installer no-ops the ones that are.
+        //
+        // Hidden once nothing is missing, which is not the same as "no row offers
+        // Install". A package the user installed themselves still offers one, because
+        // replacing it with a managed copy is a thing they are allowed to ask for. The
+        // all-run skips those, so leaving the button up would promise to install
+        // everything missing and then do nothing.
+        ?>
+        <?php if ($anythingMissing): ?>
+            <button type="button"
+                    class="btn tool-install-btn"
+                    data-tool-install=""
+                    hx-post="/partials/settings/install-tool"
+                    hx-vals='{"package":""}'
+                    hx-target="#managed-tools-status"
+                    hx-swap="outerHTML">
+                Install Everything Missing
+            </button>
+        <?php else: ?>
+            <p class="settings-section-desc">
+                FFmpeg, MediaInfo, and MKVToolNix are available.<?= $offersOwnCopy ? ' The install buttons above replace your own copy with the build Tabularr pins.' : '' ?>
+
+            </p>
+        <?php endif; ?>
+    </div>
+<?php endif; ?>
+<?php if ($ocrRows !== []): ?>
+    <?php /* Tesseract and its language models, apart from the media tools, because Install Everything
+             Missing and the sentence about replacing your own copy speak of the media tools alone. */ ?>
+    <div class="settings-list">
         <?php foreach ($ocrRows as $ocrRow): ?>
             <?php
             // Tesseract's program comes from the system everywhere, so its row says how to install it,
@@ -227,36 +264,5 @@ $ocrRows = is_array($ocrRows ?? null) ? $ocrRows : [];
                 </div>
             </div>
         <?php endforeach; ?>
-    </div>
-<?php endif; ?>
-<?php if ($supported): ?>
-    <div class="settings-tools">
-        <?php
-        // "Install all" is the button for a box with none of the three. It posts an empty
-        // package, which the task reads as all of them, and it is offered even when some
-        // are present because the installer no-ops the ones that are.
-        //
-        // Hidden once nothing is missing, which is not the same as "no row offers
-        // Install". A package the user installed themselves still offers one, because
-        // replacing it with a managed copy is a thing they are allowed to ask for. The
-        // all-run skips those, so leaving the button up would promise to install
-        // everything missing and then do nothing.
-        ?>
-        <?php if ($anythingMissing): ?>
-            <button type="button"
-                    class="btn tool-install-btn"
-                    data-tool-install=""
-                    hx-post="/partials/settings/install-tool"
-                    hx-vals='{"package":""}'
-                    hx-target="#managed-tools-status"
-                    hx-swap="outerHTML">
-                Install Everything Missing
-            </button>
-        <?php else: ?>
-            <p class="settings-section-desc">
-                FFmpeg, MediaInfo, and MKVToolNix are available.<?= $offersOwnCopy ? ' The install buttons above replace your own copy with the build Tabularr pins.' : '' ?>
-
-            </p>
-        <?php endif; ?>
     </div>
 <?php endif; ?>
