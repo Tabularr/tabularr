@@ -64,7 +64,7 @@ header depends on what the page edits.
 
 | Shape | Pages | What it has |
 |---|---|---|
-| Scalar page | General, Media Table, Scanning, Tasks, File Naming, Media Tools, Database, Backups, Logs, Security | One page form, Reset, and Save in the header, titled section cards, Show Advanced first in the header when the page has advanced rows, and an "On this page" rail. Media Table is the reference implementation. |
+| Scalar page | General, Media Table, Scanning, Tasks, Subtitles, File Naming, Media Tools, Database, Backups, Logs, Security | One page form, Reset, and Save in the header, titled section cards, Show Advanced first in the header when the page has advanced rows, and an "On this page" rail. Media Table is the reference implementation. |
 | Wide page with a form | Events, Trash, Metadata | Settings sections, with the page's table or lists, inside one form with Reset and Save in the header, no rail, and Show Advanced first in the header when the page has advanced rows. |
 | Record page | Libraries, Connections, Title Tags, Task Presets, Script Tasks, Schedules, System Schedules, Triggers, Notifications | No form, no Reset, and no Save. A master and detail or a table takes the whole width, and the header carries the page's own actions. |
 | Read-only page | Status | No form. Facts, tiles, and tables, with Refresh in the header. |
@@ -714,6 +714,7 @@ The view is the file under `src/Web/Views/pages/settings/`, and the status is on
 |---|---|---|
 | Media Table | `media-table.php` | On the shell |
 | Tasks | `tasks.php` | On the shell |
+| Subtitles | `subtitles.php` | On the shell |
 | Scanning | `scanning.php` | On the shell |
 | File Naming | `file-naming.php` | On the shell |
 | General | `general.php` | On the shell |

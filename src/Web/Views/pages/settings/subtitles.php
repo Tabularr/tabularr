@@ -40,6 +40,7 @@ $shellSections = [
 ];
 require __DIR__ . '/../../partials/settings/_shell.php';
 /** @var callable(string, string=): string $sectionHead */
+/** @var callable(string=): string $shellRail */
 
 $baseline = SettingsPageBaseline::build(SettingsPage::Subtitles->keys(), $values);
 $pageDefaultsJson = ViewEscape::jsonAttribute($baseline['defaults']);
@@ -73,5 +74,6 @@ $pageDefaultsJson = ViewEscape::jsonAttribute($baseline['defaults']);
         <div class="settings-page-main">
             <?php include __DIR__ . '/../../partials/settings/subtitles/section-subtitle-cleaning.php'; ?>
         </div>
+        <?= $shellRail() ?>
     </form>
 </div>

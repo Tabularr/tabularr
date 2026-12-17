@@ -361,6 +361,10 @@ needs anyway.
   `TEMP_FREE_SPACE_MARGIN_BYTES`, so a volume too small for the output fails before ffmpeg
   starts rather than after an hour of encoding. `forSources()` checks it against the sizes of
   every file one output is made from.
+- A tool that names its own files beside an issued temp, as ffmpeg's segment muxer writes a split's
+  segments and their list, writes names no `forSource()` handed out. `recordWritten()` records each
+  of them against the source before the tool starts, so a stop or the next run on the file removes
+  what the tool left, and the caller releases each one once it is renamed or deleted.
 - `.tmp/` is created on demand and removed when it empties. A `.tmp/` that is already there and
   leads into a Read Only library or out of every library takes no staging copy, and the write fails
   with the sentence.
