@@ -51,6 +51,7 @@ final class FileTransferNamePolicyTest extends TestCase
         'App\Tasks\User\Subtitles\ConvertSubtitles::processItem' => 'LongNamePolicy checks the kept sidecar destination without cutting its stem.',
         'App\Tasks\User\Subtitles\CoverBurnedInSubtitles::install' => 'processItem checks the cover destination through LongNamePolicy without cutting its stem. The script is written to a temp path first.',
         'App\Tasks\User\Subtitles\RenameSubtitles::processItem' => 'LongNamePolicy checks the paired name without cutting its stem.',
+        'App\Tasks\User\Subtitles\SetLanguagesOfUndeterminedSubtitleFiles::processItem' => 'LongNamePolicy checks the paired name without cutting its stem.',
         'App\Tasks\User\Subtitles\UploadSubtitles::installClaimed' => 'install checks the final sidecar through LongNamePolicy. Temp hops stay internal and rollback restores the checked target.',
     ];
 
@@ -141,6 +142,7 @@ final class FileTransferNamePolicyTest extends TestCase
         'App\Tasks\User\Rename\RenameToEpisodeOrder::afterBatch' => 'Removes the season folders the run emptied and produces no name.',
         'App\Tasks\User\Rename\RenameToEpisodeOrder::rename' => 'Checks file identity at a collision and produces no name.',
         'App\Tasks\User\Subtitles\RenameSubtitles::holdsAnotherFile' => 'Checks file identity at a collision and produces no name.',
+        'App\Tasks\User\Subtitles\SetLanguagesOfUndeterminedSubtitleFiles::holdsAnotherFile' => 'Checks file identity at a collision and produces no name.',
         'App\Web\Controllers\SettingsDirectoryController::createDirectory' => 'Creates a user-selected folder. Only the 255-byte component check applies.',
     ];
 

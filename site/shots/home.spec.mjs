@@ -505,6 +505,13 @@ async function saveLibraryAccess(page, label) {
     await open(page, "/settings/general");
 }
 
+// The File Use Checks section of Settings, Tasks, with a switch for each check of Skip Files in Use.
+shot("file-use-checks", {}, async (page) => {
+    await open(page, "/settings/tasks");
+
+    return page.locator("#file-use-checks");
+});
+
 // The Safety section of Settings, General, with Library Access set to Read Only.
 shot("library-access", {after: (page) => saveLibraryAccess(page, "Read and Write")}, async (page) => {
     await saveLibraryAccess(page, "Read Only");

@@ -324,6 +324,31 @@ final class LaneSupervisorTest extends TestCase
     }
 
     /**
+     * A media server lane's summary reaches the parent as a `read` event with the titles and files
+     * it read, so its finished row says so when the lane ends rather than when every lane joins.
+     * Another lane's summary gives none.
+     */
+    public function testAMediaServerLanesSummaryReachesTheParentAsWhatItRead(): void
+    {
+        $this->writeWorker(<<<'PHP'
+            $scope = json_decode(file_get_contents(getenv('SCRIPTS_SCAN_ENRICH_SCOPE')), true);
+            $phase = str_contains($scope['progressFile'], 'jellyfin') ? 'jellyfin' : 'radarr';
+            file_put_contents($scope['progressFile'], json_encode(['type' => 'end', 'phase' => $phase, 'note' => '']) . "\n" . json_encode(['type' => 'summary', 'phase' => $phase, 'counts' => ['titles' => 4, 'files' => 12], 'merge' => [], 'changed' => []]) . "\n", FILE_APPEND);
+            exit(0);
+            PHP);
+
+        $supervisor = $this->makeSupervisor();
+        self::assertTrue($supervisor->spawn([$this->scope('jellyfin'), $this->scope('radarr')], $this->ipcDir)->isSuccess());
+
+        $events = [];
+        $supervisor->join($this->collector($events));
+
+        $reads = array_values(array_filter($events, static fn(array $event): bool => $event[1] === 'read'));
+        self::assertSame([[ScanPhases::of('jellyfin'), 'read', 4, 12, '']], $reads);
+        $supervisor->shutdown();
+    }
+
+    /**
      * The connections a lane could not read ride on its summary into the scan's run watch, so the
      * scan's closing line names them though the lane ran in a process of its own.
      */
