@@ -22,7 +22,7 @@ final class TaskChoiceOptions
      * start from their own dialogs and never from a type, so no line names them.
      */
     private const array LINES = [
-        'audio'       => 'Extract, remove, and repair the audio tracks in video files.',
+        'audio'       => 'Add, extract, remove, and repair the audio tracks in video files, and mark what they are.',
         'check'       => 'List video files that fail to decode, subtitles tagged with the wrong language, and files whose bytes changed since their checksums were recorded.',
         'connections' => 'Tag titles, set their audio languages, and add lost titles back in your media managers, or ask your connections to rescan them.',
         'convert'     => 'Remux files, change their container, or pull their video into a file of its own.',
@@ -46,7 +46,7 @@ final class TaskChoiceOptions
      */
     public const array SCHEDULE_LINES = [
         ...self::LINES,
-        'audio'       => 'Remove and repair the audio tracks in video files.',
+        'audio'       => 'Add, remove, and repair the audio tracks in video files, and mark what they are.',
         'convert'     => 'Change the container of video files to MKV or MP4.',
         'connections' => 'Tag titles and set their audio languages in your media managers, and ask your connections to rescan them.',
         'manage'      => 'Move episodes into season folders, and remove empty folders.',

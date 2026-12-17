@@ -36,6 +36,8 @@ use App\MediaProcessing\Subtitles\Embedding\SidecarSubtitleScanner;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingFfmpeg;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingMkvMerge;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
+use App\MediaProcessing\Subtitles\Metadata\ContainerSubtitleTracks;
+use App\MediaProcessing\Subtitles\Metadata\ContainerTrackFailure;
 use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
 use App\MediaProcessing\Subtitles\SubtitleHelper;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
@@ -53,6 +55,7 @@ use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\User\Subtitles\SkipsStaleMediaInfo;
 
 /**
  * Finds subtitles whose text reads as a different language than their tag says.
@@ -61,6 +64,12 @@ use App\Tasks\Execution\TaskRunOptions;
  * subtitle file selected on its own is checked as well. Each subtitle is read once per run,
  * whichever item reaches it first. `LanguageTagChecker` decides, so only a reliable reading
  * flags a subtitle, and a tag the detector cannot read is reported as unchecked.
+ *
+ * An MKV's tracks are read with mkvmerge and extracted with mkvextract. Any other video's tracks
+ * are read through {@see ContainerSubtitleTracks} and extracted with FFmpeg, as every other
+ * embedded subtitle task reads them, because mkvmerge gives an MP4's timed text track no format
+ * and numbers a track by its own ID, where FFmpeg extracts by the track's place among the
+ * subtitle streams. A track is named by its stream's index in both, which is mkvmerge's track ID.
  */
 #[Task(
     resultProfile: TaskResultProfile::Finder,
@@ -145,6 +154,8 @@ use App\Tasks\Execution\TaskRunOptions;
 )]
 class CheckSubtitleLanguages extends AbstractBatchProcessor
 {
+    use SkipsStaleMediaInfo;
+
     public const string SOURCE_BOTH = 'both';
     public const string SOURCE_EMBEDDED = 'embedded';
     public const string SOURCE_EXTERNAL = 'external';
@@ -244,6 +255,7 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
         private readonly TrashPathProvider              $trashPathProvider,
         private readonly FileTransfer                   $fileTransfer,
         private readonly LanguageMatcher                $languageMatcher,
+        private readonly ContainerSubtitleTracks        $containerTracks,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -304,7 +316,7 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
         if ($source !== self::SOURCE_EXTERNAL) {
             $embedded = $this->checkEmbedded($taskRunFile)->log($this->resultHandler, __METHOD__);
             if ($embedded->isFailure() && $flagged === []) {
-                return $embedded;
+                return $this->staleMediaInfoSkip($embedded, $taskRunFile->getRealPath(), LogCategory::forClass(self::class)) ?? $embedded;
             }
             if ($embedded->isSuccess()) {
                 array_push($flagged, ...$embedded->getValue());
@@ -484,10 +496,13 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
      */
     private function checkEmbedded(TaskRunFile $taskRunFile): Result
     {
-        $data = $this->mkvMergeProvider->getMetadata($taskRunFile);
-        /** @var array{tracks: array<int, array{type: string, id: int, properties: array<string, bool|int|string>}>} $data */
-        $tracksResult = $this->subtitleTrackProvider->getTrackCollection($taskRunFile->getRealPath(), $data)
-            ->log($this->resultHandler, __METHOD__);
+        $matroska = in_array(strtolower($taskRunFile->getExtension()), self::MATROSKA_EXTENSIONS, true);
+        $tracksResult = $matroska ? $this->matroskaTracks($taskRunFile) : $this->containerTracks->read($taskRunFile)->log($this->resultHandler, __METHOD__);
+        if ($tracksResult->getFailureReason() === ContainerTrackFailure::StaleMediaInfo) {
+            return Result::invalidMetadataFailure('The stored media information is older than the file', LogLevel::Info)
+                ->withFailureReason(ContainerTrackFailure::StaleMediaInfo)
+                ->withCause($tracksResult);
+        }
         if ($tracksResult->isFailure()) {
             return Result::parsingFailure('Could not read the subtitle tracks')->withCause($tracksResult);
         }
@@ -504,9 +519,7 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
 
         // Only the selected tracks are extracted, so cleanup removes exactly what was written.
         $taskRunFile->setItemDataValue('tracks', $selected);
-        $extractor = in_array(strtolower($taskRunFile->getExtension()), self::MATROSKA_EXTENSIONS, true)
-            ? $this->mkvMergeExtractor
-            : $this->ffmpegExtractor;
+        $extractor = $matroska ? $this->mkvMergeExtractor : $this->ffmpegExtractor;
         $extracted = $extractor->extractSubtitles($taskRunFile, $selected)->log($this->resultHandler, __METHOD__);
         if ($extracted->isFailure()) {
             return Result::dependencyFailure('Could not extract the subtitles')->withCause($extracted);
@@ -516,14 +529,15 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
         foreach ($selected as $track) {
             $cues = $this->cueListLoader->fromPath($track->getSubtitleFile()->getRealPath())->log($this->resultHandler, __METHOD__);
             if ($cues->isFailure()) {
-                $this->readFailures[] = Result::parsingFailure("Could not read the subtitle track\nTrack " . $track->getId())->withCause($cues);
+                $this->readFailures[] = Result::parsingFailure("Could not read the subtitle track\nTrack " . ($matroska ? $track->getId() : ($track->getStreamOrder() ?? $track->getId())))->withCause($cues);
                 continue;
             }
             $this->subtitlesRead++;
             $cueList = $cues->getValue();
             $tag = $track->getLanguage();
-            $logSubject = 'Track ' . $track->getId() . ' ' . (LanguageTagChecker::isUntagged($tag) ? 'undetermined' : $tag);
-            $label = $this->judge($this->languageTagChecker->check(self::cueText($cueList), $tag), 'Track ' . $track->getId(), $logSubject, $cueList);
+            $name = 'Track ' . ($matroska ? $track->getId() : ($track->getStreamOrder() ?? $track->getId()));
+            $logSubject = $name . ' ' . (LanguageTagChecker::isUntagged($tag) ? 'undetermined' : $tag);
+            $label = $this->judge($this->languageTagChecker->check(self::cueText($cueList), $tag), $name, $logSubject, $cueList);
             if ($label !== null) {
                 $this->backUp($taskRunFile, $track);
                 $flagged[] = $label;
@@ -531,6 +545,18 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
         }
 
         return Result::successWithArray($flagged);
+    }
+
+    /**
+     * The subtitle tracks of an MKV, as mkvmerge reads them.
+     *
+     * @return Result<SubtitleTrackCollection>
+     */
+    private function matroskaTracks(TaskRunFile $taskRunFile): Result
+    {
+        $data = $this->mkvMergeProvider->getMetadata($taskRunFile);
+        /** @var array{tracks: array<int, array{type: string, id: int, properties: array<string, bool|int|string>}>} $data */
+        return $this->subtitleTrackProvider->getTrackCollection($taskRunFile->getRealPath(), $data)->log($this->resultHandler, __METHOD__);
     }
 
     /**

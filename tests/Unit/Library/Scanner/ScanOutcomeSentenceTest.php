@@ -700,6 +700,7 @@ final class ScanOutcomeSentenceTest extends TestCase
     {
         $stats = new ScanStats();
         $stats->recordVanishedRoots(['Z:/Videos/Anime/Second Time is a Charm (2019)']);
+        $stats->noteFoldersFoundMissing(['Z:/Videos/Anime/Second Time is a Charm (2019)']);
 
         $sentence = (string) ScanOutcomeSentence::forStats($stats);
 
@@ -717,6 +718,7 @@ final class ScanOutcomeSentenceTest extends TestCase
     {
         $stats = new ScanStats();
         $stats->recordVanishedRoots(['Z:/Videos/Anime/Gone (2019)']);
+        $stats->noteFoldersFoundMissing(['Z:/Videos/Anime/Gone (2019)']);
 
         $sentence = (string) ScanOutcomeSentence::forStats($stats);
 
@@ -734,9 +736,11 @@ final class ScanOutcomeSentenceTest extends TestCase
         $one = new ScanStats();
         $one->recordRefusedMissing(3, 41, 31);
         $one->recordVanishedRoots(['/srv/local/TV/Show C1 (2010)']);
+        $one->noteFoldersFoundMissing(['/srv/local/TV/Show C1 (2010)']);
         $several = new ScanStats();
         $several->recordRefusedMissing(9, 41, 31);
         $several->recordVanishedRoots(['/srv/local/TV/Show C1 (2010)', '/srv/local/TV/Show C2 (2010)']);
+        $several->noteFoldersFoundMissing(['/srv/local/TV/Show C1 (2010)', '/srv/local/TV/Show C2 (2010)']);
 
         $sentence = (string) ScanOutcomeSentence::forStats($one);
         $plural = (string) ScanOutcomeSentence::forStats($several);
@@ -756,6 +760,7 @@ final class ScanOutcomeSentenceTest extends TestCase
     {
         $stats = new ScanStats();
         $stats->recordVanishedRoots(['Z:/Videos/One (2019)', 'Z:/Videos/Two (2020)']);
+        $stats->noteFoldersFoundMissing(['Z:/Videos/One (2019)', 'Z:/Videos/Two (2020)']);
 
         $sentence = (string) ScanOutcomeSentence::forStats($stats);
 
@@ -775,6 +780,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         $stats = new ScanStats();
         $stats->recordSkippedRoots([new UnreachableDirectory('Z:/Videos')]);
         $stats->recordVanishedRoots(['//nas/media/Gone (2019)']);
+        $stats->noteFoldersFoundMissing(['//nas/media/Gone (2019)']);
 
         $sentence = (string) ScanOutcomeSentence::forStats($stats);
 
@@ -865,6 +871,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         $skipped->recordSkippedRoots(array_map(static fn(string $path): UnreachableDirectory => new UnreachableDirectory($path), self::paths('/media/root-', 21)));
         $vanished = new ScanStats();
         $vanished->recordVanishedRoots(self::paths('/media/gone-', 5));
+        $vanished->noteFoldersFoundMissing(self::paths('/media/gone-', 5));
         $collided = new ScanStats();
         $pairs = [];
         foreach (range(1, 4) as $i) {

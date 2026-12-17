@@ -31,7 +31,7 @@ Plex keeps what a `.plexmatch` said even after the file is deleted. Only emptyin
 2. It leaves alone a file it did not write, or one that someone changed since.
 3. With *Keep Watch History* on, it saves what people watched of the series.
 4. It empties the file.
-5. With *Refresh Series in Plex* on, it asks Plex for a library scan of the series folder, which reads the emptied file and refreshes no metadata, and waits until Plex shows each file at its own number.
+5. With *Scan Series in Plex* on, it asks Plex for a library scan of the series folder, which reads the emptied file and refreshes no metadata, and waits until Plex shows each file at its own number.
 6. It deletes the file and puts the watch history back, file by file.
 7. It deletes a file of its own that was left in a folder with no video, as after the episodes were moved by hand or deleted. Plex is not asked, because it has no video there. A run on folders searches those folders for such leftovers, and every run also checks the folders of the series it works on. A run narrowed by an option, such as *Required Paths*, checks only those series folders.
 
@@ -73,11 +73,11 @@ Run [Change Media Location](/manual/system-tasks/change-media-location) first. U
 
 With *Keep Watch History* on, a server that does not answer leaves the file as it is, because an emptied file moves the episodes at Plex's next scan and nothing was saved. When Plex stops answering after the file was emptied, the file stays empty and the result says so. The next run deletes it.
 
-### With Refresh Series in Plex off
+### With Scan Series in Plex off
 
-The task empties the file, and Plex reads the empty file at its next scan. Only a run with *Refresh Series in Plex* on sees Plex read it, so only such a run deletes the file. Until then the file stays empty, and a run with the option off skips the series with the reason "Its .plexmatch is empty and waits for a run that refreshes Plex".
+The task empties the file, and Plex reads the empty file at its next scan. Only a run with *Scan Series in Plex* on sees Plex read it, so only such a run deletes the file. Until then the file stays empty, and a run with the option off skips the series with the reason "Its .plexmatch is empty and waits for a run that has Plex scan the series".
 
-A series whose folder is a Plex library's own folder is not refreshed either, even with the option on, because the refresh would read the whole library again, so its file stays empty as it does with the option off.
+A series whose folder is a Plex library's own folder is not scanned either, even with the option on, because that library scan would read the whole library again, so its file stays empty as it does with the option off.
 
 ### Another task on the same series
 

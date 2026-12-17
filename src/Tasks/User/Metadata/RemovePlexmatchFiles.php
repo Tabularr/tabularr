@@ -72,8 +72,8 @@ use App\Tasks\Execution\TaskRunOptions;
         [
             'key'         => self::OPTION_REFRESH,
             'type'        => 'checkbox',
-            'label'       => 'Refresh Series in Plex',
-            'description' => 'Plex scans and refreshes each series after its file is emptied, and the file is then deleted. When this is off, the emptied file stays in the folder until a later run refreshes the series in Plex.',
+            'label'       => 'Scan Series in Plex',
+            'description' => 'Plex scans each series folder after its file is emptied, and the file is then deleted. When this is off, the emptied file stays in the folder until a later run has Plex scan the series.',
         ],
     ],
     mutatesFiles : true,

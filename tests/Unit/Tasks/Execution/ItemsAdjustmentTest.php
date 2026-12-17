@@ -13,6 +13,7 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TimelineAdjustment;
 use App\Tasks\Staging\StagedOutput;
 use App\Tasks\Staging\StagedOutputRepository;
+use App\Tasks\User\Audio\AddStereoAacTrack;
 use App\Tasks\User\Audio\RemoveNonEnglishAudio;
 use App\Tasks\User\Convert\ConvertToMkv;
 use App\Tasks\User\Manage\JoinVideoParts;
@@ -46,6 +47,15 @@ final class ItemsAdjustmentTest extends TestCase
             ['id' => 'part:2', 'label' => 'Film pt2.mkv', 'detail' => '0:20 long', 'kept' => true],
             ['id' => 'part:3', 'label' => 'Film pt3.mkv', 'detail' => 'Left out, so it stays in the folder', 'kept' => false],
         ],
+    ];
+
+    private const array ADDED = [
+        'kind' => 'choose-items',
+        'items' => [
+            ['id' => 'stream:1', 'label' => 'Stereo AAC track from English, Audio 1, DTS', 'detail' => 'Added by the run', 'kept' => true],
+            ['id' => 'stream:2', 'label' => 'Stereo AAC track from French, Audio 2, AC-3', 'detail' => 'Check it to add it too', 'kept' => false],
+        ],
+        ItemsAdjustment::KEEPING_NONE_IS_ORIGINAL => true,
     ];
 
     /** @var list<array{array<mixed>, array<mixed>, array<mixed>}> The staged IDs, options, and plan of each rerun. */
@@ -95,6 +105,23 @@ final class ItemsAdjustmentTest extends TestCase
         self::assertTrue($result->isFailure());
         self::assertSame('Keeping every track leaves the original as it is, so reject the output instead.', $result->getMessage());
         self::assertSame([], $this->reruns);
+    }
+
+    /** Where the items are tracks the task added, keeping none of them is the original as it is. */
+    public function testKeepingNoTrackATaskAddedIsRefused(): void
+    {
+        $adjustment = $this->adjustment($this->row(AddStereoAacTrack::class, self::ADDED));
+        $dialog = self::assertSucceeded($adjustment->forStaged(4));
+        self::assertTrue($dialog['keeping_none_is_original']);
+        self::assertFalse($dialog['keeping_all_is_original']);
+
+        $result = $adjustment->applyStaged(4, [['id' => 'stream:1', 'kept' => false], ['id' => 'stream:2', 'kept' => false]], TimelineAdjustment::THEN_WAIT);
+        self::assertTrue($result->isFailure());
+        self::assertSame('Keeping no new track leaves the original as it is, so reject the output instead.', $result->getMessage());
+        self::assertSame([], $this->reruns);
+
+        self::assertSucceeded($adjustment->applyStaged(4, [['id' => 'stream:1', 'kept' => true], ['id' => 'stream:2', 'kept' => true]], TimelineAdjustment::THEN_WAIT));
+        self::assertCount(1, $this->reruns, 'keeping every new track is a choice of its own');
     }
 
     /** Every part of a join kept is the whole join, which is a choice of its own. */

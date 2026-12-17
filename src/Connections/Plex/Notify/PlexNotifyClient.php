@@ -116,11 +116,14 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
             }
         }
         $changed = array_filter($updates, static fn(array $update): bool => !isset($update['left']) && !isset($update['gone']));
-        // Held for the end of the run, so each goes after the library scan that moves its title.
+        // Held for the end of the run, so each goes after the library scan that moves its title,
+        // once Plex lists the title at its new folder.
+        $waits = [];
         foreach ($changed as $update) {
             foreach ($update['refresh'] ?? [] as $item) {
                 $key = self::itemKey($item['id'], $item['from']);
                 $scans[$key] = $this->titleRefresh($connection, $baseUrl, $item['id'], $item['from']);
+                $waits[] = $key;
             }
         }
         // A folder that files left and others stayed in follows the folders they went to.
@@ -193,7 +196,7 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
             };
         }
 
-        return new MediaServerRequests($requests, $scans, $answered, $coveredBy);
+        return new MediaServerRequests($requests, $scans, $answered, $coveredBy, $waits);
     }
 
     /**

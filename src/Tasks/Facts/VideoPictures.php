@@ -40,6 +40,21 @@ final readonly class VideoPictures
         return MainVideoStream::of($record);
     }
 
+    /**
+     * The file's picture streams, the video tracks with a size that are no cover image, which a
+     * player shows, in the order the record holds them.
+     *
+     * @return list<MediaInfoVideo>
+     */
+    public static function pictureStreams(MediaInfoRecord $record): array
+    {
+        return array_values(array_filter(
+            $record->videoTracks,
+            static fn(MediaInfoVideo $track): bool => (($track->width ?? 0) > 0 || ($track->height ?? 0) > 0)
+                && !MainVideoStream::isCoverImage($track, $record->videoTracks),
+        ));
+    }
+
     /** The resolution label of one video track, such as 1080p or 4K, or null when it has no size. */
     public static function resolution(MediaInfoVideo $track): ?string
     {

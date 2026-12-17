@@ -74,7 +74,7 @@ final class BazarrLaunchHandoverRegressionTest extends TestCase
      * takes no clock dependency to freeze, so the wording is pinned and the
      * digits are left to say whatever the clock said.
      */
-    private const string UNVOUCHED_REASON = '/^modified \d+ s ago, so it may still be open for writing$/';
+    private const string UNVOUCHED_REASON = '/^modified \d+ seconds? ago, so it may still be open for writing$/';
 
     private string $tempDir = '';
 

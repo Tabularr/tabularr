@@ -64,6 +64,15 @@ final class BatchRunStages
         $this->stages->activate(self::CONNECTIONS, basename($titlePath));
     }
 
+    /**
+     * The end of the run waits for a server to list the moved titles before their metadata
+     * refreshes, so the step names no title folder, and the run's line says what it waits for.
+     */
+    public function updateWaits(): void
+    {
+        $this->stages->activate(self::CONNECTIONS);
+    }
+
     public function updateFinished(): void
     {
         $this->stages->complete(self::CONNECTIONS);

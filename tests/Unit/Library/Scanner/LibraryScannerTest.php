@@ -116,6 +116,107 @@ final class LibraryScannerTest extends TestCase
      * mtime and title_path. So it is classified as a fast-path hit.  The
      * in-memory equivalent of the old `hasLiveExactPathSizeMtime() is true` mock.
      */
+    /**
+     * A scan of the library root and of one title folder inside it that is gone, which held a
+     * file the database indexed when `$heldAFile` is true, and its stats.
+     */
+    private function scanWithADeletedFolder(bool $heldAFile): \App\Library\Models\ScanStats
+    {
+        $filePath = $this->tempDir . '/Anne with an E (2017) - S01E01 - Episode.txt';
+        file_put_contents($filePath, 'unchanged');
+        $fileSize = filesize($filePath);
+        $fileMtime = filemtime($filePath);
+        self::assertNotFalse($fileSize);
+        self::assertNotFalse($fileMtime);
+
+        // The library root is on disk, this machine can read the storage, and one title
+        // folder inside it is not. That pairing is the whole disambiguator.
+        $deleted = $this->tempDir . '/Second Time is a Charm (2019)';
+        $config = self::createStub(Config::class);
+        $runOptions = self::createStub(RunOptions::class);
+        $config->method('runOptions')->willReturn($runOptions);
+        $runOptions->method('getDirectories')->willReturn([$this->tempDir, $deleted]);
+        $runOptions->method('getFiles')->willReturn([]);
+
+        $registry = self::createStub(\App\Config\Registry\LibraryRegistry::class);
+        $configured = [
+            new \App\Config\Model\Library('lib', 'Series', '', [
+                new \App\Config\Model\LibraryPath($this->tempDir, 'series', 1, null, false),
+            ]),
+        ];
+        $registry->method('getLibraries')->willReturn($configured);
+        $registry->method('getLibrariesAndWorkFolders')->willReturn($configured);
+
+        $logger = self::createStub(LoggerInterface::class);
+        $fileSearch = self::createStub(FileSearch::class);
+        $optionsFactory = self::createStub(LibraryOptionsFactory::class);
+        $episodeParserFactory = self::createStub(EpisodeParserFactory::class);
+        $mediaRepository = self::createStub(MediaFileRepository::class);
+        $mediaLifecycleRepository = self::createStub(MediaFileLifecycleRepository::class);
+        $mediaRemovalRepository = self::createStub(MediaFileRemovalRepository::class);
+        $liveFileSnapshotRepository = self::createStub(LiveFileSnapshotRepository::class);
+        $mediaWriteTransaction = self::createStub(MediaWriteTransaction::class);
+        $edgeHashProcessor = self::edgeHashes();
+        $scanTitlePathCache = self::createStub(ScanTitlePathCache::class);
+        $mediainfoRepository = self::createStub(MediaInfoRepository::class);
+        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule(), self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class));
+
+        $optionsFactory->method('create')
+            ->willReturn(new LibraryScanOptions('/S(?P<season>\d{2})E(?P<start>\d{2})/i'));
+        $episodeParserFactory->method('create')->willReturn(self::createStub(EpisodeParser::class));
+        $fileSearch->method('search');
+        $fileSearch->method('searchScope');
+        $fileSearch->method('getFiles')->willReturn([$filePath]);
+        $scanTitlePathCache->method('resolve')->willReturn($this->tempDir);
+        $snapshot = new LiveFileSnapshotBuilder();
+        $snapshot->add($filePath, 1, $fileSize, $fileMtime, $this->tempDir);
+        if ($heldAFile) {
+            $snapshot->add(PathNormalizer::normalize($deleted) . '/Second Time is a Charm (2019) - S01E01.mkv', 2, 10, $fileMtime, PathNormalizer::normalize($deleted));
+        }
+        $liveFileSnapshotRepository->method('getLiveFileSnapshotForScope')->willReturn($snapshot->build());
+        $mediaRemovalRepository->method('dedupeDuplicateLivePathsInScope')
+            ->willReturn(\App\Core\Models\Result::successWithArray(['count' => 0, 'purged_ids' => []]));
+        $mediaWriteTransaction->method('run')
+            ->willReturnCallback(static fn(callable $operation) => $operation());
+        $liveFileSnapshotRepository->method('markMissingLivePathsDeleted')->willReturn(\App\Core\Models\Result::successWithInt(0));
+        $this->regenerableCleaner->method('purgeByScope')
+            ->willReturn(Result::successWithArray(['mediainfo' => 0, 'mediamanager' => 0]));
+        $mediainfoRepository->method('getLiveMediaFileIdsWithoutMediaInfo')->willReturn([]);
+
+        $scanner = $this->assembleScanner(
+            $runOptions,
+            $logger,
+            $fileSearch,
+            self::createStub(MediaTypeClassifier::class),
+            self::createStub(TitlePathResolver::class),
+            $optionsFactory,
+            $episodeParserFactory,
+            $mediaRepository,
+            $mediaLifecycleRepository,
+            $mediaRemovalRepository,
+            self::createStub(MediaIdentityRepository::class),
+            $liveFileSnapshotRepository,
+            $mediaWriteTransaction,
+            $scanTitlePathCache,
+            self::createStub(TitleMetadataParser::class),
+            self::createStub(MediaManagerScanCalls::class),
+            $mediainfoRepository,
+            self::createStub(MediaInfoService::class),
+            $this->regenerableCleaner,
+            $classifier,
+            plexSyncService: self::createStub(PlexScanCalls::class),
+            libraryRegistry: $registry,
+        );
+
+        $statsResult = $scanner->scan(ScanGates::scan());
+
+        self::assertTrue($statsResult->isSuccess(), 'a deleted folder is work to do, not a failure: ' . $statsResult->getMessage());
+        $stats = $statsResult->getValue();
+        self::assertInstanceOf(\App\Library\Models\ScanStats::class, $stats);
+
+        return $stats;
+    }
+
     private function fastPathSnapshot(string $path, int $id, int $size, int $mtime, string $titlePath): LiveFileSnapshot
     {
         $builder = new LiveFileSnapshotBuilder();
@@ -784,100 +885,14 @@ final class LibraryScannerTest extends TestCase
      */
     public function testADeletedFolderIsCarriedIntoTheStatsAndTheClosingSentence(): void
     {
-        $filePath = $this->tempDir . '/Anne with an E (2017) - S01E01 - Episode.txt';
-        file_put_contents($filePath, 'unchanged');
-        $fileSize = filesize($filePath);
-        $fileMtime = filemtime($filePath);
-        self::assertNotFalse($fileSize);
-        self::assertNotFalse($fileMtime);
-
-        // The library root is on disk, this machine can read the storage, and one title
-        // folder inside it is not. That pairing is the whole disambiguator.
-        $deleted = $this->tempDir . '/Second Time is a Charm (2019)';
-        $config = self::createStub(Config::class);
-        $runOptions = self::createStub(RunOptions::class);
-        $config->method('runOptions')->willReturn($runOptions);
-        $runOptions->method('getDirectories')->willReturn([$this->tempDir, $deleted]);
-        $runOptions->method('getFiles')->willReturn([]);
-
-        $registry = self::createStub(\App\Config\Registry\LibraryRegistry::class);
-        $configured = [
-            new \App\Config\Model\Library('lib', 'Series', '', [
-                new \App\Config\Model\LibraryPath($this->tempDir, 'series', 1, null, false),
-            ]),
-        ];
-        $registry->method('getLibraries')->willReturn($configured);
-        $registry->method('getLibrariesAndWorkFolders')->willReturn($configured);
-
-        $logger = self::createStub(LoggerInterface::class);
-        $fileSearch = self::createStub(FileSearch::class);
-        $optionsFactory = self::createStub(LibraryOptionsFactory::class);
-        $episodeParserFactory = self::createStub(EpisodeParserFactory::class);
-        $mediaRepository = self::createStub(MediaFileRepository::class);
-        $mediaLifecycleRepository = self::createStub(MediaFileLifecycleRepository::class);
-        $mediaRemovalRepository = self::createStub(MediaFileRemovalRepository::class);
-        $liveFileSnapshotRepository = self::createStub(LiveFileSnapshotRepository::class);
-        $mediaWriteTransaction = self::createStub(MediaWriteTransaction::class);
-        $edgeHashProcessor = self::edgeHashes();
-        $scanTitlePathCache = self::createStub(ScanTitlePathCache::class);
-        $mediainfoRepository = self::createStub(MediaInfoRepository::class);
-        $classifier = new FileChangeClassifier($logger, $mediaRepository, $mediaLifecycleRepository, $edgeHashProcessor, $scanTitlePathCache, new ResultHandler($logger), new \App\Library\Scanner\DirectoryNameIndex(), self::titleMakingFileRule(), self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class));
-
-        $optionsFactory->method('create')
-            ->willReturn(new LibraryScanOptions('/S(?P<season>\d{2})E(?P<start>\d{2})/i'));
-        $episodeParserFactory->method('create')->willReturn(self::createStub(EpisodeParser::class));
-        $fileSearch->method('search');
-        $fileSearch->method('searchScope');
-        $fileSearch->method('getFiles')->willReturn([$filePath]);
-        $scanTitlePathCache->method('resolve')->willReturn($this->tempDir);
-        $liveFileSnapshotRepository->method('getLiveFileSnapshotForScope')
-            ->willReturn($this->fastPathSnapshot($filePath, 1, $fileSize, $fileMtime, $this->tempDir));
-        $mediaRemovalRepository->method('dedupeDuplicateLivePathsInScope')
-            ->willReturn(\App\Core\Models\Result::successWithArray(['count' => 0, 'purged_ids' => []]));
-        $mediaWriteTransaction->method('run')
-            ->willReturnCallback(static fn(callable $operation) => $operation());
-        $liveFileSnapshotRepository->method('markMissingLivePathsDeleted')->willReturn(\App\Core\Models\Result::successWithInt(0));
-        $this->regenerableCleaner->method('purgeByScope')
-            ->willReturn(Result::successWithArray(['mediainfo' => 0, 'mediamanager' => 0]));
-        $mediainfoRepository->method('getLiveMediaFileIdsWithoutMediaInfo')->willReturn([]);
-
-        $scanner = $this->assembleScanner(
-            $runOptions,
-            $logger,
-            $fileSearch,
-            self::createStub(MediaTypeClassifier::class),
-            self::createStub(TitlePathResolver::class),
-            $optionsFactory,
-            $episodeParserFactory,
-            $mediaRepository,
-            $mediaLifecycleRepository,
-            $mediaRemovalRepository,
-            self::createStub(MediaIdentityRepository::class),
-            $liveFileSnapshotRepository,
-            $mediaWriteTransaction,
-            $scanTitlePathCache,
-            self::createStub(TitleMetadataParser::class),
-            self::createStub(MediaManagerScanCalls::class),
-            $mediainfoRepository,
-            self::createStub(MediaInfoService::class),
-            $this->regenerableCleaner,
-            $classifier,
-            plexSyncService: self::createStub(PlexScanCalls::class),
-            libraryRegistry: $registry,
-        );
-
-        $statsResult = $scanner->scan(ScanGates::scan());
-
-        self::assertTrue($statsResult->isSuccess(), 'a deleted folder is work to do, not a failure: ' . $statsResult->getMessage());
-        $stats = $statsResult->getValue();
-        self::assertInstanceOf(\App\Library\Models\ScanStats::class, $stats);
+        $stats = $this->scanWithADeletedFolder(heldAFile: true);
         // Normalized, unlike the skipped-root list above, and the asymmetry is the
         // point. A skipped root is only ever read by a human comparing config to mounts,
         // so it keeps the spelling they wrote. A vanished one is a working scope entry
         // whose whole job is to match STORED rows byte-wise. The fixture's tempDir mixes
         // separators the way a real Windows path does, and an entry that kept them would
         // reconcile nothing at all.
-        $expected = PathNormalizer::normalize($deleted);
+        $expected = PathNormalizer::normalize($this->tempDir . '/Second Time is a Charm (2019)');
         self::assertSame([$expected], $stats->getVanishedRoots());
         // Not skipped: the two lists are opposites, and landing in the wrong one would tell
         // the user their files were LEFT ALONE when they had just been marked missing.
@@ -886,6 +901,20 @@ final class LibraryScannerTest extends TestCase
         $sentence = (string) \App\Library\Scanner\ScanOutcomeSentence::forStats($stats);
         self::assertStringContainsString('1 scanned folder is no longer on disk', $sentence);
         self::assertStringContainsString($expected, $sentence);
+    }
+
+    /**
+     * A folder that is gone but held no file the database indexed, as the old folder of a title
+     * the library already followed to its new folder, had nothing marked missing, so the closing
+     * sentence says nothing of it rather than claim files were marked missing there.
+     */
+    public function testADeletedFolderThatHeldNoIndexedFileIsNotNamed(): void
+    {
+        $stats = $this->scanWithADeletedFolder(heldAFile: false);
+
+        self::assertSame([PathNormalizer::normalize($this->tempDir . '/Second Time is a Charm (2019)')], $stats->getVanishedRoots(), 'A gone folder still releases its library\'s first fill.');
+        self::assertSame([], $stats->getVanishedRootsThatHeldFiles());
+        self::assertStringNotContainsString('no longer on disk', (string) \App\Library\Scanner\ScanOutcomeSentence::forStats($stats));
     }
 
     /**

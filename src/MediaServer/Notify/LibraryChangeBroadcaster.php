@@ -24,6 +24,9 @@ class LibraryChangeBroadcaster
     /** @var (Closure(bool, string): void)|null */
     private ?Closure $updateObserver = null;
 
+    /** @var (Closure(int, string): void)|null */
+    private ?Closure $waitObserver = null;
+
     public function __construct(
         private readonly MediaManagerChangeSink $mediaManagers,
         private readonly MediaServerNotifier $mediaServerNotifier,
@@ -36,10 +39,16 @@ class LibraryChangeBroadcaster
         private readonly ?ConnectionRunWatch $runWatch = null,
     ) {}
 
-    /** @param (Closure(bool, string): void)|null $observer Told when an update starts and ends, and its path. */
-    public function setUpdateObserver(?Closure $observer): void
+    /**
+     * @param (Closure(bool, string): void)|null $observer Told when an update starts and ends, and its path.
+     * @param (Closure(int, string): void)|null $waitObserver Told, inside the update at the end of a run,
+     *        how many moved titles wait for a server to list them at their new folders before their
+     *        metadata refreshes, and the name of the app, such as Plex.
+     */
+    public function setUpdateObserver(?Closure $observer, ?Closure $waitObserver = null): void
     {
         $this->updateObserver = $observer;
+        $this->waitObserver = $waitObserver;
     }
 
     /** Opens a run, whose end sends what its changes owe a media server or a media manager. */
@@ -85,7 +94,8 @@ class LibraryChangeBroadcaster
         $path = $this->mediaServerNotifier->pathOwedAtRunEnd();
         try {
             $this->mediaManagers->endRun();
-            $this->withUpdate($path ?? '', $path !== null, fn() => $this->mediaServerNotifier->endRun());
+            $waitObserver = $this->waitObserver;
+            $this->withUpdate($path ?? '', $path !== null, fn() => $this->mediaServerNotifier->endRun($waitObserver));
         } finally {
             $this->runWatch?->end();
         }

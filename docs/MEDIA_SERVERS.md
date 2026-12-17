@@ -1769,9 +1769,12 @@ things that write one, and a scan never does. `PlexmatchReader` is the port, and
   While it is replaced the record holds both hashes, so a run that ends in between leaves the app's file
   the app's. A link and a file over `PLEXMATCH_MAX_BYTES` are someone else's. The comment line is for people.
 - A removal empties the file, waits until Plex shows each file at its own number, and deletes it. A
-  file Plex was not seen to read stays empty with the state `emptied`, and the next run that refreshes
-  Plex deletes it. A run with *Refresh Series in Plex* off sees no read, so it leaves an emptied file
-  as it is and skips the series with a reason that names the run that deletes it.
+  file Plex was not seen to read stays empty with the state `emptied`, and the next run that has Plex
+  scan the series deletes it. A run with *Scan Series in Plex* off sees no read, so it leaves an
+  emptied file as it is and skips the series with a reason that names the run that deletes it. The
+  option sends a library scan of the series folder and no metadata refresh, because that library scan
+  applies a file that was written, changed, or emptied, for a series Plex holds and for one it does not
+  hold yet (Plex 1.43.6.11212, 2026-12-17).
 - With the watch history to save, a server that does not answer leaves the file as it is, because an
   emptied file moves what people watched at Plex's next scan.
 - A written file Plex was not seen to read has `read_owed`, and the next run that asks Plex reads it. It

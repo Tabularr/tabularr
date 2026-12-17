@@ -199,6 +199,34 @@ final class WorkerBatchProgressListenerTest extends TestCase
         self::assertSame(['active', 'done'], $statesAtEmit);
     }
 
+    /**
+     * While moved titles wait for Plex to list them at their new folders before their metadata
+     * refreshes, the card says how many of the run's titles wait, in place of the first title's folder.
+     */
+    public function testTheCardSaysHowManyMovedTitlesWaitForTheServerToListThem(): void
+    {
+        $lines = [];
+        $reporter = self::createStub(TaskProgressReporter::class);
+        $reporter->method('emit')->willReturnCallback(static function (string $status, int $percent, string $line) use (&$lines): void {
+            $lines[] = $line;
+        });
+        $stages = new BatchRunStages(true);
+        $listener = $this->makeListener(reporter: $reporter, stages: $stages);
+
+        $listener->onUpdateStarted('/lib/Film 1');
+        $listener->onUpdateWaits(40, 'Plex');
+        $note = array_values(array_filter($stages->snapshot()->stages, static fn($stage): bool => $stage->key === BatchRunStages::CONNECTIONS))[0]->note;
+        $listener->onUpdateWaits(1, 'Plex');
+
+        self::assertSame('', $note, 'The step names no title folder while the titles wait.');
+
+        self::assertSame([
+            'Asking connections to rescan Film 1…',
+            'Waiting for Plex to list 40 moved titles at their new folders before it refreshes them.',
+            'Waiting for Plex to list 1 moved title at its new folder before it refreshes it.',
+        ], $lines);
+    }
+
     private function makeListener(
         ?MercurePublisher        $publisher = null,
         ?DiscoveredFilesRecorder $recorder = null,

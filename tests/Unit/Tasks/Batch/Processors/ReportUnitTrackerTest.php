@@ -33,14 +33,25 @@ final class ReportUnitTrackerTest extends TestCase
     public function testATitleDeferredByACheckNamesTheFileAndWhatTheCheckFound(): void
     {
         $tracker = $this->tracker();
-        $tracker->settle(self::SUBTITLE, TaskMonitorTab::Deferred, FileReport::summary('Deferred: modified 90 s ahead of this server\'s clock, so it is taken as still being written (mtime)')
+        $tracker->settle(self::SUBTITLE, TaskMonitorTab::Deferred, FileReport::summary('Deferred: modified 599 seconds ahead of this server\'s clock, so it is taken as still being written (mtime)')
             ->withCode(FileUseCheckReport::code(FileUseCause::RecentModification)));
         $tracker->settle(self::VIDEO, TaskMonitorTab::Skipped);
 
         $report = $this->lastReport();
         self::assertSame(ReportUnitState::Deferred, $this->last()['state']);
-        self::assertSame('Deferred: Castle in the Sky (1986).en.srt is in use: modified 90 s ahead of this server\'s clock, so it is taken as still being written (mtime)', $report?->summary);
+        self::assertSame('Deferred: Castle in the Sky (1986).en.srt is in use, because it was modified 599 seconds ahead of this server\'s clock, so it is taken as still being written.', $report?->summary);
         self::assertStringStartsWith('Check Modification Time found the file in use.', FileUseCheckReport::tooltip($report));
+    }
+
+    /** A check whose reason is a whole clause, such as a media server that plays the file, joins the file with "because" too. */
+    public function testATitleDeferredByAPlayingServerJoinsTheFileAndTheReasonInOneSentence(): void
+    {
+        $tracker = $this->tracker();
+        $tracker->settle(self::SUBTITLE, TaskMonitorTab::Deferred, FileReport::summary('Deferred: Plex is playing it')
+            ->withCode(FileUseCheckReport::code(FileUseCause::Playback)));
+        $tracker->settle(self::VIDEO, TaskMonitorTab::Skipped);
+
+        self::assertSame('Deferred: Castle in the Sky (1986).en.srt is in use, because Plex is playing it.', $this->lastReport()?->summary);
     }
 
     public function testATitleDeferredForAnotherReasonKeepsTheFilesOwnSentence(): void
