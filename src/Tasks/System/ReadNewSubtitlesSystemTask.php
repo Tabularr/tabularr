@@ -146,7 +146,7 @@ final readonly class ReadNewSubtitlesSystemTask implements ExecutableTask
         // what else happened: a pause, the VobSub languages named, and the files that did not open.
         $message = match (true) {
             $stopped === 'scan' => 'Paused for a library scan. The next run goes on after the scan.',
-            $read > 0 => ($read === 1 ? 'Its alerts are' : 'Their alerts are') . ' ready to review.',
+            $read > 0 => '',
             $namedLanguages > 0 => 'Tabularr named the languages of ' . CountFormatter::withNoun($namedLanguages, 'VobSub subtitle', 'VobSub subtitles') . '.',
             default => '',
         };

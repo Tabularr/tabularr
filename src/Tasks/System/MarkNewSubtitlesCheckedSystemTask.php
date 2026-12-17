@@ -119,7 +119,7 @@ final readonly class MarkNewSubtitlesCheckedSystemTask implements ExecutableTask
             }
         }
         // The subtitles marked are the run's count, which the results bar shows.
-        $outcome = new SystemTaskOutcome($count === 0 ? '' : 'New Subtitles lists ' . ($count === 1 ? 'it' : 'them') . ' on Checked.', count: SystemTaskCount::all($count, 'subtitle', 'subtitles', 'marked'));
+        $outcome = new SystemTaskOutcome('', count: SystemTaskCount::all($count, 'subtitle', 'subtitles', 'marked'));
 
         return Result::successWithObject($outcome, $outcome->terminalMessage())->withCategory(LogCategory::forClass(self::class));
     }

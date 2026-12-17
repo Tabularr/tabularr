@@ -104,7 +104,7 @@ can read files and a file-safe task can add an output, and neither fact selects 
 | `Metadata` | A task whose change lands on a Servarr record, a tag, or a sidecar | `changeVerb`, else "updated" | "processed" |
 | `Finder` | A task that finds files | The match word of `resultWords`, else "found" | "checked" |
 | `Inspection` | A task that writes nothing | None | "processed" |
-| `System` | Every system task, forced by `TaskDefinition` | None | None |
+| `System` | Every system task, forced by `TaskDefinition` | The verb its `SystemTaskCount` names, as "saved" | "checked", or the word its count names |
 
 A Finder names its rows with `resultWords`: `match` for a file it found, `related` for a
 file it recorded as context and `not_match` for a file it checked and passed, as
@@ -246,9 +246,13 @@ at and left alone. The whole of a part, as in "9 of 366,000", is every file the 
 | One count, in a task's own noun | `1,100 title folders blocked` |
 | Every candidate skipped | `Nothing checked; 4 skipped` |
 | Zero candidates | `No matching files` |
-| System task | `Completed`, `Completed with errors`, or `Failed`, with no duration |
+| System task, partial | `1 of 12 titles changed` |
+| System task, all of it | `32 posters saved` |
+| System task, none changed | `7 connections checked; No changes needed` |
+| System task with nothing to count | `No changes needed` |
+| System task that counts nothing, or ran before system tasks counted | `Completed`, `Completed with errors`, or `Failed`, with no duration |
 | Canceled, or failed with nothing counted | `Canceled`, `Failed` |
-| Active | `42,000 of 366,000 processed` |
+| Active | `42,000 of 366,000 processed`, or for a system task that knows its whole, `3 of 12 checked` |
 
 Three rules govern every string. The sentence uses the reader's words rather than the
 engine's. It is the shortest complete sentence, so a part that equals its whole collapses.
@@ -270,7 +274,7 @@ its one closing sentence.
 | Outcome | For | Status |
 |---|---|---|
 | `TaskRunSummary` | A per-item run, built from its `ProcessState` | `completed`, or `completed_with_errors` when a file failed |
-| `SystemTaskOutcome` | A system task, which supplies its own sentence | `completed`, or `completed_with_errors` when it says so |
+| `SystemTaskOutcome` | A system task, which supplies its line and its `SystemTaskCount` | `completed`, or `completed_with_errors` when it says so |
 | None | A payload-less success | `completed`, "Task completed." |
 
 `failed` is never derived from counts. It belongs to a run that could not reach normal
