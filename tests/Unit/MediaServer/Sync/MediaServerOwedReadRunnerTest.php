@@ -7,6 +7,7 @@ namespace Tests\Unit\MediaServer\Sync;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\MediaServer\MediaServerService;
+use App\MediaServer\Support\MediaServerSyncStats;
 use App\MediaServer\Sync\MediaServerOwedReadBatch;
 use App\MediaServer\Sync\MediaServerOwedReadRunner;
 use App\MediaServer\Sync\MediaServerOwedReads;
@@ -60,5 +61,48 @@ final class MediaServerOwedReadRunnerTest extends TestCase
         });
 
         self::assertSame([['Jellyfin and Kids Jellyfin', 3]], $heard);
+    }
+
+    /**
+     * A connection that did not answer some of the requests for the titles it read by themselves,
+     * such as a 5xx twice, a timeout, or a server that stopped during the reads, is named with the
+     * number of those requests, and its titles do not count as read, so the run that read them
+     * ends with errors and says the next run reads them again.
+     */
+    public function testAConnectionThatDidNotAnswerItsTitleReadsIsNamedAndItsTitlesDoNotCount(): void
+    {
+        $wait = ['connection_id' => 6, 'media_file_id' => 1, 'title_path' => '/media/Series/Show', 'reads' => 0, 'owed_at' => '', 'remote_library_id' => 'lib', 'library_mark' => '', 'scan_mark' => '', 'first_fill' => false, 'file_mtime' => 0, 'library_mark_now' => '', 'scan_mark_now' => ''];
+        $owedReads = $this->createStub(MediaServerOwedReads::class);
+        $owedReads->method('due')->willReturn(new MediaServerOwedReadBatch([], ['jellyfin' => [
+            'jellyfin_main' => ['/media/Series/Show', '/media/Series/Other'],
+            'jellyfin_kids' => ['/media/Kids/Show'],
+        ]], '', [$wait]));
+        $registry = $this->createStub(ConnectionRegistry::class);
+        $registry->method('getConnection')->willReturnCallback(static fn(?string $id): Connection => new Connection(
+            (string) $id,
+            $id === 'jellyfin_main' ? 'Lab Jellyfin' : 'Kids Jellyfin',
+            'jellyfin',
+            true,
+            '127.0.0.1',
+            8096,
+            false,
+            '',
+            'k',
+            '',
+        ));
+        $failed = new MediaServerSyncStats();
+        for ($i = 0; $i < 10; $i++) {
+            $failed->incrementPagesFailed();
+        }
+        $sync = $this->createStub(MediaServerSync::class);
+        $sync->method('syncScopedForPaths')->willReturn(['jellyfin_main' => $failed, 'jellyfin_kids' => new MediaServerSyncStats()]);
+        $unanswered = [];
+
+        $read = (new MediaServerOwedReadRunner($owedReads, $sync, $registry))->runLibraryWaits(null, null, static function (string $connection, int $requests) use (&$unanswered): void {
+            $unanswered[] = [$connection, $requests];
+        });
+
+        self::assertSame([['Lab Jellyfin', 10]], $unanswered);
+        self::assertSame(1, $read, 'only the connection that answered every request counts its titles');
     }
 }
