@@ -95,6 +95,10 @@ final readonly class MediaInfoVideo
         public array   $extra = [],
         /** @var array<string, mixed> */
         public array   $misc = [],
+        /** The bitrate Tabularr reads for the track, as {@see \App\MediaInfo\VideoBitrate} stored it, or null before it is stored. */
+        public ?int    $bitRateFigure = null,
+        /** Where that bitrate comes from, a {@see \App\MediaInfo\VideoBitrateSource} value, or null for MediaInfo's own figure. */
+        public ?string $bitRateFigureSource = null,
     ) {}
 
     /**
@@ -189,6 +193,8 @@ final readonly class MediaInfoVideo
             formatSettingsGop             : RowCast::nullableString($row['format_settings_gop'] ?? null),
             extra                         : $extra,
             misc                          : $misc,
+            bitRateFigure                 : RowCast::nullableInt($row['bit_rate_figure'] ?? null),
+            bitRateFigureSource           : RowCast::nullableString($row['bit_rate_figure_source'] ?? null),
         );
         return Result::successWithObject($model, implode(' ', $problems), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
     }

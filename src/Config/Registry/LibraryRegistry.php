@@ -133,6 +133,28 @@ class LibraryRegistry
     }
 
     /**
+     * The library or work folder that owns $path, with the path of it that does, or null when no
+     * entry covers the path.
+     *
+     * @return array{Library, LibraryPath}|null
+     */
+    public function findLibraryForPath(string $path): ?array
+    {
+        $libraries = $this->getLibrariesAndWorkFolders();
+        $match = LibraryPathMatcher::match($libraries, $this->mountMapResolver->resolveForMatch($path));
+        if ($match === null) {
+            return null;
+        }
+        foreach ($libraries as $library) {
+            if (in_array($match, $library->paths, true)) {
+                return [$library, $match];
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * The kind of media the library path or work folder covering $path holds, or null when
      * its media type is `unknown` or no entry covers the path.
      */

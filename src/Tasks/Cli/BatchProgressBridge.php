@@ -9,6 +9,7 @@ use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\Json;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
@@ -17,6 +18,8 @@ use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Progress\DiscoveredFilesRecorder;
 use App\Tasks\Execution\Models\TaskRunSummary;
+use App\Tasks\Execution\Support\BatchRunStages;
+use App\Tasks\Execution\Support\ConnectionUpdateLines;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 
 /**
@@ -36,6 +39,12 @@ final class BatchProgressBridge implements BatchProgressListener
 
     /** @var array<string, int> The paths the run listed, each with its library ID or 0. */
     private array $cliDiscoveredSeenPaths = [];
+
+    /**
+     * The run's step list, which every write carries, as a run of the task worker writes it, or
+     * null for a run whose job another process owns.
+     */
+    private ?BatchRunStages $stages = null;
 
     /** The job this bridge is registered for (set by register()). */
     private int $taskJobId = 0;
@@ -140,9 +149,10 @@ final class BatchProgressBridge implements BatchProgressListener
      *
      * @param string[] $targetPaths
      */
-    public function register(int $taskJobId, string $taskKey, array $targetPaths): void
+    public function register(int $taskJobId, string $taskKey, array $targetPaths, ?BatchRunStages $stages = null): void
     {
         $this->taskJobId = $taskJobId;
+        $this->stages = $stages;
         $this->taskKey = $taskKey;
         $this->taskPrimaryPath = !empty($targetPaths) ? (string) $targetPaths[0] : null;
         $this->cliDiscoveredSeenPaths = [];
@@ -185,6 +195,7 @@ final class BatchProgressBridge implements BatchProgressListener
 
         $this->cliDiscoveredSeenPaths = [];
         $this->taskJobId = 0;
+        $this->stages = null;
 
         return $rawOutput;
     }
@@ -197,6 +208,7 @@ final class BatchProgressBridge implements BatchProgressListener
             return;
         }
 
+        $this->stages?->discovered();
         // Resolve and seed runtime.job_files through the shared recorder. A per-batch
         // re-announcement is a no-op, because paths are deduped against
         // $cliDiscoveredSeenPaths.
@@ -263,6 +275,7 @@ final class BatchProgressBridge implements BatchProgressListener
         $isFinalStep = $normalizedCurrent >= $normalizedTotal;
         $percent = min(95, max(6, (int) floor(($normalizedCurrent / $normalizedTotal) * 95)));
         $this->lastJobPercent = $percent;
+        $this->stages?->progressed($current, $total);
         // A new file starts a new transfer story; the previous one's readings are done.
         $this->lastTransferPercent = [];
 
@@ -359,6 +372,47 @@ final class BatchProgressBridge implements BatchProgressListener
         $this->lastProgressEmitAt = $now;
     }
 
+    /** The line while the run asks the connections about the title folder at `$titlePath`, with the step list. */
+    public function onUpdateStarted(string $titlePath): void
+    {
+        $this->stages?->updateStarted($titlePath);
+        $this->writeLineNow(ConnectionUpdateLines::started($titlePath));
+    }
+
+    /** The line while the end of the run waits for `$app` to list the moved titles, with the step list. */
+    public function onUpdateWaits(int $titles, string $app): void
+    {
+        $this->stages?->updateWaits();
+        $this->writeLineNow(ConnectionUpdateLines::waits($titles, $app));
+    }
+
+    public function onUpdateFinished(): void
+    {
+        $this->stages?->updateFinished();
+        $this->writeLineNow(ConnectionUpdateLines::finished());
+    }
+
+    /**
+     * Writes the step list as it stands now with `$line` at `$percent`, as after a step of the
+     * run's end, such as {@see BatchRunStages::FINALIZING_LINE} at 95.
+     */
+    public function writeSteps(int $percent, string $line): void
+    {
+        $this->lastJobPercent = $percent;
+        $this->writeLineNow($line);
+    }
+
+    /** One write of `$line` at once, outside the cadence, because a step changed. */
+    private function writeLineNow(string $line): void
+    {
+        if ($this->taskJobId < 1) {
+            return;
+        }
+        $this->lastProgressLine = $line;
+        $this->writeProgress($this->lastJobPercent, $line, $this->taskPrimaryPath, []);
+        $this->lastProgressEmitAt = $this->monotonicClock->now();
+    }
+
     /**
      * One progress write to the job row and its Mercure event, carrying the file in flight. A
      * write after that file ended clears it on the row, as 0, which every reader takes for no
@@ -369,16 +423,22 @@ final class BatchProgressBridge implements BatchProgressListener
     private function writeProgress(int $percent, string $line, ?string $currentFile, array $extra): void
     {
         $inFlight = $this->currentFileEnded ? null : $this->currentMediaFileId;
+        $stages = $this->stages?->snapshot()->toArray();
+        $stagesJson = $stages === null ? null : Json::encodeDisplayValue($stages);
         $this->taskJobLifecycleRepository->updateProgress(
             $this->taskJobId,
             'running',
             $percent,
             $line,
+            stagesJson: $stagesJson,
             currentMediaFileId: $this->currentFileEnded && $this->currentMediaFileId !== null ? 0 : $inFlight,
             resultCounts: $this->resultCounts,
         )->log($this->resultHandler, __METHOD__);
 
         $extra = ['trigger_source' => 'cli'] + $extra;
+        if ($stages !== null) {
+            $extra['stages'] = $stages;
+        }
         if ($inFlight !== null) {
             $extra['current_media_file_id'] = $inFlight;
         }

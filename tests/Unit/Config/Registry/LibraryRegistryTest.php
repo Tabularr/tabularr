@@ -249,6 +249,18 @@ final class LibraryRegistryTest extends TestCase
         return array_map(static fn(\App\Config\Model\Library $library): string => $library->id, $libraries);
     }
 
+    /** The library that owns a path comes with the path of it that does, a work folder's included. */
+    public function testTheLibraryOfAPathComesWithItsPath(): void
+    {
+        $registry = $this->buildRegistry();
+
+        $movie = $registry->findLibraryForPath($this->tempDir . '/movies/Some Movie (2020)/film.mkv');
+        $this->assertSame('Movies', $movie[0]->name ?? null);
+        $this->assertSame('movie', $movie[1]->mediaType ?? null);
+        $this->assertSame('Downloads', $registry->findLibraryForPath($this->tempDir . '/downloads/x.mkv')[0]->name ?? null);
+        $this->assertNull($registry->findLibraryForPath('/somewhere/else/z.mkv'));
+    }
+
     public function testFindLibraryPathForPathAndMediaType(): void
     {
         $registry = $this->buildRegistry();

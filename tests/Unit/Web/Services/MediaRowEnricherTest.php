@@ -321,6 +321,27 @@ final class MediaRowEnricherTest extends TestCase
         self::assertNull($result[1]->extra['col_text_extra']);
     }
 
+    /**
+     * The Bitrate column reads where each track's figure comes from beside it, and a cell whose
+     * figure is not MediaInfo's own carries the sentence that says where it comes from.
+     */
+    public function testTheBitrateColumnSaysWhereAFigureComesFrom(): void
+    {
+        $repo = $this->createMock(MediaRowEnrichmentRepository::class);
+        $repo->expects(self::once())->method('fetchMultiTrackColumns')
+            ->with('video', 'mediainfo_video_tracks', ['bit_rate', 'bit_rate_figure_source'], [1, 2])
+            ->willReturn(Result::successWithArray([
+                1 => [['media_file_id' => 1, 'bit_rate' => '2117488', 'bit_rate_figure_source' => 'file_copied', 'stream_order' => 0, 'id' => 10]],
+                2 => [['media_file_id' => 2, 'bit_rate' => '4000000', 'bit_rate_figure_source' => null, 'stream_order' => 0, 'id' => 20]],
+            ], 'ok'));
+
+        $result = $this->makeEnricher($repo)->resolveMultiTrackColumns([$this->makeRow(1), $this->makeRow(2)], ['video.bit_rate']);
+
+        self::assertSame('2117488', $result[0]->extra['col_video_bit_rate']);
+        self::assertSame("The file's overall bitrate less its audio, because the file kept the statistics tags of the file it was made from, so MediaInfo's track bitrates are that file's.", $result[0]->extra['col_video_bit_rate_why'] ?? null);
+        self::assertArrayNotHasKey('col_video_bit_rate_why', $result[1]->extra, "MediaInfo's own figure needs no tooltip");
+    }
+
     public function testMultipleTracksJoinedWithPipeInStreamOrder(): void
     {
         $repo = self::createStub(MediaRowEnrichmentRepository::class);

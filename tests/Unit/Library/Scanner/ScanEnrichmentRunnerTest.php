@@ -5211,7 +5211,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         )));
         self::assertSame([
             2,
-            ['Reading MediaInfo 1 of 2 files, reconciling music tags: 1,000 examined, step 1 of 2', 'Reading MediaInfo 1 of 2 files, routing people credits: 2,000 examined, step 1 of 2'],
+            ['Reading MediaInfo 1 of 2 files, reconciling music tags: 1,000 examined, step 1 of 2', 'Reading MediaInfo 1 of 2 files, reading the credits in music tags: 2,000 examined, step 1 of 2'],
         ], [$state->stats()->getMediaInfoFailures(), $notes]);
     }
 

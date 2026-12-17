@@ -35,6 +35,8 @@ use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoRecordBuilder;
 use App\MediaInfo\Models\MediaInfoText;
 use App\MediaInfo\Models\MediaInfoVideo;
+use App\MediaInfo\VideoBitrate;
+use App\MediaInfo\VideoBitrateFigure;
 
 /**
  * The sole write path to any `mediainfo_*` table. The scanner, the worker pool, the force
@@ -954,7 +956,7 @@ class MediaInfoRepository
                 return $written;
             }
             foreach ($mediainfoRecord->videoTracks as $video) {
-                $written = $this->insertVideo($video);
+                $written = $this->insertVideo($video, VideoBitrate::of($video, $mediainfoRecord));
                 $this->resultHandler->log($written, __METHOD__);
                 if ($written->isFailure()) {
                     return $written;
@@ -1534,7 +1536,7 @@ class MediaInfoRepository
     }
 
     /** @return Result<null> */
-    private function insertVideo(MediaInfoVideo $video): Result
+    private function insertVideo(MediaInfoVideo $video, VideoBitrateFigure $figure): Result
     {
         // Interned in the caller's savepoint, beside the track that references it, so the
         // Prune History and Logs sweep never sees the string without its reference.
@@ -1559,7 +1561,8 @@ class MediaInfoRepository
                 colour_primaries, colour_primaries_source, transfer_characteristics,
                 transfer_characteristics_source, matrix_coefficients, matrix_coefficients_source,
                 extra_json, misc_json, bit_rate_mode, bit_rate_maximum, bit_rate_nominal, buffer_size,
-                frame_rate_mode_original, frame_rate_original, stored_width, stored_height, format_settings_gop
+                frame_rate_mode_original, frame_rate_original, stored_width, stored_height, format_settings_gop,
+                bit_rate_figure, bit_rate_figure_source
             ) VALUES (
                 :media_file_id, :stream_order, :stream_kind_order, :track_id, :unique_id, :format, :format_profile,
                 :format_level, :format_tier, :hdr_format, :hdr_format_compatibility, :hdr_format_profile, :hdr_format_version, :hdr_format_level, :hdr_format_settings, :format_settings_cabac, :format_settings_ref_frames,
@@ -1575,7 +1578,8 @@ class MediaInfoRepository
                 :colour_primaries, :colour_primaries_source, :transfer_characteristics,
                 :transfer_characteristics_source, :matrix_coefficients, :matrix_coefficients_source,
                 :extra, :misc, :bit_rate_mode, :bit_rate_maximum, :bit_rate_nominal, :buffer_size,
-                :frame_rate_mode_original, :frame_rate_original, :stored_width, :stored_height, :format_settings_gop
+                :frame_rate_mode_original, :frame_rate_original, :stored_width, :stored_height, :format_settings_gop,
+                :bit_rate_figure, :bit_rate_figure_source
             )',
         );
         if ($stmt === false) {
@@ -1655,6 +1659,8 @@ class MediaInfoRepository
         $this->bindValue($stmt, ':stored_width', $video->storedWidth, SQLITE3_INTEGER);
         $this->bindValue($stmt, ':stored_height', $video->storedHeight, SQLITE3_INTEGER);
         $this->bindValue($stmt, ':format_settings_gop', $video->formatSettingsGop, SQLITE3_TEXT);
+        $this->bindValue($stmt, ':bit_rate_figure', $figure->stored(), SQLITE3_INTEGER);
+        $this->bindValue($stmt, ':bit_rate_figure_source', $figure->source?->value, SQLITE3_TEXT);
         $maps = self::storedMaps($video->extra, $video->misc);
         if ($maps === null) {
             return Result::invalidJsonFailure('Could not encode video metadata maps for storage.');

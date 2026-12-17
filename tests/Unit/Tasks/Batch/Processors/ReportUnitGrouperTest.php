@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Batch\Processors;
 
+use App\Config\Model\Library;
+use App\Config\Model\LibraryPath;
 use App\Config\Model\MediaKind;
+use App\Config\Registry\LibraryRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Library\Paths\MediaTypeClassifier;
@@ -87,17 +90,75 @@ final class ReportUnitGrouperTest extends TestCase
         self::assertSame(['a.mkv', 'b.mkv'], array_map(static fn(ReportUnitGroup $g): string => $g->label, $groups));
     }
 
+    /**
+     * A title with folders of the same name in two libraries gives two units of one name, which a
+     * person cannot tell apart, so each names its library after the title, and a unit whose name
+     * no other unit shares keeps its name.
+     */
+    public function testUnitsOfOneNameInTwoLibrariesNameTheirLibrary(): void
+    {
+        $anime = '/media/Series/CARTOONS/Mage {tvdb-1001}';
+        $dual = '/media/Series/CARTOONS-DUB/Mage {tvdb-1001}';
+        $other = '/media/Series/CARTOONS/Other';
+        $grouper = $this->grouper(titles: [$anime, $dual, $other]);
+
+        $seasons = $grouper->group([$anime . '/Season 01/e1.mkv', $dual . '/Season 01/e1.mkv', $other . '/Season 01/e1.mkv', $anime . '/Season 02/e1.mkv'], ReportUnit::Season);
+        self::assertSame([
+            'Mage {tvdb-1001} in Cartoons: Season 01',
+            'Mage {tvdb-1001} in Cartoons Dubbed: Season 01',
+            'Other: Season 01',
+            'Mage {tvdb-1001}: Season 02',
+        ], array_map(static fn(ReportUnitGroup $g): string => $g->label, $seasons));
+
+        $titles = $grouper->group([$anime . '/Season 01/e1.mkv', $dual . '/Season 01/e1.mkv'], ReportUnit::Title);
+        self::assertSame(['Mage {tvdb-1001} in Cartoons', 'Mage {tvdb-1001} in Cartoons Dubbed'], array_map(static fn(ReportUnitGroup $g): string => $g->label, $titles));
+
+        $loose = $grouper->group(['/media/Series/CARTOONS/Loose.mkv', '/media/Series/CARTOONS-DUB/Loose.mkv'], ReportUnit::Title);
+        self::assertSame(['Loose.mkv in Cartoons', 'Loose.mkv in Cartoons Dubbed'], array_map(static fn(ReportUnitGroup $g): string => $g->label, $loose));
+    }
+
+    /**
+     * Two folders of one library share the library's name, so units of one name there name the
+     * library's folder too, and units the library's folder cannot tell apart name the folder that
+     * holds them, as do units outside every library.
+     */
+    public function testUnitsOfOneNameInOneLibraryNameTheirFolder(): void
+    {
+        $hq = '/media/Series/TV-HD/Show';
+        $lq = '/media/Series/TV-SD/Show';
+        $deepA = '/media/Series/TV-HD/A/Deep';
+        $deepB = '/media/Series/TV-HD/B/Deep';
+        $outA = '/elsewhere/one/Show';
+        $outB = '/elsewhere/two/Show';
+        $grouper = $this->grouper(titles: [$hq, $lq, $deepA, $deepB, $outA, $outB]);
+
+        $groups = $grouper->group([$hq . '/a.mkv', $lq . '/a.mkv', $deepA . '/a.mkv', $deepB . '/a.mkv'], ReportUnit::Title);
+        self::assertSame([
+            'Show in the TV-HD folder of Series',
+            'Show in the TV-SD folder of Series',
+            'Deep in /media/Series/TV-HD/A',
+            'Deep in /media/Series/TV-HD/B',
+        ], array_map(static fn(ReportUnitGroup $g): string => $g->label, $groups));
+
+        $outside = $grouper->group([$outA . '/a.mkv', $outB . '/a.mkv'], ReportUnit::Title);
+        self::assertSame(['Show in /elsewhere/one', 'Show in /elsewhere/two'], array_map(static fn(ReportUnitGroup $g): string => $g->label, $outside));
+    }
+
     public function testAFileTaskHasNoUnits(): void
     {
         self::assertSame([], $this->grouper()->group([self::MOVIE . '/Film.mkv'], ReportUnit::File));
     }
 
-    /** @param array<string, int> $dbSeasons */
-    private function grouper(array $dbSeasons = []): ReportUnitGrouper
+    /**
+     * @param array<string, int> $dbSeasons
+     * @param list<string>       $titles
+     */
+    private function grouper(array $dbSeasons = [], array $titles = [self::SERIES, self::MOVIE]): ReportUnitGrouper
     {
+        $titleFolders = $titles;
         $titles = self::createStub(TitlePathResolver::class);
-        $titles->method('getTitlePath')->willReturnCallback(static function (string $path): string {
-            foreach ([self::SERIES, self::MOVIE] as $title) {
+        $titles->method('getTitlePath')->willReturnCallback(static function (string $path) use ($titleFolders): string {
+            foreach ($titleFolders as $title) {
                 if (str_starts_with($path, $title . '/')) {
                     return $title;
                 }
@@ -115,6 +176,24 @@ final class ReportUnitGrouperTest extends TestCase
         $units = self::createStub(JobReportUnitRepository::class);
         $units->method('seasonNumbersOf')->willReturn(Result::successWithArray($dbSeasons, 'Seasons read.'));
 
-        return new ReportUnitGrouper($titles, $kinds, $units, self::createStub(LoggerInterface::class));
+        $libraries = [
+            new Library('cartoons', 'Cartoons', '', [new LibraryPath('/media/Series/CARTOONS', 'series', 1, null, false)]),
+            new Library('dubbed', 'Cartoons Dubbed', '', [new LibraryPath('/media/Series/CARTOONS-DUB', 'series', 1, null, false)]),
+            new Library('series', 'Series', '', [new LibraryPath('/media/Series/TV-HD', 'series', 2, null, false), new LibraryPath('/media/Series/TV-SD', 'series', 1, null, false)]),
+        ];
+        $registry = self::createStub(LibraryRegistry::class);
+        $registry->method('findLibraryForPath')->willReturnCallback(static function (string $path) use ($libraries): ?array {
+            foreach ($libraries as $library) {
+                foreach ($library->paths as $root) {
+                    if (str_starts_with($path, $root->path . '/')) {
+                        return [$library, $root];
+                    }
+                }
+            }
+
+            return null;
+        });
+
+        return new ReportUnitGrouper($titles, $kinds, $units, $registry, self::createStub(LoggerInterface::class));
     }
 }

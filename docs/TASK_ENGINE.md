@@ -91,7 +91,10 @@ before the run's first write, so no page opened during the run builds one, as CA
 views" says. `bin/library-scan.php` makes it before the scan, and `bin/run.php --run` before a batch
 task. A run from the command line makes the same call as it ends: `bin/library-scan.php` before it ends its job, and `bin/run.php --run` after a batch task, which
 runs outside the worker. A system task run there goes through `TaskWorkerService::runJob()`, which
-already makes it.
+already makes it. A run the command line opens writes its line and its step list as a run of the
+worker does: `bin/library-scan.php` through a `TaskProgressReporter` and `ScanStageChecklist`, and
+`bin/run.php --run` through `BatchProgressBridge` with a `BatchRunStages` and the lines of
+`ConnectionUpdateLines`, so the Tasks page follows it to its end.
 
 ## Execution flow
 

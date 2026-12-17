@@ -19,6 +19,8 @@ use App\Library\Merge\MetadataSourceCounts;
 use App\MediaInfo\Display\MediaInfoDisplayLabels;
 use App\MediaInfo\VideoResolution;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
+use App\MediaTable\Fields\PageResolvedFields;
+use App\MediaTable\Fields\VideoBitrateColumn;
 use App\Web\Models\MediaTableRow;
 use App\Web\Query\FilterConditionBuilder;
 use App\Web\Query\FilterValueConditions;
@@ -115,6 +117,11 @@ class MediaRowColumnResolver
             /** @var array{table: string, columns: array<string, string[]>, rowKeys: array<string, string>} $groupInfo */
             $groupStartedAt = $this->monotonicClock->now();
             $rawColumns = array_values(array_unique(array_merge(...array_values($groupInfo['columns']))));
+            // The Bitrate column reads where each track's figure comes from too, for its tooltip.
+            $bitrateRowKey = $group === 'video' ? ($groupInfo['rowKeys']['bit_rate'] ?? null) : null;
+            if ($bitrateRowKey !== null) {
+                $rawColumns[] = VideoBitrateColumn::SOURCE_FIELD;
+            }
 
             $fetchResult = $this->mediaRowEnrichmentRepository
                 ->fetchMultiTrackColumns($group, $groupInfo['table'], $rawColumns, $mediaFileIds)
@@ -130,6 +137,12 @@ class MediaRowColumnResolver
 
             foreach ($rows as $row) {
                 $tracks = $tracksByFileId[$row->id] ?? [];
+                if ($bitrateRowKey !== null) {
+                    $why = VideoBitrateColumn::tooltip(array_map(static fn(array $track): ?string => RowCast::nullableString($track[VideoBitrateColumn::SOURCE_FIELD] ?? null), $tracks));
+                    if ($why !== '') {
+                        $row->extra[$bitrateRowKey . PageResolvedFields::WHY] = $why;
+                    }
+                }
                 foreach ($groupInfo['columns'] as $outputColumn => $rawCols) {
                     $rowKey = $groupInfo['rowKeys'][$outputColumn];
                     $shown = $this->pivotMultiTrackValue(Cast::toString($group), $outputColumn, $tracks, $friendlyLabels);

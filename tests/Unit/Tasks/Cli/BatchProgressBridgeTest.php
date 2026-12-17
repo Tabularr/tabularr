@@ -131,6 +131,46 @@ final class BatchProgressBridgeTest extends TestCase
         }
     }
 
+    /**
+     * A run from the command line writes its step list with its lines and says what it asks the
+     * connections and what it waits for, as a run of the task worker does, so the Tasks page
+     * does not show it stuck while it asks the connections or waits for Plex.
+     */
+    public function testARegisteredRunWritesItsStepsAndItsConnectionLines(): void
+    {
+        $written = [];
+        $this->repo->method('updateProgress')->willReturnCallback(function (int $jobId, string $status, int $percent, ?string $line, ?string $raw = null, ?string $stages = null) use (&$written): Result {
+            $written[] = [$line, $stages];
+
+            return Result::success();
+        });
+        $this->publisher->method('publishTaskEvent')->willReturn(Result::success());
+        $stages = new \App\Tasks\Execution\Support\BatchRunStages(true);
+
+        $this->bridge->register(42, 'my-task', ['/media'], $stages);
+        try {
+            $this->bridge->onFileProgress('/media/Show/a.mkv', 1, 1);
+            $this->bridge->onUpdateStarted('/media/Show');
+            $this->bridge->onUpdateWaits(10, 'Plex');
+            $this->bridge->onUpdateFinished();
+            $stages->processed();
+            $this->bridge->writeSteps(95, \App\Tasks\Execution\Support\BatchRunStages::FINALIZING_LINE);
+        } finally {
+            $this->bridge->teardown();
+        }
+
+        self::assertSame([
+            'Processing file 1/1: a.mkv',
+            'Asking connections to rescan Show…',
+            'Waiting for Plex to list 10 moved titles at their new folders before it refreshes them.',
+            'Connections asked.',
+            'Task processing is complete. Finalizing the task.',
+        ], array_column($written, 0));
+        foreach ($written as [$line, $json]) {
+            self::assertNotNull($json, 'every write carries the step list: ' . $line);
+        }
+    }
+
     public function testOnFileProgressPercentFloorsAtSix(): void
     {
         // 0/10 is the final-step guard's opposite; a tiny ratio must clamp up to 6.
