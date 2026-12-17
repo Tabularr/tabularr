@@ -423,7 +423,8 @@ All notable changes to this project are documented here. The format follows
   from, the column showed that figure while the task worked out another. The column now shows,
   sorts, and filters by the task's figure, so a sort by it lists the low files the task lists, and a
   cell whose figure is not MediaInfo's own says in its tooltip where the figure comes from. The
-  update stores the figure of every video track once, which takes a few seconds on a large library.
+  update stores the figure of every video track once, which took under a minute on a library of
+  700,000 files, its backup included.
 - **Tasks — Choose Parts, Keep Tracks, and Choose New Tracks say what Apply does with an item you
   change.** A part or a track whose box you check or uncheck reads, for example, Joined when you
   apply or Removed when you apply in place of the task's reason, which comes back when you set the box back. The

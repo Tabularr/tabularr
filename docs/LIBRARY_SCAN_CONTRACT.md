@@ -754,7 +754,8 @@ A left-out manager's owed reads stay owed.
 [Get Recent Changes from Managers and Servers](../site/content/manual/system-tasks/get-recent-changes-from-managers-and-servers.md) works the
 due rows every 15 minutes, and the next scan that asks the manager and covers them reads them too. Production's
 job 15 on 2026-11-21, a search-bar scan of one movie folder, spent 48 s on Lidarr's owed reads
-of 14 music titles behind `waiting for the satellite lanes`, 28 s of it listing 3,177 artists.
+of 14 music titles behind `waiting for Lidarr`, 28 s of it listing 3,177 artists. The line names each
+media manager and media server the scan waits for once MediaInfo is read, one fewer as each ends.
 
 ### A scan asks only the media servers its folders name
 
