@@ -1453,7 +1453,9 @@ writes nothing. `FinishedOutput` holds its three values:
 time until it is accepted, and a scheduled run whose outputs wait installs nothing until a person
 comes back. [Split Multi-Episode Files](../site/content/manual/manage-tasks/split-multi-episode-files.md) and
 [Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md) declare
-`always-wait`. `AbstractBatchProcessor::holdsOutput()` reads the value, and
+`always-wait`, and [Convert Dolby Vision Profile 7 to 8.1](../site/content/manual/convert-tasks/convert-dolby-vision-profile-7-to-8-1.md)
+and [Remove Dolby Vision Layer](../site/content/manual/convert-tasks/remove-dolby-vision-layer.md) declare
+`wait-when-unsure`, so a file whose enhancement layer they drop waits for a person. `AbstractBatchProcessor::holdsOutput()` reads the value, and
 `waitsWhenUnsure()` tells a task whether to hold an output it is unsure of. Split is the only task
 with a measure of its own, a cut nothing confirms or a cut whose black screen or chapter mark lies
 more than half the search window from where it was expected, so every other task installs under
@@ -2009,6 +2011,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Check Video Truncation](../site/content/manual/check-tasks/check-video-truncation.md) | `check-video-truncation` | `0efa4f47` | `CheckVideoTruncation` |
 | [Clean Embedded Subtitles](../site/content/manual/subtitle-tasks/clean-embedded-subtitles.md) | `clean-embedded-subtitles` | `d306d14d` | `CleanEmbeddedSubtitles` |
 | [Clean Subtitle Files](../site/content/manual/subtitle-tasks/clean-subtitle-files.md) | `clean-subtitle-files` | `4b48ea81` | `CleanSubtitleFiles` |
+| [Convert Dolby Vision Profile 7 to 8.1](../site/content/manual/convert-tasks/convert-dolby-vision-profile-7-to-8-1.md) | `convert-dolby-vision-profile-7-to-8-1` | `56e572fc` | `ConvertDolbyVisionProfile7To81` |
 | [Convert Embedded ASS to SRT](../site/content/manual/subtitle-tasks/convert-embedded-ass-to-srt.md) | `convert-embedded-ass-to-srt` | `5ae46524` | `ConvertAssToSrt` |
 | [Convert Embedded VTT to SRT](../site/content/manual/subtitle-tasks/convert-embedded-vtt-to-srt.md) | `convert-embedded-vtt-to-srt` | `4f522198` | `ConvertVttToSrt` |
 | [Convert Subtitle Files](../site/content/manual/subtitle-tasks/convert-subtitle-files.md) | `convert-subtitle-files` | `a5f62764` | `ConvertSubtitles` |
@@ -2056,6 +2059,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Remove ASS Tags from SRT Files](../site/content/manual/subtitle-tasks/remove-ass-tags-from-srt-files.md) | `remove-ass-tags-from-srt-files` | `49f1f2b8` | `RemoveAssTagsFromSrtFiles` |
 | [Remove Audio in Other Languages](../site/content/manual/audio-tasks/remove-audio-in-other-languages.md) | `remove-audio-in-other-languages` | `3bb18fdb` | `RemoveNonEnglishAudio` |
 | [Remove Audio Tracks](../site/content/manual/audio-tasks/remove-audio-tracks.md) | `remove-audio-tracks` | `57ce6efd` | `RemoveAudioTracks` |
+| [Remove Dolby Vision Layer](../site/content/manual/convert-tasks/remove-dolby-vision-layer.md) | `remove-dolby-vision-layer` | `8b800b18` | `RemoveDolbyVisionLayer` |
 | [Remove Image Tracks](../site/content/manual/edit-tasks/remove-image-tracks.md) | `remove-image-tracks` | `c4b90b07` | `RemoveImageTracks` |
 | [Remove Subtitle Tracks](../site/content/manual/subtitle-tasks/remove-subtitle-tracks.md) | `remove-subtitle-tracks` | `8ee24614` | `RemoveSubtitleTracks` |
 | [Remove Subtitles in Other Languages](../site/content/manual/subtitle-tasks/remove-subtitles-in-other-languages.md) | `remove-subtitles-in-other-languages` | `5cf91dee` | `RemoveNonEnglishSubtitles` |

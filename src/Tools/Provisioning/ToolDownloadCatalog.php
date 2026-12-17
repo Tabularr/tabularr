@@ -4,8 +4,15 @@ declare(strict_types=1);
 
 namespace App\Tools\Provisioning;
 
+use App\Core\Platform\HostPlatform;
+
 /**
- * The pinned set of upstream artifacts this app knows how to install, Windows x64 only.
+ * The pinned set of upstream artifacts this app knows how to install.
+ *
+ * FFmpeg, MediaInfo, and MKVToolNix are pinned for Windows x64 only. dovi_tool is pinned for
+ * every system Tabularr runs on, Windows x64, Linux on x86_64 and arm64, and macOS, because no
+ * distribution or Homebrew core carries it, so {@see self::offersOnThisHost()} answers per
+ * package.
  *
  * Each entry names an immutable, version-specific URL and the SHA-256 of the bytes at it.
  * FFmpeg's hash matches the GitHub release asset's own `digest` field, and MKVToolNix's
@@ -30,8 +37,9 @@ namespace App\Tools\Provisioning;
  * against 111 MB and 89 MB for the same content zipped. MediaInfo publishes zip only, so
  * {@see SevenZipExtractor} handles both formats.
  *
- * Linux installs these from apt, where the distro patches them. macOS and ARM are out of
- * scope, and nothing here is consulted on those platforms.
+ * Linux installs the three media tools from apt, where the distro patches them, and macOS from
+ * Homebrew, so their entries are consulted only on Windows. dovi_tool's hash matches the GitHub
+ * release asset's own `digest` field, as FFmpeg's does.
  *
  * The class is not final so a test that needs to watch a successful install can subclass it
  * to answer one fixture {@see ToolDownload}, since no fake can satisfy a real pinned hash.
@@ -40,6 +48,47 @@ namespace App\Tools\Provisioning;
  */
 class ToolDownloadCatalog
 {
+    /** The dovi_tool release every system installs. */
+    private const string DOVI_TOOL_VERSION = '2.3.4';
+
+    private readonly HostPlatform $platform;
+
+    /** The machine's processor as `php_uname('m')` names it, such as `x86_64`, `aarch64`, or `arm64`. */
+    private readonly string $machine;
+
+    /**
+     * The host is the one this process runs on unless a test names another.
+     */
+    public function __construct(?HostPlatform $platform = null, ?string $machine = null)
+    {
+        $this->platform = $platform ?? HostPlatform::current();
+        $this->machine = strtolower($machine ?? php_uname('m'));
+    }
+
+    /**
+     * Whether this machine can install the package from this catalog: every package on
+     * Windows, and dovi_tool alone on Linux on x86_64 or arm64 and on macOS, where the
+     * package manager provides the others.
+     */
+    public function offersOnThisHost(ToolPackage $package): bool
+    {
+        if ($this->platform->isWindows()) {
+            return true;
+        }
+
+        return $package === ToolPackage::DoviTool && $this->doviToolBuild() !== null;
+    }
+
+    /**
+     * The packages this machine can install from this catalog, in case order.
+     *
+     * @return list<ToolPackage>
+     */
+    public function packagesOfferedOnThisHost(): array
+    {
+        return array_values(array_filter(ToolPackage::cases(), $this->offersOnThisHost(...)));
+    }
+
     /**
      * Every pinned artifact, keyed by package.
      *
@@ -114,6 +163,61 @@ class ToolDownloadCatalog
                     'mkvpropedit' => 'mkvpropedit.exe',
                 ],
             ),
+
+            ToolPackage::DoviTool => $this->doviTool(),
         };
+    }
+
+    /**
+     * dovi_tool's build for this machine. Every archive holds the one program at its root, so
+     * nothing is stripped. A machine with no build of its own, which
+     * {@see self::offersOnThisHost()} never offers it to, is answered with the Linux x86_64
+     * build, so the layout question every package answers still has an answer.
+     */
+    private function doviTool(): ToolDownload
+    {
+        [$asset, $sha256, $bytes, $program] = $this->doviToolBuild() ?? self::DOVI_TOOL_BUILDS['linux-x86_64'];
+
+        return new ToolDownload(
+            package: ToolPackage::DoviTool,
+            version: self::DOVI_TOOL_VERSION,
+            url: 'https://github.com/quietvoid/dovi_tool/releases/download/' . self::DOVI_TOOL_VERSION . '/' . $asset,
+            sha256: $sha256,
+            bytes: $bytes,
+            stripPrefix: '',
+            executables: ['dovi_tool' => $program],
+        );
+    }
+
+    /**
+     * Each dovi_tool build: the release asset, its SHA-256 as the release's `digest` field gives
+     * it, its size, and the program inside it. The Linux builds are linked statically against
+     * musl, so one build runs on every distribution of its processor, and the macOS build is
+     * universal, for Intel and Apple silicon alike.
+     */
+    private const array DOVI_TOOL_BUILDS = [
+        'windows-x86_64' => ['dovi_tool-2.3.4-x86_64-pc-windows-msvc.zip', '0d9733d311dfe49f9dca0c350f7e6d978182673d333c6f07f7365daf9e6c81eb', 1_346_827, 'dovi_tool.exe'],
+        'linux-x86_64'   => ['dovi_tool-2.3.4-x86_64-unknown-linux-musl.tar.gz', '1844258e13c26607b32224bf1fa82b595d3b35949f5467405fda560daad32b3f', 1_815_749, 'dovi_tool'],
+        'linux-aarch64'  => ['dovi_tool-2.3.4-aarch64-unknown-linux-musl.tar.gz', 'b4f22a7db56954efe4ed8d02276d0f991799e84602f3584711be6c9df950cb15', 1_695_673, 'dovi_tool'],
+        'macos'          => ['dovi_tool-2.3.4-universal-macOS.zip', '30d4f512eb67b7f1632cd28be5c62989bedad23f4710578aafc20c384b48ece6', 2_784_236, 'dovi_tool'],
+    ];
+
+    /**
+     * This machine's entry of {@see self::DOVI_TOOL_BUILDS}, or null when dovi_tool publishes no
+     * build for it.
+     *
+     * @return array{0: string, 1: string, 2: int, 3: string}|null
+     */
+    private function doviToolBuild(): ?array
+    {
+        $key = match (true) {
+            $this->platform->isWindows() => 'windows-x86_64',
+            $this->platform === HostPlatform::MacOs => 'macos',
+            $this->platform === HostPlatform::Linux && in_array($this->machine, ['x86_64', 'amd64'], true) => 'linux-x86_64',
+            $this->platform === HostPlatform::Linux && in_array($this->machine, ['aarch64', 'arm64'], true) => 'linux-aarch64',
+            default => null,
+        };
+
+        return $key === null ? null : self::DOVI_TOOL_BUILDS[$key];
     }
 }

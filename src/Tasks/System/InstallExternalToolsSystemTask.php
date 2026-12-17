@@ -60,9 +60,10 @@ use Override;
 class InstallExternalToolsSystemTask implements ExecutableTask
 {
     /**
-     * Install every package. It is the default because the button that offers "all" is the
-     * one a user with none of the three wants, and naming no package is the only way to say
-     * it.
+     * Install every media tool this machine installs, which is FFmpeg, MediaInfo, and MKVToolNix
+     * on Windows. It is the default because the button that offers "all" is the one a user with
+     * none of the three wants, and naming no package is the only way to say it. dovi_tool is
+     * installed only by its own name.
      */
     public const string ALL_PACKAGES = '';
 
@@ -81,19 +82,22 @@ class InstallExternalToolsSystemTask implements ExecutableTask
     #[Override]
     public function validate(TaskExecutionContext $context): Result
     {
-        if (!$this->inventory->supportsThisPlatform()) {
-            return Result::invalidArgumentFailure(
-                'Tabularr only installs external tools on Windows. '
-                . 'Install them with your package manager instead.',
-                LogLevel::Warning,
-            )->withCategory(LogCategory::forClass(self::class));
-        }
-
         $requested = $this->requestedPackage($context);
         if ($requested === false) {
             return Result::invalidArgumentFailure(
                 'Unknown package: '
                 . Cast::toString($context->getConfig()['package'] ?? ''),
+                LogLevel::Warning,
+            )->withCategory(LogCategory::forClass(self::class));
+        }
+
+        // dovi_tool installs on every system that has a build of it, and the media tools only on
+        // Windows, because a package manager provides them everywhere else.
+        if ($requested === null ? $this->inventory->mediaToolsInstalledOnThisHost() === [] : !$this->inventory->installsOnThisHost($requested)) {
+            return Result::invalidArgumentFailure(
+                ($requested === null || $requested->isMediaTool()
+                    ? 'Tabularr installs FFmpeg, MediaInfo, and MKVToolNix only on Windows. Install them with your package manager instead.'
+                    : 'dovi_tool publishes no build for this machine, so Tabularr cannot install it here.'),
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }
@@ -110,7 +114,7 @@ class InstallExternalToolsSystemTask implements ExecutableTask
             return Result::invalidArgumentFailure('Unknown package.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $packages = $requested === null ? ToolPackage::cases() : [$requested];
+        $packages = $requested === null ? $this->inventory->mediaToolsInstalledOnThisHost() : [$requested];
         $this->logger->debug('execute: jobId=' . $context->getJobId()
             . ' packages=' . count($packages), LogCategory::forClass(self::class));
 

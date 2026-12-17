@@ -39,6 +39,8 @@ final class TaskEffectInventoryTest extends TestCase
         'ConvertSubtitles'                => 'modifies',
         'ConvertToMkv'                    => 'modifies',
         'ConvertToMp4'                    => 'modifies',
+        'ConvertDolbyVisionProfile7To81'  => 'modifies',
+        'RemoveDolbyVisionLayer'          => 'modifies',
         'ConvertVttToSrt'                 => 'modifies',
         'CopyFiles'                       => 'adds-files',
         'CoverBurnedInSubtitles'          => 'modifies',

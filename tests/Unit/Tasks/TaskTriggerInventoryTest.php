@@ -49,6 +49,8 @@ final class TaskTriggerInventoryTest extends TestCase
         'Convert Subtitle Files'                        => Triggerable::Yes,
         'Convert to MKV'                                => Triggerable::Yes,
         'Convert to MP4'                                => Triggerable::Yes,
+        'Convert Dolby Vision Profile 7 to 8.1'         => Triggerable::Yes,
+        'Remove Dolby Vision Layer'                     => Triggerable::Yes,
         'Copy Files'                                    => null,
         'Cover Burned-in Subtitles'                     => Triggerable::NeedsAJudgment,
         'Deep Scan & Update'                            => Triggerable::Yes,
@@ -209,7 +211,7 @@ final class TaskTriggerInventoryTest extends TestCase
         sort($yes, SORT_STRING | SORT_FLAG_CASE);
 
         self::assertSame($yes, $offered);
-        self::assertCount(84, $offered);
+        self::assertCount(86, $offered);
     }
 
     public function testARefusalNamesTheTaskAndItsReason(): void

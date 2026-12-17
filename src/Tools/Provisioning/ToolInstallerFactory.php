@@ -27,7 +27,7 @@ use App\Core\Utils\ResultHandler;
  */
 final class ToolInstallerFactory
 {
-    /** The installer as the CLI and the setup checkbox need it: real network, real 7-Zip. */
+    /** The installer as the CLI and the setup checkbox need it: real network, and real 7-Zip or tar. */
     public static function default(?string $logPath = null): ToolInstaller
     {
         // The bundled defaults provide log formatting without loading an installation's config or database.
@@ -46,7 +46,7 @@ final class ToolInstallerFactory
 
         return new ToolInstaller(
             new CurlToolDownloader($logger),
-            new SevenZipExtractor(),
+            new HostArchiveExtractor(new SevenZipExtractor(), new TarExtractor()),
             new ResultHandler($logger),
         );
     }

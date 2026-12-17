@@ -1135,6 +1135,11 @@
             "page": "Settings.Tasks",
             "description": "A finished file is written here before it replaces the original. Beside the File writes the output into a .tmp folder next to the file being processed, so the finished result is renamed into place. Custom Folder is as fast only when it is on the same drive as the library."
         },
+        "tools.dovi_tool_path": {
+            "label": "dovi_tool",
+            "page": "Settings.Tools",
+            "description": "Dolby Vision profile 7 videos are converted to profile 8.1."
+        },
         "tools.ffmpeg_path": {
             "label": "FFmpeg",
             "page": "Settings.Tools",
@@ -1832,6 +1837,11 @@
             "description": "A saved watch history is put back on its media server. A file renamed, moved, or replaced since is found by the episode it holds, and what is already so is left alone.",
             "icon": "fa-eye"
         },
+        "56e572fc": {
+            "label": "Convert Dolby Vision Profile 7 to 8.1",
+            "description": "Videos with Dolby Vision profile 7, which many players cannot play as Dolby Vision, are rewritten as profile 8.1 without re-encoding the picture.",
+            "icon": "fa-wand-magic-sparkles"
+        },
         "57ce6efd": {
             "label": "Remove Audio Tracks",
             "description": "Audio tracks are removed from MKV, MP4, M4V, and MOV files by language, codec, channels, and role. Each file keeps its container.",
@@ -1956,6 +1966,11 @@
             "label": "Repair Duration Mismatch",
             "description": "A container, audio track, or subtitle track that runs past the video is cut at the video's end, and missing durations are restored by a remux.",
             "icon": "fa-wrench"
+        },
+        "8b800b18": {
+            "label": "Remove Dolby Vision Layer",
+            "description": "The Dolby Vision data is removed from videos and their HDR10, HLG, or SDR picture is kept, for players that show Dolby Vision badly.",
+            "icon": "fa-eraser"
         },
         "8dd9d4f9": {
             "label": "Upload Subtitles",

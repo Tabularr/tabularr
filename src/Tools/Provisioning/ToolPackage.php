@@ -9,11 +9,15 @@ use App\Core\Process\ExternalTool;
 /**
  * An upstream distribution the app can install, as distinct from a binary it runs.
  *
- * {@see ExternalTool} names the six executables the app shells out to, and those six arrive
- * in three downloads. A user installs FFmpeg and gets two binaries, and MKVToolNix delivers
- * three at once. Progress, buttons and checkboxes are all per package, so a surface that
- * iterated `ExternalTool` would offer six downloads for three files and report two of them
- * missing after a successful FFmpeg install.
+ * {@see ExternalTool} names the executables the app shells out to, and they arrive in fewer
+ * downloads. A user installs FFmpeg and gets two binaries, and MKVToolNix delivers three at
+ * once. Progress, buttons and checkboxes are all per package, so a surface that iterated
+ * `ExternalTool` would offer a download per program and report two of them missing after a
+ * successful FFmpeg install.
+ *
+ * Three packages are the media tools every install needs, which {@see self::mediaTools()}
+ * lists. dovi_tool is needed only by the Dolby Vision tasks, so a machine without it is not
+ * short of anything until one of them runs.
  *
  * The case value is the managed directory name under `<data root>/tools/`, so it must stay
  * filesystem-safe and stable. Renaming one strands an installed copy where nothing looks
@@ -26,6 +30,7 @@ enum ToolPackage: string
     case Ffmpeg     = 'ffmpeg';
     case MediaInfo  = 'mediainfo';
     case MkvToolNix = 'mkvtoolnix';
+    case DoviTool   = 'dovi_tool';
 
     /** The project's own name for itself, for buttons, checkboxes and log lines. */
     public function label(): string
@@ -34,7 +39,28 @@ enum ToolPackage: string
             self::Ffmpeg     => 'FFmpeg',
             self::MediaInfo  => 'MediaInfo',
             self::MkvToolNix => 'MKVToolNix',
+            self::DoviTool   => 'dovi_tool',
         };
+    }
+
+    /**
+     * Whether this is one of the three media tools every install needs, which a missing copy
+     * is a warning for and the system's package manager provides on Linux and macOS.
+     */
+    public function isMediaTool(): bool
+    {
+        return $this !== self::DoviTool;
+    }
+
+    /**
+     * The three media tools, the set the Windows installer's checkboxes and the package
+     * manager commands cover.
+     *
+     * @return list<self>
+     */
+    public static function mediaTools(): array
+    {
+        return array_values(array_filter(self::cases(), static fn(self $package): bool => $package->isMediaTool()));
     }
 
     /**
@@ -52,6 +78,7 @@ enum ToolPackage: string
             self::Ffmpeg     => [ExternalTool::Ffmpeg, ExternalTool::Ffprobe],
             self::MediaInfo  => [ExternalTool::MediaInfo],
             self::MkvToolNix => [ExternalTool::MkvMerge, ExternalTool::MkvExtract, ExternalTool::MkvPropEdit],
+            self::DoviTool   => [ExternalTool::DoviTool],
         };
     }
 
@@ -88,6 +115,7 @@ enum ToolPackage: string
             self::Ffmpeg     => 'https://ffmpeg.org/download.html',
             self::MediaInfo  => 'https://mediaarea.net/en/MediaInfo/Download',
             self::MkvToolNix => 'https://mkvtoolnix.download/downloads.html',
+            self::DoviTool   => 'https://github.com/quietvoid/dovi_tool',
         };
     }
 }

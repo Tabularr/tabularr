@@ -61,6 +61,8 @@ final class TaskOutputPreviewInventoryTest extends TestCase
         'ConvertSubtitles'             => 'subtitle-file',
         'ConvertToMkv'                 => 'replacement',
         'ConvertToMp4'                 => 'replacement',
+        'ConvertDolbyVisionProfile7To81' => 'replacement',
+        'RemoveDolbyVisionLayer'       => 'replacement',
         'ConvertVttToSrt'              => 'subtitle-copies',
         'CopyFiles'                    => 'added',
         'CoverBurnedInSubtitles'       => 'replacement',

@@ -26,6 +26,10 @@ use PHPUnit\Framework\TestCase;
  * scripts. This test is what makes a version bump in the catalog fail loudly at the
  * places that have to move with it.
  *
+ * The installer covers the three media tools, {@see ToolPackage::mediaTools()}. dovi_tool is
+ * installed from Settings, Media Tools when a Dolby Vision task needs it, so neither script
+ * names it.
+ *
  * It deliberately does NOT check post-install.ps1, which takes the package names as an
  * opaque comma-separated parameter and passes them through. Nothing there is spelled,
  * so nothing there can drift.
@@ -58,7 +62,7 @@ final class ExternalToolDeploymentVocabularyTest extends TestCase
     {
         $iss = $this->read('deploy/windows/installer/tabularr.iss');
 
-        foreach (ToolPackage::cases() as $package) {
+        foreach (ToolPackage::mediaTools() as $package) {
             self::assertStringContainsString(
                 'Name: "tools\\' . $package->value . '"',
                 $iss,
@@ -100,7 +104,7 @@ final class ExternalToolDeploymentVocabularyTest extends TestCase
         $iss = $this->read('deploy/windows/installer/tabularr.iss');
         $catalog = new ToolDownloadCatalog();
 
-        foreach (ToolPackage::cases() as $package) {
+        foreach (ToolPackage::mediaTools() as $package) {
             $megabytes = (int) round($catalog->for($package)->bytes / 1_000_000);
 
             $line = '';
@@ -168,7 +172,7 @@ final class ExternalToolDeploymentVocabularyTest extends TestCase
     {
         $iss = $this->read('deploy/windows/installer/tabularr.iss');
 
-        foreach (ToolPackage::cases() as $package) {
+        foreach (ToolPackage::mediaTools() as $package) {
             foreach ($package->tools() as $tool) {
                 self::assertStringContainsString(
                     $tool->value . '.exe',
@@ -284,7 +288,7 @@ final class ExternalToolDeploymentVocabularyTest extends TestCase
         $verify = $this->read('deploy/windows/installer/verify-install.ps1');
         $catalog = new ToolDownloadCatalog();
 
-        foreach (ToolPackage::cases() as $package) {
+        foreach (ToolPackage::mediaTools() as $package) {
             foreach ($catalog->for($package)->executables as $tool => $relative) {
                 $expected = $package->value . '\\' . str_replace('/', '\\', $relative);
 

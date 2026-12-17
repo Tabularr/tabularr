@@ -164,7 +164,9 @@
         "54e25720": "Compress Update Backups",
         "a37d48ec": "Rebuild File Added Dates",
         "a858a242": "Save Posters",
-        "364c2758": "Edit Subtitle Files"
+        "364c2758": "Edit Subtitle Files",
+        "56e572fc": "Convert Dolby Vision Profile 7 to 8.1",
+        "8b800b18": "Remove Dolby Vision Layer"
     },
     "retired": [
         "3cde026f",
