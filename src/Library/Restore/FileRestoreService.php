@@ -107,6 +107,7 @@ class FileRestoreService
         private readonly RestoredSidecars           $restoredSidecars,
         private readonly EdgeHashReader             $edgeHashReader,
         private readonly RestoredNfoFiles           $restoredNfoFiles,
+        private readonly WaitingOutputs             $waitingOutputs,
     ) {}
 
     /**
@@ -709,7 +710,7 @@ class FileRestoreService
 
     /**
      * The failure naming the safety policy that protects one of the files this restore would
-     * move to the trash, or null.
+     * move to the trash, or the task whose output waits in Staged Files for one of them, or null.
      *
      * @param array<int, string|null> $paths
      * @return Result<never>|null
@@ -717,6 +718,10 @@ class FileRestoreService
     private function displacementRefusal(array $paths): ?Result
     {
         foreach ($paths as $path) {
+            $waiting = $this->waitingOutputs->refusalFor((string) $path);
+            if ($waiting !== null) {
+                return Result::invalidArgumentFailure($waiting, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            }
             $protection = $this->titleTagPolicies->protectionFromReplacement((string) $path)->log($this->resultHandler, __METHOD__);
             if ($protection->isFailure()) {
                 return Result::databaseFailure('This file cannot be restored: the safety policies could not be read.')->withFailureReason(MessageAudience::Reader)->withCause($protection);

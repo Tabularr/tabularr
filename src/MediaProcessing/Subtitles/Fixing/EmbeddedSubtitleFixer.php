@@ -36,12 +36,15 @@ final class EmbeddedSubtitleFixer
      * `$oneCueAtATime` is true for an MP4. Its fixed track may not keep overlapping cues:
      * `$removeOverlaps` removes them, and otherwise the track fails the video. `$holds` names the
      * cues a person edited in Edit Subtitles and the changes a person left out, which stay as the
-     * person left them.
+     * person left them. `$onThresholdRemovals` is handed the cues the clean removed with a score of
+     * exactly the Removal Score Threshold, as {@see \App\MediaProcessing\Subtitles\Cleaning\ThresholdRemovalWords::entry()}
+     * gives them, with the threshold, when the track is fixed, so a run that waits when unsure can hold the video.
      *
      * @param array<string, mixed> $taskOptions
+     * @param (\Closure(list<array{at: float, text: string, track: string}>, int): void)|null $onThresholdRemovals
      * @return Result<string>
      */
-    public function fix(SubtitleTrack $track, string $text, array $taskOptions, bool $oneCueAtATime, bool $removeOverlaps, ?CueHolds $holds = null): Result
+    public function fix(SubtitleTrack $track, string $text, array $taskOptions, bool $oneCueAtATime, bool $removeOverlaps, ?CueHolds $holds = null, ?\Closure $onThresholdRemovals = null): Result
     {
         $name = $track->getSubtitleFile()->getBaseName();
         $preview = $this->fixPreview->fromText($text, $name, $taskOptions, $oneCueAtATime && $removeOverlaps, $holds)
@@ -67,6 +70,10 @@ final class EmbeddedSubtitleFixer
             return Result::invalidArgumentFailure($removeOverlaps ? self::OVERLAPS_REMAIN : self::OVERLAP_REMOVAL_DISABLED, LogLevel::Error)
                 ->withFailureReason($removeOverlaps ? EmbeddedFixFailureReason::OverlapsRemain : EmbeddedFixFailureReason::OverlapRemovalDisabled)
                 ->withCategory(LogCategory::forClass(self::CATEGORY));
+        }
+
+        if ($onThresholdRemovals !== null && $fix['thresholdRemovals'] !== []) {
+            $onThresholdRemovals($fix['thresholdRemovals'], $fix['purgeThreshold']);
         }
 
         return Result::successWithString($fix['afterText'], 'Fixed ' . LogText::name($name) . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::CATEGORY));

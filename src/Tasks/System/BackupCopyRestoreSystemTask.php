@@ -26,6 +26,7 @@ use App\Tasks\Execution\Support\TaskOptionApplier;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Staging\StagedOutputReturner;
+use App\Tasks\Staging\WaitingOutputCheck;
 use Override;
 
 /**
@@ -45,6 +46,7 @@ final class BackupCopyRestoreSystemTask implements ExecutableTask
         private readonly LoggerInterface $logger,
         private readonly TaskRunOptions $taskRunOptions,
         private readonly TaskOptionApplier $optionApplier,
+        private readonly WaitingOutputCheck $waitingOutputs,
     ) {}
 
     /** @return Result<null> */
@@ -101,6 +103,11 @@ final class BackupCopyRestoreSystemTask implements ExecutableTask
     /** @return Result<TaskOutcome|null> */
     private function restore(TrashCopy $copy, TaskExecutionContext $context): Result
     {
+        // The launch names the path the copy goes back to, where the file it replaces stands.
+        $refusal = $this->waitingOutputs->refusalFor((string) $context->getPrimaryPath());
+        if ($refusal !== null) {
+            return Result::invalidArgumentFailure($refusal, LogLevel::Warning);
+        }
         $restored = $this->restorer->restore($copy, $context->getJobId(), $context->getTaskKey(), TrashFolder::of(self::class));
         if ($restored->isDryRunNoOp()) {
             return Result::dryRunNoOp(ReaderMessage::of($restored));

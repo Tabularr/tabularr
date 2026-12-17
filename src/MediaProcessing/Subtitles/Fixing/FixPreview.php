@@ -36,8 +36,11 @@ use App\MediaProcessing\Subtitles\SubtitleLayout;
  * also holds `refused`, empty unless the task would refuse to write, when After equals
  * Before and nothing changes, and `cleanSkipped`, the language gate's message when the clean
  * was skipped and the fix still ran. `timeAligned` counts the cues matched by overlap.
+ * `thresholdRemovals` holds each cue the clean removed with a score of exactly the Removal Score
+ * Threshold, which Wait When Unsure holds a fix for, as it holds a clean, and `purgeThreshold` is
+ * that threshold.
  *
- * @phpstan-type FixPreviewData array{before: CueList, after: CueList, afterText: string, srtText: string, wouldWrite: bool, refused: string, cleanSkipped: string, groups: list<FixPreviewGroup>, kindCounts: array<string, int>, timeAligned: int}
+ * @phpstan-type FixPreviewData array{before: CueList, after: CueList, afterText: string, srtText: string, wouldWrite: bool, refused: string, cleanSkipped: string, groups: list<FixPreviewGroup>, kindCounts: array<string, int>, timeAligned: int, thresholdRemovals: list<array{at: float, text: string, track: string}>, purgeThreshold: int}
  */
 final readonly class FixPreview
 {
@@ -90,6 +93,7 @@ final readonly class FixPreview
         $cleaned = [];
         $corrected = [];
         $cleanSkipped = '';
+        $thresholdRemovals = [];
         if ($this->mapper->cleansFirst($taskOptions)) {
             $clean = $this->cleanPreview->fromText($runText, $name, $this->mapper->cleaningOptions($taskOptions));
             if ($clean->isFailure()) {
@@ -100,6 +104,7 @@ final readonly class FixPreview
             $cleanSkipped = $cleaning['skipped'];
             if ($cleaning['wouldWrite']) {
                 $fixInput = $cleaning['afterText'];
+                $thresholdRemovals = $cleaning['thresholdRemovals'];
                 [$runCleaned, $runCorrected] = self::cleanedFrom($runBefore, $cleaning['after']);
                 foreach ($runCleaned as $offset => $true) {
                     $cleaned[$offsets[$offset]] = $true;
@@ -156,11 +161,14 @@ final readonly class FixPreview
             $cleanSkipped,
             $groups,
             $timeAligned,
+            $thresholdRemovals,
+            $this->mapper->cleaningOptions($taskOptions)->purgeThreshold,
         ));
     }
 
     /**
      * @param list<FixPreviewGroup> $groups
+     * @param list<array{at: float, text: string, track: string}> $thresholdRemovals
      * @return FixPreviewData
      */
     private static function data(
@@ -173,6 +181,8 @@ final readonly class FixPreview
         string $cleanSkipped,
         array $groups,
         int $timeAligned,
+        array $thresholdRemovals = [],
+        int $purgeThreshold = 0,
     ): array {
         return [
             'before' => $before,
@@ -185,6 +195,8 @@ final readonly class FixPreview
             'groups' => $groups,
             'kindCounts' => self::countKinds($groups),
             'timeAligned' => $timeAligned,
+            'thresholdRemovals' => $thresholdRemovals,
+            'purgeThreshold' => $purgeThreshold,
         ];
     }
 

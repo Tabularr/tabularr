@@ -91,7 +91,10 @@ moves and writes nothing.
 
    A title tag safety policy that protects either one refuses the restore before anything moves,
    as [TASK_ENGINE.md "Safety policies in a run"](TASK_ENGINE.md#safety-policies-in-a-run)
-   describes.
+   describes, and so does an output that waits in Staged Files for one of them, through the
+   `WaitingOutputs` port, because the restore would leave that output with no original to replace.
+   Restore File Version asks the same of the version's own path before it writes back a track
+   edit, which the restore service never sees.
 4. Move the bytes back with `FileTransfer::move()` and `preserveMtime`, and give a file whose
    size and edge hash match its row the row's mtime, so the next scan does not read the file
    again. `FileInstaller` dates the copy it trashes to the install. On Windows a trash copy with
@@ -371,7 +374,9 @@ follows `FileRestoreService::liveSuccessorOf()` to the video that stands there n
 
 `BackupCopyRestorer::check()` refuses a name past the limit, a path `WritePolicy` refuses, an
 unreachable library, a copy gone from the trash, a track whose video is gone, a destination
-holding a file a safety policy protects, and a copy whose file a purge removed, because the app no longer tracks that title. `restore()` moves a file at
+holding a file a safety policy protects, and a copy whose file a purge removed, because the app no longer tracks that title.
+`BackupCopyRestoreSystemTask` also refuses, before it calls `restore()`, when an output waits in
+Staged Files for the file at the destination, and names the task whose output waits. `restore()` moves a file at
 the destination to the trash first and records it as a `replaced` copy, so a restore never
 overwrites a file and can itself be undone. If the move fails, that file returns, and a file that cannot return stays in the trash as a recorded `replaced` copy. The copy's row
 is then deleted, and `BackupCopyRestoreSystemTask` queues a Library Scan of the folder, which

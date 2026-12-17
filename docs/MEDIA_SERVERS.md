@@ -797,8 +797,14 @@ libraries costs two fetches.
   [A scan reads what each media server says changed before it reads the
   server](LIBRARY_SCAN_CONTRACT.md#a-scan-reads-what-each-media-server-says-changed-before-it-reads-the-server)
   holds the rule.
-- Plex's change feed, `PlexChangeFeed`, asks every movie, show, and music section for its items
-  updated since the cursor on every read, one request a section while nothing changed, because Plex
+- Plex's change feed, `PlexChangeFeed`, asks every movie, show, and music section with a folder that
+  a library path covers, in whole or in part, for its items updated since the cursor on every read,
+  one request a section while nothing changed. A section no library path covers holds no file
+  Tabularr reads, so it is not asked and keeps no stamps, and once a library path covers it, it is
+  asked both questions below from the cursor's moment, as a section Plex added since is.
+  `RecentChangesSync` decides which folders count through `ConnectionChangeQuery::$readsFolder`,
+  from the connection's path mappings in both directions, so a mapping that names only a folder deep
+  inside a section still counts the section. The section is asked on every read because Plex
   moves neither the section's `updatedAt` nor its `contentChangedAt` when it refreshes an item's
   metadata, which moves only the item's own `updatedAt`. Only a section whose two stamps moved is
   also asked for its items added since the cursor, because a file Plex adds moves

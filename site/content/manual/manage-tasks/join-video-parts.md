@@ -93,7 +93,7 @@ After the join, every part and every part's subtitles are in the trash. *Restore
 3. Clear *Keep* on the stretch to cut out. A stretch cut out is at least a second long, and some of the file must stay.
 4. Choose *Apply*. The join runs again from the parts, cuts the stretch out of the joined file and out of its subtitles, and moves each chapter after it earlier. *New file*, beside *Apply*, says whether the new joined file waits in *Staged Files* or is installed at once.
 
-The join copies the streams without encoding them again, so each stretch kept starts and ends on the first keyframe at or after its mark, and the timeline shows that keyframe below the selected mark. A trim on a joined file that already lost a stretch keeps that stretch cut out. *Choose Parts* joins the parts again with no stretch cut out, because a stretch marked on one order of the parts is in another place in the next.
+The join copies the streams without encoding them again, so each stretch kept starts and ends on the first keyframe at or after its mark, and the timeline shows that keyframe below the selected mark. A trim on a joined file that already lost a stretch keeps that stretch cut out. *Choose Parts* joins the parts again with no stretch cut out, because a stretch marked on one order of the parts is in another place in the next, so on a trimmed join the line beside its *Apply* names each stretch the new joined file keeps.
 
 ### A join that stopped partway
 

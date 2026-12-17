@@ -295,9 +295,8 @@ final class BatchItemProcessorTest extends TestCase
             $history = self::createStub(TaskRunHistory::class);
             $history->method('currentTaskKey')->willReturn(TaskKeys::of(SplitMultiEpisodeFile::class));
             $staged = $this->createMock(StagedOutputRepository::class);
-            $staged->expects($this->once())->method('stagedFileIdsForTask')
-                ->with(TaskKeys::of(SplitMultiEpisodeFile::class))
-                ->willReturn(Result::successWithArray([42 => true]));
+            $staged->expects($this->once())->method('stagedTaskKeysByFile')
+                ->willReturn(Result::successWithArray([42 => [TaskKeys::of(SplitMultiEpisodeFile::class)]]));
             $staged->method('rejectionsForTask')->willReturn(Result::successWithArray([]));
 
             $filter = self::createStub(FilterEvaluator::class);
@@ -336,6 +335,57 @@ final class BatchItemProcessorTest extends TestCase
     }
 
     /**
+     * A task that changes files passes over a file whose output from another task waits, naming
+     * that task, so the waiting output keeps its original and its own rerun can replace it.
+     */
+    public function testATaskThatChangesFilesSkipsAFileWhoseOutputFromAnotherTaskWaits(): void
+    {
+        $tempFile = $this->createTemporaryFile('bip', 'bip.tmp');
+        try {
+            $history = self::createStub(TaskRunHistory::class);
+            $history->method('currentTaskKey')->willReturn(TaskKeys::of(\App\Tasks\User\Audio\AddAc3TrackFromDtsOrTrueHd::class));
+            $staged = $this->createMock(StagedOutputRepository::class);
+            $staged->expects($this->once())->method('stagedTaskKeysByFile')
+                ->willReturn(Result::successWithArray([42 => [TaskKeys::of(\App\Tasks\User\Audio\AddStereoAacTrack::class)]]));
+            $staged->method('rejectionsForTask')->willReturn(Result::successWithArray([]));
+
+            $filter = self::createStub(FilterEvaluator::class);
+            $filter->method('passesFilters')->willReturn(true);
+            $runOptions = self::createStub(RunOptions::class);
+            $runOptions->method('isCheckFileUse')->willReturn(false);
+            $runOptions->method('isSkipProcessed')->willReturn(false);
+
+            $reflection = new \ReflectionClass(BatchItemProcessor::class);
+            /** @var BatchItemProcessor $instance */
+            $instance = $reflection->newInstanceWithoutConstructor();
+            $this->setProp($instance, 'leavesDiscTreesWhole', false);
+            $this->setProp($instance, 'taskEvaluatesFilters', false);
+            $this->setProp($instance, 'deadline', new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()));
+            $this->setProp($instance, 'pacing', self::createStub(\App\Tasks\Execution\TaskPacing::class));
+            $this->setProp($instance, 'processorInterface', self::createStub(ProcessorInterface::class));
+            $this->setProp($instance, 'runOptions', $runOptions);
+            $this->setProp($instance, 'logger', $this->silentLogger());
+            $this->setProp($instance, 'taskRunHistory', $history);
+            $this->setProp($instance, 'filterEvaluator', $filter);
+            $this->setProp($instance, 'detailedMediaInfoCheck', null);
+            $this->setProp($instance, 'resultHandler', self::createStub(ResultHandler::class));
+            $this->setProp($instance, 'stagingSkips', $this->stagingSkips($staged));
+
+            $checkItem = new ReflectionMethod(BatchItemProcessor::class, 'checkItem');
+            $waiting = $checkItem->invoke($instance, $this->itemAt($tempFile, 42));
+            $other = $checkItem->invoke($instance, $this->itemAt($tempFile, 7));
+
+            self::assertInstanceOf(ProcessOutcome::class, $waiting);
+            self::assertTrue($waiting->isSkipped());
+            self::assertSame('The output of Add Stereo AAC Track is waiting in Staged Files, so accept or reject it first', $waiting->report?->summary);
+            self::assertSame(FileReport::CODE_STAGED_BY_OTHER_TASK, $waiting->report->code);
+            self::assertNull($other, 'a file with nothing staged passes');
+        } finally {
+            @unlink($tempFile);
+        }
+    }
+
+    /**
      * A file the user rejected with Skip on later runs is skipped with the date and a code
      * the monitor offers Allow again on, even with Skip processed on and Force on, and
      * before the processed memory is consulted.
@@ -348,7 +398,7 @@ final class BatchItemProcessorTest extends TestCase
             $history->method('currentTaskKey')->willReturn(TaskKeys::of(ConvertToMp4::class));
             $history->expects($this->never())->method('fetchProcessedFileIdSet');
             $staged = self::createStub(StagedOutputRepository::class);
-            $staged->method('stagedFileIdsForTask')->willReturn(Result::successWithArray([]));
+            $staged->method('stagedTaskKeysByFile')->willReturn(Result::successWithArray([]));
             $staged->method('rejectionsForTask')->willReturn(Result::successWithArray([42 => '2026-09-24 21:30:00']));
 
             $runOptions = self::createStub(RunOptions::class);
@@ -392,6 +442,7 @@ final class BatchItemProcessorTest extends TestCase
             $staged,
             new DateFormatterFactory($config, new AutomaticSettings()),
             new ResultHandler(self::createStub(LoggerInterface::class)),
+            new \App\Tasks\Execution\TaskRegistry(),
         );
     }
 

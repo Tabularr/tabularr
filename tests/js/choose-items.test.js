@@ -184,4 +184,25 @@ describe('Choose Items', () => {
             {id: 'part:1', kept: true}, {id: 'part:3', kept: true}, {id: 'part:2', kept: true},
         ]);
     });
+    it('says beside Apply which stretches Trim at the Joins cut out once a change makes Apply run the join again', async () => {
+        serve({...PARTS, trim_line: 'Trim at the Joins cut out 0:36 to 0:40, and the new output keeps that stretch.'});
+        await openStagedItems('5');
+
+        expect(status()).toBe('Change a part to run Join Video Parts again.');
+        toggle('Film pt3.mkv');
+        expect(applyButton().disabled).toBe(false);
+        expect(status()).toBe('Trim at the Joins cut out 0:36 to 0:40, and the new output keeps that stretch.');
+        expect(root().querySelector('.cia-status').classList.contains('tla-problem')).toBe(true);
+        toggle('Film pt3.mkv');
+        expect(status()).toBe('Change a part to run Join Video Parts again.');
+    });
+
+    it('says nothing of a trim on a join with none', async () => {
+        serve({...PARTS, trim_line: ''});
+        await openStagedItems('5');
+        toggle('Film pt3.mkv');
+
+        expect(status()).toBe('');
+        expect(applyButton().disabled).toBe(false);
+    });
 });
