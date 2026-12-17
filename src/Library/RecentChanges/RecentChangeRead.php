@@ -22,6 +22,8 @@ final readonly class RecentChangeRead
      * @param int $answeredTitles the titles the changes named in a library that an earlier part of the same run walked, which that walk answered
      * @param int $leftTitles the titles the changes named in such a library that it changed again after the walk began, which the next read reads
      * @param list<string> $walkedFoldersNamed the folders of the walked libraries those titles lie in
+     * @param array<string, array<string, int|null>> $scanTitleChanges the key and stamp of each change that names a title folder of `$scanTitles`, by title folder, which say whether an earlier read queued the folder already
+     * @param list<string> $takenKeys the keys of the changes `$cursor` takes in, which a read that queued their folders recorded and no read needs once the cursor is saved
      */
     public function __construct(
         public Connection $connection,
@@ -38,5 +40,7 @@ final readonly class RecentChangeRead
         public int $answeredTitles = 0,
         public int $leftTitles = 0,
         public array $walkedFoldersNamed = [],
+        public array $scanTitleChanges = [],
+        public array $takenKeys = [],
     ) {}
 }
