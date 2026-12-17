@@ -3445,6 +3445,14 @@ at most 3 seconds, and every other file nothing. A file merely modified in the l
 the folder watcher's scan follows the last write of a copy by its quiet period, 15 seconds, and a
 finished file left by that scan would wait for a scan that nothing starts.
 
+A modified time ahead of the server's clock, up to an hour ahead, is proof of a write too, because
+a share whose clock runs ahead gives a copy in flight its own time, so the file waits until the
+server's clock passes that time and the two minutes after it, and its end is not read. A time
+farther ahead is a wrong time and reads as settled. A share whose clock runs more than two minutes
+behind the server's gives a copy in flight an older time, which no check tells from a finished
+file, so such a share needs its clock set to agree with the server's, as
+[FILE_USE.md](FILE_USE.md#modification-time) says.
+
 Such a file is left as it is. A file copied over a library file keeps its row, its MediaInfo, and
 its matches, so a player open on it plays on, and a new file gets no row yet. The path was counted
 as seen, so no row is marked missing, and the run's closing sentence counts the files it left and

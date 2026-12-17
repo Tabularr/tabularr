@@ -493,6 +493,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A file on a share whose clock runs ahead waits until its copy ends.** A network share
+  whose clock runs ahead of the server's gives a file it is still copying a modified time in the
+  future, which a library scan and a task took for a finished file, so a scan read the file partway
+  through its copy. Such a file now counts as still being written until the server's clock passes
+  its time, and the scan after the copy reads it. A time more than an hour ahead counts as a wrong
+  time, so no file waits for it.
 - **Library — A Library Scan's Plex row shows the full metadata it reads in its count cell.** While
   Plex's titles or episodes are read in full, the count cell of the Plex row in the Library Scan
   dialog shows how many have been read of how many, as Jellyfin's and Emby's rows do, and the row's
