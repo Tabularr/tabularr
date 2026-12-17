@@ -8,7 +8,7 @@ namespace App\MediaServer\ProviderSetup;
 final readonly class ProviderSetupReport
 {
     /**
-     * @param list<string> $changed the titles of the libraries that have the agent and refresh now
+     * @param list<string> $changed the titles of the libraries that took the agent
      * @param array<string, string> $failed by library title, why it was left as it is
      * @param list<string> $renamed the new names of the agents that an earlier Add to Plex made under a name it no longer gives
      */

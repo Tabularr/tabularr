@@ -122,6 +122,7 @@ final class PlexModule implements ConnectionModule
                 // The Not Sent by Tabularr columns, which only the server Tabularr's metadata provider serves has.
                 ownGroupFields: ['title' => ['not_sent'], 'volume' => ['not_sent'], 'entry' => ['not_sent']],
                 folderIdTags: self::FOLDER_ID_TAGS,
+                setsFolderTimes: true,
             ),
         ];
     }

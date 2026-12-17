@@ -134,6 +134,16 @@ The permissions of a media server, Sonarr, or Radarr, under a heading such as Pl
 
 A task refused for want of one says which permission is off in which connection.
 
+### Allow Setting Folder Times
+
+*Allow Setting Folder Times*, in the dialog of a Plex connection under *Scan Requests*, is on until you turn it off. When Tabularr moves or renames a title folder, or asks Sonarr or Radarr to rename one, it sets the modified time of that folder and of the folders inside it to now, and then asks Plex for a library scan of the folder.
+
+<!-- fold Why does Tabularr change the folder's time? -->
+A folder renamed whole keeps the modified time it had. Plex's library scan finds the videos at the new place by their contents, but it reads the subtitle files beside them again only in a folder whose modified time changed. Without the new time, Plex keeps each subtitle listed at the old place, and it does not play until Plex refreshes the show's metadata. A library scan reads the disk for files that were added, moved, or removed, and is light. A metadata refresh asks Plex's agents again and downloads images, and is heavy. Tabularr asks Plex for one only of a single title you confirmed on {page:Metadata Matches}. Measured on Plex Media Server 1.43.6.11212 in a library of 230 shows.
+
+Only the folder's time changes. No file inside it is changed, and a folder that Sonarr or Radarr renames on its own keeps its time.
+<!-- /fold -->
+
 ### Details to Keep
 
 *Details to Keep*, in the dialog of a TMDB or TVDB connection, is *Standard* or *Detailed*. *Detailed* also keeps these, which the TMDB Details and TVDB Details groups of the column, filter, and style builders show:

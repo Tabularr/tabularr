@@ -97,6 +97,7 @@ These rules hold for every change.
 - [Video resolutions — `VideoResolution` is the single authority](#video-resolutions--videoresolution-is-the-single-authority)
 - [Connections in use — `ConnectionInUseSql` is the single authority](#connections-in-use--connectioninusesql-is-the-single-authority)
 - [Work that needs a connection](#work-that-needs-a-connection)
+- [Requests to media servers stay on one title](#requests-to-media-servers-stay-on-one-title)
 - [Title artwork addresses](#title-artwork-addresses)
 - [A title's year, date, and IDs — `ShownTitleIdentity` is the single authority](#a-titles-year-date-and-ids--showntitleidentity-is-the-single-authority)
 - [Displaying counts](#displaying-counts)
@@ -1348,6 +1349,18 @@ person's apps.
   `ProviderAvailability` for it.
 
 ---
+
+## Requests to media servers stay on one title
+
+A library scan and a metadata refresh are two different requests. A library scan reads the disk for
+files that were added, moved, or removed, and is light. A metadata refresh asks the agents and
+providers again, downloads images, and matches again, and is heavy. A request whose name says scan
+can be a metadata refresh: Plex turns `force=1` into a metadata refresh of every item in the
+section. So no code that talks to a media server builds a request with `force`, an analysis, or a
+request for every Plex section, whoever starts it, and the one metadata refresh Tabularr sends is of
+a single item by its own ID. Every sentence, comment, and test about these requests names which of
+the two it means. docs/MEDIA_SERVERS.md "Library scans and metadata refreshes" lists every request.
+Enforced: `MediaServerRequestMustStayOnOneTitleRule`.
 
 ## Title artwork addresses
 
@@ -3417,7 +3430,7 @@ All custom rules live in `tests/PHPStan/Rules/` (fixtures in `tests/PHPStan/data
 registered in `phpstan.neon`, and each has a matching `*Test`. The full mechanics and
 allowlists are documented on the rule classes. When adding a rule, document it in the relevant
 section above and add a row here. This table is the completeness check, and it lists exactly
-the classes in `tests/PHPStan/Rules/` (84 as of 2026-12; EntryPointScope and SourceTree are helpers, not
+the classes in `tests/PHPStan/Rules/` (85 as of 2026-12; EntryPointScope and SourceTree are helpers, not
 rules). Enforced: `PhpstanRuleInventoryTest`, which checks the class, the `phpstan.neon`
 registration, the `*RuleTest`, this table and a mention in a section above against each
 other in both directions, plus the count above.
@@ -3444,6 +3457,7 @@ other in both directions, plus the count above.
 | `NoServiceLocatorInjectionRule` | No container (`DI\Container` or PSR-11) injection outside the allowlist |
 | `NoNewOfInjectableClassRule` | No `new` on a class whose constructor takes a service, meaning an interface or a class holding mutable state |
 | `NoMercureEnvAccessRule` | No `getenv('MERCURE_*')` outside `MercureSettingsFactory` |
+| `MediaServerRequestMustStayOnOneTitleRule` | No media server request carries `force`, asks for an analysis, or names every Plex section, so a library scan is never a metadata refresh of a library |
 | `NoMercureTopicLiteralRule` | Mercure topics come only from `MercureTopics` |
 | `NoMercureInlinePayloadRule` | Mercure payloads come only from the typed event factories |
 | `NoDirectMercureTransportAccessRule` | Only `MercurePublisher` injects `MercureTransport` |

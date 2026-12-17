@@ -344,8 +344,8 @@ class LibraryScanSystemTask implements ExecutableTask
         );
         // A person's decision on Metadata Matches reaches the media servers that take the Tabularr
         // Metadata Provider's text once the fetch it queued is done.
-        foreach (TaskJob::decidedTitlesOf($config) as $titleId => $titleFolder) {
-            $this->providerTextRefresh->refresh($titleId, $titleFolder);
+        foreach (array_keys(TaskJob::decidedTitlesOf($config)) as $titleId) {
+            $this->providerTextRefresh->refresh($titleId);
         }
 
         // The run's one closing sentence rides on the summary rather than as the Result's

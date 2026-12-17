@@ -150,6 +150,25 @@ final class ConnectionTest extends TestCase
         );
     }
 
+    /**
+     * Setting folder times is on unless a person turns it off, which only a Plex connection offers,
+     * so config.json holds the key only while it is off.
+     */
+    public function testFolderTimesAreOnUntilTurnedOffAndOnlyOffIsWritten(): void
+    {
+        $plex = static fn(bool $on): Connection => new Connection('plex', 'Plex', 'plex', true, 'plex', 32400, false, '', 'key', '', folderTimes: $on);
+
+        self::assertTrue($plex(true)->setsFolderTimes());
+        self::assertArrayNotHasKey('folder_times', $plex(true)->toConfigArray());
+        self::assertFalse($plex(false)->setsFolderTimes());
+        self::assertFalse($plex(false)->toConfigArray()['folder_times'] ?? null);
+        self::assertTrue($plex(true)->toArray()['folder_times'] ?? null);
+
+        $jellyfin = new Connection('jf', 'Jellyfin', 'jellyfin', true, 'jf', 8096, false, '', 'key', '', folderTimes: false);
+        self::assertFalse($jellyfin->setsFolderTimes(), 'Only a type that offers the setting sets folder times.');
+        self::assertArrayNotHasKey('folder_times', $jellyfin->toConfigArray());
+    }
+
     public function testConfigSerializationRetainsEveryFieldAndMapping(): void
     {
         $connection = new Connection(
@@ -168,7 +187,8 @@ final class ConnectionTest extends TestCase
             [\App\Connections\Registry\ConnectionChange::WatchHistory],
         );
         $expected = $connection->toArray();
-        unset($expected['id']);
+        // On is what a connection holds when config.json names nothing, so only off is written.
+        unset($expected['id'], $expected['folder_times']);
         self::assertSame($expected, $connection->toConfigArray());
         self::assertFalse($connection->isUsable());
 

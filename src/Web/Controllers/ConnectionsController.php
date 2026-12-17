@@ -9,6 +9,7 @@ use App\Config\Registry\ProviderAvailability;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
+use App\Connections\Registry\ConnectionFolderTimes;
 use App\Connections\Registry\ConnectionHealthLedger;
 use App\Connections\Registry\ConnectionOutage;
 use App\Connections\Registry\ConnectionProbe;
@@ -252,6 +253,7 @@ final class ConnectionsController
                     'api_key'  => $apiKey,
                     ...$changeOptions,
                     ...self::detailsKept($body, $type, $c['details_kept'] ?? null),
+                    ...self::folderTimes($body, $type, $c[ConnectionFolderTimes::FIELD] ?? null),
                     ...self::allowedChanges($body, $type, $c['allowed_changes'] ?? null),
                     ...self::follows($body, $type, $c['follows'] ?? null),
                     // This is carried rather than re-read from the form. The dialog has no
@@ -290,6 +292,7 @@ final class ConnectionsController
                 'ssl'     => $ssl, 'base_url' => $baseUrl, 'web_url' => $webUrl, 'api_key' => $apiKey,
                 ...$changeOptions,
                 ...self::detailsKept($body, $type, null),
+                ...self::folderTimes($body, $type, null),
                 // A new connection starts with the permissions setup's Choices for Every Connection saved.
                 ...self::allowedChanges($body, $type, array_map(static fn(ConnectionChange $change): string => $change->value, $this->startingPermissions->onFor($type))),
                 ...self::follows($body, $type, null),
@@ -966,6 +969,24 @@ final class ConnectionsController
         $posted = $body['details_kept'] ?? null;
 
         return ['details_kept' => DetailsKept::fromStored(is_string($posted) && trim($posted) !== '' ? $posted : $stored)->value];
+    }
+
+    /**
+     * Whether the connection sets the modified time of a folder Tabularr moved or renamed, from the
+     * dialog's switch, or as stored when the form posts none, and on for a new one. A type that
+     * does not offer the setting stores none.
+     *
+     * @param array<string, mixed> $body
+     * @return array{folder_times?: bool}
+     */
+    private static function folderTimes(array $body, string $type, mixed $stored): array
+    {
+        if (!ConnectionTypeCatalog::setsFolderTimes($type)) {
+            return [];
+        }
+        $posted = $body[ConnectionFolderTimes::FIELD] ?? null;
+
+        return [ConnectionFolderTimes::FIELD => is_string($posted) && $posted !== '' ? $posted === '1' : $stored !== false];
     }
 
     /**

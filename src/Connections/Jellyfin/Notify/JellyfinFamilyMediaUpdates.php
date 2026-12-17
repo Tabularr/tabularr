@@ -73,7 +73,7 @@ final class JellyfinFamilyMediaUpdates
      */
     public function kept(Connection $connection, string $baseUrl, array $updates, MediaServerSender $sender): Result
     {
-        if ($updates === [] || LibraryFolderGuard::sends(false, $sender)) {
+        if ($updates === [] || LibraryFolderGuard::sends($sender)) {
             return Result::successWithArray($updates, '', LogLevel::Debug);
         }
         $folders = $this->libraryFolders($connection, $baseUrl);
@@ -86,7 +86,7 @@ final class JellyfinFamilyMediaUpdates
                 $kept[] = $update;
                 continue;
             }
-            $this->logger->info(LibraryFolderGuard::leftOut($connection->name, $update['path'], false, $sender), LogCategory::forClass(self::class));
+            $this->logger->info(LibraryFolderGuard::leftOut($connection->name, $update['path'], $sender), LogCategory::forClass(self::class));
         }
 
         return Result::successWithArray($kept, '', LogLevel::Debug);

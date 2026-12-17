@@ -612,19 +612,13 @@ class WatchPutBackService
             }
             if (!$refreshed && $split) {
                 $refreshed = true;
-                $this->logger->info('Asking ' . LogText::name($connection->name) . ' to refresh the series in each library, because it shows some of their files as other episodes in one library than in another.', LogCategory::forClass(self::class));
-                if ($part->changed) {
-                    foreach ($titlePaths as $titlePath) {
-                        $this->notifier->refreshTitleFor($connection->id, $titlePath);
-                    }
-                } else {
-                    $this->notifier->rescanTitlesFor($connection->id, $titlePaths, true);
-                }
+                $this->logger->info('Asking ' . LogText::name($connection->name) . ' for a library scan of the series in each library, because it shows some of their files as other episodes in one library than in another.', LogCategory::forClass(self::class));
+                $this->notifier->rescanTitlesFor($connection->id, $titlePaths);
             }
             if (!$asked && $missing !== [] && $elapsed >= SettingsRegistry::WATCH_PUT_BACK_ASK_AFTER_SECONDS) {
                 $asked = true;
-                $this->logger->info('Asking ' . LogText::name($connection->name) . ' to scan the renamed series again.', LogCategory::forClass(self::class));
-                $this->notifier->rescanTitlesFor($connection->id, $titlePaths, true);
+                $this->logger->info('Asking ' . LogText::name($connection->name) . ' for a library scan of the renamed series again.', LogCategory::forClass(self::class));
+                $this->notifier->rescanTitlesFor($connection->id, $titlePaths);
             }
             $say(sprintf('Waiting for %s to list the files.', $connection->name));
             $pause();

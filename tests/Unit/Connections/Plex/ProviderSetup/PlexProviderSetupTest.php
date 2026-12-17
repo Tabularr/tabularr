@@ -42,7 +42,7 @@ final class PlexProviderSetupTest extends TestCase
         $this->logger = new SpyLogger();
     }
 
-    public function testACheckedLibraryGetsAnAgentWithPlexSeriesFirstAndIsRefreshed(): void
+    public function testACheckedLibraryGetsAnAgentWithPlexSeriesFirstAndNoMetadataRefresh(): void
     {
         $report = $this->added(['3']);
 
@@ -52,7 +52,7 @@ final class PlexProviderSetupTest extends TestCase
         self::assertSame(['tv.plex.agents.series', $this->server->identifierOfTheAddress], $this->identifiersOf($agent));
         self::assertSame(['tv.plex.agents.series', 2, 2], [$this->server->libraries[3]['agent'], $this->server->libraries[2]['agentId'], $this->server->agents[2]['items'][0]['provider']]);
         self::assertNotSame(2, $this->server->libraries[3]['agentId']);
-        self::assertSame(['3 all'], $this->server->refreshed);
+        self::assertSame([], $this->server->refreshed, 'Tabularr asks Plex for no metadata refresh of a library.');
         self::assertSame(1, $this->server->libraries[1]['agentId'], 'A library that was not checked is left alone.');
     }
 
@@ -85,7 +85,7 @@ final class PlexProviderSetupTest extends TestCase
      * straight to Add to Plex that ticks one anyway leaves it as it is, as Add to Plex leaves the agent
      * it made already, so Plex is asked neither to set the same agent again nor to refresh the library.
      */
-    public function testALibraryOnTheAgentAlreadyIsNeitherSetAgainNorRefreshed(): void
+    public function testALibraryOnTheAgentAlreadyIsNotSetAgain(): void
     {
         $this->added(['3']);
         $this->server->refreshed = [];
@@ -94,7 +94,7 @@ final class PlexProviderSetupTest extends TestCase
         $report = $this->added(['3', '2']);
 
         self::assertSame([['TV'], []], [$report->changed, $report->failed]);
-        self::assertSame(['2 all'], $this->server->refreshed, 'Only the library that took the agent now is refreshed.');
+        self::assertSame([], $this->server->refreshed, 'Tabularr asks Plex for no metadata refresh of a library.');
         self::assertSame([], array_values(array_filter($this->server->requests, static fn(string $request): bool => str_starts_with($request, 'PUT /library/sections/3'))), 'Plex is asked nothing of Anime.');
 
         $this->server->refreshed = [];
@@ -200,7 +200,7 @@ final class PlexProviderSetupTest extends TestCase
         self::assertSame(['Music', 'Old'], array_keys($report->failed));
         self::assertSame('It is no library of TV shows or movies, so it was left as it is.', $report->failed['Music']);
         self::assertSame(['com.plexapp.agents.thetvdb', 1], [$this->server->libraries[4]['agent'], $this->server->libraries[1]['agentId']]);
-        self::assertSame(['2 all'], $this->server->refreshed);
+        self::assertSame([], $this->server->refreshed, 'Tabularr asks Plex for no metadata refresh of a library.');
     }
 
     /**
@@ -219,7 +219,7 @@ final class PlexProviderSetupTest extends TestCase
         self::assertSame(['http://192.0.2.20:7676/plex-provider/' . self::SECRET . '/movies'], array_column(array_filter($this->server->providers, static fn(array $row): bool => str_ends_with($row['identifier'], '.movies')), 'uri'));
         self::assertSame('tv.plex.agents.movie', $this->server->libraries[1]['agent']);
         self::assertNotSame($this->server->libraries[1]['agentId'], $this->server->libraries[2]['agentId'], 'Each kind has an agent of its own.');
-        self::assertSame(['2 all', '1 all'], $this->server->refreshed);
+        self::assertSame([], $this->server->refreshed, 'Tabularr asks Plex for no metadata refresh of a library.');
         self::assertSame(['1', 'Movies', 42, 'added', self::MOVIES, false], $this->listed()[3]);
     }
 
@@ -248,7 +248,7 @@ final class PlexProviderSetupTest extends TestCase
 
         self::assertSame(['Anime'], $report->changed);
         self::assertSame(['Movies' => "Plex answered HTTP 400. The secondary provider's metadata types are not compatible with the primary provider in the group."], $report->failed);
-        self::assertSame(['3 all'], $this->server->refreshed);
+        self::assertSame([], $this->server->refreshed, 'Tabularr asks Plex for no metadata refresh of a library.');
         self::assertSame(1, $this->server->libraries[1]['agentId'], 'The library of movies keeps its agent.');
     }
 
@@ -598,7 +598,7 @@ final class PlexProviderSetupTest extends TestCase
 
         $report = $this->added(['5', '6']);
         self::assertSame([['No Group', 'Lost Group'], []], [$report->changed, $report->failed]);
-        self::assertSame(['5 all', '6 all'], $this->server->refreshed);
+        self::assertSame([], $this->server->refreshed, 'Tabularr asks Plex for no metadata refresh of a library.');
     }
 
     /** Plex's old agents are named as Plex names them, and an agent Plex gives no name is another agent. */

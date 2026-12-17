@@ -197,10 +197,11 @@ class PlexApiClient
     }
 
     /**
-     * Ask Plex to refresh one server-side directory inside one section.
-     *
-     * A forced scan also refreshes what the directory holds. A plain one leaves the subtitles
-     * beside the videos of a renamed folder at their old path, where they answer 404.
+     * Ask Plex to scan one server-side folder inside one section, the plain scan that reads only
+     * that folder. Plex never takes `force=1` from Tabularr: with a path it refreshes the metadata
+     * of every item in the whole section, 230 shows for one folder on Plex 1.43.6.11212
+     * (2026-12-16). `$serverPath` is a folder, because Plex takes the path of a file as a folder,
+     * answers that it is not one, and adds nothing.
      *
      * @return Result<null>
      */
@@ -210,9 +211,8 @@ class PlexApiClient
         string $token,
         string $sectionKey,
         string $serverPath,
-        bool $force = false,
     ): Result {
-        return $this->requestRefresh($baseUrl, $token, $sectionKey, '?' . http_build_query(['path' => $serverPath] + ($force ? ['force' => 1] : [])));
+        return $this->requestRefresh($baseUrl, $token, $sectionKey, '?' . http_build_query(['path' => $serverPath]));
     }
 
     /**

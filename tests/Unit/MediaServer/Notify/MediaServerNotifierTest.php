@@ -43,6 +43,8 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 final class MediaServerNotifierTest extends TestCase
 {
     use CreatesTemporaryDirectories;
+    /** What the record of sent requests holds for a library scan of a whole Plex section. */
+    private const string WHOLE_SECTION = 'the whole section';
 
     /** Real lock files, because they are what carries the gap between task workers. */
     private string $pacingDirectory;
@@ -123,23 +125,25 @@ final class MediaServerNotifierTest extends TestCase
         self::assertSame([], $notifier->rescanTitlesFor('missing', ['C:/media/Show']));
     }
 
-    /** Titles whose files took other numbers are read anew, and one a later run asks for too. */
-    public function testRenumberedTitlesAreReadAnew(): void
+    /**
+     * Titles whose files took other numbers are sent a library scan of their folder, which lists each
+     * file under its new number in Plex 1.43.6.11212, and a follow-up read sends the same.
+     */
+    public function testRenumberedTitlesAreSentALibraryScan(): void
     {
         [$notifier, $plex] = $this->notifier([$this->connection('plex', 'plex')]);
         $plex->method('getSections')->willReturn(Result::successWithArray([['key' => '7', 'Location' => [['path' => '/srv/media']]]]));
         $asked = [];
-        $plex->method('refreshSectionPath')->willReturnCallback(static function (string $baseUrl, string $token, string $sectionKey, string $path, bool $force = false) use (&$asked): Result {
-            $asked[] = [$path, $force];
+        $plex->method('refreshSectionPath')->willReturnCallback(static function (string $baseUrl, string $token, string $sectionKey, string $path, mixed ...$more) use (&$asked): Result {
+            $asked[] = [$path, $more];
 
             return Result::success();
         });
 
         $notifier->afterRenumber(['C:/media/Show']);
-        self::assertSame(['C:/media/Show'], $notifier->rescanTitlesFor('plex', ['C:/media/Show'], true));
         self::assertSame(['C:/media/Show'], $notifier->rescanTitlesFor('plex', ['C:/media/Show']));
 
-        self::assertSame([['/srv/media/Show', true], ['/srv/media/Show', true], ['/srv/media/Show', false]], $asked);
+        self::assertSame([['/srv/media/Show', []], ['/srv/media/Show', []]], $asked);
     }
 
     protected function tearDown(): void
@@ -186,7 +190,7 @@ final class MediaServerNotifierTest extends TestCase
      */
     private function libraryPath(array $ids = ['app', 'emby', 'jellyfin', 'movies', 'plex', 'server', 'shows']): LibraryPath
     {
-        return new LibraryPath('C:/media', 'series', 1, null, false, $ids);
+        return new LibraryPath('C:/media', 'series', 2, null, false, $ids);
     }
 
     /**
@@ -195,6 +199,7 @@ final class MediaServerNotifierTest extends TestCase
      * @param (callable(Connection): string)|null $baseUrlSource Defaults to one URL per connection id.
      * @param array<string, string> $serverIds The id each connection's server answered with, by connection id.
      * @param list<string> $jellyfinFolders The folders of Jellyfin's and Emby's libraries.
+     * @param \App\Core\Files\FolderTimes|null $folderTimes What sets the times of a moved folder, a real one by default.
      * @return array{MediaServerNotifier, PlexApiClient&MockObject, JellyfinFamilyApiClient&MockObject, Config&Stub, RecordingSleeper}
      */
     private function notifier(
@@ -209,6 +214,7 @@ final class MediaServerNotifierTest extends TestCase
         array $serverIds = [],
         ?\App\Connections\Registry\ConnectionRunWatch $runWatch = null,
         array $jellyfinFolders = [],
+        ?\App\Core\Files\FolderTimes $folderTimes = null,
     ): array {
         $config = self::createStub(Config::class);
         $runOptions = self::createStub(RunOptions::class);
@@ -269,6 +275,7 @@ final class MediaServerNotifierTest extends TestCase
             self::createStub(ResultHandler::class),
             $serverKeys,
             $runWatch,
+            $folderTimes ?? new \App\Core\Files\FolderTimes(),
         );
 
         return [$notifier, $plex, $jellyfin, $config, $sleeper];
@@ -711,7 +718,7 @@ final class MediaServerNotifierTest extends TestCase
 
         $notifier->afterScanLedger([...$sidecarOnly, 'C:/media/Episode-1'], 'manual', [], $sidecarOnly);
 
-        self::assertSame([['7', '/srv/media/Episode-1', false]], $plexSent->getArrayCopy());
+        self::assertSame([['7', '/srv/media/Episode-1']], $plexSent->getArrayCopy());
         self::assertSame([], $this->spyLogger->messagesAt(LogLevel::Info));
         self::assertSame(
             ['Plex was asked about the 1 folder with changed media files and not the 3 with only changed NFO files or images, which a Plex scan does not read.'],
@@ -1617,10 +1624,10 @@ final class MediaServerNotifierTest extends TestCase
     }
 
     /**
-     * Plex reads the new folder with force and is never asked for the old one, not even through
-     * the folder above both. Jellyfin is told as it always was.
+     * Plex is sent a library scan of the new folder, never forced, and is never asked for the old
+     * one, not even through the folder above both. Jellyfin is told as it always was.
      */
-    public function testARenamedFolderIsAskedForWithForceAndItsOldFolderIsNot(): void
+    public function testARenamedFolderIsSentALibraryScanAndItsOldFolderIsNot(): void
     {
         [$notifier, $plex, $jellyfin] = $this->notifier([$this->connection('plex', 'plex'), $this->connection('jellyfin', 'jellyfin')]);
         $sent = $this->plexSections($plex, ['7' => ['/srv/media/TV', '/srv/media/More TV']]);
@@ -1635,7 +1642,7 @@ final class MediaServerNotifierTest extends TestCase
             ['kind' => 'folder', 'oldPath' => 'C:/media/TV/Show', 'newPath' => 'C:/media/More TV/Show'],
         ], true);
 
-        self::assertSame([['7', '/srv/media/TV/New', true], ['7', '/srv/media/More TV/Show', true]], $sent->getArrayCopy());
+        self::assertSame([['7', '/srv/media/TV/New'], ['7', '/srv/media/More TV/Show']], $sent->getArrayCopy());
     }
 
     /** A title that left a Plex library is missing there, so that library is asked for its old folder, and last. */
@@ -1646,10 +1653,13 @@ final class MediaServerNotifierTest extends TestCase
 
         $notifier->afterMoveOrRename([['kind' => 'folder', 'oldPath' => 'C:/media/TV/Show', 'newPath' => 'C:/media/Anime/Show']], true);
 
-        self::assertSame([['8', '/srv/media/Anime/Show', true], ['9', '/srv/media/Anime/Show', true], ['7', '/srv/media/TV/Show', false]], $sent->getArrayCopy());
+        self::assertSame([['8', '/srv/media/Anime/Show'], ['9', '/srv/media/Anime/Show'], ['7', '/srv/media/TV/Show']], $sent->getArrayCopy());
     }
 
-    /** Files moved or renamed one by one need no forced refresh, and a folder Plex holds as a library root is not asked for. */
+    /**
+     * Files moved or renamed one by one are sent one library scan of their title folder, and a
+     * folder moved into the library's own folder is sent as one library scan of the whole section.
+     */
     public function testMovedFilesAreAskedForPlainlyAndALibraryRootIsLeftOut(): void
     {
         [$notifier, $plex] = $this->notifier([$this->connection('plex', 'plex')]);
@@ -1661,7 +1671,7 @@ final class MediaServerNotifierTest extends TestCase
             ['kind' => 'folder', 'oldPath' => 'C:/media/TV/Box', 'newPath' => 'C:/media/TV'],
         ], true);
 
-        self::assertSame([['7', '/srv/media/TV/Show', false], ['7', '/srv/media/TV/Show/Season 2', false]], $sent->getArrayCopy());
+        self::assertSame([['7', '/srv/media/TV/Show'], ['7', self::WHOLE_SECTION]], $sent->getArrayCopy());
     }
 
     /** A scan's moved titles follow the same rule, and a title files also left is asked for last. */
@@ -1677,10 +1687,10 @@ final class MediaServerNotifierTest extends TestCase
         ]);
 
         self::assertSame([
-            ['7', '/srv/media/TV/New', false],
-            ['8', '/srv/media/Anime/Gone', false],
-            ['7', '/srv/media/TV/Left', false],
-            ['7', '/srv/media/TV/Gone', false],
+            ['7', '/srv/media/TV/New'],
+            ['8', '/srv/media/Anime/Gone'],
+            ['7', '/srv/media/TV/Left'],
+            ['7', '/srv/media/TV/Gone'],
         ], $sent->getArrayCopy());
     }
 
@@ -1713,7 +1723,7 @@ final class MediaServerNotifierTest extends TestCase
         $notifier->afterInPlaceChange([$root . '/Show', $root . '/Moved Show', $root . '/Moved Show/Season 1']);
         self::assertSame(['Jellyfin'], $notifier->rescanOnRequest([$root . '/Moved Show']));
         $notifier->afterScanLedger([$root . '/Moved Show', $root . '/Show'], 'watch');
-        self::assertSame([['7', '/srv/media/Show', false], ['7', '/srv/media/Show', false]], $sent->getArrayCopy());
+        self::assertSame([['7', '/srv/media/Show'], ['7', '/srv/media/Show']], $sent->getArrayCopy());
         self::assertSame([
             [['/srv/media/Show', 'Modified', 2], ['/srv/media/', 'Modified', 2], ['/srv/media/Moved Show', 'Modified', 2]],
             [['/srv/media/', 'Modified', 2]],
@@ -1722,7 +1732,7 @@ final class MediaServerNotifierTest extends TestCase
 
         self::assertSame([$root . '/Show'], $notifier->rescanTitlesFor('plex', [$root . '/Moved Show', $root . '/Show', $root . '/Gone/Show']));
         self::assertSame([], $notifier->rescanTitlesFor('plex', [$root . '/Moved Show']));
-        self::assertSame(['7', '/srv/media/Show', false], $sent[2] ?? null);
+        self::assertSame(['7', '/srv/media/Show'], $sent[2] ?? null);
         self::assertCount(3, $sent);
     }
 
@@ -1734,7 +1744,7 @@ final class MediaServerNotifierTest extends TestCase
 
         self::assertSame(['Plex'], $notifier->rescanOnRequest(['C:/media/Show/Season 1']));
         self::assertSame(['C:/media/Show'], $notifier->rescanTitlesFor('plex', ['C:/media/Show']));
-        self::assertSame([['7', '/srv/media/Show', false], ['7', '/srv/media/Show', false]], $sent->getArrayCopy());
+        self::assertSame([['7', '/srv/media/Show'], ['7', '/srv/media/Show']], $sent->getArrayCopy());
     }
 
     /** Two connections may each map one folder of one Plex library, and neither asks for the old folder. */
@@ -1750,7 +1760,7 @@ final class MediaServerNotifierTest extends TestCase
 
         $notifier->afterMoveOrRename([['kind' => 'folder', 'oldPath' => 'C:/tv/Show', 'newPath' => 'C:/anime/Show']], true);
 
-        self::assertSame([['7', '/srv/anime/Show', true]], $sent->getArrayCopy());
+        self::assertSame([['7', '/srv/anime/Show']], $sent->getArrayCopy());
     }
 
     /** Files of one folder that went to two libraries leave it unasked in the one some stayed in. */
@@ -1764,7 +1774,7 @@ final class MediaServerNotifierTest extends TestCase
             ['kind' => 'file', 'oldPath' => 'C:/media/TV/Show/2.mkv', 'newPath' => 'C:/media/Anime/New/2.mkv'],
         ], true);
 
-        self::assertSame([['7', '/srv/media/TV/New', false], ['8', '/srv/media/Anime/New', false]], $sent->getArrayCopy());
+        self::assertSame([['7', '/srv/media/TV/New'], ['8', '/srv/media/Anime/New']], $sent->getArrayCopy());
     }
 
     /** One warning for the folder, however many of its files were renamed. */
@@ -1806,8 +1816,14 @@ final class MediaServerNotifierTest extends TestCase
             $sections,
         )));
         $sent = new \ArrayObject();
-        $plex->method('refreshSectionPath')->willReturnCallback(static function (string $baseUrl, string $token, string $sectionKey, string $path, bool $force = false) use ($sent): Result {
-            $sent->append([$sectionKey, $path, $force]);
+        $plex->method('refreshSectionPath')->willReturnCallback(static function (string $baseUrl, string $token, string $sectionKey, string $path, mixed ...$more) use ($sent): Result {
+            self::assertSame([], $more, 'A library scan of a folder carries nothing but its path.');
+            $sent->append([$sectionKey, $path]);
+
+            return Result::success();
+        });
+        $plex->method('refreshSection')->willReturnCallback(static function (string $baseUrl, string $token, string $sectionKey) use ($sent): Result {
+            $sent->append([$sectionKey, self::WHOLE_SECTION]);
 
             return Result::success();
         });
@@ -2206,37 +2222,33 @@ final class MediaServerNotifierTest extends TestCase
     }
 
     /**
-     * No sender but a rescan a person asked for has Plex scan a library's own folder, and none has
-     * it refresh one in full, whichever way the folder is reached. Each request left out is logged
-     * with its path and the work that asked for it.
+     * A change directly in a library's own folder, which no library scan of a folder below it
+     * reaches, is sent to Plex as one library scan of the whole section, never a library scan of the
+     * folder and never a metadata refresh, whichever sender asks. In a run it is sent once, at the
+     * run's end. A rescan a person asked for is sent as a library scan of the folder.
      */
-    public function testEverySenderButAPersonsRescanLeavesALibrarysOwnFolderOut(): void
+    public function testAChangeInALibrarysOwnFolderIsOneLibraryScanOfTheSection(): void
     {
         [$notifier, $plex] = $this->notifier([$this->connection('plex', 'plex')]);
         $sent = $this->plexSections($plex, ['7' => ['/srv/media/TV/'], '8' => ['/srv/media/Movies', '/srv/more/Movies']]);
 
         $notifier->afterCopy(['C:/media/TV/Loose.mkv']);
         $notifier->afterInPlaceChange(['C:/media/Movies/Loose.mkv']);
-        $notifier->afterScanLedger(['C:/media/TV'], 'watch');
-        self::assertSame([], $notifier->rescanTitlesFor('plex', ['C:/media/Movies']));
-        self::assertFalse($notifier->refreshTitleFor('plex', 'C:/media/TV'));
         $notifier->afterRenumber(['C:/media/TV']);
+        self::assertSame([['7', self::WHOLE_SECTION], ['8', self::WHOLE_SECTION], ['7', self::WHOLE_SECTION]], $sent->getArrayCopy());
+
+        $sent->exchangeArray([]);
+        $notifier->beginRun();
+        $notifier->afterCopy(['C:/media/TV/One.mkv']);
+        $notifier->afterCopy(['C:/media/TV/Two.mkv']);
         $notifier->afterMoveOrRename([['kind' => 'folder', 'oldPath' => 'C:/media/TV/Box', 'newPath' => 'C:/media/TV']], true);
+        self::assertSame([], $sent->getArrayCopy(), 'Nothing is sent before the run ends.');
+        $notifier->endRun();
+        self::assertSame([['7', self::WHOLE_SECTION]], $sent->getArrayCopy(), 'Once at the run\'s end, however many changes.');
 
-        self::assertSame([], $sent->getArrayCopy());
-        $leftOut = array_values(array_filter($this->spyLogger->messagesAt(LogLevel::Info), static fn(string $line): bool => str_contains($line, 'was not asked')));
-        self::assertSame([
-            'Plex was not asked to scan /srv/media/TV, because that folder is a library\'s folder or holds one, so the whole library would be scanned. The request came from a copy of files.',
-            'Plex was not asked to scan /srv/media/Movies, because that folder is a library\'s folder or holds one, so the whole library would be scanned. The request came from a change to files in place.',
-            'Plex was not asked to scan /srv/media/TV, because that folder is a library\'s folder or holds one, so the whole library would be scanned. The request came from a library scan.',
-            'Plex was not asked to scan /srv/media/Movies, because that folder is a library\'s folder or holds one, so the whole library would be scanned. The request came from a check that the server holds the changed files.',
-            'Plex was not asked to scan /srv/media/TV, because that folder is a library\'s folder or holds one, so the whole library would be scanned. The request came from a match decision.',
-            'Plex was not asked to scan /srv/media/TV, because that folder is a library\'s folder or holds one, so the whole library would be scanned. The request came from new episode numbers for files.',
-            'Plex was not asked to scan /srv/media/TV, because that folder is a library\'s folder or holds one, so the whole library would be scanned. The request came from a move or rename of files.',
-        ], $leftOut);
-
+        $sent->exchangeArray([]);
         self::assertSame(['Plex'], $notifier->rescanOnRequest(['C:/media/TV/Loose.mkv']));
-        self::assertSame([['7', '/srv/media/TV', false]], $sent->getArrayCopy(), 'A rescan a person asked for is sent.');
+        self::assertSame([['7', '/srv/media/TV']], $sent->getArrayCopy(), 'A rescan a person asked for is sent.');
     }
 
     /** Jellyfin and Emby are not told of a library's own folder either, except by a rescan a person asked for. */
@@ -2258,5 +2270,91 @@ final class MediaServerNotifierTest extends TestCase
         $told->exchangeArray([]);
         $notifier->rescanOnRequest(['C:/media/TV/Loose.mkv']);
         self::assertSame([['http://jellyfin', ['/srv/media/TV']], ['http://emby', ['/srv/media/TV']]], $told->getArrayCopy());
+    }
+
+    /**
+     * A folder the app moved or renamed, as Rename Title Folders to Match Media Manager reports one
+     * Sonarr moved for it, takes the time of now with every folder inside it before its library scan,
+     * because Plex reads the subtitles beside its videos again only then. A Plex connection with
+     * Allow Setting Folder Times off leaves the times, and so does a file move.
+     */
+    public function testAFolderTheAppMovedTakesTheTimeOfNowBeforeItsLibraryScan(): void
+    {
+        $times = $this->folderTimesSpy();
+        [$notifier, $plex] = $this->notifier([$this->connection('plex', 'plex')], folderTimes: $times);
+        $sent = $this->plexSections($plex, ['7' => ['/srv/media/TV']]);
+
+        $notifier->afterMoveOrRename([
+            ['kind' => 'folder', 'oldPath' => 'C:/media/TV/Old', 'newPath' => 'C:/media/TV/New'],
+            ['kind' => 'file', 'oldPath' => 'C:/media/TV/Show/a.mkv', 'newPath' => 'C:/media/TV/Show/b.mkv'],
+        ], true);
+
+        self::assertSame(['C:/media/TV/New'], $times->set);
+        self::assertSame([['7', '/srv/media/TV/New'], ['7', '/srv/media/TV/Show']], $sent->getArrayCopy());
+
+        $off = $this->folderTimesSpy();
+        $plexOff = new Connection('plex', 'Plex', 'plex', true, 'plex', 1, false, '', 'token', '', [['remote' => '/srv/media', 'local' => 'C:/media']], \App\Connections\Registry\ScanRequests::All, folderTimes: false);
+        [$notifierOff, $plexClient] = $this->notifier([$plexOff], folderTimes: $off);
+        $this->plexSections($plexClient, ['7' => ['/srv/media/TV']]);
+        $notifierOff->afterMoveOrRename([['kind' => 'folder', 'oldPath' => 'C:/media/TV/Old', 'newPath' => 'C:/media/TV/New']], true);
+        self::assertSame([], $off->set, 'Allow Setting Folder Times is off.');
+    }
+
+    /** A folder whose time cannot be set is named in a warning, and its library scan is sent all the same. */
+    public function testAFolderWhoseTimeCannotBeSetIsStillSentItsLibraryScan(): void
+    {
+        $times = $this->folderTimesSpy(refuse: true);
+        [$notifier, $plex] = $this->notifier([$this->connection('plex', 'plex')], folderTimes: $times);
+        $sent = $this->plexSections($plex, ['7' => ['/srv/media/TV']]);
+
+        $notifier->afterMoveOrRename([['kind' => 'folder', 'oldPath' => 'C:/media/TV/Old', 'newPath' => 'C:/media/TV/New']], true);
+
+        self::assertSame([['7', '/srv/media/TV/New']], $sent->getArrayCopy());
+        self::assertSame(
+            ['The modified time of C:/media/TV/New was not set, because the folder did not allow it. Plex finds the moved videos at their new place, and keeps the subtitle files beside them at the old one until it refreshes the show.'],
+            $this->spyLogger->messagesAt(LogLevel::Warning),
+        );
+    }
+
+    /** A folder Sonarr or Radarr renamed on its own reaches Plex only from a library scan's ledger, and keeps its time. */
+    public function testAFolderALibraryScanFoundMovedKeepsItsTime(): void
+    {
+        $times = $this->folderTimesSpy();
+        [$notifier, $plex] = $this->notifier([$this->connection('plex', 'plex')], folderTimes: $times);
+        $sent = $this->plexSections($plex, ['7' => ['/srv/media/TV']]);
+
+        $notifier->afterScanLedger(['C:/media/TV/New'], 'watch', ['C:/media/TV/Old' => ['C:/media/TV/New']]);
+
+        self::assertSame([], $times->set);
+        self::assertSame([['7', '/srv/media/TV/New']], $sent->getArrayCopy());
+    }
+
+    /**
+     * In a run, each title folder is sent one library scan however many batches name it, and past
+     * 25 folders the run sends one library scan of the whole section at its end in place of the rest.
+     */
+    public function testARunSendsEachTitleOnceAndPastTheCapOneLibraryScanOfTheSection(): void
+    {
+        [$notifier, $plex] = $this->notifier([$this->connection('plex', 'plex')]);
+        $sent = $this->plexSections($plex, ['7' => ['/srv/media/TV']]);
+
+        $notifier->beginRun();
+        $notifier->afterCopy(['C:/media/TV/Show 1/Season 01/a.mkv']);
+        $notifier->afterCopy(['C:/media/TV/Show 1/Season 02/b.mkv']);
+        for ($i = 2; $i <= 30; $i++) {
+            $notifier->afterCopy(['C:/media/TV/Show ' . $i . '/c.mkv']);
+        }
+        self::assertCount(\App\Config\SettingsRegistry::MEDIA_SERVER_NOTIFY_STORM_CAP, $sent->getArrayCopy());
+        self::assertSame(['7', '/srv/media/TV/Show 1'], $sent->getArrayCopy()[0]);
+        $notifier->endRun();
+
+        self::assertCount(\App\Config\SettingsRegistry::MEDIA_SERVER_NOTIFY_STORM_CAP + 1, $sent->getArrayCopy());
+        self::assertSame(['7', self::WHOLE_SECTION], $sent->getArrayCopy()[\App\Config\SettingsRegistry::MEDIA_SERVER_NOTIFY_STORM_CAP]);
+        self::assertCount(1, array_filter($this->spyLogger->messagesAt(LogLevel::Info), static fn(string $line): bool => str_contains($line, 'more than 25 folders')));
+    }
+
+    private function folderTimesSpy(bool $refuse = false): \Tests\Support\Files\RecordingFolderTimes
+    {
+        return new \Tests\Support\Files\RecordingFolderTimes($refuse);
     }
 }

@@ -10,9 +10,8 @@ use App\Core\Utils\PathNormalizer;
 /**
  * Keeps a media server from being asked to read a whole library when Tabularr changed a part of it.
  *
- * A forced refresh of a library's own folder, or of a folder that holds one, reads every item of the
- * library again, and a plain scan of one walks the whole library, so Tabularr never sends the first
- * and sends the second only for a rescan a person asked for. The folders are the ones the server
+ * A scan of a library's own folder, or of a folder that holds one, walks the whole library, so
+ * Tabularr sends it only for a rescan a person asked for. Tabularr sends no forced refresh at all. The folders are the ones the server
  * lists for its libraries, and a path is compared with them as the server names it, after the path
  * mappings, in any letter case on a Windows server and with or without a trailing slash. The folder
  * of any library on the server counts, because a refresh in one library of a folder that is another
@@ -41,23 +40,21 @@ final class LibraryFolderGuard
     }
 
     /** Whether a request for a path that is or holds a library folder is sent. */
-    public static function sends(bool $force, MediaServerSender $sender): bool
+    public static function sends(MediaServerSender $sender): bool
     {
-        return !$force && $sender->byPerson();
+        return $sender->byPerson();
     }
 
     /**
      * The line that says a request was left out, with the path, the kind of request, and the work
      * that asked for it.
      */
-    public static function leftOut(string $serverName, string $path, bool $force, MediaServerSender $sender): string
+    public static function leftOut(string $serverName, string $path, MediaServerSender $sender): string
     {
         return sprintf(
-            "%s was not asked %s %s, because that folder is a library's folder or holds one, so the whole library would be %s. The request came from %s.",
+            "%s was not asked to scan %s, because that folder is a library's folder or holds one, so the whole library would be scanned. The request came from %s.",
             LogText::name($serverName),
-            $force ? 'for a full refresh of' : 'to scan',
             LogText::path($path),
-            $force ? 'read again' : 'scanned',
             $sender->words(),
         );
     }

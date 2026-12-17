@@ -13,16 +13,24 @@ use Closure;
  * `now` is sent in order, and a key that is a string names the request. Each request of `atRunEnd`
  * is sent once, after the last file of the run, however many batches named its key.
  * `serverAnswered` is false when the server did not answer what the requests are made from.
+ *
+ * `coveredBy` names, for a request of `now` that is a library scan of one folder, the key of the
+ * `atRunEnd` library scan of the whole library that also reaches the folder, so a run that passes
+ * {@see \App\Config\SettingsRegistry::MEDIA_SERVER_NOTIFY_STORM_CAP} folders sends that one scan
+ * at its end in place of the rest. `atRunEnd` holds that scan's closure under the key only when the
+ * batch needs it anyway, and {@see MediaServerNotifyClient::atRunEnd()} makes it from the key.
  */
 final readonly class MediaServerRequests
 {
     /**
      * @param array<array-key, Closure(): void> $now
      * @param array<string, Closure(): void> $atRunEnd
+     * @param array<string, string> $coveredBy
      */
     public function __construct(
         public array $now,
         public array $atRunEnd = [],
         public bool $serverAnswered = true,
+        public array $coveredBy = [],
     ) {}
 }

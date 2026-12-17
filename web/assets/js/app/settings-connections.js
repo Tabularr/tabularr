@@ -610,6 +610,25 @@ function applyDetailsKept(type, choice) {
 }
 
 /**
+ * Offers Allow Setting Folder Times for the types its row names, set to the connection's choice,
+ * which is on unless it was turned off. Any other type leaves the field disabled, so the form posts
+ * nothing for it.
+ * @param {string} type
+ * @param {string} [stored] the connection's stored choice, "0" or "1", or nothing for on
+ */
+function applyFolderTimes(type, stored) {
+    const row = document.getElementById("connection-folder-times-row");
+    if (!row) {return;}
+    const supported = (row.dataset.folderTimesTypes || "").split(" ").includes(type);
+    row.hidden = !supported;
+    row.querySelectorAll('input[name="folder_times"]').forEach(input => {
+        /** @type {HTMLInputElement} */ (input).disabled = !supported;
+    });
+    const toggle = /** @type {HTMLInputElement|null} */ (document.getElementById("connection-folder-times"));
+    if (toggle) {toggle.checked = stored !== "0";}
+}
+
+/**
  * A row's stored follows, which `data-conn-follows` carries as a JSON object.
  * @param {string|undefined} json
  * @returns {Record<string, string>}
@@ -765,6 +784,7 @@ function openConnectionModal(cardEl) {
     applyApiKeyVisibility(type);
     applyScanRequestsVisibility(type);
     applyDetailsKept(type, ds.connDetailsKept || "");
+    applyFolderTimes(type, ds.connFolderTimes || "");
     storedDetailsKept = ds.connDetailsKept || "";
     applyChanges(type, isEdit ? ds.connAllowedChanges || "" : (dialogData().startingChanges || []).join(" "));
     applyFollows(type, parseFollows(ds.connFollows));
@@ -892,6 +912,7 @@ function openFormForService(choice) {
     applyApiKeyVisibility(type);
     applyScanRequestsVisibility(type, true);
     applyDetailsKept(type);
+    applyFolderTimes(type);
     storedDetailsKept = "";
     // A new connection starts with the permissions setup's Choices for Every Connection saved on.
     applyChanges(type, (dialogData().startingChanges || []).join(" "));

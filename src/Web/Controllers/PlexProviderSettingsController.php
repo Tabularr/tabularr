@@ -302,7 +302,7 @@ final class PlexProviderSettingsController
         $libraries = Cast::toUniqueTrimmedNonEmptyStringList($request->getBodyParam('libraries'));
         $added = $setup->add($connection, $this->servers->baseUrl($connection), self::address($key, $base), $libraries)->log($this->resultHandler, __METHOD__);
         // Keeps which libraries now have Tabularr as their primary provider, and which hold it in their
-        // agent, so a Confirm on Metadata Matches asks Plex to refresh a title there before Plex's next
+        // agent, so a Confirm on Metadata Matches asks Plex for a metadata refresh of the one title there before Plex's next
         // sync. Both are read from Plex after the change, and after a refusal only when Plex was asked
         // to change a library before it refused, so a Plex that cannot be reached is not waited for
         // a second time.
