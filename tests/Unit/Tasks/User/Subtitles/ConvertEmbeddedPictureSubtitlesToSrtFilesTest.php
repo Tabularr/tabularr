@@ -91,6 +91,28 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         self::assertSame(['Movie.en.srt holds 2 cues.'], self::lines($outcome));
     }
 
+    public function testAVobSubTrackOfAnMkvWaitsAsAnSrtFileToo(): void
+    {
+        $outcome = $this->runOn('Movie.mkv', [$this->track(3, 'eng', 'idx')]);
+
+        self::assertTrue($outcome->isStaged());
+        self::assertSame($this->dir . DIRECTORY_SEPARATOR . 'Movie.en.srt', $outcome->stagedFiles[0]->finalPath);
+        self::assertSame(['eng'], $this->reads);
+    }
+
+    public function testADvbTrackIsLeftWithItsReason(): void
+    {
+        $dvb = $this->track(3, 'eng', '');
+        $dvb->setCodecId('S_DVBSUB');
+
+        $outcome = $this->runOn('Movie.mkv', [$dvb]);
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('No picture subtitle track of the video can be converted', $outcome->report?->summary);
+        self::assertSame(['Subtitle 3 is a DVB subtitle, which Tabularr does not read, because Tesseract misreads its punctuation more often than that of a Blu-ray or DVD subtitle.'], self::lines($outcome));
+        self::assertSame([], $this->reads);
+    }
+
     public function testAForcedAndAHearingImpairedTrackTakeTheirOwnNames(): void
     {
         $forced = $this->track(3, 'eng');
@@ -108,7 +130,7 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         $outcome = $this->runOn('Movie.mkv', [$this->track(3, 'spa')]);
 
         self::assertTrue($outcome->isSkipped());
-        self::assertSame('No PGS subtitle track of the video can be converted', $outcome->report?->summary);
+        self::assertSame('No picture subtitle track of the video can be converted', $outcome->report?->summary);
         self::assertSame(['Subtitle 3 is in Spanish, whose model is not installed. Press Install beside Other Subtitle Languages on Settings, Media Tools.'], self::lines($outcome));
         self::assertSame([], $this->reads);
     }
@@ -134,12 +156,12 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         self::assertSame(['A subtitle file named Movie.en.srt is already beside the video, so Subtitle 3 was not converted.'], self::lines($outcome));
     }
 
-    public function testAVideoWithoutPgsIsLeft(): void
+    public function testAVideoWithoutAPictureSubtitleIsLeft(): void
     {
         $outcome = $this->runOn('Movie.mkv', [$this->track(3, 'eng', 'srt')]);
 
         self::assertFalse($outcome->changed);
-        self::assertSame('The video has no PGS subtitle track', $outcome->report?->summary);
+        self::assertSame('The video has no picture subtitle track', $outcome->report?->summary);
     }
 
     public function testADryRunReadsNothing(): void
@@ -219,8 +241,8 @@ final class ConvertEmbeddedPictureSubtitlesToSrtFilesTest extends TestCase
         $track->setSourcePosition($id - 1, 4);
         $track->setLanguage($language);
         $track->setExtension($extension);
-        $track->setTextSubtitles($extension !== 'sup');
-        $path = $this->dir . '/track' . $id . '.' . $extension;
+        $track->setTextSubtitles(!in_array($extension, ['sup', 'idx', ''], true));
+        $path = $this->dir . '/track' . $id . '.' . ($extension === '' ? 'bin' : $extension);
         file_put_contents($path, 'PG');
         $track->setSubtitleFile(new SubtitleFile($path, new SubtitleCleanerFileData()));
 

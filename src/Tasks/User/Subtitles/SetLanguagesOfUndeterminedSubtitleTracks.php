@@ -63,12 +63,14 @@ use App\Tools\Provisioning\OcrModels;
  * the language its text reads as.
  *
  * The text is read by {@see LanguageTagChecker}, the reader Check Actual Subtitle Language uses,
- * and only a reliable reading sets a language. A PGS picture subtitle is read the same way once
+ * and only a reliable reading sets a language. A PGS picture subtitle, and a VobSub picture subtitle
+ * of an MKV, is read the same way once
  * Tesseract and its language models are installed: {@see PictureSubtitleOcr} reads
  * {@see self::PICTURE_SAMPLE_CUES} cues spread over the track with every installed model at once,
  * and the text goes to the same reader by the same rule, a number measured on 2026-12-17 on
  * synthetic subtitles of every language Tabularr has a model of. A track Tabularr is not sure of,
- * a PGS track while Tesseract or every model is missing, and a VobSub or DVB picture subtitle keep
+ * a PGS or VobSub track while Tesseract or every model is missing, a VobSub track of another
+ * container, which only mkvextract writes as files the reader takes, and a DVB picture subtitle keep
  * their tag and are listed in the file's result, so a person sets them in Edit Tracks.
  *
  * An MKV's tracks are read with mkvmerge, and an MP4's or an M4V's through
@@ -125,7 +127,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
     private const string CATEGORY = self::class;
 
     /**
-     * How many cues of a PGS track Tesseract reads for its language. Measured on 2026-12-17 on
+     * How many cues of a picture subtitle track Tesseract reads for its language. Measured on 2026-12-17 on
      * the synthetic subtitles of every language Tabularr has a model of, as the private notes'
      * picture-subtitle-ocr evidence gives it.
      */
@@ -134,7 +136,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
     #[SkipReason(when: 'Every subtitle track of the video carries a language, or the video has no subtitle track.')]
     private const string NO_UNDETERMINED = 'No subtitle track is undetermined';
 
-    #[SkipReason(when: 'Each undetermined subtitle track is a picture subtitle Tabularr cannot read: a VobSub or DVB track, or a PGS track while Tesseract or its models are not installed on Settings, Media Tools. Edit Tracks sets its language by hand.', blocked: true)]
+    #[SkipReason(when: 'Each undetermined subtitle track is a picture subtitle Tabularr cannot read: a DVB track, a VobSub track of a file other than MKV, or a PGS or VobSub track while Tesseract or its models are not installed on Settings, Media Tools. Edit Tracks sets its language by hand.', blocked: true)]
     private const string ONLY_PICTURES = 'Every undetermined subtitle track is a picture subtitle Tabularr cannot read';
 
     #[SkipReason(when: 'Tabularr is not sure of the language of any undetermined text track, because each is too short, holds two languages, reads alike in two close languages, or holds too few words of a language it knows. The lines below the result name each track and why, and Edit Tracks sets the language by hand.', blocked: true)]
@@ -214,15 +216,19 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
         $pictures = $undetermined->filter(static fn(SubtitleTrack $track): bool => !self::isText($track));
         $texts = $undetermined->filter(static fn(SubtitleTrack $track): bool => self::isText($track));
         $models = $this->readingModels();
-        $readable = $models === [] ? new SubtitleTrackCollection([]) : $pictures->filter(static fn(SubtitleTrack $track): bool => self::isPgs($track));
+        $readable = $models === [] ? new SubtitleTrackCollection([]) : $pictures->filter(fn(SubtitleTrack $track): bool => $this->isReadable($taskRunFile, $track));
         $notes = [];
         foreach ($pictures as $picture) {
             if (in_array($picture, $readable->toArray(), true)) {
                 continue;
             }
-            $notes[] = self::isPgs($picture)
-                ? self::trackName($picture) . ' is a picture subtitle (PGS), whose language Tabularr reads once Tesseract and its English model are installed on Settings, Media Tools, so it stays undetermined.'
-                : self::trackName($picture) . ' is a picture subtitle (' . self::pictureFormat($picture) . '), which has no text to read, so it stays undetermined.';
+            $format = self::pictureFormat($picture);
+            $notes[] = match (true) {
+                $this->isReadable($taskRunFile, $picture) => self::trackName($picture) . ' is a picture subtitle (' . $format . '), whose language Tabularr reads once Tesseract and its English model are installed on Settings, Media Tools, so it stays undetermined.',
+                $format === 'VobSub' => self::trackName($picture) . ' is a picture subtitle (VobSub), which Tabularr reads only from an MKV file, so it stays undetermined.',
+                $format === 'DVB' => self::trackName($picture) . ' is a picture subtitle (DVB), which Tabularr does not read, so it stays undetermined.',
+                default => self::trackName($picture) . ' is a picture subtitle (' . $format . '), which has no text to read, so it stays undetermined.',
+            };
         }
 
         $toRead = new SubtitleTrackCollection([...$texts, ...$readable]);
@@ -282,10 +288,15 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
         return $this->subtitleTrackProvider->getTrackCollection($taskRunFile->getRealPath(), $data)->log($this->resultHandler, __METHOD__);
     }
 
-    /** Whether a track is a PGS picture subtitle, the one picture format Tesseract reads. */
-    private static function isPgs(SubtitleTrack $track): bool
+    /**
+     * Whether Tesseract reads a picture subtitle once it is installed: a PGS track, and a VobSub
+     * track of an MKV, which mkvextract writes as the `.idx` and `.sub` files the reader takes.
+     */
+    private function isReadable(TaskRunFile $taskRunFile, SubtitleTrack $track): bool
     {
-        return SubtitleFormat::fromExtension($track->getExtension()) === SubtitleFormat::Pgs;
+        $format = SubtitleFormat::fromExtension($track->getExtension());
+
+        return $format === SubtitleFormat::Pgs || ($format === SubtitleFormat::VobSub && $this->isMatroska($taskRunFile));
     }
 
     /** Whether a track holds text: mkvmerge says so, or its format is SRT, ASS, SSA, WebVTT, or an MP4's timed text. */
@@ -308,7 +319,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
 
     /**
      * The installed models Tesseract reads a picture subtitle's language with, or none while
-     * Tesseract cannot run, so a PGS track is read only where it can be.
+     * Tesseract cannot run, so a picture track is read only where it can be.
      *
      * @return list<OcrModel>
      */
@@ -322,10 +333,10 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
     }
 
     /**
-     * Extracts the undetermined text tracks and the PGS tracks Tesseract can read, and reads the
+     * Extracts the undetermined text tracks and the picture tracks Tesseract can read, and reads the
      * language of each.
      *
-     * @param list<OcrModel> $models The installed models a PGS track is read with.
+     * @param list<OcrModel> $models The installed models a picture track is read with.
      * @return Result<array{set: array<int, array{track: SubtitleTrack, code: string}>, unsure: list<string>, leftOut: list<string>}>
      *         `set` holds each track a language is set on, by its stream order, with its
      *         two-letter code, and `unsure` and `leftOut` a line for each track left as it is
@@ -531,7 +542,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
         return match (strtolower($track->getExtension())) {
             'sup' => 'PGS',
             'sub', 'idx' => 'VobSub',
-            default => strtoupper($track->getExtension()),
+            default => strtoupper($track->getCodecId()) === 'S_DVBSUB' ? 'DVB' : strtoupper($track->getExtension()),
         };
     }
 

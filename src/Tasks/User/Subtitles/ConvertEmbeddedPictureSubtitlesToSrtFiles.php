@@ -60,9 +60,9 @@ use App\Tools\Provisioning\OcrModels;
 use App\Tools\Provisioning\OcrModelSet;
 
 /**
- * Reads each PGS subtitle track inside a video with Tesseract and writes what it reads as an SRT
- * file beside the video, which always waits in Staged Files for a person to check, whatever
- * Finished Output says.
+ * Reads each picture subtitle track inside a video, a Blu-ray's PGS or a DVD's VobSub, with
+ * Tesseract and writes what it reads as an SRT file beside the video, which always waits in Staged
+ * Files for a person to check, whatever Finished Output says.
  *
  * Tesseract reads a track with the model of the track's language, which Tabularr downloaded, and
  * English text takes Fix Subtitles' repairs of a capital I and the repairs measured on real
@@ -75,6 +75,11 @@ use App\Tools\Provisioning\OcrModelSet;
  * corrects, the staged output is the size of a subtitle rather than of a video, and the picture
  * track stays where it is to compare against. A track whose language has no installed model, and a
  * track tagged undetermined, is left with a line that says why.
+ *
+ * A DVB subtitle of a television recording is left with a line too, because Tesseract misread its
+ * dashes and dots in 3 of 40 cues measured, where it read 40 of 40 VobSub cues right. A VobSub
+ * track is read only from an MKV file, because only mkvextract writes it as the `.idx` and `.sub`
+ * files the reader takes.
  */
 #[Task(
     key             : '38fe7369',
@@ -86,7 +91,7 @@ use App\Tools\Provisioning\OcrModelSet;
     stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::OpenEditor, [
         'label' => 'Open in Edit Subtitles', 'editor' => 'edit-subtitles', 'step' => 'edit',
     ]),
-    description     : 'The PGS subtitle tracks inside a video are read as text and written as SRT files beside it, which wait in Staged Files for a person to check.',
+    description     : 'The PGS and VobSub subtitle tracks inside a video are read as text and written as SRT files beside it, which wait in Staged Files for a person to check.',
     changeVerb      : 'converted',
     icon            : 'fa-file-lines',
     category        : 'subtitles',
@@ -116,7 +121,7 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
 {
     use SkipsStaleMediaInfo;
 
-    /** @var list<string> The containers a Blu-ray's PGS tracks are found in. */
+    /** @var list<string> The containers a Blu-ray's PGS tracks and a DVD's VobSub tracks are found in. */
     public const array DEFAULT_INCLUDE_EXTS = ['mkv', 'm2ts', 'mts', 'ts'];
 
     /** @var list<string> Blank, so every language with a model is converted. */
@@ -125,11 +130,14 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
     /** Why every output waits, which the Staged Files page shows on its row. */
     public const string WAITS = 'Tesseract read the text from pictures, and about one cue in 25 still needs a correction, so the SRT file waits for you to check it in Edit Subtitles';
 
-    #[SkipReason(when: 'The video has no PGS subtitle track.')]
-    private const string NO_PICTURES = 'The video has no PGS subtitle track';
+    #[SkipReason(when: 'The video has no picture subtitle track.')]
+    private const string NO_PICTURES = 'The video has no picture subtitle track';
 
-    #[SkipReason(when: 'No PGS track of the video can be read: its language has no installed model, it is tagged undetermined, *Track Languages to Convert* leaves it out, or an SRT file of its name is already beside the video. A line for each track says which.', blocked: true)]
-    private const string NONE_READABLE = 'No PGS subtitle track of the video can be converted';
+    #[SkipReason(when: 'No picture subtitle track of the video can be read: its language has no installed model, it is tagged undetermined, *Track Languages to Convert* leaves it out, it is a DVB subtitle, or an SRT file of its name is already beside the video. A line for each track says which.', blocked: true)]
+    private const string NONE_READABLE = 'No picture subtitle track of the video can be converted';
+
+    /** The Matroska codec id of a DVB subtitle, which the task names and leaves. */
+    private const string DVB_CODEC = 'S_DVBSUB';
 
     public function __construct(
         Config $config,
@@ -154,7 +162,7 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
         parent::__construct($config, $logger, $resultHandler);
     }
 
-    /** A run reads only the videos whose MediaInfo lists a PGS track. */
+    /** A run reads only the videos whose MediaInfo lists a PGS, VobSub, or DVB track, so a DVB track is named with its reason. */
     #[\Override]
     public function getDefaultSearchMode(): string
     {
@@ -165,7 +173,7 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
     public function getSearchQuery(): ?BuiltQuery
     {
         return $this->liveFileQuery->select(
-            $this->liveFileQuery->hasTrack('mediainfo_text_tracks', 'mt', SqlFragment::raw("mt.format = 'PGS'")),
+            $this->liveFileQuery->hasTrack('mediainfo_text_tracks', 'mt', SqlFragment::raw("mt.format IN ('PGS', 'VobSub', 'DVB Subtitle')")),
             new SqlPlaceholderAllocator(),
         );
     }
@@ -183,7 +191,8 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
         }
         /** @var SubtitleTrackCollection $tracks */
         $tracks = $tracksResult->getValue();
-        $pictures = $tracks->filter(static fn(SubtitleTrack $track): bool => SubtitleFormat::fromExtension($track->getExtension()) === SubtitleFormat::Pgs);
+        $pictures = $tracks->filter(static fn(SubtitleTrack $track): bool => in_array(SubtitleFormat::fromExtension($track->getExtension()), [SubtitleFormat::Pgs, SubtitleFormat::VobSub], true)
+            || strtoupper($track->getCodecId()) === self::DVB_CODEC);
         if ($pictures->isEmpty()) {
             return ItemResult::unchanged(TaskSkip::of(self::NO_PICTURES));
         }
@@ -268,6 +277,14 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
         $taken = [];
         foreach ($pictures as $track) {
             $name = self::trackName($track);
+            if (strtoupper($track->getCodecId()) === self::DVB_CODEC) {
+                $notes[] = $name . ' is a DVB subtitle, which Tabularr does not read, because Tesseract misreads its punctuation more often than that of a Blu-ray or DVD subtitle.';
+                continue;
+            }
+            if (SubtitleFormat::fromExtension($track->getExtension()) === SubtitleFormat::VobSub && !$this->isMatroska($taskRunFile)) {
+                $notes[] = $name . ' is a VobSub subtitle, which Tabularr reads only from an MKV file.';
+                continue;
+            }
             if (LanguageTagChecker::isUntagged($track->getLanguageTag())) {
                 $notes[] = $name . ' is tagged undetermined, so Tabularr does not know which language to read it in. Set Languages of Undetermined Subtitle Tracks reads its language.';
                 continue;

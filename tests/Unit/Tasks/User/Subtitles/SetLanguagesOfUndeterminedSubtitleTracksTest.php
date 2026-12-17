@@ -170,14 +170,30 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
         self::assertSame([], $this->pictureReads);
     }
 
-    /** A VobSub track has no reader, so it keeps its tag even while Tesseract runs. */
-    public function testAVobSubTrackKeepsItsTagWhileTesseractRuns(): void
+    /** A VobSub track of an MKV is read as a PGS track is, and takes the language its pictures read as. */
+    public function testAVobSubTrackOfAnMkvTakesTheLanguageItsPicturesReadAs(): void
     {
         $this->tesseract = true;
-        $outcome = $this->runOn('Movie.mkv', [$this->track(4, 'und', '', 'sub', isText: false)]);
+        $this->pictureText = self::cueTextOf(self::english());
+
+        $outcome = $this->runOn('Movie.mkv', [$this->track(4, 'und', 'idx', 'idx', uid: '9004', isText: false)]);
+
+        self::assertTrue($outcome->changed);
+        self::assertSame([['track' => '9004', 'language' => 'en']], $this->mkvLanguages);
+    }
+
+    /** A DVB track has no reader, so it keeps its tag even while Tesseract runs. */
+    public function testADvbTrackKeepsItsTagWhileTesseractRuns(): void
+    {
+        $this->tesseract = true;
+        $dvb = $this->track(4, 'und', '', 'bin', isText: false);
+        $dvb->setExtension('');
+        $dvb->setCodecId('S_DVBSUB');
+
+        $outcome = $this->runOn('Movie.mkv', [$dvb]);
 
         self::assertTrue($outcome->isSkipped());
-        self::assertSame('Subtitle 4 is a picture subtitle (VobSub), which has no text to read, so it stays undetermined.', self::lines($outcome)[0] ?? '');
+        self::assertSame('Subtitle 4 is a picture subtitle (DVB), which Tabularr does not read, so it stays undetermined.', self::lines($outcome)[0] ?? '');
         self::assertSame([], $this->pictureReads);
     }
 
@@ -318,11 +334,17 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
         $availability = ToolAvailabilityFactory::configured(['tesseract' => $this->tesseract ? $this->plantedTesseract() : $this->dir . '/no-such-folder/tesseract']);
         $catalog = new OcrModelCatalog(['eng' => ['English', hash('sha256', 'model'), 5, OcrModelSet::English]]);
         $ocr = self::createStub(PictureSubtitleOcr::class);
-        $ocr->method('sample')->willReturnCallback(function (string $path, array $models, int $count): Result {
-            $this->pictureReads[] = ['models' => array_map(static fn(OcrModel $model): string => $model->code, $models), 'cues' => $count];
+        $ocr->method('sample')->willReturnCallback(
+            function (string $path, array $models, int $count): Result {
+                $codes = [];
+                foreach ($models as $model) {
+                    $codes[] = $model instanceof OcrModel ? $model->code : '';
+                }
+                $this->pictureReads[] = ['models' => $codes, 'cues' => $count];
 
-            return Result::successWithArray(['text' => $this->pictureText, 'cues' => $count]);
-        });
+                return Result::successWithArray(['text' => $this->pictureText, 'cues' => $count]);
+            },
+        );
 
         return new SetLanguagesOfUndeterminedSubtitleTracks(
             $config,

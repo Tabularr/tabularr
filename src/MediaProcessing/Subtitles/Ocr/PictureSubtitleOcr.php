@@ -13,7 +13,8 @@ use App\Tools\Provisioning\OcrModel;
 use App\Tools\Provisioning\OcrModels;
 
 /**
- * Turns a PGS picture subtitle into text: {@see PgsReader} draws each cue, {@see TesseractReader}
+ * Turns a picture subtitle into text: {@see PgsReader} draws each cue of a Blu-ray's PGS file and
+ * {@see VobSubReader} each cue of a DVD's `.idx` and `.sub` files, {@see TesseractReader}
  * reads it with a language model Tabularr downloaded, and {@see OcrRepairs} repairs what Tesseract
  * misreads. The task that converts a track writes the cues as SRT, and the task that sets the
  * language of an undetermined track reads a sample of its cues with every installed model at once.
@@ -25,20 +26,21 @@ class PictureSubtitleOcr
 {
     public function __construct(
         private readonly PgsReader $pgsReader,
+        private readonly VobSubReader $vobSubReader,
         private readonly TesseractReader $tesseract,
         private readonly ResultHandler $resultHandler,
     ) {}
 
     /**
-     * The cues of a PGS file, each with the text Tesseract read and the repairs made, and the
+     * The cues of a PGS file, or of a VobSub `.idx` file and the `.sub` file beside it, each with the text Tesseract read and the repairs made, and the
      * number of cues it read no text in, which are left out.
      *
      * @param null|callable(int, int): void $onRead Cues read so far, and the cues of the file.
      * @return Result<array{cues: list<array{0: int, 1: int, 2: string}>, unread: int}>
      */
-    public function read(string $supPath, OcrModel $model, ?callable $onRead = null): Result
+    public function read(string $path, OcrModel $model, ?callable $onRead = null): Result
     {
-        $cues = $this->cues($supPath);
+        $cues = $this->cues($path);
         if ($cues instanceof Result) {
             return $cues;
         }
@@ -73,9 +75,9 @@ class PictureSubtitleOcr
      * @param non-empty-list<OcrModel> $models
      * @return Result<array{text: string, cues: int}>
      */
-    public function sample(string $supPath, array $models, int $count): Result
+    public function sample(string $path, array $models, int $count): Result
     {
-        $cues = $this->cues($supPath);
+        $cues = $this->cues($path);
         if ($cues instanceof Result) {
             return $cues;
         }
@@ -105,14 +107,27 @@ class PictureSubtitleOcr
         return implode("\n", $blocks);
     }
 
-    /** @return list<PictureCue>|Result<never> */
-    private function cues(string $supPath): array|Result
+    /**
+     * The cues of a PGS file, or of a VobSub `.idx` file with the `.sub` file mkvextract writes
+     * beside it.
+     *
+     * @return list<PictureCue>|Result<never>
+     */
+    private function cues(string $path): array|Result
     {
-        $bytes = @file_get_contents(WindowsLongPath::forPhp($supPath));
+        $bytes = @file_get_contents(WindowsLongPath::forPhp($path));
         if ($bytes === false) {
             return Result::fileSystemFailure('Could not read the extracted picture subtitle.')->withCategory(LogCategory::forClass(self::class));
         }
-        $cues = $this->pgsReader->read($bytes);
+        if (strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'idx') {
+            $sub = @file_get_contents(WindowsLongPath::forPhp(substr($path, 0, -3) . 'sub'));
+            if ($sub === false) {
+                return Result::fileSystemFailure('Could not read the extracted picture subtitle.')->withCategory(LogCategory::forClass(self::class));
+            }
+            $cues = $this->vobSubReader->read($bytes, $sub);
+        } else {
+            $cues = $this->pgsReader->read($bytes);
+        }
         if (is_string($cues)) {
             return Result::parsingFailure('Could not read the picture subtitle, because ' . $cues . '.')->withCategory(LogCategory::forClass(self::class));
         }
