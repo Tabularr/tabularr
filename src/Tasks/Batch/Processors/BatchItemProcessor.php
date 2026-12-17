@@ -145,9 +145,9 @@ class BatchItemProcessor
      * Per-run identity map for the run's target directories
      * ({@see MediaFileScopeRepository::findLiveFilesByPathPrefix()}), keyed by file_path. One
      * range scan replaces the per-file identity SELECT for every already-tracked file. Null
-     * when the run has no directory scope or the scope exceeds
-     * {@see SettingsRegistry::TASK_IDENTITY_PREFETCH_MAX_ROWS}, and the per-file
-     * {@see LiveFileRegistrar::register()} lookup then carries the run. That lookup is also
+     * when the run has no directory scope, the scope exceeds
+     * {@see SettingsRegistry::TASK_IDENTITY_PREFETCH_MAX_ROWS}, or the task writes no files,
+     * and the per-file {@see LiveFileRegistrar::register()} lookup then carries the run. That lookup is also
      * the fallback for a path missing from the map, such as a file created after the
      * snapshot or a row the identity JOINs exclude.
      *
@@ -1265,6 +1265,15 @@ class BatchItemProcessor
     {
         $directories = $this->runOptions->getDirectories();
         if ($directories === []) {
+            return null;
+        }
+
+        // A task that writes no files, such as a Find task, looks each file up on its own. The
+        // map cost it more than it saved: on a 95,244-file library Find Mixed Release Groups took
+        // a 232.7 MB heap and 28.7 to 33.3 s with it, and 138.3 MB and 26.4 to 26.9 s without.
+        if ($this->task !== null && !$this->task->writesFiles) {
+            $this->logger->debug('Identity prefetch is skipped because the task writes no files.', LogCategory::forClass(self::class));
+
             return null;
         }
 

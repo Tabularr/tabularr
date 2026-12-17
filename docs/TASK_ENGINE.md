@@ -1022,10 +1022,12 @@ program folder's `runtime/frankenphp`, and every spawn and the worker's start ba
    sidecar out of its files, because the video's rename moves the sidecar before the run would
    reach it.
 3. `BatchFileDiscoverer` walks the targets, queries the library, or asks the task, as
-   [SEARCH_MODE.md](SEARCH_MODE.md) describes. A named file that is not at its path is left out
-   of the run and reported as not found, except one the task says is somewhere else now, which
-   stays an item under its own path, so its row is the one the run books, and the run checks the
-   file where it is. Before the run starts, the adapter records
+   [SEARCH_MODE.md](SEARCH_MODE.md) describes. A named file that is not at its path is reported
+   as not found, except one the task says is somewhere else now, which stays an item under its own
+   path, so its row is the one the run books, and the run checks the file where it is. In a run the
+   worker starts, a named file that nothing is at is an item after the files the task took, so the
+   item check lists it as a row "File not found", skipped and blocked, while the command line
+   names it in the closing line and fails it, as `CommandLineFailedFileTest` holds. Before the run starts, the adapter records
    whether a person, a schedule, or the CLI started it, from the job's origin, because the File
    List Source option's Automatic walks the disk for every other run. The trigger source labels
    the run, so an API call labeled `manual` still walks, and it decides one other thing: a
@@ -1993,6 +1995,16 @@ such as `LibraryScanSystemTask`. JavaScript reads keys from the `#task-keys` map
 renders from `TaskKeyRoles`, through `taskKey(role)` in `dom.js`. `runtime.tasks` holds the
 same names for SQL, so a query joins it to read a label. CODING_STANDARDS "Task identity"
 states the rule and what enforces it.
+
+The web server and the background runner, which start every run, bring `runtime.tasks` up to
+the registry when they boot, through `TaskCatalogTable::sync()`, and the same call writes
+`TaskDefinitionCache`, the user tasks' definitions as read from their classes, to a file under
+the data root's `runtime` folder. A task worker does neither. It reads the user tasks'
+definitions from that file, so it loads only the class of the run it runs, and of each run it
+takes from the queue after it, rather than every task class, which cost every run about 11 MB
+of PHP memory on a lab guest. The file names the code it was read from, the program folder, the
+version, and a hash of every user task file, so a worker whose code differs reads every class
+as before.
 
 The letter in every key stops `json_decode()` and PHP array keys from turning a key such as
 `12345678` into an integer. `tools/task-keys.json` records every key ever issued and lists

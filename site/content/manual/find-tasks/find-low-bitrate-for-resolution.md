@@ -34,7 +34,7 @@ A video's bitrate is how much data it uses for each second of picture, measured 
 5. It takes the figure for the resolution from the options, which are for H.264, and for an HEVC, AV1, or VP9 video it takes that codec's share of the figure.
 6. A video under the figure is listed as *Low bitrate*, with its share of the figure under *Share of the lowest bitrate*. Any other video is listed as *Enough bitrate*.
 
-The results add the columns *Video Bitrate*, *Lowest Bitrate*, and *Share of Lowest*, sorted with the lowest share first.
+The results add the columns *Video Bitrate*, *Lowest Bitrate*, and *Share of Lowest %*, sorted with the lowest share first.
 
 ### Undo
 

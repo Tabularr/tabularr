@@ -62,13 +62,9 @@ A mixed video is partly interlaced and partly progressive, as a television recor
 
 ## Pitfalls and quirks
 
-### A film on a DVD
-
-Many DVDs of films store progressive frames with a flag that tells the player to show them as interlaced fields, which is called telecine or pulldown. MediaInfo reads such a video as progressive, so the task does not list it, and a player shows it well without deinterlacing.
-
 ### A video with no scan type
 
-MediaInfo does not give every codec a scan type. A video it gives none is skipped as "MediaInfo gives the video no scan type", and the task monitor lists it under *Blocked*, because nobody knows whether it is interlaced.
+MediaInfo does not give every codec a scan type. AV1, VP9, and VP8 have no interlaced form, so a video in one of them is listed as *Progressive*. MediaInfo gives no HEVC video a scan type, an HEVC coded as interlaced fields included, and FFmpeg's FFprobe cannot tell either. A run that names an HEVC file skips it as "MediaInfo gives the video no scan type", and the task monitor lists it under *Blocked*, because nobody knows whether it is interlaced. A run over a library passes HEVC videos by, because the library holds no scan type to find them by.
 
 ## Examples
 

@@ -137,6 +137,34 @@ final class TaskJobRepositoryTest extends TestCase
         putenv('TASK_JOB_ID');
     }
 
+    /**
+     * The memory panel's worker rows: a worker names the run it holds by its task's name, a run of
+     * a key no task ever had by its number alone, and a worker whose runs have all ended says it is
+     * between runs. A finished run's row keeps its worker's process ID, which the system may have
+     * given to a new worker since, so only a run that has not ended names its worker.
+     */
+    public function testEachTaskWorkerIsNamedByTheRunItHolds(): void
+    {
+        $registry = new TaskRegistry();
+        $scanKey = TaskKeys::scan('scan');
+        $this->db->exec('DELETE FROM jobs');
+        $this->db->exec("INSERT INTO jobs (id, task_key, status, worker_pid) VALUES
+            (45934, '" . $scanKey . "', 'running', 501),
+            (45935, 'no-such-task', 'starting', 502),
+            (45900, '" . $scanKey . "', 'completed', 503),
+            (45901, '" . $scanKey . "', 'cancel_requested', 504)");
+
+        $names = new \App\Tasks\Jobs\TaskWorkerRunNames($this->repo, $registry, new \App\Core\Utils\ResultHandler(self::createStub(LoggerInterface::class)));
+
+        self::assertSame([
+            501 => 'Library Scan (run #45934)',
+            502 => 'run #45935',
+            503 => 'between runs',
+            504 => 'Library Scan (run #45901)',
+        ], $names->describe([501, 502, 503, 504]));
+        self::assertSame([], $names->describe([]));
+    }
+
     public function testNewerCompletedRunSharesTheTaskAndUnorderedScope(): void
     {
         $job = self::assertSucceeded(TaskJob::fromRow([
