@@ -33,7 +33,7 @@ The task takes the album's cover and writes it into each music file of the album
 2. It reads the tags of each file. With *Existing Covers* at *Skip*, a file that already holds a cover is passed over.
 3. It takes the cover from *Cover Source*. *Folder Image First* reads the album folder as it is now for `cover.jpg`, `cover.jpeg`, `cover.png`, `folder.jpg`, `folder.jpeg`, or `folder.png`, and then the folder of the file, which on an album of several discs may hold its own. With no image there, it asks the artwork sources as {task:bb911f39} does, the media managers and media servers in the order of {setting:metadata.source_precedence} and then the metadata providers, and last it takes the cover already embedded in another file of the album.
 4. A cover larger than *Largest Cover Size* is scaled down with FFmpeg to that many pixels on its longer side and saved as a JPEG. A cover in a format other than JPEG or PNG, such as WebP, is saved as a JPEG too, because most players show only those two. A PNG with transparent parts stays a PNG.
-5. It writes a copy of the file with the cover in the place each format keeps one: a picture block in FLAC, a picture comment in Ogg and Opus, an `APIC` frame in MP3, WAV, and AIFF, the `covr` item in M4A, a `Cover Art (Front)` item in WavPack, Monkey's Audio, Musepack, and TAK, and a `WM/Picture` attribute in WMA. The audio is copied byte for byte, and every other tag stays as it was.
+5. It writes a copy of the file with the cover in the place each format keeps one: a picture block in FLAC, a picture comment in Ogg and Opus, an `APIC` frame in MP3, WAV, AIFF, and DSF, the `covr` item in M4A, a `Cover Art (Front)` item in WavPack, Monkey's Audio, Musepack, and TAK, and a `WM/Picture` attribute in WMA. The audio is copied byte for byte, and every other tag stays as it was.
 6. It reads the copy back to check the cover is there, and the copy takes the file's place.
 
 ### Undo
@@ -81,10 +81,6 @@ With *Finished Output* at *Wait When Unsure*, a file waits in *Staged Files* whe
 ### A guessed match writes no cover
 
 When the only match of the album is one a metadata provider found by searching its name, the task writes no cover from the artwork sources until you confirm the match, because the cover may be another album's. An image in the album folder is still written.
-
-### A Musepack, Speex, TAK, OptimFROG, or M4B file is not in the library
-
-The library takes a file by its extension, and `.mpc`, `.spx`, `.tak`, `.ofr`, and `.m4b` are not in the `audio` group, so a scan passes those files over and the task never sees them. Add the extensions to the `audio` group in [Extension Groups](/manual/settings/scanning#extension-groups) on {page:Settings.Scanning}, scan the library again, and run the task.
 
 ## Examples
 

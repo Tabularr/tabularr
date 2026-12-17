@@ -92,6 +92,13 @@ class FileTypeService
         'wv'      => [self::CATEGORY_AUDIO, 'WavPack Audio'],
         'ape'     => [self::CATEGORY_AUDIO, "Monkey's Audio"],
         'mp2'     => [self::CATEGORY_AUDIO, 'MPEG Layer II Audio'],
+        'mpc'     => [self::CATEGORY_AUDIO, 'Musepack Audio'],
+        'spx'     => [self::CATEGORY_AUDIO, 'Speex Audio'],
+        'tak'     => [self::CATEGORY_AUDIO, 'TAK Audio'],
+        'ofr'     => [self::CATEGORY_AUDIO, 'OptimFROG Audio'],
+        'm4b'     => [self::CATEGORY_AUDIO, 'Audiobook (M4B)'],
+        'aifc'    => [self::CATEGORY_AUDIO, 'AIFF-C Audio'],
+        'dsf'     => [self::CATEGORY_AUDIO, 'DSD Audio (DSF)'],
 
         // Image
         'jpg'     => [self::CATEGORY_IMAGE, 'JPEG Image'],

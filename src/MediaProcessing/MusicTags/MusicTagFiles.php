@@ -144,6 +144,7 @@ class MusicTagFiles
             $format->keepsApeTag() => new ApeContainer(),
             $format === MusicTagFormat::Wave, $format === MusicTagFormat::Aiff => new ChunkContainer(),
             $format === MusicTagFormat::Asf => new AsfContainer(),
+            $format === MusicTagFormat::Dsf => new DsfContainer(),
             default => null,
         };
     }
