@@ -57,12 +57,12 @@ final class RereadReleaseFactsSystemTaskTest extends TestCase
         self::assertSame([0, 9, 21], $cursors);
         self::assertSame([
             ['running', $percentages[0], 'Reading release facts from filenames.'],
-            ['running', $percentages[1], sprintf('Read release facts for 2 of %d files.', $total)],
-            ['running', $percentages[2], sprintf('Read release facts for 4 of %d files.', $total)],
+            ['running', $percentages[1], 'Reading the release facts of the files.'],
+            ['running', $percentages[2], 'Reading the release facts of the files.'],
         ], $events);
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Release facts updated for 4 files.', $outcome->terminalMessage());
+        self::assertSame('4 files updated.', $outcome->terminalMessage());
     }
 
     /** @return iterable<string, array{string}> */
@@ -136,6 +136,6 @@ final class RereadReleaseFactsSystemTaskTest extends TestCase
         ], $stored);
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Release facts updated for 2 files.', $outcome->terminalMessage());
+        self::assertSame('2 files updated.', $outcome->terminalMessage());
     }
 }
