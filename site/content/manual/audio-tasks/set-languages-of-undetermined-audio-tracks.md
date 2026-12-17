@@ -111,5 +111,5 @@ An American film whose one undetermined track Radarr lists in German, because th
 
 ```text title="Result"
 Left 1 audio track undetermined, for the reason the report gives
-Left Undetermined, Audio 1, AC-3 undetermined. The title's original language is English, but the media manager lists the file in German.
+Left Audio 1, AC-3 undetermined. The title's original language is English, but the media manager lists the file in German.
 ```

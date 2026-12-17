@@ -54,16 +54,19 @@ final class TrackPropertyTasksTest extends TestCase
     /** @var list<string> */
     private array $ffmpegEdits = [];
 
+    /** @var array<string, array<string, bool|string|null>> the flags the file itself holds, as mkvmerge reads them */
+    private array $inTheFile = [];
+
     private static function audio(int $order, string $language, string $title = '', ?bool $default = null, string $serviceKind = '', string $format = 'AC-3'): MediaInfoAudio
     {
         return new MediaInfoAudio(streamOrder: $order, streamKindOrder: $order - 1, uniqueId: (string) (100 + $order), format: $format, channels: 6, title: $title, language: $language, serviceKind: $serviceKind === '' ? null : $serviceKind, default: $default, forced: false);
     }
 
     /** @param list<MediaInfoAudio> $audio @param list<MediaInfoText> $text */
-    private static function record(array $audio, array $text = []): MediaInfoRecord
+    private static function record(array $audio, array $text = [], string $version = '26.05'): MediaInfoRecord
     {
         return new MediaInfoRecord(
-            general: new MediaInfoGeneral(mediainfoVersion: '26.05'),
+            general: new MediaInfoGeneral(mediainfoVersion: $version),
             videoTracks: [new MediaInfoVideo(streamOrder: 0, uniqueId: '100', default: true, forced: false)],
             audioTracks: $audio,
             textTracks: $text,
@@ -95,7 +98,7 @@ final class TrackPropertyTasksTest extends TestCase
             return $dry ? Result::dryRunNoOp('Dry run.') : Result::success();
         });
         $recorder = self::createStub(TrackPropertyRecorder::class);
-        $recorder->method('read')->willReturn(Result::successWithArray([]));
+        $recorder->method('read')->willReturnCallback(fn(): Result => Result::successWithArray($this->inTheFile));
         $normalizer = new TrackLanguageNormalizer(new LanguageUtils());
 
         return new TrackEditApplier($mkv, self::createStub(MkvMergeProcessor::class), $ffmpeg, self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class), $recorder, $normalizer, new TrackSourceMatcher($normalizer));
@@ -141,7 +144,9 @@ final class TrackPropertyTasksTest extends TestCase
         $utils = new LanguageUtils();
         $options_ = new TaskRunOptions();
         $options_->initialize($options);
-        $task = new MarkCommentaryTracks($config, $logger, new ResultHandler($logger), $media, new TrackSnapshotService(new TrackLanguageNormalizer($utils)), self::files(null), $this->applier($dry), $utils, $options_, \Tests\Support\Tasks\LiveFileQueryFactory::create());
+        $recorder = self::createStub(TrackPropertyRecorder::class);
+        $recorder->method('read')->willReturnCallback(fn(): Result => Result::successWithArray($this->inTheFile));
+        $task = new MarkCommentaryTracks($config, $logger, new ResultHandler($logger), $media, new TrackSnapshotService(new TrackLanguageNormalizer($utils)), self::files(null), $this->applier($dry), $recorder, $utils, $options_, \Tests\Support\Tasks\LiveFileQueryFactory::create());
 
         return $task->processItem(self::file($name));
     }
@@ -217,6 +222,30 @@ final class TrackPropertyTasksTest extends TestCase
         self::outcome($this->mark($record));
 
         self::assertSame(['103 commentary=1'], $this->set);
+    }
+
+    /**
+     * MediaInfo before 26.05 reads no flag of a Matroska track, so on lab guest 1392 a second run
+     * reported "Marked 2 tracks" where it wrote one. The task reads the file's own flags then, and
+     * counts only the tracks it marks.
+     */
+    public function testAFlagMediaInfoCannotReadIsReadFromTheFileBeforeTheCount(): void
+    {
+        $this->inTheFile = ['102' => ['commentary' => true], '103' => ['commentary' => false]];
+        $record = self::record(
+            [self::audio(1, 'en', 'English', default: true), self::audio(2, 'en', 'Commentary', default: false)],
+            [new MediaInfoText(streamOrder: 3, streamKindOrder: 0, uniqueId: '103', format: 'UTF-8', title: 'Commentary', language: 'en', default: false, forced: false)],
+            '25.04',
+        );
+
+        $outcome = self::outcome($this->mark($record, ['include_subtitles' => true]));
+        self::assertSame('Marked 1 track as commentary', $outcome->report?->summary);
+        self::assertSame(['103 commentary=1'], $this->set);
+
+        $this->inTheFile['103']['commentary'] = true;
+        $already = self::outcome($this->mark($record, ['include_subtitles' => true]));
+        self::assertSame('Every commentary track is already marked', $already->report?->summary);
+        $this->inTheFile = [];
     }
 
     public function testEveryLanguagesWordFindsItsCommentaryInAnyCase(): void

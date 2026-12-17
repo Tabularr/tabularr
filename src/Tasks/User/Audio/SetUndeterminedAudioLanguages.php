@@ -260,12 +260,12 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
             implode(' and ', $languages),
         ))->withDetail(FileReportDetail::tags($verb, array_map(fn(UndeterminedLanguage $answer): array => [
             'text' => TrackLabel::language($this->languageUtils, (string) $answer->language),
-            'title' => TrackLabel::line($this->languageUtils, $answer->track) . ($answer->confirmed ? '. The media manager lists the file in this language' : '. Nothing confirms this language'),
+            'title' => TrackLabel::place($answer->track) . ($answer->confirmed ? '. The media manager lists the file in this language' : '. Nothing confirms this language'),
         ], $set), FileReportTagTone::Changed));
         foreach ($set as $answer) {
             if (!$answer->confirmed) {
                 $report = $report->withDetail(FileReportDetail::text(
-                    ($dryRun ? 'Would set ' : 'Set ') . TrackLabel::line($this->languageUtils, $answer->track) . ' to ' . TrackLabel::language($this->languageUtils, (string) $answer->language)
+                    ($dryRun ? 'Would set ' : 'Set ') . TrackLabel::place($answer->track) . ' to ' . TrackLabel::language($this->languageUtils, (string) $answer->language)
                     . ', which nothing confirms, because ' . $answer->why . '.',
                 ));
             }
@@ -289,7 +289,7 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
     {
         $lines = [];
         foreach ($left as $answer) {
-            $track = TrackLabel::line($this->languageUtils, $answer->track);
+            $track = TrackLabel::place($answer->track);
             $line = match (true) {
                 $answer->language === null => 'Left ' . $track . ' undetermined, because ' . $answer->why . '.',
                 $answer->contradicted => 'Left ' . $track . ' undetermined. The title\'s original language is '

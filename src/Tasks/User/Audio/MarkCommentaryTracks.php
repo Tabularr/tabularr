@@ -23,6 +23,7 @@ use App\Library\Files\MediaFileRepository;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Pipeline\Processors\MkvPropEditProcessor;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
@@ -47,6 +48,7 @@ use App\Tasks\TrackEdit\TrackFileSnapshot;
 use App\Tasks\TrackEdit\TrackFlagState;
 use App\Tasks\TrackEdit\TrackLabel;
 use App\Tasks\TrackEdit\TrackPropertyEdit;
+use App\Tasks\TrackEdit\TrackPropertyRecorder;
 use App\Tasks\TrackEdit\TrackSnapshot;
 use App\Tasks\TrackEdit\TrackSnapshotService;
 
@@ -140,6 +142,7 @@ class MarkCommentaryTracks extends AbstractBatchProcessor
         private readonly TrackSnapshotService $snapshots,
         private readonly MediaFileRepository $files,
         private readonly TrackEditApplier $applier,
+        private readonly TrackPropertyRecorder $trackProperties,
         private readonly LanguageUtils $languageUtils,
         private readonly TaskRunOptions $taskRunOptions,
         private readonly LiveFileQuery $liveFileQuery,
@@ -203,6 +206,10 @@ class MarkCommentaryTracks extends AbstractBatchProcessor
         $file = $snapshot->getValue();
 
         $words = $this->titleWords();
+        $inTheFile = $this->flagsInTheFile($taskRunFile, $file, $words);
+        if ($inTheFile->isFailure()) {
+            return $inTheFile;
+        }
         $toMark = [];
         $already = [];
         $left = [];
@@ -211,7 +218,8 @@ class MarkCommentaryTracks extends AbstractBatchProcessor
             if (!$this->looksAt($track) || !self::namesACommentary($track->title, $words)) {
                 continue;
             }
-            if ($track->flag('commentary') === TrackFlagState::KnownTrue) {
+            if ($track->flag('commentary') === TrackFlagState::KnownTrue
+                || ($inTheFile->getValue()[MkvPropEditProcessor::trackKey($track->uid, $track->streamOrder + 1)]['commentary'] ?? null) === true) {
                 $already[] = $track;
                 continue;
             }
@@ -329,6 +337,31 @@ class MarkCommentaryTracks extends AbstractBatchProcessor
         }
 
         return $found;
+    }
+
+    /**
+     * The flags the file itself holds, as mkvmerge reads them, when MediaInfo could not report the
+     * commentary flag of a track the run would mark, as MediaInfo before 26.05 reports no flag of a
+     * Matroska track. Without them a track marked by an earlier run would be counted again. An
+     * empty list where MediaInfo reports the flags, or no track names a commentary.
+     *
+     * @param list<string> $words
+     * @return Result<array<array-key, array<string, bool|string|null>>>
+     */
+    private function flagsInTheFile(TaskRunFile $taskRunFile, TrackFileSnapshot $file, array $words): Result
+    {
+        $unknown = array_any($file->tracks, fn(TrackSnapshot $track): bool => $this->looksAt($track)
+            && $track->flag('commentary') === TrackFlagState::Unknown
+            && self::namesACommentary($track->title, $words));
+        if (!$unknown || strtolower($taskRunFile->getExtension()) !== 'mkv') {
+            return Result::successWithArray([]);
+        }
+        $read = $this->trackProperties->read($taskRunFile->getRealPath())->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return Result::commandFailure('Could not read the track flags')->withCause($read);
+        }
+
+        return $read;
     }
 
     private function looksAt(TrackSnapshot $track): bool

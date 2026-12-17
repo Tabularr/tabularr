@@ -43,8 +43,8 @@ final class TrackLabel
         return $name !== '' ? $name : strtoupper($code);
     }
 
-    /** The track's kind and place among the tracks of its kind, its format, and its title. */
-    private static function place(TrackSnapshot $track): string
+    /** The track's kind and place among the tracks of its kind, its format, and its title, as "Audio 2, DTS". */
+    public static function place(TrackSnapshot $track): string
     {
         $kind = match ($track->streamKind) {
             StreamKind::Audio => 'Audio',

@@ -21,10 +21,26 @@ final class AddedAudioArgumentsTest extends TestCase
         self::assertSame([
             '-map', '0:v?', '-map', '0:a?', '-map', '0:a:1',
             '-map', '0:s?', '-map', '0:d?', '-map', '0:t?', '-c', 'copy',
-            '-map_metadata:s:a:2', '-1', '-c:a:2', 'aac', '-b:a:2', '192k', '-ac:a:2', '2',
-            '-metadata:s:a:2', 'language=eng', '-metadata:s:a:2', 'title=', '-disposition:a:2', '0',
+            '-c:a:2', 'aac', '-b:a:2', '192k', '-ac:a:2', '2',
+            '-metadata:s:a:2', 'language=eng', '-metadata:s:a:2', 'title=',
+            '-metadata:s:a:2', 'BPS=', '-metadata:s:a:2', 'DURATION=', '-metadata:s:a:2', 'NUMBER_OF_FRAMES=',
+            '-metadata:s:a:2', 'NUMBER_OF_BYTES=', '-metadata:s:a:2', '_STATISTICS_TAGS=',
+            '-metadata:s:a:2', '_STATISTICS_WRITING_APP=', '-metadata:s:a:2', '_STATISTICS_WRITING_DATE_UTC=',
+            '-disposition:a:2', '0',
             '-max_muxing_queue_size', '9999',
         ], FfmpegProcessor::addedAudioArguments(2, [new AddedAudioTrack(1, 'aac', 2, 192, 'eng')]));
+    }
+
+    /**
+     * A stream metadata map of its own stops FFmpeg copying the metadata of every other stream, which
+     * on lab guest 1392 took the language and the title off each audio and subtitle track the file
+     * already had, so the new track's own tags are said one by one instead.
+     */
+    public function testNoMetadataMapTakesTheTagsOffTheOtherTracks(): void
+    {
+        $arguments = FfmpegProcessor::addedAudioArguments(2, [new AddedAudioTrack(1, 'aac', 2, 192, 'eng')]);
+
+        self::assertSame([], array_values(array_filter($arguments, static fn(string $argument): bool => str_starts_with($argument, '-map_metadata'))));
     }
 
     public function testAFilterARateAndATitleAreWrittenAndADefaultTrackTakesTheDefaultFromTheOthers(): void
@@ -45,9 +61,9 @@ final class AddedAudioArgumentsTest extends TestCase
         }
     }
 
-    public function testATrackWithNoLanguageIsGivenNone(): void
+    public function testATrackWithNoLanguageIsUndetermined(): void
     {
-        self::assertNotContains('language=', FfmpegProcessor::addedAudioArguments(1, [new AddedAudioTrack(0, 'aac', 2, 192, '')]));
+        self::assertContains('language=und', FfmpegProcessor::addedAudioArguments(1, [new AddedAudioTrack(0, 'aac', 2, 192, '')]));
     }
 
     public function testTwoNewTracksTakeTheNextTwoPlaces(): void

@@ -39,6 +39,11 @@ class FfmpegProcessor implements RemuxProcessorInterface
     /** The MediaInfo layout of a 5.1 AAC track that many players map to the wrong speakers. */
     public const string AAC_INCOMPATIBLE_LAYOUT = 'L R C Cb Lb Rb';
 
+    /** The statistics tags mkvmerge writes on each track of an MKV, which describe that track alone. */
+    private const array MKVMERGE_STATISTICS_TAGS = [
+        'BPS', 'DURATION', 'NUMBER_OF_FRAMES', 'NUMBER_OF_BYTES', '_STATISTICS_TAGS', '_STATISTICS_WRITING_APP', '_STATISTICS_WRITING_DATE_UTC',
+    ];
+
     private string $tempFile;
     private bool $isDryRun = false;
     private bool $ignoreErrors = false;
@@ -480,6 +485,9 @@ class FfmpegProcessor implements RemuxProcessorInterface
             ->with('-y', '-i', $taskRunFile->getRealPath())
             ->withAll(self::addedAudioArguments($audioCount, $added))
             ->withWhen($this->isMp4FamilyContainer($this->tempExtension()) || $this->tempExtension() === 'mov', '-movflags', '+faststart')
+            // FFmpeg writes a file named .m4v with its iPod muxer, which refuses an E-AC-3 or a DTS
+            // track an M4V can hold, so it is written as the MP4 it is.
+            ->withWhen($this->tempExtension() === 'm4v', '-f', 'mp4')
             ->with($this->tempFile);
         // An MP4 keeps each copied track's title through Mp4StreamCopy, which reads the maps and
         // would give a new track its source's title, so the new tracks' titles are said again after it.
@@ -518,10 +526,12 @@ class FfmpegProcessor implements RemuxProcessorInterface
      * The FFmpeg arguments between the input and the output that copy every stream and add
      * `$added` after the file's own audio tracks. It is pure.
      *
-     * Each new track takes no metadata from its source, so it carries no copy of the source's
-     * title or of the statistics mkvmerge wrote for it, and takes only the language and the title
-     * given here. It is not a Default track unless it is asked to be, and then no other audio
-     * track stays one.
+     * FFmpeg copies a source's tags onto a stream made from it, so each new track has the title
+     * given here, its source's language, or `und` for a source with none, and none of the
+     * statistics mkvmerge wrote for its source, which would give it the source's bit rate and
+     * size. Each is said on its own, because a stream metadata map, even one for the new track
+     * alone, stops FFmpeg copying the tags of every other stream. It is not a Default track unless
+     * it is asked to be, and then no other audio track stays one.
      *
      * @param list<AddedAudioTrack> $added
      * @return list<string>
@@ -542,7 +552,6 @@ class FfmpegProcessor implements RemuxProcessorInterface
             $output = $audioCount + $offset;
             array_push(
                 $arguments,
-                '-map_metadata:s:a:' . $output, '-1',
                 '-c:a:' . $output, $track->encoder,
                 '-b:a:' . $output, $track->bitrateKbps . 'k',
                 '-ac:a:' . $output, (string) $track->channels,
@@ -553,14 +562,15 @@ class FfmpegProcessor implements RemuxProcessorInterface
             if ($track->sampleRate > 0) {
                 array_push($arguments, '-ar:a:' . $output, (string) $track->sampleRate);
             }
-            if ($track->language !== '') {
-                array_push($arguments, '-metadata:s:a:' . $output, 'language=' . $track->language);
-            }
             array_push(
                 $arguments,
+                '-metadata:s:a:' . $output, 'language=' . ($track->language === '' ? 'und' : $track->language),
                 '-metadata:s:a:' . $output, 'title=' . $track->title,
-                '-disposition:a:' . $output, $track->isDefault ? 'default' : '0',
             );
+            foreach (self::MKVMERGE_STATISTICS_TAGS as $tag) {
+                array_push($arguments, '-metadata:s:a:' . $output, $tag . '=');
+            }
+            array_push($arguments, '-disposition:a:' . $output, $track->isDefault ? 'default' : '0');
         }
         array_push($arguments, '-max_muxing_queue_size', '9999');
 
