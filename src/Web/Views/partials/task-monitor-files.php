@@ -5,6 +5,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Progress\StageSnapshot;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\SettingsPath;
 use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Execution\Models\JobLifecycle;
@@ -122,7 +123,7 @@ $showsFoundNote = $foundChoice !== null && !empty($listed) && in_array($tab, [Ta
         <?= Callout::open(small: true, attributes: ['id' => 'task-monitor-noops-cleared', 'role' => 'note'], extra: 'tm-cleared-note') ?><?= ViewEscape::escape($clearedNote) ?><?= Callout::close() ?>
     <?php endif; ?>
     <?php if ($showsFoundNote): ?>
-        <?= Callout::open(small: true, attributes: ['id' => 'task-monitor-found-note', 'role' => 'note'], extra: 'tm-cleared-note') ?>A <?= ViewEscape::escape(TaskResultWording::fromDefinitionArray($definition)->forUnit($reportUnit)->itemNoun(1)) ?> you uncheck here is found again by the next run, while Exclude Path Patterns on <?= AppLink::html(SettingsDestination::Scanning, setting: 'library.exclude.ignore_patterns', label: 'Settings → Scanning') ?> keeps a file out of every run.<?= Callout::close() ?>
+        <?= Callout::open(small: true, attributes: ['id' => 'task-monitor-found-note', 'role' => 'note'], extra: 'tm-cleared-note') ?>A <?= ViewEscape::escape(TaskResultWording::fromDefinitionArray($definition)->forUnit($reportUnit)->itemNoun(1)) ?> you uncheck here is found again by the next run, while <?= OptionName::html('Exclude Path Patterns') ?> on <?= AppLink::html(SettingsDestination::Scanning, setting: 'library.exclude.ignore_patterns', label: SettingsPath::Scanning->value) ?> keeps a file out of every run.<?= Callout::close() ?>
     <?php endif; ?>
     <?php if (empty($listed)): ?>
         <div class="task-monitor-placeholder" id="task-monitor-empty-state">

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Views;
 
+use App\Core\Utils\SettingsPath;
 use App\Tasks\Execution\FoundFilesOffer;
 use App\Tasks\Jobs\TaskJob;
 use App\Web\Models\TaskMonitorMode;
@@ -130,7 +131,7 @@ final class TaskMonitorFooterViewTest extends TestCase
         self::assertTrue($button->hasAttribute('disabled'));
         self::assertFalse($button->hasAttribute('hx-post'));
         self::assertSame('Run for Real on Found Files', trim($button->textContent));
-        self::assertSame("Tabularr cleared this dry run's list of files 30 days after it finished, as set on Settings → Tasks, so it no longer knows every file the dry run found.", $button->getAttribute('data-tooltip'));
+        self::assertSame("Tabularr cleared this dry run's list of files 30 days after it finished, as set on " . SettingsPath::Tasks->value . ', so it no longer knows every file the dry run found.', $button->getAttribute('data-tooltip'));
         self::assertStringContainsString('btn--primary', $this->element($cleared, '//button[@id="task-monitor-real-every"]')->getAttribute('class'));
 
         $unchecked = $this->element($this->render('completed', true, foundOffer: FoundFilesOffer::noneChecked()), '//button[@id="task-monitor-real-found"]');

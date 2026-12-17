@@ -57,7 +57,7 @@ $unitFoundChoice = ($foundChoice ?? null) instanceof FoundFilesChoice && Outcome
     <div class="task-monitor-row tmr-row tmr-unit-row <?= ViewEscape::escape($unitRow->status->rowClass()) ?>">
         <span class="tmr-time"></span>
         <?php if ($unitFoundChoice !== null): ?>
-            <span class="tmr-status-icon"><?= $unitFoundChoice->unitBox((int) $unitRow->id, $unitRow->name) ?></span>
+            <span class="tmr-status-icon"><?= $unitFoundChoice->unitBoxHtml((int) $unitRow->id, $unitRow->name) ?></span>
         <?php else: ?>
             <span class="tmr-status-icon" aria-hidden="true"><i class="<?= ViewEscape::escape($unitRow->status->iconClasses()) ?>"></i></span>
         <?php endif; ?>

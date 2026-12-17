@@ -221,23 +221,20 @@ $footerNext = match (true) {
         <?php endif; ?>
         <?php if ($footerFound !== null): ?>
             <?php $footerFoundLabel = $footerFound->label($footerFoundWording); ?>
-            <?php if ($footerFound->runs()): ?>
-                <button class="btn <?= $footerNext === 'real' ? 'btn--primary' : 'btn--secondary' ?>" type="button"
-                        id="task-monitor-real-found"
-                        hx-post="/ui/tasks/<?= $jobId ?>/run-for-real"
-                        hx-vals='{"found_files":"1"}'
-                        hx-swap="none" hx-disabled-elt="this"
-                        hx-confirm="<?= ViewEscape::escape($footerFound->question($footerFoundWording, $jobId)) ?>"
-                        data-confirm-title="<?= ViewEscape::escape($footerFoundLabel) ?>" data-confirm-ok="Run for Real" data-confirm-cancel="Cancel"
-                        data-hx-after-request="task-monitor.ran-for-real">
-                    <?= Icon::RunLive->html() ?> <?= ViewEscape::escape($footerFoundLabel) ?>
-                </button>
-            <?php else: ?>
-                <button class="btn btn--ghost" type="button" id="task-monitor-real-found" disabled
-                        data-tooltip="<?= ViewEscape::escape($footerFound->refusal($footerFoundWording)) ?>">
-                    <?= Icon::RunLive->html() ?> <?= ViewEscape::escape($footerFoundLabel) ?>
-                </button>
-            <?php endif; ?>
+            <button class="btn <?= $footerFound->runs() && $footerNext === 'real' ? 'btn--primary' : 'btn--secondary' ?>" type="button"
+                    id="task-monitor-real-found"
+                    <?php if ($footerFound->runs()): ?>
+                    hx-post="/ui/tasks/<?= $jobId ?>/run-for-real"
+                    hx-vals='{"found_files":"1"}'
+                    hx-swap="none" hx-disabled-elt="this"
+                    hx-confirm="<?= ViewEscape::escape($footerFound->question($footerFoundWording, $jobId)) ?>"
+                    data-confirm-title="<?= ViewEscape::escape($footerFoundLabel) ?>" data-confirm-ok="Run for Real" data-confirm-cancel="Cancel"
+                    data-hx-after-request="task-monitor.ran-for-real"
+                    <?php else: ?>
+                    disabled data-tooltip="<?= ViewEscape::escape($footerFound->refusal($footerFoundWording)) ?>"
+                    <?php endif; ?>>
+                <?= Icon::RunLive->html() ?> <?= ViewEscape::escape($footerFoundLabel) ?>
+            </button>
         <?php endif; ?>
         <?php if ($footerExportUrl !== ''): ?>
             <a class="btn <?= $footerNext === 'csv' ? 'btn--primary' : 'btn--secondary' ?>" id="task-monitor-export-download" href="<?= ViewEscape::escape($footerExportUrl) ?>">

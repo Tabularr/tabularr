@@ -588,7 +588,7 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
      data-file-path="<?= ViewEscape::path(strtolower(PathNormalizer::toUnix($filePath))) ?>">
     <span class="tmr-time"><?= $resolvedAt !== '' && $rowDateFormatter !== null ? $rowDateFormatter->eventHtml($resolvedAt) : '' ?></span>
     <?php if ($rowFoundChoice !== null): ?>
-        <span class="tmr-status-icon"><?= $rowFoundChoice->fileBox(Cast::toInt($row['seq'] ?? 0), $filename !== '' ? $filename : basename(PathNormalizer::toUnix($filePath))) ?></span>
+        <span class="tmr-status-icon"><?= $rowFoundChoice->fileBoxHtml(Cast::toInt($row['seq'] ?? 0), $filename !== '' ? $filename : basename(PathNormalizer::toUnix($filePath))) ?></span>
     <?php else: ?>
         <span class="tmr-status-icon" aria-hidden="true"><i class="<?= ViewEscape::escape($statusIcon) ?>"></i></span>
     <?php endif; ?>

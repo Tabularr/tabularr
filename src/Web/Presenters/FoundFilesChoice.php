@@ -30,13 +30,13 @@ final readonly class FoundFilesChoice
     }
 
     /** The check box of a file row the dry run would change, named by its place in the run. */
-    public function fileBox(int $seq, string $name): string
+    public function fileBoxHtml(int $seq, string $name): string
     {
         return $this->box(['row' => (string) $seq], !isset($this->leftOutFiles[$seq]), $name);
     }
 
     /** The check box of a season or title row that holds a file the dry run would change. */
-    public function unitBox(int $unitId, string $name): string
+    public function unitBoxHtml(int $unitId, string $name): string
     {
         return $this->box(['unit' => (string) $unitId], !isset($this->leftOutUnits[$unitId]), $name);
     }

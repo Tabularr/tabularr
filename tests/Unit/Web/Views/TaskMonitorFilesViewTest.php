@@ -394,7 +394,7 @@ final class TaskMonitorFilesViewTest extends TestCase
         self::assertSame(1, $this->countNodes($html, '//*[@id="tmr-row-8"]//input[@type="checkbox"][not(@checked)][@hx-vals=\'{"row":"2"}\']'));
         self::assertSame(0, $this->countNodes($html, '//*[@id="tmr-row-9" or @id="tmr-row-10"]//input[@type="checkbox"]'));
         self::assertSame(1, $this->countNodes($html, '//*[@id="task-monitor-found-note"]'));
-        self::assertStringContainsString('A file you uncheck here is found again by the next run, while Exclude Path Patterns on', $html);
+        self::assertStringContainsString('A file you uncheck here is found again by the next run, while <span class="option-name">Exclude Path Patterns</span> on', $html);
         self::assertSame(1, $this->countNodes($html, '//*[@id="task-monitor-found-note"]//a[@href="/settings/scanning?setting=library.exclude.ignore_patterns"]'));
 
         $after = $this->render($this->createJob(scopeFileCount: 4, total: 4), files: $files, paging: $paging);

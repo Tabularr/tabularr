@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Execution;
 
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\SettingsPath;
 use App\Core\Utils\TitleCase;
 use App\Tasks\Execution\Models\TaskResultWording;
 
@@ -58,7 +59,7 @@ final readonly class FoundFilesOffer
     {
         if ($this->clearedDays > 0) {
             return "Tabularr cleared this dry run's list of files " . CountFormatter::withNoun($this->clearedDays, 'day', 'days')
-                . ' after it finished, as set on Settings → Tasks, so it no longer knows every file the dry run found.';
+                . ' after it finished, as set on ' . SettingsPath::Tasks->value . ', so it no longer knows every file the dry run found.';
         }
 
         return $this->noneChecked

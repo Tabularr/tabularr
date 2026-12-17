@@ -165,7 +165,7 @@ The status bar on the left shows the run's state and how long it has been runnin
 | *Download CSV* | After an [Export Table View as CSV](../export-tasks/export-table-view-as-csv.md) run finished, while its file is there | Saves the file the run wrote to your computer. If you have been signed out, it opens the sign-in page, and the download starts once you sign in. If the file has been deleted, a page says so. |
 | The log button | Always | Opens the run's log |
 
-While {setting:library_read_only} is *Read Only*, *Retry Failed* and *Retry Deferred* are dimmed for a task that changes files, and the Run for Real buttons say why they cannot start and leave the dry run as it is. *Run Info* says why, with a link to the setting. A run that did nothing because every file was busy ends as *Nothing done*.
+While {setting:library_read_only} is *Read Only*, *Retry Failed* and *Retry Deferred* are dimmed for a task that changes files, and the two buttons that run the dry run for real say why they cannot start and leave the dry run as it is. *Run Info* says why, with a link to the setting. A run that did nothing because every file was busy ends as *Nothing done*.
 
 A run of {task:3b3ffe32} has a line above each series' files that says what the run does with the series, or why it skips it. *Compare Episodes* on that line opens the list of the series' files, where you choose the order the run renamed to and see the matches it went by. A card for Plex in the *Run Info* panel says how many episodes get another place there.
 
