@@ -183,6 +183,63 @@ class StagedOutputRepository implements HeldOutputTemps
     }
 
     /**
+     * The tasks whose output waits for each original, keyed by the original's file ID, so one read
+     * serves a whole run of a task that changes files, which passes over a file whose output from
+     * another task waits. Each list is in key order.
+     *
+     * @return Result<array<int, list<string>>>
+     */
+    public function stagedTaskKeysByFile(): Result
+    {
+        $rowsResult = $this->sqliteStatementRunner->fetchAll(
+            'SELECT media_file_id, task_key FROM staged_outputs ORDER BY media_file_id, task_key',
+            [],
+            'stagedTaskKeysByFile',
+            LogCategory::forClass(self::CATEGORY),
+        );
+        if ($rowsResult->isFailure()) {
+            return $rowsResult;
+        }
+
+        $keys = [];
+        foreach ($rowsResult->getValue() as $row) {
+            $keys[RowCast::int($row['media_file_id'] ?? null)][] = RowCast::string($row['task_key'] ?? null);
+        }
+
+        return Result::successWithArray($keys, 'Staged task keys loaded.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::CATEGORY));
+    }
+
+    /**
+     * The tasks whose output waits for the original at this path, in key order, matched as this
+     * computer's disks match a path. The table holds only what the user has left undecided, so
+     * comparing every row is bounded by that.
+     *
+     * @return Result<list<string>>
+     */
+    public function taskKeysWaitingAt(string $path): Result
+    {
+        $registered = $this->registerFunctions();
+        if ($registered->isFailure()) {
+            return $registered;
+        }
+
+        $rowsResult = $this->sqliteStatementRunner->fetchAll(
+            'SELECT task_key FROM staged_outputs WHERE ' . self::SAME_PATH_FUNCTION . '(source_path, :path) = 1 ORDER BY task_key',
+            [':path' => [$path, SQLITE3_TEXT]],
+            'taskKeysWaitingAt',
+            LogCategory::forClass(self::CATEGORY),
+        );
+        if ($rowsResult->isFailure()) {
+            return $rowsResult;
+        }
+        $keys = array_map(static fn(array $row): string => RowCast::string($row['task_key'] ?? null), $rowsResult->getValue());
+
+        return Result::successWithArray(array_values($keys), 'Staged task keys at a path loaded.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::CATEGORY));
+    }
+
+    /**
      * Every row waiting for a decision, newest first. The table holds only what the user has
      * left undecided, so reading all of it is bounded by that and never by the library.
      *

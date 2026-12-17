@@ -69,7 +69,7 @@ These tasks have a measure of their own:
 - {task:0add3a7e}: a fixed file waits when only one of mkvmerge and MediaInfo reads the delay of an audio track.
 - {task:e40c0c9c}: a new MP4 waits when it leaves out a subtitle it cannot hold, or keeps the words of an ASS or SSA subtitle without its styling.
 - {task:ee4009d0} and {task:a0c5135a}: a file with a new track waits when no audio track is marked *Default* and more than one track could have been the main one, because the first is then only a guess.
-- {task:4b48ea81} and {task:d306d14d}: a cleaned subtitle or video waits when the cleaner removed a cue whose score is exactly the *Removal Score Threshold*.
+- {task:4b48ea81} and {task:d306d14d}, and {task:dca621c0} and {task:2b024fe0} with *Subtitle Cleaning* on: a cleaned or fixed subtitle or video waits when the cleaner removed a cue whose score is exactly the *Removal Score Threshold*.
 - {task:e4fe9391} and {task:b3fc5052}: a sync *Against the Audio* waits when its match is weak, which the *Sync to Audio* step calls *Fairly sure*.
 
 Every other task installs every new file under *Wait When Unsure*.
@@ -80,6 +80,7 @@ While a new file waits, the things that normally follow a change are held back:
 
 - Sonarr, Radarr, and your media servers are not asked to rescan.
 - The task doesn't count the file as processed yet, and a later run of the same task skips the file with "Output is waiting in Staged Files".
+- Every other task that changes files skips the original too, and says whose new file waits, such as "The output of Add Stereo AAC Track is waiting in Staged Files, so accept or reject it first". A change to the original would leave the waiting file with nothing to replace, so accept or reject it first. A restore from [File History](file-history.md) or from {page:Settings.Trash} that would replace the original refuses for the same reason and changes nothing.
 
 A task can also hold back a new file for a look whatever *Finished Output* says, such as a split whose subtitle file cannot be cut at the parts. That file is marked *Needs a look*, with the task's reason.
 

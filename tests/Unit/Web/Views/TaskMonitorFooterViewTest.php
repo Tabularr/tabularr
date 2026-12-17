@@ -57,20 +57,20 @@ final class TaskMonitorFooterViewTest extends TestCase
 
     /**
      * Run for Real is the same button while the dry run waits or works and after it finished,
-     * and its question says the dry run stops first and the real run takes every file the dry
-     * run was given. After a finished dry run the question is the one it always was.
+     * and its question says the dry run stops first and the real run takes everything the dry
+     * run runs on. After a finished dry run the question names the dry run by its number.
      */
     public function testRunForRealAsksWhetherToStopAWorkingDryRun(): void
     {
         foreach (['queued', 'running'] as $status) {
             $button = $this->element($this->render($status, true), '//button[@hx-post="/ui/tasks/42/run-for-real"]');
-            self::assertSame('Run for Real on Every File', trim($button->textContent));
-            self::assertSame('Run for Real on Every File', $button->getAttribute('data-confirm-title'));
-            self::assertStringContainsString('btn--primary', $button->getAttribute('class'), 'A dry run that still works offers every file alone, as its next step.');
+            self::assertSame('Run for Real', trim($button->textContent));
+            self::assertSame('Run for Real', $button->getAttribute('data-confirm-title'));
+            self::assertStringContainsString('btn--primary', $button->getAttribute('class'), 'A dry run that still works offers Run for Real alone, as its next step.');
             self::assertSame('Run for Real', $button->getAttribute('data-confirm-ok'));
             self::assertSame('Keep Running', $button->getAttribute('data-confirm-cancel'));
             self::assertSame(
-                'The dry run stops first. Then the task runs for real over every file the dry run was given, including the files it has not reached yet, so those files can change.',
+                'The dry run stops first. Then the task runs for real on everything the dry run runs on, including what it has not reached yet, so files can change.',
                 $button->getAttribute('hx-confirm'),
             );
             self::assertSame('task-monitor.ran-for-real', $button->getAttribute('data-hx-after-request'));
@@ -79,7 +79,7 @@ final class TaskMonitorFooterViewTest extends TestCase
         }
 
         $finished = $this->element($this->render('completed', true), '//button[@hx-post="/ui/tasks/42/run-for-real"]');
-        self::assertSame('The task runs for real over every file dry run #42 was given and reads each one again, so files can change.', $finished->getAttribute('hx-confirm'));
+        self::assertSame('The task runs for real on everything dry run #42 ran on and checks it all again, so files can change.', $finished->getAttribute('hx-confirm'));
         self::assertSame('Cancel', $finished->getAttribute('data-confirm-cancel'));
         self::assertFalse($finished->hasAttribute('data-confirm-hold'));
     }
@@ -87,7 +87,7 @@ final class TaskMonitorFooterViewTest extends TestCase
     /**
      * A finished dry run that found files offers Run for Real on those files as its next step, with
      * the count in the label and a question that says which files it takes, and keeps Run for Real
-     * on Every File quiet before it, with a tooltip that says it reads the whole scope again.
+     * quiet before it, with a tooltip that says it runs on everything the dry run ran on.
      */
     public function testAFinishedDryRunOffersRunForRealOnTheFilesItFound(): void
     {
@@ -99,9 +99,9 @@ final class TaskMonitorFooterViewTest extends TestCase
         self::assertSame('{"found_files":"1"}', $found->getAttribute('hx-vals'));
         self::assertStringContainsString('btn--primary', $found->getAttribute('class'));
         self::assertStringContainsString('on the 5 files that dry run #42 would change, failed on, or put off', $found->getAttribute('hx-confirm'));
-        self::assertSame('Run for Real on Every File', trim($every->textContent));
+        self::assertSame('Run for Real', trim($every->textContent));
         self::assertStringContainsString('btn--ghost', $every->getAttribute('class'));
-        self::assertSame("Reads every file of the dry run's scope again, not only the files it found", $every->getAttribute('data-tooltip'));
+        self::assertSame('Runs on everything the dry run ran on, not only the files it found.', $every->getAttribute('data-tooltip'));
         self::assertSame('Run for Real on 1 File', trim($this->element($this->render('completed', true, foundOffer: FoundFilesOffer::ready(1)), '//button[@id="task-monitor-real-found"]')->textContent));
     }
 
@@ -120,13 +120,13 @@ final class TaskMonitorFooterViewTest extends TestCase
         self::assertSame('Run for Real on 2 Folders', trim($found->textContent));
         self::assertSame('Run for Real on 2 Folders', $found->getAttribute('data-confirm-title'));
         self::assertSame('The task runs for real on the 2 folders that dry run #42 would change, failed on, or put off, and checks each one again first, so one that changed since then is handled as it is now. No other folder is read.', $found->getAttribute('hx-confirm'));
-        self::assertSame('Run for Real on Every Folder', trim($every->textContent));
-        self::assertSame('Run for Real on Every Folder', $every->getAttribute('data-confirm-title'));
-        self::assertSame("Reads every folder of the dry run's scope again, not only the folders it found", $every->getAttribute('data-tooltip'));
-        self::assertSame('The task runs for real over every folder dry run #42 was given and reads each one again, so folders can change.', $every->getAttribute('hx-confirm'));
+        self::assertSame('Run for Real', trim($every->textContent));
+        self::assertSame('Run for Real', $every->getAttribute('data-confirm-title'));
+        self::assertSame('Runs on everything the dry run ran on, not only the folders it found.', $every->getAttribute('data-tooltip'));
+        self::assertSame('The task runs for real on everything dry run #42 ran on and checks it all again, so folders can change.', $every->getAttribute('hx-confirm'));
 
         $working = $this->element($this->render('running', true, definition: $definition), '//button[@id="task-monitor-real-every"]');
-        self::assertSame('The dry run stops first. Then the task runs for real over every folder the dry run was given, including the folders it has not reached yet, so those folders can change.', $working->getAttribute('hx-confirm'));
+        self::assertSame('The dry run stops first. Then the task runs for real on everything the dry run runs on, including what it has not reached yet, so folders can change.', $working->getAttribute('hx-confirm'));
 
         $cleared = $this->element($this->render('completed', true, foundOffer: FoundFilesOffer::cleared(30), definition: $definition), '//button[@id="task-monitor-real-found"]');
         self::assertSame('Run for Real on Found Folders', trim($cleared->textContent));
@@ -137,7 +137,7 @@ final class TaskMonitorFooterViewTest extends TestCase
 
     /**
      * Run for Real on the files found is offered only once the dry run finished, and not after it ran
-     * for real, while one that found nothing offers every file alone, as its next step.
+     * for real, while one that found nothing offers Run for Real alone, as its next step.
      */
     public function testOnlyAFinishedDryRunThatFoundFilesOffersThem(): void
     {
@@ -152,7 +152,7 @@ final class TaskMonitorFooterViewTest extends TestCase
 
     /**
      * A dry run whose list the task history cleared, or whose rows are all unchecked, shows the
-     * button held back with the reason, and Run for Real on Every File becomes the next step.
+     * button held back with the reason, and Run for Real becomes the next step.
      */
     public function testAHeldBackRunForRealOnTheFilesFoundSaysWhy(): void
     {

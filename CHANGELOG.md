@@ -102,16 +102,17 @@ All notable changes to this project are documented here. The format follows
   recap or credits that one part repeats, clear its Keep box, and Apply runs Join Video Parts again
   without it, cutting the same stretch out of the joined subtitles and moving the chapters after it
   earlier. Nothing finds the stretch for you. The new file waits in Staged Files or is installed at
-  once, as you choose beside Apply.
+  once, as you choose beside Apply. Choose Parts runs the join again with no stretch cut out, so on
+  a join you trimmed it names the stretches beside Apply before you go on.
 - **Tasks — Open in Edit Tracks adjusts an Edit Tracks output that waits in Staged Files.** The
   button in the row's Outputs opens the Edit Tracks dialog on the original video with the presets
   of the run and the edits the new file holds, and Apply Edits runs Edit Tracks again, so the new
   file waits in Staged Files in place of the one that waited, which goes to the trash once the new
   one exists.
 - **Tasks — Wait When Unsure holds a clean that removed a cue at the threshold, and a weak sync
-  against the audio.** Clean Subtitle Files and Clean Embedded Subtitles hold an output whose
-  cleaner removed a cue with a score of exactly the Removal Score Threshold, and the row names the
-  cue by its time and its words. Retime Subtitle Files and Retime Embedded Subtitles hold a sync
+  against the audio.** Clean Subtitle Files and Clean Embedded Subtitles, and Fix Subtitle Files and
+  Fix Embedded Subtitles with Subtitle Cleaning on, hold an output whose cleaner removed a cue with a
+  score of exactly the Removal Score Threshold, and the row names the cue by its time and its words. Retime Subtitle Files and Retime Embedded Subtitles hold a sync
   Against the Audio whose match the Sync to Audio step calls Fairly sure, and the row says how much
   better the lines fit the place Tabularr found than anywhere else.
 - **Tasks — Write ReplayGain Tags and Embed Cover Art in Music Files are new.** Write ReplayGain
@@ -237,8 +238,8 @@ All notable changes to this project are documented here. The format follows
   run that found files offers Run for Real on 5 Files, which runs the task only on the files the dry
   run would change, failed on, or put off, and judges each one again first, so a dry run over a
   whole library no longer has every file read again for a few changes. A check box beside each file
-  the dry run would change leaves that file out of the run when you uncheck it. Run for Real on
-  Every File still reads the dry run's whole scope again.
+  the dry run would change leaves that file out of the run when you uncheck it. Run for Real still
+  runs on everything the dry run ran on and checks it all again.
 - **Processing — Edit Tracks edits an AVI, a MOV, or a WebM by converting it to MKV.** The Edit
   Tracks dialog lists the tracks of these videos and edits them like any other. While the list holds
   one, the check Convert Unsupported Videos to MKV says which formats it is for. With the check on,
@@ -424,6 +425,11 @@ All notable changes to this project are documented here. The format follows
   set it.
 - **Tasks — Write ReplayGain Tags and Embed Cover Art in Music Files write DSF files.** The tag of a
   DSF file goes at its end, where its header points, and the samples are copied byte for byte.
+- **Library — Tabularr asks Plex only about the Plex libraries it reads.** A scan and Get Recent
+  Changes from Managers and Servers asked Plex what changed in every Plex library, also in the
+  libraries that hold no folder of a Tabularr library, which on a Plex with 20 libraries was 20
+  requests or more for each read. They now ask only about the Plex libraries with a folder that a
+  library path in Tabularr covers, in whole or in part.
 - **Tasks — Choose Parts, Keep Tracks, and Choose New Tracks say what Apply does with an item you
   change.** A part or a track whose box you check or uncheck reads, for example, Joined when you
   apply or Removed when you apply in place of the task's reason, which comes back when you set the box back. The
@@ -733,6 +739,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A task leaves an original alone while another task's new file made from it waits in
+  Staged Files.** A second task could change the original, which left the waiting file with nothing
+  to replace, and a rerun of the first task from Choose New Tracks or another adjustment then put a
+  second row beside the old one. Every task that changes files now skips such a file and says whose
+  new file waits, such as "The output of Add Stereo AAC Track is waiting in Staged Files, so accept
+  or reject it first", and a restore from File History or Settings, Trash that would replace it
+  refuses and changes nothing.
+
 - **Tasks — A split stopped while FFmpeg cuts leaves no half-cut part behind.** The cut part and
   the list of parts stayed in the hidden `.tmp` folder beside the file until the daily cleanup a
   day later. Now the stop removes them, and so does the next run on the file.
@@ -746,12 +760,21 @@ All notable changes to this project are documented here. The format follows
   subtitle files beside them read the subtitle files in place of the parts, so it failed with "The
   joined file does not have the tracks of part 1" and joined nothing. It now reads the parts.
 - **Library — Library Scans no longer queue one another without end.** When a media server named a
-  file that Tabularr does not hold and then did not answer, or the server's changes named a title
-  outside the folders being scanned, each Library Scan queued another scan of the same folders, about
-  two a second, until Tabularr was restarted and the queue emptied by hand. A folder the server's
-  changes name is now queued for a scan once, by the scan or the run of Get Recent Changes from
-  Managers and Servers that reads every title those changes name, and a server that does not answer
-  leaves the changes for the next run, which reads them again.
+  file that Tabularr does not hold and then did not answer Tabularr's request for that title, or the
+  server's changes named a title outside the folders being scanned, each Library Scan queued another
+  scan of the same folders, about two a second, until Tabularr was restarted and the queue emptied by
+  hand. A folder the server's changes name is now queued for a scan once, by the scan or the run of
+  Get Recent Changes from Managers and Servers that reads every title those changes name, so a new
+  folder that a scan leaves to Get Recent Changes from Managers and Servers waits for its next run, up
+  to 15 minutes on its usual schedule. A server that does not answer leaves the changes for the next
+  run, which reads them again, and so does a database that does not let Tabularr save how far it read
+  the changes.
+- **Library — A scan of a new folder finds its movie or series on a media server that names it
+  otherwise than the folder.** When a scan read from Plex, Jellyfin, or Emby that a folder Tabularr
+  does not hold had changed, the scan it queued for that folder searched the server for the title by
+  the folder name, so it found nothing when the server's title differs from the folder name. That scan
+  now reads the title by the IDs the server gave for it, as a scan that Get Recent Changes from
+  Managers and Servers queues already did.
 - **Tasks — Check Actual Subtitle Language checks the text tracks of an MP4 or an M4V.** A timed
   text track was left out of every run, because it was read with no format, and a track that was
   read could be taken from another subtitle stream of the file. Each text track of such a video is

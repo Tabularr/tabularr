@@ -218,8 +218,8 @@ under it counts the mix of its files, as "20 files: 19 renamed, 1 failed". A uni
 report reads that count alone as its result line. The row is closed until the reader opens it, and it then lists its files, each with its
 own report. A search finds a unit by its own name or by its files' names. An action that picks
 files of a unit run takes whole units: Retry of a failed unit, Retry Deferred, and Read Detailed
-MediaInfo and Run Again run every file of each unit they pick, Run for Real on Every File takes the
-dry run's whole scope, and the Run for Real button that counts found units takes every file of each
+MediaInfo and Run Again run every file of each unit they pick, Run for Real takes
+everything the dry run ran on, and the Run for Real button that counts found units takes every file of each
 unit the dry run would change, failed on, or put off. A unit's own actions sit on its row, and a file's actions on the file's row inside it.
 A file's own task history, on its page, stays one entry per file.
 

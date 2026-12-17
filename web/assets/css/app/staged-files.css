@@ -744,6 +744,28 @@
     color: var(--text-muted);
 }
 
+/*
+ * Trim at the Joins names each stretch along the top of its strip and draws the join lines and black
+ * screens in the lower half, so no line runs through a name, and a stretch too narrow for its name
+ * shows none, because its tooltip and the table below give it.
+ */
+.tla-overview--trim .tla-part {
+    container: tla-trim-stretch / inline-size;
+    place-items: start center;
+    padding-top: var(--space-1);
+}
+
+.tla-overview--trim .tla-chapter,
+.tla-overview--trim .tla-black {
+    top: 50%;
+}
+
+@container tla-trim-stretch (width < 4.5rem) {
+    .tla-part__label {
+        visibility: hidden;
+    }
+}
+
 /* A cut's search window is a band along the foot of the parts it lies over, and takes no click. */
 .tla-window {
     position: absolute;

@@ -172,7 +172,7 @@ After you purge library data, the rows of its files stay, because the copies are
 | An audio track after a repair | Nothing. *Restore* is grayed out, and its tooltip names the file's original copy, which undoes the fix. |
 | A file you rejected on [Staged Files](staged-files.md) | *Return to Staged Files* brings it back there for review |
 
-The page decides which button to show from Tabularr's records alone, so it never waits on a drive. A restore the disk can't do, such as a copy that has left the trash or a library that doesn't answer, is refused when the task runs. So is one that would move a file a [safety policy](../settings/title-tags.md#safety-policies) protects to the trash. The message says why.
+The page decides which button to show from Tabularr's records alone, so it never waits on a drive. A restore the disk can't do, such as a copy that has left the trash or a library that doesn't answer, is refused when the task runs. So is one that would move a file a [safety policy](../settings/title-tags.md#safety-policies) protects to the trash, or replace a file whose new file waits in [Staged Files](staged-files.md). The message says why.
 
 ## Empty the trash
 
