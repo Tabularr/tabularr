@@ -69,7 +69,7 @@ final class ConnectionDataClearSystemTaskTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertTrue($outcome->notable);
-        self::assertMatchesRegularExpression('/^Cleared Plex A and Plex B: \d+ rows\. The space returns to the disk after Optimize/', $outcome->message);
+        self::assertMatchesRegularExpression('/^Cleared Plex A and Plex B\. The space returns to the disk after Optimize/', $outcome->message);
         self::assertSame([], $this->owedClears($this->library, $this->logger));
         self::assertSame([3], $this->connectionsLeft());
         $messages = array_column($this->emits, 1);
@@ -140,7 +140,8 @@ final class ConnectionDataClearSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertMatchesRegularExpression('/^Stopped after \d+ rows\. The rest is deleted by the next run\.$/', $outcome->message);
+        self::assertSame('Stopped before it finished. The next run clears the rest.', $outcome->message);
+        self::assertMatchesRegularExpression('/^[\d,]+ rows? deleted\.$/', $outcome->count?->sentence() ?? '');
     }
 
     /** config.json is written after the database, so a deletion it still holds may be taken back. */

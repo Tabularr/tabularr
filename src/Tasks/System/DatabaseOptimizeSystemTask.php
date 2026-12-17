@@ -27,6 +27,7 @@ use App\MetadataProvider\Repositories\MetadataProviderLookupSweep;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\History\TaskRunHistory;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\StepStages;
@@ -248,10 +249,13 @@ class DatabaseOptimizeSystemTask implements ExecutableTask
         // statistics refresh are steps that are not databases, so the user-facing count
         // excludes both. It is always at least two, so no singular case exists.
         $databases = count($vacuums);
-        $message = 'Optimize Databases deleted old cached rows, compacted ' . $databases
-            . ' databases and their search indexes, and refreshed the statistics that keep lists fast.';
+        // The databases compacted are the run's count, which the results bar shows.
+        $outcome = new SystemTaskOutcome(
+            'Optimize Databases also deleted old cached rows, made the search indexes smaller, and refreshed the statistics that keep lists fast.',
+            count: SystemTaskCount::all($databases, 'database', 'databases', 'compacted'),
+        );
 
-        return Result::successWithObject(new SystemTaskOutcome($message), $message)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithObject($outcome, $outcome->terminalMessage())->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

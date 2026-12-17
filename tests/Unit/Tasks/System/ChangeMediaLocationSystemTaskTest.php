@@ -49,7 +49,8 @@ final class ChangeMediaLocationSystemTaskTest extends TestCase
         ));
 
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Changed the location of 1,204 indexed files from /srv/library/media to Z:.', $outcome->message);
+        self::assertSame('The location is now Z: instead of /srv/library/media.', $outcome->message);
+        self::assertSame('The location is now Z: instead of /srv/library/media. 1,204 stored paths changed.', $outcome->terminalMessage());
     }
 
     public function testARefusedMoveFailsTheRun(): void
