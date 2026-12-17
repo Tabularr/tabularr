@@ -30,5 +30,5 @@ Each task's own *Strings to Keep* and *Strings to Remove*, set in its options, a
 
 ## Pitfalls
 
-- A short string matches more than you mean. *Lights* keeps every cue that says lights, while *Harbor Lights Fan Club* keeps only that line.
+- A short string matches more than you mean. "Lights" keeps every cue that says lights, while "Harbor Lights Fan Club" keeps only that line.
 - A string to keep beats a string to remove, so a cue that holds both stays.

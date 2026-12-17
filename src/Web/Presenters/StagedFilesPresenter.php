@@ -42,6 +42,16 @@ use App\Web\Config\Icon;
  * @phpstan-type StagedSubtitleView array{name: string, path: string, size: string, missing: bool}
  * @phpstan-type StagedOutputView array{index: int, name: string, path: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool, subtitles: list<StagedSubtitleView>}
  * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{original: string, output: string, percent: string, diff: string, state: string, fill: float}, outputs: list<StagedOutputView>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool}
+ * @phpstan-type StagedPageView array{
+ *     totals: array{count: int, originals: string, outputs: string, change: string, state: string},
+ *     pills: list<array{taskKey: string, label: string, icon: string, count: int}>,
+ *     needsLook: int,
+ *     runs: list<array{jobId: int, label: string, icon: string, trigger: string, startedAt: string, count: int}>,
+ *     filter: array{task: string, job: int, search: string, runLabel: string},
+ *     pagination: array{page: int, pageSize: int, total: int, totalPages: int, rangeStart: int, rangeEnd: int},
+ *     sort: array{column: string, direction: string, headers: array<string, array{next: string, arrow: string, aria: string}>},
+ *     rows: list<StagedRowView>,
+ * }
  */
 final class StagedFilesPresenter
 {
@@ -60,16 +70,7 @@ final class StagedFilesPresenter
      * @param array<int, TaskJob> $jobs The staging runs, by job id.
      * @param array<int, true> $beingAccepted The rows an unfinished Accept run covers.
      * @param array<int, true> $beingInstalled The rows whose own run is putting the output in place now.
-     * @return array{
-     *     totals: array{count: int, originals: string, outputs: string, change: string, state: string},
-     *     pills: list<array{taskKey: string, label: string, icon: string, count: int}>,
-     *     needsLook: int,
-     *     runs: list<array{jobId: int, label: string, icon: string, trigger: string, startedAt: string, count: int}>,
-     *     filter: array{task: string, job: int, search: string, runLabel: string},
-     *     pagination: array{page: int, pageSize: int, total: int, totalPages: int, rangeStart: int, rangeEnd: int},
-     *     sort: array{column: string, direction: string, headers: array<string, array{next: string, arrow: string, aria: string}>},
-     *     rows: list<StagedRowView>,
-     * }
+     * @return StagedPageView
      */
     public function present(WaitingRowsSummary $summary, array $page, array $jobs, array $beingAccepted = [], StagedFilesQuery $query = new StagedFilesQuery(), array $beingInstalled = []): array
     {

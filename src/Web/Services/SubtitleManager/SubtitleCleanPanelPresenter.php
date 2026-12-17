@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Services\SubtitleManager;
 
 use App\Core\Utils\LanguageUtils;
+use App\Config\Config;
 use App\MediaProcessing\Subtitles\Cleaning\SavedCleaningStrings;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
@@ -33,7 +34,7 @@ final readonly class SubtitleCleanPanelPresenter
     public function __construct(
         private LanguageUtils $languageUtils,
         private MercureSettings $mercureSettings,
-        private SavedCleaningStrings $savedStrings,
+        private Config $config,
     ) {}
 
     /**
@@ -66,7 +67,7 @@ final readonly class SubtitleCleanPanelPresenter
         if ($clean !== null && $clean['skipped'] === '') {
             // The saved strings join the step's own, as in the clean the preview ran, so a cue whose
             // text either list holds offers no Always Keep or Always Remove.
-            $values = $this->savedStrings->joinedWith(SubtitleCleaningOptions::fromValues($options['values']));
+            $values = SavedCleaningStrings::joinedWith($this->config, SubtitleCleaningOptions::fromValues($options['values']));
             $threshold = $source->isExternal() ? $values->purgeThreshold : SubtitleCleaningOptions::DEFAULT_PURGE_THRESHOLD;
             $diff = SubtitleCleanDiff::rows($clean['before'], $clean['after'], $clean['changes'], $clean['wouldWrite'], $choices, $threshold, $edits, $values, $source->format->value);
         }

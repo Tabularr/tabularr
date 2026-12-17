@@ -26,7 +26,8 @@ use App\Web\Presenters\ViewEscape;
 
 $values = $values ?? [];
 $defaults = $defaults ?? [];
-$csrfEsc = ViewEscape::escape(Cast::toString($_SESSION['_csrf_token'] ?? ''));
+$csrfToken = Cast::toString($_SESSION['_csrf_token'] ?? '');
+$csrfEsc = ViewEscape::escape($csrfToken);
 
 $val = static fn(string $k) => $values[$k] ?? null;
 $def = static fn(string $k) => $defaults[$k]['default'] ?? '';

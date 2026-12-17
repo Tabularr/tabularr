@@ -31,12 +31,12 @@ final class SavedCleaningStringsTest extends TestCase
         });
         $run = new SubtitleCleaningOptions(purgeThreshold: 5, stringsToKeep: ['HARBOR LIGHTS', 'Ann'], stringsToRemove: []);
 
-        $joined = (new SavedCleaningStrings($config))->joinedWith($run);
+        $joined = SavedCleaningStrings::joinedWith($config, $run);
 
         self::assertSame(['Harbor Lights', 'watching, mom', 'Ann'], $joined->stringsToKeep);
         self::assertSame(['Visit our site'], $joined->stringsToRemove);
         self::assertSame(5, $joined->purgeThreshold, 'the run keeps every other option');
-        self::assertSame(['Harbor Lights', 'watching, mom'], (new SavedCleaningStrings($config))->joinedWith(null)->stringsToKeep);
+        self::assertSame(['Harbor Lights', 'watching, mom'], SavedCleaningStrings::joinedWith($config, null)->stringsToKeep);
     }
 
     public function testAStringIsAddedAtTheEndOnceAndOnOneLine(): void

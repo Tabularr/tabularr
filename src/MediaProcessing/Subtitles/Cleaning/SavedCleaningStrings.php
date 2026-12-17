@@ -17,7 +17,7 @@ use App\Config\Config;
  * may hold a comma, and a cue's rows are joined by a space before a string is matched, so no
  * string holds a line break.
  */
-final readonly class SavedCleaningStrings
+final class SavedCleaningStrings
 {
     /** The setting that holds the strings whose cues every clean keeps. */
     public const string KEEP_SETTING = 'subtitles.strings_to_keep';
@@ -25,14 +25,12 @@ final readonly class SavedCleaningStrings
     /** The setting that holds the strings whose cues every clean removes. */
     public const string REMOVE_SETTING = 'subtitles.strings_to_remove';
 
-    public function __construct(private Config $config) {}
-
-    /** `$options`, or the default options, with the saved strings joined before its own. */
-    public function joinedWith(?SubtitleCleaningOptions $options): SubtitleCleaningOptions
+    /** `$options`, or the default options, with the strings `$config` holds joined before its own. */
+    public static function joinedWith(Config $config, ?SubtitleCleaningOptions $options): SubtitleCleaningOptions
     {
         return ($options ?? new SubtitleCleaningOptions())->withStringsBefore(
-            self::lines($this->config->settingString(self::KEEP_SETTING)),
-            self::lines($this->config->settingString(self::REMOVE_SETTING)),
+            self::lines($config->settingString(self::KEEP_SETTING)),
+            self::lines($config->settingString(self::REMOVE_SETTING)),
         );
     }
 

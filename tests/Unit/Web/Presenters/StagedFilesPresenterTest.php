@@ -27,6 +27,8 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
+ * @phpstan-import-type StagedPageView from StagedFilesPresenter
+ *
  * The Staged files page's view model: totals across every row, a pill per task and an entry
  * per run, the page of rows a filter matches, and each row's size change, parts and timeline.
  */
@@ -460,7 +462,7 @@ final class StagedFilesPresenterTest extends TestCase
      * @param array<int, TaskJob> $jobs
      * @param array<int, true> $accepted
      * @param array<int, true> $installing
-     * @return array<string, mixed>
+     * @return StagedPageView
      */
     private function present(StagedFilesPresenter $presenter, array $rows, array $jobs = [], array $accepted = [], StagedFilesQuery $query = new StagedFilesQuery(), array $installing = []): array
     {

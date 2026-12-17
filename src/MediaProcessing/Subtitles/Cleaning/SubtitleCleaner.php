@@ -290,7 +290,7 @@ class SubtitleCleaner
      */
     public function withSavedStrings(?SubtitleCleaningOptions $options): SubtitleCleaningOptions
     {
-        return (new SavedCleaningStrings($this->config))->joinedWith($options);
+        return SavedCleaningStrings::joinedWith($this->config, $options);
     }
 
     /**

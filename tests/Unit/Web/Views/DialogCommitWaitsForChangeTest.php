@@ -41,6 +41,7 @@ final class DialogCommitWaitsForChangeTest extends TestCase
         'src/Web/Views/pages/settings/security.php' => ['web/assets/js/app/settings-defaults.js', self::SETTINGS_PAGE_GATE],
         'src/Web/Views/pages/settings/tasks.php' => ['web/assets/js/app/settings-defaults.js', self::SETTINGS_PAGE_GATE],
         'src/Web/Views/pages/settings/tools.php' => ['web/assets/js/app/settings-defaults.js', self::SETTINGS_PAGE_GATE],
+        'src/Web/Views/pages/settings/subtitles.php' => ['web/assets/js/app/settings-defaults.js', self::SETTINGS_PAGE_GATE],
         'src/Web/Views/pages/settings/trash.php' => ['web/assets/js/app/settings-defaults.js', self::SETTINGS_PAGE_GATE],
         'src/Web/Views/pages/settings/desktop.php' => ['web/assets/js/app/desktop-settings.js', 'saveButton.disabled = !hasUnsavedEdits();'],
         'src/Web/Views/partials/opening-rule-modal.php' => ['web/assets/js/app/opening-rule-dialog.js', '() => !dialog.saving && missingPart() === "" && (dialog.draft.id === "" || isChanged())'],

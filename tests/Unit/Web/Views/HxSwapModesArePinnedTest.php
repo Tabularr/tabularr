@@ -131,6 +131,9 @@ final class HxSwapModesArePinnedTest extends TestCase
         'pages/settings/security.php' => [
             ['id=security-auth-form', 'innerHTML'],
         ],
+        'pages/settings/subtitles.php' => [
+            ['id=settings-subtitles-form', 'innerHTML'],
+        ],
         'pages/settings/system-schedules.php' => [
             ['hx-target=#schedules-list', 'innerHTML'],
             ['id=schedules-list', 'innerHTML'],
