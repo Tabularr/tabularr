@@ -62,6 +62,7 @@ use App\Tasks\Facts\LiveFileQuery;
 use App\Tasks\Plans\SplitCutsEntry;
 use App\Tasks\Plans\SplitCutsPlan;
 use App\Tasks\Plans\TaskPlanRegistry;
+use App\Tasks\Staging\StagedDecisionReport;
 use App\Tasks\Staging\StagedFile;
 use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\Staging\StagedOutputHolder;
@@ -654,10 +655,12 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         if ($recorded !== null) {
             $this->stagedOutputHolder->forget($recorded);
         }
-        return Result::successWithObject($installed->getValue()->withReport(new FileReport(
+        // What the install could not finish, such as a subtitle of the original the trash would
+        // not take, stays in the row, as a join's does.
+        return Result::successWithObject($installed->getValue()->withReport(StagedDecisionReport::withInstallNotes(new FileReport(
             'Split into ' . CountFormatter::withNoun(count($segments), 'part', 'parts'),
             $report->details,
-        )));
+        ), $installed->getValue())));
     }
 
     /**

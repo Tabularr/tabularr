@@ -1507,6 +1507,13 @@ move back through `JoinedInstallUndo` and deletes the row, and keeps it only whe
 not be put back. `idsBeingAccepted()` also names a row with that reason while its run has not
 ended, so Accept and Reject leave it to the run that is installing it.
 
+A run that replaces a staged output of the same file, as Run Again with Other Options and Adjust
+Cuts with Install at Once start one, writes no such row, because the database holds one staged
+output per file and the old one stays until the new one is in place. `replacedByInstall()` then
+rejects the old row as replaced, which puts back none of its moves, because the row never
+installed and the moves its paths show are the new install's. An install that fails leaves the
+person's waiting output and its row as they were.
+
 ### Adjusting a staged output
 
 A task that declares `stagesOutput` also declares, in its `#[Task]` attribute's

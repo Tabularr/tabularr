@@ -253,6 +253,8 @@ original to the trash, so a run that stops in between leaves a folder that holds
 perhaps no original. A split that waits for review has its Staged Files row since the cut, and one
 that Finished Output installs at once writes its row through
 `StagedOutputHolder::recordBeforeInstall()` before the install, so the row is there after any stop.
+A run that replaces a split that waits in Staged Files writes no row, because the waiting row
+stays until the new parts are in place, as docs/TASK_ENGINE.md "Staged output" gives.
 
 `StagedOutputInstaller` makes the moves in this order:
 
