@@ -33,6 +33,8 @@ use App\Tasks\Batch\Results\TrackLabels;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Facts\LiveFileQuery;
 use App\Tasks\Facts\SubtitleFiles;
+use App\Tasks\User\Find\FindInterlacedVideos;
+use App\Tasks\User\Find\FindLowBitrateForResolution;
 use App\Tasks\User\Find\FindTracksLongerThanVideo;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -97,6 +99,10 @@ final class FinderSearchQueryTest extends TestCase
         yield 'tracks longer than video, audio and subtitles' => [FindTracksLongerThanVideo::class, ['tracks_to_compare' => 'both'], ['long-audio.mkv', 'long-audio.mp4', 'long-both.mkv', 'long-subtitle.mkv']];
         yield 'tracks longer than video, audio' => [FindTracksLongerThanVideo::class, ['tracks_to_compare' => 'audio'], ['long-audio.mkv', 'long-audio.mp4', 'long-both.mkv']];
         yield 'tracks longer than video, subtitles' => [FindTracksLongerThanVideo::class, ['tracks_to_compare' => 'subtitles'], ['long-both.mkv', 'long-subtitle.mkv']];
+        yield 'interlaced videos' => [FindInterlacedVideos::class, [], ['scan-interlaced.ts', 'scan-mbaff.mkv', 'scan-mixed.mpg', 'scan-padded.ts']];
+        yield 'interlaced videos without mixed' => [FindInterlacedVideos::class, ['include_mixed' => false], ['scan-interlaced.ts', 'scan-mbaff.mkv', 'scan-padded.ts']];
+        yield 'low bitrate for resolution' => [FindLowBitrateForResolution::class, [], ['rate-avc-low.mkv', 'rate-estimated-low.mkv', 'rate-hevc-low.mkv', 'rate-sized-low.mkv', 'rate-small-low.mkv']];
+        yield 'low bitrate for resolution, figures moved' => [FindLowBitrateForResolution::class, ['lowest_1080p_mbps' => 3.0, 'hevc_share' => 100], ['rate-estimated-low.mkv', 'rate-sized-low.mkv', 'rate-small-low.mkv']];
     }
 
     /**
@@ -157,6 +163,26 @@ final class FinderSearchQueryTest extends TestCase
         $this->seedFile('long-within.mkv', videos: [['format' => 'HEVC', 'duration' => 100.0]], audios: [['format' => 'AAC', 'language' => 'en', 'duration' => 110.0]]);
         $this->seedFile('long-no-video-duration.mkv', videos: [['format' => 'HEVC']], audios: [['format' => 'AAC', 'language' => 'en', 'duration' => 500.0]]);
 
+        $this->seedFile('scan-interlaced.ts', videos: [['format' => 'AVC', 'width' => 1920, 'height' => 1080, 'scan_type' => 'Interlaced']]);
+        $this->seedFile('scan-mbaff.mkv', videos: [['format' => 'AVC', 'width' => 1920, 'height' => 1080, 'scan_type' => 'MBAFF']]);
+        $this->seedFile('scan-padded.ts', videos: [['format' => 'MPEG Video', 'width' => 720, 'height' => 480, 'scan_type' => ' interlaced ']]);
+        $this->seedFile('scan-mixed.mpg', videos: [['format' => 'MPEG Video', 'width' => 720, 'height' => 576, 'scan_type' => 'Mixed']]);
+        $this->seedFile('scan-progressive.mkv', videos: [['format' => 'AVC', 'width' => 1920, 'height' => 1080, 'scan_type' => 'Progressive']]);
+        $this->seedFile('scan-cover.mkv', videos: [
+            ['format' => 'JPEG', 'width' => 600, 'height' => 900, 'frame_count' => 1, 'scan_type' => 'Interlaced', 'stream_order' => 0],
+            ['format' => 'AVC', 'width' => 1920, 'height' => 1080, 'scan_type' => 'Progressive', 'stream_order' => 1],
+        ]);
+        $this->seedFile('scan-deleted.ts', videos: [['format' => 'AVC', 'width' => 1920, 'height' => 1080, 'scan_type' => 'Interlaced']], deleted: true);
+
+        $this->seedFile('rate-avc-low.mkv', videos: [['format' => 'AVC', 'width' => 1920, 'height' => 1080, 'bit_rate' => 5_000_000]]);
+        $this->seedFile('rate-avc-enough.mkv', videos: [['format' => 'AVC', 'width' => 1920, 'height' => 1080, 'bit_rate' => 6_000_000]]);
+        $this->seedFile('rate-hevc-low.mkv', videos: [['format' => 'HEVC', 'width' => 1920, 'height' => 800, 'bit_rate' => 4_000_000]]);
+        $this->seedFile('rate-hevc-enough.mkv', videos: [['format' => 'HEVC', 'width' => 1920, 'height' => 1080, 'bit_rate' => 4_600_000]]);
+        $this->seedFile('rate-sized-low.mkv', videos: [['format' => 'AVC', 'width' => 1280, 'height' => 720, 'stream_size' => 25_000_000, 'duration' => 100.0]]);
+        $this->seedFile('rate-estimated-low.mkv', general: ['overall_bit_rate' => 2_640_000], videos: [['format' => 'AVC', 'width' => 1920, 'height' => 1080]], audios: [['format' => 'AC-3', 'bit_rate' => 640_000]]);
+        $this->seedFile('rate-estimated-enough.mkv', general: ['overall_bit_rate' => 20_000_000], videos: [['format' => 'AVC', 'width' => 1920, 'height' => 1080]], audios: [['format' => 'AC-3', 'bit_rate' => 640_000]]);
+        $this->seedFile('rate-unknown.mkv', videos: [['format' => 'AVC', 'width' => 1920, 'height' => 1080]]);
+        $this->seedFile('rate-small-low.mkv', videos: [['format' => 'AVC', 'width' => 640, 'height' => 360, 'frame_rate' => 25.0, 'bit_rate' => 300_000]]);
         $this->seedFile('one-audio.mkv', audios: [['format' => 'AAC', 'language' => 'ja']]);
         $this->seedFile('silent.mkv', videos: [['format' => 'HEVC']]);
     }

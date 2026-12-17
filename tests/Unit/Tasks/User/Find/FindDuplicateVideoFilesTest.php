@@ -1,0 +1,265 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\User\Find;
+
+use App\Config\Config;
+use App\Config\Model\MediaKind;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\Library\Files\VideoCopyRepository;
+use App\Library\Paths\MediaTypeClassifier;
+use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaInfo\Models\MediaInfoVideo;
+use App\MediaInfo\Services\MediaInfoService;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Results\BlockedReasons;
+use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Facts\VideoCopies;
+use App\Tasks\User\Find\AbstractDuplicateVideoFinder;
+use App\Tasks\User\Find\FindDuplicateEpisodeFiles;
+use App\Tasks\User\Find\FindDuplicateMovieFiles;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\FileTransferFactory;
+use Tests\Support\RunOptionsFactory;
+use Tests\Support\Tasks\BuildsTaskFacts;
+use Tests\Support\Tasks\LiveFileQueryFactory;
+use Tests\Support\Tasks\TaskKeys;
+
+/**
+ * A file is a duplicate when another live video holds its episode or its film at the same resolution
+ * and dynamic range. A copy at another resolution or dynamic range is a version a person keeps on
+ * purpose while its Compare Across option is off, which it is by default, and a film's copy of another
+ * edition is set apart while Compare Across Editions is off.
+ */
+final class FindDuplicateVideoFilesTest extends TestCase
+{
+    use BuildsTaskFacts;
+
+    private const string OWN = '/tv/Show/Season 01/Show - S01E01.mkv';
+
+    private const string OTHER = '/tv/Show/Season 01/Show - S01E01.mp4';
+
+    public function testACopyAtTheSameResolutionAndDynamicRangeIsADuplicate(): void
+    {
+        $outcome = $this->episode([self::OWN => self::picture(1920, 1080), self::OTHER => self::picture(1920, 1080)]);
+
+        self::assertTrue($outcome->matched);
+        self::assertSame('1 other file also holds this episode at 1080p SDR', $outcome->report?->summary);
+        self::assertSame([['Duplicates', ['Show - S01E01.mp4']]], self::tags($outcome));
+    }
+
+    public function testACopyAtAnotherResolutionIsAVersion(): void
+    {
+        $outcome = $this->episode([self::OWN => self::picture(3840, 2160), self::OTHER => self::picture(1920, 1080)]);
+
+        self::assertFalse($outcome->matched);
+        self::assertFalse($outcome->isSkipped());
+        self::assertSame('Every other file of this episode is a version at another resolution or dynamic range', $outcome->report?->summary);
+        self::assertSame([['Versions', ['Show - S01E01.mp4 (1080p SDR)']]], self::tags($outcome));
+    }
+
+    public function testACopyInAnotherDynamicRangeIsAVersion(): void
+    {
+        $outcome = $this->episode([self::OWN => self::picture(3840, 2160, 'SMPTE ST 2086', 'HDR10'), self::OTHER => self::picture(3840, 2160)]);
+
+        self::assertFalse($outcome->matched);
+        self::assertSame([['Versions', ['Show - S01E01.mp4 (4K SDR)']]], self::tags($outcome));
+    }
+
+    public function testWithTheOptionsOffEveryCopyIsADuplicate(): void
+    {
+        $pictures = [self::OWN => self::picture(3840, 2160, 'SMPTE ST 2086', 'HDR10'), self::OTHER => self::picture(1920, 1080)];
+
+        self::assertFalse($this->episode($pictures, ['compare_across_resolutions' => true])->matched, 'The dynamic range still sets it apart.');
+        self::assertFalse($this->episode($pictures, ['compare_across_dynamic_ranges' => true])->matched, 'The resolution still sets it apart.');
+        self::assertTrue($this->episode($pictures, ['compare_across_resolutions' => true, 'compare_across_dynamic_ranges' => true])->matched);
+    }
+
+    /** Comparing across is more than the name says, so every such option is off and under Advanced. */
+    public function testEveryCompareAcrossOptionIsOffAndFolded(): void
+    {
+        foreach ([FindDuplicateEpisodeFiles::class => 2, FindDuplicateMovieFiles::class => 3] as $class => $count) {
+            $definition = (new TaskRegistry())->all()[TaskKeys::of($class)];
+            $defaults = $definition->getDefaultOptions();
+            $fields = array_values(array_filter($definition->getOptionsSchema(), static fn(mixed $field): bool => is_array($field) && str_starts_with((string) ($field['key'] ?? ''), 'compare_across_')));
+            self::assertCount($count, $fields, $class);
+            foreach ($fields as $field) {
+                self::assertFalse($defaults[$field['key']] ?? null, $class . ' ' . $field['key']);
+                self::assertTrue($field['folded'] ?? false, $class . ' ' . $field['key']);
+            }
+        }
+    }
+
+    public function testAnEpisodeOfOneFileNeedsNothing(): void
+    {
+        $outcome = $this->episode([self::OWN => self::picture(1920, 1080)]);
+
+        self::assertFalse($outcome->matched);
+        self::assertSame('No other file holds this episode', $outcome->report?->summary);
+    }
+
+    public function testAFileOnNoEpisodeWasNotChecked(): void
+    {
+        $outcome = $this->decide(new FindDuplicateEpisodeFiles(...$this->dependencies(MediaKind::Series, ['placed' => false, 'edition' => null, 'copies' => []], [], [])), self::OWN);
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('The file is on no episode', $outcome->report?->summary);
+        self::assertTrue(BlockedReasons::contain(FindDuplicateEpisodeFiles::class, 'The file is on no episode'));
+    }
+
+    public function testAFileInAnotherKindOfLibraryIsLeftAlone(): void
+    {
+        $outcome = $this->decide(new FindDuplicateEpisodeFiles(...$this->dependencies(MediaKind::Movie, self::copies([self::OTHER]), [], [])), self::OWN);
+
+        self::assertFalse($outcome->matched);
+        self::assertSame('This task checks episode files only', $outcome->report?->summary);
+    }
+
+    /** A copy whose picture could not be read is neither a duplicate nor a version, so the file was not checked. */
+    public function testACopyWithNoPictureLeavesTheFileUnchecked(): void
+    {
+        $outcome = $this->episode([self::OWN => self::picture(1920, 1080), self::OTHER => new MediaInfoRecord()]);
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('Another file of this episode could not be compared', $outcome->report?->summary);
+        self::assertSame([['Not compared', ['Show - S01E01.mp4']]], self::tags($outcome));
+        self::assertTrue(BlockedReasons::contain(FindDuplicateEpisodeFiles::class, 'Another file of this episode could not be compared'));
+    }
+
+    public function testAFilmOfAnotherEditionIsSetApart(): void
+    {
+        $own = '/movies/Film (2010)/Film (2010).mkv';
+        $cut = "/movies/Film (2010)/Film (2010) {edition-Director's Cut}.mkv";
+        $copies = ['placed' => true, 'edition' => null, 'copies' => [['path' => $cut, 'edition' => "Director's Cut"]]];
+        $pictures = [$own => self::picture(1920, 1080), $cut => self::picture(1920, 1080)];
+
+        $apart = $this->decide(new FindDuplicateMovieFiles(...$this->dependencies(MediaKind::Movie, $copies, $pictures, [])), $own);
+        self::assertFalse($apart->matched);
+        self::assertSame('Every other file of this film is another edition or a version', $apart->report?->summary);
+        self::assertSame([['Other editions', ["Film (2010) {edition-Director's Cut}.mkv (Director's Cut)"]]], self::tags($apart));
+
+        $compared = $this->decide(new FindDuplicateMovieFiles(...$this->dependencies(MediaKind::Movie, $copies, $pictures, ['compare_across_editions' => true])), $own);
+        self::assertTrue($compared->matched);
+        self::assertSame('1 other file also holds this film at 1080p SDR', $compared->report?->summary);
+    }
+
+    public function testTheSameEditionInAnotherCaseIsOneEdition(): void
+    {
+        $own = '/movies/Film (2010)/Film (2010) Extended.mkv';
+        $other = '/movies/Film (2010)/Film (2010) EXTENDED.mp4';
+        $copies = ['placed' => true, 'edition' => 'Extended', 'copies' => [['path' => $other, 'edition' => 'extended']]];
+        $pictures = [$own => self::picture(1920, 1080), $other => self::picture(1920, 1080)];
+
+        self::assertTrue($this->decide(new FindDuplicateMovieFiles(...$this->dependencies(MediaKind::Movie, $copies, $pictures, [])), $own)->matched);
+    }
+
+    public function testAFilmsExtraIsNotChecked(): void
+    {
+        $outcome = $this->decide(new FindDuplicateMovieFiles(...$this->dependencies(MediaKind::Movie, ['placed' => false, 'edition' => null, 'copies' => []], [], [])), '/movies/Film (2010)/Trailers/Trailer.mkv');
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('The file is an extra, not the film', $outcome->report?->summary);
+    }
+
+    public function testAFailedReadOfTheCopiesIsAFailure(): void
+    {
+        [$config, $logger, $handler, $service, , $lookups, $options, $query] = $this->dependencies(MediaKind::Series, self::copies([]), [], []);
+        $repository = self::createStub(VideoCopyRepository::class);
+        $repository->method('episodeCopies')->willReturn(Result::databaseFailure('locked'));
+        $task = new FindDuplicateEpisodeFiles($config, $logger, $handler, $service, new VideoCopies($repository, $lookups), $lookups, $options, $query);
+
+        self::assertTrue($task->processItem(new TaskRunFile(self::OWN))->isFailure());
+    }
+
+    /**
+     * @param array<string, MediaInfoRecord> $pictures The first is the run's file, the rest its copies.
+     * @param array<string, mixed> $options
+     */
+    private function episode(array $pictures, array $options = []): ProcessOutcome
+    {
+        $paths = array_keys($pictures);
+        $task = new FindDuplicateEpisodeFiles(...$this->dependencies(MediaKind::Series, self::copies(array_slice($paths, 1)), $pictures, $options));
+
+        return $this->decide($task, $paths[0]);
+    }
+
+    private function decide(AbstractDuplicateVideoFinder $task, string $path): ProcessOutcome
+    {
+        $file = new TaskRunFile($path);
+        $batch = new BatchContext([$file]);
+        $task->processBatch($batch);
+        $outcome = $batch->getOutcome($file);
+        self::assertNotNull($outcome);
+
+        return $outcome;
+    }
+
+    /**
+     * @param array{placed: bool, edition: ?string, copies: list<array{path: string, edition: ?string}>} $copies
+     * @param array<string, MediaInfoRecord> $pictures
+     * @param array<string, mixed> $options
+     * @return array{Config, LoggerInterface, ResultHandler, MediaInfoService, VideoCopies, \App\Tasks\Facts\LibraryLookups, TaskRunOptions, \App\Tasks\Facts\LiveFileQuery}
+     */
+    private function dependencies(MediaKind $kind, array $copies, array $pictures, array $options): array
+    {
+        $runOptions = new TaskRunOptions();
+        $runOptions->initialize($options);
+        $config = self::createStub(Config::class);
+        $config->method('runOptions')->willReturn(RunOptionsFactory::with([]));
+        $service = self::createStub(MediaInfoService::class);
+        $service->method('getMediaInfoWithInMemoryFallback')->willReturnCallback(
+            static fn(TaskRunFile $file): Result => Result::successWithObject($pictures[$file->getRealPath()] ?? new MediaInfoRecord(), 'ok'),
+        );
+        $classifier = self::createStub(MediaTypeClassifier::class);
+        $classifier->method('getMediaKind')->willReturn($kind);
+        $lookups = self::libraryLookups(mediaTypeClassifier: $classifier);
+        $repository = self::createStub(VideoCopyRepository::class);
+        $repository->method('episodeCopies')->willReturn(Result::successWithArray($copies, 'ok'));
+        $repository->method('movieCopies')->willReturn(Result::successWithArray($copies, 'ok'));
+
+        return [
+            $config,
+            self::createStub(LoggerInterface::class),
+            new ResultHandler(FileTransferFactory::silentLogger()),
+            $service,
+            new VideoCopies($repository, $lookups),
+            $lookups,
+            $runOptions,
+            LiveFileQueryFactory::create(),
+        ];
+    }
+
+    /**
+     * @param list<string> $paths
+     * @return array{placed: bool, edition: ?string, copies: list<array{path: string, edition: ?string}>}
+     */
+    private static function copies(array $paths): array
+    {
+        return ['placed' => true, 'edition' => null, 'copies' => array_map(static fn(string $path): array => ['path' => $path, 'edition' => null], $paths)];
+    }
+
+    private static function picture(int $width, int $height, ?string $hdr = null, ?string $compatibility = null): MediaInfoRecord
+    {
+        return new MediaInfoRecord(videoTracks: [new MediaInfoVideo(streamOrder: 0, format: 'HEVC', hdrFormat: $hdr, hdrFormatCompatibility: $compatibility, width: $width, height: $height, frameRate: 23.976)]);
+    }
+
+    /** @return list<array{string, list<string>}> */
+    private static function tags(ProcessOutcome $outcome): array
+    {
+        $tags = [];
+        foreach ($outcome->report->details ?? [] as $detail) {
+            if ($detail->kind === FileReportDetail::TAGS) {
+                $tags[] = [$detail->label, array_column($detail->items, 'text')];
+            }
+        }
+
+        return $tags;
+    }
+}
