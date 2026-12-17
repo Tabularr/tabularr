@@ -80,7 +80,8 @@ final class PathActionPlanBuilderTest extends TestCase
      *     operationModeData: array<string, mixed>,
      *     affectedByMode: array<string, array{
      *         affectedFiles: list<array{id: int, filename: string, dir: string}>,
-     *         affectedFolders: list<array{path: string, name: string, fileCount: int, files: list<string>, hidden: list<string>}>
+     *         affectedFolders: list<array{path: string, name: string, fileCount: int, files: list<string>, hidden: list<string>}>,
+     *         listing?: array{groups: list<array{folder: string, files: list<array{name: string, hidden: bool}>}>, more: int}
      *     }>,
      *     selectedFileEntries: list<array{media_file_id: int, path: string}>,
      *     folderRoots: list<string>
@@ -256,6 +257,36 @@ final class PathActionPlanBuilderTest extends TestCase
         self::assertSame([1, 3], array_column($this->entries([], ['/outside/Other Title', '/library/Amélie 作品'], '/destination', 'folders'), 'media_file_id'));
     }
 
+    /**
+     * The fold names the first thousand files of a selection, from one folder too, and Folders
+     * names a thousand across all its folders in path order, so a folder past them names fewer.
+     */
+    public function testTheFoldNamesAThousandFilesAcrossTheFolders(): void
+    {
+        $statement = $this->db->prepare('INSERT INTO media_files (id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (:id, :path, :name, \'mkv\', 1, 0, \'2026-10-01\')');
+        self::assertNotFalse($statement);
+        foreach (range(10, 1209) as $id) {
+            $path = $id < 1205 ? sprintf('/library/Many/episode%04d.mkv', $id) : sprintf('/library/Few/film%d.mkv', $id);
+            $statement->bindValue(':id', $id, SQLITE3_INTEGER);
+            $statement->bindValue(':path', $path, SQLITE3_TEXT);
+            $statement->bindValue(':name', basename($path), SQLITE3_TEXT);
+            $result = $statement->execute();
+            self::assertNotFalse($result);
+            $result->finalize();
+        }
+        $statement->close();
+
+        $listing = $this->describe([], ['/library/Many'], '', 'files')['affectedByMode']['files']['listing'] ?? null;
+        self::assertNotNull($listing);
+        self::assertCount(1000, $listing['groups'][0]['files']);
+        self::assertSame(195, $listing['more']);
+
+        $folders = $this->describe([], ['/library/Many', '/library/Few'], '', 'folders')['affectedByMode']['folders']['affectedFolders'];
+        self::assertSame(['/library/Few', '/library/Many'], array_column($folders, 'path'));
+        self::assertSame([5, 1195], array_column($folders, 'fileCount'));
+        self::assertSame([5, 995], array_map(static fn(array $folder): int => count($folder['files']), $folders));
+    }
+
     /** Folder operations reject equal and descendant destinations without rejecting sibling prefixes. */
     public function testDestinationContainment(): void
     {
@@ -365,7 +396,7 @@ final class PathActionPlanBuilderTest extends TestCase
         );
     }
 
-    /** Preview samples cap at 200 names while counts and common parents remain exact. */
+    /** The flat preview caps at 200 names while counts and common parents remain exact. */
     public function testLargeSelectionDescriptionCapsOnlyThePreview(): void
     {
         $statement = $this->db->prepare('INSERT INTO media_files (id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (:id, :path, :name, \'mkv\', 1, 0, \'2026-10-01\')');
@@ -387,7 +418,7 @@ final class PathActionPlanBuilderTest extends TestCase
         self::assertSame('', $description['operationModeData']['options'][0]['destination']);
         self::assertSame([202, 0, 0], array_column($description['affectedByMode'], 'affectedFileTotal'));
         self::assertCount(200, $description['affectedByMode']['files']['affectedFiles']);
-        self::assertCount(200, $this->describe([], ['/library/Many'], '', 'folders')['affectedByMode']['folders']['affectedFolders'][0]['files']);
+        self::assertCount(201, $this->describe([], ['/library/Many'], '', 'folders')['affectedByMode']['folders']['affectedFolders'][0]['files']);
         // File 3 sits in a folder no title holds, so Folders cannot run and reads no count.
         self::assertFalse(self::options($description['operationModeData'])[1]['enabled']);
         $standalone = $this->describe(range(10, 210), [], '', 'files');

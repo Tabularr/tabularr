@@ -217,6 +217,12 @@ final readonly class MediaInfoGeneral
     }
 
     /** A copy recording the level mediainfo read the file at. */
+    /** A copy holding `$frameCount` frames, the count of its video, which {@see \App\MediaInfo\LateClockLength} sets. */
+    public function withFrameCount(?int $frameCount): self
+    {
+        return clone($this, ['frameCount' => $frameCount]);
+    }
+
     public function withParseSpeed(?MediaInfoParseSpeed $parseSpeed): self
     {
         return clone($this, ['parseSpeed' => $parseSpeed]);

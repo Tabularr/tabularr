@@ -566,6 +566,44 @@ class MediaServerTitleRepository
     }
 
     /**
+     * The connection's own IDs of the items of the titles at these folders, as its server held
+     * them at its last reading, so a metadata refresh of one item names the title by its own ID.
+     * A folder of no title, or of a title the server does not hold, adds none.
+     *
+     * @param list<string> $titlePaths title folders, as `media_titles.title_path` holds them
+     * @return Result<list<string>>
+     */
+    public function heldItemIds(string $connectionKey, array $titlePaths): Result
+    {
+        $titlePaths = array_values(array_unique(array_filter($titlePaths, static fn(string $path): bool => $path !== '')));
+        if ($titlePaths === []) {
+            return Result::successWithArray([], '', LogLevel::Debug);
+        }
+        $allocator = new SqlPlaceholderAllocator();
+        $in = SqlFragment::inList('mt.title_path', $titlePaths, $allocator);
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            'SELECT DISTINCT t.remote_id FROM media_titles mt
+               JOIN mediaserver_titles t ON t.media_title_id = mt.id
+               JOIN connections c ON c.id = t.connection_id
+              WHERE ' . $in->sql . ' AND c.config_key = :connection_key AND ' . ConnectionInUseSql::row('c') . ' AND t.remote_id <> \'\'
+              ORDER BY t.remote_id',
+            [...$in->bindings, ':connection_key' => [$connectionKey, SQLITE3_TEXT]],
+            'items a media server holds of titles by folder',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+
+        return Result::successWithArray(
+            array_map(static fn(array $row): string => RowCast::string($row['remote_id'] ?? null), $rows->getValue()),
+            'Items the server holds read.',
+            LogLevel::Debug,
+        )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * The kind of each title the connection's server held at its last reading, by the title's
      * folder, for the folders given, so a library scan request can tell a title the server reads
      * alone from a folder it reaches only through its whole library. A folder of no title, or of a

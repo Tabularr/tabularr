@@ -192,6 +192,13 @@
     color: var(--text);
 }
 
+/* The count of the files the fold does not list, below the fold and outside it, so it shows
+   whether the fold is open or closed. InlineStatus gives it the warning tone, its icon, and the
+   bold of its words. */
+.ctx-dialog-affected-more {
+    margin-top: var(--space-3);
+}
+
 .ctx-dialog-affected-group {
     display: flex;
     min-width: 0;

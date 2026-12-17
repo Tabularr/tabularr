@@ -345,6 +345,9 @@ final class PlexNotifyClientTest extends TestCase
             $api,
             $index,
             new PlexFolderRefresh($api, $index, $this->logger),
+            new \App\Connections\Plex\Notify\PlexTitleRefreshAfterMove($api, $this->clock, $this->logger, self::createStub(ResultHandler::class), function (int $microseconds): void {
+                $this->clock->advance($microseconds / 1_000_000);
+            }),
             $this->logger,
             self::createStub(ResultHandler::class),
         );

@@ -17,6 +17,7 @@ use App\Web\Presenters\OptionReason;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
+use App\Web\Services\SelectionFileListing;
 use App\Web\Services\SelectionTrashDialog;
 
 /**
@@ -266,11 +267,11 @@ $checkedFor = static fn(string $name, bool $default): bool => $firstRender ? $de
                                         ?>
                                     </div>
                                 <?php endforeach; ?>
-                                <?php if ($titleListingMore > 0): ?>
-                                    <div class="ctx-dialog-affected-item ctx-dialog-affected-more">and <?= ViewEscape::escape(CountFormatter::withNoun($titleListingMore, 'more file', 'more files')) ?></div>
-                                <?php endif; ?>
                             </div>
                         </details>
+                        <?php if ($titleListingMore > 0): ?>
+                            <?= InlineStatus::markupHtml('<strong>' . ViewEscape::escape(SelectionFileListing::moreSentence($titleListingMore, SelectionFileListing::MORE_TRASH)) . '</strong>', StatusTone::Warning, extra: 'ctx-dialog-affected-more') ?>
+                        <?php endif; ?>
                         <?php if ($outside > 0): ?>
                             <p class="ctx-dialog-note"><?= ViewEscape::escape(CountFormatter::withNoun($outside, 'selected file belongs', 'selected files belong')) ?> to no title and <?= $outside === 1 ? 'stays' : 'stay' ?> where <?= $outside === 1 ? 'it is' : 'they are' ?>.</p>
                         <?php endif; ?>

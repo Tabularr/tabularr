@@ -1342,7 +1342,7 @@ class BatchItemProcessor
         }
         $status = $outcome->resolution->value;
         $reportJson = $this->withRowSubject($taskRunFile, $outcome->report)?->toJson();
-        $this->unitTracker()->settle($this->originalPathOf($taskRunFile), $this->tabOf($outcome));
+        $this->unitTracker()->settle($this->originalPathOf($taskRunFile), $this->tabOf($outcome), $outcome->report);
 
         // Count the resolution exactly once.
         match ($outcome->resolution) {

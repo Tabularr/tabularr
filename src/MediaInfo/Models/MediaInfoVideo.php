@@ -7,10 +7,12 @@ namespace App\MediaInfo\Models;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\ScriptTaskApi;
 use App\Core\Utils\Cast;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\StoredJsonProblem;
 
+#[ScriptTaskApi('A record\'s video tracks.')]
 final readonly class MediaInfoVideo
 {
     /** @param array<string, mixed> $extra */
@@ -301,5 +303,11 @@ final readonly class MediaInfoVideo
     public function withSourceTimes(float $delay, ?string $delaySource, ?float $duration): self
     {
         return clone($this, ['delay' => $delay, 'delaySource' => $delaySource, 'duration' => $duration]);
+    }
+
+    /** A copy holding `$frameCount` frames, which {@see \App\MediaInfo\LateClockLength} counts from the track's own length. */
+    public function withFrameCount(?int $frameCount): self
+    {
+        return clone($this, ['frameCount' => $frameCount]);
     }
 }

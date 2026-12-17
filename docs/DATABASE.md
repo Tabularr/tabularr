@@ -555,6 +555,15 @@ on and `always-wait` for off, so every stored value keeps what it did. Finished 
 because Retry and Run for Real start a new run with their options. A settings file or a preset file
 written before the step is read the same way. TASK_ENGINE.md "Staged output" has the option's rules.
 
+`V344FramesOfLateEditLists` gives each stored video track whose delay is its stored `Source_Delay`,
+and that holds a `Source_Duration` and a frame rate, the frames of that length at that rate, because
+MediaInfo counts the frames of an MP4 whose edit list starts late from 0 of its clock, 17,263 for the
+2,877 frames of 2 minutes at 23.976 that start at 10:00. The file takes the same count where it held
+the track's old one, and a track whose count is already right keeps it. A variable frame rate track
+keeps its count whatever the product gives, because MediaInfo counts the frames such a track holds,
+while its frame rate is that count over the track's own length rounded to three decimals, so two
+hours of 172,805 frames read 24.001 frames a second, whose product with 7,200 s is 172,807.
+
 ### Change journal
 
 `Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write

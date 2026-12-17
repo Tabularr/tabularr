@@ -623,9 +623,14 @@ asks nothing itself, so no request holds it.
   files too. Where Plex holds no item of the title in such a library, a library scan of the folder adds it
   with what its NFO file says (Plex 1.43.6.11212, 2026-12-16). A library on any other agent is not asked.
 - No request is forced, because Plex turns `force=1` into a metadata refresh of every item in the library.
-  A folder at or above a library's own folder is not scanned, because `PlexFolderRefresh` leaves out every
-  library scan that would walk a whole library, as MEDIA_SERVERS.md "No request reads a whole library"
-  says.
+  A movie that lies directly in a library's own folder, which no library scan of a folder below it reaches,
+  answers `NfoReadAnswer::Held`, and once the run's last title is asked, `afterLedger()` sends each library
+  that reads NFO files one library scan of its whole library, however many such movies asked for it. On a
+  library of 150 movies on Plex NFO Movie, that library scan added the new movie with the title and plot of
+  its NFO file, walked the 151 folders and skipped the 150 it knew, and queued, matched, and analyzed the
+  new movie alone, so no other item's metadata was refreshed (Plex 1.43.6.11212, 2026-12-17). A folder above
+  a library's own folder is not scanned, because `PlexFolderRefresh` leaves out every library scan that
+  would walk a whole library, as MEDIA_SERVERS.md "No request reads a whole library" says.
 - Jellyfin and Emby are told the folders of the written files in one `/Library/Media/Updated` request, as of
   any changed file, when the server holds the title and reads its folder alone. A title it does not hold, one
   in a library's own folder, and in Jellyfin a movie, which it reaches only through its whole library, answer

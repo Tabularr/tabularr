@@ -238,7 +238,7 @@ final readonly class ProcessOutcome
     public static function deferredFor(FileUseVerdict $verdict): self
     {
         return self::deferred($verdict->cause, connectionType: $verdict->connectionType, reason: $verdict->reason)
-            ->withReport(FileReport::summary('Deferred: ' . $verdict->describe()));
+            ->withReport(FileReport::summary('Deferred: ' . $verdict->describe())->withCode(FileUseCheckReport::code($verdict->cause)));
     }
 
     /**

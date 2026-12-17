@@ -916,8 +916,8 @@ evidence is in the private `verify/plex-force-investigation-and-requests-2026-12
 | Server | Request | Sent when | Which it is | What the server did |
 |---|---|---|---|---|
 | Plex | `GET /library/sections/{key}/refresh?path={title folder}` | A move, rename, copy, change in place, or deletion of files, new episode numbers, a follow-up read, Watch History put back, a `.plexmatch` file, and an NFO file for a title Plex does not list, each under Scan Requests | Library scan | Walked the 2 folders of the title folder and nothing else, whether Plex knew the folder or not. It refreshed no metadata, except of a show it never had, which it matched: 1 show, 2 match jobs, and an analysis of the 2 new files. |
-| Plex | `GET /library/sections/{key}/refresh` | Once at the end of a run: a deletion beside a copy under another location, past 25 folders, or a file directly in the section's own folder | Library scan | Walked 461 folders and skipped every one, in under a second. It refreshed no metadata. |
-| Plex | `PUT /library/metadata/{rating key}/refresh` | A Confirm on Metadata Matches, for the title confirmed; an NFO file for a title Plex lists; Set Episode Order and Look for New Orders | Metadata refresh of one item | Queued that show alone: 1 show, 2 match jobs, 0.5 s. |
+| Plex | `GET /library/sections/{key}/refresh` | Once at the end of a run: a deletion beside a copy under another location, past 25 folders, or a file directly in the section's own folder; once at the end of a run of Write NFO Files for the NFO files of movies directly in the section's own folder | Library scan | Walked 461 folders and skipped every one, in under a second. It refreshed no metadata. In a section of 150 movies on Plex NFO Movie it added a new loose movie with its NFO file's text and queued that movie alone. |
+| Plex | `PUT /library/metadata/{rating key}/refresh` | A Confirm on Metadata Matches, for the title confirmed; an NFO file for a title Plex lists; Set Episode Order and Look for New Orders; at the end of a run, a title folder Tabularr moved or renamed, or asked Sonarr or Radarr to, whose modified time was not set, once Plex lists the title away from the folder it left, waiting at most one minute after Plex last listed one of the run's moved titles, so the titles of one run share that wait | Metadata refresh of one item | Queued that show alone: 1 show, 2 match jobs, 0.5 s. For 40 moved movies in one run, 40 queued, 40 match jobs, and every external subtitle answered 200 again. |
 | Plex | `PUT /library/sections/{key}` with an agent | Add to Plex gives a library the agent | Neither | Queued nothing: no metadata refresh and no library scan. |
 | Plex | `GET /library/sections/{key}/refresh?path=…&force=1`, removed | Sent until this change after the work in the first row, a Confirm on Metadata Matches included | Metadata refresh of the whole section | Queued all 230 shows for a metadata refresh, ran 460 match jobs, tried about 1,000 image downloads, and was busy 24.5 s, for one folder. |
 | Plex | `GET /library/sections/{key}/refresh?force=1`, Refresh All Metadata, removed | Sent until this change by Add to Plex | Metadata refresh of the whole section | Queued all 230 shows, ran 460 match jobs, and was busy 16 s. |
@@ -959,8 +959,8 @@ refresh of a library, whoever asks. `LibraryFolderGuard` holds the rule, and eve
 that names a folder passes it: Plex's through `PlexFolderRefresh`, the only caller of
 `PlexApiClient::refreshSectionPath()`, and Jellyfin's and Emby's through
 `JellyfinFamilyMediaUpdates`, the only caller of `JellyfinFamilyApiClient::notifyLibraryUpdates()`.
-`ServerScanRequestsPassTheGuardTest` keeps both so, keeps `PlexNotifyClient` the only sender of
-`PlexApiClient::refreshSection()`, and keeps `JellyfinFamilyMediaUpdates::sendWholeLibrary()` to the
+`ServerScanRequestsPassTheGuardTest` keeps both so, keeps `PlexNotifyClient` and `PlexNfoReader`, which
+hold it for the end of a run, the only senders of `PlexApiClient::refreshSection()`, and keeps `JellyfinFamilyMediaUpdates::sendWholeLibrary()` to the
 Jellyfin and Emby notify client and NFO reader, which hold it for the end of a run.
 
 - A library scan of a path that is or holds the folder of any library on the server is sent only for
@@ -976,9 +976,12 @@ Jellyfin and Emby notify client and NFO reader, which hold it for the end of a r
   Plex 1.43.6.11212 takes the path of a file as a folder, logs "Failed to create iterator to ...:
   Not a directory", and adds nothing (2026-12-16). Jellyfin and Emby are sent that library scan of
   the whole library at the run's end too.
+- A read of the NFO files of a movie that lies directly in a library's own folder is held the same
+  way, as one library scan of each whole library at the end of the run of Write NFO Files that wrote
+  them, which NFO_FILES.md "Media servers read the files" covers.
 - Every other request for such a path to Plex is left out: from a move or rename, new episode numbers, a
-  copy, a change in place, a deletion, a library scan, a follow-up read, a match decision, a read of
-  NFO files, and a `.plexmatch` file. Each is logged at Info with its path and the work that asked
+  copy, a change in place, a deletion, a library scan, a follow-up read, a match decision, and a
+  `.plexmatch` file. Each is logged at Info with its path and the work that asked
   for it, as "Plex was not asked to scan /srv/tv, because that folder is a library's folder or holds
   one, so the whole library would be scanned. The request came from a copy of files."
 - The folders are the ones the server lists, Plex's section locations through `PlexSectionIndex`

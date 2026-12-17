@@ -359,7 +359,7 @@ final class SubtitleChecksScanTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
     }
 
-    /** Writes the file, and moves a rewritten file's modification time on, as a later download does. */
+    /** Writes the file, and gives a rewritten file another modification time, as a later download does. */
     private function write(string $path, string $bytes): string
     {
         if (!is_dir(dirname($path))) {
@@ -369,7 +369,9 @@ final class SubtitleChecksScanTest extends TestCase
         file_put_contents($path, $bytes);
         clearstatcache();
         if ($before !== false) {
-            touch($path, $before + 10);
+            // An hour before its last time, so the scan reads it as changed and, past the file-use
+            // check's hot window, as finished. A time ahead of the clock would count as a copy arriving.
+            touch($path, $before - 3600);
         }
 
         return $path;

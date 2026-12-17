@@ -842,6 +842,37 @@ final class ScannedFilePipelineTest extends TestCase
         self::assertSame(1, $state->stats()->getStillWritten());
     }
 
+    /**
+     * A new file whose modified time lies ahead of the server's clock, as a copy in flight on a share
+     * whose clock runs ahead gets, gets no row yet, though its end decodes, because the scan reads
+     * no file whose time the server's clock has not passed.
+     */
+    public function testANewFileAheadOfTheServersClockGetsNoRowYet(): void
+    {
+        $this->useATransportStream();
+        touch($this->realFile, time() + 30);
+        clearstatcache(true, $this->realFile);
+        $repository = self::createStub(\App\Library\Files\MediaFileRepository::class);
+        $repository->method('findProducedFingerprintByPath')->willReturn(Result::successWithArray([], 'not ours', \App\Core\Models\LogLevel::Debug));
+        $this->stillWritten = new \App\Library\FileUse\FileStillWritten(new \App\Library\FileUse\Probes\MtimeRecencyProbe(
+            $repository,
+            new ResultHandler($this->logger),
+            new \App\Library\FileUse\WriterHandoverRegistry(),
+            $this->logger,
+            \Tests\Support\FileUse\CompletenessInspectors::reportingComplete(),
+        ));
+        $this->mediaFileLifecycleRepository->method('tryRestoreDeletedFile')->willReturn(Result::success());
+        $this->snapshotRepository->method('markMissingLivePathsDeleted')->willReturn(Result::successWithInt(0));
+        $this->mediaFileRepository->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
+        $this->mediaFileRepository->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([]));
+        $this->liveFileRegistrar->expects(self::never())->method('insertNewFileRow');
+
+        [$state] = $this->reconcile([$this->realFile], LiveFileSnapshot::empty());
+
+        self::assertSame(0, $state->stats()->getNewFiles());
+        self::assertSame(1, $state->stats()->getStillWritten());
+    }
+
     public function testNewFileInsertsAndQueuesMediaInfoAndLiveRow(): void
     {
         $this->mediaFileLifecycleRepository->method('tryRestoreDeletedFile')->willReturn(Result::success());

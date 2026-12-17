@@ -61,6 +61,21 @@ final class MediaServerTitleRepositoryBehaviorTest extends TestCase
         self::assertSame(3, $this->rowCount('SELECT COUNT(*) FROM mediaserver_titles'));
     }
 
+    /** The IDs of the items one connection holds of the titles at the folders asked, and of no other connection or title. */
+    public function testHeldItemIdsAreTheConnectionsItemsOfTheTitlesAtTheFolders(): void
+    {
+        self::assertSucceeded($this->repository->upsertTitle(1, MediaServerService::from('plex'), 1, ['remote_id' => '41'], self::NOW));
+        self::assertSucceeded($this->repository->upsertTitle(1, MediaServerService::from('plex'), 1, ['remote_id' => '43', 'remote_library_id' => '9'], self::NOW));
+        self::assertSucceeded($this->repository->upsertTitle(2, MediaServerService::from('plex'), 1, ['remote_id' => '77'], self::NOW));
+        self::assertSucceeded($this->repository->upsertTitle(1, MediaServerService::from('plex'), 2, ['remote_id' => '42'], self::NOW));
+
+        self::assertSame(['41', '43'], self::assertSucceeded($this->repository->heldItemIds('plex-first', ['/Media/First', '/Media/Gone'])));
+        self::assertSame(['77'], $this->repository->heldItemIds('plex-second', ['/Media/First'])->getValue());
+        self::assertSame([], $this->repository->heldItemIds('plex-first', [''])->getValue());
+        $this->titleDatabase->getDb()->exec("UPDATE connections SET enabled = 0 WHERE config_key = 'plex-second'");
+        self::assertSame([], $this->repository->heldItemIds('plex-second', ['/Media/First'])->getValue(), 'A connection that is off holds nothing to refresh.');
+    }
+
     public function testRemoteResolutionTrimsAndChunksWithoutCrossingAConnectionOrService(): void
     {
         foreach ([[1, MediaServerService::from('plex'), 1, 'first'], [1, MediaServerService::from('plex'), 2, 'last'], [2, MediaServerService::from('plex'), 2, 'foreign'], [1, MediaServerService::from('emby'), 2, 'wrong-service'], [1, MediaServerService::from('plex'), null, 'unmatched'], [1, MediaServerService::from('plex'), 1, ' ']] as [$connection, $service, $title, $remote]) {

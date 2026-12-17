@@ -40,7 +40,7 @@ final class SelectionFileListingTest extends TestCase
 
     /**
      * Each title's files group by folder on their own, and the limit counts across every title,
-     * so the titles after the first fifty files draw nothing and their files join the count.
+     * so the titles after the limit's first files draw nothing and their files join the count.
      */
     public function testSectionsGroupEachListOnItsOwnAndShareOneLimit(): void
     {
