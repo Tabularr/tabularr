@@ -96,7 +96,11 @@ final class FinishedOutputOptionTest extends TestCase
         self::assertContains('finished_output', $keys);
     }
 
-    public function testSplitAndJoinAlwaysWaitAndNoOtherTaskDeclaresAValue(): void
+    /**
+     * Split and Join wait for a look, Fix Audio Sync Delay waits only for a delay one reader alone
+     * sees, and every other task follows the setting, Convert to MP4 included.
+     */
+    public function testSplitAndJoinAlwaysWaitFixAudioSyncDelayWaitsWhenUnsureAndNoOtherTaskDeclaresAValue(): void
     {
         $declared = [];
         foreach ((new TaskRegistry())->all() as $definition) {
@@ -107,7 +111,11 @@ final class FinishedOutputOptionTest extends TestCase
         }
         ksort($declared);
 
-        self::assertSame(['Join Video Parts' => 'always-wait', 'Split Multi-Episode Files' => 'always-wait'], $declared);
+        self::assertSame([
+            'Fix Audio Sync Delay' => 'wait-when-unsure',
+            'Join Video Parts' => 'always-wait',
+            'Split Multi-Episode Files' => 'always-wait',
+        ], $declared);
     }
 
     private function definition(bool $stagesOutput, bool $mutatesFiles = true): TaskDefinition

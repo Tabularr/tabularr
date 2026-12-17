@@ -80,6 +80,8 @@ final class CleanSubtitleFilesOptionsTest extends TestCase
             $runOptions,
             SubtitleFilePlanAdmissionFactory::withoutPlan(),
             new \App\Core\Utils\SubtitleLanguageFromName(new \App\Core\Utils\LanguageUtils(), new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils())),
+            self::createStub(\App\Core\Files\OutputTempPathProvider::class),
+            self::createStub(\App\MediaProcessing\Pipeline\Services\FileInstaller::class),
         );
 
         self::assertTrue($task->processItem(new TaskRunFile('/library/Show/S01E01.en.srt'))->isSuccess());

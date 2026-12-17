@@ -27,9 +27,9 @@ final class StagedOutputNoteTest extends TestCase
     {
         $file = SubtitleOrigin::External;
         $track = SubtitleOrigin::Embedded;
-        yield 'clean files, written in place' => [SubtitleApplyAction::Clean, [$file], [], ''];
+        yield 'clean files' => [SubtitleApplyAction::Clean, [$file], [], 'file'];
         yield 'clean tracks' => [SubtitleApplyAction::Clean, [$track], ['mkv'], 'video'];
-        yield 'clean both' => [SubtitleApplyAction::Clean, [$file, $track], ['mkv'], 'video'];
+        yield 'clean both' => [SubtitleApplyAction::Clean, [$file, $track], ['mkv'], 'file'];
         yield 'fix files' => [SubtitleApplyAction::Fix, [$file], [], 'file'];
         yield 'fix both' => [SubtitleApplyAction::Fix, [$file, $track], ['mkv'], 'file'];
         yield 'sync files' => [SubtitleApplyAction::Sync, [$file], [], 'file'];

@@ -30,6 +30,7 @@ use App\MediaProcessing\Subtitles\Analysis\AssSubtitleAnalyzer;
 use App\MediaProcessing\Subtitles\Cleaning\CleanFailure;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaner;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
+use App\MediaProcessing\Subtitles\Cleaning\ThresholdRemovalWords;
 use App\MediaProcessing\Subtitles\Conversion\SubtitleConversionOutcome;
 use App\MediaProcessing\Subtitles\Conversion\SubtitleConverter;
 use App\MediaProcessing\Subtitles\Conversion\SubtitleTrackSummary;
@@ -368,6 +369,7 @@ class SubtitlesWorkflow
         /** @var list<SubtitleTrackSummary> $cleanedTracks */
         $cleanedTracks = [];
         $left = [];
+        $thresholdRemovals = [];
         foreach ($extractResult->getValue() as $track) {
             $summary = SubtitleTrackSummary::of($track);
             $empty = $this->trackIsEmpty($track, SubtitleBytes::isEmpty($track->getSubtitleFile()->getRealPath())->log($this->resultHandler, __METHOD__));
@@ -396,6 +398,10 @@ class SubtitlesWorkflow
             if ($cleanResult->isSuccess() || $track->getSubtitleFile()->hasSubstantiveChange()) {
                 $changedTracks[] = $track;
                 $cleanedTracks[] = $summary;
+                $name = implode(', ', array_filter(['track ' . $summary->trackId, $summary->language], static fn(string $part): bool => $part !== ''));
+                foreach ($track->getSubtitleFile()->getCleanerData()->getThresholdRemovals() as $line) {
+                    $thresholdRemovals[] = ThresholdRemovalWords::entry($line, $name);
+                }
             } else {
                 $reason = $options !== null && $options->languages !== [] && !$this->languageMatcher->matches($track->getLanguageTag(), $options->languages)
                     ? TrackLeftReason::OutsideCleaningLanguages : TrackLeftReason::AlreadyClean;
@@ -439,7 +445,7 @@ class SubtitlesWorkflow
         }
 
         return Result::successWithObject(
-            SubtitleConversionOutcome::embedded([], $cleanedTracks, $embeddedTempFile, $left),
+            SubtitleConversionOutcome::embedded([], $cleanedTracks, $embeddedTempFile, $left)->withThresholdRemovals($thresholdRemovals),
             'Subtitles processed and embedded.',
         );
     }
@@ -864,6 +870,46 @@ class SubtitlesWorkflow
         }
 
         return Result::success();
+    }
+
+    /**
+     * Cleans `$copy`, a copy of the subtitle file `$subtitleFile` made at its path, and leaves the file itself
+     * as it is, for a task that holds the cleaned copy in Staged Files or installs it once it knows
+     * whether it is unsure of it. The language gate reads the file's own name, because the copy's
+     * name in `.tmp/` carries no language, and the cleaner then cleans the copy with the gate off.
+     *
+     * It answers the cleaned copy, a no-op whose message says why the file needs no clean, the
+     * language gate's included, or a failure, as {@see cleanSubtitle()} does. The caller owns the
+     * copy's path and removes the copy unless it keeps it, and hands the copy over unread, because
+     * the cleaner reads it once it is made.
+     *
+     * @param array<string, 'keep'|'remove'> $lineOverrides Keep and Remove choices keyed by `CleanCueIdentity`.
+     * @param array<string, string> $cueEdits The text a person wrote for a cue, keyed by `CleanCueIdentity`.
+     * @return Result<SubtitleFile>
+     */
+    public function cleanSubtitleCopy(
+        SubtitleFile            $subtitleFile,
+        SubtitleFile            $copy,
+        SubtitleCleaningOptions $options,
+        array                   $lineOverrides = [],
+        array                   $cueEdits = [],
+    ): Result {
+        $languageSkip = $this->subtitleCleaner->languageSkipResult($subtitleFile, $options);
+        if ($languageSkip !== null) {
+            return $languageSkip;
+        }
+        $copied = $this->fileTransfer->copy($subtitleFile->getRealPath(), $copy->getRealPath(), TransferOptions::labeled('stage-subtitle'))
+            ->log($this->resultHandler, __METHOD__);
+        if ($copied->isFailure()) {
+            return $copied;
+        }
+        $cleaned = $this->subtitleCleaner->cleanSubtitle($copy, $options->withoutLanguageGate(), lineOverrides: $lineOverrides, cueEdits: $cueEdits)
+            ->log($this->resultHandler, __METHOD__);
+        if ($cleaned->isFailureOrNoOp()) {
+            return $cleaned;
+        }
+
+        return Result::successWithObject($copy, 'Cleaned a copy of the subtitle.', LogLevel::Verbose);
     }
 
     /**

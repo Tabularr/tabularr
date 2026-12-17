@@ -218,6 +218,63 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
  * job's would-change column stayed 0 for a run that had just said it would clean the
  * file.
  */
+    /**
+     * At Wait When Unsure the task embeds first and installs after, so it holds a video whose
+     * cleaner removed a cue at exactly the Removal Score Threshold, with the cue in the reason, and
+     * the install then stages it.
+     */
+    public function testWaitWhenUnsureHoldsAVideoWhoseCleanerRemovedACueAtTheThreshold(): void
+    {
+        $line = new \App\MediaProcessing\Subtitles\SubtitleLine(new \App\MediaProcessing\Subtitles\SubtitleCleanerLineData());
+        $line->setText('Subtitles by someone');
+        $line->setStartTime(12.0);
+        $this->runOptions->method('getFinishedOutputValue')->willReturn('wait-when-unsure');
+        $this->runOptions->method('isDryRun')->willReturn(false);
+        $taskRunFile = $this->taskRunFile('C:/media/show/file.mkv');
+        $held = null;
+        $this->subtitlesWorkflow->expects($this->once())->method('finalize')
+            ->willReturnCallback(static function (TaskRunFile $file) use (&$held): Result {
+                $held = $file->holdsOutput();
+
+                return Result::success();
+            });
+
+        $result = $this->runWithWorkflowResult(
+            Result::successWithObject(SubtitleConversionOutcome::embedded([], [new SubtitleTrackSummary(2, 'eng', 'srt')], '/temp/cleaned.mkv')
+                ->withThresholdRemovals([\App\MediaProcessing\Subtitles\Cleaning\ThresholdRemovalWords::entry($line, 'track 2, eng')])),
+            $taskRunFile,
+            finalized: false,
+        );
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertTrue($held, 'The install reads the hold, so it is set before the install.');
+        self::assertInstanceOf(ProcessOutcome::class, $result->getValue());
+        self::assertSame(
+            'Finished Output is Wait When Unsure, and the cleaner removed the cue at 0:12 of track 2, eng, "Subtitles by someone", whose score is exactly the Removal Score Threshold of 3 points, so the cleaned file waits in Staged Files.',
+            $result->getValue()->reviewReason,
+        );
+    }
+
+    public function testWaitWhenUnsureInstallsAVideoItIsSureOf(): void
+    {
+        $this->runOptions->method('getFinishedOutputValue')->willReturn('wait-when-unsure');
+        $this->runOptions->method('isDryRun')->willReturn(false);
+        $taskRunFile = $this->taskRunFile('C:/media/show/file.mkv');
+        $this->subtitlesWorkflow->expects($this->once())->method('finalize')->willReturn(Result::success());
+
+        $result = $this->runWithWorkflowResult(
+            Result::successWithObject(SubtitleConversionOutcome::embedded([], [new SubtitleTrackSummary(2, 'eng', 'srt')], '/temp/cleaned.mkv')),
+            $taskRunFile,
+            finalized: false,
+        );
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertFalse($taskRunFile->holdsOutput());
+        self::assertInstanceOf(ProcessOutcome::class, $result->getValue());
+        self::assertNull($result->getValue()->reviewReason);
+        self::assertTrue($result->getValue()->changed);
+    }
+
     public function testADryRunNoOpTravelsUpWithItsSubtype(): void
     {
         $result = $this->runWithWorkflowResult(
@@ -248,16 +305,18 @@ final class CleanEmbeddedSubtitlesTest extends TestCase
  * @param Result<mixed> $workflowResult
  * @return Result<mixed>
  */
-    private function runWithWorkflowResult(Result $workflowResult): Result
+    private function runWithWorkflowResult(Result $workflowResult, ?TaskRunFile $taskRunFile = null, bool $finalized = true): Result
     {
         $processor = $this->newProcessor();
-        $taskRunFile = $this->taskRunFile('C:/media/show/file.mkv');
+        $taskRunFile ??= $this->taskRunFile('C:/media/show/file.mkv');
 
         $this->runOptions->method('getFileSource')->willReturn(FileSource::DATABASE);
         $this->mkvMergeProvider->method('getMetadata')->willReturn(['tracks' => []]);
         $this->subtitleTrackProvider->method('getTrackCollection')
             ->willReturn(Result::successWithObject($this->singleTrackCollection()));
-        $this->subtitlesWorkflow->method('extractCleanEmbed')->willReturn($workflowResult);
+        $this->subtitlesWorkflow->expects($this->once())->method('extractCleanEmbed')
+            ->with(self::anything(), self::anything(), self::anything(), self::anything(), self::anything(), self::anything(), $finalized)
+            ->willReturn($workflowResult);
 
         return $processor->processItem($taskRunFile);
     }

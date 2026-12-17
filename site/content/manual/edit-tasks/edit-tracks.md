@@ -84,7 +84,7 @@ The track editor asks before *Apply Edits* removes a track, as [Removing tracks]
 
 ### Undo
 
-A rewrite, which removing or reordering tracks and any MP4 edit is, waits in [Staged Files](/manual/tasks/staged-files) when *Finished Output* is *Always Wait*, which the track editor says beside *Apply*. *Reject* moves it to the trash, or deletes it when no trash is set. Once installed, the old file is in [the trash](/manual/tasks/trash) with every track it had. Its [File History](/manual/tasks/file-history) shows the change, and *Restore* on the old version puts it back.
+A rewrite, which removing or reordering tracks and any MP4 edit is, waits in [Staged Files](/manual/tasks/staged-files) when *Finished Output* is *Always Wait*, which the track editor says beside *Apply*. *Reject* moves it to the trash, or deletes it when no trash is set. *Open in Edit Tracks*, in the *Outputs* of its row, opens [the Edit Tracks dialog](/manual/media-table/edit-tracks#open-on-a-file-that-waits-in-staged-files) on the original with the run's presets and edits, and its *Apply Edits* replaces the file that waits. Once installed, the old file is in [the trash](/manual/tasks/trash) with every track it had. Its [File History](/manual/tasks/file-history) shows the change, and *Restore* on the old version puts it back.
 
 A converted video is a rewrite too: the original goes to the trash, and the MKV beside it keeps its filename with the extension `.mkv`.
 

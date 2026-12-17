@@ -162,12 +162,13 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
             return Result::fileSystemFailure('Could not read the subtitle')->withCause($read);
         }
         $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $weakMatch = null;
         if ($change === null) {
             $found = $this->speechChange($taskRunFile, $read->getValue(), $extension);
-            if (!$found instanceof SubtitleSyncChange) {
+            if (!is_array($found)) {
                 return $found;
             }
-            $change = $found;
+            [$change, $weakMatch] = $found;
         }
         $retimed = $this->retimer->retime($read->getValue(), $extension, $change)->log($this->resultHandler, __METHOD__);
         if ($retimed->isFailure()) {
@@ -181,9 +182,12 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
             return Result::invalidArgumentFailure(SubtitleRetimer::TOO_MANY_REMOVED . "\n" . $loss, LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
         }
         $report = SubtitleSyncReport::of($change, [$retiming], $this->runOptions->isDryRun(), speech: $speech);
+        // A weak match against the audio is what Wait When Unsure holds for a look.
+        $reviewReason = $this->holdWhenUnsure($taskRunFile, $weakMatch, 'the synced subtitle waits');
+        $holds = $this->holdsOutput() || $reviewReason !== null;
         // A linked subtitle is written where it stands, so the hard link policy runs first. A
         // staged copy replaces the file later and leaves its links alone.
-        if (!$this->holdsOutput()) {
+        if (!$holds) {
             $linked = $this->hardLinkGuard->beforeInPlaceEdit($taskRunFile, $this->runOptions->isDryRun())
                 ->log($this->resultHandler, __METHOD__);
             if ($linked->isFileInUseNoOp()) {
@@ -199,7 +203,7 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
         if ($this->runOptions->isDryRun()) {
             return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report($report)->build());
         }
-        if ($this->holdsOutput()) {
+        if ($holds) {
             $tempResult = $this->outputTempPathProvider->forSource($path, $extension)->log($this->resultHandler, __METHOD__);
             if ($tempResult->isFailure()) {
                 return Result::fileSystemFailure('Could not stage the subtitle')->withCause($tempResult);
@@ -211,7 +215,9 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
             if ($written->isFailure()) {
                 return Result::fileSystemFailure('Could not stage the subtitle')->withCause($written);
             }
-            return Result::successWithObject(ProcessOutcome::staged(new StagedFile($temp, $path, StagedFileRole::InPlace))->withReport($report));
+            $staged = ProcessOutcome::staged(new StagedFile($temp, $path, StagedFileRole::InPlace))->withReport($report);
+
+            return Result::successWithObject($reviewReason === null ? $staged : $staged->needingALook($reviewReason));
         }
         $installed = $this->subtitleInstall->install($taskRunFile, $retiming->text, 'synced-subtitle');
         if ($installed->isFailure()) {
@@ -221,12 +227,13 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
     }
 
     /**
-     * The change that lines this file up with the audio of its video, or the result that leaves
-     * the file as it was: a skip with the reason, or a no-op for a read the run stopped.
+     * The change that lines this file up with the audio of its video, with what makes the match
+     * weak when the check is only fairly sure of it, or the result that leaves the file as it was:
+     * a skip with the reason, or a no-op for a read the run stopped.
      *
-     * @return SubtitleSyncChange|Result<mixed>
+     * @return array{SubtitleSyncChange, string|null}|Result<mixed>
      */
-    private function speechChange(TaskRunFile $taskRunFile, string $text, string $extension): SubtitleSyncChange|Result
+    private function speechChange(TaskRunFile $taskRunFile, string $text, string $extension): array|Result
     {
         $fileId = $taskRunFile->getMediaFileId();
         $video = $fileId === null ? null : $this->subtitleChecks->videoOfSubtitle($fileId)->log($this->resultHandler, __METHOD__);
@@ -262,12 +269,14 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
             return ItemResult::skipped(TaskSkip::of(self::NOT_SYNCED_TO_SPEECH, reason: SpeechCheckWords::reason($check)));
         }
 
-        return SpeechKeptLines::chosen(
+        $chosen = SpeechKeptLines::chosen(
             $change,
             $cues->getValue()->cues,
             SubtitleSyncTaskOption::keepsEveryLine($this->taskOptions),
             $this->planAdmission->lineOverrides($taskRunFile->getRealPath()),
         );
+
+        return [$chosen, SpeechCheckWords::weakMatch($check)];
     }
 
     /**

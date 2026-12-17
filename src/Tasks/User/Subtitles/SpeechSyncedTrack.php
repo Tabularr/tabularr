@@ -42,9 +42,11 @@ final readonly class SpeechSyncedTrack
      * @param bool $keepEveryLine Whether every line the check would take out is kept where it has a place.
      * @param array<string, 'keep'|'remove'> $choices The track's choices from Sync to Audio in Edit Subtitles: the lines a
      *        person kept with Keep, and the lines a person took out with Take Out while Keep Every Line is on.
-     * @return SubtitleSyncChange|Result<mixed>
+     * @return array{SubtitleSyncChange, string|null}|Result<mixed> The change with what makes the match weak when the
+     *         check is only fairly sure of it, as {@see SpeechCheckWords::weakMatch()} says it, or the result that
+     *         leaves the track as it was.
      */
-    public function change(?int $videoId, string $language, string $text, ?int $audioStream, ?array $speeds = null, bool $keepEveryLine = false, array $choices = []): SubtitleSyncChange|Result
+    public function change(?int $videoId, string $language, string $text, ?int $audioStream, ?array $speeds = null, bool $keepEveryLine = false, array $choices = []): array|Result
     {
         if ($videoId === null) {
             return Result::noOp('Not synced to the audio, because Tabularr holds no row for the video', LogLevel::Verbose);
@@ -67,9 +69,11 @@ final readonly class SpeechSyncedTrack
         }
 
         $change = $check->change();
+        if ($change === null) {
+            return Result::noOp('Not synced to the audio, because ' . SpeechCheckWords::reason($check), LogLevel::Verbose);
+        }
+        $chosen = SpeechKeptLines::chosen($change, $cues->getValue()->cues, $keepEveryLine, $choices);
 
-        return $change === null
-            ? Result::noOp('Not synced to the audio, because ' . SpeechCheckWords::reason($check), LogLevel::Verbose)
-            : SpeechKeptLines::chosen($change, $cues->getValue()->cues, $keepEveryLine, $choices);
+        return [$chosen, SpeechCheckWords::weakMatch($check)];
     }
 }
