@@ -4172,6 +4172,174 @@
             "requires_one_of": [],
             "skips": []
         },
+        "278169b7": {
+            "label": "Write ReplayGain Tags",
+            "description": "Track and album ReplayGain tags are written in music files, so a player plays every song and every album at the same loudness.",
+            "notice": "",
+            "category": "metadata",
+            "labels": [
+                {
+                    "text": "Modifies",
+                    "tone": "neutral",
+                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Metadata/WriteReplayGainTags.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": true,
+                "mutates_files": true,
+                "stages_output": true,
+                "reversible": false,
+                "leaves_disc_trees_whole": true,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "mutation"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [
+                    {
+                        "files": "Every file it measures",
+                        "tools": [
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            }
+                        ]
+                    }
+                ],
+                "file_types": [
+                    "@audio"
+                ]
+            },
+            "options": [
+                {
+                    "key": "existing_tags",
+                    "label": "Existing ReplayGain Tags",
+                    "type": "select",
+                    "description": "A file that already has ReplayGain tags is skipped, or measured again and its tags replaced.",
+                    "default": "skip",
+                    "choices": [
+                        {
+                            "value": "skip",
+                            "label": "Skip"
+                        },
+                        {
+                            "value": "replace",
+                            "label": "Replace"
+                        }
+                    ]
+                },
+                {
+                    "key": "album_gain",
+                    "label": "Write Album Gain",
+                    "type": "checkbox",
+                    "description": "Each album is measured as a whole and its gain is written in every file, so a player that uses album gain keeps the quiet and loud songs of an album as they were mastered.",
+                    "default": true
+                },
+                {
+                    "key": "target_loudness",
+                    "label": "Target Loudness",
+                    "type": "number",
+                    "description": "The gains bring each file to this loudness. ReplayGain 2.0 uses -18 LUFS, which players expect.",
+                    "default": -18.0,
+                    "folded": true,
+                    "min": -30,
+                    "max": -5,
+                    "step": 0.5,
+                    "unit": "LUFS"
+                },
+                {
+                    "key": "opus_tags",
+                    "label": "Opus Gain Tags",
+                    "type": "select",
+                    "description": "Opus files take the R128 gain tags of the Opus standard, or the ReplayGain tags of the other formats, which some players also read in Opus files. Either one replaces the other.",
+                    "default": "r128",
+                    "folded": true,
+                    "choices": [
+                        {
+                            "value": "r128",
+                            "label": "R128 Tags"
+                        },
+                        {
+                            "value": "replaygain",
+                            "label": "ReplayGain Tags"
+                        }
+                    ]
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "finished_output",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "update_version_tag",
+                "ask_connections_to_rescan",
+                "rename_in_media_manager",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "skip_processed": false,
+                "include_extensions": [
+                    "@audio"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "disc-tree",
+                "hidden",
+                "staged",
+                "rejected",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "protected",
+                "read-only",
+                "gone",
+                "run-time-limit",
+                "tool"
+            ],
+            "own_skips": [
+                {
+                    "reason": "The file already has ReplayGain tags",
+                    "when": "Existing ReplayGain Tags is Skip, and the file already has a track gain, and an album gain when Write Album Gain is on."
+                },
+                {
+                    "reason": "The file has no loudness to measure, because it is silent or shorter than 0.4 seconds",
+                    "when": "FFmpeg found no sound louder than -70 LUFS in the file, or the file is shorter than the 0.4 seconds one measurement takes."
+                },
+                {
+                    "reason": "The file is not in a music format Tabularr can write tags in",
+                    "when": "The file is not FLAC, Ogg, Opus, Speex, MP3 or other MPEG audio, MP4, WavPack, Monkey's Audio, Musepack, TAK, OptimFROG, WAV, AIFF, or WMA, as its first bytes say."
+                },
+                {
+                    "reason": "Tabularr cannot write tags in {format} files",
+                    "when": "The file is a DSF file, whose tags Tabularr cannot write yet."
+                }
+            ]
+        },
         "2b024fe0": {
             "label": "Fix Embedded Subtitles",
             "description": "The timing, line breaks, SDH placement, and pacing of the SRT tracks inside a video are fixed.",
@@ -11383,6 +11551,204 @@
                 {
                     "reason": "A file with the same name already exists at the destination",
                     "when": "The destination folder already holds a file or link of the name the move would take. Nothing is overwritten."
+                }
+            ]
+        },
+        "67054a09": {
+            "label": "Embed Cover Art in Music Files",
+            "description": "The album's cover is written into each of its music files, so players and devices that read no image file beside the music still show it.",
+            "notice": "",
+            "category": "metadata",
+            "labels": [
+                {
+                    "text": "Modifies",
+                    "tone": "neutral",
+                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Metadata/EmbedCoverArtInMusicFiles.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": true,
+                "mutates_files": true,
+                "stages_output": true,
+                "reversible": false,
+                "leaves_disc_trees_whole": true,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "mutation"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [
+                    {
+                        "files": "A cover it scales down or converts to a JPEG",
+                        "tools": [
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "A cover it takes from another file of the album",
+                        "tools": [
+                            {
+                                "name": "FFmpeg",
+                                "setting": "tools.ffmpeg_path"
+                            }
+                        ]
+                    }
+                ],
+                "file_types": [
+                    "@audio"
+                ]
+            },
+            "options": [
+                {
+                    "key": "cover_source",
+                    "label": "Cover Source",
+                    "type": "select",
+                    "description": "Folder Image First takes the image in the album folder, such as cover.jpg or folder.jpg, and otherwise the album cover from the artwork sources in the order of Metadata Priority on the Settings → Metadata page, and then the cover embedded in another file of the album.",
+                    "default": "folder_first",
+                    "names": [
+                        "Folder Image First"
+                    ],
+                    "choices": [
+                        {
+                            "value": "folder_first",
+                            "label": "Folder Image First"
+                        },
+                        {
+                            "value": "folder",
+                            "label": "Folder Image Only"
+                        },
+                        {
+                            "value": "artwork",
+                            "label": "Artwork Sources Only"
+                        }
+                    ]
+                },
+                {
+                    "key": "existing_covers",
+                    "label": "Existing Covers",
+                    "type": "select",
+                    "description": "A file that already has a cover is skipped, or its cover is replaced. Other pictures in the file, such as a back cover, stay.",
+                    "default": "skip",
+                    "choices": [
+                        {
+                            "value": "skip",
+                            "label": "Skip"
+                        },
+                        {
+                            "value": "replace",
+                            "label": "Replace"
+                        }
+                    ]
+                },
+                {
+                    "key": "largest_side",
+                    "label": "Largest Cover Size",
+                    "type": "number",
+                    "description": "A larger cover is scaled down to this many pixels on its longer side and saved as a JPEG, so each file stays small. 0 embeds the cover at its own size.",
+                    "default": 1000,
+                    "min": 0,
+                    "max": 10000,
+                    "unit": "px"
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "finished_output",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "update_version_tag",
+                "ask_connections_to_rescan",
+                "rename_in_media_manager",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "skip_processed": false,
+                "include_extensions": [
+                    "@audio"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "disc-tree",
+                "hidden",
+                "staged",
+                "rejected",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "protected",
+                "read-only",
+                "gone",
+                "run-time-limit",
+                "tool"
+            ],
+            "own_skips": [
+                {
+                    "reason": "The file already has an embedded cover",
+                    "when": "Existing Covers is Skip, and the file already holds a front cover, or a picture of no stated kind, which players show as the cover."
+                },
+                {
+                    "reason": "The file already has this cover",
+                    "when": "The cover the file holds is the same image as the album's cover."
+                },
+                {
+                    "reason": "The file belongs to no album",
+                    "when": "The file belongs to no album of a music library, so it has no album cover."
+                },
+                {
+                    "reason": "No cover was found for the album",
+                    "when": "Neither the album folder nor the source Cover Source names holds a cover for the album."
+                },
+                {
+                    "reason": "No cover was written, because {sources} did not answer",
+                    "when": "A source that may hold the album's cover did not answer, so no other source stands in for it. The run can be started again once it answers."
+                },
+                {
+                    "reason": "The album's cover could not be used: {reason}",
+                    "when": "The album's cover could not be read or scaled down, as the report says."
+                },
+                {
+                    "reason": "The title's {provider} match must be confirmed first",
+                    "when": "TMDB or TVDB found the title by searching its folder name, and no app, media server, NFO file, folder ID, or confirmed match names it, so the task writes no file from that guess. Confirm the match in the *Metadata Matches* dialog, which the *Edit* menu of the title's right-click menu opens, and run the task again."
+                },
+                {
+                    "reason": "Whether the title's match is confirmed could not be read",
+                    "when": "The library could not be read to learn whether the title's match is confirmed, so the task writes nothing for it. The cause is in the log."
+                },
+                {
+                    "reason": "The file is not in a music format Tabularr can write tags in",
+                    "when": "The file is not FLAC, Ogg, Opus, Speex, MP3 or other MPEG audio, MP4, WavPack, Monkey's Audio, Musepack, TAK, OptimFROG, WAV, AIFF, or WMA, as its first bytes say."
+                },
+                {
+                    "reason": "Tabularr cannot write tags in {format} files",
+                    "when": "The file is a DSF file, whose tags Tabularr cannot write yet."
                 }
             ]
         },
