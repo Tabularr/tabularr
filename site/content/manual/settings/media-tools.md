@@ -47,7 +47,7 @@ dovi_tool is the exception: no package manager carries it, so its line offers *I
 
 Tesseract's program comes from your system: the Linux package recommends it, the container image holds it, Homebrew installs it on a Mac, and on Windows its own installer does, which its line names as a `winget` command, because Tesseract publishes no build that Tabularr can unpack. Tabularr finds it on the system's PATH, in `C:\Program Files\Tesseract-OCR` on Windows, or at {setting:tools.tesseract_path}.
 
-Tesseract reads with a language model of each language, and Tabularr downloads the models itself into its data folder, at the version Tabularr was measured with, so every system reads the same way. *Install* on the *Tesseract* line downloads the English model, 14.7 MB, and *Install* on the *Other Subtitle Languages* line downloads the models of Spanish, French, German, Italian, Portuguese, Dutch, Swedish, Polish, Russian, Greek, and Korean, 110 MB. Each model is checked against the hash Tabularr knows before it is kept. A model of your system's own Tesseract is never read.
+Tesseract reads with a language model of each language, and Tabularr downloads the models itself into its data folder, at the version Tabularr was measured with, so every system reads the same way. *Install* on the *Tesseract* line downloads the English model, 14.7 MB, and *Install* on the *Other Subtitle Languages* line downloads the models of Spanish, French, German, Dutch, Swedish, Polish, Russian, Greek, and Korean, 93.6 MB. Each model is checked against the hash Tabularr knows before it is kept. A model of your system's own Tesseract is never read.
 
 ## Custom Executable Paths
 

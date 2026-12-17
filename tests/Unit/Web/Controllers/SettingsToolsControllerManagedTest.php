@@ -187,7 +187,7 @@ final class SettingsToolsControllerManagedTest extends TestCase
         self::assertSame(['sudo apt install tesseract-ocr'], $tesseract['instruction']?->commands);
         self::assertSame((new ByteFormatter())->format(15_400_601), $tesseract['size']);
         self::assertSame(['tesseract-languages', 'Other Subtitle Languages', 'Not installed', true], [$languages['package'], $languages['label'], $languages['badge'][2], $languages['actionable']]);
-        self::assertSame('Optional. Reads picture subtitles in Spanish, French, German, Italian, Portuguese, Dutch, Swedish, Polish, Russian, Greek, and Korean.', $languages['desc']);
+        self::assertSame('Optional. Reads picture subtitles in Spanish, French, German, Dutch, Swedish, Polish, Russian, Greek, and Korean.', $languages['desc']);
     }
 
     /** On Windows, whose Tesseract comes only as an installer, the row names the winget command. */

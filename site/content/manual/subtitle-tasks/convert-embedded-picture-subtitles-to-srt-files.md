@@ -41,7 +41,7 @@ Every SRT file waits in Staged Files, and nothing beside the video changes until
 
 <!-- task:needs 38fe7369 -->
 
-It needs Tesseract and the model of each language it reads, which {page:Settings.Tools} installs: *Install* on the *Tesseract* line downloads the English model, and *Install* on the *Other Subtitle Languages* line the models of Spanish, French, German, Italian, Portuguese, Dutch, Swedish, Polish, Russian, Greek, and Korean. Tesseract's program comes from your system, and the Tesseract line says how to install it there. It also needs mkvmerge and mkvextract for a Matroska file, and FFmpeg for any other container.
+It needs Tesseract and the model of each language it reads, which {page:Settings.Tools} installs: *Install* on the *Tesseract* line downloads the English model, and *Install* on the *Other Subtitle Languages* line the models of Spanish, French, German, Dutch, Swedish, Polish, Russian, Greek, and Korean. Tesseract's program comes from your system, and the Tesseract line says how to install it there. It also needs mkvmerge and mkvextract for a Matroska file, and FFmpeg for any other container.
 
 ## Options
 
@@ -69,9 +69,9 @@ A track tagged undetermined is left, because Tabularr does not know which model 
 
 Tesseract reports no italics, so a line the picture shows in italics is written as plain text in the SRT file. Edit Subtitles adds italics where you want them.
 
-### Chinese, Japanese, and Arabic are not read
+### Italian, Portuguese, Chinese, Japanese, and Arabic are not read
 
-Tabularr has no model of these languages, so a track in one of them is left with its reason.
+Tabularr has no model of these languages, so a track in one of them is left with its reason. Tesseract read fewer Italian and Portuguese cues right than French cues, Italian because it reads the word *Io* as *lo*, which is a word too.
 
 ### A DVB track is not read
 
