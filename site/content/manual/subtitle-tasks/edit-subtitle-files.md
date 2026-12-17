@@ -32,9 +32,9 @@ The task monitor's line says "Wrote 6 cues as they were edited".
 
 ### Undo
 
-With *Auto-accept Output* off, the edited subtitle waits in [Staged Files](/manual/tasks/staged-files) and the original stays in place and in use. *Accept* installs the edited text and keeps a copy of the original, and *Reject* moves the edited copy to the trash, so nothing has changed.
+With *Finished Output* at *Always Wait*, the edited subtitle waits in [Staged Files](/manual/tasks/staged-files) and the original stays in place and in use. *Accept* installs the edited text and keeps a copy of the original, and *Reject* moves the edited copy to the trash, so nothing has changed.
 
-With *Auto-accept Output* on, the task copies the original subtitle to [the trash](/manual/tasks/trash) before it writes, in the folder of its title. [File History](/manual/tasks/file-history) records the edit as a new version of the subtitle, and *Restore* there, or *Restore Original* in the run's task monitor, puts the original back. The copy lasts as long as the trash keeps it.
+Unless *Finished Output* is *Always Wait*, the task copies the original subtitle to [the trash](/manual/tasks/trash) before it writes, in the folder of its title. [File History](/manual/tasks/file-history) records the edit as a new version of the subtitle, and *Restore* there, or *Restore Original* in the run's task monitor, puts the original back. The copy lasts as long as the trash keeps it.
 
 ## What it needs
 

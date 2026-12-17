@@ -24,6 +24,7 @@ final class StagedAdjustmentDeclarationTest extends TestCase
         'Convert Subtitle Files'                    => StagedAdjustmentKind::None,
         'Convert to MKV'                            => StagedAdjustmentKind::None,
         'Convert to MP4'                            => StagedAdjustmentKind::None,
+        'Edit Subtitle Files'                       => StagedAdjustmentKind::None,
         'Edit Tracks'                               => StagedAdjustmentKind::None,
         'Fix AAC 5.1 Channel Layout'                => StagedAdjustmentKind::None,
         'Fix ASS Black Screen'                      => StagedAdjustmentKind::None,
