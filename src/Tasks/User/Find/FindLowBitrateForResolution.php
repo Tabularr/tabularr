@@ -159,7 +159,7 @@ use App\Tasks\Facts\VideoPictures;
     resultColumns: [
         ['key' => self::RESULT_BITRATE, 'label' => 'Video Bitrate', 'type' => 'bitrate', 'scope' => 'file'],
         ['key' => self::RESULT_LOWEST, 'label' => 'Lowest Bitrate', 'type' => 'bitrate', 'scope' => 'file'],
-        ['key' => self::RESULT_SHARE, 'label' => 'Share of Lowest', 'type' => 'decimal', 'scope' => 'file'],
+        ['key' => self::RESULT_SHARE, 'label' => 'Share of Lowest %', 'type' => 'integer', 'scope' => 'file'],
     ],
     resultLayout: [
         ['result' => self::RESULT_SHARE, 'sort' => 'asc'],
@@ -353,7 +353,7 @@ class FindLowBitrateForResolution extends AbstractBatchProcessor
         $this->recordFileResult($taskRunFile, null, [
             self::RESULT_BITRATE => (int) round($bitrate),
             self::RESULT_LOWEST  => (int) round($lowest),
-            self::RESULT_SHARE   => round($bitrate / $lowest, 2),
+            self::RESULT_SHARE   => (int) round(100 * $bitrate / $lowest),
         ]);
         $report = FileReport::summary(self::mbps($bitrate) . ', under the lowest bitrate of ' . self::mbps($lowest) . ' for ' . $kind)
             ->withDetail(FileReportDetail::tags('Share of the lowest bitrate', TitleComparisonReport::tags([(string) (int) round(100 * $bitrate / $lowest) . '%']), FileReportTagTone::Found));

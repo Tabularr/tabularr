@@ -162,12 +162,18 @@ class TimelineAdjustment
      */
     private function waitingTimelineRow(int $mediaFileId): Result
     {
-        $waiting = $this->stagedOutputs->listWaiting()->log($this->resultHandler, __METHOD__);
-        if ($waiting->isFailure()) {
-            return $waiting;
-        }
-        foreach ($waiting->getValue() as $row) {
-            if ($row->mediaFileId === $mediaFileId && ($row->report?->adjustment['kind'] ?? null) === StagedAdjustmentKind::Timeline->value) {
+        // Each task that offers a timeline is asked for the file's own row, because the menu asks
+        // on every open, and reading every waiting row took 0.9 s with 20,000 rows waiting.
+        foreach ($this->taskRegistry->all() as $definition) {
+            if ($definition->stagedAdjustment()?->kind !== StagedAdjustmentKind::Timeline) {
+                continue;
+            }
+            $found = $this->stagedOutputs->findWaitingFor($definition->getKey(), $mediaFileId)->log($this->resultHandler, __METHOD__);
+            if ($found->isFailure()) {
+                return $found;
+            }
+            $row = $found->getValue();
+            if ($row instanceof StagedOutput && ($row->report?->adjustment['kind'] ?? null) === StagedAdjustmentKind::Timeline->value) {
                 return Result::successWithNullableInt($row->id);
             }
         }

@@ -156,7 +156,8 @@ class StagedOutputDecisions
      * With `$toTrashOnly`, which the page sends when it said the outputs go to the trash, a
      * row whose trash is not available now stays too, and nothing of it is deleted. With
      * `$replaced`, which a run that replaces the outputs sends, the staging run's row says the
-     * output was replaced rather than rejected.
+     * output was replaced rather than rejected, and no move is put back, because the row never
+     * installed and a run that installed at once in its place made the moves its paths show.
      *
      * @param list<int> $stagedIds
      * @return Result<int> How many were rejected.
@@ -186,8 +187,9 @@ class StagedOutputDecisions
 
             $this->playback->stopSubjects(self::playbackKeys($row));
             // A join or a split whose run stopped while it installed gets every move put back first,
-            // so its outputs are back in .tmp/ and the row's original is in its folder again.
-            $left = [...$this->joinUndo->undo($row->files), ...$this->splitUndo->undo($row)];
+            // so its outputs are back in .tmp/ and the row's original is in its folder again. A row
+            // a later run replaced never installed, and the moves its paths show are that run's.
+            $left = $replaced ? [] : [...$this->joinUndo->undo($row->files), ...$this->splitUndo->undo($row)];
             if ($left !== []) {
                 $failures[] = basename($row->sourcePath) . ': ' . implode(' ', $left);
                 continue;

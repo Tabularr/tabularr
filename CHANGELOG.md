@@ -80,7 +80,8 @@ All notable changes to this project are documented here. The format follows
   Find Duplicate Movie Files.** Find Low Bitrate for Resolution lists videos whose bitrate is under the
   lowest bitrate set for their resolution, with figures from Apple's streaming guidance for H.264 and a
   smaller share of them for HEVC, AV1, and VP9, which you can change in its options. Find Interlaced
-  Videos lists videos that MediaInfo reads as interlaced, or as partly interlaced. Find Duplicate
+  Videos lists videos that MediaInfo reads as interlaced, or as partly interlaced, and counts AV1, VP9, and VP8,
+  which have no interlaced form, as progressive. Find Duplicate
   Episode Files and Find Duplicate Movie Files list the files of an episode or a film that another file
   holds too in the same picture, and leave out a copy at another resolution, in HDR beside SDR, or of
   another edition, such as a director's cut, because you keep those on purpose.
@@ -317,6 +318,25 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Diagnostics — The memory panel names the run each task worker holds.** A task worker's row reads
+  "Task worker: Library Scan (run #45934)" where it read "Task worker task #45934", "Task worker:
+  between runs" for a worker that has finished its run and not yet taken the next, and "Task worker:
+  run #45934" for a run whose task name cannot be read. Its tooltip says that a task worker runs one
+  task and ends when its runs end, and the debug line written at the end of each run says that its
+  peak is PHP memory and that the whole process used more.
+- **Tasks — A task worker loads only the task it runs.** Each run's process now reads the definitions
+  of the tasks from a file the web server and the background runner write when they start, and loads
+  the class of its own task alone, so every run starts with about 11 MB less memory. A task that was
+  added or changed, a user task included, still reaches the task list, because those two processes
+  read every task class as before.
+- **Tasks — A task that only reads files no longer loads the library rows of its whole scope first.**
+  The Find tasks and every other task that writes no files look each file up as they reach it, so a
+  run over a library of up to 100,000 files uses about 100 MB less memory and finishes a few seconds
+  sooner.
+- **Tasks — A task that reports by season or title uses less memory on a large library.** Find Mixed
+  Release Groups, Find Mixed Resolution, and the other tasks whose results are grouped by season or
+  title now group a run's files without a separate record for each file, so a run over 338,529 files
+  takes about 110 MB less memory at its peak, and the grouping takes less time.
 - **Library — The Delete, Move, and Copy dialogs list 1,000 files and warn of the rest.** The list
   of the files a dialog acts on named the first 50, or 200 of each folder in the Folders and Titles
   choices of Move and Copy, and counted the rest in a line such as "and 301 more files" inside the
@@ -571,6 +591,22 @@ All notable changes to this project are documented here. The format follows
   is named Middle English in the run's results when its file name or track says `enm`.
 
 ### Fixed
+
+- **Tasks — A staged split or join that a person adjusts is never lost when the new run fails.**
+  Adjust Cuts and Choose Parts with Install at Once, and Run Again with Other Options on a split or a
+  join that installs at once, now leave the output that waits in Staged Files as it was until the
+  new output is in place, where an install that failed, such as one that found a part's file name
+  taken, sent the waiting output to the trash. Run Again on a split that stopped while it installed
+  keeps its row while the question about a library's first scan waits.
+- **Tasks — A split installed at once names the original's file that stayed in the folder.** When the
+  trash does not take a file of the original, such as its subtitle, the run's row now says "Not moved
+  to the trash" with the file name, as a join's row does, where it said only how many parts it made.
+- **UI — Episode Cuts no longer slows the file menu.** The file menu asks for the one file's waiting
+  split, where it read every output waiting in Staged Files on each open, which took 0.9 seconds and
+  ran out of memory with 20,000 outputs waiting.
+- **UI — Back in Edit Subtitles asks before it drops your edits.** On a step that holds choices,
+  edits, an undone change, or edited cues, *Back* asks *Discard your edits?* as closing does, where it
+  went back to the list and dropped them.
 
 - **Library — Get Recent Changes from Managers and Servers ends With errors when a media server
   does not answer.** A run in which Plex, Jellyfin, or Emby did not answer some of the requests for

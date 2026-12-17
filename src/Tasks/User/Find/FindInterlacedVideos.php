@@ -104,6 +104,12 @@ class FindInterlacedVideos extends AbstractBatchProcessor
 
     private const string MIXED = 'mixed';
 
+    /**
+     * The formats with no interlaced form, by MediaInfo's Format lowercased, with the name a report
+     * gives. MediaInfo gives a video in them no scan type, because there is none to give.
+     */
+    private const array PROGRESSIVE_ONLY_FORMATS = ['av1' => 'AV1', 'vp9' => 'VP9', 'vp8' => 'VP8'];
+
     private const string PROGRESSIVE = 'progressive';
 
     /** MediaInfo's names for the order of the fields, as it writes them in Scan Order. */
@@ -115,10 +121,13 @@ class FindInterlacedVideos extends AbstractBatchProcessor
     #[SkipReason(when: 'MediaInfo reads the main video stream as progressive, so there is nothing to deinterlace.')]
     private const string PROGRESSIVE_VIDEO = 'MediaInfo reads the video as progressive';
 
+    #[SkipReason(when: 'The main video stream is AV1, VP9, or VP8, which have no interlaced form, so MediaInfo gives it no scan type and it is progressive.')]
+    private const string PROGRESSIVE_FORMAT = '{format} has no interlaced form, so the video is progressive';
+
     #[SkipReason(when: '*Include Mixed Videos* is off, and MediaInfo reads the main video stream as mixed, partly interlaced and partly progressive.')]
     private const string MIXED_LEFT_OUT = 'The video is mixed, and Include Mixed Videos is off';
 
-    #[SkipReason(when: 'MediaInfo gave the main video stream no scan type, so nobody knows whether it is interlaced.', blocked: true)]
+    #[SkipReason(when: 'MediaInfo gave the main video stream no scan type, so nobody knows whether it is interlaced. MediaInfo gives an HEVC video none, an HEVC that is coded as interlaced fields included.', blocked: true)]
     private const string NO_SCAN_TYPE = 'MediaInfo gives the video no scan type';
 
     #[SkipReason(when: 'MediaInfo gave the main video stream a scan type that is none of interlaced, MBAFF, PAFF, mixed, or progressive, so the task cannot say what it is.', blocked: true)]
@@ -182,6 +191,10 @@ class FindInterlacedVideos extends AbstractBatchProcessor
         }
         $raw = trim((string) $video->scanType);
         $scanType = strtolower($raw);
+        $progressiveOnly = self::PROGRESSIVE_ONLY_FORMATS[strtolower(trim((string) $video->format))] ?? null;
+        if ($scanType === '' && $progressiveOnly !== null) {
+            return ItemResult::unchanged(TaskSkip::of(self::PROGRESSIVE_FORMAT, format: $progressiveOnly));
+        }
         if ($scanType === '') {
             return ItemResult::skipped(TaskSkip::of(self::NO_SCAN_TYPE));
         }
