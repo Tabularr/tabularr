@@ -791,12 +791,11 @@ All notable changes to this project are documented here. The format follows
   file that Tabularr does not hold and then did not answer Tabularr's request for that title, or the
   server's changes named a title outside the folders being scanned, each Library Scan queued another
   scan of the same folders, about two a second, until Tabularr was restarted and the queue emptied by
-  hand. A folder the server's changes name is now queued for a scan once, by the scan or the run of
-  Get Recent Changes from Managers and Servers that reads every title those changes name, so a new
-  folder that a scan leaves to Get Recent Changes from Managers and Servers waits for its next run, up
-  to 15 minutes on its usual schedule. A server that does not answer leaves the changes for the next
-  run, which reads them again, and so does a database that does not let Tabularr save how far it read
-  the changes.
+  hand. A folder the server's changes name is now queued for a scan once, at once, by the first scan or
+  run of Get Recent Changes from Managers and Servers that reads those changes, and no later scan or run
+  queues it again for the same changes. A server that does not answer leaves the changes for the next
+  run, which reads them again, and a database that does not let Tabularr save how far it read the
+  changes queues no scan.
 - **Library — A scan of a new folder finds its movie or series on a media server that names it
   otherwise than the folder.** When a scan read from Plex, Jellyfin, or Emby that a folder Tabularr
   does not hold had changed, the scan it queued for that folder searched the server for the title by
