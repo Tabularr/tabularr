@@ -92,6 +92,10 @@ A song in MP3, AAC, Vorbis, or Opus is decoded to floating point, and its loudes
 
 The album gain is measured over the files the album has when the task runs. After you add or replace a song, run the task again with *Existing ReplayGain Tags* at *Replace*, so every song of the album takes the new album gain.
 
+### A Musepack, Speex, TAK, OptimFROG, or M4B file is not in the library
+
+The library takes a file by its extension, and `.mpc`, `.spx`, `.tak`, `.ofr`, and `.m4b` are not in the `audio` group, so a scan passes those files over and the task never sees them. Add the extensions to the `audio` group in [Extension Groups](/manual/settings/scanning#extension-groups) on {page:Settings.Scanning}, scan the library again, and run the task.
+
 ### Opus keeps a gain in its header too
 
 An Opus file has an output gain in its header, which every player applies. The task measures the file with that gain already applied and leaves the header as it is, so the R128 tags add to it, as the standard says.

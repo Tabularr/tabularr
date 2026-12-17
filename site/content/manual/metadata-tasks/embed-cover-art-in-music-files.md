@@ -82,6 +82,10 @@ With *Finished Output* at *Wait When Unsure*, a file waits in Staged Files when 
 
 When the only match of the album is one a metadata provider found by searching its name, the task writes no cover from the artwork sources until you confirm the match, because the cover may be another album's. An image in the album folder is still written.
 
+### A Musepack, Speex, TAK, OptimFROG, or M4B file is not in the library
+
+The library takes a file by its extension, and `.mpc`, `.spx`, `.tak`, `.ofr`, and `.m4b` are not in the `audio` group, so a scan passes those files over and the task never sees them. Add the extensions to the `audio` group in [Extension Groups](/manual/settings/scanning#extension-groups) on {page:Settings.Scanning}, scan the library again, and run the task.
+
 ## Examples
 
 *Embed Cover Art in Music Files* with its defaults on an album whose folder holds a 1400 × 1400 `cover.jpg` of 1.2 MB:

@@ -64,6 +64,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Write ReplayGain Tags and Embed Cover Art in Music Files are new.** Write ReplayGain
+  Tags measures each song, and each album as a whole, with FFmpeg as ReplayGain 2.0 measures them,
+  and writes the track and album gains and peaks in FLAC, Ogg Vorbis, Opus, MP3, M4A, WavPack,
+  Monkey's Audio, Musepack, TAK, WAV, AIFF, and WMA files, so a player plays every song and every
+  album at the same loudness. Embed Cover Art in Music Files writes each album's cover into each of
+  its music files, from the image in the album folder or from the artwork sources, scaled down to
+  the size you choose, so players and devices that read no image beside the music still show it.
+  Both sit under Metadata in Run Task, copy the audio byte for byte, keep every other tag, and can
+  wait in Staged Files.
 - **Tasks — Keep Tracks, Choose Parts, and Open in Edit Subtitles adjust more outputs that wait in
   Staged Files.** Keep Tracks, in the row's Outputs of Remove Audio Tracks, Remove Subtitle Tracks,
   Remove Audio in Other Languages, and Remove Subtitles in Other Languages, lists each track the task
