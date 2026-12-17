@@ -7,6 +7,7 @@ namespace App\Web\Presenters;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\RowCast;
+use App\Tasks\Batch\Models\ReportUnitGroup;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileUseCheckReport;
@@ -30,6 +31,8 @@ final readonly class TaskMonitorUnitRow
      * @param list<FileReportDetail> $details
      * @param string $checkTooltip The tooltip of the result line of a title a check of Skip Files in
      *        Use deferred, which names that check and where it is set, or ''.
+     * @param string $nameTail The part of the name after the title, where the unit is and its season,
+     *        which the row keeps whole while it shortens the title, or '' for a name of one part.
      */
     public function __construct(
         public int                  $id,
@@ -42,6 +45,7 @@ final readonly class TaskMonitorUnitRow
         public array                $details,
         public bool                 $open,
         public string               $checkTooltip = '',
+        public string               $nameTail = '',
     ) {}
 
     /**
@@ -68,6 +72,8 @@ final readonly class TaskMonitorUnitRow
             default                                => '',
         };
 
+        [, $tail] = ReportUnitGroup::nameParts(Cast::toString($row['group_key'] ?? ''), Cast::toString($row['group_label'] ?? ''));
+
         return new self(
             RowCast::int($row['id'] ?? 0),
             Cast::toString($row['group_label'] ?? ''),
@@ -79,7 +85,14 @@ final readonly class TaskMonitorUnitRow
             $details,
             (bool) ($row['open'] ?? false),
             FileUseCheckReport::tooltip($report),
+            $rename === null ? $tail : '',
         );
+    }
+
+    /** The part of the name before {@see $nameTail}, the title the row shortens when it is too narrow. */
+    public function nameHead(): string
+    {
+        return $this->nameTail === '' ? $this->name : substr($this->name, 0, -strlen($this->nameTail));
     }
 
     /** The row's result line: the task's report for the unit, or what its files came to when the task gave none. */

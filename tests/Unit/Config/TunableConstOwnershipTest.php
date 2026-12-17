@@ -261,6 +261,11 @@ final class TunableConstOwnershipTest extends TestCase
             => 'STAY: how much of a fixed stretch is read at once, which changes no answer.',
         'Streaming/Mp4BoxReader.php::TABLE_CHUNK_BYTES'
             => 'STAY: how much of a table is read at once, which changes no answer.',
+        'Tasks/System/StatisticsWriterBackfillDuty.php::BATCH'
+            => 'STAY: how many files one look takes from the database at once, which changes no answer.',
+        'Tasks/System/StatisticsWriterBackfillDuty.php::BUDGET_SECONDS'
+            => 'STAY: how long one tick of the background runner reads before the runner turns to its '
+             . 'other duties, which sets only the pace of a read every file gets once.',
         'Streaming/HlsOutputDuty.php::LIMIT_FILE'
             => 'STAY: the name of the session file that holds a limit, not the limit itself.',
         'Streaming/MatroskaKeyframeIndex.php::DEFAULT_TIMESTAMP_SCALE'
