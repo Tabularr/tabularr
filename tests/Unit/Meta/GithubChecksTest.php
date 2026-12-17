@@ -161,7 +161,9 @@ final class GithubChecksTest extends TestCase
                     self::assertStringStartsWith($uploaded, $subject, "$name $jobName uploads every file it attests.");
                 }
             }
-            self::assertFalse($workflow['concurrency']['cancel-in-progress'] ?? null, 'A second press never cancels a build halfway.');
+            $concurrency = $workflow['concurrency'] ?? null;
+            self::assertIsArray($concurrency);
+            self::assertFalse($concurrency['cancel-in-progress'] ?? null, 'A second press never cancels a build halfway.');
         }
     }
 
