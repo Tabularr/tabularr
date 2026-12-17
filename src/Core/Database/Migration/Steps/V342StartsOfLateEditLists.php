@@ -26,7 +26,8 @@ use App\Core\Models\Result;
  * JSON, say nothing.
  *
  * It then takes the start off the length of each file it changed, and off its subtitle tracks'
- * lengths, by the rule of {@see V341LengthsOnThePlayersClock}, of which it keeps its own copy, so a
+ * lengths, and gives the file the bit rate of the length it keeps, by the rule of
+ * {@see V341LengthsOnThePlayersClock}, of which it keeps its own copy, so a
  * later change of either rule changes nothing this step did. A second run finds no track without a
  * delay that has a source delay, so it changes nothing.
  */
@@ -97,7 +98,15 @@ final class V342StartsOfLateEditLists implements MigrationStep
             'UPDATE mediainfo_text_tracks SET duration = duration - (SELECT l.start FROM temp.edit_list_late_files l WHERE l.media_file_id = mediainfo_text_tracks.media_file_id)
               WHERE media_file_id IN (SELECT media_file_id FROM temp.edit_list_late_files)
                 AND duration > (SELECT l.start FROM temp.edit_list_late_files l WHERE l.media_file_id = mediainfo_text_tracks.media_file_id)',
-            'UPDATE mediainfo_general_tracks SET duration = duration - (SELECT l.start FROM temp.edit_list_late_files l WHERE l.media_file_id = mediainfo_general_tracks.media_file_id)
+            // MediaInfo gives a file's bit rate as its size over its length, so the bit rate follows
+            // the length, from the size where it is known. SQLite reads every value of the row as it
+            // was before the update, so `duration` here is the length that counts from 0.
+            'UPDATE mediainfo_general_tracks SET duration = duration - (SELECT l.start FROM temp.edit_list_late_files l WHERE l.media_file_id = mediainfo_general_tracks.media_file_id),
+                    overall_bit_rate = CASE
+                        WHEN overall_bit_rate IS NULL THEN NULL
+                        WHEN file_size > 0 THEN CAST(round(file_size * 8.0 / (duration - (SELECT l.start FROM temp.edit_list_late_files l WHERE l.media_file_id = mediainfo_general_tracks.media_file_id))) AS INTEGER)
+                        ELSE CAST(round(overall_bit_rate * duration / (duration - (SELECT l.start FROM temp.edit_list_late_files l WHERE l.media_file_id = mediainfo_general_tracks.media_file_id))) AS INTEGER)
+                    END
               WHERE media_file_id IN (SELECT media_file_id FROM temp.edit_list_late_files)',
         ];
         foreach ($statements as $sql) {

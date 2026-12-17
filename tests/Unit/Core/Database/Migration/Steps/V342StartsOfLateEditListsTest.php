@@ -69,7 +69,7 @@ final class V342StartsOfLateEditListsTest extends TestCase
         ];
         foreach ($files as $id => [$length, $video, $audio, $texts]) {
             $this->exec("INSERT INTO media_files (id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ({$id}, '/films/{$id}.mp4', '{$id}.mp4', 'mp4', 1, 1, '" . self::NOW . "')");
-            $this->exec("INSERT INTO mediainfo_general_tracks (media_file_id, source_mtime, source_size, duration, created_at, updated_at) VALUES ({$id}, 1, 1, {$length}, '" . self::NOW . "', '" . self::NOW . "')");
+            $this->exec("INSERT INTO mediainfo_general_tracks (media_file_id, source_mtime, source_size, duration, file_size, overall_bit_rate, created_at, updated_at) VALUES ({$id}, 1, 1, {$length}, 1581251, " . (int) round(1581251 * 8 / $length) . ", '" . self::NOW . "', '" . self::NOW . "')");
             foreach (['mediainfo_video_tracks' => $video, 'mediainfo_audio_tracks' => $audio] as $table => [$trackLength, $delay, $extra, $misc]) {
                 $this->exec("INSERT INTO {$table} (media_file_id, duration, delay, extra_json, misc_json) VALUES ({$id}, {$trackLength}, " . self::sql($delay) . ', ' . self::sql($extra) . ', ' . self::sql($misc) . ')');
             }
@@ -91,6 +91,17 @@ final class V342StartsOfLateEditListsTest extends TestCase
 
         self::assertTrue($this->apply($step));
         self::assertEqualsWithDelta($expected, $this->times(), 0.0005);
+
+        $bitRates = [];
+        $read = $this->db->query('SELECT media_file_id, overall_bit_rate, duration FROM mediainfo_general_tracks');
+        self::assertNotFalse($read);
+        while (($row = $read->fetchArray(SQLITE3_NUM)) !== false) {
+            $bitRates[RowCast::int($row[0])] = [RowCast::nullableInt($row[1]), (int) round(1581251 * 8 / RowCast::float($row[2]))];
+        }
+        self::assertCount(5, $bitRates);
+        foreach ($bitRates as $id => [$stored, $ofTheLength]) {
+            self::assertSame($ofTheLength, $stored, 'The bit rate of file ' . $id . ' is its size over the length it keeps.');
+        }
 
         self::assertTrue($this->apply($step), 'A second run changes nothing more.');
         self::assertEqualsWithDelta($expected, $this->times(), 0.0005);

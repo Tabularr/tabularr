@@ -613,8 +613,9 @@ All notable changes to this project are documented here. The format follows
   until its check runs again, which happens by itself while Check New Subtitles Against the Audio is
   For Every New Subtitle. An MKV that FFmpeg cut out of a longer recording also keeps the length it
   plays for, where its length counted the recording's start too, so 9:35 of film read 19:35 in the
-  Duration column, in Edit Subtitles, in the check of New Subtitles, and in a match. The update
-  corrects the lengths Tabularr already keeps. A task no longer waits two minutes after such a file
+  Duration column, in Edit Subtitles, in the check of New Subtitles, and in a match, and its bit rate,
+  which is its size over its length, was counted over 19:35 too. The update corrects the lengths and
+  the bit rates Tabularr already keeps. A task no longer waits two minutes after such a file
   changes, taking it for a file still being copied. Extract Subtitles writes the subtitles of such an
   MKV from 0:00, because Plex, Jellyfin, and mpv show a subtitle file beside a video from 0:00, and
   each line of a file that kept the recording's clock showed 10 minutes late or not at all. An MP4

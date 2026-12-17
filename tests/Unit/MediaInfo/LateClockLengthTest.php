@@ -53,6 +53,18 @@ final class LateClockLengthTest extends TestCase
         self::assertEqualsWithDelta($videoLength, $record->videoTracks[0]->duration ?? null, 0.0005, 'The video track keeps its own length.');
     }
 
+    /**
+     * MediaInfo gives a file's bit rate as its size over its length, so a length that loses the
+     * start of its clock keeps the bit rate of the length it keeps: 1,581,251 bytes over 120.022
+     * seconds rather than over 720, and a file whose length is kept keeps its bit rate.
+     */
+    public function testAFileThatLosesTheStartKeepsTheBitRateOfTheLengthItKeeps(): void
+    {
+        self::assertSame(105397, self::read('mp4-edit-list-at-10-minutes.json')->general?->overallBitRate);
+        self::assertSame(105321, self::read('ffmpeg-mkv-at-10-minutes.json')->general?->overallBitRate);
+        self::assertSame(105316, self::read('mkv-from-0.json')->general?->overallBitRate, 'A file whose length is kept keeps the bit rate MediaInfo gave.');
+    }
+
     public function testAnMp4WhoseEditListStartsLateStartsWhereItsTracksStart(): void
     {
         $record = self::read('mp4-edit-list-at-10-minutes.json');
