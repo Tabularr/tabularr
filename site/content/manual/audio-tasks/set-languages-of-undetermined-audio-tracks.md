@@ -16,7 +16,7 @@ help:
 
 Reach for it when:
 
-- a media server or a player shows an audio track as Unknown or Undetermined
+- a media server or a player shows an audio track as *Unknown* or *Undetermined*
 - a player picks the wrong track, or none, because one track names no language
 - Sonarr or Radarr flags a file's language as unknown, or a filter for a language misses a file you know is in it
 
@@ -24,7 +24,7 @@ Reach for it when:
 
 Each audio track of a video carries a language tag, such as `eng` or `jpn`. Some releases leave it as `und`, undetermined, or leave it out, and a player then cannot pick the track by your language.
 
-Tabularr cannot hear which language a track speaks, so the only language it can give a track is the title's original language, which TMDB, TheTVDB, Sonarr, or Radarr names. That language is right for the film's own track and wrong for a dub, a track spoken in another language, and the two look the same in a file.
+Tabularr cannot hear which language a track speaks, so the only language it can give a track is the title's original language, which TMDB, TVDB, Sonarr, or Radarr names. That language is right for the film's own track and wrong for a dub, a track spoken in another language, and the two look the same in a file.
 
 The task therefore sets the original language only where it is confirmed: the track is the file's only audio track besides commentaries and audio descriptions, Sonarr or Radarr lists the file in the original language, which they read from the release's name when they imported it, and nothing names another language. Every other undetermined track is left, and the task monitor lists it with the language Tabularr found, if any, and why it left the track.
 

@@ -68,7 +68,7 @@ These tasks have a measure of their own:
 - {task:5819ec84}: a join waits when one part is a fifth of the longest part or shorter, because such a part may be a sample or an extra.
 - {task:0add3a7e}: a fixed file waits when only one of mkvmerge and MediaInfo reads the delay of an audio track.
 - {task:e40c0c9c}: a new MP4 waits when it leaves out a subtitle it cannot hold, or keeps the words of an ASS or SSA subtitle without its styling.
-- {task:ee4009d0} and {task:a0c5135a}: a file with a new track waits when no audio track is marked Default and more than one track could have been the main one, because the first is then only a guess.
+- {task:ee4009d0} and {task:a0c5135a}: a file with a new track waits when no audio track is marked *Default* and more than one track could have been the main one, because the first is then only a guess.
 
 Every other task installs every new file under *Wait When Unsure*.
 

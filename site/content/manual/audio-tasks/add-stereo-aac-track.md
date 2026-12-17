@@ -34,9 +34,9 @@ The task encodes the main audio track again as stereo AAC and adds the result as
 <!-- task:summary ee4009d0 -->
 
 1. It reads the file's audio tracks from MediaInfo, from the library or from the file itself.
-2. It finds the main audio track: the one the file marks as Default, or else the first, leaving out commentaries and audio descriptions.
+2. It finds the main audio track: the one the file marks as *Default*, or else the first, leaving out commentaries and audio descriptions.
 3. It leaves the file as it was when the main track is already AAC with 2 channels or fewer, or when another track in the main track's language is.
-4. FFmpeg writes a new file in the same container with every stream copied as it is and the new track added after the file's own audio tracks. The new track takes the main track's language, the title in *Track Title*, and is not the Default track unless *Use as Default Track* is on.
+4. FFmpeg writes a new file in the same container with every stream copied as it is and the new track added after the file's own audio tracks. The new track takes the main track's language, the title in *Track Title*, and is not the *Default* track unless *Use as Default Track* is on.
 5. It checks that the new file holds every track of the old one, that the new track is AAC with 2 channels, and that it runs as long as the main track, within a second. If a check fails, the new file is deleted and the old one stays.
 6. Unless *Finished Output* is *Always Wait*, the new file takes the old one's place and the old one goes to the trash.
 
@@ -46,7 +46,7 @@ The task monitor reports "Added 1 stereo AAC track", with a tag for its language
 
 With *Finished Output* at *Always Wait*, the new file waits in [Staged Files](/manual/tasks/staged-files). *Reject* moves it to the trash, and *Choose New Tracks* runs the task again with other source tracks checked, such as the French track in place of the English one.
 
-With *Finished Output* at *Wait When Unsure*, the new file waits when no audio track of the file is marked Default and the file has more than one track the task could have used, because the first track is then only a guess. Every other new file takes the old one's place.
+With *Finished Output* at *Wait When Unsure*, the new file waits when no audio track of the file is marked *Default* and the file has more than one track the task could have used, because the first track is then only a guess. Every other new file takes the old one's place.
 
 Once installed, the old file is in [the trash](/manual/tasks/trash), and *Restore* in its [File History](/manual/tasks/file-history) puts it back.
 
@@ -88,7 +88,7 @@ A stereo AAC track at 192 kbps adds about 85 MB to a two-hour film and about 30 
 
 ### A player may keep playing the main track
 
-A player picks the Default track or the one in your language, so a player that cannot play the main track may still try it first. Choose the new track in the player, or turn on *Use as Default Track*, which makes the new track the one a player picks.
+A player picks the *Default* track or the one in your language, so a player that cannot play the main track may still try it first. Choose the new track in the player, or turn on *Use as Default Track*, which makes the new track the one a player picks.
 
 ## Examples
 
