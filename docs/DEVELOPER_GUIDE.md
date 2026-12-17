@@ -282,18 +282,25 @@ So a worktree's code there, in a preview or in a script run with `TABULARR_DATA_
 updates the copy only with the schema steps develop has, as the main checkout would, and the app
 enforces it rather than a rule in a brief, because a worktree that applied its own step 311 while
 develop held another step 311 left the copy at a schema no other checkout could read, a backup
-nobody had asked for, and backups pruned by retention. The root says so itself: its
-`shared-copy.json`, which `tools/preview-server.php` writes there, names the main checkout as the
-checkout whose code owns the copy, so the rule does not depend on how a process was started.
-`App\Core\Database\Migration\SharedCopyGuard` asks at every start on such a root, web or command
-line, before anything opens the database, and holds code from any other git checkout. It compares
+nobody had asked for, and backups pruned by retention. The root and the copy say so themselves:
+the `shared-copy.json` that `tools/preview-server.php` writes into the root and into the folder of
+its copy names the main checkout as the checkout whose code owns the copy, so the rule does not
+depend on how a process was started. A start reads the file in the folder of the database it
+opens, and the root's when that folder has none, because a private root whose `config.json` was
+copied from the main one names the copy's folder in `db_dir` and opens the same copy.
+`App\Core\Database\Migration\SharedCopyGuard` asks at every start that meets the
+file, web or command line, before anything opens the database, and holds code from any other git
+checkout. It compares
 the file of each of the worktree's main and runtime schema steps with develop's file at the same
 path, and holds the start when one differs or develop lacks it, when the copy is newer than the
 worktree's code, and when `TABULARR_DB_PATH` names another database at another schema, whose update
 would write its backup into the shared root and prune backups there by the rows that database holds.
 The preview tool asks the same before it starts a server, a started worker asks again at every
 request, because the main checkout may bring the copy past the worker's code while it runs, and a
-script exits with code 1. A data root without the file, which is every install's, is never held. The
+script exits with code 1. A held start that opens the copy never syncs its own root's `config.json`
+into it, because `LibraryConfigSyncService` asks `SharedCopyHold` first, so another root's
+connections never replace the main root's in the copy. A data root and a database folder without
+the file, which are every install's, are never held. The
 main checkout's own previews and scripts, and `tabularr-master`, which serves the main checkout's
 code, are not held. Every started worker on a root with the file reads the copy's schemas at each
 request through `SharedCopyWatch`, and one that finds the copy older than its code, as a copy the

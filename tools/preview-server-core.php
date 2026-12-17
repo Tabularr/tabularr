@@ -251,6 +251,21 @@ final class PreviewServer
         return rtrim($directory !== '' ? $directory : rtrim($dataRoot, '/\\') . '/databases', '/\\') . '/' . MainDatabase::DEFAULT_FILE_NAME;
     }
 
+    /**
+     * The folders that carry the shared-copy marker on the main checkout's data root: the root, and
+     * the folder of its own database copy, which `db_dir` names and `TABULARR_DB_PATH` does not
+     * change, once that folder exists. A root that names the copy's folder is then held by the
+     * marker there as the main root is.
+     *
+     * @return list<string>
+     */
+    public static function markedFolders(string $dataRoot, string $configJson): array
+    {
+        $copyFolder = dirname(self::databasePath($dataRoot, $configJson, ''));
+
+        return is_dir($copyFolder) && !self::samePath($copyFolder, $dataRoot, true) ? [$dataRoot, $copyFolder] : [$dataRoot];
+    }
+
     /** Whether two paths name one folder or file, ignoring the separators and, where asked, the case. */
     public static function samePath(string $first, string $second, bool $caseInsensitive): bool
     {

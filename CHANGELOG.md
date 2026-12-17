@@ -181,7 +181,8 @@ All notable changes to this project are documented here. The format follows
   Wait, the cover waits beside the subtitle and no file changes until you accept it. Accept puts
   the cover at its name, moves an earlier cover to the trash, and with Keep Original Subtitle off
   moves the subtitle there too, and Reject leaves every file as it was. Accept refuses when a file
-  came to the cover's name or the earlier cover changed since the cover was staged. Open in Edit
+  came to the cover's name, or the earlier cover changed or is gone, since the cover was staged, and
+  says which of the three happened. Open in Edit
   Subtitles, in the row's Outputs, opens the Cover step on the subtitle with the run's options.
 - **Tasks — Find Low Bitrate for Resolution, Find Interlaced Videos, Find Duplicate Episode Files, and
   Find Duplicate Movie Files.** Find Low Bitrate for Resolution lists videos whose bitrate is under the
