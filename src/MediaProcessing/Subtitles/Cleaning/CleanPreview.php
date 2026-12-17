@@ -46,7 +46,8 @@ final readonly class CleanPreview
         array $lineOverrides = [],
         array $cueEdits = [],
     ): Result {
-        $options ??= new SubtitleCleaningOptions();
+        // The reasons below name the saved strings too, as the clean they preview reads them.
+        $options = $this->cleaner->withSavedStrings($options);
         if (!SubtitleFormat::fromExtension(pathinfo($name, PATHINFO_EXTENSION))->canClean()) {
             return Result::invalidFileExtensionFailure('The subtitle must be an SRT or ASS file.');
         }

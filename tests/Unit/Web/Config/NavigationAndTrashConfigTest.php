@@ -28,7 +28,7 @@ final class NavigationAndTrashConfigTest extends TestCase
             '' => 'Settings', 'media-table' => 'Media Table', 'libraries' => 'Libraries',
             'scanning' => 'Scanning', 'connections' => 'Connections', 'metadata' => 'Metadata', 'tags' => 'Title Tags',
             'file-naming' => 'File Naming', 'trash' => 'Trash',
-            'tasks' => 'Tasks', 'task-presets' => 'Task Presets', 'script-tasks' => 'Script Tasks', 'schedules' => 'Schedules', 'triggers' => 'Triggers',
+            'tasks' => 'Tasks', 'subtitles' => 'Subtitles', 'task-presets' => 'Task Presets', 'script-tasks' => 'Script Tasks', 'schedules' => 'Schedules', 'triggers' => 'Triggers',
             'general' => 'General', 'keyboard' => 'Keyboard', 'desktop' => 'Desktop', 'security' => 'Security', 'notifications' => 'Notifications',
             'tools' => 'Media Tools', 'database' => 'Database', 'backups' => 'Backups', 'system-schedules' => 'System Schedules',
             'status' => 'Status', 'events' => 'Events', 'logs' => 'Logs', 'developer' => 'Developer', 'about' => 'About',

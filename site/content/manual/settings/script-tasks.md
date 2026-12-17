@@ -1,7 +1,7 @@
 ---
 title: Script Tasks
 description: Script Tasks says whether script tasks are on and how to turn them on. Once they are, it lists every PHP file in the tasks folder with what its check found, and switches each one on so it runs like a built-in task.
-order: 11
+order: 12
 where:
   - Settings → Script Tasks
 covers:

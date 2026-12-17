@@ -10,6 +10,7 @@ import {openStagedItems} from 'app/choose-items';
 const TRACKS = {
     staged_id: 4, title: 'Keep Tracks', task_label: 'Remove Audio in Other Languages', item: 'track', items_name: 'tracks',
     orders: false, file_name: 'Show S01E01.mkv', keeping_all_is_original: true,
+    kept_line: 'Kept when you apply', left_line: 'Removed when you apply',
     items: [
         {id: 'stream:2', label: 'French, Track 3, AAC', detail: 'Removed because its language is not in Audio Languages to Keep', kept: false, fixed: false},
         {id: 'stream:3', label: 'German, Track 4, AAC', detail: 'Removed because its language is not in Audio Languages to Keep', kept: false, fixed: false},
@@ -19,6 +20,7 @@ const TRACKS = {
 const PARTS = {
     staged_id: 5, title: 'Choose Parts', task_label: 'Join Video Parts', item: 'part', items_name: 'parts',
     orders: true, file_name: 'Film pt1.mkv', keeping_all_is_original: false,
+    kept_line: 'Joined when you apply', left_line: 'Left out when you apply, so it stays in the folder',
     items: [
         {id: 'part:1', label: 'Film pt1.mkv', detail: '0:10 long, and stays first because the joined file takes its place', kept: true, fixed: true},
         {id: 'part:2', label: 'Film pt2.mkv', detail: '0:20 long', kept: true, fixed: false},
@@ -47,6 +49,7 @@ function serve(data) {
 const root = () => document.getElementById('choose-items-modal');
 const status = () => root().querySelector('.cia-status').textContent;
 const applyButton = () => root().querySelector('[data-action="items.apply"]');
+const detail = (name) => box(name).closest('.cia-item').querySelector('.cia-detail').textContent;
 const box = (name) => root().querySelector(`input[aria-label="Keep ${name}"]`);
 
 function toggle(name) {
@@ -76,6 +79,40 @@ describe('Choose Items', () => {
         toggle('French, Track 3, AAC');
         expect(status()).toBe('');
         expect(applyButton().disabled).toBe(false);
+    });
+
+    it('says what Apply does with an item whose box the person changed, and the task\'s line once it is set back', async () => {
+        serve(TRACKS);
+        await openStagedItems('4');
+        toggle('French, Track 3, AAC');
+        expect(detail('French, Track 3, AAC')).toBe('Kept when you apply');
+        expect(detail('German, Track 4, AAC')).toBe('Removed because its language is not in Audio Languages to Keep');
+
+        toggle('French, Track 3, AAC');
+        expect(detail('French, Track 3, AAC')).toBe('Removed because its language is not in Audio Languages to Keep');
+    });
+
+    it('says a part is joined or left out when you apply', async () => {
+        serve(PARTS);
+        await openStagedItems('5');
+        toggle('Film pt3.mkv');
+        toggle('Film pt2.mkv');
+
+        expect(detail('Film pt3.mkv')).toBe('Joined when you apply');
+        expect(detail('Film pt2.mkv')).toBe('Left out when you apply, so it stays in the folder');
+        expect(detail('Film pt1.mkv')).toBe('0:10 long, and stays first because the joined file takes its place');
+    });
+
+    it('draws the line that asks for a change as a hint, and keeps the warning color for a choice Apply refuses', async () => {
+        serve(TRACKS);
+        await openStagedItems('4');
+        expect(root().querySelector('.cia-status').classList.contains('cia-hint')).toBe(true);
+        expect(root().querySelector('.cia-status').classList.contains('tla-problem')).toBe(false);
+
+        toggle('French, Track 3, AAC');
+        toggle('German, Track 4, AAC');
+        expect(root().querySelector('.cia-status').classList.contains('tla-problem')).toBe(true);
+        expect(root().querySelector('.cia-status').classList.contains('cia-hint')).toBe(false);
     });
 
     it('refuses to keep every track a removal took out, because that is the original', async () => {

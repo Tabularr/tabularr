@@ -1,7 +1,7 @@
 ---
 title: Security
 description: Security decides who must sign in and from where, how long a session lasts, which proxies and networks Tabularr trusts, and which programs hold an API token.
-order: 17
+order: 18
 where:
   - Settings → Security
 covers:

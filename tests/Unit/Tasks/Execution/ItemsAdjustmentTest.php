@@ -70,9 +70,17 @@ final class ItemsAdjustmentTest extends TestCase
         self::assertSame(['track', 'tracks', false], [$dialog['item'], $dialog['items_name'], $dialog['orders']]);
         self::assertSame('Show S01E01.mkv', $dialog['file_name']);
         self::assertTrue($dialog['keeping_all_is_original']);
+        self::assertSame(['Kept when you apply', 'Removed when you apply'], [$dialog['kept_line'], $dialog['left_line']]);
         self::assertIsArray($dialog['items']);
         self::assertSame(['stream:2', 'stream:3'], array_column($dialog['items'], 'id'));
         self::assertSame([false, false], array_column($dialog['items'], 'fixed'));
+    }
+
+    public function testChoosePartsSaysAPartIsJoinedOrLeftOutWhenYouApply(): void
+    {
+        $dialog = self::assertSucceeded($this->adjustment($this->row(JoinVideoParts::class, self::PARTS))->forStaged(4));
+
+        self::assertSame(['Joined when you apply', 'Left out when you apply, so it stays in the folder'], [$dialog['kept_line'], $dialog['left_line']]);
     }
 
     public function testApplyRunsTheTaskAgainWithAPlanOfThePersonsItems(): void

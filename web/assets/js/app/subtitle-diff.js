@@ -14,11 +14,12 @@
 import {countText, formatCount} from "app/count-formatter";
 import {registerActions} from "app/actions";
 import {postJson} from "app/csrf";
+import {requestJson} from "app/json-request";
 import {addMercureTopicsFromUrl, onMercureEvent, onMercureOpen, removeMercureTopics} from "app/mercure-stream";
 import {paintDiffScope, resetDiffState} from "app/diff-view";
 import {hiddenSentence, onReason, paintHiddenLine} from "app/hidden-line";
 import {pushLayer} from "app/escape-layers";
-import {clearChoices, clearPreviewRefusals, focusKey, requestStepRender, setChoice, setEdit, setFingerprint, setFocus, setOption, setPreviewRefused, setUndone, stepAction, stepOptions, stepRequest} from "app/subtitle-step-table";
+import {clearChoices, clearPreviewRefusals, focusKey, requestStepRender, setChoice, setEdit, setFingerprint, setFocus, setPreviewRefused, setUndone, stepAction, stepRequest} from "app/subtitle-step-table";
 import {toast} from "app/toast";
 
 /** The Mercure subscription key of a pending preview. */
@@ -657,25 +658,26 @@ function closeCueEditor() {
     }
 }
 
-/** The name of each list of strings a person adds to, as Clean Options shows it. */
-const STRING_LISTS = {strings_to_keep: "Strings to Keep", strings_to_remove: "Strings to Remove"};
+/** The lists of strings on Settings, Subtitles that Always Keep and Always Remove add to. */
+const STRING_LISTS = ["strings_to_keep", "strings_to_remove"];
 
 /**
- * Adds a cue's text to Strings to Keep or Strings to Remove in Clean Options, which the preview
- * runs again with, and says what it added and where.
+ * Adds a cue's text to Strings to Keep or Strings to Remove on Settings, Subtitles, which every
+ * clean reads, says what it added and where, and runs the preview again with it. A list that
+ * could not be saved leaves the preview as it is and says why.
  *
  * @param {HTMLElement} button
  */
-function teachCleaner(button) {
+async function teachCleaner(button) {
     const list = String(button.dataset.list || "");
     const text = String(button.dataset.text || "");
-    if (!(list in STRING_LISTS) || text === "") {
+    if (!STRING_LISTS.includes(list) || text === "") {
         return;
     }
-    const current = stepOptions()[list];
-    const strings = Array.isArray(current) ? current.map(String) : [];
-    if (!strings.some((string) => string.toLowerCase() === text.toLowerCase())) {
-        setOption(list, [...strings, text]);
+    const answer = await requestJson("/settings/subtitles/add-string", {json: {list, text}});
+    if (!answer.ok) {
+        toast.error(answer.message);
+        return;
     }
     const row = button.closest(".diff-view__row");
     const choice = row?.querySelector("[data-choice-subject]");
@@ -685,7 +687,7 @@ function teachCleaner(button) {
     }
     clearResults();
     requestStepRender();
-    toast.success(`Added “${text}” to ${STRING_LISTS[/** @type {keyof typeof STRING_LISTS} */ (list)]} in Clean Options.`);
+    toast.success(String(answer.data?.message || ""));
 }
 
 /** @param {HTMLElement} element */
@@ -762,7 +764,7 @@ registerActions({
             cancelCueEditor(editor);
         }
     },
-    "subtitles.step-teach": (element) => teachCleaner(element),
+    "subtitles.step-teach": (element) => void teachCleaner(element),
     "subtitles.step-line-reset": () => {
         clearChoices(focusKey());
         requestStepRender();

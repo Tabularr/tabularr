@@ -1,7 +1,7 @@
 ---
 title: Events
 description: Events is Tabularr's history in sentences, from finished tasks and lost connections to settings changes and every warning, kept for as long as you choose.
-order: 24
+order: 25
 where:
   - Settings → Events
 covers:

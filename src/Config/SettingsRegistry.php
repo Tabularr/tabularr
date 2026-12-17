@@ -501,6 +501,10 @@ final class SettingsRegistry
         // declare its own value, as Split Multi-Episode Files declares Always Wait. See
         // docs/TASK_ENGINE.md "Staged output".
         'tasks.default_finished_output' => ['type' => 'string', 'category' => 'tasks', 'default' => 'install', 'store' => self::STORE_DB],
+        // The strings every clean of a subtitle keeps or removes, one per line, which the run's
+        // own Strings to Keep and Strings to Remove join. See SavedCleaningStrings.
+        'subtitles.strings_to_keep' => ['type' => 'string', 'category' => 'tasks', 'default' => '', 'store' => self::STORE_DB],
+        'subtitles.strings_to_remove' => ['type' => 'string', 'category' => 'tasks', 'default' => '', 'store' => self::STORE_DB],
         'tasks.default_delay_seconds' => ['type' => 'int', 'category' => 'tasks', 'default' => '0', 'store' => self::STORE_DB, 'min' => 0, 'max' => 3600, 'advanced' => true],
         'tasks.default_file_time_limit_seconds' => ['type' => 'int', 'category' => 'tasks', 'default' => '3600', 'store' => self::STORE_DB, 'min' => 0, 'max' => 604800, 'advanced' => true],
         'tasks.default_run_time_limit_seconds' => ['type' => 'int', 'category' => 'tasks', 'default' => '0', 'store' => self::STORE_DB, 'min' => 0, 'max' => 604800, 'advanced' => true],

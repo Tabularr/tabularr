@@ -110,6 +110,7 @@ use App\Tasks\Staging\StagedOutputInstaller;
     stagedAdjustment: [
         new StagedAdjustment(StagedAdjustmentKind::ChooseItems, [
             'label' => 'Choose Parts', 'item' => 'part', 'items' => 'parts', 'orders' => true,
+            'kept' => 'Joined when you apply', 'left' => 'Left out when you apply, so it stays in the folder',
         ]),
         new StagedAdjustment(StagedAdjustmentKind::Timeline, [
             'label' => 'Trim at the Joins', 'mark' => 'mark', 'marks' => 'marks', 'adds' => true, 'keyframes' => true, 'removes' => true,

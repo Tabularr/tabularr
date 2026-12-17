@@ -189,11 +189,11 @@
     "settings": {"consumers": [
       "src/Web/Views/pages/settings/backups.php", "src/Web/Views/pages/settings/database.php", "src/Web/Views/pages/settings/desktop.php",
       "src/Web/Views/pages/settings/developer.php", "src/Web/Views/pages/developer/matcher-calibration.php", "src/Web/Views/pages/settings/file-naming.php", "src/Web/Views/pages/settings/general.php",
-      "src/Web/Views/pages/settings/scanning.php", "src/Web/Views/pages/settings/tasks.php", "src/Web/Views/pages/settings/tools.php",
+      "src/Web/Views/pages/settings/scanning.php", "src/Web/Views/pages/settings/subtitles.php", "src/Web/Views/pages/settings/tasks.php", "src/Web/Views/pages/settings/tools.php",
       "src/Web/Views/partials/settings/_*.php", "src/Web/Views/partials/settings/search-*.php",
       "src/Web/Views/partials/settings/backups/*.php", "src/Web/Views/partials/settings/database/*.php", "src/Web/Views/partials/settings/desktop/*.php",
       "src/Web/Views/partials/settings/file-naming/*.php", "src/Web/Views/partials/settings/general/*.php", "src/Web/Views/partials/settings/scanning/*.php",
-      "src/Web/Views/partials/settings/tasks/*.php", "src/Web/Views/partials/settings/tools/*.php",
+      "src/Web/Views/partials/settings/subtitles/*.php", "src/Web/Views/partials/settings/tasks/*.php", "src/Web/Views/partials/settings/tools/*.php",
       "src/Web/Views/partials/settings-*.php", "src/Web/Views/partials/backup-*.php", "src/Web/Views/partials/import-report-modal.php",
       "src/Web/Views/partials/restore-report-*.php", "src/Web/Views/partials/extension-groups-*.php", "src/Web/Views/partials/_automatic-number-field.php",
       "web/assets/js/app/settings-advanced.js", "web/assets/js/app/settings-automatic.js", "web/assets/js/app/settings-bundle.js",

@@ -967,6 +967,13 @@
     flex-basis: 100%;
 }
 
+/* The line that asks for a change is a hint in the faded color of the items' own lines, because
+   a dialog that opens on what the task did is in no trouble. */
+.cia-hint {
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
 .cia-status:empty {
     display: none;
 }

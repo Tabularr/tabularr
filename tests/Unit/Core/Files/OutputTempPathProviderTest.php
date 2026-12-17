@@ -290,6 +290,16 @@ final class OutputTempPathProviderTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
     }
 
+    /** A name a tool writes beside an issued temp, such as a split segment, is recorded against its source too. */
+    public function testANameAToolWritesIsRecordedAgainstItsSource(): void
+    {
+        $segment = dirname($this->source) . '/.tmp/Movie.2020.0badc0de_000.mkv';
+        $registry = $this->createMock(TempFileRegistry::class);
+        $registry->expects(self::once())->method('remember')->with($segment, $this->source)->willReturn(Result::success());
+
+        $this->provider(registry: $registry)->recordWritten($segment, $this->source);
+    }
+
     /**
      * A bookkeeping row that will not save is not a reason to refuse to process a file:
      * the scan's own backstop sweeps what this would have recorded.

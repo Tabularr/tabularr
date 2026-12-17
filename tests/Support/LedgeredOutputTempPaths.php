@@ -40,6 +40,12 @@ final class LedgeredOutputTempPaths extends OutputTempPathProvider
     }
 
     #[\Override]
+    public function recordWritten(string $path, string $sourcePath): void
+    {
+        $this->outstanding[$path] = true;
+    }
+
+    #[\Override]
     public function release(string $path): void
     {
         unset($this->outstanding[$path]);

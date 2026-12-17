@@ -1,7 +1,7 @@
 ---
 title: Database
 description: Database shows where the library database lives and how large it is, sets how much memory it may use, and clears out records that no library holds anymore.
-order: 20
+order: 21
 where:
   - Settings → Database
 covers:

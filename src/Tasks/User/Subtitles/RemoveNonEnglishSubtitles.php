@@ -56,6 +56,7 @@ use App\Tasks\TrackRemoval\TrackRemovalReport;
     stagesOutput : true,
     stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::ChooseItems, [
         'label' => 'Keep Tracks', 'item' => 'track', 'items' => 'tracks', 'orders' => false,
+        'kept' => 'Kept when you apply', 'left' => 'Removed when you apply',
     ]),
     planClass: ChosenItemsPlan::class,
     description  : 'Subtitle tracks in languages other than the ones to keep, English by default, are removed from MKV, MP4, M4V, and MOV files. Each file keeps its container.',

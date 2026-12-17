@@ -1,7 +1,7 @@
 ---
 title: Logs
 description: Logs decides how much Tabularr writes to its log files and how long it keeps them, reads any of them in place, and makes the files a support request asks for.
-order: 25
+order: 26
 where:
   - Settings → Logs
 covers:

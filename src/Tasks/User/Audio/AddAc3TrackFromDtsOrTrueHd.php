@@ -34,6 +34,7 @@ use App\Tasks\TrackEdit\TrackSnapshot;
     stagesOutput : true,
     stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::ChooseItems, [
         'label' => 'Choose New Tracks', 'item' => 'new track', 'items' => 'new tracks', 'orders' => false,
+        'kept' => 'Added when you apply', 'left' => 'Left out when you apply',
     ]),
     planClass    : ChosenItemsPlan::class,
     outputIsProcessed: true,

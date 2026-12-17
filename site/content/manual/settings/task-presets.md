@@ -1,7 +1,7 @@
 ---
 title: Task Presets
 description: Task Presets lists every saved set of options under the task it runs, with the schedules and triggers that use it, and makes, edits, copies, and imports them.
-order: 10
+order: 11
 where:
   - Settings → Task Presets
 covers:

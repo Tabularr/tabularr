@@ -299,6 +299,7 @@ final class AdvancedSettingsVisibilityTest extends TestCase
             ],
             SettingsPage::Scanning,
             SettingsPage::Tasks,
+            SettingsPage::Subtitles,
             SettingsPage::FileNaming,
             SettingsPage::Database,
             SettingsPage::Events,

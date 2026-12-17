@@ -14,6 +14,7 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Staging\StagedFile;
 use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\Staging\StagedOutput;
+use App\Tasks\Staging\WaitingRowsSummary;
 use App\Tasks\User\Convert\ConvertToMkv;
 use App\Tasks\User\Convert\ConvertToMp4;
 use App\Tasks\User\Manage\SplitMultiEpisodeFile;
@@ -31,6 +32,7 @@ use Tests\Support\Web\CheckedViewRenderer;
 final class StagedFilesViewTest extends TestCase
 {
     use CreatesTemporaryDirectories;
+    use \Tests\Support\Staging\WaitingRowsTable;
 
     public function testNothingWaitingSaysSo(): void
     {
@@ -595,7 +597,13 @@ final class StagedFilesViewTest extends TestCase
         $folders = [$this->createTemporaryDirectory('staged-trash-a'), $this->createTemporaryDirectory('staged-trash-b')];
         $trash->method('decidingFolder')->willReturnCallback(static fn(string $path): string => $folders[str_starts_with($path, '/gone/') ? 0 : 1]);
         $trash->method('unavailableReason')->willReturnCallback(static fn(string $path): string => str_starts_with($path, '/gone/') ? 'The folder /gone is not reachable.' : '');
-        $staged = (new StagedFilesPresenter($registry, new ByteFormatter(), \Tests\Support\Files\ProbeGuardFactory::probesEverything(), $trash))->present($rows, [], $beingAccepted, $query);
+        $table = self::tableHolding($rows);
+        $summary = $table->waitingSummary()->getValue();
+        $page = $table->waitingPage($query->filter(), $query->sort->order(), $query->descending, $query->page, $query->pageSize)->getValue();
+        self::assertInstanceOf(WaitingRowsSummary::class, $summary);
+        self::assertIsArray($page);
+        /** @var array{total: int, page: int, rows: list<StagedOutput>} $page */
+        $staged = (new StagedFilesPresenter($registry, new ByteFormatter(), \Tests\Support\Files\ProbeGuardFactory::probesEverything(), $trash))->present($summary, $page, [], $beingAccepted, $query);
 
         return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render($view, ['staged' => $staged]);
     }

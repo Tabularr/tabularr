@@ -360,6 +360,11 @@ return [
         'why' => 'Open in Terminal is a menu item of Windows, which is no part of Tabularr.',
     ],
     [
+        'name' => 'Settings → Subtitles',
+        'sentence' => 'In Bazarr, open Settings → Subtitles, find Custom Post-Processing',
+        'why' => "Settings → Subtitles there is Bazarr's own page, which the guide writes plain because it is no page of Tabularr's.",
+    ],
+    [
         'name' => ['Details', 'Support'],
         'page' => 'site/content/guides/getting-started/behind-a-reverse-proxy.md',
         'why' => 'The page walks through Nginx Proxy Manager, whose Details tab and HTTP/2 Support option are no controls of Tabularr.',

@@ -76,7 +76,7 @@ Then each cue is judged in turn:
 4. A cue next to a removed one goes with it, when the two are less than *Adjacent Cue Removal Gap* apart, 1 second by default. That holds for the first cue of the file before a removed cue, the last cue after one, and a cue between two removed cues, close to both.
 5. A cue one point short of the threshold, or between two removed cues and further from them, stays and is flagged.
 
-A flagged cue stays in the file, and the run's log for the file lists it. The *Clean* step of *Edit Subtitles* shows each removed, trimmed, and flagged cue with its score, and offers *Keep* on a cue it would remove and *Remove* on a flagged or trimmed one. *Remove* on a trimmed cue removes its line of dialogue too. A cue you edit there with its pencil keeps your text, and the run never removes it or changes it again, so a cue that holds an ad and a line of dialogue can keep the dialogue alone. *Always Keep* and *Always Remove* there add a cue's text to *Strings to Keep* or *Strings to Remove* in the step's options.
+A flagged cue stays in the file, and the run's log for the file lists it. The *Clean* step of *Edit Subtitles* shows each removed, trimmed, and flagged cue with its score, and offers *Keep* on a cue it would remove and *Remove* on a flagged or trimmed one. *Remove* on a trimmed cue removes its line of dialogue too. A cue you edit there with its pencil keeps your text, and the run never removes it or changes it again, so a cue that holds an ad and a line of dialogue can keep the dialogue alone. *Always Keep* and *Always Remove* there add a cue's text to *Strings to Keep* or *Strings to Remove* on [Settings → Subtitles](../settings/subtitles.md), which every run reads together with the task's own lists.
 
 ### Undo
 

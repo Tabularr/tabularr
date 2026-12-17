@@ -205,6 +205,18 @@ class OutputTempPathProvider
     }
 
     /**
+     * Records `$path`, a name a tool writes beside an issued temp under a name of its own, such as
+     * ffmpeg's split segments and their list, as an output of `$sourcePath`. A run stopped while the
+     * tool writes is ended by a signal before it cleans up, and the row lets that stop and the next
+     * run on the file remove what the tool left. The caller gives the name back with {@see release()}
+     * once the file is renamed or deleted.
+     */
+    public function recordWritten(string $path, string $sourcePath): void
+    {
+        $this->registry->remember($path, $sourcePath)->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
      * Drops the registry row for a temp path that has been installed, deleted, or never
      * produced, and takes the `.tmp/` directory with it when nothing else is using it.
      *

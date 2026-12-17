@@ -367,6 +367,15 @@ service credits its makers as a fan subtitle does, so a fix keeps every credit u
 turns those two on. `SubFixerTaskOptionsMapper::CLEANING_DEFAULTS` holds the two, and the
 mapper lays them under a run's own options.
 
+Strings to Keep and Strings to Remove on Settings, Subtitles, the settings
+`subtitles.strings_to_keep` and `subtitles.strings_to_remove`, one string per line, are no tier
+of the run's options. A tier replaces the tiers below it, and these lists hold what a person
+wants every run to keep or remove, so `SavedCleaningStrings` joins them to whatever list the run
+resolved, from the task's default, a preset, or the run itself, with the saved strings first and
+a string in both lists counted once. `SubtitleCleaner::cleanParsedSubtitle()`, which every clean
+and every preview passes through, joins them, so no task or preview reads its options without
+them.
+
 | Group | Options | Effect when off |
 |---|---|---|
 | Text Corrections | Advertisements | No cue is removed or flagged, and every pattern, string, and number below is folded away |
@@ -552,9 +561,10 @@ run writes what the preview showed.
   `CleanCueIdentity::forLine()` write it. Redo brings the change back.
 - The pencil on an After cue of Clean or Fix edits that cue's text, and `cue_edits` maps the
   cue's identity to the person's text. Undo on an edited row gives the cue back to the run.
-- Always Keep on a cue Clean removes adds its text to the step's Strings to Keep, and Always
-  Remove on a cue a person removed adds it to Strings to Remove, so the preview runs again with
-  the run's own option. Nothing outside the step's options changes.
+- Always Keep on a cue Clean removes adds its text to Strings to Keep on Settings, Subtitles, and
+  Always Remove on a cue a person removed adds it to Strings to Remove there, through
+  `POST /settings/subtitles/add-string`, so every clean of every run reads it and the preview runs
+  again with it. The step's own options do not change.
 
 Fix holds a left out change's source cues and each edited cue out of the run.
 `HeldCueSplice` gives SubFixer the text of the other cues, puts the held cues back at their own

@@ -39,6 +39,7 @@ final class SettingsFormsAreBoundOnEveryPageTest extends TestCase
             SettingsPage::MediaTable => 'media-table-settings',
             SettingsPage::Scanning     => 'scanning',
             SettingsPage::Tasks        => 'task-config',
+            SettingsPage::Subtitles    => 'subtitles',
             SettingsPage::FileNaming   => 'file-naming',
             SettingsPage::Tools        => 'tools',
             SettingsPage::Database     => 'database',

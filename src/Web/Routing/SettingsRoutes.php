@@ -129,6 +129,7 @@ final class SettingsRoutes
         $router->get('/settings/media-table', fn(Request $request): Response => $settingsController->mediaTableSettings($request));
         $router->get('/settings/scanning', fn(Request $request): Response => $settingsController->scanning($request));
         $router->get('/settings/tasks', fn(Request $request): Response => $settingsController->taskConfigSettings($request));
+        $router->get('/settings/subtitles', fn(Request $request): Response => $settingsController->subtitlesSettings($request));
         $router->get('/settings/file-naming', fn(Request $request): Response => $settingsController->fileNamingSettings($request));
         $router->get('/settings/tools', fn(Request $request): Response => $settingsToolsController->toolsSettings($request));
         $router->get('/settings/database', fn(Request $request): Response => $settingsController->databaseSettings($request));
@@ -181,6 +182,8 @@ final class SettingsRoutes
         $router->post('/settings/create-directory', fn(Request $request): Response => $settingsDirectoryController->createDirectory($request));
         $router->post('/settings/media-table/save', fn(Request $request): Response => $settingsSaveController->saveMediaTablePage($request));
         $router->post('/settings/task-config/save', fn(Request $request): Response => $settingsSaveController->saveTaskConfigPage($request));
+        $router->post('/settings/subtitles/save', fn(Request $request): Response => $settingsSaveController->saveSubtitlesPage($request));
+        $router->post('/settings/subtitles/add-string', fn(Request $request): Response => $settingsSaveController->addSubtitleString($request));
         $router->post('/settings/file-naming/save', fn(Request $request): Response => $settingsSaveController->saveFileNamingPage($request));
         $router->post('/settings/tools/save', fn(Request $request): Response => $settingsSaveController->saveToolsPage($request));
         $router->post('/settings/task-config/measure-folder-sizes', fn(Request $request): Response => $settingsStatusController->measureFolderSizes($request));

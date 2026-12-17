@@ -38,6 +38,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
 use App\Library\Access\LibraryRootWriteVerifier;
 use App\Library\EpisodeGuard\EpisodeGuard;
 use App\Library\Exclusions\AppFolder;
@@ -55,6 +56,8 @@ use App\MediaProcessing\Metadata\VersionTagPlacement;
 use App\MediaProcessing\Metadata\VersionTagStyleFactory;
 use App\MediaProcessing\Metadata\VersionTagWrap;
 use App\MediaProcessing\Pipeline\Models\HardLinkPolicy;
+use App\MediaProcessing\Subtitles\Cleaning\SavedCleaningStrings;
+use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckSetting;
 use App\MediaTable\OnlinePresets\OnlinePresets;
 use App\MetadataProvider\RequiredProviders;
@@ -976,6 +979,45 @@ final class SettingsSaveController
             'libraryReadOnly' => Cast::toBool($posted),
             'oob'             => true,
         ]);
+    }
+
+    public function saveSubtitlesPage(Request $request): Response
+    {
+        return $this->saveScalarPage($request, SettingsPage::Subtitles, 'Subtitles');
+    }
+
+    /**
+     * POST /settings/subtitles/add-string, which Always Keep and Always Remove in Edit Subtitles
+     * send: adds the cue's text, `text`, to the list `list` names on Settings, Subtitles, unless
+     * the list holds it in any case, and answers with the sentence the toast shows.
+     */
+    public function addSubtitleString(Request $request): Response
+    {
+        $list = $request->getStringInput('list');
+        $text = trim($request->getStringInput('text'));
+        $key = match ($list) {
+            SubtitleCleaningOptions::STRINGS_TO_KEEP => SavedCleaningStrings::KEEP_SETTING,
+            SubtitleCleaningOptions::STRINGS_TO_REMOVE => SavedCleaningStrings::REMOVE_SETTING,
+            default => '',
+        };
+        if ($key === '' || $text === '') {
+            return Response::json(['ok' => false, 'message' => 'Choose a cue whose text to add.'], 422);
+        }
+        $name = $key === SavedCleaningStrings::KEEP_SETTING ? 'Strings to Keep' : 'Strings to Remove';
+        $before = $this->config->settingString($key);
+        $after = SavedCleaningStrings::adding($before, $text);
+        if (SavedCleaningStrings::lines($after) === SavedCleaningStrings::lines($before)) {
+            return Response::json(['ok' => true, 'message' => $name . ' on ' . SettingsPath::Subtitles->value . ' already holds “' . $text . '”.']);
+        }
+        if ($after !== $before) {
+            $saved = $this->appSettingsRepository->upsertRaw($key, $after)->log($this->resultHandler, __METHOD__);
+            if ($saved->isFailure()) {
+                return Response::json(['ok' => false, 'message' => $name . ' could not be saved. ' . ReaderMessage::of($saved)], 500);
+            }
+            $this->eventRecorder->record(EventType::SettingsChanged, 'Settings updated: 1 value changed on the Subtitles page.');
+        }
+
+        return Response::json(['ok' => true, 'message' => 'Added “' . $text . '” to ' . $name . ' on ' . SettingsPath::Subtitles->value . '.']);
     }
 
     public function saveFileNamingPage(Request $request): Response

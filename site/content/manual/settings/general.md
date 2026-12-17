@@ -1,7 +1,7 @@
 ---
 title: General
 description: General decides whether Tabularr may change your files at all, how every page looks, and the address that notifications link back to.
-order: 14
+order: 15
 where:
   - Settings → General
 covers:

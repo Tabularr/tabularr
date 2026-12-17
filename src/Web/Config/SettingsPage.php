@@ -55,6 +55,7 @@ enum SettingsPage: string
     case MediaTable = 'media-table';
     case Scanning     = 'scanning';
     case Tasks        = 'tasks';
+    case Subtitles    = 'subtitles';
     case FileNaming   = 'file-naming';
     case Tools        = 'tools';
     case Database     = 'database';
@@ -219,6 +220,10 @@ enum SettingsPage: string
                 'jobs.prune.age_days',
                 'history.mediainfo_retention_days',
                 'task_log_level',
+            ],
+            self::Subtitles => [
+                'subtitles.strings_to_keep',
+                'subtitles.strings_to_remove',
             ],
             self::FileNaming => [
                 'library.long_names',

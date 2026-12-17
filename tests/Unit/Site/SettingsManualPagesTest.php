@@ -23,7 +23,7 @@ final class SettingsManualPagesTest extends TestCase
     {
         $pages = new SettingsPages(self::SITE . '/content', AppNames::fromFile(self::SITE . '/' . AppNames::FILE));
 
-        self::assertCount(27, $pages->settingsPageIds(), 'The check read too few settings pages to have read the names file.');
+        self::assertCount(28, $pages->settingsPageIds(), 'The check read too few settings pages to have read the names file.');
         self::assertSame([], $pages->check());
     }
 

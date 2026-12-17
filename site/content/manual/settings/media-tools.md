@@ -1,7 +1,7 @@
 ---
 title: Media Tools
 description: Media Tools shows whether FFmpeg, MediaInfo, MKVToolNix, and dovi_tool run, and installs Tabularr's own copies.
-order: 19
+order: 20
 where:
   - Settings → Media Tools
 covers:

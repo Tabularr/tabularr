@@ -34,6 +34,7 @@ use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
 use App\Tasks\Execution\TaskRegistry;
 use App\Updates\UpdateSettings;
+use App\Web\Config\SettingsDestination;
 use App\Web\Config\SettingsPage;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
@@ -301,6 +302,18 @@ class SettingsController
         ]);
 
         return Response::html($html);
+    }
+
+    /** GET /settings/subtitles, the strings every clean of a subtitle keeps or removes. */
+    public function subtitlesSettings(Request $request): Response
+    {
+        $content = $this->viewRenderer->render('pages/settings/subtitles.php', [
+            'values' => $this->loadSettingsForPage(SettingsPage::Subtitles->keys()),
+            'defaults' => SettingsRegistry::definitions(),
+            'showAdvancedSettings' => $this->config->settingBool('ui.show_advanced_settings'),
+        ]);
+
+        return $this->settingsLayout('Subtitles', SettingsDestination::Subtitles->pageId(), $content);
     }
 
     public function fileNamingSettings(Request $request): Response

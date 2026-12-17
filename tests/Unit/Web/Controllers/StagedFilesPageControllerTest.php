@@ -19,6 +19,9 @@ use App\Tasks\Staging\StagedFile;
 use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\Staging\StagedOutput;
 use App\Tasks\Staging\StagedOutputRepository;
+use App\Tasks\Staging\WaitingRowsFilter;
+use App\Tasks\Staging\WaitingRowsOrder;
+use App\Tasks\Staging\WaitingRowsSummary;
 use App\Web\Controllers\StagedFilesPageController;
 use App\Web\Http\Request;
 use App\Web\Presenters\StagedChangesPresenter;
@@ -39,6 +42,9 @@ final class StagedFilesPageControllerTest extends TestCase
     use \Tests\Support\AssertsResults;
 
     use CreatesTemporaryDirectories;
+
+    /** The page of a table that holds no row. */
+    private const array NO_PAGE = ['total' => 0, 'page' => 1, 'rows' => []];
 
     private StagedOutputRepository&Stub $repository;
     private TaskJobRepository&Stub $jobs;
@@ -70,12 +76,13 @@ final class StagedFilesPageControllerTest extends TestCase
 
     public function testPageRendersTheEmptyStateInsideTheLayout(): void
     {
-        $this->repository->method('listWaiting')->willReturn(Result::successWithArray([]));
+        $this->repository->method('waitingSummary')->willReturn(Result::successWithObject(new WaitingRowsSummary()));
+        $this->repository->method('waitingPage')->willReturn(Result::successWithArray(self::NO_PAGE));
         $this->repository->method('idsBeingAccepted')->willReturn(Result::successWithArray([]));
         $response = $this->controller()->page(new Request('GET', '/staged'));
         self::assertSame(
             [200, 'text/html; charset=UTF-8', 'Staged Files', 'staged', '', 'csrf-staged',
-                '/.well-known/mercure?match=%2Ftasks&match=%2Fmem', $this->presenter()->present([], [])],
+                '/.well-known/mercure?match=%2Ftasks&match=%2Fmem', $this->presenter()->present(new WaitingRowsSummary(), self::NO_PAGE, [])],
             [$response->getStatusCode(), $response->getHeaders()['Content-Type'] ?? '',
                 $this->rendered['layout.php']['pageTitle'], $this->rendered['layout.php']['activeNav'],
                 $this->rendered['layout.php']['topSearchValue'], $this->rendered['layout.php']['csrfToken'],
@@ -85,15 +92,26 @@ final class StagedFilesPageControllerTest extends TestCase
         self::assertStringContainsString('No files are waiting for approval.', $response->getBody());
     }
 
-    public function testContentFiltersRowsAndSharesOneJobLookup(): void
+    /**
+     * The page asks the database for the sums of every row and for the one page its filter, order
+     * and size name, so it never reads every waiting row, and it looks up each run once.
+     */
+    public function testContentAsksForOnePageAndSharesOneJobLookup(): void
     {
-        $rows = [
-            new StagedOutput(1, 12, 'split', 8, '/library/Alpha.mkv', 8, 1, [], 4, '2026-10-06 10:00:00'),
-            new StagedOutput(2, 12, 'split', 9, '/library/Beta.mkv', 8, 1, [], 4, '2026-10-06 11:00:00'),
-            new StagedOutput(3, 13, 'other', 10, '/library/Gamma.mkv', 8, 1, [], 4, '2026-10-06 12:00:00'),
-        ];
-        $this->repository->method('listWaiting')->willReturn(Result::successWithArray($rows));
+        $beta = new StagedOutput(2, 12, 'split', 9, '/library/Beta.mkv', 8, 1, [], 4, '2026-10-06 11:00:00');
+        $summary = new WaitingRowsSummary(3, 24, 12, 0, [['taskKey' => 'split', 'count' => 2], ['taskKey' => 'other', 'count' => 1]], [
+            ['jobId' => 13, 'taskKey' => 'other', 'count' => 1, 'stagedAt' => '2026-10-06 12:00:00'],
+            ['jobId' => 12, 'taskKey' => 'split', 'count' => 2, 'stagedAt' => '2026-10-06 11:00:00'],
+        ]);
+        $page = ['total' => 26, 'page' => 2, 'rows' => [$beta]];
+        $this->repository = $this->createMock(StagedOutputRepository::class);
+        $this->repository->expects(self::never())->method('listWaiting');
+        $this->repository->method('waitingSummary')->willReturn(Result::successWithObject($summary));
+        $this->repository->expects(self::once())->method('waitingPage')
+            ->with(new WaitingRowsFilter('split', false, 12, 'beta'), WaitingRowsOrder::File, false, 2, 25, [])
+            ->willReturn(Result::successWithArray($page));
         $this->repository->method('idsBeingAccepted')->willReturn(Result::successWithArray([2 => true]));
+        $this->repository->method('idsBeingInstalled')->willReturn(Result::successWithArray([]));
         $job = self::assertSucceeded(TaskJob::fromRow(['id' => 12, 'trigger_source' => 'manual']));
         $this->jobs = $this->createMock(TaskJobRepository::class);
         $this->jobs->expects(self::exactly(2))->method('getById')->willReturnCallback(static fn(int $id): Result
@@ -102,17 +120,18 @@ final class StagedFilesPageControllerTest extends TestCase
             'task' => 'split', 'job' => '12', 'q' => ' Beta ', 'page' => '2', 'page_size' => '25', 'sort' => 'file', 'dir' => 'asc',
         ]));
         $staged = $this->rendered['partials/staged-files-content.php']['staged'];
-        $expected = $this->presenter()->present($rows, [12 => $job], [2 => true], new StagedFilesQuery('split', 12, ' Beta ', 2, 25, 'file', 'asc'));
+        $expected = $this->presenter()->present($summary, $page, [12 => $job], [2 => true], new StagedFilesQuery('split', 12, ' Beta ', 2, 25, 'file', 'asc'));
         self::assertSame([200, $expected], [$response->getStatusCode(), $staged]);
         self::assertStringContainsString('Beta.mkv', $response->getBody());
     }
 
     public function testContentReadFailuresShowTheEmptyState(): void
     {
-        $this->repository->method('listWaiting')->willReturn(Result::databaseFailure('List unavailable.'));
+        $this->repository->method('waitingSummary')->willReturn(Result::databaseFailure('Sums unavailable.'));
+        $this->repository->method('waitingPage')->willReturn(Result::databaseFailure('Page unavailable.'));
         $this->repository->method('idsBeingAccepted')->willReturn(Result::databaseFailure('Accept list unavailable.'));
         $response = $this->controller()->content(new Request('GET', '/', ['job' => '-5']));
-        self::assertSame([200, $this->presenter()->present([], [])], [$response->getStatusCode(),
+        self::assertSame([200, $this->presenter()->present(new WaitingRowsSummary(), self::NO_PAGE, [])], [$response->getStatusCode(),
             $this->rendered['partials/staged-files-content.php']['staged']]);
         self::assertStringContainsString('No files are waiting for approval.', $response->getBody());
     }

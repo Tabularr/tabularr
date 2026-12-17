@@ -75,6 +75,8 @@ class ItemsAdjustment
             'item' => $declared->text('item'),
             'items_name' => $declared->text('items'),
             'orders' => $declared->flag('orders'),
+            'kept_line' => $declared->text('kept'),
+            'left_line' => $declared->text('left'),
             'file_name' => PathNormalizer::baseName($row->sourcePath),
             'items' => $items,
             'keeping_all_is_original' => $staged->getValue()['keepingAllIsOriginal'],

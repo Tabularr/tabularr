@@ -37,6 +37,9 @@ final class OutputTempPaths
             }
 
             #[\Override]
+            public function recordWritten(string $path, string $sourcePath): void {}
+
+            #[\Override]
             public function release(string $path): void {}
 
             #[\Override]
@@ -65,6 +68,9 @@ final class OutputTempPaths
             {
                 return Result::fileSystemFailure($this->message);
             }
+
+            #[\Override]
+            public function recordWritten(string $path, string $sourcePath): void {}
 
             #[\Override]
             public function release(string $path): void {}
@@ -111,6 +117,9 @@ final class OutputTempPaths
             {
                 return $this->forSource($sourcePaths[0], $extension);
             }
+
+            #[\Override]
+            public function recordWritten(string $path, string $sourcePath): void {}
 
             #[\Override]
             public function release(string $path): void {}

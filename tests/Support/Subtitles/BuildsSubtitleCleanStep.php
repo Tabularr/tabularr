@@ -135,6 +135,7 @@ trait BuildsSubtitleCleanStep
         return new SubtitleCleanPanelPresenter(
             new LanguageUtils(),
             new MercureSettings('http://hub.test/.well-known/mercure', null, null, false, 'http://hub.test/.well-known/mercure'),
+            self::createStub(Config::class),
         );
     }
 

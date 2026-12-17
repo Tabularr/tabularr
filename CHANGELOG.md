@@ -64,6 +64,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Settings, Subtitles holds Strings to Keep and Strings to Remove for every subtitle
+  clean.** A cue that holds a string you save there is kept, or removed, by every task that cleans
+  subtitles and by the Clean step of Edit Subtitles, in every run, together with the strings the
+  run lists itself. Always Keep and Always Remove in Edit Subtitles now add a cue's text there,
+  where they added it to the step's Clean Options of that one run before.
 - **Tasks — Convert Dolby Vision Profile 7 to 8.1 and Remove Dolby Vision Layer.** Convert Dolby
   Vision Profile 7 to 8.1 rewrites the Dolby Vision of a UHD Blu-ray copy as profile 8.1, which most
   televisions, streaming boxes, and Plex, Jellyfin, and Emby players play as Dolby Vision, and
@@ -412,6 +417,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — Choose Parts, Keep Tracks, and Choose New Tracks say what Apply does with an item you
+  change.** A part or a track whose box you check or uncheck reads, for example, Joined when you
+  apply or Removed when you apply in place of the task's reason, which comes back when you set the box back. The
+  line that asks you to change something before Apply is a hint now, and only Keeping every track
+  leaves the original as it is is in the warning color.
+- **Tasks — The Staged Files page opens however many files wait.** It reads only the files of the
+  page it shows, so with 20,000 files waiting it opens in under a second, where it ran out of memory
+  and showed no file before.
 - **Tasks — Write .plexmatch Files and Remove .plexmatch Files name their option Scan Series in
   Plex.** The option was Refresh Series in Plex, but it sends Plex a library scan of each series
   folder and no metadata refresh, and that library scan puts the episodes at the numbers the file
@@ -713,6 +726,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A split stopped while FFmpeg cuts leaves no half-cut part behind.** The cut part and
+  the list of parts stayed in the hidden `.tmp` folder beside the file until the daily cleanup a
+  day later. Now the stop removes them, and so does the next run on the file.
 - **Tasks — The card says what a run waits for while Plex lists the titles it moved.** Where the
   folder times were not set, the end of a run waits for Plex to list each moved title at its new
   folder before it sends that title's metadata refresh, which can take a minute. The card and the

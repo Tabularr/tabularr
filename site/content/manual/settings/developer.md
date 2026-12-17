@@ -1,7 +1,7 @@
 ---
 title: Developer
 description: Developer lists every setting Tabularr knows, with its stored value, its type, its default, and where it is kept, and Tabularr's own internal state. It changes nothing.
-order: 26
+order: 27
 where:
   - Settings → Developer
 covers:
