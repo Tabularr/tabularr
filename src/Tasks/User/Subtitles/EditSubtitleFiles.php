@@ -23,6 +23,7 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
 use App\MediaProcessing\Subtitles\Editing\SubtitleCueEditor;
+use App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFiles;
 use App\MediaProcessing\Subtitles\SubtitleBytes;
 use App\Tasks\Batch\Contracts\ClosingNoteInterface;
 use App\Tasks\Batch\Contracts\ComparesPlannedFilesInterface;
@@ -103,6 +104,7 @@ class EditSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInt
         private readonly FileTransfer              $fileTransfer,
         private readonly OutputTempPathProvider    $outputTempPathProvider,
         private readonly HardLinkGuard             $hardLinkGuard,
+        private readonly WaitingSubtitleFiles      $waitingFiles,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -159,6 +161,12 @@ class EditSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInt
             ($dryRun ? 'Would write ' : 'Wrote ') . CountFormatter::withNoun(count($cues), 'cue', 'cues') . ' as they were edited',
         );
 
+        // A file that waits in Staged Files is new, so it takes the cues where it stands, with no
+        // copy in the trash and nothing in File History, and keeps waiting for Accept.
+        if ($this->waitingFiles->at($realPath) !== null) {
+            return $this->writeWaiting($realPath, $bytes, count($cues));
+        }
+
         $claim = $this->claimFileForMutation($taskRunFile);
         if ($claim->isFailureOrNoOp()) {
             return $claim;
@@ -198,6 +206,27 @@ class EditSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInt
         }
 
         return $this->stage($realPath, $bytes, $report(false));
+    }
+
+    /**
+     * Writes the edited cues into a subtitle file that waits in Staged Files, which stays waiting, so
+     * Accept installs the corrected file.
+     *
+     * @return Result<ProcessOutcome>
+     */
+    private function writeWaiting(string $realPath, string $bytes, int $cues): Result
+    {
+        $verb = $this->runOptions->isDryRun() ? 'Would write ' : 'Wrote ';
+        $report = FileReport::summary($verb . CountFormatter::withNoun($cues, 'cue', 'cues') . ' as they were edited into the file that waits in Staged Files');
+        if ($this->runOptions->isDryRun()) {
+            return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report($report)->build());
+        }
+        $written = $this->fileTransfer->replaceContents($realPath, $bytes, TransferOptions::labeled('edit-waiting-subtitle'))->log($this->resultHandler, __METHOD__);
+        if ($written->isFailure()) {
+            return Result::fileSystemFailure('Could not write the edited subtitle')->withCause($written);
+        }
+
+        return Result::successWithObject((new ProcessOutcomeBuilder())->markChanged()->report($report)->build());
     }
 
     /**

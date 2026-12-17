@@ -8,6 +8,7 @@ use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
+use App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFile;
 use App\Tasks\SubtitleApply\SubtitleApplyGates;
 use App\Tasks\TrackEdit\TrackEditConversion;
 
@@ -78,6 +79,9 @@ final class SubtitleActionRules
     {
         if ($writeRefusal !== '') {
             return $writeRefusal;
+        }
+        if ($source->isWaiting() && $action !== SubtitleAction::Edit) {
+            return WaitingSubtitleFile::ONLY_EDIT;
         }
 
         return match ($action) {
