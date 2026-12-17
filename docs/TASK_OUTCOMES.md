@@ -172,7 +172,10 @@ The task runner handles the unit, and no task groups its own rows.
   above the file, or with the season the library database places the file in when no season folder
   holds it, which joins the title's folder of that season when it has one, so "Season 01" and a
   loose episode of season 1 are one row, and a movie is a season of its own title. A file in no title folder is a unit of its
-  own, named by its file name.
+  own, named by its file name. Units of one name, such as a series whose folders of one name sit in
+  two libraries, name where each is after the title: the library, then the library's folder when one
+  library holds both, then the folder that holds the title, and a unit whose name no other unit
+  shares keeps its name.
 - A unit's work and its row need all of its files in one batch, so `BatchProcessor` raises a
   smaller batch mode, `--batch-mode` included, to the unit and logs that it did. A title batch and
   a batch of the whole run keep a season whole, and a directory batch keeps no unit whole, because
