@@ -117,7 +117,7 @@ function draw() {
             : "";
         return `<li class="cia-item${item.kept ? "" : " is-left-out"}">`
             + `<label class="cia-keep"><input type="checkbox" data-cia-index="${index}"${item.kept ? " checked" : ""}${item.fixed === true ? " disabled" : ""} aria-label="Keep ${name}"></label>`
-            + `<span class="cia-text"><span class="cia-label">${name}</span>${item.detail === "" ? "" : `<span class="cia-detail">${escapeHtml(item.detail)}</span>`}</span>`
+            + `<span class="cia-text"><span class="cia-label">${nameHtml(item.label)}</span>${item.detail === "" ? "" : `<span class="cia-detail">${escapeHtml(item.detail)}</span>`}</span>`
             + arrows + "</li>";
     }).join("");
     body.innerHTML = `<p class="tla-file">${nameHtml(data.file_name)}</p>`
