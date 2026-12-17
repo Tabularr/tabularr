@@ -331,8 +331,8 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
         self::assertStringContainsString('MediaInfo comes with this system', $result->getMessage());
         // And the two managed ones keep their own, different wording. A marker at the
         // pinned version is not the same fact as "somebody else installed this".
-        self::assertStringContainsString('was up to date already', $result->getMessage());
-        self::assertStringNotContainsString('MediaInfo already up to date', $result->getMessage());
+        self::assertStringContainsString('were up to date already', $result->getMessage());
+        self::assertStringNotContainsString('MediaInfo was up to date', $result->getMessage());
     }
 
     /** Nothing was installed, so nothing should cost every worker its config cache. */
