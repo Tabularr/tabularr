@@ -47,13 +47,16 @@ final readonly class TaskWorkerRunNames implements TaskWorkerRuns
 
         $descriptions = [];
         foreach ($workers as $pid => $commandLineRun) {
-            $run = $byWorker[$pid] ?? $unrecorded[$commandLineRun] ?? null;
-            if ($run === null) {
+            $runRow = $byWorker[$pid] ?? $unrecorded[$commandLineRun] ?? null;
+            if ($runRow === null) {
                 $descriptions[$pid] = 'between runs';
                 continue;
             }
-            $name = $this->nameOf($run['taskKey']);
-            $descriptions[$pid] = $name === '' ? 'run #' . $run['id'] : $name . ' (run #' . $run['id'] . ')';
+            // A no-break space keeps "run #45934" on one line when the panel's narrow row wraps a
+            // long task name.
+            $number = "run\u{00A0}#" . $runRow['id'];
+            $name = $this->nameOf($runRow['taskKey']);
+            $descriptions[$pid] = $name === '' ? $number : $name . ' (' . $number . ')';
         }
 
         return $descriptions;

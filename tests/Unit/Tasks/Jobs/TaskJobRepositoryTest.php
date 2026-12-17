@@ -157,12 +157,30 @@ final class TaskJobRepositoryTest extends TestCase
         $names = new \App\Tasks\Jobs\TaskWorkerRunNames($this->repo, $registry, new \App\Core\Utils\ResultHandler(self::createStub(LoggerInterface::class)));
 
         self::assertSame([
-            501 => 'Library Scan (run #45934)',
-            502 => 'run #45935',
+            501 => "Library Scan (run\u{00A0}#45934)",
+            502 => "run\u{00A0}#45935",
             503 => 'between runs',
-            504 => 'Library Scan (run #45901)',
+            504 => "Library Scan (run\u{00A0}#45901)",
         ], $names->describe([501 => 0, 502 => 0, 503 => 0, 504 => 0]));
         self::assertSame([], $names->describe([]));
+    }
+
+    /**
+     * The memory panel's narrow row wraps a long task name, and "run #6098" stays on one line, so
+     * the row never reads "(run" at the end of one line and "#6098)" at the start of the next.
+     */
+    public function testTheRunNumberNeverBreaksFromRun(): void
+    {
+        $this->db->exec('DELETE FROM jobs');
+        $this->db->exec("INSERT INTO jobs (id, task_key, status, worker_pid) VALUES
+            (48001, '" . TaskKeys::scan('scan') . "', 'running', 901),
+            (48002, 'e5f6a7b8', 'running', 902)");
+
+        $names = new \App\Tasks\Jobs\TaskWorkerRunNames($this->repo, new TaskRegistry(), new \App\Core\Utils\ResultHandler(self::createStub(LoggerInterface::class)));
+        $described = $names->describe([901 => 0, 902 => 0]);
+
+        self::assertSame("Library Scan (run\u{00A0}#48001)", $described[901]);
+        self::assertSame("run\u{00A0}#48002", $described[902]);
     }
 
     /**
@@ -194,8 +212,8 @@ final class TaskJobRepositoryTest extends TestCase
         $names = new \App\Tasks\Jobs\TaskWorkerRunNames($this->repo, $registry, new \App\Core\Utils\ResultHandler(self::createStub(LoggerInterface::class)));
 
         self::assertSame([
-            801 => 'Find Big Files (run #47001)',
-            802 => 'run #47002',
+            801 => "Find Big Files (run\u{00A0}#47001)",
+            802 => "run\u{00A0}#47002",
         ], $names->describe([801 => 47001, 802 => 47002]));
     }
 
@@ -220,11 +238,11 @@ final class TaskJobRepositoryTest extends TestCase
         $names = new \App\Tasks\Jobs\TaskWorkerRunNames($this->repo, $registry, new \App\Core\Utils\ResultHandler(self::createStub(LoggerInterface::class)));
 
         self::assertSame([
-            701 => 'Library Scan (run #46001)',
-            702 => 'Library Scan (run #46002)',
+            701 => "Library Scan (run\u{00A0}#46001)",
+            702 => "Library Scan (run\u{00A0}#46002)",
             703 => 'between runs',
             704 => 'between runs',
-            706 => 'Library Scan (run #46005)',
+            706 => "Library Scan (run\u{00A0}#46005)",
         ], $names->describe([701 => 46001, 702 => 46002, 703 => 46003, 704 => 46004, 706 => 46001]));
     }
 
