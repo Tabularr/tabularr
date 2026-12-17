@@ -38,7 +38,7 @@ final class StagedRerunTest extends TestCase
     /** @var list<array<string, mixed>> */
     private array $launches = [];
 
-    /** @var list<list<int>> */
+    /** @var list<array<mixed>> The staged IDs of each reject, as StagedOutputDecisions received them. */
     private array $rejected = [];
 
     private bool $rejectFails = false;
@@ -70,8 +70,8 @@ final class StagedRerunTest extends TestCase
         $launch = $this->launches[0];
         self::assertSame([4], $launch[TaskJob::REPLACES_STAGED_OPTION]);
         self::assertSame(['/tv/Show S01E01-E02.mkv'], $launch['target_paths']);
-        self::assertSame('install', $launch['options']['finished_output']);
-        self::assertSame(12, $launch['options']['cut_search_window_seconds']);
+        self::assertSame('install', self::at($launch, 'options', 'finished_output'));
+        self::assertSame(12, self::at($launch, 'options', 'cut_search_window_seconds'));
         self::assertSame('manual', $launch['origin']);
         self::assertArrayNotHasKey('plan', $launch);
         self::assertSame([], $this->rejected, 'A row that waits is replaced only once the new output exists.');
@@ -203,9 +203,20 @@ final class StagedRerunTest extends TestCase
         });
         $files = self::createStub(MediaFileRepository::class);
         $files->method('findLiveFileIdsByPaths')->willReturnCallback(fn(array $paths): Result => Result::successWithArray(
-            array_intersect_key($this->libraryFiles, array_flip($paths)),
+            array_intersect_key($this->libraryFiles, array_flip(array_filter($paths, is_string(...)))),
         ));
 
         return new StagedRerun($staged, $decisions, $jobs, new TaskRegistry(), $handler, $files, self::createStub(EditDryRunOptions::class), self::createStub(ResultHandler::class));
+    }
+
+    /** The value at `$path` inside `$value`, asserting that each step on the way is an array. */
+    private static function at(mixed $value, int|string ...$path): mixed
+    {
+        foreach ($path as $key) {
+            self::assertIsArray($value);
+            $value = $value[$key] ?? null;
+        }
+
+        return $value;
     }
 }

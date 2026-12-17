@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution\Models;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionChange;
 use App\Connections\Registry\ConnectionRole;

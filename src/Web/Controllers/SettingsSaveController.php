@@ -6,6 +6,7 @@ namespace App\Web\Controllers;
 
 use App\Backup\LibraryList\LibraryListFolder;
 use App\Config\AppSettingsRepository;
+use App\Config\Cli\FinishedOutput;
 use App\Config\Config;
 use App\Config\Deployment\StartedWebServerSize;
 use App\Config\Deployment\WebServerSize;
@@ -59,7 +60,6 @@ use App\MediaTable\OnlinePresets\OnlinePresets;
 use App\MetadataProvider\RequiredProviders;
 use App\Scheduling\ScheduleZoneRealigner;
 use App\Tasks\Execution\HealthDismissReview;
-use App\Tasks\Execution\Models\FinishedOutput;
 use App\Web\Config\SettingsPage;
 use App\Web\Http\ApiResponder;
 use App\Web\Http\Request;

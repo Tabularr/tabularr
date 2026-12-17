@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\User\Manage;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Models\Result;
@@ -23,7 +24,6 @@ use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\OutputFile;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
-use App\Tasks\Execution\Models\FinishedOutput;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Staging\JoinedInstallUndo;
 use App\Tasks\Staging\StagedFile;
@@ -76,7 +76,11 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
     /** The Finished Output the run takes, in place of the one the first argument of split() names. */
     private ?FinishedOutput $finishedOutput = null;
 
-    /** The result of the last processItem(), which a test that expects any result reads. */
+    /**
+     * The result of the last processItem(), which a test that expects any result reads.
+     *
+     * @var Result<mixed>|null
+     */
     private ?Result $lastResult = null;
 
     protected function setUp(): void
@@ -528,7 +532,8 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
     {
         $outcome = $this->split(autoAccept: false, installer: self::createStub(StagedOutputInstaller::class), allowUnconfirmedCuts: false, black: 'black_start:50.5 black_end:52 black_duration:1.5', chapters: [0.0, 900.0, 2000.0]);
 
-        $timeline = $outcome->report?->adjustment ?? [];
+        self::assertNotNull($outcome->report);
+        $timeline = $outcome->report->adjustment;
         self::assertSame('timeline', $timeline['kind'] ?? null);
         self::assertSame(2700.0, $timeline['duration'] ?? null);
         self::assertSame([1161.0], $timeline['cuts'] ?? null);
@@ -537,8 +542,9 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertSame([[1160.5, 1162.0]], $timeline['blacks'] ?? null);
         self::assertSame([900.0, 2000.0], $timeline['chapters'] ?? null);
         self::assertSame([1, 2], $timeline['parts'] ?? null);
-        self::assertSame([1, 2], array_column($timeline['episodes'] ?? [], 'number'));
-        $stored = \App\Tasks\Batch\Results\FileReport::fromJson($outcome->report?->toJson(), $problem);
+        self::assertIsArray($timeline['episodes'] ?? null);
+        self::assertSame([1, 2], array_column($timeline['episodes'], 'number'));
+        $stored = \App\Tasks\Batch\Results\FileReport::fromJson($outcome->report->toJson(), $problem);
         self::assertEquals($timeline, $stored?->adjustment, 'the staged row keeps it, with a whole number of seconds read back as a number');
     }
 

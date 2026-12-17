@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution\Models;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Cli\RunOptions;
 use App\Core\Utils\SettingsPath;
 use App\Core\ValueCatalog;

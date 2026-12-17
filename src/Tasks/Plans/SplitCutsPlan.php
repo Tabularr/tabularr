@@ -120,14 +120,14 @@ final readonly class SplitCutsPlan implements PlanInterface
         foreach (['expected', 'chapters'] as $key) {
             $list = $value[$key] ?? null;
             if (is_array($list) && array_all($list, static fn(mixed $item): bool => is_int($item) || is_float($item))) {
-                $hints[$key] = array_values(array_map(static fn(int|float $item): float => (float) $item, $list));
+                $hints[$key] = array_values(array_map(Cast::toFloat(...), $list));
             }
         }
         foreach (['windows', 'blacks'] as $key) {
             $list = $value[$key] ?? null;
             if (is_array($list) && array_all($list, static fn(mixed $pair): bool => is_array($pair) && count($pair) === 2
                 && array_all($pair, static fn(mixed $item): bool => is_int($item) || is_float($item)))) {
-                $hints[$key] = array_values(array_map(static fn(array $pair): array => [Cast::toFloat($pair[0] ?? 0), Cast::toFloat($pair[1] ?? 0)], $list));
+                $hints[$key] = array_values(array_map(static fn(mixed $pair): array => is_array($pair) ? [Cast::toFloat($pair[0] ?? 0), Cast::toFloat($pair[1] ?? 0)] : [0.0, 0.0], $list));
             }
         }
 

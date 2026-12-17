@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\User\Manage;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Models\Result;
@@ -23,7 +24,6 @@ use App\MediaProcessing\Splitting\SplitEpisodeResolver;
 use App\MediaProcessing\Splitting\SplitSegmentNamer;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ProcessOutcome;
-use App\Tasks\Execution\Models\FinishedOutput;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Staging\StagedFile;
 use App\Tasks\Staging\StagedFileRole;

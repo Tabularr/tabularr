@@ -16,7 +16,7 @@ covers:
   - src/Tasks/User/Manage/AcceptStagedOutput.php
   - src/Tasks/Staging/StagedOutputReturner.php
   - src/Tasks/Execution/Models/MasterOptions.php
-  - src/Tasks/Execution/Models/FinishedOutput.php
+  - src/Config/Cli/FinishedOutput.php
   - src/Tasks/Execution/StagedRerun.php
   - page:Staged
   - page:Tasks

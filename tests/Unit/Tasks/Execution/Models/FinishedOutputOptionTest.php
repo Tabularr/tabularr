@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Execution\Models;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Cli\OptionSpec;
 use App\Config\Cli\OptionSpecRegistry;
 use App\Config\SettingsRegistry;
-use App\Tasks\Execution\Models\FinishedOutput;
 use App\Tasks\Execution\Models\MasterOptions;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\TaskRegistry;
@@ -64,8 +64,9 @@ final class FinishedOutputOptionTest extends TestCase
         self::assertTrue($field['live_only'] ?? false, 'a dry run writes nothing, so it has nothing to accept');
         self::assertSame('Finished Output', $field['label']);
         self::assertSame('select', $field['type']);
-        self::assertSame(['always-wait', 'wait-when-unsure', 'install'], array_column($field['options'] ?? [], 'value'));
-        self::assertSame(['Always Wait', 'Wait When Unsure', 'Install'], array_column($field['options'] ?? [], 'label'));
+        self::assertIsArray($field['options'] ?? null);
+        self::assertSame(['always-wait', 'wait-when-unsure', 'install'], array_column($field['options'], 'value'));
+        self::assertSame(['Always Wait', 'Wait When Unsure', 'Install'], array_column($field['options'], 'label'));
         self::assertSame('processing', $field['section']);
     }
 

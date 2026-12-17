@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Batch\Processors;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Config;
 use App\Core\Database\BuiltQuery;
 use App\Core\Exceptions\AbstractException;
@@ -42,7 +43,6 @@ use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ShortenedNameReport;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Task;
-use App\Tasks\Execution\Models\FinishedOutput;
 use App\Tasks\Execution\Models\TimeLimit;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Results\TaskResultRecorder;

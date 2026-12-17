@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Config;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Cli\OptionSpecRegistry;
 use App\Config\Cli\RunOptions;
 use App\Config\SettingsRegistry;
 use App\Library\Extensions\ExtensionGroupService;
 use App\Tasks\Contracts\Task;
-use App\Tasks\Execution\Models\FinishedOutput;
 use App\Tasks\Execution\Models\MasterOptions;
 use App\Tasks\Execution\Models\TaskPreset;
 use App\Tasks\Execution\Support\TaskOptionApplier;

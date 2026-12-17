@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\User\Fix;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Files\OutputTempPathProvider;
@@ -26,7 +27,6 @@ use App\MediaProcessing\Subtitles\SubtitlesWorkflow;
 use App\Tasks\Batch\Locking\FileMutationClaim;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Results\TrackLabels;
-use App\Tasks\Execution\Models\FinishedOutput;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Jobs\TaskQueueRepository;

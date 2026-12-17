@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Manage;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Config;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqlFragment;
@@ -61,7 +62,6 @@ use App\Tasks\Contracts\StagedAdjustment;
 use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
-use App\Tasks\Execution\Models\FinishedOutput;
 use App\Tasks\Facts\LiveFileQuery;
 use App\Tasks\Staging\StagedDecisionReport;
 use App\Tasks\Staging\StagedFile;

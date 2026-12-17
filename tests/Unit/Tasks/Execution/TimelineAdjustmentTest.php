@@ -45,7 +45,7 @@ final class TimelineAdjustmentTest extends TestCase
     /** @var list<array<string, mixed>> */
     private array $launches = [];
 
-    /** @var list<array{list<int>, array<string, mixed>, array<string, mixed>}> */
+    /** @var list<array{array<mixed>, array<mixed>, array<mixed>}> The staged IDs, options, and plan of each rerun, as StagedRerun received them. */
     private array $reruns = [];
 
     public function testAStagedSplitOpensOnItsCutsWithEveryPlaceFound(): void
@@ -57,7 +57,8 @@ final class TimelineAdjustmentTest extends TestCase
         self::assertSame([[1300.0, 1301.5], [1350.0, 1350.4]], $dialog['blacks']);
         self::assertSame([1320.0], $dialog['chapters']);
         self::assertSame([1, 2], $dialog['parts']);
-        self::assertSame(3, count($dialog['episodes']));
+        self::assertIsArray($dialog['episodes']);
+        self::assertCount(3, $dialog['episodes']);
         self::assertTrue($dialog['adds']);
         self::assertTrue($dialog['keyframes']);
         self::assertSame(['file_id' => 40, 'staged_id' => 4, 'index' => null, 'ext' => 'mkv'], $dialog['play']);
@@ -78,18 +79,17 @@ final class TimelineAdjustmentTest extends TestCase
         [$ids, $options, $plan] = $this->reruns[0];
         self::assertSame([4], $ids);
         self::assertSame(['finished_output' => 'install'], $options);
-        $entry = $plan['entries'][0];
-        self::assertSame([1300500, 2000000], $entry['cuts_ms']);
-        self::assertSame([1, 2, 3], $entry['episodes']);
-        self::assertSame(40, $entry['media_file_id']);
-        self::assertSame([[1300.0, 1301.5], [1350.0, 1350.4]], $entry['hints']['blacks']);
+        self::assertSame([1300500, 2000000], self::at($plan, 'entries', 0, 'cuts_ms'));
+        self::assertSame([1, 2, 3], self::at($plan, 'entries', 0, 'episodes'));
+        self::assertSame(40, self::at($plan, 'entries', 0, 'media_file_id'));
+        self::assertSame([[1300.0, 1301.5], [1350.0, 1350.4]], self::at($plan, 'entries', 0, 'hints', 'blacks'));
     }
 
     public function testWaitIsTheChoiceUnlessInstallIsChosen(): void
     {
         $adjustment = $this->adjustment($this->stagedRow(self::TIMELINE));
-        $adjustment->applyStaged(4, [1300500], [1, 2], TimelineAdjustment::THEN_WAIT);
-        $adjustment->applyStaged(4, [1300500], [1, 2], 'anything');
+        self::assertSucceeded($adjustment->applyStaged(4, [1300500], [1, 2], TimelineAdjustment::THEN_WAIT));
+        self::assertSucceeded($adjustment->applyStaged(4, [1300500], [1, 2], 'anything'));
 
         self::assertSame('always-wait', $this->reruns[0][1]['finished_output']);
         self::assertSame('always-wait', $this->reruns[1][1]['finished_output']);
@@ -126,9 +126,9 @@ final class TimelineAdjustmentTest extends TestCase
 
         $launch = $this->launches[0];
         self::assertSame(['/tv/Show/Show S01E01-E02.mkv'], $launch['target_paths']);
-        self::assertSame('always-wait', $launch['options']['finished_output']);
-        self::assertFalse($launch['options']['allow_unconfirmed_cuts']);
-        self::assertSame([1350000], $launch['plan']['entries'][0]['cuts_ms']);
+        self::assertSame('always-wait', self::at($launch, 'options', 'finished_output'));
+        self::assertFalse(self::at($launch, 'options', 'allow_unconfirmed_cuts'));
+        self::assertSame([1350000], self::at($launch, 'plan', 'entries', 0, 'cuts_ms'));
         self::assertSame('manual', $launch['origin']);
     }
 
@@ -195,5 +195,16 @@ final class TimelineAdjustmentTest extends TestCase
         $guard->method('fileExists')->willReturn(true);
 
         return new TimelineAdjustment($staged, $history, $jobs, new TaskRegistry(), $rerun, $handler, $files, self::createStub(FfprobeClient::class), $guard, self::createStub(ResultHandler::class));
+    }
+
+    /** The value at `$path` inside `$value`, asserting that each step on the way is an array. */
+    private static function at(mixed $value, int|string ...$path): mixed
+    {
+        foreach ($path as $key) {
+            self::assertIsArray($value);
+            $value = $value[$key] ?? null;
+        }
+
+        return $value;
     }
 }

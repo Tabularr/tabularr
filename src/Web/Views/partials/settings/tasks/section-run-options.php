@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
 
+use App\Config\Cli\FinishedOutput;
 use App\Core\Utils\Cast;
-use App\Tasks\Execution\Models\FinishedOutput;
 use App\Tasks\Execution\Models\MasterOptions;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\SettingsUnitChip;

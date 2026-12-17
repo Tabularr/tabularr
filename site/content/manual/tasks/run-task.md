@@ -20,7 +20,7 @@ covers:
   - src/Web/Presenters/TaskLabels.php
   - src/Tasks/Execution/TaskHandler.php
   - src/Tasks/Execution/QueuedJobGate.php
-  - src/Tasks/Execution/Models/FinishedOutput.php
+  - src/Config/Cli/FinishedOutput.php
   - src/Tasks/Batch/Processors/MovedFileFollower.php
   - src/Tasks/Execution/Support/StaleTargetResolver.php
   - setting:library_read_only

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Execution\Models;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
-use App\Tasks\Execution\Models\FinishedOutput;
 use App\Tasks\Execution\Models\MasterOptions;
 use PHPUnit\Framework\TestCase;
 

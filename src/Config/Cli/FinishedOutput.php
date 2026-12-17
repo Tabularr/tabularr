@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Tasks\Execution\Models;
+namespace App\Config\Cli;
 
 use App\Config\SettingsRegistry;
 

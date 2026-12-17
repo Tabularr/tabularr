@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
+use App\Config\Cli\FinishedOutput;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -17,7 +18,6 @@ use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Contracts\StagedAdjustment;
 use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Execution\History\TaskFileHistoryRepository;
-use App\Tasks\Execution\Models\FinishedOutput;
 use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Staging\SplitOriginalInTrash;

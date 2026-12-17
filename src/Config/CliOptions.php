@@ -69,7 +69,11 @@ class CliOptions
     private string $triggerSource = 'manual';
     /** The run a worker run retries, which it keeps its File List Source from, or null. */
     private ?int $retriedJobId = null;
-    /** The staged outputs this run replaces, which StagedRerun names. See TaskJob::REPLACES_STAGED_OPTION. */
+    /**
+     * The staged outputs this run replaces, which StagedRerun names. See TaskJob::REPLACES_STAGED_OPTION.
+     *
+     * @var list<int>
+     */
     private array $replacedStagedIds = [];
     /** Whether the run reads the Detailed MediaInfo of a file that waits for it, which Read Detailed MediaInfo and Run Again asks for. A CLI run keeps false. */
     private bool $readsDetailedMediaInfoFirst = false;
@@ -255,7 +259,7 @@ class CliOptions
     /** @return list<int> */
     public function getReplacedStagedIds(): array
     {
-        return array_values(array_map(intval(...), $this->replacedStagedIds));
+        return $this->replacedStagedIds;
     }
 
     /** @param list<int> $replacedStagedIds */

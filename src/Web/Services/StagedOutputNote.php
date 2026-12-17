@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Config;
 use App\Core\Utils\Cast;
-use App\Tasks\Execution\Models\FinishedOutput;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\SubtitleApply\SubtitleApplyAction;
 use App\Tasks\SubtitleApply\SubtitleApplyRoute;
