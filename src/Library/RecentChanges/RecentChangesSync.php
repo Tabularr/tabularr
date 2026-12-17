@@ -318,7 +318,7 @@ class RecentChangesSync
         if ($read->cursor === null || (!$titlesRead && $read->titlePaths !== [])) {
             if ($read->scanFolders !== []) {
                 $this->logger->verbose(sprintf(
-                    'The scan keeps the saved position of the recent changes of %s, so the next read of those changes queues the scan of the %s they name that Tabularr does not hold.',
+                    'The scan leaves the recent changes of %s to the next read of them, so that read, and not this scan, queues a scan of the %s they name that Tabularr does not hold.',
                     LogText::name($read->connection->name),
                     CountFormatter::withNoun(count($read->scanFolders), 'folder', 'folders'),
                 ), LogCategory::forClass(self::class));

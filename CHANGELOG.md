@@ -417,6 +417,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Library — Tabularr asks Plex only about the Plex libraries it reads.** A scan and Get Recent
+  Changes from Managers and Servers asked Plex what changed in every Plex library, also in the
+  libraries that hold no folder of a Tabularr library, which on a Plex with 20 libraries was 20
+  requests or more for each read. They now ask only about the Plex libraries with a folder that a
+  library path in Tabularr covers, in whole or in part.
 - **Tasks — Choose Parts, Keep Tracks, and Choose New Tracks say what Apply does with an item you
   change.** A part or a track whose box you check or uncheck reads, for example, Joined when you
   apply or Removed when you apply in place of the task's reason, which comes back when you set the box back. The
@@ -739,12 +744,21 @@ All notable changes to this project are documented here. The format follows
   subtitle files beside them read the subtitle files in place of the parts, so it failed with "The
   joined file does not have the tracks of part 1" and joined nothing. It now reads the parts.
 - **Library — Library Scans no longer queue one another without end.** When a media server named a
-  file that Tabularr does not hold and then did not answer, or the server's changes named a title
-  outside the folders being scanned, each Library Scan queued another scan of the same folders, about
-  two a second, until Tabularr was restarted and the queue emptied by hand. A folder the server's
-  changes name is now queued for a scan once, by the scan or the run of Get Recent Changes from
-  Managers and Servers that reads every title those changes name, and a server that does not answer
-  leaves the changes for the next run, which reads them again.
+  file that Tabularr does not hold and then did not answer Tabularr's request for that title, or the
+  server's changes named a title outside the folders being scanned, each Library Scan queued another
+  scan of the same folders, about two a second, until Tabularr was restarted and the queue emptied by
+  hand. A folder the server's changes name is now queued for a scan once, by the scan or the run of
+  Get Recent Changes from Managers and Servers that reads every title those changes name, so a new
+  folder that a scan leaves to Get Recent Changes from Managers and Servers waits for its next run, up
+  to 15 minutes on its usual schedule. A server that does not answer leaves the changes for the next
+  run, which reads them again, and so does a database that does not let Tabularr save how far it read
+  the changes.
+- **Library — A scan of a new folder finds its movie or series on a media server that names it
+  otherwise than the folder.** When a scan read from Plex, Jellyfin, or Emby that a folder Tabularr
+  does not hold had changed, the scan it queued for that folder searched the server for the title by
+  the folder name, so it found nothing when the server's title differs from the folder name. That scan
+  now reads the title by the IDs the server gave for it, as a scan that Get Recent Changes from
+  Managers and Servers queues already did.
 - **Tasks — Check Actual Subtitle Language checks the text tracks of an MP4 or an M4V.** A timed
   text track was left out of every run, because it was read with no format, and a track that was
   read could be taken from another subtitle stream of the file. Each text track of such a video is
