@@ -68,6 +68,13 @@ use App\Tasks\Batch\Results\ProcessOutcome;
 class OutputFileReconciler
 {
     /**
+     * The item data that names the `media_file_id` of the file an item went to the trash with,
+     * such as the video an NFO file of Delete Title went with, so the item's own row takes no
+     * trash entry here and Record Trash Moves records its copy as trashed with that file.
+     */
+    public const string TRASHED_WITH_ITEM = '__trashedWith';
+
+    /**
      * The new rows of this batch whose old rows held a detailed MediaInfo read, which
      * {@see repopulateMediaInfo()} reads in detail and then forgets.
      *
@@ -603,8 +610,12 @@ class OutputFileReconciler
             return false;
         }
         // The declared Trash output is the destination on disk. Recording it lets the move
-        // be undone from the file's history without a trash-tree search.
-        $deleted = $this->mediaFileLifecycleRepository->softDeleteFile($inputId, DbClock::now(), DeleteReason::TRASHED, $fateOutput->path)->log($this->resultHandler, __METHOD__);
+        // be undone from the file's history without a trash-tree search. A file that went with
+        // another file records none of its own, because Record Trash Moves records its copy as
+        // trashed with that file, so the other file's restore puts it back.
+        $trashedWith = $taskRunFile->getItemDataValue(self::TRASHED_WITH_ITEM);
+        $trashPath = is_int($trashedWith) && $trashedWith > 0 ? null : $fateOutput->path;
+        $deleted = $this->mediaFileLifecycleRepository->softDeleteFile($inputId, DbClock::now(), DeleteReason::TRASHED, $trashPath)->log($this->resultHandler, __METHOD__);
         if ($deleted->isFailure()) {
             $this->markContractError($taskRunFile, $batchContext, $deleted->getMessage(), $originalPath);
             return false;

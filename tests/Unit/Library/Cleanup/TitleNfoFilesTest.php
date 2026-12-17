@@ -147,4 +147,50 @@ final class TitleNfoFilesTest extends TestCase
 
         self::assertSame([], TitleNfoFiles::leftBy([$film . '/Film (2010).en.srt'], [$film]));
     }
+
+    public function testADiscImageThatStaysKeepsTheFoldersNfoFiles(): void
+    {
+        $film = $this->files('Film (2010)', ['Film (2010) - 1080p.nfo', 'Film (2010) - DVD.iso', 'Film (2010) - DVD.nfo', 'movie.nfo']);
+
+        $taken = TitleNfoFiles::leftBy([$film . '/Film (2010) - 1080p.mkv'], [$film]);
+
+        self::assertSame([['Film (2010)/Film (2010) - 1080p.nfo', 'Film (2010)/Film (2010) - 1080p.mkv']], $this->relative($taken), 'The disc image that stays keeps its NFO file and movie.nfo.');
+    }
+
+    public function testADiscImageTakesItsNfoFiles(): void
+    {
+        $film = $this->files('Film (2010)', ['Film (2010).nfo', 'movie.nfo']);
+
+        $taken = TitleNfoFiles::leftBy([$film . '/Film (2010).img'], [$film]);
+
+        self::assertSame([
+            ['Film (2010)/Film (2010).nfo', 'Film (2010)/Film (2010).img'],
+            ['Film (2010)/movie.nfo', 'Film (2010)/Film (2010).img'],
+        ], $this->relative($taken));
+    }
+
+    public function testALinkedFolderBelowKeepsTheFoldersNfoFiles(): void
+    {
+        $show = $this->files('Show', ['tvshow.nfo']);
+        $one = $this->files('Show/Season 01', ['Show - S01E01.nfo']);
+        $elsewhere = $this->files('Elsewhere/Season 02', ['Show - S02E01.mkv']);
+        if (!@symlink($elsewhere, $show . '/Season 02')) {
+            self::markTestSkipped('This system does not let the test make a symbolic link.');
+        }
+
+        $taken = TitleNfoFiles::leftBy([$one . '/Show - S01E01.mkv'], [$one, $show]);
+
+        self::assertSame([
+            ['Show/Season 01/Show - S01E01.nfo', 'Show/Season 01/Show - S01E01.mkv'],
+        ], $this->relative($taken), 'A linked folder is not looked into, so it counts as one in which a video stays.');
+    }
+
+    public function testAFileInTheLibrarysOwnFolderTakesOnlyTheNfoNamedForIt(): void
+    {
+        $library = $this->files('Movies', ['Film (2010).nfo', 'Film (2010) - Part 2.mkv', 'Film (2010) - Part 2.nfo', 'Other (2011).nfo', 'movie.nfo']);
+
+        $taken = TitleNfoFiles::leftBy([$library . '/Film (2010).mkv'], []);
+
+        self::assertSame([['Movies/Film (2010).nfo', 'Movies/Film (2010).mkv']], $this->relative($taken));
+    }
 }

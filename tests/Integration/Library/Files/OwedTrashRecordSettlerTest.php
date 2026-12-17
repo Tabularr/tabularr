@@ -165,6 +165,74 @@ final class OwedTrashRecordSettlerTest extends LibraryMutationDatabaseTest
         );
     }
 
+    /**
+     * A library that lists NFO files gives an NFO file a row of its own, and the NFO file that went
+     * to the trash with a video still keeps its role and that video, so the video's restore puts it
+     * back. Its own row leaves the library without a trash entry of its own, so the Trash page
+     * lists the file once, as trashed with the video.
+     */
+    public function testAnNfoFileTheLibraryListsKeepsItsRoleAndItsVideo(): void
+    {
+        $nfo = $this->library . '/Show/Season 01/e1.nfo';
+        $copy = $this->trash . '/MoveToTrash/Show/Season 01/e1.nfo.trashed';
+        $this->seedTrack(2);
+        $this->exec("UPDATE media_files SET file_path = '{$nfo}', filename = 'e1.nfo', file_extension = 'nfo' WHERE id = 2");
+        file_put_contents($copy, 'nfo');
+        $this->owe($copy, $nfo, $this->library . '/Show/Season 01/e1.mkv', new TrashRecordHint(role: TrashCopyRole::TRASHED_WITH, mediaFileId: 1, originalPath: $nfo));
+
+        self::assertSame(OwedTrashSettlement::RecordedCopy, $this->settle());
+
+        self::assertSame(
+            [['media_file_id' => 1, 'role' => TrashCopyRole::TRASHED_WITH, 'trash_path' => $copy, 'original_path' => $nfo]],
+            $this->rows('SELECT media_file_id, role, trash_path, original_path FROM task_trash_copies'),
+        );
+        self::assertSame([['deleted_reason' => 'trashed']], $this->rows('SELECT deleted_reason FROM media_files WHERE id = 2 AND deleted_at IS NOT NULL'));
+        self::assertSame([], $this->rows('SELECT media_file_id FROM media_file_trash_entries'), 'The copy has one record, the one of the video it went with.');
+        self::assertSame([], $this->rows('SELECT id FROM media_owed_trash_records'));
+        self::assertFileExists($copy);
+    }
+
+    /**
+     * The row of such an NFO file is listed again once the file is back at its path, and a row that
+     * has a trash entry of its own, or a path another row holds, stays as it is.
+     */
+    public function testTheRowOfAnNfoFileTrashedWithAVideoIsListedAgainOnceTheFileIsBack(): void
+    {
+        $nfo = $this->library . '/Show/Season 01/e1.nfo';
+        $copy = $this->trash . '/MoveToTrash/Show/Season 01/e1.nfo.trashed';
+        $this->seedTrack(2);
+        $this->exec("UPDATE media_files SET file_path = '{$nfo}', filename = 'e1.nfo', file_extension = 'nfo' WHERE id = 2");
+        file_put_contents($copy, 'nfo');
+        $this->owe($copy, $nfo, $this->library . '/Show/Season 01/e1.mkv', new TrashRecordHint(role: TrashCopyRole::TRASHED_WITH, mediaFileId: 1, originalPath: $nfo));
+        self::assertSame(OwedTrashSettlement::RecordedCopy, $this->settle());
+        $lifecycle = new MediaFileLifecycleRepository($this->main, $this->logger, $this->factory, $this->transaction, new MediaFileRepository($this->main, $this->logger, $this->factory));
+
+        self::assertSame(0, self::assertSucceeded($lifecycle->restoreTrashedWithAt($this->library . '/Show/Season 01/e1.mkv')), 'The video\'s own path names no such row.');
+        self::assertSame(2, self::assertSucceeded($lifecycle->restoreTrashedWithAt($nfo)));
+
+        self::assertSame([['deleted_at' => null]], $this->rows('SELECT deleted_at FROM media_files WHERE id = 2'));
+        self::assertSame(0, self::assertSucceeded($lifecycle->restoreTrashedWithAt($nfo)), 'A path with a live row is left as it is.');
+    }
+
+    /**
+     * An NFO file whose video is not known still has a record, its own row's, so nothing it went
+     * with is lost and it can be restored on its own.
+     */
+    public function testAnNfoFileTheLibraryListsWhoseVideoIsNotKnownIsRecordedAsItsOwnFile(): void
+    {
+        $nfo = $this->library . '/Show/Season 01/e1.nfo';
+        $copy = $this->trash . '/MoveToTrash/Show/Season 01/e1.nfo.trashed';
+        $this->seedTrack(2);
+        $this->exec("UPDATE media_files SET file_path = '{$nfo}', filename = 'e1.nfo', file_extension = 'nfo' WHERE id = 2");
+        file_put_contents($copy, 'nfo');
+        $this->owe($copy, $nfo, $nfo, new TrashRecordHint(role: TrashCopyRole::TRASHED_WITH, originalPath: $nfo));
+
+        self::assertSame(OwedTrashSettlement::RecordedFile, $this->settle());
+
+        self::assertSame([['trashed_path' => $copy]], $this->rows('SELECT trashed_path FROM media_file_trash_entries WHERE media_file_id = 2'));
+        self::assertSame([], $this->rows('SELECT id FROM task_trash_copies'));
+    }
+
     /** An NFO file whose move stopped before it left its place is an unfinished move, as any other file's. */
     public function testAnNfoFileThatStayedInPlaceIsAnUnfinishedMove(): void
     {
