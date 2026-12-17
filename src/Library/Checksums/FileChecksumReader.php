@@ -23,7 +23,7 @@ use App\Core\Utils\MonotonicClock;
  * times the processor time of XXH128. So the read, not the checksum, sets how long a run takes,
  * and XXH128 leaves the most processor time to the rest of the machine on a small one.
  *
- * The file is read in pieces of {@see CHUNK_BYTES}, so the read holds about 4 MB of memory
+ * The file is read in pieces of {@see SettingsRegistry::CHECKSUM_READ_CHUNK_BYTES}, so the read holds about 4 MB of memory
  * whatever the file's size, and between two pieces it asks whether to stop, waits as long as the
  * speed limit needs, and says how far it has got.
  */
@@ -31,9 +31,6 @@ final class FileChecksumReader
 {
     /** The checksum every read gives, as `media_file_checksums.kind` names it. */
     public const string KIND = 'xxh128';
-
-    /** One piece of a read, 1 MiB. */
-    public const int CHUNK_BYTES = 1_048_576;
 
     /** The longest one wait for the speed limit, so a stop is answered within it. */
     private const int MAX_PAUSE_MICROSECONDS = 250_000;
@@ -81,7 +78,7 @@ final class FileChecksumReader
                 if (($limits->stop)()) {
                     return Result::runtimeFailure('The checksum read stopped before the end of the file', LogLevel::Notice)->withCategory($category);
                 }
-                $piece = fread($handle, self::CHUNK_BYTES);
+                $piece = fread($handle, SettingsRegistry::CHECKSUM_READ_CHUNK_BYTES);
                 if ($piece === false) {
                     return Result::fileSystemFailure('Could not read the file to the end: ' . LogText::path($path))->withCategory($category);
                 }

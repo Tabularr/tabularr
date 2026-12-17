@@ -43,7 +43,7 @@ use App\Tasks\Execution\Models\TaskResultProfile;
     writesFiles  : false,
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
-    description  : 'Reads each file again and lists the files whose bytes no longer match their recorded checksum while their size and modified time stayed the same, which is damage no program reported. Files changed in the ordinary way are listed apart.',
+    description  : 'Lists files whose bytes no longer match their recorded checksum while their size and modified time stayed the same, which is damage no program reported. Each file is read again, and files changed in the ordinary way are listed apart.',
     icon         : 'fa-file-shield',
     category     : 'check',
     defaults     : [

@@ -20,7 +20,7 @@ Run it once over a library whose files you know are good, and again after files 
 
 A disk that is failing, a bad cable, or memory that corrupts what it copies can change a file's bytes without any program writing to it. The file keeps its size and its modified time, so nothing in the library shows the damage until a player reaches it.
 
-The task reads every byte of each file and records a checksum of them, a short number that changes when any byte changes, together with the file's size and modified time. Check Files Against Checksums reads the file again later and compares.
+The task reads every byte of each file and records a checksum of them, a short number that changes when any byte changes, together with the file's size and modified time. *Check Files Against Checksums* reads the file again later and compares.
 
 <!-- fold What is a checksum? -->
 A checksum is a number worked out from every byte of a file. The same bytes always give the same number, and a change to any one byte gives a different one. Tabularr uses XXH128, which is made for finding damage quickly. It is not made for security, so it proves nothing against a person who changes a file on purpose.
@@ -38,7 +38,7 @@ A file renamed or moved, by Tabularr or another program, keeps its checksum, bec
 
 ### When a task changes a file
 
-A task of Tabularr that rewrites a file, such as Remux or Edit Tracks, gives it a new size and modified time. Check Files Against Checksums then lists the file as *Changed*, not *Damaged*, and the next run of this task records its new checksum.
+A task of Tabularr that rewrites a file, such as *Remux* or *Edit Tracks*, gives it a new size and modified time. *Check Files Against Checksums* then lists the file as *Changed*, not *Damaged*, and the next run of this task records its new checksum.
 
 ### Undo
 
@@ -58,7 +58,7 @@ At 0 each file is read as fast as the disk gives it. A machine that streams to a
 
 ### Record Unchanged Files Again
 
-It is off, because a file whose size and modified time stayed the same may hold damage, which a new read would record as its right bytes. Turn it on for files Check Files Against Checksums lists as *Damaged* that you have checked play correctly, such as audio files a tag editor changed while it kept their modified time, and run it on those files alone.
+It is off, because a file whose size and modified time stayed the same may hold damage, which a new read would record as its right bytes. Turn it on for files *Check Files Against Checksums* lists as *Damaged* that you have checked play correctly, such as audio files a tag editor changed while it kept their modified time, and run it on those files alone.
 
 ## What it skips
 

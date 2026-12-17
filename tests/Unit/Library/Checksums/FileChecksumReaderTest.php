@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Library\Checksums;
 
+use App\Config\SettingsRegistry;
 use App\Library\Checksums\ChecksumReadLimits;
 use App\Library\Checksums\FileChecksumReader;
 use PHPUnit\Framework\TestCase;
@@ -45,7 +46,7 @@ final class FileChecksumReaderTest extends TestCase
 
     public function testTheChecksumIsXxh128OfEveryByteWithTheSizeAndTimeTheFileHad(): void
     {
-        $path = $this->file(3 * FileChecksumReader::CHUNK_BYTES + 17);
+        $path = $this->file(3 * SettingsRegistry::CHECKSUM_READ_CHUNK_BYTES + 17);
         touch($path, 1_700_000_000);
 
         $read = (new FileChecksumReader(new SettableMonotonicClock()))->read($path, ChecksumReadLimits::none());
@@ -54,7 +55,7 @@ final class FileChecksumReaderTest extends TestCase
         $reading = $read->getValue();
         self::assertSame('xxh128', $reading->kind);
         self::assertSame(hash_file('xxh128', $path), $reading->checksum);
-        self::assertSame(3 * FileChecksumReader::CHUNK_BYTES + 17, $reading->fileSize);
+        self::assertSame(3 * SettingsRegistry::CHECKSUM_READ_CHUNK_BYTES + 17, $reading->fileSize);
         self::assertSame(1_700_000_000, $reading->fileMtime);
         self::assertFalse($reading->changedWhileRead);
     }
@@ -71,7 +72,7 @@ final class FileChecksumReaderTest extends TestCase
 
     public function testAReadThatIsToldToStopEndsAsAFailure(): void
     {
-        $path = $this->file(4 * FileChecksumReader::CHUNK_BYTES);
+        $path = $this->file(4 * SettingsRegistry::CHECKSUM_READ_CHUNK_BYTES);
         $asked = 0;
         $limits = new ChecksumReadLimits(0, static function () use (&$asked): bool {
             return ++$asked > 2;
@@ -86,7 +87,7 @@ final class FileChecksumReaderTest extends TestCase
 
     public function testTheSpeedLimitWaitsUntilTheBytesTookTheirTime(): void
     {
-        $path = $this->file(3 * FileChecksumReader::CHUNK_BYTES);
+        $path = $this->file(3 * SettingsRegistry::CHECKSUM_READ_CHUNK_BYTES);
         $clock = new SettableMonotonicClock();
         $slept = [];
         $reader = new FileChecksumReader($clock, static function (int $microseconds) use ($clock, &$slept): void {
@@ -97,13 +98,14 @@ final class FileChecksumReaderTest extends TestCase
         $limits = new ChecksumReadLimits(1_000_000, static fn(): bool => false, static function (int $done, int $total): void {});
         self::assertTrue($reader->read($path, $limits)->isSuccess());
 
-        self::assertEqualsWithDelta(3 * FileChecksumReader::CHUNK_BYTES / 1_000_000, array_sum($slept) / 1_000_000, 0.001, '3 MiB at 1 MB/s takes 3.15 s');
-        self::assertLessThanOrEqual(250_000, max($slept), 'each wait is short, so a stop is answered within a quarter second');
+        self::assertEqualsWithDelta(3 * SettingsRegistry::CHECKSUM_READ_CHUNK_BYTES / 1_000_000, array_sum($slept) / 1_000_000, 0.001, '3 MiB at 1 MB/s takes 3.15 s');
+        self::assertNotSame([], $slept);
+        self::assertLessThanOrEqual(250_000, max([0, ...$slept]), 'each wait is short, so a stop is answered within a quarter second');
     }
 
     public function testNoLimitNeverWaits(): void
     {
-        $path = $this->file(2 * FileChecksumReader::CHUNK_BYTES);
+        $path = $this->file(2 * SettingsRegistry::CHECKSUM_READ_CHUNK_BYTES);
         $slept = 0;
         $reader = new FileChecksumReader(new SettableMonotonicClock(), static function (int $microseconds) use (&$slept): void {
             $slept += $microseconds;
@@ -115,7 +117,7 @@ final class FileChecksumReaderTest extends TestCase
 
     public function testAStopDuringAWaitEndsTheRead(): void
     {
-        $path = $this->file(3 * FileChecksumReader::CHUNK_BYTES);
+        $path = $this->file(3 * SettingsRegistry::CHECKSUM_READ_CHUNK_BYTES);
         $clock = new SettableMonotonicClock();
         $stopped = false;
         $reader = new FileChecksumReader($clock, static function (int $microseconds) use ($clock, &$stopped): void {
@@ -134,7 +136,7 @@ final class FileChecksumReaderTest extends TestCase
 
     public function testAShortReadSaysNothingAndALongOneSaysHowFarItGot(): void
     {
-        $path = $this->file(4 * FileChecksumReader::CHUNK_BYTES);
+        $path = $this->file(4 * SettingsRegistry::CHECKSUM_READ_CHUNK_BYTES);
         $clock = new SettableMonotonicClock();
         $said = [];
         $progress = static function (int $done, int $total) use (&$said): void {
@@ -150,12 +152,12 @@ final class FileChecksumReaderTest extends TestCase
         // 1 MiB every 3 seconds: the pieces end at 0, 3, 6, and 9 seconds, the first word comes
         // once five seconds passed, and the next no sooner than two seconds after it.
         self::assertTrue($reader->read($path, new ChecksumReadLimits(349_526, static fn(): bool => false, $progress))->isSuccess());
-        self::assertSame([[3 * FileChecksumReader::CHUNK_BYTES, 4 * FileChecksumReader::CHUNK_BYTES], [4 * FileChecksumReader::CHUNK_BYTES, 4 * FileChecksumReader::CHUNK_BYTES]], $said);
+        self::assertSame([[3 * SettingsRegistry::CHECKSUM_READ_CHUNK_BYTES, 4 * SettingsRegistry::CHECKSUM_READ_CHUNK_BYTES], [4 * SettingsRegistry::CHECKSUM_READ_CHUNK_BYTES, 4 * SettingsRegistry::CHECKSUM_READ_CHUNK_BYTES]], $said);
     }
 
     public function testAFileWrittenWhileItIsReadSaysSo(): void
     {
-        $path = $this->file(3 * FileChecksumReader::CHUNK_BYTES);
+        $path = $this->file(3 * SettingsRegistry::CHECKSUM_READ_CHUNK_BYTES);
         $clock = new SettableMonotonicClock();
         $reader = new FileChecksumReader($clock, static function (int $microseconds) use ($clock, $path): void {
             $clock->advance($microseconds / 1_000_000);

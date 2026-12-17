@@ -41,7 +41,7 @@ The results list shows each file's size beside the size and the date recorded wi
 
 ### Recording a changed file again
 
-The results of a run offer Record File Checksums for the rows you select. Select the *Changed* files you expect to have changed, and it records their new checksums. A *Damaged* file keeps its old checksum, because Record File Checksums leaves a file whose size and modified time did not change, so the damage stays found until the file is replaced. Its *Record Unchanged Files Again* option records such a file too, for a file you checked plays correctly.
+The results of a run offer *Record File Checksums* for the rows you select. Select the *Changed* files you expect to have changed, and it records their new checksums. A *Damaged* file keeps its old checksum, because *Record File Checksums* leaves a file whose size and modified time did not change, so the damage stays found until the file is replaced. Its *Record Unchanged Files Again* option records such a file too, for a file you checked plays correctly.
 
 ### Undo
 
@@ -87,7 +87,7 @@ A file that was damaged and then rewritten by a program, such as a media manager
 
 ### A program that keeps the modified time
 
-Some programs change a file and then set its modified time back, such as a music tag editor with its option to keep file times on, which can write new tags into room an audio file keeps for them, so its size stays the same too. Such a file reads *Damaged* although a program changed it. Once you have checked that it plays, select it in the results and run Record File Checksums with *Record Unchanged Files Again* on, which records its bytes as they are now.
+Some programs change a file and then set its modified time back, such as a music tag editor with its option to keep file times on, which can write new tags into room an audio file keeps for them, so its size stays the same too. Such a file reads *Damaged* although a program changed it. Once you have checked that it plays, select it in the results and run *Record File Checksums* with *Record Unchanged Files Again* on, which records its bytes as they are now.
 
 ## Examples
 
