@@ -992,7 +992,7 @@ that names a folder passes it: Plex's through `PlexFolderRefresh`, the only call
 - A folder whose name changes the title's words, as Pokemon to Pokémon, has Plex itself analyze the
   moved episodes in the scanner's Media Analysis stage and queue that show for a metadata refresh,
   in a library scan alone, which also reads its subtitles again. A rename that only adds an ID tag
-  such as `{tmdb-60572}` does neither. That explains the seven analyses the refresh loop of
+  such as `{tmdb-60572}` does neither. That explains the seven on-the-fly analysis runs the refresh loop of
   2026-12-16 left unexplained.
 - Plex empties its trash after every scan by default. A scan of the folder files left, or of a
   folder above it, before the one they went to, removes the title and adds it again: new rating

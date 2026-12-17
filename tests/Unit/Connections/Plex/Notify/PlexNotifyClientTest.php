@@ -70,7 +70,7 @@ final class PlexNotifyClientTest extends TestCase
     /**
      * A folder that arrived is scanned plain like any other, because Plex turns `force=1` with a path
      * into a refresh of every item in the section. One that is or holds the folder of any section is
-     * asked for in none, and the line says so for each of the two sections that hold it.
+     * asked for in none, and one line says so.
      */
     public function testAnArrivedFolderIsScannedPlain(): void
     {
@@ -86,7 +86,6 @@ final class PlexNotifyClientTest extends TestCase
 
         self::assertSame([['7', '/srv/media/Film'], ['8', '/srv/other/Film/']], $sent);
         self::assertSame([
-            'Plex was not asked to scan /srv/media/Show/, because that folder is a library\'s folder or holds one, so the whole library would be scanned. The request came from a copy of files.',
             'Plex was not asked to scan /srv/media/Show/, because that folder is a library\'s folder or holds one, so the whole library would be scanned. The request came from a copy of files.',
         ], $this->logger->messagesAt(LogLevel::Info));
     }

@@ -136,7 +136,7 @@ A task refused for want of one says which permission is off in which connection.
 
 ### Allow Setting Folder Times
 
-*Allow Setting Folder Times*, in the dialog of a Plex connection under *Plex Scan Requests*, is on until you turn it off. When Tabularr moves or renames a title folder, or asks Sonarr or Radarr to rename one, it sets the modified time of that folder and of the folders inside it to now, and then asks Plex for a library scan of the folder.
+*Allow Setting Folder Times*, in the dialog of a Plex connection under *Scan Requests*, is on until you turn it off. When Tabularr moves or renames a title folder, or asks Sonarr or Radarr to rename one, it sets the modified time of that folder and of the folders inside it to now, and then asks Plex for a library scan of the folder.
 
 <!-- fold Why does Tabularr change the folder's time? -->
 A folder renamed whole keeps the modified time it had. Plex's library scan finds the videos at the new place by their contents, but it reads the subtitle files beside them again only in a folder whose modified time changed. Without the new time, Plex keeps each subtitle listed at the old place, and it does not play until Plex refreshes the show's metadata. A library scan reads the disk for files that were added, moved, or removed, and is light. A metadata refresh asks Plex's agents again and downloads images, and is heavy. Tabularr asks Plex for one only of a single title you confirmed on {page:Metadata Matches}. Measured on Plex Media Server 1.43.6.11212 in a library of 230 shows.
