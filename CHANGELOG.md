@@ -581,6 +581,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Join Video Parts joins parts that have subtitle files again.** A join whose parts had
+  subtitle files beside them read the subtitle files in place of the parts, so it failed with "The
+  joined file does not have the tracks of part 1" and joined nothing. It now reads the parts.
 - **MediaInfo — An MP4 whose edit list starts late counts the frames it holds.** MediaInfo counts the
   frames of such a file from 0 of its clock, as 17,263 frames for two minutes of film that start at
   10:00, and the Frame Count column and a filter on it showed that number. A read now counts the

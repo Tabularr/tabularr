@@ -84,6 +84,9 @@ final class JoinVideoPartsTest extends TestCase
     /** @var list<list<array{int, int}>> The stretches each trim was asked to cut out. */
     private array $trims = [];
 
+    /** @var list<array<mixed>> The paths each identify was asked to read. */
+    private array $identified = [];
+
     protected function setUp(): void
     {
         $this->folder = $this->createTemporaryDirectory('join-parts') . '/Movie (1999)';
@@ -181,6 +184,18 @@ final class JoinVideoPartsTest extends TestCase
     }
 
     /** Text subtitles every part has become one, with the second part's times moved. */
+    /** The parts are read with mkvmerge, never their subtitle files, whose loop once took the parts' variable. */
+    public function testThePartsAndNotTheirSubtitlesAreRead(): void
+    {
+        $cue = "1\n00:00:01,000 --> 00:00:02,000\n";
+        file_put_contents($this->path('Movie (1999) - cd1.en.srt'), $cue . "One\n");
+        file_put_contents($this->path('Movie (1999) - cd2.en.srt'), $cue . "Two\n");
+
+        $this->outcome(autoAccept: false);
+
+        self::assertSame([[1 => $this->path('Movie (1999) - cd1.avi'), 2 => $this->path('Movie (1999) - cd2.avi')]], $this->identified);
+    }
+
     public function testTheSubtitlesAreJoinedWithTheSecondPartMoved(): void
     {
         $cue = "1\n00:00:01,000 --> 00:00:02,000\n";
@@ -610,7 +625,11 @@ final class JoinVideoPartsTest extends TestCase
         $second = isset($this->secondAudio['drop']) ? [$video] : [$video, $this->secondAudio + $audio];
 
         $joiner = self::createStub(PartJoiner::class);
-        $joiner->method('identify')->willReturn(Result::successWithArray([1 => ['tracks' => [$video, $audio]], 2 => ['tracks' => $second]]));
+        $joiner->method('identify')->willReturnCallback(function (array $paths) use ($video, $audio, $second): Result {
+            $this->identified[] = $paths;
+
+            return Result::successWithArray([1 => ['tracks' => [$video, $audio]], 2 => ['tracks' => $second]]);
+        });
         $joiner->method('latestStarts')->willReturnCallback(fn(): Result => Result::successWithArray($this->latestStarts));
         $joiner->method('join')->willReturnCallback(function (): Result {
             $this->joins++;

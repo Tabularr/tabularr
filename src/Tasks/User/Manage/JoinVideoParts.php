@@ -308,16 +308,16 @@ class JoinVideoParts extends AbstractBatchProcessor
             return self::subtitleSkip($subtitles->problem, $subtitles->fileName, $filePath, $subtitles->part);
         }
         $texts = [];
-        foreach ($subtitles->pathsBySuffix as $suffix => $paths) {
-            $read = $this->subtitleTexts($paths);
+        foreach ($subtitles->pathsBySuffix as $suffix => $subtitlePathsOfSuffix) {
+            $read = $this->subtitleTexts($subtitlePathsOfSuffix);
             if ($read === null) {
-                return self::subtitleSkip(PartSubtitleProblem::Unreadable, basename($paths[0] ?? ''), $filePath);
+                return self::subtitleSkip(PartSubtitleProblem::Unreadable, basename($subtitlePathsOfSuffix[0] ?? ''), $filePath);
             }
             $texts[$suffix] = $read;
             // Joined at zero first, so a set that cannot be joined is found before mkvmerge runs.
             $problem = $this->subtitleProblem($read, [], $suffix);
             if ($problem !== null) {
-                return self::subtitleSkip($problem, basename($paths[0] ?? ''), $filePath);
+                return self::subtitleSkip($problem, basename($subtitlePathsOfSuffix[0] ?? ''), $filePath);
             }
         }
 
