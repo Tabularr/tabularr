@@ -39,6 +39,8 @@ use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Batch\Results\TrackLabels;
 use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
@@ -54,6 +56,7 @@ use DI\NotFoundException;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     stagesOutput : true,
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
     description  : 'A container, audio track, or subtitle track that runs past the video is cut at the video\'s end, and missing durations are restored by a remux.',
     icon         : 'fa-wrench',
     category     : 'fix',

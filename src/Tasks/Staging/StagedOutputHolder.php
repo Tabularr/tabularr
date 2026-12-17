@@ -26,6 +26,10 @@ use App\Tasks\Batch\Results\ProcessOutcome;
  * An output that cannot be recorded is deleted and the file fails, because an output
  * nothing points at would wait in `.tmp/` for a decision nobody can make. The archive entry
  * names the original, which is never deleted.
+ *
+ * A run that replaces a staged output, as Run Again with Other Options and Adjust Cuts start
+ * one, has the old row rejected through {@see StagedReplacement} only here, once its new output
+ * exists, so a run that fails, is stopped, or skips the file leaves the old output as it was.
  */
 class StagedOutputHolder
 {
@@ -36,6 +40,7 @@ class StagedOutputHolder
         private readonly ResultHandler          $resultHandler,
         private readonly LoggerInterface        $logger,
         private readonly OutputTempPathProvider $outputTemps,
+        private readonly StagedReplacement      $replacement,
     ) {}
 
     /**
@@ -99,6 +104,16 @@ class StagedOutputHolder
             return $this->discard($outcome, 'The original could not be read to record its staged output.');
         }
 
+        // The output this run replaces goes only now, when the new one exists, and stays when it
+        // cannot go, because the database holds one staged output per file.
+        $replaced = $this->replacement->replacedFor($taskKey, $mediaFileId);
+        if ($replaced !== null) {
+            $retired = $this->replacement->retire($replaced);
+            if ($retired->isFailure()) {
+                return $this->discard($outcome, ReaderMessage::of($retired));
+            }
+        }
+
         $stageResult = $this->stagedOutputs->stage(
             $jobId,
             $taskKey,
@@ -126,7 +141,7 @@ class StagedOutputHolder
     }
 
     /**
-     * Records the outputs a run installs at once, as Auto-accept Output asks, in `staged_outputs`
+     * Records the outputs a run installs at once, as Finished Output asks, in `staged_outputs`
      * before the install moves anything, and returns the row's id. A run that is stopped while it
      * installs, or whose install fails after it placed part of the output, then leaves this row in
      * Staged Files, and Accept puts the rest in place, because the installer counts what is
@@ -159,6 +174,13 @@ class StagedOutputHolder
             if ($file->role->holdsTemp()) {
                 $bytes += (int) @filesize(WindowsLongPath::forPhp($file->tempPath));
             }
+        }
+        // The output this run replaces goes before the new one is recorded, which the database's
+        // one staged output per file needs, and after the new one exists. A row that cannot go
+        // keeps the run from recording, and the run installs without the record.
+        $replaced = $this->replacement->replacedFor($taskKey, $mediaFileId);
+        if ($replaced !== null && $this->replacement->retire($replaced)->log($this->resultHandler, __METHOD__)->isFailure()) {
+            return null;
         }
         $staged = $this->stagedOutputs->stage(
             $jobId,
@@ -194,6 +216,29 @@ class StagedOutputHolder
         $edges = $replaces ? StagedFile::edgesOf(FileStamp::of($sourcePath)) : null;
 
         return $edges === null ? $files : array_map(static fn(StagedFile $file): StagedFile => $file->withOriginalEdges($edges), $files);
+    }
+
+    /**
+     * The outcome of a file a run installed at once, with the staged output the run replaces for
+     * that file rejected, because the new version took the place the staged one waited for. A
+     * staged output that could not go stays in Staged Files, and the file's row says so.
+     */
+    public function replacedByInstall(ProcessOutcome $outcome, ?int $mediaFileId, string $taskKey): ProcessOutcome
+    {
+        if ($outcome->isStaged() || !$outcome->changed || !$this->replacement->replacesAny()) {
+            return $outcome;
+        }
+        $replaced = $this->replacement->replacedFor($taskKey, $mediaFileId);
+        if ($replaced === null) {
+            return $outcome;
+        }
+        $retired = $this->replacement->retire($replaced)->log($this->resultHandler, __METHOD__);
+        if ($retired->isSuccess()) {
+            return $outcome;
+        }
+        $report = $outcome->report ?? FileReport::summary('Installed');
+
+        return $outcome->withReport($report->withDetail(FileReportDetail::text(ReaderMessage::of($retired))));
     }
 
     /** Removes the row {@see recordBeforeInstall()} wrote, once its install finished or placed nothing. */

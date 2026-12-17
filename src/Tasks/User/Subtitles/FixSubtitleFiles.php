@@ -49,6 +49,8 @@ use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Models\SubtitleCleaningTaskOption;
@@ -95,6 +97,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     schedulable               : Schedulable::Yes,
     triggerable               : Triggerable::Yes,
     stagesOutput              : true,
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
     description               : 'Subtitle timing, line breaks, SDH placement, and pacing are fixed.',
     icon                      : 'fa-wand-magic-sparkles',
     category                  : 'subtitles',

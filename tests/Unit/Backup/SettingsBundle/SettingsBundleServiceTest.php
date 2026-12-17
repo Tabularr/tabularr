@@ -1101,6 +1101,37 @@ final class SettingsBundleServiceTest extends TestCase
         }
     }
 
+    /**
+     * A settings file from before Finished Output holds the Auto-accept Output switch in its
+     * setting, presets, and schedules, and each arrives as Finished Output, on as Install and off
+     * as Always Wait.
+     */
+    public function testAnOlderBundleArrivesWithFinishedOutput(): void
+    {
+        $split = TaskKeys::of(\App\Tasks\User\Manage\SplitMultiEpisodeFile::class);
+        $this->import(['version' => 20,
+            'settings' => [['key' => 'tasks.default_auto_accept', 'value' => '0']],
+            'task_presets' => [['preset_name' => 'Old Split', 'task_key' => $split, 'options' => ['auto_accept' => true]]],
+            'schedules' => [['task_key' => $split, 'options' => ['auto_accept' => false]] + $this->scheduleRow('Old split')],
+        ]);
+
+        self::assertSame('always-wait', $this->settingValue('tasks.default_finished_output'));
+        self::assertSame('', $this->settingValue('tasks.default_auto_accept'));
+        $held = [];
+        foreach ($this->presets() as $preset) {
+            $held[$preset->presetName] = $preset->options;
+        }
+        self::assertSame(['finished_output' => 'install'], $held['Old Split'] ?? null);
+        $found = false;
+        foreach ($this->schedules() as $schedule) {
+            if ($schedule->scheduleName === 'Old split') {
+                $found = true;
+                self::assertSame(['finished_output' => 'always-wait'], $schedule->options);
+            }
+        }
+        self::assertTrue($found);
+    }
+
     /** A bundle from before the rescan tasks and options were joined keeps what each row asked. */
     public function testAnOlderBundleArrivesWithOneRescanTaskAndOneRescanOption(): void
     {

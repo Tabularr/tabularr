@@ -32,14 +32,14 @@ The task rewrites each such file as an MKV with mkvmerge. Every video and audio 
 3. It reads the tracks' titles, languages, and flags with mkvmerge and FFprobe, and with MediaInfo too for an MP4, M4V, or MOV file. mkvmerge alone misses many of them in a container other than Matroska, and gets some wrong. When they cannot be read, the file fails with "Could not remux the file".
 4. mkvmerge copies every track it can read into a new MKV in the `.tmp` folder beside the source, and writes in the titles, languages, and flags from step 3. If the source cannot be read to the end, as on a share that drops or a failing disk, it stays as it was.
 5. It reads the new file's duration with MediaInfo and compares the two. When they differ by more than *Output Duration Tolerance* times the source's duration, or by more than *Minimum Output Duration Tolerance* on a short file, the new file is refused and the source stays.
-6. It counts the audio and subtitle tracks of both. An MKV with fewer waits in *Staged Files* even with *Auto-accept Output* on, and its row says how many are missing, such as "mkvmerge left out 1 subtitle track".
-7. With *Auto-accept Output* on, the MKV takes the source's place under the `.mkv` extension, and the source goes to the trash. With it off, the MKV waits in *Staged Files*.
+6. It counts the audio and subtitle tracks of both. An MKV with fewer waits in *Staged Files* whatever *Finished Output* says, and its row says how many are missing, such as "mkvmerge left out 1 subtitle track".
+7. Unless *Finished Output* is *Always Wait*, the MKV takes the source's place under the `.mkv` extension, and the source goes to the trash. At *Always Wait*, the MKV waits in *Staged Files*.
 
 The task monitor reports each file as "Converted MP4 to MKV", with the sizes before and after, such as "1.4 GB to 1.4 GB, about the same size".
 
 ### Undo
 
-With *Auto-accept Output* off, nothing in the library changes until you accept. The MKV waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash.
+With *Finished Output* at *Always Wait*, nothing in the library changes until you accept. The MKV waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash.
 
 Once the MKV is installed, the source is in [the trash](/manual/tasks/trash) under its old name and extension. Its [File History](/manual/tasks/file-history) shows the change from the old file to the MKV. *Restore* on the old version puts the source back and moves the MKV to the trash.
 

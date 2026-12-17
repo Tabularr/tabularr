@@ -170,6 +170,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
             self::createStub(\App\MediaProcessing\Splitting\SplitSidecarRows::class),
             self::createStub(\App\Tasks\Staging\StagedOutputHolder::class),
             \Tests\Support\SidecarFilesFactory::findingNothing(),
+            new \App\Tasks\Plans\TaskPlanRegistry(),
         );
     }
 
@@ -253,7 +254,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
         self::assertTrue($outcome->isSkipped());
         self::assertFalse($outcome->wouldChange);
         self::assertSame('No black screen or chapter mark near 30:00, so the file is not split', $outcome->report?->summary);
-        self::assertSame('Turn on Allow Unconfirmed Cuts to cut it at the exact half.', $outcome->report->details[0]->text);
+        self::assertSame('Turn on Allow Unconfirmed Cuts to cut it at the exact half, or set the cuts yourself with Choose Where to Cut.', $outcome->report->details[0]->text);
     }
 
     /**

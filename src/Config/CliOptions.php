@@ -69,6 +69,12 @@ class CliOptions
     private string $triggerSource = 'manual';
     /** The run a worker run retries, which it keeps its File List Source from, or null. */
     private ?int $retriedJobId = null;
+    /**
+     * The staged outputs this run replaces, which StagedRerun names. See TaskJob::REPLACES_STAGED_OPTION.
+     *
+     * @var list<int>
+     */
+    private array $replacedStagedIds = [];
     /** Whether the run reads the Detailed MediaInfo of a file that waits for it, which Read Detailed MediaInfo and Run Again asks for. A CLI run keeps false. */
     private bool $readsDetailedMediaInfoFirst = false;
     /** Whether the run walks its folders although its File List Source left the choice to the task, because the library database does not hold their files yet. */
@@ -94,10 +100,11 @@ class CliOptions
     private bool $askConnectionsToRescan = true;
     private bool $renameInMediaManager = false;
     /**
-     * Install a verified output at once. Off, a task that can stage holds the output in
-     * Staged Files for Accept or Reject. See docs/TASK_ENGINE.md "Staged output".
+     * What a task that can stage does with a verified output, one of FinishedOutput's values:
+     * install it at once, hold it in Staged Files for Accept or Reject, or hold it only when the
+     * task is unsure of it. See docs/TASK_ENGINE.md "Staged output".
      */
-    private bool $autoAccept = true;
+    private string $finishedOutput = 'install';
     private bool $writeLogFile = true;
     private bool $formatting = true;
     private bool $runAll = false;
@@ -249,6 +256,18 @@ class CliOptions
         return $this->retriedJobId;
     }
 
+    /** @return list<int> */
+    public function getReplacedStagedIds(): array
+    {
+        return $this->replacedStagedIds;
+    }
+
+    /** @param list<int> $replacedStagedIds */
+    public function setReplacedStagedIds(array $replacedStagedIds): void
+    {
+        $this->replacedStagedIds = $replacedStagedIds;
+    }
+
     public function readsDetailedMediaInfoFirst(): bool
     {
         return $this->readsDetailedMediaInfoFirst;
@@ -294,9 +313,9 @@ class CliOptions
         return $this->renameInMediaManager;
     }
 
-    public function isAutoAccept(): bool
+    public function getFinishedOutput(): string
     {
-        return $this->autoAccept;
+        return $this->finishedOutput;
     }
 
     public function isWriteLogFile(): bool
@@ -549,9 +568,9 @@ class CliOptions
         $this->renameInMediaManager = $renameInMediaManager;
     }
 
-    public function setAutoAccept(bool $autoAccept): void
+    public function setFinishedOutput(string $finishedOutput): void
     {
-        $this->autoAccept = $autoAccept;
+        $this->finishedOutput = $finishedOutput;
     }
 
     public function setWriteLogFile(bool $writeLogFile): void

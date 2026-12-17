@@ -68,7 +68,7 @@ final class MediaSplitter
      * deleted and the result says why.
      *
      * @param string $file Absolute path to the source file.
-     * @param float[] $cutTimes Cut points in seconds; zero values are skipped.
+     * @param float[] $cutTimes Cut points in seconds, to the thousandth; zero values are skipped.
      * @param array<int|string, mixed> $episodes From SplitSegmentNamer::segmentsFor(), in episode order.
      * @param float $durationSeconds The source's runtime, which ends the last segment.
      * @param list<string> $sidecarSuffixes The suffixes of the subtitles each part gets beside it,
@@ -136,10 +136,11 @@ final class MediaSplitter
         $template = str_replace('%', '%%', $prefix) . '_%03d.' . $ext;
         $listPath = $prefix . self::LIST_SUFFIX;
 
-        // Whole seconds, with the zeros removed, as ffmpeg is given them.
+        // Each cut to the thousandth, as ffmpeg is given it. The task rounds a cut it found itself
+        // down to a whole second, and a cut a person set arrives as the person set it.
         $cuts = array_values(array_map(
-            fn(float $t): int => (int) floor($t),
-            array_filter($cutTimes, fn(float $t): bool => $t > 0.0),
+            static fn(float $t): float => round($t, 3),
+            array_filter($cutTimes, static fn(float $t): bool => $t > 0.0),
         ));
         sort($cuts);
 
@@ -154,7 +155,7 @@ final class MediaSplitter
             ->with('-reset_timestamps', '1')
             ->with('-avoid_negative_ts', 'make_zero')
             ->with('-segment_atclocktime', '1')
-            ->with('-segment_times', implode(',', $cuts))
+            ->with('-segment_times', implode(',', array_map(self::seconds(...), $cuts)))
             ->with('-segment_list', $listPath)
             ->with('-segment_list_type', 'csv')
             ->with('-c', 'copy', $template);
@@ -179,7 +180,7 @@ final class MediaSplitter
             return Result::commandFailure('Splitting failed: ' . $execResult->getMessage());
         }
 
-        $requested = [0.0, ...array_map(static fn(int $cut): float => (float) $cut, $cuts)];
+        $requested = [0.0, ...$cuts];
         $listed = $this->readSegmentList($listPath);
         $segments = [];
         $position = 0;
@@ -338,6 +339,12 @@ final class MediaSplitter
         if (is_file(WindowsLongPath::forPhp($listPath)) && !@unlink(WindowsLongPath::forPhp($listPath))) {
             $this->logger->warning('Could not remove the split segment list: ' . LogText::path($listPath));
         }
+    }
+
+    /** A cut as ffmpeg reads it, in seconds with no trailing zeros, such as 1325.4 or 1349. */
+    private static function seconds(float $cut): string
+    {
+        return rtrim(rtrim(sprintf('%.3F', $cut), '0'), '.');
     }
 
     /** The path ffmpeg writes the segment at `$index` to. */

@@ -52,7 +52,7 @@ final class AllowUnconfirmedCutsOptionTest extends TestCase
         self::assertTrue($field['folded'] ?? null);
         self::assertFalse($split->getDefaultOptions()[self::KEY] ?? null);
         self::assertSame(
-            'A cut that no black screen or chapter mark confirms is made at the exact share of the runtime, and the parts follow Auto-accept Output. Off, a file with such a cut is not split.',
+            'A cut that no black screen or chapter mark confirms is made at the exact share of the runtime, and the parts follow Finished Output, whose Wait When Unsure keeps them in Staged Files. Off, a file with such a cut is not split.',
             $field['description'] ?? null,
         );
     }

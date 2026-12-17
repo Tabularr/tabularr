@@ -134,13 +134,13 @@ final class OutboundPushOptionVisibilityTest extends TestCase
     /**
      * The derived hide must not eat a task's own declaration. `delete-title` and
      * `move-to-trash` both mutate files, so they keep what they declared and the push
-     * hide adds nothing. `auto_accept` and `remove_temp_tracks` are derived separately, because neither stages or extracts tracks.
+     * hide adds nothing. `finished_output` and `remove_temp_tracks` are derived separately, because neither stages or extracts tracks.
      */
     public function testTheDerivedHideDoesNotDisturbADeclaredOneOnAMutatingTask(): void
     {
         $definition = $this->definition(TaskKeys::of(DeleteTitle::class));
 
-        self::assertSame(['rename_in_media_manager', 'update_version_tag', 'auto_accept', 'remove_temp_tracks'], $definition->getHiddenMasterOptions());
+        self::assertSame(['rename_in_media_manager', 'update_version_tag', 'finished_output', 'remove_temp_tracks'], $definition->getHiddenMasterOptions());
     }
 
     /**

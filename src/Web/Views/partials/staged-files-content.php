@@ -162,7 +162,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
         <span role="columnheader" class="sf-actions-head">Actions</span>
     </div>
     <?php foreach ($staged['rows'] as $row):
-        /** @var array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{original: string, output: string, percent: string, diff: string, state: string, fill: float}, outputs: list<array{index: int, name: string, path: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool, subtitles: list<array{name: string, path: string, size: string, missing: bool}>}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null} $row */
+        /** @var array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{original: string, output: string, percent: string, diff: string, state: string, fill: float}, outputs: list<array{index: int, name: string, path: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool, subtitles: list<array{name: string, path: string, size: string, missing: bool}>}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustment: array{label: string, tip: string}|null, rerunnable: bool} $row */
         $id = $row['id'];
         $size = $row['size'];
         $accepting = $row['accepting'] ? ' disabled' : '';
@@ -230,6 +230,18 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                     <h4 class="sf-fold-head">
                         <i class="<?= Icon::StagedOutputs->classes() ?>" aria-hidden="true"></i> Outputs
                         <span class="sf-spacer"></span>
+                        <?php if ($row['adjustment'] !== null): ?>
+                            <button type="button" class="btn btn--sm" data-action="staged.adjust" data-id="<?= ViewEscape::escape($id) ?>"
+                                    data-tooltip="<?= ViewEscape::escape($row['adjustment']['tip']) ?>">
+                                <i class="<?= Icon::StagedAdjust->classes() ?>" aria-hidden="true"></i> <?= ViewEscape::escape($row['adjustment']['label']) ?>
+                            </button>
+                        <?php endif; ?>
+                        <?php if ($row['rerunnable']): ?>
+                            <button type="button" class="btn btn--sm" data-action="staged.rerun"
+                                    data-tooltip="Open Run Task on this file with the options of the run that staged it">
+                                <i class="<?= Icon::StagedRunAgain->classes() ?>" aria-hidden="true"></i> Run Again with Other Options
+                            </button>
+                        <?php endif; ?>
                         <?php if (PreviewableMedia::isPreviewable($row['extension']) && $row['originalInTrash'] !== null): ?>
                             <?php // A stopped split already sent the original to the trash, so it plays from there until Accept or Reject.?>
                             <?php $originalTip = 'Play the original from the trash, ' . $row['fileName']; ?>
@@ -368,6 +380,9 @@ require __DIR__ . '/pagination.php';
     <span class="bulk-bar-spacer"></span>
     <button type="button" class="btn bulk-bar-danger" data-action="staged.reject-selected">
         <i class="<?= Icon::StagedReject->classes() ?>" aria-hidden="true"></i> Reject
+    </button>
+    <button type="button" class="btn" data-action="staged.rerun-selected" data-tooltip="Open Run Task on these files with the options of the run that staged the newest of them">
+        <i class="<?= Icon::StagedRunAgain->classes() ?>" aria-hidden="true"></i> Run Again with Other Options
     </button>
     <button type="button" class="btn btn--primary" data-action="staged.accept-selected">
         <i class="<?= Icon::StagedAccept->classes() ?>" aria-hidden="true"></i> Accept

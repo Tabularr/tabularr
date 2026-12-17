@@ -785,7 +785,7 @@ final class SyncSubtitlesTest extends TestCase
     private function fileTask(string $root, array $options, FileInstaller $installer, bool $dry = false, bool $stage = false, ?HardLinkGuard $guard = null, ?SpeechSync $speech = null, ?int $videoId = 7, ?SubtitleFilePlanAdmission $admission = null): SyncSubtitleFiles
     {
         $runOptions = new RunOptions([]);
-        $runOptions->setScriptDefaults(['auto_accept' => !$stage, 'dry_run' => $dry]);
+        $runOptions->setScriptDefaults(['finished_output' => $stage ? 'always-wait' : 'install', 'dry_run' => $dry]);
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn($runOptions);
         $config->method('getTrashDir')->willReturn($root . '/trash');
@@ -824,7 +824,7 @@ final class SyncSubtitlesTest extends TestCase
     private function embeddedTask(SubtitlesWorkflow $workflow, SubtitleTrackCollection $tracks, array $options, bool $dry, ?SpeechSync $speech = null, ?VideoSubtitlePlanAdmission $admission = null, string $start = '0.000000'): SyncEmbeddedSubtitles
     {
         $runOptions = new RunOptions([]);
-        $runOptions->setScriptDefaults(['dry_run' => $dry, 'auto_accept' => true]);
+        $runOptions->setScriptDefaults(['dry_run' => $dry, 'finished_output' => 'install']);
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn($runOptions);
         $provider = self::createStub(SubtitleTrackProvider::class);

@@ -475,11 +475,18 @@ final class FeedbackInboxTest extends FeedbackSiteTestCase
 
     /**
      * A host whose PHP keeps all output in a buffer without a limit still gets the file a part at a time,
-     * so a download far larger than PHP's memory reaches the browser whole.
+     * so a download far larger than PHP's memory reaches the browser whole. The script loads only the
+     * feedback site's and the website's own classes, because Composer's class map of the whole
+     * repository takes most of the 16 MB the test allows, and the test measures the download alone.
      */
     public function testADownloadLargerThanMemoryPassesAnOutputBufferWithoutALimit(): void
     {
-        $script = '<?php require ' . var_export(self::ROOT . '/vendor/autoload.php', true) . ';'
+        $folders = var_export(['FeedbackSite\\' => self::ROOT . '/feedback/src/', 'Site\\' => self::ROOT . '/site/src/'], true);
+        $script = '<?php spl_autoload_register(static function (string $class): void {'
+            . '    foreach (' . $folders . ' as $prefix => $folder) {'
+            . '        if (str_starts_with($class, $prefix)) { require $folder . str_replace("\\\\", "/", substr($class, strlen($prefix))) . ".php"; }'
+            . '    }'
+            . '});'
             . 'ob_start();'
             . '(new FeedbackSite\Inbox\Download(200, [], static function (Closure $write): void {'
             . '    for ($i = 0; $i < 32; $i++) { $write(str_repeat("x", 1_048_576)); }'

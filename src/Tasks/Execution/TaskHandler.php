@@ -741,6 +741,12 @@ class TaskHandler
         if (Cast::toBool($input['run_all'] ?? false) && $definition->takesRunAll()) {
             $jobOptions['run_all'] = true;
         }
+        // The staged outputs a run replaces, which StagedRerun names, engine plumbing as well, and
+        // only on a task that stages its output.
+        $replacedStaged = TaskJob::replacedStagedIdsOf($input);
+        if ($replacedStaged !== [] && $definition->stagesOutput()) {
+            $jobOptions[TaskJob::REPLACES_STAGED_OPTION] = $replacedStaged;
+        }
         // The files a watcher's events named, engine plumbing as `scan_gates` is. A launch that
         // names them never folds into an exact repeat, so the join below adds them to its job.
         $watchedFiles = is_array($input[self::WATCHED_FILES_INPUT] ?? null) ? TaskJob::watchedFilesOf($input) : [];

@@ -173,7 +173,7 @@ final class TaskPresetTransferTest extends TestCase
 
         self::assertTrue($exported->isSuccess(), $exported->getMessage());
         self::assertSame(
-            '{"format":"task-preset","version":4,"task_key":"f1c7e0a1","task":"Fixture Built-In Task","name":"Wide Lines","description":"Merges lines.","options":{"merge_lines":true,"languages":["en","ja"]}}',
+            '{"format":"task-preset","version":5,"task_key":"f1c7e0a1","task":"Fixture Built-In Task","name":"Wide Lines","description":"Merges lines.","options":{"merge_lines":true,"languages":["en","ja"]}}',
             $exported->getValue(),
         );
     }
@@ -201,6 +201,18 @@ final class TaskPresetTransferTest extends TestCase
 
         self::assertSame(['write_log_file' => true], $older->options);
         self::assertSame(['write_log_file' => false], $current->options);
+    }
+
+    /** A preset from before Finished Output holds the Auto-accept Output switch, which arrives as Finished Output, off as Always Wait. */
+    public function testAPresetFromBeforeFinishedOutputArrivesWithIt(): void
+    {
+        $split = (new TaskRegistry())->keyFor(\App\Tasks\User\Manage\SplitMultiEpisodeFile::class);
+
+        $older = $this->read(self::json(['version' => 4, 'task_key' => $split, 'options' => ['auto_accept' => false]]));
+        $current = $this->read(self::json(['task_key' => $split, 'options' => ['finished_output' => 'wait-when-unsure']]));
+
+        self::assertSame(['finished_output' => 'always-wait'], $older->options);
+        self::assertSame(['finished_output' => 'wait-when-unsure'], $current->options);
     }
 
     /**

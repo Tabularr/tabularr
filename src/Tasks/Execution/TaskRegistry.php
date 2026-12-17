@@ -489,6 +489,7 @@ class TaskRegistry implements TaskLabels
             schedulable: $attr->schedulable ?? ($scriptFile === null ? null : Schedulable::Yes),
             // A script that gives no answer may be started by a trigger, for the same reason.
             triggerable: $attr->triggerable ?? ($scriptFile === null ? null : Triggerable::Yes),
+            stagedAdjustment: $attr->stagedAdjustment,
         );
     }
 

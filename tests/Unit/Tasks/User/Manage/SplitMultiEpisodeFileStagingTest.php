@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\User\Manage;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Models\Result;
@@ -40,16 +41,16 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolPaths;
 
 /**
- * A live split against a scripted ffmpeg, with Auto-accept Output off and on.
+ * A live split against a scripted ffmpeg, with Finished Output set to Always Wait and to Install.
  *
  * Off, the parts wait in `.tmp/` and the outcome lists them with the original's archive, so
  * the original stays in the library until Accept. On, the same parts are installed at once
  * and the original archived, through the installer Accept uses.
  *
  * Allow Unconfirmed Cuts is on in most cases, so the cut falls on the exact half when the
- * scripted blackdetect finds nothing, and the parts follow Auto-accept Output. With it off, a
+ * scripted blackdetect finds nothing, and the parts follow Finished Output. With it off, a
  * file whose cut nothing confirms is not split. A cut at a chapter mark, or at a black screen
- * far from where it was expected, follows auto-accept like any other cut, and its report says why.
+ * far from where it was expected, follows Finished Output like any other cut, and its report says why.
  */
 final class SplitMultiEpisodeFileStagingTest extends TestCase
 {
@@ -68,6 +69,19 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
 
     /** What gives the original's subtitle files and other sidecars their rows, when a test watches it. */
     private ?\App\MediaProcessing\Splitting\SplitSidecarRows $subtitleRows = null;
+
+    /** The plan registry the task reads a person's cuts from, or null for a run with no plan. */
+    private ?\App\Tasks\Plans\TaskPlanRegistry $plans = null;
+
+    /** The Finished Output the run takes, in place of the one the first argument of split() names. */
+    private ?FinishedOutput $finishedOutput = null;
+
+    /**
+     * The result of the last processItem(), which a test that expects any result reads.
+     *
+     * @var Result<mixed>|null
+     */
+    private ?Result $lastResult = null;
 
     protected function setUp(): void
     {
@@ -198,7 +212,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
     /**
      * A MicroDVD file counts frames, which Tabularr cannot turn into times, so it goes to the
      * trash with the original whole and no part gets it. That loses the subtitle for the parts,
-     * so the split waits for a look even with Auto-accept Output on.
+     * so the split waits for a look whatever Finished Output says.
      */
     public function testASubtitleOfAFormatWithNoTimesGoesToTheTrashWholeAndTheSplitWaits(): void
     {
@@ -378,13 +392,13 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertTrue($outcome->isSkipped());
         self::assertFalse($outcome->isStaged());
         self::assertSame('No black screen or chapter mark near 22:30, so the file is not split', $outcome->report?->summary);
-        self::assertSame('Turn on Allow Unconfirmed Cuts to cut it at the exact half.', $outcome->report->details[0]->text);
+        self::assertSame('Turn on Allow Unconfirmed Cuts to cut it at the exact half, or set the cuts yourself with Choose Where to Cut.', $outcome->report->details[0]->text);
         self::assertSame('original', file_get_contents($this->source));
     }
 
     /**
      * With Allow Unconfirmed Cuts on, the cut falls on the exact half and the parts follow
-     * Auto-accept Output: on, they are installed with no look, and the report says where the
+     * Finished Output: with Install they are installed with no look, and the report says where the
      * cut is and why.
      */
     public function testAnUnconfirmedCutIsInstalledWithAutoAcceptOnWhenTheOptionIsOn(): void
@@ -400,7 +414,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertSame('No black screen or chapter mark near 22:30, so the cut is at the exact half.', $outcome->report->details[1]->text);
     }
 
-    /** With Auto-accept Output off, an unconfirmed cut waits in Staged Files like any split, with no look asked for. */
+    /** With Finished Output set to Always Wait, an unconfirmed cut waits in Staged Files like any split, with no look asked for. */
     public function testAnUnconfirmedCutWaitsWithAutoAcceptOffAndAsksForNoLook(): void
     {
         $outcome = $this->split(autoAccept: false, installer: self::createStub(StagedOutputInstaller::class), allowUnconfirmedCuts: true);
@@ -414,7 +428,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
     /**
      * The window runs 270 seconds either side of 23:00, where the cut is expected once the
      * next episode's credits are allowed for. A black screen at 19:21 is inside it but more
-     * than half of it away, so the cut is made there and the parts follow Auto-accept Output:
+     * than half of it away, so the cut is made there and the parts follow Finished Output:
      * on, they are installed with no look, and the report says why the cut is where it is.
      */
     public function testABlackScreenFarFromTheExpectedCutIsInstalledWithAutoAcceptOn(): void
@@ -429,7 +443,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertSame(self::FAR_CUT_NOTE, $outcome->report?->details[1]->text, 'the task monitor says why the cut is where it is');
     }
 
-    /** With Auto-accept Output off, a far cut waits in Staged Files like any split, with no look asked for and the same note. */
+    /** With Finished Output set to Always Wait, a far cut waits in Staged Files like any split, with no look asked for and the same note. */
     public function testABlackScreenFarFromTheExpectedCutWaitsWithAutoAcceptOffAndAsksForNoLook(): void
     {
         $outcome = $this->split(autoAccept: false, installer: self::createStub(StagedOutputInstaller::class), allowUnconfirmedCuts: false, black: 'black_start:50 black_end:52 black_duration:2');
@@ -442,7 +456,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
     /**
      * With no black screen, the chapter mark nearest the expected cut at 23:00 inside its
      * window takes the cut. The marks at 15:00 and 33:20 are outside the window. The parts
-     * follow Auto-accept Output, so on they are installed, and the task monitor's report says
+     * follow Finished Output, so on they are installed, and the task monitor's report says
      * the cut came from a chapter.
      */
     public function testACutWithNoBlackScreenTakesTheNearestChapterMarkAndIsInstalledWithAutoAcceptOn(): void
@@ -457,7 +471,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertSame('No black screen near 22:30, so the cut is at the chapter mark at 22:45.', $outcome->report?->details[1]->text);
     }
 
-    /** With Auto-accept Output off, a chapter cut waits in Staged Files with no look asked for and the same note. */
+    /** With Finished Output set to Always Wait, a chapter cut waits in Staged Files with no look asked for and the same note. */
     public function testAChapterCutWaitsWithAutoAcceptOffAndAsksForNoLook(): void
     {
         $outcome = $this->split(autoAccept: false, installer: self::createStub(StagedOutputInstaller::class), allowUnconfirmedCuts: false, chapters: [0.0, 900.0, 1365.5, 1530.0, 2000.0]);
@@ -466,6 +480,121 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertNull($outcome->reviewReason);
         self::assertSame(1365.0, $outcome->stagedFiles[1]->startSeconds, 'FFmpeg is asked to cut at the chapter mark, rounded down to a second');
         self::assertSame('No black screen near 22:30, so the cut is at the chapter mark at 22:45.', $outcome->report?->details[1]->text);
+    }
+
+    /**
+     * Wait When Unsure keeps the parts of a split whose black screen lies more than half the
+     * search window from where the cut was expected, and the row says why in one sentence.
+     */
+    public function testWaitWhenUnsureKeepsAFarCutInStagedFiles(): void
+    {
+        $this->finishedOutput = FinishedOutput::WaitWhenUnsure;
+        $installer = $this->createMock(StagedOutputInstaller::class);
+        $installer->expects($this->never())->method('install');
+
+        $outcome = $this->split(autoAccept: true, installer: $installer, allowUnconfirmedCuts: false, black: 'black_start:50 black_end:52 black_duration:2');
+
+        self::assertTrue($outcome->isStaged());
+        self::assertSame('Finished Output is Wait When Unsure, and the cut at 19:21 lies 3:39 from where it was expected, so the parts wait in Staged Files.', $outcome->reviewReason);
+    }
+
+    /** Wait When Unsure keeps the parts of a split whose cut nothing confirms. */
+    public function testWaitWhenUnsureKeepsAnUnconfirmedCutInStagedFiles(): void
+    {
+        $this->finishedOutput = FinishedOutput::WaitWhenUnsure;
+
+        $outcome = $this->split(autoAccept: true, installer: self::createStub(StagedOutputInstaller::class), allowUnconfirmedCuts: true);
+
+        self::assertTrue($outcome->isStaged());
+        self::assertSame('Finished Output is Wait When Unsure, and nothing confirms the cut at 22:30, so the parts wait in Staged Files.', $outcome->reviewReason);
+    }
+
+    /** Wait When Unsure installs the parts of a split whose cut a near chapter mark confirms. */
+    public function testWaitWhenUnsureInstallsASureCut(): void
+    {
+        $this->finishedOutput = FinishedOutput::WaitWhenUnsure;
+        $installer = $this->createMock(StagedOutputInstaller::class);
+        $installer->expects($this->once())->method('install')->willReturn(Result::successWithObject(ProcessOutcome::changed()));
+
+        $outcome = $this->split(autoAccept: true, installer: $installer, allowUnconfirmedCuts: false, chapters: [0.0, 900.0, 1365.5, 1530.0, 2000.0]);
+
+        self::assertFalse($outcome->isStaged());
+        self::assertNull($outcome->reviewReason);
+    }
+
+    /**
+     * The staged parts carry the timeline Adjust Cuts opens on: the cut the split was sent, which
+     * is the black stretch's middle rounded down to a whole second, where it was expected, its
+     * search window, every black stretch found there, every chapter mark, and the episode each
+     * part becomes with the episodes a part may become.
+     */
+    public function testAStagedSplitKeepsEveryCandidateTheDetectionFound(): void
+    {
+        $outcome = $this->split(autoAccept: false, installer: self::createStub(StagedOutputInstaller::class), allowUnconfirmedCuts: false, black: 'black_start:50.5 black_end:52 black_duration:1.5', chapters: [0.0, 900.0, 2000.0]);
+
+        self::assertNotNull($outcome->report);
+        $timeline = $outcome->report->adjustment;
+        self::assertSame('timeline', $timeline['kind'] ?? null);
+        self::assertSame(2700.0, $timeline['duration'] ?? null);
+        self::assertSame([1161.0], $timeline['cuts'] ?? null);
+        self::assertSame([1380.0], $timeline['expected'] ?? null);
+        self::assertSame([[1110.0, 1650.0]], $timeline['windows'] ?? null);
+        self::assertSame([[1160.5, 1162.0]], $timeline['blacks'] ?? null);
+        self::assertSame([900.0, 2000.0], $timeline['chapters'] ?? null);
+        self::assertSame([1, 2], $timeline['parts'] ?? null);
+        self::assertIsArray($timeline['episodes'] ?? null);
+        self::assertSame([1, 2], array_column($timeline['episodes'], 'number'));
+        $stored = \App\Tasks\Batch\Results\FileReport::fromJson($outcome->report->toJson(), $problem);
+        self::assertEquals($timeline, $stored?->adjustment, 'the staged row keeps it, with a whole number of seconds read back as a number');
+    }
+
+    /** A file the task skips because nothing confirms its cut keeps the timeline, so a person can choose where to cut it. */
+    public function testASkippedUnconfirmedCutKeepsTheTimeline(): void
+    {
+        $outcome = $this->split(autoAccept: false, installer: self::createStub(StagedOutputInstaller::class), allowUnconfirmedCuts: false);
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('timeline', $outcome->report?->adjustment['kind'] ?? null);
+        self::assertSame([1350.0], $outcome->report->adjustment['cuts'] ?? null);
+        self::assertStringContainsString('or set the cuts yourself with Choose Where to Cut', $outcome->report->details[0]->text ?? '');
+    }
+
+    /**
+     * A plan cuts the file where the person set the cuts, to the thousandth, with no black
+     * detection, and its parts become the episodes the person chose.
+     */
+    public function testAPlanCutsWhereThePersonSetTheCuts(): void
+    {
+        $this->plans = new \App\Tasks\Plans\TaskPlanRegistry();
+        $plan = \App\Tasks\Plans\SplitCutsPlan::fromArray(['version' => 1, 'entries' => [
+            ['media_file_id' => 7, 'path' => $this->source, 'cuts_ms' => [1325400], 'episodes' => [1, 2], 'hints' => ['chapters' => [900.0]]],
+        ]])->getValue();
+        $this->plans->initialize($plan, [$this->source => $plan->entries()[0]]);
+
+        $outcome = $this->split(autoAccept: false, installer: self::createStub(StagedOutputInstaller::class), allowUnconfirmedCuts: false, black: 'black_start:50 black_end:52 black_duration:2');
+
+        self::assertTrue($outcome->isStaged());
+        self::assertSame(1325.4, $outcome->stagedFiles[1]->startSeconds, 'FFmpeg is asked for the cut to the thousandth');
+        self::assertSame([1325.4], $outcome->report?->adjustment['cuts'] ?? null);
+        self::assertSame([900.0], $outcome->report->adjustment['chapters'] ?? null, 'the earlier candidates stay');
+        self::assertContains('The file is cut where you set the cuts, at 22:05.4.', array_column(array_map(static fn($detail): array => ['text' => $detail->text], $outcome->report->details), 'text'));
+    }
+
+    /** A person's cut too near the end leaves a part shorter than a minute, so the file is not split. */
+    public function testAPlanCutPastTheEndFails(): void
+    {
+        $this->plans = new \App\Tasks\Plans\TaskPlanRegistry();
+        $plan = \App\Tasks\Plans\SplitCutsPlan::fromArray(['version' => 1, 'entries' => [
+            ['media_file_id' => 7, 'path' => $this->source, 'cuts_ms' => [2680000], 'episodes' => [1, 2]],
+        ]])->getValue();
+        $this->plans->initialize($plan, [$this->source => $plan->entries()[0]]);
+
+        $this->split(autoAccept: false, installer: self::createStub(StagedOutputInstaller::class), allowUnconfirmedCuts: false, expectFailure: null);
+        $result = $this->lastResult;
+        self::assertNotNull($result);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame("The last part would be shorter than a minute, so the file was not split.\nThe last cut is at 44:40.0, and the file ends at 45:00.", $result->getMessage());
     }
 
     /** Allow Unconfirmed Cuts still takes a chapter mark over the exact half. */
@@ -683,8 +812,8 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
     /** @return iterable<string, array{bool, bool, string}> */
     public static function reportCases(): iterable
     {
-        yield 'auto-accept' => [true, true, ''];
-        yield 'auto-accept off' => [false, true, ''];
+        yield 'install' => [true, true, ''];
+        yield 'always wait' => [false, true, ''];
         yield 'a black screen near the cut' => [true, false, 'black_start:268 black_end:270 black_duration:2'];
     }
 
@@ -707,15 +836,16 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
 
     /**
      * @param list<float> $chapters The chapter starts ffprobe reports.
+     * @param bool|null $expectFailure Null returns whatever processItem() answered in $lastResult.
      */
-    private function split(bool $autoAccept, StagedOutputInstaller $installer, bool $allowUnconfirmedCuts = true, string $black = '', bool $expectFailure = false, ?\App\Library\Cleanup\TrashPathProvider $trashPaths = null, string $failureCause = 'Could not install the split parts', array $chapters = [], ?StagedOutputHolder $holder = null): ProcessOutcome
+    private function split(bool $autoAccept, StagedOutputInstaller $installer, bool $allowUnconfirmedCuts = true, string $black = '', ?bool $expectFailure = false, ?\App\Library\Cleanup\TrashPathProvider $trashPaths = null, string $failureCause = 'Could not install the split parts', array $chapters = [], ?StagedOutputHolder $holder = null): ProcessOutcome
     {
         $config = self::createStub(Config::class);
         $masterOptions = self::createStub(RunOptions::class);
         $config->method('runOptions')->willReturn($masterOptions);
         $config->method('getTrashDir')->willReturn('');
         $masterOptions->method('isDryRun')->willReturn(false);
-        $masterOptions->method('isAutoAccept')->willReturn($autoAccept);
+        $masterOptions->method('getFinishedOutputValue')->willReturn(($this->finishedOutput ?? ($autoAccept ? FinishedOutput::Install : FinishedOutput::AlwaysWait))->value);
 
         $mediainfo = self::createStub(MediaInfoService::class);
         $mediainfo->method('getMediaInfoWithInMemoryFallback')->willReturn(Result::successWithObject(
@@ -758,12 +888,17 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
             $this->subtitleRows ?? self::createStub(\App\MediaProcessing\Splitting\SplitSidecarRows::class),
             $holder ?? self::createStub(StagedOutputHolder::class),
             FileTransferFactory::sidecarFiles(),
+            $this->plans ?? new \App\Tasks\Plans\TaskPlanRegistry(),
         );
 
         // The batch processor sets this from the task's declaration and the run's options.
         $item = new TaskRunFile($this->source);
         $item->setHoldsOutput(!$autoAccept);
         $result = $task->processItem($item);
+        $this->lastResult = $result;
+        if ($expectFailure === null) {
+            return ProcessOutcome::failed();
+        }
         if ($expectFailure) {
             self::assertTrue($result->isFileSystemFailure());
             $report = \App\Tasks\Batch\Results\FileReport::failure($result);

@@ -1334,6 +1334,12 @@ enum Icon: string
     /** A staged output its task was unsure of: the Needs a look pill, chip and reason. */
     case StagedNeedsLook = 'staged-needs-look';
 
+    /** The adjustment a task offers on its staged output, such as Adjust Cuts on a split. */
+    case StagedAdjust = 'staged-adjust';
+
+    /** Run Again with Other Options, which runs a staged output's task again for its file. */
+    case StagedRunAgain = 'staged-run-again';
+
     /** An old value becoming a new one, in a size or a changed setting. */
     case ChangedTo = 'changed-to';
 
@@ -1859,6 +1865,8 @@ enum Icon: string
             self::StagedPlay        => 'fa-play',
             self::StagedPlayEnd     => 'fa-forward-step',
             self::StagedNeedsLook   => 'fa-glasses',
+            self::StagedAdjust      => 'fa-sliders',
+            self::StagedRunAgain    => 'fa-repeat',
             self::ChangedTo         => 'fa-arrow-right',
             self::TagLinkPushes     => 'fa-arrow-right',
             self::AddedItem         => 'fa-plus',

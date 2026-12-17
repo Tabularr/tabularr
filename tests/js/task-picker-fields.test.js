@@ -559,12 +559,12 @@ describe('renderOptionFields() panels', () => {
             ...def,
             options_schema: [
                 ...def.options_schema,
-                {key: 'auto_accept', type: 'checkbox', label: 'Auto-accept output', group: 'master', section: 'processing', live_only: true},
+                {key: 'finished_output', type: 'select', label: 'Finished Output', group: 'master', section: 'processing', live_only: true, options: [{value: 'always-wait', label: 'Always Wait'}, {value: 'wait-when-unsure', label: 'Wait When Unsure'}, {value: 'install', label: 'Install'}]},
             ],
         });
 
         const rowOf = (key) => host.querySelector(`[data-option-key="${key}"]`).closest('.option-row');
-        expect(rowOf('auto_accept').hasAttribute('data-live-only')).toBe(true);
+        expect(rowOf('finished_output').hasAttribute('data-live-only')).toBe(true);
         expect(rowOf('skip_processed').hasAttribute('data-live-only')).toBe(false);
     });
 

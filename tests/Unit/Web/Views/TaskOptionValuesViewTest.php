@@ -26,7 +26,7 @@ final class TaskOptionValuesViewTest extends TestCase
     /** @return iterable<string, array{string, bool}> */
     public static function listedOptions(): iterable
     {
-        foreach (['skip_processed', 'check_file_use', 'auto_accept'] as $key) {
+        foreach (['skip_processed', 'check_file_use'] as $key) {
             foreach ([true, false] as $setting) {
                 yield $key . ($setting ? ' on' : ' off') => [$key, $setting];
             }
@@ -92,6 +92,42 @@ final class TaskOptionValuesViewTest extends TestCase
         ksort($expected);
         ksort($actual);
         self::assertSame($expected, $actual);
+    }
+
+    /**
+     * Finished Output has three values, so a picker sets it, and the list names each task's value:
+     * Join Video Parts and Split Multi-Episode Files keep Always Wait, and every other task that
+     * stages its output follows the setting.
+     */
+    public function testFinishedOutputListsTheValueEachTaskRunsWith(): void
+    {
+        $xpath = $this->page(['tasks.default_finished_output' => 'wait-when-unsure']);
+        $list = self::nodes($xpath, '//details[@data-task-default="finished_output"]')->item(0);
+        self::assertInstanceOf(DOMElement::class, $list);
+        self::assertSame('always-wait', $list->getAttribute('data-dark-values'));
+
+        $rows = [];
+        foreach (self::nodes($xpath, './/tbody/tr', $list) as $entry) {
+            self::assertInstanceOf(DOMElement::class, $entry);
+            $rows[trim((string) $entry->getElementsByTagName('th')->item(0)?->nodeValue)] = trim((string) preg_replace('/\s+/', ' ', $entry->textContent));
+        }
+        self::assertSame('Split Multi-Episode Files Always Wait The task', $rows['Split Multi-Episode Files'] ?? null);
+        self::assertSame('Join Video Parts Always Wait The task', $rows['Join Video Parts'] ?? null);
+        self::assertSame('Remux Wait When Unsure This setting', $rows['Remux'] ?? null);
+        self::assertCount(30, $rows);
+
+        $row = self::nodes($xpath, 'ancestor::div[contains(concat(" ", normalize-space(@class), " "), " settings-row ")][1]', $list)->item(0);
+        self::assertInstanceOf(DOMElement::class, $row);
+        self::assertStringContainsString(
+            '28 of the 30 tasks that have this option follow this setting, which is Wait When Unsure now, and 2 keep a value of their own.',
+            (string) preg_replace('/\s+/', ' ', $row->textContent),
+        );
+        $picker = self::nodes($xpath, './/div[@data-combo]', $row)->item(0);
+        self::assertInstanceOf(DOMElement::class, $picker);
+        $combo = json_decode($picker->getAttribute('data-combo'), true);
+        self::assertIsArray($combo);
+        self::assertSame('tasks.default_finished_output', $combo['name'] ?? null);
+        self::assertSame('wait-when-unsure', $combo['value'] ?? null);
     }
 
     /** Edit Tracks, which declares no value, is listed as following the switch, which is On. */

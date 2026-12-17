@@ -32,6 +32,7 @@ use App\Tasks\Execution\Support\TaskOptionApplier;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\Support\TaskTargetExpander;
 use App\Tasks\Execution\Support\WorkerBatchProgressListenerFactory;
+use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Plans\PlanInterface;
 use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\Scripts\ScriptTaskLoader;
@@ -138,6 +139,7 @@ final class BatchTaskAdapter implements ExecutableTask
         $this->runOptions->setStartedBySchedule($context->belongsToASchedule());
         $this->runOptions->setTriggerSource($context->getTriggerSource());
         $this->runOptions->setRetriedJobId($context->getRetryOfJobId());
+        $this->runOptions->setReplacedStagedIds(TaskJob::replacedStagedIdsOf($context->getConfig()));
         $this->runOptions->setReadsDetailedMediaInfoFirst($context->readsDetailedMediaInfoFirst());
         $this->runOptions->setRealRunOfJobId($context->getRealRunOfJobId());
 

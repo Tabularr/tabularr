@@ -66,7 +66,7 @@ final class ReorderFilesTest extends TestCase
     /** Whether Sonarr swapped the E03 and E04 files after the dialog opened, as a refresh from Sonarr records it. */
     private bool $refreshed = false;
 
-    /** Whether Auto-accept Output is on, so a joined file replaces its parts without waiting in Staged Files. */
+    /** Whether Finished Output is Install, so a joined file replaces its parts without waiting in Staged Files. */
     private bool $autoAccept = true;
 
     /** The series held back as matched only by search, by title id, with the providers that hold it. */
@@ -408,7 +408,7 @@ final class ReorderFilesTest extends TestCase
     /**
      * A join tells where the joined file is: Join Video Parts joins the parts after the rename, and
      * its own default keeps the joined file in Staged Files until the person accepts it, which comes
-     * after the Auto-accept Output setting, so the dialog never says the parts are joined when they
+     * after the Finished Output setting, so the dialog never says the parts are joined when they
      * wait for that, whatever the setting is.
      */
     public function testAJoinWhoseFileWaitsInStagedFilesSaysSo(): void
@@ -446,7 +446,7 @@ final class ReorderFilesTest extends TestCase
     private function stagedNote(): StagedOutputNote
     {
         $config = self::createStub(Config::class);
-        $config->method('settingBool')->willReturnCallback(fn(string $key): bool => $key === 'tasks.default_auto_accept' && $this->autoAccept);
+        $config->method('settingString')->willReturnCallback(fn(string $key): string => $key === 'tasks.default_finished_output' ? ($this->autoAccept ? 'install' : 'always-wait') : '');
 
         return new StagedOutputNote($config, new TaskRegistry());
     }

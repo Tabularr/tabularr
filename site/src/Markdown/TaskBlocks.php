@@ -128,7 +128,7 @@ final readonly class TaskBlocks
             default                                       => ['It changes each file where it stands.'],
         };
         if (!$system && ($changes['stages_output'] ?? false) === true) {
-            $sentences[] = 'With *Auto-accept Output* off, the new version waits in [Staged Files](/manual/tasks/staged-files) until you accept it.';
+            $sentences[] = 'With *Finished Output* set to Always Wait, the new version waits in [Staged Files](/manual/tasks/staged-files) until you accept it.';
         }
 
         $sentences[] = match (true) {

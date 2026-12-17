@@ -763,6 +763,14 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
                 <i class="<?= Icon::Undo->classes() ?>" aria-hidden="true"></i> Allow Again
             </button>
         <?php endif; ?>
+        <?php // A skip that left a timeline, such as a split nothing confirmed a cut of, opens it to set the cuts by hand.?>
+        <?php $skipTimeline = $status === 'skipped' && $origFileId > 0 && $report !== null && ($report->adjustment['kind'] ?? null) === 'timeline' ? Cast::toString($report->adjustment['label'] ?? '') : ''; ?>
+        <?php if ($skipTimeline !== ''): ?>
+            <button class="btn btn--sm btn--quiet" type="button" data-action="timeline.open-skipped" data-job-id="<?= $jobId ?>" data-file-id="<?= $origFileId ?>"
+                    data-tooltip="Set the cuts on a timeline of the file, and split it there">
+                <i class="<?= Icon::StagedAdjust->classes() ?>" aria-hidden="true"></i> <?= ViewEscape::escape($skipTimeline) ?>
+            </button>
+        <?php endif; ?>
         <?php if ($compareUrl !== ''): ?>
             <button class="btn btn--ghost btn--icon btn--quiet" type="button"
                     data-tooltip="<?= ViewEscape::escape($compareTitle) ?>"

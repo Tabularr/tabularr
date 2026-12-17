@@ -2676,7 +2676,7 @@ describe('the title rows of a right-click menu', () => {
         showContextMenu(20, 20, [7], 'E09.mkv');
         await vi.waitFor(() => expect(document.querySelector('[data-title-slot]')).toBeNull());
 
-        expect(submenuLabels('Edit')).toEqual(['Tracks', 'Subtitles', 'Release Info', '--', 'Title Metadata Choices…', 'Title Tags…', 'Title in Sonarr Main…']);
+        expect(submenuLabels('Edit')).toEqual(['Tracks', 'Subtitles', 'Release Info', 'Episode Cuts', '--', 'Title Metadata Choices…', 'Title Tags…', 'Title in Sonarr Main…']);
     });
 
     /**
@@ -2814,7 +2814,7 @@ describe('the title rows of a right-click menu', () => {
         showContextMenu(20, 20, [7], 'E09.mkv');
         await vi.waitFor(() => expect(document.querySelector('[data-title-slot]')).toBeNull());
 
-        expect(submenuLabels('Edit')).toEqual(['Tracks', 'Subtitles', 'Release Info', '--', 'Title Metadata Choices…', 'Metadata Matches…', 'Title Tags…', 'Title in Sonarr Main…']);
+        expect(submenuLabels('Edit')).toEqual(['Tracks', 'Subtitles', 'Release Info', 'Episode Cuts', '--', 'Title Metadata Choices…', 'Metadata Matches…', 'Title Tags…', 'Title in Sonarr Main…']);
         document.querySelector('[data-action="metadata-matches"]').dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true}));
         expect(load).toHaveBeenCalledWith('/partials/ctx-dialog/metadata-matches?title_id=42');
     });
@@ -2869,7 +2869,7 @@ describe('the title rows of a right-click menu', () => {
             '--', '# Title', 'Title', 'Title and Year', 'Track Title',
             '--', '# Table', 'Row as JSON', 'Rows as Text',
         ]);
-        expect(submenuLabels('Edit')).toEqual(['Tracks', 'Subtitles', 'Release Info', '--', 'Title Metadata Choices…', 'Title Tags…']);
+        expect(submenuLabels('Edit')).toEqual(['Tracks', 'Subtitles', 'Release Info', 'Episode Cuts', '--', 'Title Metadata Choices…', 'Title Tags…']);
     });
 
     it('copies a track\'s MusicBrainz links in their own group, never showing them, and an album\'s once', async () => {

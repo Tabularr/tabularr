@@ -29,6 +29,7 @@ use App\Core\Database\Migration\Steps\V303RenameFilesTaskName;
 use App\Core\Database\Migration\Steps\V310EpisodeOrderGroupRules;
 use App\Core\Database\Migration\Steps\V326TaskDefaultsMatchTheirNames;
 use App\Core\Database\Migration\Steps\V337SavedRunsWriteTheirLogFile;
+use App\Core\Database\Migration\Steps\V343FinishedOutputValues;
 use App\Core\Http\RequestJson;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -137,7 +138,7 @@ class SettingsBundleService
     private const array MERGE_SETTINGS = [MetadataSourcePrecedence::SETTING_KEY, MetadataSourcePrecedence::FIELD_SETTING_KEY, 'metadata.use_original_title'];
 
     /** The format this class writes. {@see importBundle()} still reads version 1. */
-    public const int BUNDLE_VERSION = 20;
+    public const int BUNDLE_VERSION = 21;
 
     /**
      * The format a sealed file declares outside its ciphertext. It is above every plain
@@ -238,6 +239,13 @@ class SettingsBundleService
      * turned it on in the stored ones.
      */
     private const int LOG_FILE_VERSION = 20;
+
+    /**
+     * The first format written after Auto-accept Output became Finished Output. An older file
+     * holds the switch, so its setting, presets, and schedules arrive with Finished Output in its
+     * place, on as Install and off as Always Wait, as schema step V343 moved the stored ones.
+     */
+    private const int FINISHED_OUTPUT_VERSION = 21;
 
     /**
      * Marks a bundle whose task preset descriptions a person wrote. A bundle without it holds
@@ -981,6 +989,9 @@ class SettingsBundleService
         if (is_array($taskPresetRows) && $version < self::LOG_FILE_VERSION) {
             $taskPresetRows = self::withLogFiles($taskPresetRows);
         }
+        if (is_array($taskPresetRows) && $version < self::FINISHED_OUTPUT_VERSION) {
+            $taskPresetRows = self::withFinishedOutput($taskPresetRows);
+        }
         if (is_array($taskPresetRows)) {
             $taskPresetRows = self::withoutWordCounts($taskPresetRows);
         }
@@ -1036,6 +1047,9 @@ class SettingsBundleService
             }
             if ($version < self::LOG_FILE_VERSION) {
                 $scheduleRows = self::withLogFiles($scheduleRows);
+            }
+            if ($version < self::FINISHED_OUTPUT_VERSION) {
+                $scheduleRows = self::withFinishedOutput($scheduleRows);
             }
             $scheduleRows = self::withoutWordCounts($scheduleRows);
             $scheduleSplit = V254TaskCatalogNames::splitFileRows(array_values($scheduleRows), 'schedule_name', $version >= self::PRESET_UIDS_VERSION, $tagSplit['index'], false);
@@ -1837,6 +1851,29 @@ class SettingsBundleService
     }
 
     /**
+     * The task preset or schedule rows of a file older than {@see FINISHED_OUTPUT_VERSION}, with
+     * Finished Output in place of the Auto-accept Output switch, as schema step V343 moved it.
+     *
+     * @param array<mixed> $rows
+     * @return list<mixed>
+     */
+    private static function withFinishedOutput(array $rows): array
+    {
+        return array_map(static function (mixed $row): mixed {
+            if (!is_array($row)) {
+                return $row;
+            }
+            foreach (['options', 'config'] as $field) {
+                if (is_array($row[$field] ?? null) && !array_is_list($row[$field])) {
+                    $row[$field] = V343FinishedOutputValues::options(Cast::toStringKeyedArray($row[$field]));
+                }
+            }
+
+            return $row;
+        }, array_values($rows));
+    }
+
+    /**
      * The task preset or schedule rows of a file older than {@see LOG_FILE_VERSION}, with Write to
      * Log File on where it holds the old default, as schema step V337 turned it on in a stored row.
      *
@@ -2320,6 +2357,10 @@ class SettingsBundleService
                 V160MediaTableSettings::currentKey(trim(Cast::toString($row['key'] ?? ''))),
                 Cast::toString($row['value'] ?? ''),
             ));
+            // A bundle written before V343 holds the Auto-accept Output switch.
+            if ($version < self::FINISHED_OUTPUT_VERSION) {
+                [$key, $bundledValue] = V343FinishedOutputValues::setting($key, $bundledValue);
+            }
             if ($key === '') {
                 continue;
             }

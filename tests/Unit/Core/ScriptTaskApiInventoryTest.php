@@ -84,6 +84,8 @@ final class ScriptTaskApiInventoryTest extends TestCase
         \App\Tasks\Batch\Results\TrackLabels::class,
         \App\Tasks\Contracts\ReadsConnections::class,
         \App\Tasks\Contracts\Schedulable::class,
+        \App\Tasks\Contracts\StagedAdjustment::class,
+        \App\Tasks\Contracts\StagedAdjustmentKind::class,
         \App\Tasks\Contracts\Task::class,
         \App\Tasks\Contracts\Triggerable::class,
         \App\Tasks\Execution\Models\TaskResultProfile::class,

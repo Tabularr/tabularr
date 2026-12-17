@@ -287,7 +287,7 @@ final class RemoveAssTagsTest extends TestCase
         $taskOptions->initialize($options);
         $config = self::createStub(Config::class);
         $options = new RunOptions([]);
-        $options->setScriptDefaults(['auto_accept' => !$stage, 'dry_run' => $dry]);
+        $options->setScriptDefaults(['finished_output' => $stage ? 'always-wait' : 'install', 'dry_run' => $dry]);
         $config->method('runOptions')->willReturn($options);
         $config->method('getTrashDir')->willReturn($root . '/trash');
         $temp = self::createStub(OutputTempPathProvider::class);
@@ -328,7 +328,7 @@ final class RemoveAssTagsTest extends TestCase
         touch($path, 1000000000);
         $config = self::createStub(Config::class);
         $options = new RunOptions([]);
-        $options->setScriptDefaults(['dry_run' => $dry, 'auto_accept' => true]);
+        $options->setScriptDefaults(['dry_run' => $dry, 'finished_output' => 'install']);
         $config->method('runOptions')->willReturn($options);
         $track = new SubtitleTrack();
         $track->setId(2);

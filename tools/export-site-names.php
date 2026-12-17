@@ -21,6 +21,7 @@ use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Utils\TitleCase;
 use App\Kernel\Definitions\ConnectionsDefinitions;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Execution\TaskRegistry;
 use App\Web\Config\AppDestination;
 use App\Web\Config\Icon;
@@ -161,13 +162,21 @@ function site_app_names(string $repository): array
  * Metadata Matches is named with its area's short name, such as Title: Missing TVDB, a half of a No
  * Match page with its page first, such as Episode: No Match (Wrong Order), and the button that opens
  * it says Open before that name, so each view's name is built from its area, its term, and a
- * provider or a side.
+ * provider or a side. The buttons of a timeline dialog, such as Add Cut, name the mark of the task
+ * that declares the timeline, so each is built from that word.
  *
  * @return list<string>
  */
 function site_built_names(): array
 {
     $names = [];
+    foreach ((new TaskRegistry())->all() as $definition) {
+        $adjustment = $definition->stagedAdjustment();
+        if ($adjustment?->kind === StagedAdjustmentKind::Timeline) {
+            $mark = ucfirst($adjustment->text('mark'));
+            array_push($names, 'Play Around the ' . $mark, 'Add ' . $mark, 'Remove ' . $mark);
+        }
+    }
     foreach (ConnectionRole::cases() as $role) {
         foreach ([$role->label(), $role->pluralLabel()] as $name) {
             $names[] = $name;

@@ -496,10 +496,11 @@ final class SettingsRegistry
         // suggests. Off, because a rename is a second change the user did not make. See
         // docs/MEDIA_MANAGERS.md "Rescan and rename".
         'tasks.default_rename_in_media_manager' => ['type' => 'bool', 'category' => 'tasks', 'default' => '0', 'store' => self::STORE_DB],
-        // On installs a verified output at once. Off holds it in Staged Files for review. A
-        // task may default to off, as Split Multi-Episode Files does. See
+        // What a verified output does, a FinishedOutput value: install at once, always wait in
+        // Staged Files for review, or wait only when the task is unsure of it. A task may
+        // declare its own value, as Split Multi-Episode Files declares Always Wait. See
         // docs/TASK_ENGINE.md "Staged output".
-        'tasks.default_auto_accept' => ['type' => 'bool', 'category' => 'tasks', 'default' => '1', 'store' => self::STORE_DB],
+        'tasks.default_finished_output' => ['type' => 'string', 'category' => 'tasks', 'default' => 'install', 'store' => self::STORE_DB],
         'tasks.default_delay_seconds' => ['type' => 'int', 'category' => 'tasks', 'default' => '0', 'store' => self::STORE_DB, 'min' => 0, 'max' => 3600, 'advanced' => true],
         'tasks.default_file_time_limit_seconds' => ['type' => 'int', 'category' => 'tasks', 'default' => '3600', 'store' => self::STORE_DB, 'min' => 0, 'max' => 604800, 'advanced' => true],
         'tasks.default_run_time_limit_seconds' => ['type' => 'int', 'category' => 'tasks', 'default' => '0', 'store' => self::STORE_DB, 'min' => 0, 'max' => 604800, 'advanced' => true],

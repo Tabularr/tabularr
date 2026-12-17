@@ -54,9 +54,9 @@ A synced subtitle waits on {page:NewSubtitles} until you mark it as checked, als
 
 ### Undo
 
-With *Auto-accept Output* off, the retimed subtitle waits in [Staged Files](/manual/tasks/staged-files) and the original stays in place and in use. *Accept* writes it over the original, and *Reject* moves it to the trash, so nothing has changed.
+With *Finished Output* at *Always Wait*, the retimed subtitle waits in [Staged Files](/manual/tasks/staged-files) and the original stays in place and in use. *Accept* writes it over the original, and *Reject* moves it to the trash, so nothing has changed.
 
-With *Auto-accept Output* on, the task copies the original subtitle to [the trash](/manual/tasks/trash) before it writes, and [File History](/manual/tasks/file-history) records the edit as the next version of the subtitle. *Restore* there puts the original back while the trash keeps the copy.
+Unless *Finished Output* is *Always Wait*, the task copies the original subtitle to [the trash](/manual/tasks/trash) before it writes, and [File History](/manual/tasks/file-history) records the edit as the next version of the subtitle. *Restore* there puts the original back while the trash keeps the copy.
 
 ## What it needs
 
@@ -80,7 +80,7 @@ Each speed names the frame rate the subtitle was timed for, then the video's. A 
 
 A skipped file is left byte for byte as it was.
 
-A subtitle with a second name on disk, such as a file Sonarr hard-linked from its downloads, follows *Hard-Linked Files* on {page:Settings.Tasks}. At the default, *Edit a Copy*, the task gives the subtitle its own copy before it writes, so the other name keeps the original. *Skip* leaves the file with "The hard-linked file was skipped, because Hard-Linked Files is set to Skip", and the next run tries it again. *Edit in Place* changes both names. With *Auto-accept Output* off, accepting the staged file replaces the subtitle and leaves the other name as it was.
+A subtitle with a second name on disk, such as a file Sonarr hard-linked from its downloads, follows *Hard-Linked Files* on {page:Settings.Tasks}. At the default, *Edit a Copy*, the task gives the subtitle its own copy before it writes, so the other name keeps the original. *Skip* leaves the file with "The hard-linked file was skipped, because Hard-Linked Files is set to Skip", and the next run tries it again. *Edit in Place* changes both names. With *Finished Output* at *Always Wait*, accepting the staged file replaces the subtitle and leaves the other name as it was.
 
 ## What overrides it
 

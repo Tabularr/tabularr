@@ -84,11 +84,11 @@ The track editor asks before *Apply Edits* removes a track, as [Removing tracks]
 
 ### Undo
 
-A rewrite, which removing or reordering tracks and any MP4 edit is, waits in [Staged Files](/manual/tasks/staged-files) when *Auto-accept Output* is off, which the track editor says beside *Apply*. *Reject* moves it to the trash, or deletes it when no trash is set. Once installed, the old file is in [the trash](/manual/tasks/trash) with every track it had. Its [File History](/manual/tasks/file-history) shows the change, and *Restore* on the old version puts it back.
+A rewrite, which removing or reordering tracks and any MP4 edit is, waits in [Staged Files](/manual/tasks/staged-files) when *Finished Output* is *Always Wait*, which the track editor says beside *Apply*. *Reject* moves it to the trash, or deletes it when no trash is set. Once installed, the old file is in [the trash](/manual/tasks/trash) with every track it had. Its [File History](/manual/tasks/file-history) shows the change, and *Restore* on the old version puts it back.
 
 A converted video is a rewrite too: the original goes to the trash, and the MKV beside it keeps its filename with the extension `.mkv`.
 
-An in-place edit of an MKV keeps no copy of the file. It changes the file at once, even with *Auto-accept Output* off, and nothing goes to *Staged Files* or the trash. The run stores the languages, titles, and flags it changed, and *Restore* on the old version in *File History* writes them back with mkvpropedit. The file keeps its current name.
+An in-place edit of an MKV keeps no copy of the file. It changes the file at once, whatever *Finished Output* says, and nothing goes to *Staged Files* or the trash. The run stores the languages, titles, and flags it changed, and *Restore* on the old version in *File History* writes them back with mkvpropedit. The file keeps its current name.
 
 *Restore* refuses, and its tooltip says why, when:
 
@@ -114,7 +114,7 @@ The edit lives in the track editor or in the presets, not in an option of the ta
 
 The option is off by default. The task writes MKV, MP4, and M4V files. When the option is on, a video in another container that Tabularr can convert, such as an AVI, a MOV, or a WebM, is converted to MKV and edited in the same run, as {task:4c0462e8} converts it: the picture and the sound are copied without encoding them again, and the text subtitles of an MP4 become SRT. An MP4 or M4V is converted only when it cannot hold the edit, because the edit would leave a kind of track with no *Default* track.
 
-Only a video that the edit changes is converted, so a second run finds the MKV with its tracks as the presets leave them and changes nothing. A sound file, a subtitle file, and the folders and images of a disc are never converted. A WMV, an ASF, and a DV file cannot be converted, so the task skips such a video and says so. When the conversion leaves out a track that mkvmerge cannot read, the MKV waits in [Staged Files](/manual/tasks/staged-files), whatever *Auto-accept Output* says, and the original stays where it is.
+Only a video that the edit changes is converted, so a second run finds the MKV with its tracks as the presets leave them and changes nothing. A sound file, a subtitle file, and the folders and images of a disc are never converted. A WMV, an ASF, and a DV file cannot be converted, so the task skips such a video and says so. When the conversion leaves out a track that mkvmerge cannot read, the MKV waits in [Staged Files](/manual/tasks/staged-files), whatever *Finished Output* says, and the original stays where it is.
 
 A run over a folder then also takes the videos in those containers, unless you changed *Required Extensions*, which then decides alone. The run says how many videos it converts, and a dry run how many it would, and the row of each such file in the task monitor says it was converted.
 
@@ -174,7 +174,7 @@ A run can start long after you chose *Apply*. Before it writes, it compares the 
 
 ### An in-place edit does not wait for Accept
 
-A language, title, or flag change on an MKV is written by mkvpropedit at once, even with *Auto-accept Output* off, because the file is edited where it stands. Run a dry run first to see what a preset would change. *Restore* in *File History* writes the old values back, as [Undo](#undo) describes.
+A language, title, or flag change on an MKV is written by mkvpropedit at once, whatever *Finished Output* says, because the file is edited where it stands. Run a dry run first to see what a preset would change. *Restore* in *File History* writes the old values back, as [Undo](#undo) describes.
 
 ### Restore refuses a file that changed
 

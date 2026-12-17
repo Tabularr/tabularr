@@ -44,14 +44,14 @@ The task removes the delay from the container. It puts that much near-silent sou
    - the file's length is within *Output Duration Tolerance* plus the delay of the original
 
    A file that fails the check goes to the trash for you to look at, with `FAILED` in its name, and the original stays. {page:Settings.Trash} lists it as *Failed output*, and it expires with the rest of the trash.
-10. With *Convert Video to MKV*, a file that lost a track mkvmerge cannot read, such as the QuickTime text of a MOV file, waits in *Staged Files* even with *Auto-accept Output* on, and its row says "mkvmerge left out 1 subtitle track".
-11. With *Auto-accept Output* on, the new file takes the old one's place and the old one goes to the trash.
+10. With *Convert Video to MKV*, a file that lost a track mkvmerge cannot read, such as the QuickTime text of a MOV file, waits in *Staged Files* whatever *Finished Output* says, and its row says "mkvmerge left out 1 subtitle track".
+11. Unless *Finished Output* is *Always Wait*, the new file takes the old one's place and the old one goes to the trash.
 
 The task monitor reports "Removed a 0.5 s audio delay". With *Convert Video to MKV*, it reports "Fixed the audio delay and converted to MKV".
 
 ### Undo
 
-With *Auto-accept Output* off, the new file waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash.
+With *Finished Output* at *Always Wait*, the new file waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash.
 
 Once installed, the old file is in [the trash](/manual/tasks/trash) with its delay and its original audio. Its [File History](/manual/tasks/file-history) shows the change, and *Restore* on the old version puts it back.
 

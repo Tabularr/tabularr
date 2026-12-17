@@ -6,6 +6,7 @@ namespace App\Tasks\Batch\Results;
 
 use App\Core\Models\Result;
 use App\Core\ScriptTaskApi;
+use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 use App\Core\Utils\VisibleText;
 use App\Library\Files\WrittenStamp;
@@ -75,12 +76,18 @@ final readonly class FileReport
      * series a row of a task that works on whole titles stands for, and the monitor shows it in
      * place of the file's name. It is empty for a row that stands for its file.
      *
+     * `adjustment` is what the adjustment a task's #[Task] attribute declares reads to open on the
+     * file, such as a split's timeline with its cuts and the candidates the detection found, and
+     * the Staged Files page and the task monitor show nothing of it themselves. It is empty for a
+     * file whose task offers no adjustment.
+     *
      * `written` is the time and size of the file a row that stands for no library file wrote,
      * such as Write NFO Files' row of a `tvshow.nfo`, read right after the write. The task
      * monitor's Written File dialog compares the file with it, and it is null for every other
      * report.
      *
      * @param list<FileReportDetail> $details
+     * @param array<string, mixed> $adjustment
      */
     public function __construct(
         public string $summary,
@@ -88,6 +95,7 @@ final readonly class FileReport
         public string $code = '',
         public string $subject = '',
         public ?WrittenStamp $written = null,
+        public array  $adjustment = [],
     ) {}
 
     /**
@@ -137,24 +145,34 @@ final readonly class FileReport
 
     public function withDetail(FileReportDetail $detail): self
     {
-        return new self($this->summary, [...$this->details, $detail], $this->code, $this->subject, $this->written);
+        return new self($this->summary, [...$this->details, $detail], $this->code, $this->subject, $this->written, $this->adjustment);
     }
 
     public function withCode(string $code): self
     {
-        return new self($this->summary, $this->details, $code, $this->subject, $this->written);
+        return new self($this->summary, $this->details, $code, $this->subject, $this->written, $this->adjustment);
     }
 
     /** The report of a row that stands for `$subject`, such as a whole series, rather than for its file. */
     public function withSubject(string $subject): self
     {
-        return new self($this->summary, $this->details, $this->code, trim($subject), $this->written);
+        return new self($this->summary, $this->details, $this->code, trim($subject), $this->written, $this->adjustment);
     }
 
     /** The report of a row that wrote the file it stands for, with the file's time and size right after the write. */
     public function withWritten(?WrittenStamp $written): self
     {
-        return new self($this->summary, $this->details, $this->code, $this->subject, $written);
+        return new self($this->summary, $this->details, $this->code, $this->subject, $written, $this->adjustment);
+    }
+
+    /**
+     * The report with what the task's adjustment opens on, such as a split's timeline.
+     *
+     * @param array<string, mixed> $adjustment
+     */
+    public function withAdjustment(array $adjustment): self
+    {
+        return new self($this->summary, $this->details, $this->code, $this->subject, $this->written, $adjustment);
     }
 
     /**
@@ -190,6 +208,7 @@ final readonly class FileReport
             ...($this->code !== '' ? ['code' => $this->code] : []),
             ...($this->subject !== '' ? ['subject' => $this->subject] : []),
             ...($this->written !== null ? ['written' => $this->written->toStored()] : []),
+            ...($this->adjustment !== [] ? ['adjustment' => $this->adjustment] : []),
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
 
         return $json === null ? '{"v":1,"summary":"","details":[]}' : $json;
@@ -224,6 +243,7 @@ final readonly class FileReport
             is_string($data['code'] ?? null) ? $data['code'] : '',
             is_string($data['subject'] ?? null) ? $data['subject'] : '',
             WrittenStamp::fromStored($data['written'] ?? null),
+            is_array($data['adjustment'] ?? null) ? Cast::toStringKeyedArray($data['adjustment']) : [],
         );
     }
 }
