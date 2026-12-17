@@ -83,11 +83,11 @@ The background read never runs while a library scan runs, so it never slows a sc
 ## Examples
 
 ```text title="Closing line"
-Detailed MediaInfo read for 3,125 files: 3,125 read, 0 failed, and 0 left as they are.
+3,125 files read.
 ```
 
 ```text title="Closing line of a run during which a network share stopped answering"
-Detailed MediaInfo read for 378 files: 33 read, 0 failed, and 345 left as they are. /media/share stopped answering for 2 minutes, so the 345 files under it were left for the next run.
+345 were left as they were. /media/share stopped answering for 2 minutes, so the 345 files under it were left for the next run. 33 of 378 files read.
 ```
 
 ```text title="Closing line of a run a library scan interrupted"

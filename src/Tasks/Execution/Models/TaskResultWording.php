@@ -135,6 +135,35 @@ final readonly class TaskResultWording
         return CountFormatter::noun($count, $one, $many);
     }
 
+    /**
+     * A count of what the run's rows stand for beside a verb, as "1 file modified", "9 files
+     * modified", or "32 posters saved".
+     */
+    public function itemsDone(int $count, string $verb): string
+    {
+        return $this->items($count) . ' ' . $verb;
+    }
+
+    /**
+     * A part of a whole beside a verb, as "3 of 10 files modified" or "1 of 12 titles changed",
+     * collapsing to "10 files modified" when the part is the whole, which is the most common
+     * case. A task that counts in its own noun, as "2 title folders renamed", leaves the whole
+     * out, because the whole counts the files it read. A user task's results and a system task's
+     * count are both worded here, so the two cannot drift apart.
+     */
+    public function partOfWhole(int $part, int $whole, string $verb): string
+    {
+        $counted = $this->counted(CountFormatter::format($part), $part);
+        if ($counted !== '') {
+            return $counted . ' ' . $verb;
+        }
+        if ($part >= $whole) {
+            return $this->itemsDone($whole, $verb);
+        }
+
+        return CountFormatter::format($part) . ' of ' . $this->items($whole) . ' ' . $verb;
+    }
+
     /** What happened to the run's blocked rows, as "not locked", or "blocked" for a task that declares nothing. */
     public function blockedWords(): string
     {
@@ -184,7 +213,8 @@ final readonly class TaskResultWording
     ): self {
         $processed = trim($processedVerb);
         if ($processed === '') {
-            $processed = $profile === TaskResultProfile::Finder ? self::DEFAULT_FINDER_PROCESSED : self::DEFAULT_PROCESSED;
+            // A system task counts what it checked, as "3 of 12 checked" while it runs.
+            $processed = $profile === TaskResultProfile::Finder || $profile === TaskResultProfile::System ? self::DEFAULT_FINDER_PROCESSED : self::DEFAULT_PROCESSED;
         }
 
         $noun = trim($resultWords[self::WORD_NOUN] ?? '');

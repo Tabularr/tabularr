@@ -114,5 +114,5 @@ With {setting:backups.export_library_list} on, a failed list never fails the bac
 A library on 2026-11-15, written in about 3 seconds. The folder is shortened here.
 
 ```text title="Closing line"
-Library list for 2026-11-15 written to /data/library-lists/library-list-20261116-052711: 13,800 titles and 138,000 files, 6.93 MB.
+Wrote the library list for 2026-11-15 to /data/library-lists/library-list-20261116-052711, 6.93 MB, with 138,000 files. 13,800 titles listed.
 ```

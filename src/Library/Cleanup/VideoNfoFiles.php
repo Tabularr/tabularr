@@ -12,6 +12,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\PathNormalizer;
+use App\Library\Extensions\FileTypeService;
 use App\Library\Rename\SidecarFiles;
 
 /**
@@ -20,8 +21,9 @@ use App\Library\Rename\SidecarFiles;
  * An NFO file named for the video, as `Sintel (2010).nfo` beside `Sintel (2010).mkv` or an
  * episode's own NFO file, belongs to that video alone. A `movie.nfo` describes the film its
  * folder holds, so it belongs to the folder's last video: it goes with the video only when no
- * other video stays in the folder, and an NFO file beside a video that stays never moves. A
- * `tvshow.nfo` or a `season.nfo` describes a series or a season, never one video.
+ * other video stays in the folder, and an NFO file beside a video that stays never moves. A disc
+ * image counts as a video here. A `tvshow.nfo` or a `season.nfo` describes a series or a season,
+ * never one video.
  */
 final class VideoNfoFiles
 {
@@ -37,12 +39,12 @@ final class VideoNfoFiles
      */
     public static function belongingTo(string $videoName, array $folderNames): array
     {
-        if (!SidecarFiles::isVideo($videoName)) {
+        if (!self::isFilm($videoName)) {
             return [];
         }
         $lastVideo = true;
         foreach ($folderNames as $name) {
-            if ($name !== $videoName && SidecarFiles::isVideo($name)) {
+            if ($name !== $videoName && self::isFilm($name)) {
                 $lastVideo = false;
                 break;
             }
@@ -54,6 +56,19 @@ final class VideoNfoFiles
             static fn(string $name): bool => NfoWriteGate::names($name)
                 && (in_array($name, $named, true) || ($lastVideo && strcasecmp($name, self::MOVIE_NFO) === 0)),
         ));
+    }
+
+    /**
+     * Whether the file is a video or a disc image, which the media managers, Jellyfin, and Emby
+     * hold as an episode or a film, so it owns NFO files and keeps a folder's `movie.nfo` while it
+     * stays.
+     */
+    private static function isFilm(string $name): bool
+    {
+        $dot = strrpos($name, '.');
+        $category = $dot !== false && $dot > 0 ? FileTypeService::getCategory(substr($name, $dot + 1)) : '';
+
+        return $category === FileTypeService::CATEGORY_VIDEO || $category === FileTypeService::CATEGORY_DISC;
     }
 
     /**

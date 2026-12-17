@@ -29,6 +29,8 @@ final class VideoNfoFilesTest extends TestCase
         yield 'an episode takes its own NFO' => ['Show - S01E01.mkv', ['Show - S01E01.nfo', 'Show - S01E02.mkv', 'Show - S01E02.nfo', 'season.nfo'], ['Show - S01E01.nfo']];
         yield 'the last episode leaves the series NFO files' => ['Show - S01E01.mkv', ['tvshow.nfo', 'season.nfo'], []];
         yield 'a subtitle takes no NFO file' => ['Sintel (2010).en.srt', ['movie.nfo'], []];
+        yield 'a version leaves movie.nfo to a disc image that stays' => ['Film [1080p].mkv', ['Film [DVD].iso', 'Film [1080p].nfo', 'Film [DVD].nfo', 'movie.nfo'], ['Film [1080p].nfo']];
+        yield 'a disc image takes its NFO files' => ['Film (2010).iso', ['Film (2010).nfo', 'movie.nfo'], ['Film (2010).nfo', 'movie.nfo']];
     }
 
     /**

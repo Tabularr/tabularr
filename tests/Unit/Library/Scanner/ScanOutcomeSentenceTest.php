@@ -60,12 +60,12 @@ final class ScanOutcomeSentenceTest extends TestCase
         $stats->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('plex'), 1, 2, 1));
 
         self::assertSame(
-            'Completed: 48 files checked against NFO files, 1 corrected; 120 titles checked against Sonarr, none corrected; '
+            '48 files checked against NFO files, 1 corrected; 120 titles checked against Sonarr, none corrected; '
                 . '1 title checked against Plex, 1 corrected, 2 could not be checked.',
             ScanOutcomeSentence::forStats($stats),
         );
         $stats->incrementUnownedFiles();
-        self::assertStringStartsWith('Completed: 48 files checked against NFO files, 1 corrected; 120 titles checked against Sonarr, none corrected; 1 title checked against Plex, 1 corrected, 2 could not be checked, but 1 file was not indexed', (string) ScanOutcomeSentence::forStats($stats));
+        self::assertStringStartsWith('48 files checked against NFO files, 1 corrected; 120 titles checked against Sonarr, none corrected; 1 title checked against Plex, 1 corrected, 2 could not be checked, but 1 file was not indexed', (string) ScanOutcomeSentence::forStats($stats));
     }
 
     /**
@@ -83,7 +83,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         $stats->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('sonarr'), 3, 0, 0));
 
         self::assertSame(
-            'Completed: 4 files checked on disk, 1 changed; 3 titles checked against Sonarr, none corrected.',
+            '4 files checked on disk, 1 changed; 3 titles checked against Sonarr, none corrected.',
             ScanOutcomeSentence::forStats($stats),
         );
 
@@ -91,7 +91,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         $clean->recordRecheck();
         $clean->incrementTotalScanned();
 
-        self::assertSame('Completed: 1 file checked on disk, none changed; no source had anything to check.', ScanOutcomeSentence::forStats($clean));
+        self::assertSame('1 file checked on disk, none changed; no source had anything to check.', ScanOutcomeSentence::forStats($clean));
     }
 
     /**
@@ -105,7 +105,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         $stats->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('sonarr'), 22, 0, 0));
         $stats->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('lidarr'), 0, 0, 0));
 
-        self::assertSame('Completed: 22 titles checked against Sonarr, none corrected.', ScanOutcomeSentence::forStats($stats));
+        self::assertSame('22 titles checked against Sonarr, none corrected.', ScanOutcomeSentence::forStats($stats));
     }
 
     /**
@@ -121,7 +121,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         $stats->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('thetvdb'), 0, 12, 0, MetadataProviderFailure::Unreachable));
 
         self::assertSame(
-            'Completed: no title checked against TVDB, 12 could not be checked, and the rest were not checked, because no answer '
+            'No title checked against TVDB, 12 could not be checked, and the rest were not checked, because no answer '
                 . 'arrived from TVDB, so the next Deep Scan & Update checks them; '
                 . '40 titles checked against TMDB, none corrected, and the rest were not checked, because TMDB still answered '
                 . 'that it had too many requests after every retry, so the next Deep Scan & Update checks them.',
@@ -132,7 +132,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         $empty->recordRecheck();
         $empty->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('thetvdb'), 0, 0, 0, MetadataProviderFailure::Unreachable));
         self::assertSame(
-            'Completed: no title checked against TVDB, because no answer arrived from TVDB, so the next Deep Scan & Update checks its titles.',
+            'No title checked against TVDB, because no answer arrived from TVDB, so the next Deep Scan & Update checks its titles.',
             ScanOutcomeSentence::forStats($empty),
         );
     }
@@ -166,7 +166,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         $stats->recordWalkWaits(['/mnt/nfs' => 254.4, '/mnt/smb' => 61.0]);
 
         self::assertSame(
-            'Completed, but /mnt/nfs did not answer for 4 minutes 14 seconds while the walk was in it, so the scan waited and went on once it answered. '
+            '/mnt/nfs did not answer for 4 minutes 14 seconds while the walk was in it, so the scan waited and went on once it answered. '
             . '/mnt/smb did not answer for 1 minute 1 second while the walk was in it, so the scan waited and went on once it answered.',
             ScanOutcomeSentence::forStats($stats),
         );
@@ -184,7 +184,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         $stats->recordWalkWaits(['/mnt/smb' => 61.0]);
 
         self::assertSame(
-            'Completed, but /mnt/nfs did not answer for 45 seconds when the scan began, so the scan waited and went on once it answered. '
+            '/mnt/nfs did not answer for 45 seconds when the scan began, so the scan waited and went on once it answered. '
             . '/mnt/smb did not answer for 1 minute 1 second while the walk was in it, so the scan waited and went on once it answered.',
             ScanOutcomeSentence::forStats($stats),
         );
@@ -195,7 +195,7 @@ final class ScanOutcomeSentenceTest extends TestCase
     {
         $sentence = (string) ScanOutcomeSentence::forStats($this->statsWithUnowned(3));
 
-        $this->assertStringStartsWith('Completed, but', $sentence);
+        $this->assertStringNotContainsString('Completed', $sentence, 'The status beside the line says the run completed.');
     }
 
     // One directory the filesystem showed twice
@@ -285,7 +285,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         $stats->recordRootsLostDuringScan(['/Volumes/Media'], 1642);
 
         self::assertSame(
-            'Completed, but /Volumes/Media stopped answering or emptied during the scan, so 1,642 files indexed there'
+            '/Volumes/Media stopped answering or emptied during the scan, so 1,642 files indexed there'
             . ' were kept and none marked missing. Scan again once it is back.',
             ScanOutcomeSentence::forStats($stats),
         );
@@ -302,7 +302,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         );
 
         self::assertSame(
-            'Completed, but /media/films/nas has nothing mounted on it, though /etc/fstab mounts a share there,'
+            '/media/films/nas has nothing mounted on it, though /etc/fstab mounts a share there,'
             . ' so 10 files indexed there were kept and none marked missing. Scan again once it is back.',
             ScanOutcomeSentence::forStats($stats),
         );
@@ -351,7 +351,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         $stats->recordTitlesLeftWithoutFiles(3);
 
         self::assertSame(
-            'Completed, but the files this scan placed in another title left 3 titles with no file at all. Nothing was removed,'
+            'The files this scan placed in another title left 3 titles with no file at all. Nothing was removed,'
             . ' because a title outlives the files that leave it. Remove Empty Titles in ' . SettingsPath::Database->value
             . ' lists them before it removes anything.',
             ScanOutcomeSentence::forStats($stats),
@@ -427,7 +427,7 @@ final class ScanOutcomeSentenceTest extends TestCase
             $this->statsWithSkippedRoots(['Z:/Videos/Anime']),
         );
 
-        $this->assertStringStartsWith('Completed, but', $sentence);
+        $this->assertStringNotContainsString('Completed', $sentence, 'The status beside the line says the run completed.');
         $this->assertStringContainsString('1 configured path was skipped', $sentence);
         // WHICH path is the only useful thing to say about it.
         $this->assertStringContainsString('Z:/Videos/Anime', $sentence);
@@ -470,7 +470,7 @@ final class ScanOutcomeSentenceTest extends TestCase
 
         $this->assertStringContainsString('1 configured path was skipped', $sentence);
         $this->assertStringContainsString('3 files were not indexed', $sentence);
-        $this->assertSame(1, substr_count($sentence, 'Completed, but'));
+        $this->assertStringNotContainsString('Completed', $sentence, 'The status beside the line says the run completed.');
     }
 
     /**
@@ -625,7 +625,7 @@ final class ScanOutcomeSentenceTest extends TestCase
 
         $sentence = (string) ScanOutcomeSentence::forStats($stats);
 
-        $this->assertSame(1, substr_count($sentence, 'Completed, but'));
+        $this->assertStringNotContainsString('Completed', $sentence, 'The status beside the line says the run completed.');
         $this->assertStringContainsString('1 configured path was skipped', $sentence);
         $this->assertStringContainsString('1 file was not indexed: no configured library path owns', $sentence);
         $this->assertStringContainsString('2 files were not indexed because their path', $sentence);
@@ -635,7 +635,7 @@ final class ScanOutcomeSentenceTest extends TestCase
     {
         $sentence = (string) ScanOutcomeSentence::forStats($this->statsWithMediaInfoFailures(11));
 
-        $this->assertStringStartsWith('Completed, but', $sentence);
+        $this->assertStringNotContainsString('Completed', $sentence, 'The status beside the line says the run completed.');
         $this->assertStringContainsString('11 indexed files have no media info', $sentence);
         // The distinction that matters: these were found, unlike the two clauses above.
         $this->assertStringContainsString('could not be read', $sentence);
@@ -677,7 +677,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         $this->assertStringContainsString('3 files were not indexed', $sentence);
         $this->assertStringContainsString('1 file was not indexed because its path', $sentence);
         $this->assertStringContainsString('11 indexed files have no media info', $sentence);
-        $this->assertSame(1, substr_count($sentence, 'Completed, but'));
+        $this->assertStringNotContainsString('Completed', $sentence, 'The status beside the line says the run completed.');
     }
 
     /** A scan runs several media-info passes; the sentence is about the whole run. */
@@ -704,7 +704,7 @@ final class ScanOutcomeSentenceTest extends TestCase
 
         $sentence = (string) ScanOutcomeSentence::forStats($stats);
 
-        $this->assertStringStartsWith('Completed, but', $sentence);
+        $this->assertStringNotContainsString('Completed', $sentence, 'The status beside the line says the run completed.');
         $this->assertStringContainsString('1 scanned folder is no longer on disk', $sentence);
         $this->assertStringContainsString('Z:/Videos/Anime/Second Time is a Charm (2019)', $sentence);
     }
@@ -787,7 +787,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         $this->assertStringContainsString('1 configured path was skipped', $sentence);
         $this->assertStringContainsString('1 scanned folder is no longer on disk', $sentence);
         $this->assertStringContainsString('left untouched, not removed', $sentence);
-        $this->assertSame(1, substr_count($sentence, 'Completed, but'));
+        $this->assertStringNotContainsString('Completed', $sentence, 'The status beside the line says the run completed.');
     }
 
     /** Nothing deleted is still the ordinary, silent run. */
@@ -804,7 +804,7 @@ final class ScanOutcomeSentenceTest extends TestCase
     // The finding this clause was added for: on TrueNAS, a library root owned by uid 3000
     // mode 0750 with the app running as 568. The walk stepped over it (correctly. One
     // unreadable share must not end the scan of every other), indexed nothing, and the
-    // task closed on "Completed: no files were found in the selected location" while
+    // task closed on "No files were found in the selected location" while
     // Status said "No problems detected".
 
     public function testAnUnreadableDirectoryIsNamedWithTheFix(): void
@@ -814,7 +814,7 @@ final class ScanOutcomeSentenceTest extends TestCase
 
         $sentence = (string) ScanOutcomeSentence::forStats($stats);
 
-        $this->assertStringStartsWith('Completed, but', $sentence);
+        $this->assertStringNotContainsString('Completed', $sentence, 'The status beside the line says the run completed.');
         $this->assertStringContainsString('1 folder could not be read', $sentence);
         $this->assertStringContainsString('(check ownership/permissions)', $sentence);
         $this->assertStringContainsString('/mnt/tank/media', $sentence);
@@ -919,7 +919,7 @@ final class ScanOutcomeSentenceTest extends TestCase
             (int) strpos($sentence, '3 files were not indexed'),
             (int) strpos($sentence, 'could not be read'),
         );
-        $this->assertSame(1, substr_count($sentence, 'Completed, but'));
+        $this->assertStringNotContainsString('Completed', $sentence, 'The status beside the line says the run completed.');
     }
 
     // A run that walked no files
@@ -951,7 +951,7 @@ final class ScanOutcomeSentenceTest extends TestCase
             new EnrichmentOutcome(ScanPhases::of('lidarr'), 0, 0, 0),
         ]));
 
-        $this->assertSame('Completed: 1 title refreshed from Sonarr, none changed.', $sentence);
+        $this->assertSame('1 title refreshed from Sonarr, none changed.', $sentence);
     }
 
     public function testEachPhaseThatTouchedSomethingIsNamedWithItsCounts(): void
@@ -963,7 +963,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         ]));
 
         $this->assertSame(
-            'Completed: 1 file refreshed from MediaInfo; 40 titles refreshed from Sonarr, 3 changed,'
+            '1 file refreshed from MediaInfo; 40 titles refreshed from Sonarr, 3 changed,'
             . ' 2 could not be refreshed; 1,204 titles refreshed from Plex.',
             $sentence,
         );
@@ -975,7 +975,7 @@ final class ScanOutcomeSentenceTest extends TestCase
             new EnrichmentOutcome(ScanPhases::of('radarr'), 0, 1, 0),
         ]));
 
-        $this->assertSame('Completed: 1 title could not be refreshed from Radarr.', $sentence);
+        $this->assertSame('1 title could not be refreshed from Radarr.', $sentence);
     }
 
     /**
@@ -991,7 +991,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         ]));
 
         self::assertSame(
-            'Completed: 1 title is not in Radarr; 40 titles refreshed from Sonarr, 3 changed, 2 could not be refreshed;'
+            '1 title is not in Radarr; 40 titles refreshed from Sonarr, 3 changed, 2 could not be refreshed;'
             . ' 1 title is not in Lab Sonarr; 1,200 titles are not in Anime Sonarr;'
             . ' 1 title could not be refreshed from Lidarr; 5 titles are not in Lidarr.',
             $sentence,
@@ -1020,30 +1020,30 @@ final class ScanOutcomeSentenceTest extends TestCase
         $none = static fn(string $connection, int $titles): UnlistedTitles => (new UnlistedTitles())->add($connection, $titles)->noteNone($connection);
         $sonarr = new EnrichmentOutcome(ScanPhases::of('sonarr'), 40, 0, 3);
 
-        yield 'none of any' => [[$radarr(0, $none('Lab Radarr', 12))], 'Completed, but Lab Radarr has none of the 12 titles Tabularr asked it about.'];
+        yield 'none of any' => [[$radarr(0, $none('Lab Radarr', 12))], 'Lab Radarr has none of the 12 titles Tabularr asked it about.'];
         yield 'none of any, beside a manager that has its own' => [
             [$sonarr, $radarr(0, $none('Lab Radarr', 1200))],
-            'Completed: 40 titles refreshed from Sonarr, 3 changed, but Lab Radarr has none of the 1,200 titles Tabularr asked it about.',
+            '40 titles refreshed from Sonarr, 3 changed, but Lab Radarr has none of the 1,200 titles Tabularr asked it about.',
         ];
         yield 'two managers' => [
             [$radarr(0, $none('Lab Radarr', 12)), new EnrichmentOutcome(ScanPhases::of('sonarr'), 0, 0, 0, unlisted: $none('Lab Sonarr', 14))],
-            'Completed, but Lab Radarr has none of the 12 titles Tabularr asked it about, and Lab Sonarr has none of the 14 titles Tabularr asked it about.',
+            'Lab Radarr has none of the 12 titles Tabularr asked it about, and Lab Sonarr has none of the 14 titles Tabularr asked it about.',
         ];
         yield 'one folder' => [
             [$radarr(10, (new UnlistedTitles())->add('Lab Radarr', 12, '/media/Kids')->noteSome('Lab Radarr', '/media/Movies')->noteFolder('Lab Radarr', '/media/Kids'))],
-            'Completed: 10 titles refreshed from Radarr, none changed, but Lab Radarr has none of the 12 titles in /media/Kids.',
+            '10 titles refreshed from Radarr, none changed, but Lab Radarr has none of the 12 titles in /media/Kids.',
         ];
         yield 'one folder and a title of another' => [
             [$radarr(10, (new UnlistedTitles())->add('Lab Radarr', 12, '/media/Kids')->add('Lab Radarr', 1, '/media/Movies')->noteSome('Lab Radarr', '/media/Movies')->noteFolder('Lab Radarr', '/media/Kids'))],
-            'Completed: 10 titles refreshed from Radarr, none changed; 1 title in another folder is not in Lab Radarr, but Lab Radarr has none of the 12 titles in /media/Kids.',
+            '10 titles refreshed from Radarr, none changed; 1 title in another folder is not in Lab Radarr, but Lab Radarr has none of the 12 titles in /media/Kids.',
         ];
         yield 'two folders' => [
             [$radarr(10, (new UnlistedTitles())->add('Lab Radarr', 12, '/media/Kids')->add('Lab Radarr', 15, '/media/Old')->noteSome('Lab Radarr', '/media/Movies')->noteFolder('Lab Radarr', '/media/Kids')->noteFolder('Lab Radarr', '/media/Old'))],
-            'Completed: 10 titles refreshed from Radarr, none changed, but Lab Radarr has none of the 27 titles in /media/Kids and /media/Old.',
+            '10 titles refreshed from Radarr, none changed, but Lab Radarr has none of the 27 titles in /media/Kids and /media/Old.',
         ];
         yield 'a run that could not read something else as well' => [
             [new EnrichmentOutcome(ScanPhases::of('plex'), 5, unreadPages: 2), $radarr(0, $none('Lab Radarr', 12))],
-            'Completed: 5 titles refreshed from Plex, but 2 pages that Plex was asked for could not be read, so the next run reads their libraries again.'
+            '5 titles refreshed from Plex, but 2 pages that Plex was asked for could not be read, so the next run reads their libraries again.'
             . ' Lab Radarr has none of the 12 titles Tabularr asked it about.',
         ];
     }
@@ -1067,20 +1067,20 @@ final class ScanOutcomeSentenceTest extends TestCase
         $kids = static fn(int $elsewhere): UnlistedTitles => (new UnlistedTitles())->add('Lab Radarr', 12, '/media/Kids')->noteSome('Lab Radarr', '/media/Movies')
             ->noteFolder('Lab Radarr', '/media/Kids')->noteElsewhere('Lab Radarr', '/media/Kids', $elsewhere, ['/movies/Kids']);
 
-        yield 'every title of one folder' => [[$radarr(0, $kids(12))], 'Completed, but Lab Radarr has the 12 titles in /media/Kids under another folder, /movies/Kids.'];
-        yield 'some titles of one folder' => [[$radarr(10, $kids(9))], 'Completed: 10 titles refreshed from Radarr, none changed, but Lab Radarr has 9 of the 12 titles in /media/Kids under another folder, /movies/Kids, and does not have the other 3.'];
+        yield 'every title of one folder' => [[$radarr(0, $kids(12))], 'Lab Radarr has the 12 titles in /media/Kids under another folder, /movies/Kids.'];
+        yield 'some titles of one folder' => [[$radarr(10, $kids(9))], '10 titles refreshed from Radarr, none changed, but Lab Radarr has 9 of the 12 titles in /media/Kids under another folder, /movies/Kids, and does not have the other 3.'];
         yield 'a whole connection' => [
             [$radarr(0, (new UnlistedTitles())->add('Lab Radarr', 12, '/media/Kids')->noteNone('Lab Radarr')->noteElsewhere('Lab Radarr', '', 12, ['/movies/Kids', '/movies/Old']))],
-            'Completed, but Lab Radarr has the 12 titles Tabularr asked it about under other folders, /movies/Kids and /movies/Old.',
+            'Lab Radarr has the 12 titles Tabularr asked it about under other folders, /movies/Kids and /movies/Old.',
         ];
         yield 'one folder under another path and one that cannot be told' => [
             [$radarr(10, $kids(12)->add('Lab Radarr', 15, '/media/Old')->noteFolder('Lab Radarr', '/media/Old'))],
-            'Completed: 10 titles refreshed from Radarr, none changed, but Lab Radarr has the 12 titles in /media/Kids under another folder, /movies/Kids.'
+            '10 titles refreshed from Radarr, none changed, but Lab Radarr has the 12 titles in /media/Kids under another folder, /movies/Kids.'
             . ' Lab Radarr has none of the 15 titles in /media/Old. The usual cause is a missing or wrong path mapping.',
         ];
         yield 'two managers' => [
             [$radarr(0, $kids(12)), new EnrichmentOutcome(ScanPhases::of('sonarr'), 0, 0, 0, unlisted: (new UnlistedTitles())->add('Lab Sonarr', 14, '/media/TV')->noteNone('Lab Sonarr')->noteElsewhere('Lab Sonarr', '', 14, ['/tv']))],
-            'Completed, but Lab Radarr has the 12 titles in /media/Kids under another folder, /movies/Kids. Lab Sonarr has the 14 titles Tabularr asked it about under another folder, /tv.',
+            'Lab Radarr has the 12 titles in /media/Kids under another folder, /movies/Kids. Lab Sonarr has the 14 titles Tabularr asked it about under another folder, /tv.',
         ];
     }
 
@@ -1089,7 +1089,7 @@ final class ScanOutcomeSentenceTest extends TestCase
     {
         $stats = $this->statsWithoutAWalk([new EnrichmentOutcome(ScanPhases::of('radarr'), 10, 0, 0, unlisted: (new UnlistedTitles())->add('Lab Radarr', 12, '/media/Kids')->noteSome('Lab Radarr', '/media/Movies'))]);
 
-        self::assertSame('Completed: 10 titles refreshed from Radarr, none changed; 12 titles are not in Lab Radarr.', ScanOutcomeSentence::forStats($stats));
+        self::assertSame('10 titles refreshed from Radarr, none changed; 12 titles are not in Lab Radarr.', ScanOutcomeSentence::forStats($stats));
     }
 
     /** One pass of a scan found none of the titles and another found some, so the manager does not lack them all, and only the count stands. */
@@ -1100,13 +1100,13 @@ final class ScanOutcomeSentenceTest extends TestCase
             new EnrichmentOutcome(ScanPhases::of('radarr'), 3, 0, 0, unlisted: (new UnlistedTitles())->noteSome('Lab Radarr')),
         ]);
 
-        self::assertSame('Completed: 3 titles refreshed from Radarr, none changed; 12 titles are not in Lab Radarr.', ScanOutcomeSentence::forStats($stats));
+        self::assertSame('3 titles refreshed from Radarr, none changed; 12 titles are not in Lab Radarr.', ScanOutcomeSentence::forStats($stats));
     }
 
     /** A recheck and a scan that walked files say the same of a manager that has none of its titles. */
     public function testARecheckAndAPlainScanSayTheSameOfAManagerThatHasNone(): void
     {
-        $says = ', but Lab Radarr has none of the 12 titles Tabularr asked it about. The usual cause is a missing or wrong path mapping. Check ' . SettingsPath::Connections->then('Path Mappings') . '.';
+        $says = 'Lab Radarr has none of the 12 titles Tabularr asked it about. The usual cause is a missing or wrong path mapping. Check ' . SettingsPath::Connections->then('Path Mappings') . '.';
         $outcome = new EnrichmentOutcome(ScanPhases::of('radarr'), 0, 0, 0, unlisted: (new UnlistedTitles())->add('Lab Radarr', 12)->noteNone('Lab Radarr'));
         $plain = new ScanStats();
         $plain->addEnrichmentOutcome($outcome);
@@ -1114,7 +1114,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         $recheck->recordRecheck();
         $recheck->addEnrichmentOutcome($outcome);
 
-        self::assertSame(['Completed' . $says, 'Completed' . $says], [ScanOutcomeSentence::forStats($plain), ScanOutcomeSentence::forStats($recheck)]);
+        self::assertSame([$says, $says], [ScanOutcomeSentence::forStats($plain), ScanOutcomeSentence::forStats($recheck)]);
     }
 
     public function testARecheckCountsTheTitlesAMediaManagerDoesNotHaveApart(): void
@@ -1125,7 +1125,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         $stats->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('radarr'), 0, 0, 0, unlisted: (new UnlistedTitles())->add('Radarr')));
 
         self::assertSame(
-            'Completed: 1 title is not in Radarr; 120 titles checked against Sonarr, none corrected, 1 could not be checked; 3 titles are not in Sonarr.',
+            '1 title is not in Radarr; 120 titles checked against Sonarr, none corrected, 1 could not be checked; 3 titles are not in Sonarr.',
             ScanOutcomeSentence::forStats($stats),
         );
     }
@@ -1139,7 +1139,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         ]));
 
         $this->assertSame(
-            'Completed: nothing in the selected location was refreshed from Radarr, Sonarr, or Lidarr.',
+            'Nothing in the selected location was refreshed from Radarr, Sonarr, or Lidarr.',
             $sentence,
         );
     }
@@ -1148,7 +1148,7 @@ final class ScanOutcomeSentenceTest extends TestCase
     public function testARunWithNoPhaseSaysNoConnectionIsEnabled(): void
     {
         $this->assertSame(
-            'Completed: nothing was refreshed, because no connection that this task reads is enabled.',
+            'Nothing was refreshed, because no connection that this task reads is enabled.',
             ScanOutcomeSentence::forStats($this->statsWithoutAWalk([])),
         );
     }
@@ -1159,18 +1159,18 @@ final class ScanOutcomeSentenceTest extends TestCase
         $stats = new ScanStats();
         $stats->recordEnrichmentOnly('the connection "Plex Den" has no API key');
         $this->assertSame(
-            'Completed: nothing was refreshed, because the connection "Plex Den" has no API key.',
+            'Nothing was refreshed, because the connection "Plex Den" has no API key.',
             ScanOutcomeSentence::forStats($stats),
         );
 
         $stats->addPhaseLeftOut(ScanPhases::of('emby'));
         $this->assertSame(
-            'Completed: nothing was refreshed, because no Emby connection serves the selected location and the connection "Plex Den" has no API key.',
+            'Nothing was refreshed, because no Emby connection serves the selected location and the connection "Plex Den" has no API key.',
             ScanOutcomeSentence::forStats($stats),
         );
 
         $stats->addEnrichmentOutcome(new EnrichmentOutcome(ScanPhases::of('sonarr'), 1, 0, 0));
-        $this->assertSame('Completed: 1 title refreshed from Sonarr, none changed.', ScanOutcomeSentence::forStats($stats));
+        $this->assertSame('1 title refreshed from Sonarr, none changed.', ScanOutcomeSentence::forStats($stats));
     }
 
     /** A run whose every app was left out names them, because their connections are enabled. */
@@ -1179,14 +1179,14 @@ final class ScanOutcomeSentenceTest extends TestCase
         $stats = $this->statsWithoutAWalk([]);
         $stats->addPhaseLeftOut(ScanPhases::of('emby'));
         $this->assertSame(
-            'Completed: nothing was refreshed, because no Emby connection serves the selected location.',
+            'Nothing was refreshed, because no Emby connection serves the selected location.',
             ScanOutcomeSentence::forStats($stats),
         );
 
         $stats->addPhaseLeftOut(ScanPhases::of('sonarr'));
         $stats->addPhaseLeftOut(ScanPhases::of('radarr'));
         $this->assertSame(
-            'Completed: nothing was refreshed, because no Radarr, Sonarr, or Emby connection serves the selected location.',
+            'Nothing was refreshed, because no Radarr, Sonarr, or Emby connection serves the selected location.',
             ScanOutcomeSentence::forStats($stats),
         );
     }
@@ -1199,7 +1199,7 @@ final class ScanOutcomeSentenceTest extends TestCase
 
         $sentence = (string) ScanOutcomeSentence::forStats($stats);
 
-        $this->assertStringStartsWith('Completed: 2 titles refreshed from Sonarr, 1 changed, but 1 configured path was skipped', $sentence);
+        $this->assertStringStartsWith('2 titles refreshed from Sonarr, 1 changed, but 1 configured path was skipped', $sentence);
         $this->assertStringNotContainsString('Completed, but', $sentence);
     }
 
@@ -1224,7 +1224,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         $sentence = (string) ScanOutcomeSentence::forStats($stats);
 
         $this->assertSame(
-            'Completed, but 3 files were replaced or removed before their media info was read; '
+            '3 files were replaced or removed before their media info was read; '
             . 'the next scan indexes what replaced them.',
             $sentence,
         );
@@ -1238,7 +1238,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         $stats->recordMediaInfoGoneRewalked();
 
         $this->assertSame(
-            'Completed, but 1 file was replaced or removed before its media info was read; '
+            '1 file was replaced or removed before its media info was read; '
             . 'this scan indexed what replaced it.',
             ScanOutcomeSentence::forStats($stats),
         );
@@ -1257,11 +1257,11 @@ final class ScanOutcomeSentenceTest extends TestCase
         $two->incrementStillWritten('/b/b.ts');
 
         $this->assertSame(
-            'Completed, but 1 file was still being written, so this scan left it as it was; the next scan of its folder reads it.',
+            '1 file was still being written, so this scan left it as it was; the next scan of its folder reads it.',
             ScanOutcomeSentence::forStats($one),
         );
         $this->assertSame(
-            'Completed, but 2 files were still being written, so this scan left them as they were; the next scan of their folders reads them.',
+            '2 files were still being written, so this scan left them as they were; the next scan of their folders reads them.',
             ScanOutcomeSentence::forStats($two),
         );
     }
@@ -1287,7 +1287,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         $stats->noteUnplacedAlbums('Lidarr', [10, 11, 12], []);
 
         $this->assertSame(
-            'Completed, but 3 albums are not matched to Lidarr yet. The next scan looks up their artists.',
+            '3 albums are not matched to Lidarr yet. The next scan looks up their artists.',
             ScanOutcomeSentence::forStats($stats),
         );
     }
@@ -1319,7 +1319,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         $stats->recordTitlesLeftWithoutFiles(2);
 
         $this->assertSame(
-            'Completed, but moving those files left 3 titles holding no files at all, and the files this scan placed in'
+            'Moving those files left 3 titles holding no files at all, and the files this scan placed in'
             . ' another title left 2 titles with no file at all. Nothing was removed, because a title and its episode'
             . ' numbering outlive the files that arrive and leave. Remove Empty Titles in ' . SettingsPath::Database->value
             . ' lists them before it removes anything.',
@@ -1333,7 +1333,7 @@ final class ScanOutcomeSentenceTest extends TestCase
         $stats->noteUnplacedAlbums('Lidarr', [10], []);
 
         $this->assertSame(
-            'Completed, but 1 album is not matched to Lidarr yet. The next scan looks up its artist.',
+            '1 album is not matched to Lidarr yet. The next scan looks up its artist.',
             ScanOutcomeSentence::forStats($stats),
         );
     }

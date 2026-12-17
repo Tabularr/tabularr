@@ -76,6 +76,9 @@ class TaskProgressReporter
     /** The run's tally so far, written with the next flush, or null for a run that keeps none. */
     private ?TaskRunSummary $resultCounts = null;
 
+    /** The whole a running system task last wrote through {@see systemCount()}, or -1 before it wrote one. */
+    private int $systemWhole = -1;
+
     /** When the current file started, on the monotonic clock. */
     private float $currentMediaFileSince = 0.0;
 
@@ -248,6 +251,22 @@ class TaskProgressReporter
         }
         $this->currentMediaFileId = $mediaFileId;
         $this->currentMediaFileSince = $now;
+    }
+
+    /**
+     * Record how much of a known whole a running system task has checked, which the Task
+     * Dashboard writes under the run's results bar as "3 of 12 checked", as it writes a running
+     * user task's progress. The whole is written when it changes, and the checked count rides the
+     * next flush. A task that does not know its whole calls nothing, and its row reads Running.
+     */
+    public function systemCount(int $checked, int $whole): void
+    {
+        $whole = max(0, $whole);
+        if ($whole !== $this->systemWhole) {
+            $this->taskJobLifecycleRepository->updateResultTotal($this->jobId, $whole)->log($this->resultHandler, __METHOD__);
+            $this->systemWhole = $whole;
+        }
+        $this->resultCounts = new TaskRunSummary($whole, min(max(0, $checked), $whole), 0, 0, 0);
     }
 
     /** Record the run's tally so far, which the next flush writes. It never forces a flush. */

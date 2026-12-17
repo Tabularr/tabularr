@@ -8,6 +8,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashLocations;
+use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\OwedTrashMovesOfFile;
 use App\Library\Files\TrashCopy;
 use App\Library\Files\TrashCopyRepository;
@@ -37,8 +38,12 @@ final class RestoredNfoFilesTest extends TestCase
     }
 
     /** @param list<TrashCopy> $copies */
-    private function nfoFiles(array $copies, ?TrashCopyRepository $repository = null, ?OwedTrashMovesOfFile $owed = null): RestoredNfoFiles
+    private function nfoFiles(array $copies, ?TrashCopyRepository $repository = null, ?OwedTrashMovesOfFile $owed = null, ?MediaFileLifecycleRepository $lifecycle = null): RestoredNfoFiles
     {
+        if ($lifecycle === null) {
+            $lifecycle = self::createStub(MediaFileLifecycleRepository::class);
+            $lifecycle->method('restoreTrashedWithAt')->willReturn(Result::successWithInt(0));
+        }
         if ($repository === null) {
             $repository = self::createStub(TrashCopyRepository::class);
             $repository->method('trashedWith')->willReturn(Result::successWithArray($copies));
@@ -48,7 +53,7 @@ final class RestoredNfoFilesTest extends TestCase
         $locations->method('resolveEntry')->willReturnCallback(static fn(string $entry): ?string => is_file($entry) ? $entry : null);
         $logger = self::createStub(LoggerInterface::class);
 
-        return new RestoredNfoFiles($repository, $locations, FileTransferFactory::sameDevice(), new ResultHandler($logger), $logger, $owed ?? self::createStub(OwedTrashMovesOfFile::class));
+        return new RestoredNfoFiles($repository, $locations, FileTransferFactory::sameDevice(), new ResultHandler($logger), $logger, $owed ?? self::createStub(OwedTrashMovesOfFile::class), $lifecycle);
     }
 
     public function testTheNfoFilesTrashedWithAVideoComeBackWhereNothingStands(): void
@@ -73,6 +78,29 @@ final class RestoredNfoFilesTest extends TestCase
         self::assertSame('a newer file', file_get_contents($folder . '/film/Sintel (2010).nfo'), 'A file at the path is never replaced.');
         self::assertFileExists($folder . '/trash/Sintel (2010).nfo.trashed');
         self::assertFileDoesNotExist($folder . '/film/poster.jpg', 'Only NFO files come back with the video.');
+    }
+
+    /**
+     * On a library that lists NFO files each NFO file that comes back is listed again at once, and
+     * one that stays in the trash is not.
+     */
+    public function testEachNfoFileThatComesBackIsListedAgain(): void
+    {
+        $folder = $this->createTemporaryDirectory('restored-listed-nfo');
+        mkdir($folder . '/film');
+        mkdir($folder . '/trash');
+        file_put_contents($folder . '/film/Sintel (2010).nfo', 'a newer file');
+        file_put_contents($folder . '/trash/movie.nfo.trashed', 'movie');
+        file_put_contents($folder . '/trash/Sintel (2010).nfo.trashed', 'named');
+        $lifecycle = $this->createMock(MediaFileLifecycleRepository::class);
+        $lifecycle->expects(self::once())->method('restoreTrashedWithAt')->with($folder . '/film/movie.nfo')->willReturn(Result::successWithInt(9));
+
+        $back = $this->nfoFiles([
+            self::copy(1, $folder . '/film/movie.nfo', $folder . '/trash/movie.nfo.trashed'),
+            self::copy(2, $folder . '/film/Sintel (2010).nfo', $folder . '/trash/Sintel (2010).nfo.trashed'),
+        ], lifecycle: $lifecycle)->putBackWith(self::video(7, $folder . '/film/Sintel (2010).mkv'));
+
+        self::assertSame([$folder . '/film/movie.nfo'], $back);
     }
 
     /** A track of an album Delete Title deleted puts back the album.nfo trashed with it. */

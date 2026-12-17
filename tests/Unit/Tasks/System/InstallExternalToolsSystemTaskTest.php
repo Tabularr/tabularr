@@ -167,7 +167,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
             ->execute($this->context(['package' => 'ffmpeg']), $this->reporter());
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        self::assertStringContainsString('already up to date', $result->getMessage());
+        self::assertStringContainsString('was up to date already', $result->getMessage());
     }
 
     public function testAFailedDownloadFailsTheRunAndNamesThePackage(): void
@@ -328,11 +328,11 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
             ->execute($this->context([]), $this->reporter());
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        self::assertStringContainsString('MediaInfo already provided by this system', $result->getMessage());
+        self::assertStringContainsString('MediaInfo comes with this system', $result->getMessage());
         // And the two managed ones keep their own, different wording. A marker at the
         // pinned version is not the same fact as "somebody else installed this".
-        self::assertStringContainsString('already up to date', $result->getMessage());
-        self::assertStringNotContainsString('MediaInfo already up to date', $result->getMessage());
+        self::assertStringContainsString('were up to date already', $result->getMessage());
+        self::assertStringNotContainsString('MediaInfo was up to date', $result->getMessage());
     }
 
     /** Nothing was installed, so nothing should cost every worker its config cache. */
@@ -368,7 +368,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
             ->execute($this->context(['package' => 'mediainfo']), $this->reporter());
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        self::assertStringContainsString('installed MediaInfo', $result->getMessage());
+        self::assertStringContainsString('MediaInfo 9.9.9-fixture is new', $result->getMessage());
     }
 
     // The cache bump
@@ -394,7 +394,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
             ['running', 99, 'Downloading MediaInfo: 101 B of 100 B.'],
             ['running', 100, 'Installed MediaInfo 9.9.9-fixture.'],
         ], $events);
-        self::assertSame('Tool install completed: installed MediaInfo 9.9.9-fixture.', $result->getMessage());
+        self::assertSame('MediaInfo 9.9.9-fixture is new. 1 tool installed.', $result->getMessage());
     }
 
     public function testAlreadyCurrentPackagesEachReportTheirOwnProgressSlice(): void
@@ -431,7 +431,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
             ->execute($this->context(['package' => 'mediainfo']), $this->reporter());
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        self::assertStringContainsString('installed MediaInfo', $result->getMessage());
+        self::assertStringContainsString('MediaInfo 9.9.9-fixture is new', $result->getMessage());
         self::assertFileExists(ManagedToolPaths::packageDir(ToolPackage::MediaInfo) . '/MediaInfo.exe');
     }
 

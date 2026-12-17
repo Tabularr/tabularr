@@ -72,7 +72,7 @@ A copy on a drive that was replaced before this task ran cannot be found, so it 
 After an upgrade, with three copies in a trash folder on a share and none recorded yet.
 
 ```text title="Closing line"
-Recorded the drive of 3 files in the trash.
+Tabularr knows the drive of each one in the trash now. 3 files recorded.
 ```
 
 The same start while the share does not answer. The *Trash* page lists the copies as *Folder not reachable*.

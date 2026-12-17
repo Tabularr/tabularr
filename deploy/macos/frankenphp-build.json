@@ -12,19 +12,19 @@
         "readline": "GPL, and only the readline extension needs it."
     },
     "go-xcaddy": {
-        "url": "https://go.dev/dl/go1.27.4.darwin-arm64.tar.gz",
-        "sha256": "91a44a2b8a716600ad94a4f143e156116620db8828086a6e3602291be9bd0bb4",
+        "url": "https://go.dev/dl/go1.27.5.darwin-arm64.tar.gz",
+        "sha256": "fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0",
         "spc": {
             "lock_type": "binary",
             "cache_type": "archive",
-            "filename": "go1.27.4.darwin-arm64.tar.gz",
+            "filename": "go1.27.5.darwin-arm64.tar.gz",
             "extract": "{pkg_root_path}/go-xcaddy",
-            "hash": "b5d6114ab9771665c3c7b5ebf9a3a6634f670416",
+            "hash": "f0decc4c44dc4aaae2ad27845efcee25c053a439",
             "time": 0,
-            "version": "go1.27.4",
+            "version": "go1.27.5",
             "config": {
-                "url": "https://go.dev/dl/go1.27.4.darwin-arm64.tar.gz",
-                "version": "go1.27.4"
+                "url": "https://go.dev/dl/go1.27.5.darwin-arm64.tar.gz",
+                "version": "go1.27.5"
             },
             "downloader": null,
             "platform": "macos-aarch64"

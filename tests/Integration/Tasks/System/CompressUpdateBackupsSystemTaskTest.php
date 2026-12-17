@@ -70,7 +70,8 @@ final class CompressUpdateBackupsSystemTaskTest extends TestCase
         $inflated = $this->root . '/inflated.db';
         self::assertTrue(GzipFile::decompress($first . GzipFile::SUFFIX, $inflated));
         self::assertSame($firstBytes, (string) file_get_contents($inflated), 'The archive holds the copy whole.');
-        self::assertMatchesRegularExpression('/^Compress Update Backups compressed 2 backups from before an update from 976\.56 KB to .+\.$/', $outcome->message);
+        self::assertMatchesRegularExpression('/^They took 976\.56 KB and take .+ now\.$/', $outcome->message);
+        self::assertSame('2 update backups compressed.', $outcome->count?->sentence());
 
         $lines = array_column($this->emitted, 1);
         self::assertContains('Compressing ' . basename($first) . ' (1 of 2): 0 B of 976.56 KB read.', $lines);
@@ -89,7 +90,7 @@ final class CompressUpdateBackupsSystemTaskTest extends TestCase
 
         $outcome = $this->runTask();
 
-        self::assertSame('No backup from before an update was waiting to be compressed.', $outcome->message);
+        self::assertSame('', $outcome->message);
         self::assertFalse($outcome->withErrors);
     }
 
@@ -123,7 +124,7 @@ final class CompressUpdateBackupsSystemTaskTest extends TestCase
         self::assertFileExists($otherScratch, 'The working file of another backup stays.');
         self::assertFileDoesNotExist($copy);
         self::assertFileExists($copy . GzipFile::SUFFIX);
-        self::assertStringStartsWith('Compress Update Backups compressed 1 backup from before an update from', $outcome->message);
+        self::assertStringStartsWith('They took 1,000 B and take ', $outcome->message);
     }
 
     public function testAStopLeavesTheCopiesNotReachedForTheNextRun(): void
@@ -158,11 +159,11 @@ final class CompressUpdateBackupsSystemTaskTest extends TestCase
     /** @return iterable<string, array{PreUpdateCompressionOutcome, string}> */
     public static function sentences(): iterable
     {
-        yield 'nothing' => [new PreUpdateCompressionOutcome(0, 0, 0, 0, 0), 'No backup from before an update was waiting to be compressed.'];
-        yield 'one' => [new PreUpdateCompressionOutcome(1, 0, 0, 1_503_238_554, 327_680_000), 'Compress Update Backups compressed 1 backup from before an update from 1.40 GB to 312.50 MB.'];
-        yield 'one failed' => [new PreUpdateCompressionOutcome(0, 1, 0, 0, 0), '1 backup from before an update could not be compressed and stays uncompressed. The Settings → Events page says why.'];
-        yield 'two not reached' => [new PreUpdateCompressionOutcome(0, 0, 2, 0, 0), '2 backups from before an update wait for the next run.'];
-        yield 'all' => [new PreUpdateCompressionOutcome(1, 2, 1, 2048, 1024), 'Compress Update Backups compressed 1 backup from before an update from 2.00 KB to 1.00 KB. 2 backups from before an update could not be compressed and stay uncompressed. The Settings → Events page says why. 1 backup from before an update waits for the next run.'];
+        yield 'nothing' => [new PreUpdateCompressionOutcome(0, 0, 0, 0, 0), ''];
+        yield 'one' => [new PreUpdateCompressionOutcome(1, 0, 0, 1_503_238_554, 327_680_000), 'They took 1.40 GB and take 312.50 MB now.'];
+        yield 'one failed' => [new PreUpdateCompressionOutcome(0, 1, 0, 0, 0), 'The Settings → Events page says why one stays as it was.'];
+        yield 'two not reached' => [new PreUpdateCompressionOutcome(0, 0, 2, 0, 0), 'The rest wait for the next run.'];
+        yield 'all' => [new PreUpdateCompressionOutcome(1, 2, 1, 2048, 1024), 'They took 2.00 KB and take 1.00 KB now. The Settings → Events page says why some stay as they were. The rest wait for the next run.'];
     }
 
     /**
@@ -281,7 +282,7 @@ final class CompressUpdateBackupsSystemTaskTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
 
-        return new SystemTaskOutcome(str_replace("\u{00A0}", ' ', $outcome->message), $outcome->notable, $outcome->withErrors);
+        return new SystemTaskOutcome(str_replace("\u{00A0}", ' ', $outcome->message), $outcome->notable, $outcome->withErrors, count: $outcome->count);
     }
 
     private function task(): CompressUpdateBackupsSystemTask

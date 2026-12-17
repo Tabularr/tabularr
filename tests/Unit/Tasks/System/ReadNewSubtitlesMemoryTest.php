@@ -196,6 +196,9 @@ final class ReportsNothing extends TaskProgressReporter
     {
         return false;
     }
+
+    #[\Override]
+    public function systemCount(int $checked, int $whole): void {}
 }
 
 /** Answers that no library scan runs, keeping no call. */

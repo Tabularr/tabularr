@@ -152,6 +152,42 @@ class MediaFileLifecycleRepository
     }
 
     /**
+     * Makes live again the row of a file that went to the trash with another file, such as a
+     * video's NFO file, once the restore of that file put it back at `$path`. Such a row was
+     * trashed with no trash entry of its own, because the copy is recorded as trashed with the
+     * other file, so the library lists the file again at once rather than after the next scan of
+     * its folder. A path a live row holds, and a row with a trash entry of its own, which its own
+     * restore puts back, are left as they are.
+     *
+     * @return Result<int> The id of the row made live, or 0 when none was.
+     */
+    public function restoreTrashedWithAt(string $path): Result
+    {
+        $found = $this->sqliteStatementRunner->fetchScalarInt(
+            'SELECT COALESCE((SELECT mf.id FROM media_files mf
+                WHERE mf.file_path = :path AND mf.deleted_at IS NOT NULL AND mf.deleted_reason = :reason
+                  AND NOT EXISTS (SELECT 1 FROM media_files live WHERE live.file_path = :path AND live.deleted_at IS NULL)
+                  AND NOT EXISTS (SELECT 1 FROM media_file_trash_entries e WHERE e.media_file_id = mf.id AND e.deleted_at IS NULL)
+                ORDER BY mf.id DESC LIMIT 1), 0)',
+            [
+                ':path' => [PathNormalizer::normalize($path), SQLITE3_TEXT],
+                ':reason' => [DeleteReason::TRASHED, SQLITE3_TEXT],
+            ],
+            'restoreTrashedWithAt find',
+            LogCategory::forClass(self::class),
+        );
+        if ($found->isFailure() || $found->getValue() < 1) {
+            return $found;
+        }
+        $restored = $this->restoreTrashedVersion($found->getValue(), DbClock::now());
+        if ($restored->isFailure()) {
+            return $restored;
+        }
+
+        return Result::successWithInt($found->getValue(), 'The row of a file trashed with another is live again.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Soft-deletes a row.
      *
      * @param string|null $trashedPath The absolute path the file's bytes were moved to, when this

@@ -15,6 +15,7 @@ use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TitleNfoFiles;
 use App\Library\Cleanup\TrashLocations;
+use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\OwedTrashMovesOfFile;
 use App\Library\Files\TrashCopyRepository;
 use App\Library\Models\MediaFile;
@@ -30,7 +31,9 @@ use App\Library\Models\MediaFile;
  * It moves each copy itself, as {@see BackupCopyRestorer::restore()} does, because that restorer
  * restores versions through {@see FileRestoreService}, which calls this class. It first records
  * the owed moves of the file it restores, because the NFO files become copies only when Record
- * Trash Moves records them, a few seconds after the run that moved them ends.
+ * Trash Moves records them, a few seconds after the run that moved them ends. That holds on a
+ * library that lists NFO files too, where each NFO file's own row left the library with it, so
+ * the row of each NFO file that comes back is listed again.
  */
 class RestoredNfoFiles
 {
@@ -41,6 +44,7 @@ class RestoredNfoFiles
         private readonly ResultHandler       $resultHandler,
         private readonly LoggerInterface     $logger,
         private readonly OwedTrashMovesOfFile $owedMoves,
+        private readonly MediaFileLifecycleRepository $lifecycle,
     ) {}
 
     /**
@@ -77,6 +81,7 @@ class RestoredNfoFiles
                 continue;
             }
             $this->copies->delete([$copy->id])->log($this->resultHandler, __METHOD__);
+            $this->lifecycle->restoreTrashedWithAt($path)->log($this->resultHandler, __METHOD__);
             $restored[] = $path;
         }
 

@@ -20,6 +20,7 @@ use App\Core\Utils\ResultHandler;
 use App\MetadataProvider\MetadataProviderDetailsSwitch;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -104,7 +105,8 @@ class DeleteProviderDetailsSystemTask implements ExecutableTask
         }
         $this->cache->bump(CacheNamespace::FIELD_POPULATION)->log($this->resultHandler, __METHOD__);
 
-        return $this->ended(sprintf('Deleted the details of %s: %s.', ListWords::joined($names), CountFormatter::withNoun($deleted, 'row', 'rows')), true, LogLevel::Info);
+        // The rows deleted are the run's count, which the results bar shows.
+        return $this->ended(sprintf('Cleared the details of %s.', ListWords::joined($names)), true, LogLevel::Info, SystemTaskCount::all($deleted, 'row', 'rows', 'deleted'));
     }
 
     /** @return list<Connection> the connections of a type that offers Details to Keep and keep Standard */
@@ -117,9 +119,11 @@ class DeleteProviderDetailsSystemTask implements ExecutableTask
     }
 
     /** @return Result<TaskOutcome|null> */
-    private function ended(string $message, bool $notable, LogLevel $level): Result
+    private function ended(string $message, bool $notable, LogLevel $level, ?SystemTaskCount $count = null): Result
     {
-        return Result::successWithObject(new SystemTaskOutcome($message, $notable), $message, $level)
+        $outcome = new SystemTaskOutcome($message, $notable, count: $count);
+
+        return Result::successWithObject($outcome, $outcome->terminalMessage(), $level)
             ->withCategory(LogCategory::forClass(self::class));
     }
 }

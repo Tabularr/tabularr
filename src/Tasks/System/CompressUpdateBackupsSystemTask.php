@@ -11,11 +11,11 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
-use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -64,41 +64,36 @@ final class CompressUpdateBackupsSystemTask implements ExecutableTask
             return $compressed;
         }
         $outcome = $compressed->getValue();
-        $message = $this->sentence($outcome);
+        $closing = new SystemTaskOutcome(
+            $this->sentence($outcome),
+            withErrors: $outcome->failed > 0,
+            count: new SystemTaskCount($outcome->compressed, $outcome->compressed + $outcome->failed + $outcome->notReached, 'update backup', 'update backups', 'compressed', $outcome->failed),
+        );
 
-        return Result::successWithObject(new SystemTaskOutcome($message, withErrors: $outcome->failed > 0), $message)
+        return Result::successWithObject($closing, $closing->terminalMessage())
             ->withCategory(LogCategory::forClass(self::class));
     }
 
-    /** The run's closing line: what it compressed, what stays uncompressed, or that nothing waited. */
+    /**
+     * The run's line under the task's name, which leaves how many backups it compressed of how many
+     * waited to the results bar: how much space they take now, why some failed, and that the rest
+     * wait for the next run.
+     */
     public function sentence(PreUpdateCompressionOutcome $outcome): string
     {
-        if ($outcome->compressed === 0 && $outcome->failed === 0 && $outcome->notReached === 0) {
-            return 'No backup from before an update was waiting to be compressed.';
-        }
         $parts = [];
         if ($outcome->compressed > 0) {
             $parts[] = sprintf(
-                'Compress Update Backups compressed %s from %s to %s.',
-                CountFormatter::withNoun($outcome->compressed, 'backup from before an update', 'backups from before an update'),
+                'They took %s and take %s now.',
                 $this->byteFormatter->format($outcome->bytesBefore),
                 $this->byteFormatter->format($outcome->bytesAfter),
             );
         }
         if ($outcome->failed > 0) {
-            $parts[] = sprintf(
-                '%s could not be compressed and %s uncompressed. The %s page says why.',
-                CountFormatter::withNoun($outcome->failed, 'backup from before an update', 'backups from before an update'),
-                $outcome->failed === 1 ? 'stays' : 'stay',
-                SettingsPath::Events->value,
-            );
+            $parts[] = sprintf('The %s page says why %s stay%s as %s.', SettingsPath::Events->value, $outcome->failed === 1 ? 'one' : 'some', $outcome->failed === 1 ? 's' : '', $outcome->failed === 1 ? 'it was' : 'they were');
         }
         if ($outcome->notReached > 0) {
-            $parts[] = sprintf(
-                '%s %s for the next run.',
-                CountFormatter::withNoun($outcome->notReached, 'backup from before an update', 'backups from before an update'),
-                $outcome->notReached === 1 ? 'waits' : 'wait',
-            );
+            $parts[] = 'The rest wait for the next run.';
         }
 
         return implode(' ', $parts);

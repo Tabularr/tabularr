@@ -79,5 +79,5 @@ A file whose MediaInfo looks wrong needs {task:3dd385ff}, because reading every 
 A run on a small library with no connection.
 
 ```text title="Closing line"
-Completed: 4 files checked on disk, none changed; no source had anything to check.
+4 files checked on disk, none changed; no source had anything to check.
 ```

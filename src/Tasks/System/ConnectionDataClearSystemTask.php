@@ -22,6 +22,7 @@ use App\Core\Utils\SettingsPath;
 use App\Library\Merge\MediaTitleOwedMerges;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -101,15 +102,16 @@ class ConnectionDataClearSystemTask implements ExecutableTask
                 return $result;
             }
         }
+        // The rows deleted are the run's count, which the results bar shows.
+        $count = SystemTaskCount::all($rows, 'row', 'rows', 'deleted');
         if ($names === []) {
-            return $this->ended(sprintf('Stopped after %s. The rest is deleted by the next run.', CountFormatter::withNoun($rows, 'row', 'rows')), true, LogLevel::Info);
+            return $this->ended('Stopped before it finished. The next run clears the rest.', true, LogLevel::Info, $count);
         }
 
         return $this->ended(sprintf(
-            'Cleared %s: %s. The space returns to the disk after Optimize, in ' . SettingsPath::Database->value . '.',
+            'Cleared %s. The space returns to the disk after Optimize, in ' . SettingsPath::Database->value . '.',
             ListWords::joined($names),
-            CountFormatter::withNoun($rows, 'row', 'rows'),
-        ), true, LogLevel::Info);
+        ), true, LogLevel::Info, $count);
     }
 
     /** @return Result<int> the titles merged */
@@ -144,9 +146,11 @@ class ConnectionDataClearSystemTask implements ExecutableTask
     }
 
     /** @return Result<TaskOutcome|null> */
-    private function ended(string $message, bool $notable, LogLevel $level): Result
+    private function ended(string $message, bool $notable, LogLevel $level, ?SystemTaskCount $count = null): Result
     {
-        return Result::successWithObject(new SystemTaskOutcome($message, $notable), $message, $level)
+        $outcome = new SystemTaskOutcome($message, $notable, count: $count);
+
+        return Result::successWithObject($outcome, $outcome->terminalMessage(), $level)
             ->withCategory(LogCategory::forClass(self::class));
     }
 }

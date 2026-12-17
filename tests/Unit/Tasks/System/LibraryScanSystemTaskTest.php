@@ -1546,7 +1546,7 @@ final class LibraryScanSystemTaskTest extends TestCase
         $summary = $result->getValue();
         self::assertInstanceOf(TaskRunSummary::class, $summary);
         self::assertSame(0, $summary->skipped);
-        self::assertSame('Completed.', $result->getMessage());
+        self::assertSame('No changes needed.', $result->getMessage());
     }
 
 
@@ -1615,7 +1615,7 @@ final class LibraryScanSystemTaskTest extends TestCase
         self::assertInstanceOf(TaskRunSummary::class, $summary);
 
         self::assertFalse($summary->scopeIncomplete);
-        self::assertNull($summary->closingSentence);
+        self::assertSame('No changes needed.', $summary->closingSentence, 'The line under the name of an ordinary scan is empty, because the results bar says all there is.');
     }
 
     private function scannerReturning(ScanStats $stats): LibraryScanner

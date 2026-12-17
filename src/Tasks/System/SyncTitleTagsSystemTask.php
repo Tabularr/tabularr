@@ -28,6 +28,7 @@ use App\Realtime\Mercure\MercureTopics;
 use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -319,6 +320,9 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
                 message: $closingSentence,
                 notable: $ruleCount + $pushed + $synced + $failed + $sentCount + count($waiting) > 0,
                 withErrors: $failed > 0,
+                // A run that sent nothing while pushes wait, or that synced no connection, counts
+                // nothing, because "No changes needed" would hide what waits.
+                count: $dryRun || ($sentCount === 0 && ($queuedCount > 0 || $waiting !== [] || ($titleCount === 0 && $outcomes === []))) ? null : SystemTaskCount::all($sentCount, 'tag change', 'tag changes', 'sent'),
             ),
             ($dryRun ? 'Dry run. ' : '') . trim($notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY) . ' ' . implode(' ', array_filter($sentences))),
         );
@@ -346,7 +350,7 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
 
         return Result::successWithObject(
             new SystemTaskOutcome(
-                message: !$dryRun && $titleCount === 0 && $ruleFailures === [] ? 'Completed: no Auto Tagging rule changed a title.' : self::closingSentence([], $dryRun, $ruleCount, $titleCount, 0, 0, $ruleFailures),
+                message: !$dryRun && $titleCount === 0 && $ruleFailures === [] ? 'No Auto Tagging rule changed a title.' : self::closingSentence([], $dryRun, $ruleCount, $titleCount, 0, 0, $ruleFailures),
                 notable: $ruleCount + count($ruleFailures) > 0,
                 withErrors: $ruleFailures !== [],
             ),
@@ -386,12 +390,8 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
                 $details[] = $outcome->sentence();
             }
         }
-        if ($sentCount > 0) {
-            $details[] = sprintf(
-                '%s sent to connected applications.',
-                CountFormatter::withNoun($sentCount, 'title tag change was', 'title tag changes were'),
-            );
-        }
+        // The changes sent are the run's count, which the results bar shows. What each connection
+        // did, and the pushes that still wait, stay here, because they count other things.
 
         if ($queuedCount > 0) {
             $details[] = sprintf(
@@ -411,7 +411,8 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
             );
         }
 
-        return 'Title tag sync completed.' . ($details === [] ? '' : ' ' . implode(' ', $details));
+        // The status column says the run completed, so the line holds only what each part did.
+        return implode(' ', $details);
     }
 
     /**
@@ -423,8 +424,8 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
     private static function nothingSynced(?array $connectionIds): string
     {
         return $connectionIds === null
-            ? 'Completed: no connection syncs tags, because no Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection is turned on.'
-            : 'Completed: no tags were synced, because the chosen connection is turned off or deleted.';
+            ? 'No connection syncs tags, because no Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby connection is turned on.'
+            : 'No tags were synced, because the chosen connection is turned off or deleted.';
     }
 
     /**

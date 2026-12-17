@@ -183,6 +183,25 @@ final class SchemaMigratorUpdateBackupTest extends TestCase
         self::assertSame(SchemaMigrator::SCHEMA_VERSION, (int) $this->db->querySingle('PRAGMA user_version'));
     }
 
+    /**
+     * A backup made straight into the backup folder says so, however the folder's path is written
+     * in a line: a Windows path with backslashes, and a folder name in a right-to-left script
+     * between its direction marks.
+     */
+    public function testABackupMadeStraightIntoItsFolderSaysNoMoveIsLeft(): void
+    {
+        $backups = $this->tempDir . '/גיבויים';
+        mkdir($backups);
+        $logger = new SpyLogger();
+
+        $made = $this->preUpdateBackup($backups, logger: $logger)->take($this->db, $this->tempDir . '/tabularr.db', MigrationV81Fixture::VERSION);
+
+        self::assertTrue($made->isSuccess(), $made->getMessage());
+        $lines = array_values(array_filter($logger->messagesAt(LogLevel::Info), static fn(string $line): bool => str_contains($line, 'Backed up the database before the update')));
+        self::assertCount(1, $lines);
+        self::assertStringNotContainsString('once the update finishes', $lines[0], 'The copy is in the backup folder already.');
+    }
+
     /** A restore names the file it restored, which is the backup of what the update changes. */
     public function testAnUpdateAfterARestoreMakesNoCopyOfTheRestoredBackup(): void
     {
@@ -446,9 +465,9 @@ final class SchemaMigratorUpdateBackupTest extends TestCase
         return $path;
     }
 
-    private function preUpdateBackup(string $backups, ?BackupRoom $room = null, bool $skip = false, bool $development = false): PreUpdateBackup
+    private function preUpdateBackup(string $backups, ?BackupRoom $room = null, bool $skip = false, bool $development = false, ?LoggerInterface $logger = null): PreUpdateBackup
     {
-        $logger = self::createStub(LoggerInterface::class);
+        $logger ??= self::createStub(LoggerInterface::class);
 
         return new PreUpdateBackup(
             $this->waitingCopy($backups, $room),
