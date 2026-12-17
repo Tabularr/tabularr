@@ -28,9 +28,14 @@ use App\Core\Utils\ResultHandler;
  * refresh reads the title at its old folder, and 28 of 40 such titles lost their external subtitles,
  * so each title waits for one read of it to find every file away from the folder it left, which
  * took 0 to 7 seconds after the library scans of 40 movies were sent, and then every subtitle of
- * the 40 answered 200. Plex is read once a second for
- * {@see WAIT_SECONDS} at most, and a title it has not moved by then is named in a warning and not
- * refreshed. The refresh is never forced and never of a library.
+ * the 40 answered 200. Plex is read once a second, and a title it has not moved after
+ * {@see WAIT_SECONDS} in which it listed no moved title at its new folder is named in a warning and
+ * not refreshed. The titles of one server that wait one after another, as the end of a run sends
+ * them, share that wait, and each title Plex lists at its new folder starts it again, so a Plex that
+ * is slow but goes on listing the moved titles has each of them refreshed, and one that lists none
+ * of them costs the run one wait in all rather than one for each title, which was 40 minutes for 40
+ * titles. A title that starts more than {@see WAIT_SECONDS} after the last wait ended, as a later
+ * run's does, waits on its own. The refresh is never forced and never of a library.
  */
 final class PlexTitleRefreshAfterMove
 {
@@ -42,6 +47,12 @@ final class PlexTitleRefreshAfterMove
 
     /** @var \Closure(int): void sleeps for the given number of microseconds */
     private readonly \Closure $sleep;
+
+    /**
+     * @var array<string, float> by server, the monotonic time at which the shared wait ends unless
+     *      Plex lists another moved title at its new folder first
+     */
+    private array $waitEnds = [];
 
     /** @param (callable(int): void)|null $sleep Sleeps for the given number of microseconds. */
     public function __construct(
@@ -64,20 +75,25 @@ final class PlexTitleRefreshAfterMove
      */
     public function refresh(Connection $connection, string $baseUrl, string $ratingKey, array $from): void
     {
-        $began = $this->clock->now();
+        $server = $connection->id . "\0" . $baseUrl;
+        $now = $this->clock->now();
+        if (!isset($this->waitEnds[$server]) || $now > $this->waitEnds[$server] + self::WAIT_SECONDS) {
+            $this->waitEnds[$server] = $now + self::WAIT_SECONDS;
+        }
         while (true) {
             $moved = $this->moved($connection, $baseUrl, $ratingKey, $from);
             if ($moved === null) {
                 return;
             }
             if ($moved) {
+                $this->waitEnds[$server] = $this->clock->now() + self::WAIT_SECONDS;
                 $this->plex->refreshItem($baseUrl, $connection->apiKey, $ratingKey)->log($this->resultHandler, __METHOD__);
 
                 return;
             }
-            if ($this->clock->now() - $began >= self::WAIT_SECONDS) {
+            if ($this->clock->now() >= $this->waitEnds[$server]) {
                 $this->logger->warning(sprintf(
-                    '%s still lists item %s at %s after %d seconds, so it was not sent a metadata refresh of it, and the subtitle files beside its moved videos answer 404 until Plex refreshes that title.',
+                    '%s still lists item %s at %s and listed no moved title at its new folder for %d seconds, so it was not sent a metadata refresh of it, and the subtitle files beside its moved videos answer 404 until Plex refreshes that title.',
                     LogText::name($connection->name),
                     $ratingKey,
                     LogText::path($from[0] ?? ''),

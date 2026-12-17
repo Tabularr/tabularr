@@ -74,9 +74,63 @@ final class PlexTitleRefreshAfterMoveTest extends TestCase
         self::assertNotContains('refresh 41', $this->asked);
         self::assertCount(PlexTitleRefreshAfterMove::WAIT_SECONDS + 1, $this->asked);
         self::assertSame(
-            ['Plex still lists item 41 at /data/Movies/Old after 60 seconds, so it was not sent a metadata refresh of it, and the subtitle files beside its moved videos answer 404 until Plex refreshes that title.'],
+            ['Plex still lists item 41 at /data/Movies/Old and listed no moved title at its new folder for 60 seconds, so it was not sent a metadata refresh of it, and the subtitle files beside its moved videos answer 404 until Plex refreshes that title.'],
             $this->logger->messagesAt(LogLevel::Warning),
         );
+    }
+
+    /**
+     * Titles that wait one after another share one wait, so a run that moved 40 titles Plex never
+     * lists at their new folders waits one minute in all, where each title waited a minute of its
+     * own, 40 minutes, and each is still named in a warning.
+     */
+    public function testTheWaitsOfManyTitlesDoNotAddUp(): void
+    {
+        $refresher = $this->refresher(movie: static fn(): array => ['type' => 'movie', 'Media' => [['Part' => [['file' => '/data/Movies/Old/a.mkv']]]]]);
+        $began = $this->clock->now();
+
+        foreach (range(1, 40) as $key) {
+            $refresher->refresh(self::connection(), 'http://plex', (string) $key, ['/data/Movies/Old']);
+        }
+
+        self::assertLessThanOrEqual(PlexTitleRefreshAfterMove::WAIT_SECONDS + 1, $this->clock->now() - $began);
+        self::assertSame([], array_values(array_filter($this->asked, static fn(string $ask): bool => str_starts_with($ask, 'refresh'))));
+        self::assertCount(40, $this->logger->messagesAt(LogLevel::Warning));
+    }
+
+    /**
+     * A title Plex lists at its new folder starts the wait again, so a Plex that is slow but goes on
+     * listing the moved titles has each of them refreshed, however long it takes in all.
+     */
+    public function testATitlePlexListsStartsTheWaitAgain(): void
+    {
+        // Plex lists title N at its new folder 50 seconds after the run's wait began for N - 1.
+        $listedAt = static fn(int $key): float => 50.0 * $key;
+        $refresher = $this->refresher(movie: function (int $key) use ($listedAt): array {
+            $folder = $this->clock->now() >= $listedAt($key) ? '/data/Movies/New' : '/data/Movies/Old';
+
+            return ['type' => 'movie', 'Media' => [['Part' => [['file' => $folder . '/a.mkv']]]]];
+        });
+
+        foreach (range(1, 4) as $key) {
+            $refresher->refresh(self::connection(), 'http://plex', (string) $key, ['/data/Movies/Old']);
+        }
+
+        self::assertSame(['refresh 1', 'refresh 2', 'refresh 3', 'refresh 4'], array_values(array_filter($this->asked, static fn(string $ask): bool => str_starts_with($ask, 'refresh'))));
+        self::assertSame([], $this->logger->messagesAt(LogLevel::Warning));
+    }
+
+    /** A move later than a minute after the last wait ended waits its own minute, as a later run's does. */
+    public function testALaterMoveWaitsAgain(): void
+    {
+        $refresher = $this->refresher(movie: static fn(): array => ['type' => 'movie', 'Media' => [['Part' => [['file' => '/data/Movies/Old/a.mkv']]]]]);
+        $refresher->refresh(self::connection(), 'http://plex', '1', ['/data/Movies/Old']);
+        $this->clock->advance(PlexTitleRefreshAfterMove::WAIT_SECONDS + 1);
+        $this->asked = [];
+
+        $refresher->refresh(self::connection(), 'http://plex', '2', ['/data/Movies/Old']);
+
+        self::assertCount(PlexTitleRefreshAfterMove::WAIT_SECONDS + 1, $this->asked);
     }
 
     /** An item Plex removed and added again under another rating key read every file anew. */
@@ -95,7 +149,7 @@ final class PlexTitleRefreshAfterMoveTest extends TestCase
     }
 
     /**
-     * @param \Closure(): (array<string, mixed>|Result<mixed>|null) $movie
+     * @param \Closure(int): (array<string, mixed>|Result<mixed>|null) $movie
      * @param (\Closure(int): array{items: list<array<string, mixed>>, total: int})|null $leaves
      */
     private function refresher(\Closure $movie, ?\Closure $leaves = null): PlexTitleRefreshAfterMove
@@ -103,7 +157,7 @@ final class PlexTitleRefreshAfterMoveTest extends TestCase
         $api = self::createStub(PlexApiClient::class);
         $api->method('getMetadata')->willReturnCallback(function (string $baseUrl, string $token, int $ratingKey) use ($movie): Result {
             $this->asked[] = 'read ' . $ratingKey;
-            $answer = $movie();
+            $answer = $movie($ratingKey);
 
             return $answer instanceof Result ? $answer : ($answer === null ? Result::success('item not found') : Result::successWithArray($answer));
         });
