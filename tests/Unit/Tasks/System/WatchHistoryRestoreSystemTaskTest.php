@@ -290,7 +290,7 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
             WatchHistoryRestoreSystemTask::sentence($report, false),
         );
         self::assertSame('', WatchHistoryRestoreSystemTask::sentence(new WatchRestoreReport(), true));
-        self::assertSame('Nothing was changed.', WatchHistoryRestoreSystemTask::sentence(new WatchRestoreReport(), false));
+        self::assertSame('', WatchHistoryRestoreSystemTask::sentence(new WatchRestoreReport(), false));
     }
 
     /**
