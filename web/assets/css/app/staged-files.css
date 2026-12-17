@@ -894,7 +894,7 @@
 
 .cia-lead {
     margin: 0 0 var(--space-5);
-    color: var(--text-secondary);
+    color: var(--text-muted);
 }
 
 .cia-list {
@@ -911,7 +911,7 @@
     align-items: flex-start;
     gap: var(--space-5);
     padding: var(--space-4) var(--space-5);
-    border: 1px solid var(--border-subtle);
+    border: 1px solid var(--border-muted);
     border-radius: var(--radius-md);
 }
 
@@ -938,7 +938,7 @@
 }
 
 .cia-detail {
-    color: var(--text-secondary);
+    color: var(--text-muted);
     font-size: var(--text-sm);
 }
 
