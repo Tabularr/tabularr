@@ -44,7 +44,7 @@ For an MP4 or an M4V, the original moves to the trash and the new file takes its
 
 <!-- task:needs de89cee9 -->
 
-It needs mkvmerge to list the tracks, mkvextract and mkvpropedit for an MKV, and FFmpeg for an MP4 or an M4V. {page:Settings.Tools} shows where Tabularr finds each tool. A run that reads the library database needs the media information a library scan reads.
+A run that reads the library database finds a video by the media information a library scan reads.
 
 ## Options
 

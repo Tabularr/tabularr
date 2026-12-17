@@ -41,7 +41,7 @@ For an MP4 or an M4V, the original moves to the trash and the new file takes its
 
 <!-- task:needs 3294319a -->
 
-It needs mkvpropedit for an MKV and FFmpeg for an MP4 or an M4V. {page:Settings.Tools} shows where Tabularr finds each tool.
+It titles tracks from the media information a library scan reads, so a file the scan has not read yet is read first.
 
 ## Options
 
@@ -62,10 +62,6 @@ It needs mkvpropedit for an MKV and FFmpeg for an MP4 or an M4V. {page:Settings.
 | `{hdr}` | The HDR format | Dolby Vision |
 
 *Edit Tracks* lists every token it knows, and each works here too.
-
-### Tracks to Title
-
-*Every Track* replaces each title, which loses words MediaInfo cannot read, such as the names in a commentary title. *Tracks with No Title* leaves every title a track already has.
 
 ## What it skips
 

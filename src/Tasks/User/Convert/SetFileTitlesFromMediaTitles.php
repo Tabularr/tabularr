@@ -97,7 +97,6 @@ use App\Tasks\TrackEdit\TrackPropertyRecorder;
                 ['value' => self::FORM_EPISODE, 'label' => 'Episode Title'],
                 ['value' => self::FORM_SERIES_NUMBER_EPISODE, 'label' => 'Series, Number, and Episode Title'],
             ],
-            'depends_on'  => 'file_title',
             'folded'      => true,
         ],
         [
@@ -105,7 +104,6 @@ use App\Tasks\TrackEdit\TrackPropertyRecorder;
             'type'        => 'checkbox',
             'label'       => 'Add Movie Years',
             'description' => 'A movie title is written with its year after it, such as Heat (1995).',
-            'depends_on'  => 'file_title',
             'folded'      => true,
         ],
     ],

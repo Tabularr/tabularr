@@ -41,7 +41,7 @@ For an MP4 or an M4V, the original moves to the trash and the new file takes its
 
 <!-- task:needs 49e33208 -->
 
-It needs mkvpropedit for an MKV and FFmpeg for an MP4 or an M4V. {page:Settings.Tools} shows where Tabularr finds each tool. It needs a library scan to have matched each file to its episode or movie.
+It needs a library scan to have matched each file to its episode or movie.
 
 ## Options
 
