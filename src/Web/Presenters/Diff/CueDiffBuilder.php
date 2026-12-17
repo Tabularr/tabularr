@@ -117,6 +117,8 @@ final class CueDiffBuilder
                 top: ($afterCues[0] ?? $first)->top ?? false,
                 timingOnly: $timingOnly,
                 labelTooltip: $changed ? $group->labelTooltip : '',
+                edit: $group->edit,
+                teach: $group->teach,
             );
         }
 

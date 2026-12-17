@@ -23,7 +23,7 @@ final class TaskRemovesFilesInventoryTest extends TestCase
 
     /** The tasks that archive an original through `TrashPathProvider` and write what they made from it. */
     private const array ARCHIVES_ORIGINALS = [
-        'CheckSubtitleLanguages', 'CoverBurnedInSubtitles', 'EmbedSubtitles', 'FixAudioDelay', 'FixSubtitleFiles',
+        'CheckSubtitleLanguages', 'CoverBurnedInSubtitles', 'EditSubtitleFiles', 'EmbedSubtitles', 'FixAudioDelay', 'FixSubtitleFiles',
         'JoinVideoParts', 'SplitMultiEpisodeFile', 'WriteNfoFiles',
     ];
 

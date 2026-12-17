@@ -58,6 +58,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Processing — Edit Subtitles lets you change a cleaned or fixed subtitle by hand, and edit
+  its cues in a step of their own.** In the Fix step, Undo on a change leaves that one change out,
+  and the preview runs again without it. In the Clean and Fix steps, the pencil on a cue edits its
+  text in place, such as cutting an advertisement out of a cue and keeping its line of dialogue,
+  and the run writes the cue as you left it. Always Keep and Always Remove add a cue's text to
+  Strings to Keep or Strings to Remove in the step's options. The new Edit button opens a table of
+  an SRT or ASS file's cues beside the video, where you change a cue's text and times, split,
+  merge, insert, and delete cues, find and replace text, shift cues, and undo and redo, and Save
+  writes the file with Edit Subtitle Files and keeps the original in the trash.
+
 - **Tasks — A finished dry run runs for real on the files it found.** The task monitor of a dry
   run that found files offers Run for Real on 5 Files, which runs the task only on the files the dry
   run would change, failed on, or put off, and judges each one again first, so a dry run over a

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\SubtitleApply;
 
+use App\MediaProcessing\Subtitles\Cues\CueHolds;
+use App\MediaProcessing\Subtitles\Cues\EditedCue;
 use App\MediaProcessing\Subtitles\Inventory\ExternalSubtitleReader;
 use App\Tasks\Plans\SubtitleFileEntry;
 use App\Tasks\Plans\SubtitleFilePlan;
@@ -70,5 +72,25 @@ final readonly class SubtitleFilePlanAdmission
         $entry = $this->registry->entryForPath($realPath);
 
         return $this->isPlanRun() && $entry instanceof SubtitleFileEntry ? $entry->lineOverrides : [];
+    }
+
+    /** The cues of this file a person edited or kept out of a fix, empty outside a plan run. */
+    public function holds(string $realPath): CueHolds
+    {
+        $entry = $this->registry->entryForPath($realPath);
+
+        return $this->isPlanRun() && $entry instanceof SubtitleFileEntry ? $entry->holds() : new CueHolds();
+    }
+
+    /**
+     * The whole cue list a person left in the Edit step for the subtitle, empty outside a plan run.
+     *
+     * @return list<EditedCue>
+     */
+    public function editedCues(string $realPath): array
+    {
+        $entry = $this->registry->entryForPath($realPath);
+
+        return $this->isPlanRun() && $entry instanceof SubtitleFileEntry ? $entry->editedCues : [];
     }
 }

@@ -25,7 +25,7 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
  * @var string $actionIconHtml The action's icon, from `SubtitleAction::iconHtml()`.
  */
 
-/** @var array{action: string, previewable?: bool, status: string, groups: list<array{videoName: string, title: string, rows: list<array{key: string, external: bool, name: string, number: string, included: bool, focused?: bool, chips: list<array{text: string, kind: string}>, changed?: bool|null, fingerprint?: string}>}>, refused: list<array{external: bool, label: string, reason: string}>, footerNote: string, footerWarnings?: list<string>, stagedNoun?: string, applyCount: int, applyLabel: string, panel: array<string, mixed>|null, actionPanel?: array<string, mixed>|null, uploadPlan?: array<string, mixed>} $step */
+/** @var array{action: string, previewable?: bool, pickable?: bool, status: string, groups: list<array{videoName: string, title: string, rows: list<array{key: string, external: bool, name: string, number: string, included: bool, focused?: bool, chips: list<array{text: string, kind: string}>, changed?: bool|null, fingerprint?: string}>}>, refused: list<array{external: bool, label: string, reason: string}>, footerNote: string, footerWarnings?: list<string>, stagedNoun?: string, applyCount: int, applyLabel: string, panel: array<string, mixed>|null, actionPanel?: array<string, mixed>|null, uploadPlan?: array<string, mixed>} $step */
 /** @var SubtitleAction|null $stepAction */
 // One result of a step on a subtitle. A note is a sentence and reads as text, and every
 // other result is a small badge in its tone.
@@ -43,6 +43,7 @@ $actionLabel = $stepAction?->label() ?? 'Upload Files';
 $hasRefused = $step['refused'] !== [];
 $leftHeading = $step['action'] === 'upload' ? 'Received files' : 'Selected subtitles';
 $previewable = $step['previewable'] ?? false;
+$pickable = $step['pickable'] ?? $previewable;
 $uploadPlan = $step['action'] === 'upload' ? ViewEscape::jsonAttribute($step['uploadPlan'] ?? []) : '';
 ?>
 <div data-step-part="header">
@@ -86,7 +87,7 @@ $uploadPlan = $step['action'] === 'upload' ? ViewEscape::jsonAttribute($step['up
                             <span class="sm-ttl"><?= ViewEscape::name($group['title']) ?></span>
                         </div>
                         <?php foreach ($group['rows'] as $row): ?>
-                            <?php if ($previewable): ?>
+                            <?php if ($pickable): ?>
                                 <?php // A click anywhere on the card but its checkbox opens the subtitle, as its name's button does for the keyboard.?>
                                 <div class="sm-si is-pickable<?= $row['included'] ? '' : ' is-excluded' ?><?= ($row['focused'] ?? false) ? ' is-focused' : '' ?>"
                                      data-action="subtitles.step-pick-row" data-step-source="<?= ViewEscape::escape($row['key']) ?>"<?= ($row['changed'] ?? null) === null ? '' : ' data-step-changed="' . ($row['changed'] ? '1' : '0') . '"' ?><?= ($row['fingerprint'] ?? '') === '' ? '' : ' data-step-fingerprint="' . ViewEscape::escape($row['fingerprint'] ?? '') . '"' ?>>
@@ -137,6 +138,9 @@ $uploadPlan = $step['action'] === 'upload' ? ViewEscape::jsonAttribute($step['up
             } elseif ($step['action'] === 'fix' && ($step['actionPanel'] ?? null) !== null) {
                 $panel = $step['actionPanel'];
                 include __DIR__ . '/_subtitle-step-fix.php';
+            } elseif ($step['action'] === 'edit' && ($step['actionPanel'] ?? null) !== null) {
+                $panel = $step['actionPanel'];
+                include __DIR__ . '/_subtitle-step-edit.php';
             } elseif ($step['action'] === 'sync' && ($step['actionPanel'] ?? null) !== null) {
                 $panel = $step['actionPanel'];
                 include __DIR__ . '/_subtitle-step-sync.php';

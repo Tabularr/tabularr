@@ -20,7 +20,7 @@ import {stepAction} from "app/subtitle-step-table";
 /** @typedef {"hidden" | "small" | "large"} VideoSize */
 
 /** The size each action with a video opens at until a size is picked. @type {Record<string, VideoSize>} */
-const OPENING_SIZES = {clean: "hidden", fix: "small", sync: "hidden", convert: "small", cover: "large"};
+const OPENING_SIZES = {clean: "hidden", fix: "small", edit: "small", sync: "hidden", convert: "small", cover: "large"};
 
 /** How many cues a panel has room for before it gives its height to them. */
 const CUES = 4;

@@ -1,0 +1,111 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Services\SubtitleManager;
+
+use App\Core\Logging\LogChannel;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\ReaderMessage;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Editing\SubtitleCueEditor;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
+use App\Tasks\SubtitleApply\SubtitleApplyRequest;
+use App\Tasks\SubtitleApply\SubtitleApplyRouting;
+
+/**
+ * Builds the Edit panel of Edit Subtitles: the cues of the focused subtitle file as the file holds
+ * them, which the page's editor changes in the browser and sends back with the Apply.
+ *
+ * The editor keeps a person's cues in the page, so a redraw draws the person's list over the
+ * file's own. The panel reads the file each time, so a list from an earlier version of the file
+ * shows as the file is now once the person starts again, and Edit Subtitle Files refuses a list
+ * whose cues the file no longer holds.
+ *
+ * @phpstan-type EditCue array{key: string, start: int, end: int, text: string}
+ * @phpstan-type RowResult array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}
+ * @phpstan-type EditPanel array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, cues: list<EditCue>}
+ */
+final readonly class SubtitleEditStep
+{
+    public function __construct(
+        private SubtitleStepTextReader $textReader,
+        private SubtitleCueEditor $cueEditor,
+        private ResultHandler $resultHandler,
+        private LoggerInterface $logger,
+    ) {}
+
+    /**
+     * @param list<string> $excluded
+     * @return array{panel: EditPanel, results: array<string, RowResult>, focus: string}
+     */
+    public function panel(SubtitleApplyRequest $request, SubtitleApplyRouting $routing, SubtitleInventory $inventory, array $excluded, string $focus): array
+    {
+        $refused = array_column($routing->refused, 'key');
+        $keys = [];
+        $results = [];
+        foreach ($request->selections as $selection) {
+            if (in_array($selection->key, $excluded, true) || in_array($selection->key, $refused, true) || $inventory->find($selection->key) === null) {
+                continue;
+            }
+            $keys[] = $selection->key;
+            $edited = $selection->editedCues !== [];
+            $fingerprint = $selection->fingerprint();
+            $results[$selection->key] = [
+                'chips' => [$edited ? ['text' => 'Edited', 'kind' => 'note'] : ['text' => 'No Change', 'kind' => 'muted']],
+                'changed' => $edited,
+                'fingerprint' => $fingerprint === null ? null : ['size' => $fingerprint->size, 'mtime' => $fingerprint->mtime],
+            ];
+        }
+        $focus = in_array($focus, $keys, true) ? $focus : ($keys[0] ?? '');
+        $position = array_search($focus, $keys, true);
+        $source = $focus === '' ? null : $inventory->find($focus);
+        $video = null;
+        foreach ($inventory->videos as $candidate) {
+            if ($source !== null && $candidate->videoId === $source->videoId) {
+                $video = $candidate;
+                break;
+            }
+        }
+        $panel = [
+            'focus' => $focus,
+            'videoName' => $video === null ? '' : ($video->episodeCode() !== '' ? $video->episodeCode() : $video->titleName),
+            'name' => $source->fileName ?? '',
+            'position' => $position === false ? 0 : $position + 1,
+            'total' => count($keys),
+            'previous' => $position === false ? '' : ($keys[$position - 1] ?? ''),
+            'next' => $position === false ? '' : ($keys[$position + 1] ?? ''),
+            'state' => 'empty',
+            'reason' => '',
+            'videoId' => $video === null ? 0 : $video->videoId,
+            'cues' => [],
+        ];
+        if ($source === null || $video === null) {
+            return ['panel' => $panel, 'results' => $results, 'focus' => $focus];
+        }
+
+        $read = $this->textReader->readExternal($source);
+        if (!$read->isRead()) {
+            $panel['state'] = 'failed';
+            $panel['reason'] = $read->reason;
+
+            return ['panel' => $panel, 'results' => $results, 'focus' => $focus];
+        }
+        $cues = $this->cueEditor->cues($read->text, $source->path)->log($this->resultHandler, __METHOD__);
+        if ($cues->isFailure()) {
+            $this->logger->notice('Edit Subtitles could not read the cues of ' . $source->key() . ': ' . $cues->getMessage(), LogChannel::SUBTITLE_MANAGER);
+            $panel['state'] = 'failed';
+            $panel['reason'] = ReaderMessage::of($cues);
+
+            return ['panel' => $panel, 'results' => $results, 'focus' => $focus];
+        }
+        $panel['state'] = 'ready';
+        $panel['cues'] = $cues->getValue();
+        $fingerprint = $read->fingerprint;
+        if (isset($results[$focus])) {
+            $results[$focus]['fingerprint'] = $fingerprint === null ? null : ['size' => $fingerprint->size, 'mtime' => $fingerprint->mtime];
+        }
+
+        return ['panel' => $panel, 'results' => $results, 'focus' => $focus];
+    }
+}

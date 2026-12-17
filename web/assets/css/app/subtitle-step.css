@@ -923,3 +923,78 @@ td.sm-ep {
         width: 62px;
     }
 }
+
+/* The Edit panel: the toolbar above the cues and the table of cues a person edits. The
+   video's size and place are subtitle-step-layout.css's. */
+
+.sm-edit-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-6);
+    padding: var(--space-3) var(--space-6);
+}
+
+.sm-edit-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.sm-edit-field {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+}
+
+.sm-edit-shift {
+    width: 6ch;
+}
+
+.sm-edit-find {
+    width: 14ch;
+}
+
+.sm-edit-play {
+    min-width: 3ch;
+    padding: var(--space-1) var(--space-2);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+}
+
+.sm-edit-play:hover,
+.sm-edit-play:focus-visible {
+    background: var(--bg-elevated);
+    color: var(--text);
+}
+
+.sm-edit-warn {
+    margin-left: var(--space-2);
+    color: var(--warning);
+}
+
+.sm-edit-time {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    white-space: nowrap;
+}
+
+.sm-edit-time-input {
+    width: 13ch;
+}
+
+/* A cue's text box fills its column and is as tall as its lines, where a form's text box
+   starts at 80px. */
+[data-edit-table] textarea.sm-edit-text {
+    width: 100%;
+    min-height: 0;
+}

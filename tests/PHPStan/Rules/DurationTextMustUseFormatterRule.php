@@ -45,6 +45,7 @@ final class DurationTextMustUseFormatterRule implements Rule
         'App\MediaProcessing\Subtitles\Conversion\AssSrtTextConverter' => 'An SRT cue time.',
         'App\MediaProcessing\Subtitles\Conversion\SrtToAssFormatter' => 'An ASS cue time.',
         'App\MediaProcessing\Subtitles\Cover\CoverAssWriter' => 'An ASS cue time.',
+        'App\MediaProcessing\Subtitles\Fixing\HeldCueSplice' => 'An SRT cue time.',
         'App\MediaProcessing\Subtitles\Formatting\AssFormattingPolicy' => 'An ASS cue time.',
         'App\MediaProcessing\Subtitles\Formatting\SrtFormattingPolicy' => 'An SRT cue time.',
         'App\MediaProcessing\Subtitles\Timing\SubtitleRetimer' => 'The cue times of SRT, WebVTT, and ASS.',

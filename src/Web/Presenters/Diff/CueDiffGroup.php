@@ -16,7 +16,8 @@ namespace App\Web\Presenters\Diff;
  * each side removed and added. `$markup` draws the row's cues as the file writes them, tags
  * set apart, in a diff that otherwise draws the text a viewer sees. `$labelTooltip` is the
  * tooltip of the row's change labels, which Fix fills with a sentence for each rule that changed
- * the row's cues.
+ * the row's cues. `$edit` names the cue a person may edit by hand on the row's After side, and
+ * `$teach` the list of the person's strings the row's cue may go to.
  */
 final readonly class CueDiffGroup
 {
@@ -39,5 +40,7 @@ final readonly class CueDiffGroup
         public bool $markWords = false,
         public bool $markup = false,
         public string $labelTooltip = '',
+        public ?CueDiffEdit $edit = null,
+        public ?CueDiffTeach $teach = null,
     ) {}
 }

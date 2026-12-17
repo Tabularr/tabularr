@@ -10,6 +10,7 @@ use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Cleaning\CleanPreview;
 use App\MediaProcessing\Subtitles\Cues\Cue;
 use App\MediaProcessing\Subtitles\Cues\CueFactory;
+use App\MediaProcessing\Subtitles\Cues\CueHolds;
 use App\MediaProcessing\Subtitles\Cues\CueList;
 use App\MediaProcessing\Subtitles\Cues\CueListLoader;
 use App\MediaProcessing\Subtitles\SubtitleLayout;
@@ -27,12 +28,16 @@ use App\MediaProcessing\Subtitles\SubtitleLayout;
  * it, is matched by that text, and its group names the clean. A Before cue no parsed cue
  * matches was removed by the clean or could not be read by SubFixer.
  *
+ * A cue a person edited, or a source cue of a change a person left out, is held: the clean and the
+ * fixer read the other cues alone, and {@see HeldCueSplice} puts the held cue back in the output at
+ * its own time, so a run with other options never changes it.
+ *
  * The result names each change as a group of Before and After offsets with its reasons. It
  * also holds `refused`, empty unless the task would refuse to write, when After equals
  * Before and nothing changes, and `cleanSkipped`, the language gate's message when the clean
  * was skipped and the fix still ran. `timeAligned` counts the cues matched by overlap.
  *
- * @phpstan-type FixPreviewData array{before: CueList, after: CueList, afterText: string, wouldWrite: bool, refused: string, cleanSkipped: string, groups: list<FixPreviewGroup>, kindCounts: array<string, int>, timeAligned: int}
+ * @phpstan-type FixPreviewData array{before: CueList, after: CueList, afterText: string, srtText: string, wouldWrite: bool, refused: string, cleanSkipped: string, groups: list<FixPreviewGroup>, kindCounts: array<string, int>, timeAligned: int}
  */
 final readonly class FixPreview
 {
@@ -53,9 +58,11 @@ final readonly class FixPreview
      *                                          holds them. A missing key takes its default.
      * @param bool $noOverlaps True for a track in a container that shows one cue at a time,
      *                         such as an MP4, which Fix Embedded Subtitles fixes with no overlaps.
+     * @param CueHolds|null $holds The cues a person edited, and the changes a person left out,
+     *                             which the clean and the fixer never change.
      * @return Result<FixPreviewData>
      */
-    public function fromText(string $text, string $name, array $taskOptions = [], bool $noOverlaps = false): Result
+    public function fromText(string $text, string $name, array $taskOptions = [], bool $noOverlaps = false, ?CueHolds $holds = null): Result
     {
         if (strtolower(pathinfo($name, PATHINFO_EXTENSION)) !== 'srt') {
             return Result::invalidFileExtensionFailure('The subtitle must be an SRT file.')->withCategory(LogCategory::forClass(self::class));
@@ -67,12 +74,24 @@ final readonly class FixPreview
         }
         $before = $read->getValue();
 
-        $fixInput = $text;
+        // A held cue is left out of the run and put back in its output, so the run reads the
+        // other cues alone, and each offset of what it reads names its Before cue.
+        $held = HeldCueSplice::held($before, $holds ?? new CueHolds());
+        $runText = $text;
+        $runBefore = $before;
+        $offsets = array_keys($before->cues);
+        if ($held !== []) {
+            $runText = HeldCueSplice::restText($before, $held);
+            $offsets = array_values(array_diff(array_keys($before->cues), array_keys($held)));
+            $runBefore = new CueList(array_map(static fn(int $offset): Cue => $before->cues[$offset], $offsets));
+        }
+
+        $fixInput = $runText;
         $cleaned = [];
         $corrected = [];
         $cleanSkipped = '';
         if ($this->mapper->cleansFirst($taskOptions)) {
-            $clean = $this->cleanPreview->fromText($text, $name, $this->mapper->cleaningOptions($taskOptions));
+            $clean = $this->cleanPreview->fromText($runText, $name, $this->mapper->cleaningOptions($taskOptions));
             if ($clean->isFailure()) {
                 return Result::commandFailure('Subtitle cleaning failed: ' . $clean->getMessage())
                     ->withCategory(LogCategory::forClass(self::class))->withCause($clean)->log($this->resultHandler, __METHOD__);
@@ -81,24 +100,37 @@ final readonly class FixPreview
             $cleanSkipped = $cleaning['skipped'];
             if ($cleaning['wouldWrite']) {
                 $fixInput = $cleaning['afterText'];
-                [$cleaned, $corrected] = self::cleanedFrom($before, $cleaning['after']);
+                [$runCleaned, $runCorrected] = self::cleanedFrom($runBefore, $cleaning['after']);
+                foreach ($runCleaned as $offset => $true) {
+                    $cleaned[$offsets[$offset]] = $true;
+                }
+                foreach ($runCorrected as $offset => $correction) {
+                    $corrected[$offsets[$offset]] = $correction;
+                }
             }
         }
 
         $flags = $this->mapper->map($taskOptions);
         $flags->NO_OVERLAPS_ENABLED = $noOverlaps;
-        $textBeforeClean = $fixInput === $text ? null : implode("\n", array_map(static fn(Cue $cue): string => $cue->text, $before->cues));
+        $textBeforeClean = $fixInput === $runText ? null : implode("\n", array_map(static fn(Cue $cue): string => $cue->text, $runBefore->cues));
         $fixed = $this->runner->fixText($fixInput, $name, $flags, $textBeforeClean);
         if ($fixed->isFailure()) {
             return $fixed;
         }
         $outcome = $fixed->getValue();
-        $refusal = CueLossGuard::refusal($before->count(), $outcome->newTotalLines);
+        $provenance = $outcome->provenance;
+        $srtText = $outcome->srtText;
+        $outputCount = $outcome->newTotalLines;
+        if ($held !== []) {
+            $provenance = HeldCueSplice::combine($provenance, $before, $held, $holds ?? new CueHolds());
+            $srtText = HeldCueSplice::srtText($provenance);
+            $outputCount = count($provenance->outputCues);
+        }
+        $refusal = CueLossGuard::refusal($before->count(), $outputCount);
         if ($refusal !== null) {
-            return Result::successWithArray(self::data($before, $before, $text, false, $refusal, $cleanSkipped, [], 0));
+            return Result::successWithArray(self::data($before, $before, $text, $text, false, $refusal, $cleanSkipped, [], 0));
         }
 
-        $provenance = $outcome->provenance;
         $after = new CueList(array_map(
             fn(TracedCue $cue): Cue => $this->cueFactory->create($cue->index, $cue->startMs, $cue->endMs, $cue->text),
             $provenance->outputCues,
@@ -107,18 +139,19 @@ final readonly class FixPreview
         $groups = self::groups($before, $provenance, $sourceToBefore, $cleaned, $corrected);
 
         // The task leaves a subtitle whose every cue stays as it was, as it does here.
-        $cleanedNothing = $cleaned === [] && $corrected === [] && $fixInput === $text;
+        $cleanedNothing = $cleaned === [] && $corrected === [] && $fixInput === $runText;
         // The task writes the fixed text with the original's encoding, byte order mark, and line
         // endings. The preview shows that text in UTF-8, and it decides whether the task writes
         // by comparing the bytes the task writes with the original's.
         $layout = SubtitleLayout::of($text);
-        $afterText = $layout->applyTo($outcome->srtText);
+        $afterText = $layout->applyTo($srtText);
 
         return Result::successWithArray(self::data(
             $before,
             $after,
             $afterText,
-            $layout->bytesFor($outcome->srtText) !== $text && !($cleanedNothing && $provenance->changesNoCue($text)),
+            $srtText,
+            $layout->bytesFor($srtText) !== $text && !($cleanedNothing && $provenance->changesNoCue($text)),
             '',
             $cleanSkipped,
             $groups,
@@ -134,6 +167,7 @@ final readonly class FixPreview
         CueList $before,
         CueList $after,
         string $afterText,
+        string $srtText,
         bool $wouldWrite,
         string $refused,
         string $cleanSkipped,
@@ -144,6 +178,7 @@ final readonly class FixPreview
             'before' => $before,
             'after' => $after,
             'afterText' => $afterText,
+            'srtText' => $srtText,
             'wouldWrite' => $wouldWrite,
             'refused' => $refused,
             'cleanSkipped' => $cleanSkipped,

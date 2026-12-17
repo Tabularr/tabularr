@@ -31,7 +31,7 @@ final readonly class VideoSubtitlePlan implements PlanInterface
 {
     private const array ENTRY_KEYS = ['video_id', 'path', 'fingerprint', 'tracks'];
 
-    private const array TRACK_KEYS = ['stream_order', 'unique_id', 'line_overrides'];
+    private const array TRACK_KEYS = ['stream_order', 'unique_id', 'line_overrides', 'cue_edits', 'undone_changes'];
 
     /** @param list<VideoSubtitleEntry> $entries */
     private function __construct(private array $entries) {}
@@ -146,9 +146,17 @@ final readonly class VideoSubtitlePlan implements PlanInterface
         if ($overrides->isFailure()) {
             return $overrides;
         }
+        $edits = SubtitlePlanValidation::cueEdits($raw['cue_edits'] ?? null, $at);
+        if ($edits->isFailure()) {
+            return $edits;
+        }
+        $undone = SubtitlePlanValidation::undoneChanges($raw['undone_changes'] ?? null, $at);
+        if ($undone->isFailure()) {
+            return $undone;
+        }
 
         return Result::successWithObject(
-            new VideoSubtitleTrack($streamOrder, $uniqueId === '' ? null : $uniqueId, $overrides->getValue()),
+            new VideoSubtitleTrack($streamOrder, $uniqueId === '' ? null : $uniqueId, $overrides->getValue(), $edits->getValue(), $undone->getValue()),
         );
     }
 

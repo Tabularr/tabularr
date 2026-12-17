@@ -77,6 +77,14 @@ import {toggleCallout} from "app/callout";
  */
 let speechModule = null;
 
+/**
+ * The Edit module once its step has opened, or null before. The step loads it with `import()`
+ * as Sync to Audio does.
+ *
+ * @type {typeof import("app/subtitle-step-edit") | null}
+ */
+let editModule = null;
+
 /** How many refusals an action button's tooltip names before it stops listing. */
 const TOOLTIP_REFUSALS = 4;
 
@@ -339,6 +347,7 @@ function openStep(action, options = {}, rows = {}) {
     resetOptions();
     resetConvert();
     resetCover();
+    editModule?.resetEdit();
     resetSync();
     speechModule?.resetSpeech();
     resetLayout();
@@ -597,6 +606,14 @@ function placeStep(root, html) {
     paintOptions(root);
     paintConvert(root);
     paintCover(root);
+    if (editModule !== null) {
+        editModule.paintEdit(root);
+    } else if (root.querySelector("[data-edit-table]") !== null) {
+        void import("app/subtitle-step-edit").then((module) => {
+            editModule = module;
+            module.paintEdit(root);
+        });
+    }
     paintSync(root);
     if (root.querySelector("[data-speech-panel]") !== null) {
         void import("app/subtitle-step-speech").then((module) => {

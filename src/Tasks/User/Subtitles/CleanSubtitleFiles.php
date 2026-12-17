@@ -191,6 +191,7 @@ class CleanSubtitleFiles extends AbstractBatchProcessor
             null,
             $this->cleaningOptions(),
             $this->planAdmission->lineOverrides($taskRunFile->getRealPath()),
+            cueEdits: $this->planAdmission->holds($taskRunFile->getRealPath())->edits,
         )->log($this->resultHandler, __METHOD__);
 
         // This reads getStatus() rather than isFailure(), because the isFailure() assertion
