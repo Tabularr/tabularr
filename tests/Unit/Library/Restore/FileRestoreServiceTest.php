@@ -585,6 +585,7 @@ final class FileRestoreServiceTest extends TestCase
 
         $result = $this->service()->restore($versionId, TrashFolder::of('FileRestoreSystemTask'));
 
+        self::assertTrue($result->isFailure());
         self::assertSame('The output of Add Stereo AAC Track is waiting.', $result->getMessage());
         self::assertSame([false, true, true], [is_file($this->libraryDir . '/a.avi'), is_file($trashedPath), is_file($successorPath)]);
     }
