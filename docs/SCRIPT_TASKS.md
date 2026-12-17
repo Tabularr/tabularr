@@ -157,6 +157,7 @@ The probe refuses what a script cannot declare.
 | `planClass` or `requiresPlan` | Only a built-in dialog writes a plan |
 | `builtInPresets` | Built-in presets are written at every boot of the web worker |
 | `stagesOutput: true` | Staging takes classes the public set does not hold yet |
+| `stagedAdjustment` | Only a task that stages its output offers an adjustment of it, and a script stages nothing |
 | `offersUndo: true` | Only a built-in task has an undo |
 | `fileHistoryRestores: true` | Only a built-in task records the track properties that Restore in File History writes back |
 | `TaskOptionSchemaProvider` or `TaskOptionValidator` | Each runs the class in the web worker |
