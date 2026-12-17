@@ -119,7 +119,7 @@ final class TaskOptionValuesViewTest extends TestCase
         $row = self::nodes($xpath, 'ancestor::div[contains(concat(" ", normalize-space(@class), " "), " settings-row ")][1]', $list)->item(0);
         self::assertInstanceOf(DOMElement::class, $row);
         self::assertStringContainsString(
-            '29 of the 31 tasks that have this option follow this setting, which is Wait When Unsure now, and 2 keep a value of their own.',
+            '31 of the 33 tasks that have this option follow this setting, which is Wait When Unsure now, and 2 keep a value of their own.',
             (string) preg_replace('/\s+/', ' ', $row->textContent),
         );
         $picker = self::nodes($xpath, './/div[@data-combo]', $row)->item(0);
