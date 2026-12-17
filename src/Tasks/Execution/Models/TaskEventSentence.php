@@ -26,11 +26,19 @@ final class TaskEventSentence
             return $summary->countsMessage();
         }
 
+        $label = $definition->getLabel();
         if ($summary->closingSentence !== null && trim($summary->closingSentence) !== '') {
+            // A system task's run whose line is only its count, as a library scan that met nothing
+            // to say, names the task, as a user task's run does.
+            $words = $summary->words;
+            if ($words->profile === TaskResultProfile::System && $words->row !== ''
+                && trim($summary->closingSentence) === SystemTaskCount::sentenceOf(SystemTaskCount::clauses($summary->changed, $summary->total, $summary->failed, $words))) {
+                return sprintf("'%s' finished: %s", $label, lcfirst(trim($summary->closingSentence)));
+            }
+
             return trim($summary->closingSentence);
         }
 
-        $label = $definition->getLabel();
         // A task that reports by season or title, or names what happened to the rows it left
         // alone, says so here as its run line does. A summary that arrives without the words
         // takes the task's own.

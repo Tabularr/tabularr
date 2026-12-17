@@ -8,6 +8,9 @@ use App\Core\Models\Result;
 use App\Library\Models\EnrichmentOutcome;
 use App\Library\Models\ScanStats;
 use App\Library\Scanner\ScanOutcomeSentence;
+use App\Tasks\Execution\Models\SystemTaskCount;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
+use App\Tasks\Execution\Models\TaskResultWording;
 use App\Tasks\Execution\Models\TaskRunSummary;
 
 /**
@@ -50,23 +53,31 @@ final class LibraryScanSummary
         }
 
         $total = $stats->getTotalScanned();
+        $changed = $stats->getNewFiles()
+            + $stats->getRenamed()
+            + $stats->getMoved()
+            + $stats->getRelinked()
+            + $stats->getChanged()
+            + $stats->getMissing();
+        $scopeIncomplete = $stats->getUnreadableDirectories() !== []
+            || $stats->getSkippedRoots() !== []
+            || self::leftServerPagesUnread($stats)
+            || self::hintsAtAPathMapping($stats);
+        // What the scan changed of the files it saw is its count, which the results bar shows, so
+        // the closing sentence says only what is not a count, and only when there is something. A
+        // scan that saw no file of a scope it could not read in full counts nothing, because "No
+        // changes needed" would claim a look it did not take.
+        $count = $scopeIncomplete && $total === 0 && $changed === 0 ? null : new SystemTaskCount($changed, $total, 'file', 'files', 'changed');
 
         return new TaskRunSummary(
             total          : $total,
             evaluated      : $total - $stats->getUnownedFiles(),
             failed         : 0,
             skipped        : $stats->getUnownedFiles(),
-            changed        : $stats->getNewFiles()
-                + $stats->getRenamed()
-                + $stats->getMoved()
-                + $stats->getRelinked()
-                + $stats->getChanged()
-                + $stats->getMissing(),
-            closingSentence: ScanOutcomeSentence::forStats($stats),
-            scopeIncomplete: $stats->getUnreadableDirectories() !== []
-                || $stats->getSkippedRoots() !== []
-                || self::leftServerPagesUnread($stats)
-                || self::hintsAtAPathMapping($stats),
+            changed        : $changed,
+            closingSentence: SystemTaskOutcome::closingMessage($count, ScanOutcomeSentence::forStats($stats) ?? ''),
+            scopeIncomplete: $scopeIncomplete,
+            words          : $count?->wording() ?? new TaskResultWording(),
         );
     }
 
