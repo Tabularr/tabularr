@@ -62,6 +62,9 @@ final class MediaFieldColumns
             'extra'                    => 'extra_json',
             'misc'                     => 'misc_json',
             'encoded_library_settings' => 'encoded_library_settings_id',
+            // The Bitrate column shows, sorts, and filters by the figure Find Low Bitrate for
+            // Resolution compares, which \App\MediaInfo\VideoBitrate stores beside MediaInfo's own.
+            'bit_rate'                 => 'bit_rate_figure',
         ],
         'mediainfo_audio_tracks' => [
             'extra'                    => 'extra_json',

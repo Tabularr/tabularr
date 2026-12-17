@@ -48,11 +48,7 @@ final readonly class VideoPictures
      */
     public static function pictureStreams(MediaInfoRecord $record): array
     {
-        return array_values(array_filter(
-            $record->videoTracks,
-            static fn(MediaInfoVideo $track): bool => (($track->width ?? 0) > 0 || ($track->height ?? 0) > 0)
-                && !MainVideoStream::isCoverImage($track, $record->videoTracks),
-        ));
+        return MainVideoStream::pictureStreams($record);
     }
 
     /** The resolution label of one video track, such as 1080p or 4K, or null when it has no size. */

@@ -49,7 +49,7 @@ final class MediaInfoFieldNamesTest extends TestCase
     /** The model properties no single MediaInfo key fills, per group, in constructor order. */
     private const array NOT_FROM_ONE_KEY = [
         'general' => ['id', 'mediaFileId', 'sourceMtime', 'sourceSize', 'mediainfoHash', 'mediainfoVersion', 'extra', 'misc', 'createdAt', 'updatedAt', 'parseSpeed'],
-        'video'   => ['id', 'mediaFileId', 'streamKindOrder', 'languageNormalized', 'extra', 'misc'],
+        'video'   => ['id', 'mediaFileId', 'streamKindOrder', 'languageNormalized', 'extra', 'misc', 'bitRateFigure', 'bitRateFigureSource'],
         'audio'   => ['id', 'mediaFileId', 'streamKindOrder', 'languageNormalized', 'extra', 'hasReplayGain', 'misc'],
         'text'    => ['id', 'mediaFileId', 'streamKindOrder', 'languageNormalized', 'extra', 'misc'],
     ];

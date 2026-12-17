@@ -40,6 +40,8 @@ use App\Tasks\User\Find\FindInterlacedVideos;
 use App\Tasks\User\Find\FindLowBitrateForResolution;
 use App\Tasks\User\Find\FindTracksLongerThanVideo;
 use PHPUnit\Framework\Attributes\DataProvider;
+use App\Core\Database\Migration\Steps\V346VideoBitrateFigures;
+use App\Core\Database\Schema\SchemaDdlOperations;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\ProvidesBatchLogPresenter;
 use Tests\Support\MigrationStates;
@@ -104,8 +106,8 @@ final class FinderSearchQueryTest extends TestCase
         yield 'tracks longer than video, subtitles' => [FindTracksLongerThanVideo::class, ['tracks_to_compare' => 'subtitles'], ['long-both.mkv', 'long-subtitle.mkv']];
         yield 'interlaced videos' => [FindInterlacedVideos::class, [], ['scan-interlaced.ts', 'scan-mbaff.mkv', 'scan-mixed.mpg', 'scan-padded.ts']];
         yield 'interlaced videos without mixed' => [FindInterlacedVideos::class, ['include_mixed' => false], ['scan-interlaced.ts', 'scan-mbaff.mkv', 'scan-padded.ts']];
-        yield 'low bitrate for resolution' => [FindLowBitrateForResolution::class, [], ['rate-avc-low.mkv', 'rate-estimated-low.mkv', 'rate-far-high.mkv', 'rate-hevc-low.mkv', 'rate-sized-low.mkv', 'rate-small-low.mkv']];
-        yield 'low bitrate for resolution, figures moved' => [FindLowBitrateForResolution::class, ['lowest_1080p_mbps' => 3.0, 'hevc_share' => 100], ['rate-estimated-low.mkv', 'rate-far-high.mkv', 'rate-sized-low.mkv', 'rate-small-low.mkv']];
+        yield 'low bitrate for resolution' => [FindLowBitrateForResolution::class, [], ['rate-avc-low.mkv', 'rate-copied-low.mkv', 'rate-estimated-low.mkv', 'rate-far-high.mkv', 'rate-hevc-low.mkv', 'rate-sized-low.mkv', 'rate-small-low.mkv']];
+        yield 'low bitrate for resolution, figures moved' => [FindLowBitrateForResolution::class, ['lowest_1080p_mbps' => 3.0, 'hevc_share' => 100], ['rate-copied-low.mkv', 'rate-estimated-low.mkv', 'rate-far-high.mkv', 'rate-sized-low.mkv', 'rate-small-low.mkv']];
     }
 
     /**
@@ -240,8 +242,13 @@ final class FinderSearchQueryTest extends TestCase
         $this->seedFile('rate-far-no-audio-rate.mkv', general: ['overall_bit_rate' => 16_240_000], videos: [['format' => 'AVC', 'width' => 1920, 'height' => 1080, 'bit_rate' => 4_000_000]], audios: [['format' => 'AAC']]);
         $this->seedFile('rate-two-pictures.mkv', general: ['overall_bit_rate' => 9_000_000], videos: [['format' => 'AVC', 'width' => 1920, 'height' => 1080, 'bit_rate' => 7_000_000, 'stream_order' => 0], ['format' => 'AVC', 'width' => 1920, 'height' => 1080, 'stream_order' => 1]], audios: [['format' => 'AC-3', 'bit_rate' => 640_000]]);
         $this->seedFile('rate-small-low.mkv', videos: [['format' => 'AVC', 'width' => 640, 'height' => 360, 'frame_rate' => 25.0, 'bit_rate' => 300_000]]);
+        // An ffmpeg encode that kept its mkvmerge source's statistics tags, as MediaInfo 24.01 read it.
+        $this->seedFile('rate-copied-low.mkv', general: ['format' => 'Matroska', 'encoded_application' => 'Lavf60.16.100', 'overall_bit_rate' => 2_117_488], videos: [['format' => 'AVC', 'width' => 1920, 'height' => 1080, 'bit_rate' => 9_000_000, 'stream_size' => 23_057_744]], audios: [['format' => 'AAC', 'bit_rate' => 448_000, 'stream_size' => 3_363_584]]);
         $this->seedFile('one-audio.mkv', audios: [['format' => 'AAC', 'language' => 'ja']]);
         $this->seedFile('silent.mkv', videos: [['format' => 'HEVC']]);
+        // Each video track's figure, as the step that added it stores it for a library read before it.
+        $logger = self::createStub(LoggerInterface::class);
+        self::assertTrue((new V346VideoBitrateFigures())->apply($this->db, new SchemaDdlOperations($this->mainDatabase, $logger), $logger)->isSuccess());
     }
 
     /**

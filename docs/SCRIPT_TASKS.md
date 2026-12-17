@@ -315,6 +315,9 @@ to Failed with the reason.
 | `MediaInfo\Models\MediaInfoRecord` | What MediaInfoService answers. |
 | `MediaInfo\Models\MediaInfoVideo` | A record's video tracks. |
 | `MediaInfo\Services\MediaInfoService` | A file's stored MediaInfo. |
+| `MediaInfo\VideoBitrate` | The bitrate Tabularr reads for a video track, which the Bitrate column shows. |
+| `MediaInfo\VideoBitrateFigure` | What VideoBitrate answers. |
+| `MediaInfo\VideoBitrateSource` | Where the figure VideoBitrate answers comes from. |
 | `MediaProcessing\Metadata\Providers\MkvMergeProvider` | A Matroska file's tracks as mkvmerge reads them. |
 | `MediaProcessing\Pipeline\Models\TaskRunFile` | The file processItem() receives. |
 | `MediaProcessing\Pipeline\Services\FileInstaller` | The single way an output replaces or joins a library file. |
