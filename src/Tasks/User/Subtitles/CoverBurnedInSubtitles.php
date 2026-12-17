@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\User\Subtitles;
 
 use App\Config\Config;
+use App\Core\Files\FileStamp;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNamePolicy;
 use App\Core\Files\OutputTempPathProvider;
@@ -34,15 +35,20 @@ use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\OutputFile;
 use App\Tasks\Batch\Results\OutputKind;
+use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\TaskOptionSchemaProvider;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Plans\SubtitleFilePlan;
+use App\Tasks\Staging\StagedFile;
+use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\SubtitleApply\RefusesPlannedLineChoices;
 use App\Tasks\SubtitleApply\SkipsFilesOffThePlan;
 use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
@@ -59,8 +65,12 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
  * source SRT is never rewritten. With Keep Original Subtitle off it moves to the trash once
  * the script is in place.
  *
- * Output is never held for Staged Files. Accept places a held new file only under a free
- * name, so it could not replace a cover written by an earlier run.
+ * With Finished Output at Always Wait the script waits in Staged Files as a
+ * {@see StagedFileRole::Beside} entry, which names the cover already at its name as it is then,
+ * and with Keep Original Subtitle off the subtitle waits beside it as an archive entry, so no file
+ * changes until Accept installs the script over that cover and sends the subtitle to the trash,
+ * and Reject leaves every file as it was. Wait When Unsure installs every cover, because the task
+ * has no measure of its own.
  *
  * Every option is read live, as {@see FixSubtitleFiles} explains.
  */
@@ -75,6 +85,10 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     icon: 'fa-paint-roller',
     category: 'subtitles',
     allowDuplicateWhileRunning: true,
+    stagesOutput: true,
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::OpenEditor, [
+        'label' => 'Open in Edit Subtitles', 'editor' => 'edit-subtitles', 'step' => 'cover',
+    ]),
     defaults: [
         'include_extensions' => ['srt'],
         // Options change the cover a run writes, so a processed-file memory would keep an
@@ -287,6 +301,10 @@ final class CoverBurnedInSubtitles extends AbstractBatchProcessor implements Tas
                 ->report($this->report($events, $cover['bridgedIndexes'], is_string($existing), true))->build());
         }
 
+        if ($this->holdsOutput()) {
+            return $this->stage($source, $destination, $cover['afterText'], $keepOriginal, $this->report($events, $cover['bridgedIndexes'], is_string($existing), false));
+        }
+
         $installed = $this->install($taskRunFile, $source, $destination, $cover['afterText']);
         if ($installed->isFailure()) {
             return $installed;
@@ -330,6 +348,41 @@ final class CoverBurnedInSubtitles extends AbstractBatchProcessor implements Tas
         $taskRunFile->addTrashFile('original_subtitle', $this->trashPaths->toTrashRelative($trashFile->getValue()), originalPath: $source);
 
         return $trashFile;
+    }
+
+    /**
+     * Writes the script to a temp file and holds it in Staged Files beside the subtitle: the script
+     * with the cover at its name as it is now, or none when the name is free, and with Keep Original
+     * Subtitle off the subtitle with the trash path Accept sends it to. Nothing in the folder changes.
+     *
+     * @return Result<\App\Tasks\Batch\Results\ProcessOutcome>
+     */
+    private function stage(string $source, string $destination, string $script, bool $keepOriginal, FileReport $report): Result
+    {
+        $path = $this->tempPaths->forSource($source, 'ass')->log($this->resultHandler, __METHOD__);
+        if ($path->isFailure()) {
+            return Result::fileSystemFailure('Could not write the cover')->withCause($path);
+        }
+        $temp = $path->getValue();
+        $written = $this->transfer->writeFile($temp, $script, TransferOptions::labeled('write-cover'))->log($this->resultHandler, __METHOD__);
+        if ($written->isFailure()) {
+            $this->tempPaths->release($temp);
+            return Result::fileSystemFailure('Could not write the cover')->withCause($written);
+        }
+        $there = FileStamp::of($destination);
+        $files = [new StagedFile($temp, $destination, StagedFileRole::Beside, OutputKind::AddIndependent, sourceSize: $there?->size, sourceMtime: $there?->mtime, sourceIdentity: $there?->identity, sourceEdges: StagedFile::edgesOf($there))];
+        if (!$keepOriginal) {
+            $trashFile = $this->trashPaths->getTrashFile($source, TrashFolder::of(self::class))->log($this->resultHandler, __METHOD__);
+            if ($trashFile->isFailure()) {
+                @unlink(WindowsLongPath::forPhp($temp));
+                $this->tempPaths->release($temp);
+                return Result::fileSystemFailure('Could not choose the trash destination for the subtitle')->withCause($trashFile);
+            }
+            $stamp = FileStamp::of($source);
+            $files[] = new StagedFile($source, $trashFile->getValue(), StagedFileRole::Archive, OutputKind::Trash, sourceSize: $stamp?->size, sourceMtime: $stamp?->mtime, sourceIdentity: $stamp?->identity, sourceEdges: StagedFile::edgesOf($stamp));
+        }
+
+        return Result::successWithObject(ProcessOutcome::staged(...$files)->withReport($report));
     }
 
     /**
