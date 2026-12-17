@@ -19,6 +19,7 @@ use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Staging\WaitingOutputCheck;
 use App\Tasks\System\FileRestoreLauncher;
 use App\Tasks\System\FileRestoreSystemTask;
 use App\Tasks\System\FileVersionRestorer;
@@ -92,6 +93,24 @@ final class FileRestoreSystemTaskTest extends TestCase
         self::assertSame('The original file is no longer available.', $result->getMessage());
     }
 
+    /**
+     * A restore over an original whose output waits in Staged Files changes nothing and says
+     * which task's output waits, because the restored file would leave that output with no
+     * original to replace.
+     */
+    public function testARestoreOverAnOriginalWhoseOutputWaitsIsRefused(): void
+    {
+        $service = $this->createMock(FileRestoreService::class);
+        $service->expects(self::never())->method('restore');
+        $waiting = self::createStub(WaitingOutputCheck::class);
+        $waiting->method('refusalFor')->willReturnMap([[self::PATH, 'The output of Add Stereo AAC Track is waiting in Staged Files for this file, so accept or reject it first. Nothing was restored.']]);
+
+        $result = $this->task($service, new RunOptions([]), $waiting)->execute($this->context(), self::createStub(TaskProgressReporter::class));
+
+        self::assertTrue($result->isFailure());
+        self::assertSame('The output of Add Stereo AAC Track is waiting in Staged Files for this file, so accept or reject it first. Nothing was restored.', $result->getMessage());
+    }
+
     public function testADryRunJobReachesTheServiceAsADryRun(): void
     {
         $options = new RunOptions([]);
@@ -113,7 +132,7 @@ final class FileRestoreSystemTaskTest extends TestCase
         self::assertTrue($task->validate($this->context())->isSuccess());
     }
 
-    private function task(FileRestoreService $service, RunOptions $options): FileRestoreSystemTask
+    private function task(FileRestoreService $service, RunOptions $options, ?WaitingOutputCheck $waiting = null): FileRestoreSystemTask
     {
         $handler = self::createStub(ResultHandler::class);
         $copies = self::createStub(TrashCopyRepository::class);
@@ -126,6 +145,7 @@ final class FileRestoreSystemTaskTest extends TestCase
             $handler,
             $taskOptions,
             new TaskOptionApplier($options, $taskOptions, self::createStub(ExtensionGroupService::class)),
+            $waiting ?? self::createStub(WaitingOutputCheck::class),
         );
     }
 

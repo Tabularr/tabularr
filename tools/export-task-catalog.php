@@ -26,6 +26,7 @@ use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\TaskCategories;
 use App\Tasks\Execution\TaskConnectionPreflight;
 use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\User\Manage\AcceptStagedOutput;
 use App\Web\Presenters\TaskLabels;
 use App\Web\Presenters\TaskOptionNames;
 
@@ -116,7 +117,7 @@ function site_task_entry(TaskDefinition $definition, string $root): array
         'run_defaults'    => site_task_run_defaults($master, $defaults),
         'presets'         => site_task_presets($definition, $defaults),
         'requires_one_of' => $definition->getRequiresOneOf(),
-        'skips'           => $batch ? site_task_engine_skips($changes, $master, $definition->getToolsFor() !== []) : [],
+        'skips'           => $batch ? site_task_engine_skips($changes, $master, $definition->getToolsFor() !== [], $definition->getClassName() === AcceptStagedOutput::class) : [],
         ...($ownSkips !== [] ? ['own_skips' => $ownSkips] : []),
     ];
 }
@@ -339,6 +340,7 @@ function site_task_engine_skip_reasons(): array
         'disc-tree'       => ['reason' => FileReport::REASON_DISC_TREE, 'when' => "The file is part of a film's BDMV or VIDEO_TS folder, which plays only as a whole."],
         'hidden'          => ['reason' => FileReport::REASON_HIDDEN, 'when' => 'The file name starts with a dot.'],
         'staged'          => ['reason' => FileReport::REASON_STAGED, 'when' => "This task's earlier output for the file waits in [Staged Files](/manual/tasks/staged-files)."],
+        'staged-by-other-task' => ['reason' => sprintf(FileReport::REASON_STAGED_BY_OTHER_TASK, '(task)'), 'when' => "Another task's output for the file waits in [Staged Files](/manual/tasks/staged-files), and a change to the file would leave that output with nothing to replace."],
         'rejected'        => ['reason' => 'Rejected on (date), so this task skips it', 'when' => "You rejected this task's output for the file and chose to skip it on later runs."],
         'in-use'          => ['reason' => FileReport::REASON_IN_USE, 'when' => '*Skip Files in Use* is on and another program is writing, encoding or playing the file. The next run tries it again.'],
         'processed'       => ['reason' => FileReport::REASON_PROCESSED, 'when' => '*Skip Processed Files* is on and this task already handled the file.'],
@@ -360,7 +362,7 @@ function site_task_engine_skip_reasons(): array
  * @param list<array<string, mixed>> $master
  * @return list<string>
  */
-function site_task_engine_skips(array $changes, array $master, bool $toolsForSomeFiles = false): array
+function site_task_engine_skips(array $changes, array $master, bool $toolsForSomeFiles = false, bool $installsStagedOutputs = false): array
 {
     $shown = array_flip(array_map(static fn(array $field): string => (string) ($field['key'] ?? ''), $master));
 
@@ -369,6 +371,7 @@ function site_task_engine_skips(array $changes, array $master, bool $toolsForSom
         $changes['leaves_disc_trees_whole'] === true ? 'disc-tree' : null,
         'hidden',
         $changes['stages_output'] === true ? 'staged' : null,
+        $changes['mutates_files'] === true && !$installsStagedOutputs ? 'staged-by-other-task' : null,
         $changes['stages_output'] === true ? 'rejected' : null,
         isset($shown['check_file_use']) ? 'in-use' : null,
         isset($shown['skip_processed']) ? 'processed' : null,

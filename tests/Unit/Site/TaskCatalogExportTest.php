@@ -102,6 +102,13 @@ final class TaskCatalogExportTest extends TestCase
 
         self::assertNotContains('read-only', self::list($catalog, 'tasks', '5b39c7e4', 'skips'), 'A task that writes nothing is never refused by read only.');
         self::assertNotContains('gone', self::list($catalog, 'tasks', '5b39c7e4', 'skips'));
+
+        // A task that changes files passes over a file whose output from another task waits,
+        // right after its own waiting output, and a task that only reads does not.
+        $splitSkips = self::list($catalog, 'tasks', '0dd0c39e', 'skips');
+        self::assertSame(array_search('staged', $splitSkips, true) + 1, array_search('staged-by-other-task', $splitSkips, true));
+        self::assertNotContains('staged-by-other-task', self::list($catalog, 'tasks', '5b39c7e4', 'skips'));
+        self::assertNotContains('staged-by-other-task', self::list($catalog, 'tasks', '484d8c6c', 'skips'), 'Accept Staged Output installs the waiting outputs.');
     }
 
     /**
