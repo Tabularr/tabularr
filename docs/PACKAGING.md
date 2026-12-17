@@ -248,9 +248,10 @@ Before it compiles, the build compares the whole staged runtime once more, and a
 that neither the list nor the build put there stops it.
 `deploy/check-frankenphp-pin.php` refuses a binary whose checksum differs, and the Linux
 stager, `build-installer.ps1`, and the image build run it. The pin names each platform, so the
-two Linux runtimes are `linux-x86_64` and `linux-aarch64`. An aarch64 entry carries `pending`
-in place of `sha256` while no arm64 runner has built the recipe, and the check then refuses
-every binary with that reason, so the arm64 image cannot ship an older runtime. The Docker base is pinned by digest
+two Linux runtimes are `linux-x86_64` and `linux-aarch64`. An aarch64 or macOS entry carries
+`pending` in place of `sha256` while GitHub's runners have not built the recipe, and the check then
+refuses every binary with that reason, so the arm64 image and the Mac app cannot ship an older
+runtime. The Docker base is pinned by digest
 in the default of `ARG DEBIAN_IMAGE`, and `DockerPayloadTest` fails an outside image named
 without one.
 
@@ -585,6 +586,8 @@ upstream's asset: fetch the bundle from
 --cert-identity https://github.com/tabularr/tabularr/.github/workflows/runtimes.yml@<ref> <file>`, where
 `<ref>` is `refs/heads/<branch>` for a run started by the button and `refs/tags/<tag>` for one a tag started.
 The checked files then go into `deploy/linux/dist` and `deploy/macos/dist`, and the pins follow them.
+A move of the recipe lands with the aarch64 and macOS pins at `pending`, because the runners build from
+develop's own recipe, so the run comes after that landing and the two pins land after the run.
 
 ### The Windows and macOS runtime files
 
