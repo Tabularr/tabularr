@@ -29,7 +29,9 @@ final class V211AudioReleaseFactsTest extends LibraryMutationDatabaseTest
 
     public function testItEmptiesEveryAudioExtensionAndNoOther(): void
     {
-        $extensions = [...FileTypeService::extensionsIn(FileTypeService::CATEGORY_AUDIO), 'MP3', 'mkv', 'mp4', 'srt', 'jpg', 'cue', ''];
+        // The step's own list, frozen at version 211, decides, because an extension FileTypeService
+        // learns later, such as mpc, belonged to no audio file the step ran over.
+        $extensions = [...V211AudioReleaseFacts::AUDIO_EXTENSIONS, 'MP3', 'mkv', 'mp4', 'srt', 'jpg', 'cue', '', 'mpc', 'dsf'];
         foreach ($extensions as $id => $extension) {
             $this->release($id + 1, $extension);
         }
@@ -38,7 +40,7 @@ final class V211AudioReleaseFactsTest extends LibraryMutationDatabaseTest
         $this->apply();
 
         foreach ($extensions as $id => $extension) {
-            $audio = FileTypeService::isPrimaryAudioExtension(strtolower($extension));
+            $audio = in_array(strtolower($extension), V211AudioReleaseFacts::AUDIO_EXTENSIONS, true);
             self::assertSame($audio ? [null, null, null, null, null, null, 0, 0, null] : ['webdl', 1080, 'WEBDL-1080p', 'nf', 'Round', 'Hybrid', 1, 1, 'v2'], $this->values($id + 1), $extension);
         }
     }
