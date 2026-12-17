@@ -110,6 +110,7 @@ App\Core\Diagnostics\SpawnedProcessTable
 App\Core\Diagnostics\SqliteMemoryReleaser
 App\Core\Diagnostics\SqlitePageCacheReporter
 App\Core\Diagnostics\StartupBanner
+App\Core\Diagnostics\TaskWorkerRuns
 App\Core\Diagnostics\WebTierActivityStamp
 App\Core\Diagnostics\WindowsProcessTable
 App\Core\Events\FlushedEventsAnnouncer
@@ -399,8 +400,10 @@ App\Tasks\Execution\RunWait
 App\Tasks\Execution\RunningTaskInspector
 App\Tasks\Execution\Support\WorkerBatchProgressListenerFactory
 App\Tasks\Execution\TaskCatalogRepository
+App\Tasks\Execution\TaskCatalogTable
 App\Tasks\Execution\TaskClassScanner
 App\Tasks\Execution\TaskDeadline
+App\Tasks\Execution\TaskDefinitionCache
 App\Tasks\Execution\TaskHandler
 App\Tasks\Execution\TaskJobLifecycle
 App\Tasks\Execution\TaskLifecycleService

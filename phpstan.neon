@@ -913,6 +913,7 @@ services:
                 - App\Core\Lifecycle\PowerIntentFile
                 - App\Core\Background\RunnerLaunchRecord
                 - App\Core\Diagnostics\AppProcessTableCache
+                - App\Tasks\Execution\TaskDefinitionCache
                 - App\Core\Process\SharedToolIdentityCheck
                 # The restore offer writes the settings file a backup carries beside config.json
                 # and renames it over, as ConfigJsonStore does, without this version's schema.
@@ -1048,6 +1049,7 @@ services:
                 - App\Core\Database\Migration\MigrationState
                 - App\Core\Database\Migration\SharedCopyGuard
                 - App\Core\Diagnostics\AppProcessTableCache
+                - App\Tasks\Execution\TaskDefinitionCache
                 - App\Core\Diagnostics\DirectorySizeReport
                 - App\Core\Diagnostics\RunnerReleaseRequest
                 - App\Core\Diagnostics\WebTierActivityStamp

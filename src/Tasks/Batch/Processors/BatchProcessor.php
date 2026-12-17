@@ -73,6 +73,8 @@ class BatchProcessor
         private readonly StoppedSidecarMoves $stoppedSidecarMoves,
         /** The report units of a run, or null for a processor built without them, whose rows stand for files. */
         private readonly ?ReportUnits $reportUnits = null,
+        /** Whether a named file that is gone is a row of the run, as a run the worker starts lists it. See {@see BatchFileDiscoverer::discover()}. */
+        private readonly bool $listsGoneFiles = false,
     ) {}
 
     /**
@@ -170,6 +172,7 @@ class BatchProcessor
                 $this->progressListener,
                 $this->itemProcessorFactory->fileMutationClaim($jobId),
                 $leftOut,
+                $this->listsGoneFiles,
             );
             PerfTrace::add('discover', $perfMark);
 

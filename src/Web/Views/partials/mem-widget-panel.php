@@ -139,7 +139,8 @@ $summaryTitle = sprintf('Tabularr memory across %s', CountFormatter::withNoun($s
         <tr<?= $process->role === ProcessRole::Web ? ' class="mem-row-self"' : '' ?>
                 data-tooltip="<?= ViewEscape::escape($process->role->description()) ?>">
             <td class="data-table__muted">
-                <?= ViewEscape::escape($process->role->label()) ?>
+                <?php // A task worker's detail is the run it holds, which the row reads as "Task worker: Library Scan (run #45934)".?>
+                <?= ViewEscape::escape($process->role->label()) ?><?= $process->role === ProcessRole::TaskWorker && $process->detail !== '' ? ':' : '' ?>
                 <?php if ($process->detail !== ''): ?>
                     <span class="mem-process-detail"><?= ViewEscape::escape($process->detail) ?></span>
                 <?php endif; ?>

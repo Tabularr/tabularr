@@ -81,12 +81,20 @@ class TaskRegistry implements TaskLabels
     /** @var list<TaskDefinition>|null The built-in definitions, built on first use. */
     private ?array $builtInDefinitions = null;
 
+    /** @var list<TaskDefinition>|null The user tasks' definitions, read on first use. */
+    private ?array $userTaskDefinitions = null;
+
     /**
      * @param ScriptTaskCatalog|null $scriptTasks The script half, or null for the built-in
      *        tasks alone. The container binds it explicitly, because PHP-DI never autowires
      *        an optional parameter.
+     * @param TaskDefinitionCache|null $definitionCache Where a task worker reads the user tasks'
+     *        definitions without loading their classes, or null to read the classes always.
      */
-    public function __construct(private readonly ?ScriptTaskCatalog $scriptTasks = null) {}
+    public function __construct(
+        private readonly ?ScriptTaskCatalog $scriptTasks = null,
+        private readonly ?TaskDefinitionCache $definitionCache = null,
+    ) {}
 
     /** @return array<string, TaskDefinition> Every task, by key. */
     public function all(): array
@@ -623,12 +631,27 @@ class TaskRegistry implements TaskLabels
         return $definitions;
     }
 
-    /** @return list<TaskDefinition> */
-    private function build(): array
+    /**
+     * The definitions of the user tasks under `src/Tasks/User`. A task worker reads them from
+     * {@see TaskDefinitionCache} when it holds them for this code, and loads only the class of
+     * each run it runs, and every other process, or a worker without them, reads every class's
+     * `#[Task]` attribute, which loads the class.
+     *
+     * @return list<TaskDefinition>
+     */
+    public function userTaskDefinitions(): array
     {
-        $definitions = [];
+        if ($this->userTaskDefinitions !== null) {
+            return $this->userTaskDefinitions;
+        }
+        if ($this->definitionCache?->readsHere() === true) {
+            $cached = $this->definitionCache->read();
+            if ($cached !== null) {
+                return $this->userTaskDefinitions = $cached;
+            }
+        }
 
-        // Auto-discovered user tasks.
+        $definitions = [];
         $scanner = new TaskClassScanner();
         foreach ($scanner->scan(self::USER_TASK_DIR, self::USER_TASK_NAMESPACE) as $class) {
             $attr = $scanner->getAttribute($class);
@@ -638,6 +661,21 @@ class TaskRegistry implements TaskLabels
 
             $definitions[] = self::fromAttribute($class, $attr);
         }
+
+        return $this->userTaskDefinitions = $definitions;
+    }
+
+    /** The folder of the user tasks, whose files {@see TaskDefinitionCache} hashes. */
+    public static function userTaskDir(): string
+    {
+        return self::USER_TASK_DIR;
+    }
+
+    /** @return list<TaskDefinition> */
+    private function build(): array
+    {
+        // Auto-discovered user tasks.
+        $definitions = $this->userTaskDefinitions();
 
         // System tasks, declared here because each has its own execution logic.
         //
