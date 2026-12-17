@@ -19,6 +19,7 @@ use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFactsService;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -129,7 +130,8 @@ final readonly class ReadNewSubtitlesSystemTask implements ExecutableTask
                     }
                 }
                 $read += count($ids);
-                $reporter->emit('running', min(89, max(1, intdiv($read * 90, max(1, $total)))), sprintf('Read %s of %s.', CountFormatter::format($read), CountFormatter::withNoun(max($read, $total), 'new subtitle', 'new subtitles')), null, 'info');
+                $reporter->systemCount($read, max($read, $total));
+                $reporter->emit('running', min(89, max(1, intdiv($read * 90, max(1, $total)))), 'Reading the new subtitles.', null, 'info');
             }
         }
         if ($stopped === '' && $waiting !== []) {
@@ -140,14 +142,22 @@ final readonly class ReadNewSubtitlesSystemTask implements ExecutableTask
         if ($stopped === 'canceled') {
             return Result::noOp('Read New Subtitles was canceled after ' . $counts . '. The next run reads the rest.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
-        $message = $stopped === 'scan'
-            ? 'Paused for a library scan after ' . $counts . '. The next run goes on after the scan.'
-            : ($read === 0 ? ($namedLanguages === 0 ? 'Every new subtitle was read already.' : 'Read the languages of ' . CountFormatter::withNoun($namedLanguages, 'VobSub subtitle', 'VobSub subtitles') . '.') : 'Read ' . $counts . '. ' . ($read === 1 ? 'Its alerts show' : 'Their alerts show') . ' on the New Subtitles page.');
+        // The subtitles read are the run's count, which the results bar shows, so the line says only
+        // what else happened: a pause, the VobSub languages named, and the files that did not open.
+        $message = match (true) {
+            $stopped === 'scan' => 'Paused for a library scan. The next run goes on after the scan.',
+            $read > 0 => ($read === 1 ? 'Its alerts are' : 'Their alerts are') . ' ready to review.',
+            $namedLanguages > 0 => 'Tabularr named the languages of ' . CountFormatter::withNoun($namedLanguages, 'VobSub subtitle', 'VobSub subtitles') . '.',
+            default => '',
+        };
         if ($unreadFiles > 0) {
-            $message = ($read === 0 && $namedLanguages === 0 && $stopped === '' ? '' : $message . ' ') . 'Tabularr could not open ' . CountFormatter::withNoun($unreadFiles, 'VobSub file', 'VobSub files') . ' to read ' . ($unreadFiles === 1 ? 'its' : 'their') . ' languages, so New Subtitles shows the language in the file name.';
+            $message = trim($message . ' Tabularr could not open ' . CountFormatter::withNoun($unreadFiles, 'VobSub file', 'VobSub files') . ' for ' . ($unreadFiles === 1 ? 'its' : 'their') . ' languages, so the page shows the language in the file name.');
         }
+        // A pause before the first read, and a run that only named VobSub languages, count nothing,
+        // because "No changes needed" would hide the pause or the languages it named.
+        $outcome = new SystemTaskOutcome($message, count: $read === 0 && ($stopped === 'scan' || $namedLanguages > 0) ? null : SystemTaskCount::all($read, 'new subtitle', 'new subtitles', 'read'));
 
-        return Result::successWithObject(new SystemTaskOutcome($message), $message)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithObject($outcome, $outcome->terminalMessage())->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

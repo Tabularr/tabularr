@@ -72,7 +72,7 @@ final class ReadNewSubtitlesDatabaseTest extends ControllerDatabaseTest
 
         $message = $this->runTheTask();
 
-        self::assertSame('Read 2 new subtitles. Their alerts show on the New Subtitles page.', $message);
+        self::assertSame('Their alerts are ready to review. 2 new subtitles read.', $message);
         $after = $this->page();
         self::assertStringNotContainsString('data-unread', $after, 'No row asks for a read after the page draws.');
         self::assertStringNotContainsString('class="ns-ok"', $this->rowOf(self::ENGLISH, $after));
@@ -89,10 +89,10 @@ final class ReadNewSubtitlesDatabaseTest extends ControllerDatabaseTest
     {
         $this->runTheTask();
 
-        self::assertSame('Every new subtitle was read already.', $this->runTheTask());
+        self::assertSame('No changes needed.', $this->runTheTask());
 
         $this->db->exec("UPDATE media_new_subtitles SET listed_at = '2026-12-07 11:00:00', reason_kind = 'video_changed' WHERE id = " . self::ENGLISH);
-        self::assertSame('Read 1 new subtitle. Its alerts show on the New Subtitles page.', $this->runTheTask());
+        self::assertSame('Its alerts are ready to review. 1 new subtitle read.', $this->runTheTask());
         self::assertSame([NewSubtitleAlertKind::AudioNotChecked, NewSubtitleAlertKind::VideoChanged], $this->keptKinds()[self::ENGLISH]);
     }
 
@@ -104,15 +104,15 @@ final class ReadNewSubtitlesDatabaseTest extends ControllerDatabaseTest
             'id' => 60, 'media_item_id' => 10, 'media_file_id' => 6, 'subtitle_hash' => 'away', 'source_kind' => 'scan', 'reason_kind' => 'new',
             'listed_at' => '2026-12-07 10:00:00', 'checked_at' => '2026-12-07 10:00:00', 'language' => 'EN', 'owes_languages' => 1,
         ]);
-        $unread = 'Tabularr could not open 1 VobSub file to read its languages, so New Subtitles shows the language in the file name.';
+        $unread = 'Tabularr could not open 1 VobSub file for its languages, so the page shows the language in the file name.';
 
-        self::assertSame('Read 3 new subtitles. Their alerts show on the New Subtitles page. ' . $unread, $this->runTheTask());
-        self::assertSame($unread, $this->runTheTask());
+        self::assertSame('Their alerts are ready to review. ' . $unread . ' 3 new subtitles read.', $this->runTheTask());
+        self::assertSame($unread . ' No changes needed.', $this->runTheTask());
 
         file_put_contents($this->libraryPath . '/Example/away.en.idx', "id: en, index: 0\ntimestamp: 00:00:01:000, filepos: 0\nid: fr, index: 1\ntimestamp: 00:00:01:000, filepos: 0\n");
-        self::assertSame('Read the languages of 1 VobSub subtitle.', $this->runTheTask());
+        self::assertSame('Tabularr named the languages of 1 VobSub subtitle.', $this->runTheTask());
         self::assertSame('EN,FR', $this->db->querySingle('SELECT language FROM media_new_subtitles WHERE id = 60'));
-        self::assertSame('Every new subtitle was read already.', $this->runTheTask());
+        self::assertSame('No changes needed.', $this->runTheTask());
     }
 
     /** A library scan that runs or waits keeps the run from reading, and the rows wait for the next run. */
@@ -122,7 +122,7 @@ final class ReadNewSubtitlesDatabaseTest extends ControllerDatabaseTest
         $scans->method('any')->willReturn(Result::successWithBool(true));
         $this->replaceService(ActiveLibraryScans::class, $scans);
 
-        self::assertSame('Paused for a library scan after 0 new subtitles. The next run goes on after the scan.', $this->runTheTask());
+        self::assertSame('Paused for a library scan. The next run goes on after the scan.', $this->runTheTask());
         self::assertSame([], $this->keptKinds());
     }
 
@@ -132,7 +132,7 @@ final class ReadNewSubtitlesDatabaseTest extends ControllerDatabaseTest
         $this->service(NewSubtitlesController::class)->facts(new Request('POST', '/ui/new-subtitles/facts', body: ['ids' => [(string) self::ENGLISH]]));
 
         self::assertSame([self::ENGLISH => [NewSubtitleAlertKind::AudioNotChecked]], $this->keptKinds());
-        self::assertSame('Read 1 new subtitle. Its alerts show on the New Subtitles page.', $this->runTheTask());
+        self::assertSame('Its alerts are ready to review. 1 new subtitle read.', $this->runTheTask());
     }
 
     /**

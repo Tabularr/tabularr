@@ -24,6 +24,7 @@ use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureTopics;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -155,7 +156,8 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
                 $checked += $ran;
             }
             $taken = count($seen);
-            $reporter->emit('running', min(95, max(1, intdiv($taken * 95, max(1, $total)))), sprintf('Read the audio of %s of %s.', CountFormatter::format($taken), CountFormatter::withNoun(max($taken, $total), 'video', 'videos')), null, 'info');
+            $reporter->systemCount($taken, max($taken, $total));
+            $reporter->emit('running', min(95, max(1, intdiv($taken * 95, max(1, $total)))), 'Reading the audio of the videos.', null, 'info');
         }
         if ($stopped === '' && $extracting > 0) {
             [$ran, $stopped] = $this->waitForExtractions($extracting, $reporter);
@@ -171,18 +173,19 @@ final readonly class ReadSpeechProfilesSystemTask implements ExecutableTask
             return Result::noOp(trim('Read Audio for Subtitle Checks was canceled ' . $sofar . '. The next run reads the rest. ' . $notRead), LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
         $checks = $checked === 0 ? '' : 'Checked ' . CountFormatter::withNoun($checked, 'subtitle', 'subtitles') . ' against the audio.';
-        $message = trim(match (true) {
-            $stopped === 'scan' => 'Paused for a library scan ' . $sofar . '. The next run goes on after the scan.',
-            $read > 0 => 'Read the audio of ' . CountFormatter::withNoun($read, 'video', 'videos') . '.',
-            $refused !== [], $checked > 0 => '',
-            default => 'No video was waiting for its audio to be read.',
-        } . ' ' . $checks . ' ' . $notRead);
+        // The videos whose audio was read are the run's count, which the results bar shows. The
+        // subtitles checked against it and the videos refused stay here, because they count other
+        // things, and the refusals name each reason with its count.
+        $message = trim(($stopped === 'scan' ? 'Paused for a library scan. The next run goes on after the scan.' : '') . ' ' . $checks . ' ' . $notRead);
         $message = preg_replace('/\s{2,}/', ' ', $message) ?? $message;
         // A run that found nothing to do is not notable, as a quiet run of Get Recent Changes from
         // Managers and Servers is, so it adds no row to the Events page and raises no notification.
         $notable = $stopped !== '' || $read > 0 || $refused !== [] || $checked > 0;
 
-        return Result::successWithObject(new SystemTaskOutcome($message, $notable), $message, $notable ? LogLevel::Info : LogLevel::Debug)
+        // A pause before the first read counts nothing, because "No changes needed" would hide the pause.
+        $outcome = new SystemTaskOutcome($message, $notable, count: $stopped === 'scan' && $read === 0 ? null : SystemTaskCount::all($read, 'video', 'videos', 'read'));
+
+        return Result::successWithObject($outcome, $outcome->terminalMessage(), $notable ? LogLevel::Info : LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
