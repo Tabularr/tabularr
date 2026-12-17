@@ -45,8 +45,10 @@ use App\MediaProcessing\Pipeline\Services\Mp4StreamCopy;
  *
  * Every file it writes goes in the `.tmp` folder {@see OutputTempPathProvider} gives beside the
  * original, and {@see self::cleanup()} deletes every one the caller did not install.
+ *
+ * The class is not final, so a task's test can stand in for the tools it runs.
  */
-final class DolbyVisionRewriter
+class DolbyVisionRewriter
 {
     /** The failure an FFmpeg without the `dovi_rpu` filter gives for AV1, which a task turns into its skip reason. */
     public const string NO_DOVI_RPU_FILTER = 'This FFmpeg has no dovi_rpu filter';
