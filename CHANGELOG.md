@@ -493,6 +493,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A Library Scan's Plex row shows the full metadata it reads in its count cell.** While
+  Plex's titles or episodes are read in full, the count cell of the Plex row in the Library Scan
+  dialog shows how many have been read of how many, as Jellyfin's and Emby's rows do, and the row's
+  text names what is being read.
 - **Connections — Jellyfin and Emby read a whole library once per task, not once per changed
   folder.** Jellyfin and Emby read a folder they do not hold, such as a new, renamed, or deleted title
   folder or a title they never had, through a library scan of the whole library, and Jellyfin reads

@@ -19,6 +19,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Progress\ProgressCount;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
@@ -2106,7 +2107,11 @@ final class PlexSyncService implements MediaServerSyncAdapter
             // Each batch says how far the step has got, failed or not, because a scan stops a lane
             // that reports nothing for SCAN_LANE_STALL_TIMEOUT_SECONDS, and this step can take hours.
             $read += count($chunk);
-            $run->progress->note(sprintf('reading full metadata: %s of %s matched titles', CountFormatter::format($read), CountFormatter::format($total)), $read / $total);
+            $run->progress->note(
+                sprintf('reading full metadata: %s of %s matched titles', CountFormatter::format($read), CountFormatter::format($total)),
+                $read / $total,
+                new ProgressCount('reading full metadata', $read, $total, 'matched titles'),
+            );
             if ($batchResult->isFailure()) {
                 continue;
             }
@@ -2170,7 +2175,11 @@ final class PlexSyncService implements MediaServerSyncAdapter
             $items = $this->leafDetails($run, $chunk, $checkFiles, $asksSmaller);
             // Each batch says how far the step has got, as the titles' step does.
             $read += count($chunk);
-            $run->progress->note(sprintf('reading full metadata: %s of %s matched episodes', CountFormatter::format($read), CountFormatter::format($total)), $read / $total);
+            $run->progress->note(
+                sprintf('reading full metadata: %s of %s matched episodes', CountFormatter::format($read), CountFormatter::format($total)),
+                $read / $total,
+                new ProgressCount('reading full metadata', $read, $total, 'matched episodes'),
+            );
             foreach ($items as $ratingKey => $item) {
                 $markers = PlexItemMapper::extractMarkers($item);
                 foreach ($this->entryRepository->updateEntryMarkers($run->connectionId, (string) $ratingKey, $markers['intro'], $markers['credits'], $run->runNow) as $entryId) {
