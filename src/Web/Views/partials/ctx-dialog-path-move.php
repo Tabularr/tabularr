@@ -13,6 +13,7 @@ use App\Web\Presenters\ModalArt;
 use App\Web\Presenters\ModalChrome;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ViewEscape;
+use App\Web\Services\SelectionFileListing;
 
 /**
  * The universal Move context dialog.
@@ -168,6 +169,7 @@ require __DIR__ . '/_path-display.php';
                             <?php if ($affectedNote !== ''): ?>
                                 <p class="ctx-dialog-note"><?= ViewEscape::escape($affectedNote) ?></p>
                             <?php endif; ?>
+                            <?php $listingFate = SelectionFileListing::MORE_MOVE; ?>
                             <?php if (isset($affectedData['listing'])): ?>
                                 <?php
                                 $listing = (array) $affectedData['listing'];

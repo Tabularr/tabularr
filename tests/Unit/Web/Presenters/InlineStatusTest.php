@@ -71,6 +71,15 @@ final class InlineStatusTest extends TestCase
         );
     }
 
+    /** A markup line takes further classes as a plain one does, such as a hook that places it. */
+    public function testAMarkupLineTakesFurtherClasses(): void
+    {
+        self::assertStringStartsWith(
+            '<div class="inline-status inline-status--warning ctx-dialog-affected-more">',
+            InlineStatus::markupHtml('<strong>3 more</strong>', StatusTone::Warning, extra: 'ctx-dialog-affected-more'),
+        );
+    }
+
     public function testAnIconReplacesTheTonesOwn(): void
     {
         self::assertStringContainsString(

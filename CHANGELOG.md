@@ -280,6 +280,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Library — The Delete, Move, and Copy dialogs list 1,000 files and warn of the rest.** The list
+  of the files a dialog acts on named the first 50, or 200 of each folder in the Folders and Titles
+  choices of Move and Copy, and counted the rest in a line such as "and 301 more files" inside the
+  list, seen only after scrolling to its end and hidden while the list was closed. It now names the
+  first 1,000, and a warning below the list, which shows whether the list is open or closed, says
+  "301 more files are not listed, and they move to the trash too.", or that they are moved or
+  copied too.
 - **Tasks — Finished Output replaces Auto-accept Output and adds Wait When Unsure.** Install, the
   default, puts a verified new file in place of the original at once, and Always Wait keeps it in
   Staged Files until you accept or reject it, as on and off did. Wait When Unsure installs a new file

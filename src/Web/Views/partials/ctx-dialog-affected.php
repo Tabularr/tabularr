@@ -3,22 +3,27 @@ declare(strict_types=1);
 
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ViewEscape;
+use App\Web\Services\SelectionFileListing;
 
 /**
- * The collapsible "affected items" disclosure, shared by the universal move, copy
- * and rename dialogs. Shows a one-line summary of file and folder counts that
- * expands to list every affected file, grouped by folder.
+ * The collapsible "affected items" disclosure of the Move and Copy dialogs' Folders and
+ * Titles modes. Shows a one-line summary of file and folder counts that expands to list
+ * the affected files, grouped by the selected folder each is under.
  *
  * Variables read from scope:
  * @param list<array{id: int, filename: string, dir: string}> $affectedFiles Standalone selected files (not inside a selected folder).
  * @param list<array{path: string, name: string, fileCount: int, files: list<string>, hidden?: list<string>}> $affectedFolders Selected folders with their live child filenames, and the names among them the table's filters hide, which carry a "Hidden by filters" mark.
  * @param string $affectedSummary The fold's own line, which names what the mode's button acts on, such as "15 Files" or "5 Folders".
+ * @param array{string, string} $listingFate What becomes of the files the fold does not list, {@see SelectionFileListing::MORE_MOVE} or {@see SelectionFileListing::MORE_COPY}.
  *
  * `fileCount` is always the exact number of files in that folder, and `files` may
- * be a capped sample of the names, because the controller lists at most a few
- * hundred so a whole-library folder does not emit one element per file. Where the
- * two differ this renders an "and N more" line rather than a short list.
+ * be a capped sample of the names, because the dialog lists at most a thousand files
+ * so a whole-library folder does not emit one element per file. The files it does
+ * not list are counted in a warning below the fold, outside it, so the count shows
+ * whether the fold is open or closed.
  */
 
 /** @var list<array{id: int, filename: string, dir: string}> $affectedFiles */
@@ -35,6 +40,13 @@ foreach ($affectedFolders as $folder) {
     $folderFileTotal += Cast::toInt($folder['fileCount'] ?? 0);
 }
 $totalFiles = $affectedFileTotal + $folderFileTotal;
+$notListed = $totalFiles - count($affectedFiles);
+foreach ($affectedFolders as $folder) {
+    $notListed -= count((array) ($folder['files'] ?? []));
+}
+$listingFate = isset($listingFate) && is_array($listingFate) && count($listingFate) === 2
+    ? [Cast::toString($listingFate[0] ?? ''), Cast::toString($listingFate[1] ?? '')]
+    : SelectionFileListing::MORE_MOVE;
 $totalFolders = count($affectedFolders);
 
 if ($totalFiles === 0 && $totalFolders === 0) {
@@ -79,21 +91,12 @@ if ($summaryText === '') {
                     <div class="ctx-dialog-affected-item"><?= ViewEscape::name($childFilename) ?></div>
                 <?php endif; ?>
             <?php endforeach; ?>
-            <?php $notShown = $fileCount - count($files); ?>
-            <?php if ($notShown > 0): ?>
-                <div class="ctx-dialog-affected-item ctx-dialog-affected-more">
-                    and <?= ViewEscape::escape(CountFormatter::format($notShown)) ?> more
-                </div>
-            <?php endif; ?>
         <?php endforeach; ?>
         <?php foreach ($affectedFiles as $file): ?>
             <div class="ctx-dialog-affected-item"><?= ViewEscape::escape(Cast::toString($file['filename'] ?? '')) ?></div>
         <?php endforeach; ?>
-        <?php $filesNotShown = $affectedFileTotal - count($affectedFiles); ?>
-        <?php if ($filesNotShown > 0): ?>
-            <div class="ctx-dialog-affected-item ctx-dialog-affected-more">
-                and <?= ViewEscape::escape(CountFormatter::format($filesNotShown)) ?> more
-            </div>
-        <?php endif; ?>
     </div>
 </details>
+<?php if ($notListed > 0): ?>
+    <?= InlineStatus::markupHtml('<strong>' . ViewEscape::escape(SelectionFileListing::moreSentence($notListed, $listingFate)) . '</strong>', StatusTone::Warning, extra: 'ctx-dialog-affected-more') ?>
+<?php endif; ?>

@@ -164,7 +164,7 @@ final class PathActionPlanBuilder
      */
     public function liveFileCountUnder(array $folders): Result
     {
-        $summary = $this->summarizeLiveFilesUnder($this->minimalFolderRoots($folders));
+        $summary = $this->summarizeLiveFilesUnder($this->minimalFolderRoots($folders), 1);
 
         return $summary->isFailure()
             ? self::databaseSilent($summary)
@@ -839,9 +839,10 @@ final class PathActionPlanBuilder
     }
 
     /**
-     * The "affected items" disclosure for each mode. Every group carries an
-     * exact `fileCount` and at most {@see self::PREVIEW_FILES_PER_GROUP} names;
-     * the view reports the difference rather than listing it.
+     * The "affected items" disclosure for each mode. Every group carries an exact
+     * `fileCount`, the groups of a mode name at most {@see SelectionFileListing::LIMIT} files
+     * between them, and the flat preview at most {@see self::PREVIEW_FILES_PER_GROUP}, so the
+     * view counts the files it does not list rather than list them.
      *
      * @param list<string> $folderRoots
      * @param list<string> $titleRoots
@@ -912,7 +913,9 @@ final class PathActionPlanBuilder
 
     /**
      * Disclosure groups straight from the streamed summary. No per-file entry list is
-     * built or scanned. `hidden` names the listed files the table's filters hide.
+     * built or scanned. `hidden` names the listed files the table's filters hide. The groups
+     * name {@see SelectionFileListing::LIMIT} files across all the folders, as the Delete
+     * dialog's fold does, so a folder past them shows its count alone.
      *
      * @param list<string> $folderRoots
      * @param array{count: int, commonParent: string, singlePath: string, perRoot: array<string, array{count: int, sample: list<string>, samplePaths?: list<string>}>} $summary
@@ -922,8 +925,11 @@ final class PathActionPlanBuilder
     private function folderPreviewFromSummary(array $folderRoots, array $summary, array $hiddenPaths): array
     {
         $preview = [];
+        $left = SelectionFileListing::LIMIT;
         foreach ($folderRoots as $folderPath) {
             $group = $summary['perRoot'][$folderPath] ?? ['count' => 0, 'sample' => [], 'samplePaths' => []];
+            $files = array_slice($group['sample'], 0, $left);
+            $left -= count($files);
             $hidden = [];
             foreach ($group['samplePaths'] ?? [] as $path) {
                 if (isset($hiddenPaths[$path])) {
@@ -934,7 +940,7 @@ final class PathActionPlanBuilder
                 'path'      => $folderPath,
                 'name'      => $this->folderBasename($folderPath),
                 'fileCount' => $group['count'],
-                'files'     => $group['sample'],
+                'files'     => $files,
                 'hidden'    => $hidden,
             ];
         }
@@ -1178,8 +1184,8 @@ final class PathActionPlanBuilder
 
     /**
      * Everything the dialog needs about the live files under a set of folders:
-     * exact counts, the common parent, and at most
-     * {@see self::PREVIEW_FILES_PER_GROUP} names per folder.
+     * exact counts, the common parent, and at most `$sampleLimit` names per folder, which is
+     * {@see SelectionFileListing::LIMIT} so the fold can name its first files from one folder.
      *
      * Materializing an entry per file to answer these questions builds one for every file of a
      * music library, only to count them and list their basenames, on top of the
@@ -1201,6 +1207,7 @@ final class PathActionPlanBuilder
      * @param list<string> $folderRoots Mutually non-nesting, because the total is a sum
      *        over them and an overlapping pair counts its shared files twice. Both call
      *        sites pass {@see self::minimalFolderRoots()} output.
+     * @param int $sampleLimit The names read of each folder, 1 where only the counts are wanted.
      * @return Result<array{
      *     count: int,
      *     commonParent: string,
@@ -1208,17 +1215,14 @@ final class PathActionPlanBuilder
      *     perRoot: array<string, array{count: int, sample: list<string>, samplePaths: list<string>}>
      * }>
      */
-    private function summarizeLiveFilesUnder(array $folderRoots): Result
+    private function summarizeLiveFilesUnder(array $folderRoots, int $sampleLimit = SelectionFileListing::LIMIT): Result
     {
         $roots = array_map(static fn(mixed $root): string => Cast::toString($root), array_values($folderRoots));
         if ($roots === []) {
             return Result::successWithArray(['count' => 0, 'commonParent' => '', 'singlePath' => '', 'perRoot' => []]);
         }
 
-        $read = $this->mediaFileScopeRepository->summarizeLiveFilesByFolderPaths(
-            $roots,
-            self::PREVIEW_FILES_PER_GROUP,
-        );
+        $read = $this->mediaFileScopeRepository->summarizeLiveFilesByFolderPaths($roots, $sampleLimit);
         if ($read->isFailure()) {
             return $read;
         }
