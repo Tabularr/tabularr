@@ -166,7 +166,11 @@
         "a858a242": "Save Posters",
         "364c2758": "Edit Subtitle Files",
         "56e572fc": "Convert Dolby Vision Profile 7 to 8.1",
-        "8b800b18": "Remove Dolby Vision Layer"
+        "8b800b18": "Remove Dolby Vision Layer",
+        "f75a07c5": "Find Interlaced Videos",
+        "ee821e77": "Find Low Bitrate for Resolution",
+        "b055f6c7": "Find Duplicate Episode Files",
+        "b54ea11e": "Find Duplicate Movie Files"
     },
     "retired": [
         "3cde026f",
