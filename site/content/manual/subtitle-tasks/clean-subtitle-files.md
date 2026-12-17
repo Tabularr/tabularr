@@ -80,7 +80,7 @@ A flagged cue stays in the file, and the run's log for the file lists it. The *C
 
 ### Undo
 
-The task writes the cleaned file in place, so it never waits in *Staged Files*, and *Auto-accept Output* does not apply to it.
+The task writes the cleaned file in place, so it never waits in *Staged Files*, and *Finished Output* does not apply to it.
 
 Before it writes, the task copies the original subtitle to [the trash](/manual/tasks/trash), in the folder of its title, and it keeps a copy of the cleaned one there too. [File History](/manual/tasks/file-history) records the cleaning as a new version of the subtitle, and *Restore* there, or *Restore Original* in the run's task monitor, puts the original back. The copy lasts as long as the trash keeps it.
 

@@ -24,11 +24,13 @@ final readonly class TaskSkip
 
     /**
      * @param list<FileReportDetail> $details
+     * @param array<string, mixed> $adjustment
      */
     private function __construct(
         public string $reason,
         public array  $details = [],
         public string $code = '',
+        public array  $adjustment = [],
     ) {}
 
     /**
@@ -64,13 +66,24 @@ final readonly class TaskSkip
 
     public function withDetail(FileReportDetail $detail): self
     {
-        return new self($this->reason, [...$this->details, $detail], $this->code);
+        return new self($this->reason, [...$this->details, $detail], $this->code, $this->adjustment);
     }
 
     /** The code of an action the task monitor offers on the file, see {@see FileReport::withCode()}. */
     public function withCode(string $code): self
     {
-        return new self($this->reason, $this->details, $code);
+        return new self($this->reason, $this->details, $code, $this->adjustment);
+    }
+
+    /**
+     * The skip with what the task's adjustment opens on, such as the timeline of a split the task
+     * would not make, see {@see FileReport::withAdjustment()}.
+     *
+     * @param array<string, mixed> $adjustment
+     */
+    public function withAdjustment(array $adjustment): self
+    {
+        return new self($this->reason, $this->details, $this->code, $adjustment);
     }
 
     /** The report the task monitor shows: the reason as the summary, then the details. */
@@ -81,6 +94,8 @@ final readonly class TaskSkip
             $report = $report->withDetail($detail);
         }
 
-        return $this->code === '' ? $report : $report->withCode($this->code);
+        $report = $this->code === '' ? $report : $report->withCode($this->code);
+
+        return $this->adjustment === [] ? $report : $report->withAdjustment($this->adjustment);
     }
 }

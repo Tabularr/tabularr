@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\User\Manage;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Models\Result;
@@ -124,7 +125,7 @@ final class SplitMultiEpisodeFilePageExamplesTest extends TestCase
 
         $outcome = $this->split($source, $runtime, $blackScreens, $keyframes, $titles, $chapters, $options);
 
-        self::assertTrue($outcome->isStaged(), 'With Auto-accept Output off by default, the parts wait in Staged Files.');
+        self::assertTrue($outcome->isStaged(), 'With Finished Output set to Always Wait by default, the parts wait in Staged Files.');
         $parts = array_values(array_filter($outcome->stagedFiles, static fn(StagedFile $file): bool => $file->role === StagedFileRole::Part));
         self::assertSame(array_column($expectedParts, 0), array_map(static fn(StagedFile $file): string => basename($file->finalPath), $parts));
         self::assertNotNull($outcome->report);
@@ -162,7 +163,7 @@ final class SplitMultiEpisodeFilePageExamplesTest extends TestCase
         $config->method('runOptions')->willReturn($masterOptions);
         $config->method('getTrashDir')->willReturn('');
         $masterOptions->method('isDryRun')->willReturn(false);
-        $masterOptions->method('isAutoAccept')->willReturn(false);
+        $masterOptions->method('getFinishedOutputValue')->willReturn(FinishedOutput::AlwaysWait->value);
 
         $mediainfo = self::createStub(MediaInfoService::class);
         $mediainfo->method('getMediaInfoWithInMemoryFallback')->willReturn(Result::successWithObject(
@@ -208,6 +209,7 @@ final class SplitMultiEpisodeFilePageExamplesTest extends TestCase
             self::createStub(\App\MediaProcessing\Splitting\SplitSidecarRows::class),
             self::createStub(\App\Tasks\Staging\StagedOutputHolder::class),
             \Tests\Support\SidecarFilesFactory::findingNothing(),
+            new \App\Tasks\Plans\TaskPlanRegistry(),
         );
 
         $item = new TaskRunFile($source);

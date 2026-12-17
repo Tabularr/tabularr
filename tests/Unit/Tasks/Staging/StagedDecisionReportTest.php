@@ -40,6 +40,15 @@ final class StagedDecisionReportTest extends TestCase
         self::assertSame('Rejected in Staged Files', StagedDecisionReport::rejected(null, false)->toLogLine());
     }
 
+    /** A row a later run replaced says so, because no person rejected it. */
+    public function testAReplacedRowSaysALaterRunReplacedIt(): void
+    {
+        $report = StagedDecisionReport::rejected($this->staged(), skipOnLaterRuns: false, replaced: true);
+
+        self::assertSame('Replaced by the output of a later run', $report->summary);
+        self::assertSame('Staged change: Converted 1 ASS subtitle to SRT', $report->details[0]->text ?? null);
+    }
+
     /** The Accept Staged Output run's own row says what it installed. */
     public function testTheInstallNamesWhatTheTaskStaged(): void
     {

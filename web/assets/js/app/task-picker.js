@@ -81,10 +81,12 @@ let _changingTarget = false;
 
 /**
  * The dry run whose options Edit Options opened the picker on, as GET /ui/tasks/{id}/edit-options
- * answers it, or null for an ordinary Run Task. While it is set the picker shows that task's
- * options alone, its targets are the dry run's, and a launch starts the edited run. `launching`
- * marks a close that a launch made, which reopens no monitor itself.
- * @typedef {{job_id: number, task_key: string, options: Record<string, unknown>, targets: Array<{type: string, path: string, id?: number}>, scope: string, view_summary: string, preset_ids: string[], notices: Array<{message: string, type: string}>, launching?: boolean}} DryRunEdit
+ * answers it, or the staged files Run Again with Other Options opened it on, as GET
+ * /ui/staged/rerun-options answers it with `staged_ids`, or null for an ordinary Run Task. While it
+ * is set the picker shows that task's options alone, its targets are the run's, and a launch
+ * starts the edited run. `launching` marks a close that a launch made, which reopens no monitor
+ * itself, and `opener` is the control a closed dialog gives the focus back to on Staged Files.
+ * @typedef {{job_id?: number, staged_ids?: number[], banner?: string, task_key: string, options: Record<string, unknown>, targets: Array<{type: string, path: string, id?: number}>, scope: string, view_summary: string, preset_ids: string[], notices: Array<{message: string, type: string}>, launching?: boolean, opener?: HTMLElement|null}} DryRunEdit
  * @type {DryRunEdit|null}
  */
 let _edit = null;
@@ -373,9 +375,31 @@ function closeTaskPicker() {
     narrowedRequest++;
     getFolderPicker("task-picker-folders-picker")?.clear();
     // Edit Options closed the dry run's monitor to open the picker, so closing the picker without
-    // a launch goes back to it, with the focus on Edit Options.
+    // a launch goes back to it, with the focus on Edit Options. Run Again with Other Options opened
+    // it from Staged Files, so the focus goes back to the button that opened it.
     if (edit && !edit.launching) {
-        openMonitorOf(edit.job_id, true);
+        returnFromEdit(edit, false, 0);
+    }
+}
+
+/**
+ * Where an edited run's dialog goes back to: a dry run's monitor, or on Staged Files the control
+ * that opened the dialog. Run & Monitor opens the new run's monitor instead.
+ * @param {DryRunEdit} edit
+ * @param {boolean} monitorOpens  whether the new run's monitor opens
+ * @param {number} jobId  the new run, or 0
+ */
+function returnFromEdit(edit, monitorOpens, jobId) {
+    if (edit.staged_ids === undefined) {
+        openMonitorOf(monitorOpens ? jobId : Number(edit.job_id || 0), !monitorOpens);
+        return;
+    }
+    if (monitorOpens) {
+        openMonitorOf(jobId);
+        return;
+    }
+    if (edit.opener instanceof HTMLElement && edit.opener.isConnected) {
+        edit.opener.focus();
     }
 }
 
@@ -452,6 +476,40 @@ async function openDryRunOptions(jobId, beforeOpen = () => {}) {
         return false;
     }
     beforeOpen();
+    await openTaskPickerAtFolderStep(false, String(edit.task_key), edit);
+    return true;
+}
+
+/**
+ * Run Again with Other Options: opens Run Task on the staged files' task with the options of the
+ * run that staged them, their originals as the target, and the lines that say what happens to
+ * the outputs that wait. A launch runs the task again through POST /ui/staged/rerun, and the new
+ * outputs take the old ones' places once they exist.
+ *
+ * @param {string[]} stagedIds
+ * @param {HTMLElement|null} [opener]  the control the focus goes back to when the dialog closes
+ * @returns {Promise<boolean>}  whether the dialog opened
+ */
+async function openStagedRerun(stagedIds, opener = null) {
+    const response = await requestJson(`/ui/staged/rerun-options?ids=${encodeURIComponent(stagedIds.join(","))}`);
+    const edit = response.ok && response.data?.ok ? /** @type {DryRunEdit} */ (response.data.data) : null;
+    if (!edit) {
+        toast.error(extractErrorMessage(response.data, "The options of the staged files could not be read."));
+        return false;
+    }
+    edit.opener = opener;
+    if (!(await ensureTaskPickerModal())) {
+        toast.error("Run Task could not be opened. Reload the page and try again.");
+        return false;
+    }
+    if (!(await loadTaskDefinitions())) {
+        toast.error(taskDefinitionsError);
+        return false;
+    }
+    if (!getTaskDefByKey(String(edit.task_key))) {
+        toast.error("Run Task does not start this task.");
+        return false;
+    }
     await openTaskPickerAtFolderStep(false, String(edit.task_key), edit);
     return true;
 }
@@ -1667,7 +1725,7 @@ function showTaskPickerConfigure(def, {keepOptions = false} = {}) {
         // remembered ones, and Edit Tracks chooses the presets the dry run used.
         renderPickerOptionFields(def, {...taskDefaults, ..._edit.options});
         pickerEditor(def)?.openTab("task");
-        renderSavedSettingsBanner(false, _edit.job_id);
+        renderSavedSettingsBanner(false, Number(_edit.job_id || 0), _edit.banner ?? "");
         void pickerEditor(def)?.loadPresets(null, _edit.preset_ids, {keepOptions: true});
         return;
     }
@@ -1941,9 +1999,14 @@ function refreshLaunchButtons() {
  * @param {boolean} hasSavedOptions
  * @param {number} [dryRunId]  the dry run Edit Options filled the form from
  */
-function renderSavedSettingsBanner(hasSavedOptions, dryRunId = 0) {
+function renderSavedSettingsBanner(hasSavedOptions, dryRunId = 0, editBanner = "") {
     const banner = document.getElementById("task-picker-saved-banner");
     if (!banner) {
+        return;
+    }
+    if (editBanner !== "") {
+        banner.hidden = false;
+        banner.innerHTML = `${iconHtml("recent-items")}<span>${escapeHtml(editBanner)}</span>`;
         return;
     }
     if (dryRunId > 0) {
@@ -1983,8 +2046,8 @@ function resetPickerToDefaults() {
     }
     const taskDefaults = /** @type {Record<string, unknown>} */ ((typeof def.default_options === "object" && def.default_options !== null) ? def.default_options : {});
     // Edit Options starts a new dry run, so its Reset All keeps Dry Run on, and Live stays a
-    // switch the person turns themselves.
-    const defaults = _edit === null ? taskDefaults : {...taskDefaults, dry_run: true};
+    // switch the person turns themselves. Run Again with Other Options runs for real.
+    const defaults = _edit === null || _edit.staged_ids !== undefined ? taskDefaults : {...taskDefaults, dry_run: true};
     renderPickerOptionFields(def, defaults);
     // The fields hold the defaults rather than any preset's options, so no preset is selected.
     void pickerEditor(def)?.loadPresets();
@@ -2158,16 +2221,20 @@ async function launchEditedRun(edit, taskKey, options, monitor) {
     if (token !== "") {
         bodyObj._csrf = token;
     }
-    const posted = await postLaunch(`/ui/tasks/${encodeURIComponent(String(edit.job_id))}/edit-options`, bodyObj);
+    if (edit.staged_ids !== undefined) {
+        bodyObj.ids = edit.staged_ids.map(String);
+    }
+    const url = edit.staged_ids !== undefined ? "/ui/staged/rerun" : `/ui/tasks/${encodeURIComponent(String(edit.job_id))}/edit-options`;
+    const posted = await postLaunch(url, bodyObj);
     if (posted === null) {
         setActionsStatus("");
-        openMonitorOf(edit.job_id, true);
+        returnFromEdit(edit, false, 0);
         return;
     }
     const {response, payload} = posted;
     if (!response.ok || !payload?.ok) {
         reportLaunchFailure(extractErrorMessage(payload, "Failed to queue task."));
-        openMonitorOf(edit.job_id, true);
+        returnFromEdit(edit, false, 0);
         return;
     }
     const jobId = Number(payload?.data?.job_id || 0);
@@ -2177,7 +2244,7 @@ async function launchEditedRun(edit, taskKey, options, monitor) {
     setActionsStatus(monitorOpens && stopped === "" ? "" : `Task queued${jobId > 0 ? " (#" + jobId + ")" : ""}.${stopped}${removalSentence(payload?.data?.removed_tracks)}`, "success", {placement: "stack"});
     // Run goes back to the dry run's monitor, which Edit Options opened Run Task from, so the
     // focus goes back to Edit Options, as it does when Run Task closes without a launch.
-    openMonitorOf(monitorOpens ? jobId : edit.job_id, !monitorOpens);
+    returnFromEdit(edit, monitorOpens, jobId);
 }
 
 /**
@@ -2545,6 +2612,7 @@ export {
     tableLaunchTargets,
     tableMayNarrow,
     openDryRunOptions,
+    openStagedRerun,
     openTaskPicker,
     openTaskPickerForFolders,
     recordRecentTask,

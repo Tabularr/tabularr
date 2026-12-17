@@ -32,7 +32,7 @@ use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Web\ControllerDatabaseTest;
 
 /**
- * A split installed at once, as Auto-accept Output asks, whose run is stopped after both parts are
+ * A split installed at once, as Finished Output asks, whose run is stopped after both parts are
  * in the folder and the original is in the trash, while the original's NFO file is still beside the
  * parts, through the real container against real files and a migrated database.
  *

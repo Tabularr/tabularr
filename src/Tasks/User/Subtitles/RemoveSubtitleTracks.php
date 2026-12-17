@@ -9,6 +9,8 @@ use App\Core\Utils\Cast;
 use App\Core\ValueCatalog;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\ScheduleOptionGuard;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
@@ -30,6 +32,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
     schedulable: Schedulable::Yes,
     triggerable : Triggerable::Yes,
     stagesOutput: true,
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
     mutatesFiles: true,
     leavesDiscTreesWhole: true,
     changeVerb: 'edited',

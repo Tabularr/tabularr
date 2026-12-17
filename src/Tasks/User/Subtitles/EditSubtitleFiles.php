@@ -35,6 +35,8 @@ use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Plans\SubtitleFilePlan;
 use App\Tasks\Staging\StagedFile;
@@ -65,6 +67,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     writesFiles          : true,
     schedulable          : Schedulable::NeedsAPlan,
     stagesOutput         : true,
+    stagedAdjustment     : new StagedAdjustment(StagedAdjustmentKind::None),
     description          : 'Subtitle files are written with the cues edited in Edit Subtitles, and the originals are copied to the trash.',
     changeVerb           : 'edited',
     icon                 : 'fa-pen',

@@ -322,7 +322,7 @@ final class StagedFilesControllerTest extends TestCase
     private function controller(): StagedFilesController
     {
         $logger = FileTransferFactory::silentLogger();
-        return new StagedFilesController($this->decisions, $this->repository, new ResultHandler($logger), $logger);
+        return new StagedFilesController($this->decisions, $this->repository, new ResultHandler($logger), $logger, self::createStub(\App\Tasks\Execution\StagedRerun::class), self::createStub(\App\Tasks\Execution\TimelineAdjustment::class));
     }
 
     /** @param array<string, mixed> $payload */

@@ -375,7 +375,7 @@ class TaskRunFile
         if ($this->heldOutput !== null) {
             return Result::invalidArgumentFailure(sprintf(
                 'A second output for %s cannot be held, because it was made from the original '
-                . 'rather than from the first output. Run this task with Auto-accept Output on.',
+                . 'rather than from the first output. Run this task with Finished Output set to Install.',
                 LogText::path($this->realPath),
             ), LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
         }

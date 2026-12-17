@@ -413,7 +413,7 @@ final class FixSubtitleFilesTest extends TestCase
     {
         $path = $this->copyFixture('01-sdh.srt');
         $original = (string) file_get_contents($path);
-        $this->runOptions->setScriptDefaults(['auto_accept' => false]);
+        $this->runOptions->setScriptDefaults(['finished_output' => 'always-wait']);
         $this->givenTaskOptions(self::ONE_LINE_OPTIONS);
 
         $result = $this->newTask()->processItem(new TaskRunFile($path));
@@ -434,7 +434,7 @@ final class FixSubtitleFilesTest extends TestCase
     public function testStagingChecksTheOriginalNameBeforeCleaning(): void
     {
         $path = $this->copyFixture('01-sdh.srt', 'Episode.fr.srt');
-        $this->runOptions->setScriptDefaults(['auto_accept' => false]);
+        $this->runOptions->setScriptDefaults(['finished_output' => 'always-wait']);
         $this->givenTaskOptions([...self::FIXING_OPTIONS, 'clean_first' => true]);
         $cleaner = $this->createMock(SubtitleCleaner::class);
         $cleaner->expects($this->once())
@@ -941,7 +941,7 @@ The fix would keep 5 of 12 cues.", FileReport::failure($result)->details[0]->tex
         $this->config->method('getAppDir')->willReturn(dirname(__DIR__, 5));
         [, $this->subtitleCleaner] = SubtitleCleanerFactory::pipeline($this->config, self::createStub(DisplayUtils::class), $this->runOptions);
         $this->givenTaskOptions(['clean_first' => true, 'cleaning_languages' => []]);
-        $this->runOptions->setScriptDefaults(['dry_run' => true, 'auto_accept' => true, 'formatting' => false]);
+        $this->runOptions->setScriptDefaults(['dry_run' => true, 'finished_output' => 'install', 'formatting' => false]);
 
         $dry = $this->newTask()->processItem(new TaskRunFile($path));
 
@@ -955,7 +955,7 @@ The fix would keep 5 of 12 cues.", FileReport::failure($result)->details[0]->tex
         self::assertNotNull($dry->getValue()->report);
         self::assertStringStartsWith('Would remove', $dry->getValue()->report->summary);
 
-        $this->runOptions->setScriptDefaults(['dry_run' => false, 'auto_accept' => true, 'formatting' => false]);
+        $this->runOptions->setScriptDefaults(['dry_run' => false, 'finished_output' => 'install', 'formatting' => false]);
         $real = $this->newTask()->processItem(new TaskRunFile($path));
 
         self::assertTrue($real->isSuccess(), $real->getMessage());
@@ -1018,7 +1018,7 @@ The fix would keep 5 of 12 cues.", FileReport::failure($result)->details[0]->tex
             'extend_short_lines' => $path !== 'unchanged',
             'restyle_text'       => $path === 'empty-output',
         ]);
-        $this->runOptions->setScriptDefaults(['dry_run' => $dry, 'auto_accept' => $path !== 'staged']);
+        $this->runOptions->setScriptDefaults(['dry_run' => $dry, 'finished_output' => $path === 'staged' ? 'always-wait' : 'install']);
         if ($path === 'unchanged') {
             file_put_contents($source, (string) file_get_contents(SubFixerGoldenTest::goldenPathFor('defaults', '01-sdh.srt')));
             $before = (string) file_get_contents($source);

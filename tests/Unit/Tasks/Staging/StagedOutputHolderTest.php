@@ -13,10 +13,12 @@ use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Staging\StagedFile;
 use App\Tasks\Staging\StagedFileRole;
+use App\Tasks\Staging\StagedOutput;
 use App\Tasks\Staging\StagedOutputHolder;
 use App\Tasks\Staging\StagedOutputNotifier;
 use App\Tasks\Staging\StagedOutputProber;
 use App\Tasks\Staging\StagedOutputRepository;
+use App\Tasks\Staging\StagedReplacement;
 use App\Tasks\User\Manage\SplitMultiEpisodeFile;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\FileTransferFactory;
@@ -158,7 +160,7 @@ final class StagedOutputHolderTest extends TestCase
             null,
         )->willReturn(Result::successWithInt(1));
         $logger = FileTransferFactory::silentLogger();
-        $holder = new StagedOutputHolder($repository, $prober, self::createStub(StagedOutputNotifier::class), new ResultHandler($logger), $logger, OutputTempPaths::alwaysReturning('/unused'));
+        $holder = new StagedOutputHolder($repository, $prober, self::createStub(StagedOutputNotifier::class), new ResultHandler($logger), $logger, OutputTempPaths::alwaysReturning('/unused'), self::createStub(StagedReplacement::class));
 
         self::assertTrue($holder->hold(ProcessOutcome::staged(...$files), $source, 1, 9, 'split')->isStaged());
     }
@@ -178,7 +180,7 @@ final class StagedOutputHolderTest extends TestCase
             $released[] = $path;
         });
         $logger = FileTransferFactory::silentLogger();
-        $holder = new StagedOutputHolder($repository, self::createStub(StagedOutputProber::class), self::createStub(StagedOutputNotifier::class), new ResultHandler($logger), $logger, $temps);
+        $holder = new StagedOutputHolder($repository, self::createStub(StagedOutputProber::class), self::createStub(StagedOutputNotifier::class), new ResultHandler($logger), $logger, $temps, self::createStub(StagedReplacement::class));
 
         self::assertTrue($holder->hold(ProcessOutcome::staged(...$files), $source, 1, 9, 'split')->isFailed());
         self::assertSame([$part->tempPath, $second], $released);
@@ -266,12 +268,87 @@ final class StagedOutputHolderTest extends TestCase
         ), $source];
     }
 
-    private function holder(StagedOutputRepository $repository, StagedOutputNotifier $notifier): StagedOutputHolder
+    /**
+     * A run that replaces a staged output rejects the old row only once its own output exists, and
+     * before it records the new one, because the database holds one staged output per file.
+     */
+    public function testAReplacingRunRetiresTheOldRowBeforeItStagesTheNewOne(): void
+    {
+        [$split, $source] = $this->stagedSplit();
+        $order = [];
+        $old = $this->oldRow($source);
+        $replacement = $this->createMock(StagedReplacement::class);
+        $replacement->expects($this->once())->method('replacedFor')->with('split', 1)->willReturn($old);
+        $replacement->expects($this->once())->method('retire')->with($old)->willReturnCallback(static function () use (&$order): Result {
+            $order[] = 'retire';
+
+            return Result::success('Replaced.');
+        });
+        $repository = self::createStub(StagedOutputRepository::class);
+        $repository->method('stage')->willReturnCallback(static function () use (&$order): Result {
+            $order[] = 'stage';
+
+            return Result::successWithInt(2);
+        });
+
+        self::assertTrue($this->holder($repository, self::createStub(StagedOutputNotifier::class), $replacement)->hold($split, $source, 1, 9, 'split')->isStaged());
+        self::assertSame(['retire', 'stage'], $order);
+    }
+
+    /** An old row that cannot go stays, and the new output is deleted rather than recorded beside it. */
+    public function testAnOldRowThatCannotGoKeepsItsPlaceAndTheNewOutputIsDeleted(): void
+    {
+        [$split, $source] = $this->stagedSplit();
+        $replacement = self::createStub(StagedReplacement::class);
+        $replacement->method('replacedFor')->willReturn($this->oldRow($source));
+        $replacement->method('retire')->willReturn(Result::fileSystemFailure('The trash refused.'));
+        $repository = $this->createMock(StagedOutputRepository::class);
+        $repository->expects($this->never())->method('stage');
+
+        $outcome = $this->holder($repository, self::createStub(StagedOutputNotifier::class), $replacement)->hold($split, $source, 1, 9, 'split');
+
+        self::assertTrue($outcome->isFailed());
+        self::assertFileDoesNotExist($split->stagedFiles[0]->tempPath);
+        self::assertFileExists($source);
+    }
+
+    /** A replacing run that installs its output at once removes the staged row it replaced. */
+    public function testAnInstallInPlaceOfAStagedOutputRetiresIt(): void
+    {
+        [, $source] = $this->stagedSplit();
+        $old = $this->oldRow($source);
+        $replacement = $this->createMock(StagedReplacement::class);
+        $replacement->method('replacesAny')->willReturn(true);
+        $replacement->expects($this->once())->method('replacedFor')->with('split', 1)->willReturn($old);
+        $replacement->expects($this->once())->method('retire')->with($old)->willReturn(Result::success('Replaced.'));
+        $holder = $this->holder(self::createStub(StagedOutputRepository::class), self::createStub(StagedOutputNotifier::class), $replacement);
+
+        $installed = ProcessOutcome::changed()->withReport(FileReport::summary('Split into 2 parts'));
+        self::assertSame($installed, $holder->replacedByInstall($installed, 1, 'split'));
+    }
+
+    /** An unchanged file, a skipped one included, leaves the staged output it would replace. */
+    public function testAnUnchangedFileLeavesTheStagedOutput(): void
+    {
+        $replacement = $this->createMock(StagedReplacement::class);
+        $replacement->method('replacesAny')->willReturn(true);
+        $replacement->expects($this->never())->method('retire');
+        $holder = $this->holder(self::createStub(StagedOutputRepository::class), self::createStub(StagedOutputNotifier::class), $replacement);
+
+        $holder->replacedByInstall(ProcessOutcome::skipped(), 1, 'split');
+    }
+
+    private function oldRow(string $source): StagedOutput
+    {
+        return new StagedOutput(7, 3, 'split', 1, $source, 8, 1, [], 4, '2026-12-01 10:00:00');
+    }
+
+    private function holder(StagedOutputRepository $repository, StagedOutputNotifier $notifier, ?StagedReplacement $replacement = null): StagedOutputHolder
     {
         $prober = self::createStub(StagedOutputProber::class);
         $prober->method('probe')->willReturn(null);
         $logger = FileTransferFactory::silentLogger();
 
-        return new StagedOutputHolder($repository, $prober, $notifier, new ResultHandler($logger), $logger, OutputTempPaths::alwaysReturning('/unused'));
+        return new StagedOutputHolder($repository, $prober, $notifier, new ResultHandler($logger), $logger, OutputTempPaths::alwaysReturning('/unused'), $replacement ?? self::createStub(StagedReplacement::class));
     }
 }

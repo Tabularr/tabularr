@@ -256,7 +256,7 @@ final class ConvertSubtitlesTest extends TestCase
         file_put_contents($source, $text);
         $paths = $this->createMock(OutputTempPathProvider::class);
         $paths->expects(self::never())->method('release');
-        $result = $this->task($folder, ['target_format' => 'ass', 'keep_original' => true], masterOptions: ['auto_accept' => false], paths: $paths)->processItem(new TaskRunFile($source));
+        $result = $this->task($folder, ['target_format' => 'ass', 'keep_original' => true], masterOptions: ['finished_output' => 'always-wait'], paths: $paths)->processItem(new TaskRunFile($source));
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
@@ -386,7 +386,7 @@ final class ConvertSubtitlesTest extends TestCase
             $folder,
             ['target_format' => 'ass', 'keep_original' => !in_array($path, ['install', 'replacement'], true)],
             $installer,
-            ['dry_run' => $dry, 'auto_accept' => $path !== 'staged'],
+            ['dry_run' => $dry, 'finished_output' => $path === 'staged' ? 'always-wait' : 'install'],
             $paths,
         )->processItem(new TaskRunFile($source));
         $detailsExpected = in_array($path, ['temp', 'install'], true);

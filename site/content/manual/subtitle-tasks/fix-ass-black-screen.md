@@ -30,15 +30,15 @@ By default the task looks in the library database for MKV files with an ASS or S
 2. FFprobe reads the file's tracks and the tags of each. A file with no ASS track, or with no track whose statistics carry a language, is left as it was.
 3. mkvmerge remuxes the file, keeping every track at its place.
 4. FFprobe reads the new file. It must have no language-tagged statistics and the same tracks in the same order as the original, or the original stays.
-5. With *Auto-accept Output* on, the new file takes the old one's place and the old one goes to the trash.
+5. Unless *Finished Output* is *Always Wait*, the new file takes the old one's place and the old one goes to the trash.
 
 The task monitor reports "Remuxed to rewrite the statistics of 3 tracks", with a tag for each track, such as "Track 2 ASS", and the program that wrote the original, such as "Written by mkvmerge v25.0.0 ('Prog Noir') 64-bit".
 
 ### Undo
 
-With *Auto-accept Output* off, the new video waits in [Staged Files](/manual/tasks/staged-files), and the original stays in place and in use. *Accept* installs it, and *Reject* moves it to the trash, so nothing has changed.
+With *Finished Output* at *Always Wait*, the new video waits in [Staged Files](/manual/tasks/staged-files), and the original stays in place and in use. *Accept* installs it, and *Reject* moves it to the trash, so nothing has changed.
 
-With *Auto-accept Output* on, the original video moves to [the trash](/manual/tasks/trash) and the new one takes its path. [File History](/manual/tasks/file-history) records the remux as the next version, and *Restore* there puts the original back while the trash keeps it.
+Unless *Finished Output* is *Always Wait*, the original video moves to [the trash](/manual/tasks/trash) and the new one takes its path. [File History](/manual/tasks/file-history) records the remux as the next version, and *Restore* there puts the original back while the trash keeps it.
 
 ## What it needs
 

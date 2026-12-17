@@ -403,6 +403,22 @@ final class FfprobeClientTest extends TestCase
         self::assertSame('ffprobe -v error -show_chapters -print_format json ' . escapeshellarg(self::PATH), $this->commands[0]);
     }
 
+    /**
+     * Keyframes are counted from the video stream's start time, as the split's stream copy counts
+     * them, with the length of one frame from the stream's frame rate.
+     */
+    public function testKeyframeTimesCountFromTheVideoStreamsStart(): void
+    {
+        $this->runReturns(Result::success('ok'), '{"frames":[{"best_effort_timestamp_time":"140.040000"},{"pts_time":"150.040000"},{"best_effort_timestamp_time":"160.040000"},{"best_effort_timestamp_time":"170.040000"}],'
+            . '"streams":[{"r_frame_rate":"25/1","start_time":"0.040000"}]}', '');
+
+        $result = $this->client->keyframeTimes(self::PATH, 145.0, 165.0);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame(['times' => [150.0, 160.0], 'frame' => 0.04], $result->getValue());
+        self::assertStringContainsString('-read_intervals 145.000%165.000', $this->commands[0]);
+    }
+
     /** Each chapter carries its title, and one with none has an empty one. */
     public function testChaptersCarryTheirTitlesInOrder(): void
     {

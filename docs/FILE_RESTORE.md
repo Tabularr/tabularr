@@ -185,7 +185,7 @@ point a run can stop at leaves a folder that Accept can finish and Reject can pu
 join's row on the Staged Files page is the record of what is left to do.
 
 The row exists before the first move. A join that waits for review has had its row since the
-parts were joined, and a join that Auto-accept Output installs at once writes its row through
+parts were joined, and a join that Finished Output installs at once writes its row through
 `StagedOutputHolder::recordBeforeInstall()` before the install, as a split does, and deletes it
 once the install is done. The row names every move with both of its paths:
 
@@ -251,7 +251,7 @@ joined file as a new file.
 Split Multi-Episode Files puts its parts into the folder beside the original and then sends the
 original to the trash, so a run that stops in between leaves a folder that holds some parts, and
 perhaps no original. A split that waits for review has its Staged Files row since the cut, and one
-that Auto-accept Output installs at once writes its row through
+that Finished Output installs at once writes its row through
 `StagedOutputHolder::recordBeforeInstall()` before the install, so the row is there after any stop.
 
 `StagedOutputInstaller` makes the moves in this order:

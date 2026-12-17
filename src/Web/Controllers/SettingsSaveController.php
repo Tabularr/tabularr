@@ -6,6 +6,7 @@ namespace App\Web\Controllers;
 
 use App\Backup\LibraryList\LibraryListFolder;
 use App\Config\AppSettingsRepository;
+use App\Config\Cli\FinishedOutput;
 use App\Config\Config;
 use App\Config\Deployment\StartedWebServerSize;
 use App\Config\Deployment\WebServerSize;
@@ -710,6 +711,10 @@ final class SettingsSaveController
         if ($page === SettingsPage::Tasks && isset($fields['tasks.hard_link_policy'])
             && HardLinkPolicy::tryFrom($request->getStringInput('tasks.hard_link_policy')) === null) {
             return 'Hard-Linked Files is not a recognized option.';
+        }
+        if ($page === SettingsPage::Tasks && isset($fields[FinishedOutput::SETTING])
+            && FinishedOutput::tryFrom($request->getStringInput(FinishedOutput::SETTING)) === null) {
+            return 'Finished Output is not a recognized option.';
         }
         if ($page === SettingsPage::Tasks && isset($fields['tasks.health_dismiss_review'])
             && HealthDismissReview::tryFrom($request->getStringInput('tasks.health_dismiss_review')) === null) {

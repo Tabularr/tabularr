@@ -28,7 +28,7 @@ The task copies every track of each file into a new file in the same container, 
 1. It copies the file's tracks into a new file in the `.tmp` folder beside it. An MKV goes through mkvmerge. Any other container goes through FFmpeg, which writes the same container, so an MP4 stays an MP4 and an AVI an AVI. A file that cannot be read whole, as from a share that drops or a failing disk, stays as it was.
 2. It compares the sizes. When the new file is larger or smaller than the old one by more than *Output Size Tolerance* of the larger of the two, the new file is refused.
 3. It compares the durations, read with mkvmerge or, for a file mkvmerge gives none for, with MediaInfo. When they differ by more than *Output Duration Tolerance*, the new file is refused.
-4. With *Auto-accept Output* on, the new file takes the old one's place, and the old one goes to the trash. With it off, the new file waits in *Staged Files*.
+4. Unless *Finished Output* is *Always Wait*, the new file takes the old one's place, and the old one goes to the trash. At *Always Wait*, the new file waits in *Staged Files*.
 
 The task monitor reports each file as "Remuxed MKV", with the sizes before and after.
 
@@ -36,7 +36,7 @@ A dry run checks nothing. It reports "Would remux MKV" and the file's size for e
 
 ### Undo
 
-With *Auto-accept Output* off, nothing in the library changes until you accept. The new file waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash.
+With *Finished Output* at *Always Wait*, nothing in the library changes until you accept. The new file waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash.
 
 Once the new file is installed, the old one is in [the trash](/manual/tasks/trash). Its [File History](/manual/tasks/file-history) shows the change, and *Restore* on the old version puts it back and moves the remuxed file to the trash.
 
@@ -58,7 +58,7 @@ A remux copies the streams, so the new file is nearly the size of the old one. A
 
 <!-- task:skips 48523bc2 -->
 
-The task has no reason of its own to leave a file alone. It remuxes every file a run reaches, whether or not its container needed it. With *Skip Processed Files* on, a run does not reach a file an earlier run remuxed, or the new file that remux made, and reports it as "Already processed by this task". That holds for a new file that took the old one's place at once, with *Auto-accept Output* on, and for one that you accepted later in [Staged Files](/manual/tasks/staged-files).
+The task has no reason of its own to leave a file alone. It remuxes every file a run reaches, whether or not its container needed it. With *Skip Processed Files* on, a run does not reach a file an earlier run remuxed, or the new file that remux made, and reports it as "Already processed by this task". That holds for a new file that took the old one's place at once, because *Finished Output* was not *Always Wait*, and for one that you accepted later in [Staged Files](/manual/tasks/staged-files).
 
 ## What overrides it
 

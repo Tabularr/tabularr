@@ -185,7 +185,7 @@ class Task
         // stagesOutput: whether this task produces a new file that replaces or splits the
         // original, or explicitly stages a rewritten file at its original path. It can
         // hold that output for Accept or Reject instead of installing it. Only such a task
-        // shows the `auto_accept` master option. See docs/TASK_ENGINE.md "Staged output".
+        // shows the `finished_output` master option. See docs/TASK_ENGINE.md "Staged output".
         public readonly bool              $stagesOutput = false,
         /** @var array{message: string, type: 'info'|'warning'|'danger'}|null */
         public readonly ?array             $notice = null,
@@ -346,5 +346,12 @@ class Task
         // `noun` and `nouns` of resultWords name the unit in counts, as 'title folder'. See
         // docs/TASK_OUTCOMES.md "Report units".
         public readonly ReportUnit         $reportUnit = ReportUnit::File,
+        // stagedAdjustment: the adjustment the task's output offers while it waits in Staged
+        // Files, as a kind with parameters and no code of its own, such as the Timeline of a
+        // split's cuts. Every task that declares stagesOutput declares one, None included, and
+        // StagedAdjustmentDeclarationTest fails a task that leaves it out, so no task builds an
+        // adjustment of its own beside the shared kinds. See docs/TASK_ENGINE.md
+        // "Adjusting a staged output".
+        public readonly ?StagedAdjustment  $stagedAdjustment = null,
     ) {}
 }

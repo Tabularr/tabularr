@@ -37,7 +37,7 @@ This task puts each new file you accepted in place of its original, as the stagi
    - A join whose run stopped while it put the joined file in place, as [Join Video Parts](join-video-parts.md#a-join-that-stopped-partway) describes, makes the moves the run had left, wherever it stopped.
 
    No other task can change a part while the install runs.
-5. It records the file as processed by the staging task, so *Skip Processed Files* passes over it on that task's next run, and marks the file as changed in the staging run's results. For {task:48523bc2}, the new file is recorded as processed too, as a run with *Auto-accept Output* on records it, so the next run of {task:48523bc2} reports it as "Already processed by this task" rather than remuxing it again.
+5. It records the file as processed by the staging task, so *Skip Processed Files* passes over it on that task's next run, and marks the file as changed in the staging run's results. For {task:48523bc2}, the new file is recorded as processed too, as a run that installs it at once records it, so the next run of {task:48523bc2} reports it as "Already processed by this task" rather than remuxing it again.
 6. The rescans the staging run held back happen now.
 
 ### Undo

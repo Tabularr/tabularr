@@ -22,6 +22,7 @@ final class StagedDecisionReport
     public const string REJECTED = 'Rejected in Staged Files';
     public const string REJECTED_AND_SKIPPED = 'Rejected in Staged Files, and skipped on later runs';
     public const string INSTALLED = 'Installed the staged output';
+    public const string REPLACED = 'Replaced by the output of a later run';
 
     /** The staging run's row after Accept installed its output. */
     public static function accepted(?FileReport $staged): FileReport
@@ -33,10 +34,13 @@ final class StagedDecisionReport
         return $staged->withDetail(FileReportDetail::text(self::ACCEPTED));
     }
 
-    /** The staging run's row after Reject deleted its output. */
-    public static function rejected(?FileReport $staged, bool $skipOnLaterRuns): FileReport
+    /**
+     * The staging run's row after Reject deleted its output, or after a later run of the task
+     * replaced it with `$replaced`, which no person rejected.
+     */
+    public static function rejected(?FileReport $staged, bool $skipOnLaterRuns, bool $replaced = false): FileReport
     {
-        $report = FileReport::summary($skipOnLaterRuns ? self::REJECTED_AND_SKIPPED : self::REJECTED);
+        $report = FileReport::summary($replaced ? self::REPLACED : ($skipOnLaterRuns ? self::REJECTED_AND_SKIPPED : self::REJECTED));
 
         return $staged === null || $staged->summary === ''
             ? $report

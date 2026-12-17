@@ -274,7 +274,7 @@ final class CoverBurnedInSubtitlesTest extends TestCase
     {
         $logger = self::createStub(LoggerInterface::class);
         $handler = new ResultHandler($logger);
-        $runOptions = RunOptionsFactory::with(['auto_accept' => true, ...$master]);
+        $runOptions = RunOptionsFactory::with(['finished_output' => 'install', ...$master]);
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn($runOptions);
         $taskOptions = new TaskRunOptions();

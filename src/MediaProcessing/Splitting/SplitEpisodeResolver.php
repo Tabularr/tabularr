@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Splitting;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\Cast;
 use App\Core\Utils\RowCast;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemIdentityResolver;
@@ -61,6 +62,20 @@ final class SplitEpisodeResolver
             ->parseFileEntries($taskRunFile->getRealPath());
 
         return Result::successWithObject(new SplitEpisodes($parsedSeason, $parsedEpisodes));
+    }
+
+    /**
+     * The episode numbers the file's name gives, such as 1 and 2 for `S01E01-E02`, or none. Adjust
+     * Cuts offers these and the episodes Sonarr links the file to as the episodes a part becomes.
+     *
+     * @return list<int>
+     */
+    public function namedEpisodes(string $path): array
+    {
+        $parsed = $this->mediaItemIdentityResolver->parseFileEntries($path);
+        $episodes = $parsed[2] ?? [];
+
+        return is_array($episodes) ? array_values(array_map(Cast::toInt(...), $episodes)) : [];
     }
 
     /** @return Result<SplitEpisodes> */

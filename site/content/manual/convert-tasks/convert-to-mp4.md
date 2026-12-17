@@ -37,13 +37,13 @@ The task rewrites each such file with FFmpeg as an MP4, puts the index at the st
 
    The new file goes to the `.tmp` folder beside the source. If the source cannot be read to the end, as on a share that drops or a failing disk, it stays as it was.
 6. It reads the new file's duration with MediaInfo and refuses it when the duration drifted further than *Output Duration Tolerance* allows.
-7. With *Auto-accept Output* on, the MP4 takes the source's place under the `.mp4` extension, and the source goes to the trash. With it off, the MP4 waits in *Staged Files*.
+7. Unless *Finished Output* is *Always Wait*, the MP4 takes the source's place under the `.mp4` extension, and the source goes to the trash. At *Always Wait*, the MP4 waits in *Staged Files*.
 
 The task monitor reports each file as "Converted MKV to MP4", with the sizes before and after.
 
 ### Undo
 
-With *Auto-accept Output* off, nothing in the library changes until you accept. The MP4 waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash.
+With *Finished Output* at *Always Wait*, nothing in the library changes until you accept. The MP4 waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash.
 
 Once the MP4 is installed, the source is in [the trash](/manual/tasks/trash) under its old name and extension, with every track it had, the ones the MP4 left out included. Its [File History](/manual/tasks/file-history) shows the change, and *Restore* on the old version puts the source back and moves the MP4 to the trash.
 

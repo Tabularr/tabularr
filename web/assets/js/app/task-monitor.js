@@ -1931,6 +1931,8 @@ function handleAllowAgainResponse(button, event) {
 }
 
 registerActions({
+    // Choose Where to Cut loads its dialog when it is first opened, so the page fetches it only then.
+    "timeline.open-skipped": (element) => void import("app/timeline-adjust").then((timeline) => timeline.openSkippedTimeline(Number(element.dataset.jobId || 0), Number(element.dataset.fileId || 0), element)),
     "task-monitor.go-to-page": (element) => setPage(Number(element.dataset.page || 1), false),
     "task-monitor.set-tab": (element) => setTab(String(element.dataset.tab || "all")),
     "task-monitor.toggle-unit": (element) => toggleUnit(/** @type {HTMLElement} */ (element)),

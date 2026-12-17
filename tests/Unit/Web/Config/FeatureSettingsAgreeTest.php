@@ -51,7 +51,7 @@ final class FeatureSettingsAgreeTest extends TestCase
             ),
         );
         foreach (Feature::cases() as $feature) {
-            self::assertNotContains('tasks.default_auto_accept', array_map(static fn($setting): string => $setting->key, $feature->settings()));
+            self::assertNotContains('tasks.default_finished_output', array_map(static fn($setting): string => $setting->key, $feature->settings()));
         }
         self::assertSame([SettingsDestination::Metadata, 'title-matching'], [Feature::TitleMatching->settingsPage(), Feature::TitleMatching->settingsSection()]);
         self::assertSame([SettingsDestination::Metadata, 'title-matching'], [Feature::WrongEpisodes->settingsPage(), Feature::WrongEpisodes->settingsSection()]);

@@ -26,6 +26,7 @@ import {confirmAsk} from "app/confirm";
 import {openStagedOutputPreview} from "app/preview-modals";
 import {toast} from "app/toast";
 import {openMenu} from "app/menu-controller";
+import {openStagedRerun} from "app/task-picker";
 
 /** How long typing rests before the search fetches, in ms. */
 const SEARCH_DELAY_MS = 250;
@@ -119,6 +120,12 @@ function syncSelection() {
         const size = bulk.querySelector("[data-bulk-size]");
         if (size) {
             size.textContent = sizeChange(original, output);
+        }
+        // Run Again with Other Options runs one task, so it shows while the selection holds one.
+        const rerun = bulk.querySelector("[data-action='staged.rerun-selected']");
+        if (rerun instanceof HTMLElement) {
+            const tasks = new Set(rows().filter((row) => state.selected.has(String(row.dataset.id || ""))).map((row) => String(row.dataset.task || "")));
+            rerun.hidden = tasks.size !== 1;
         }
     }
 }
@@ -467,6 +474,8 @@ document.addEventListener("htmx:afterSwap", (event) => {
 });
 
 registerActions({
+    // Adjust Cuts loads its dialog when it is first opened, so the page fetches it only then.
+    "staged.adjust": (element) => void import("app/timeline-adjust").then((timeline) => timeline.openStagedTimeline(String(element.dataset.id || ""), element)),
     "staged.filter-task": (element) => refilter({task: String(element.dataset.task || "")}),
     "staged.filter-run": (element, event) => {
         event.preventDefault();
@@ -516,6 +525,8 @@ registerActions({
     "staged.accept": (element) => void accept([String(rowOf(element)?.dataset.id || "")].filter((id) => id !== "")),
     "staged.reject": (element) => void reject([String(rowOf(element)?.dataset.id || "")].filter((id) => id !== "")),
     "staged.accept-selected": () => void accept(selectedIds()),
+    "staged.rerun": (element) => void openStagedRerun([String(rowOf(element)?.dataset.id || "")].filter((id) => id !== ""), element),
+    "staged.rerun-selected": (element) => void openStagedRerun(selectedIds(), element),
     "staged.reject-selected": () => void reject(selectedIds()),
     "staged.play": (element) => openStagedOutputPreview(
         Number(element.dataset.id || 0),

@@ -674,3 +674,220 @@
         flex-wrap: wrap;
     }
 }
+
+/* The timeline dialog a task's output is adjusted on: Adjust Cuts on a staged split and Choose
+   Where to Cut on a skipped file. It lives in this stylesheet, which every page loads already,
+   because the dialog adjusts what waits in Staged Files and a stylesheet of its own would be one
+   more file for every page to fetch. The whole file shows on one strip with its parts, each cut's
+   search window, the black screens and chapter marks found in it, and the cuts. A second strip
+   shows the selected cut's stretch with its keyframes, and the parts table ends the body. */
+
+.tla-file {
+    margin: 0;
+    color: var(--text-emphasis);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.tla-lead,
+.tla-keys {
+    margin: var(--space-3) 0 var(--space-9);
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+.tla-keys {
+    margin-top: var(--space-5);
+}
+
+/* Both strips place every mark by its share of the strip, so the strip is the positioned box. */
+.tla-overview,
+.tla-stretch {
+    position: relative;
+    height: 44px;
+    border-radius: var(--radius-md);
+    background: var(--bg-deeper);
+    touch-action: none;
+}
+
+.tla-stretch {
+    height: 56px;
+    border: 1px solid var(--border-muted);
+}
+
+.tla-part {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    color: var(--accent-content);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.tla-part--odd {
+    background: var(--series-1);
+}
+
+.tla-part--even {
+    background: var(--series-2);
+}
+
+/* A cut's search window is a band along the foot of the parts it lies over, and takes no click. */
+.tla-window {
+    position: absolute;
+    bottom: 0;
+    height: 6px;
+    background: var(--warning-border-muted);
+    pointer-events: none;
+}
+
+.tla-black,
+.tla-chapter,
+.tla-keyframe {
+    position: absolute;
+    padding: 0;
+    border: 0;
+    cursor: pointer;
+}
+
+.tla-black {
+    top: 22%;
+    bottom: 22%;
+    border-radius: var(--radius-xs);
+    background: var(--text-emphasis);
+}
+
+.tla-chapter {
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    margin-left: -1px;
+    background: var(--info);
+}
+
+.tla-keyframe {
+    bottom: 0;
+    width: 2px;
+    height: 40%;
+    margin-left: -1px;
+    background: var(--text-muted);
+}
+
+.tla-keyframe.is-landing {
+    width: 4px;
+    height: 70%;
+    margin-left: -2px;
+    background: var(--success);
+}
+
+.tla-black:hover,
+.tla-chapter:hover,
+.tla-keyframe:hover {
+    outline: 2px solid var(--accent-highlight);
+}
+
+/* A cut is a slider: a line with a grip above it, dragged or stepped with the keys. */
+.tla-marker {
+    position: absolute;
+    top: -6px;
+    bottom: -6px;
+    width: 4px;
+    margin-left: -2px;
+    border-radius: var(--radius-xs);
+    background: var(--warning);
+    cursor: ew-resize;
+}
+
+.tla-marker::before {
+    content: "";
+    position: absolute;
+    top: -6px;
+    left: -5px;
+    width: 14px;
+    height: 10px;
+    border-radius: var(--radius-sm);
+    background: var(--warning);
+}
+
+.tla-marker.is-selected,
+.tla-marker.is-selected::before {
+    background: var(--warning-highlight);
+}
+
+.tla-marker:focus-visible {
+    outline: 2px solid var(--accent-highlight);
+    outline-offset: 2px;
+}
+
+.tla-scale {
+    display: flex;
+    justify-content: space-between;
+    margin-top: var(--space-3);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.tla-stretch-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-5);
+    margin: var(--space-11) 0 var(--space-5);
+}
+
+.tla-stretch-head > span {
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+.tla-spacer {
+    flex: 1;
+}
+
+.tla-parts {
+    margin-top: var(--space-11);
+}
+
+.tla-episode {
+    display: block;
+    min-width: 16rem;
+}
+
+.tla-footer {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-7);
+}
+
+.tla-then {
+    display: flex;
+    align-items: center;
+    gap: var(--space-7);
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.tla-then legend {
+    float: left;
+    margin-right: var(--space-3);
+    color: var(--text-label);
+    font-weight: 600;
+}
+
+.tla-then label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.tla-problem {
+    color: var(--warning-text);
+    font-size: var(--text-sm);
+}

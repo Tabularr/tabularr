@@ -31,13 +31,13 @@ The task removes those tracks, and with *Remove Image Attachments* on, the image
 2. It looks in the library's MediaInfo, or reads the file when the scan has none, for a sign of an image: a video track in a still image format, a cover, or, with the option on, an attachment.
 3. It reads the file's current tracks: an MKV with mkvmerge, which also lists its attachments, and any other file with FFprobe. A video track counts as an image when its format is a still image format, such as JPEG, PNG, or BMP, or when FFprobe marks it as an attached picture.
 4. It skips the file when no real video track would remain.
-5. It rewrites the file without those tracks and attachments: an MKV with mkvmerge, any other with FFmpeg, each in its own container. With *Auto-accept Output* on, the new file takes the old one's place and the old one goes to the trash.
+5. It rewrites the file without those tracks and attachments: an MKV with mkvmerge, any other with FFmpeg, each in its own container. Unless *Finished Output* is *Always Wait*, the new file takes the old one's place and the old one goes to the trash.
 
 The task monitor reports "Removed 1 image track and 1 image attachment", with a tag for each.
 
 ### Undo
 
-With *Auto-accept Output* off, the new file waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash.
+With *Finished Output* at *Always Wait*, the new file waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash.
 
 Once installed, the old file is in [the trash](/manual/tasks/trash) with its images. Its [File History](/manual/tasks/file-history) shows the change, and *Restore* on the old version puts it back.
 

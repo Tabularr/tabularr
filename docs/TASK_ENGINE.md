@@ -1324,7 +1324,7 @@ section, `hiddenSharedOptions` drops single keys, and `acceptedSharedOptions` na
 task honors with the section off, as the plan-driven file operations do for
 `check_file_use`. The panel and `GET /api/v1/tasks` list a shared option only where the task
 reads it, so a launch, a preset, or a trigger that names another is refused or dropped as any
-undeclared key is. Auto-accept Output appears only for a task that declares `stagesOutput`,
+undeclared key is. Finished Output appears only for a task that declares `stagesOutput`,
 Update Filename Version Tag only for a task that mutates files and can install a rewritten one,
 and Remove Temporary Tracks only for a task of `MasterOptions::TEMP_TRACK_TASKS`.
 `MasterOptionsReadTest` holds both to the code each task reaches.
@@ -1345,8 +1345,8 @@ over a file would do, so no rule holds there. A task that departs from its side 
 its reason in `RunOptionValuesFollowWhatATaskChangesTest`, which fails for a new task that
 takes neither side: the NFO and `.plexmatch` tasks write no media file or subtitle, and Check
 Video Integrity decodes the whole file, so it skips a file still arriving and a file it already
-checked. Settings → Tasks lists every task that has each of these options and Auto-accept
-Output, with the value it runs with and whether the switch or the task sets it, through
+checked. Settings → Tasks lists every task that has each of these options and Finished
+Output, with the value it runs with and whether the setting or the task sets it, through
 `TaskOptionValues`.
 
 `renderOptionFields()` in `app/task-picker-fields` draws the form as two tabs, Task Options for
@@ -1440,16 +1440,34 @@ A live run of a task that declares `stagesOutput` can hold each successful outpu
 approval instead of installing it. The output is staged: it waits beside its original until
 the user accepts it, which installs it, or rejects it, which moves it to the trash or deletes
 it. It is a master option
-on a live run, Auto-accept Output, and not a third run mode, so a dry run still writes
-nothing. Auto-accept is on by default, and [Split Multi-Episode Files](../site/content/manual/manage-tasks/split-multi-episode-files.md) and
-[Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md) declare it off.
+on a live run, Finished Output, `finished_output`, and not a third run mode, so a dry run still
+writes nothing. `FinishedOutput` holds its three values:
 
-With auto-accept off, a successful output stays at its temp path in `<source dir>/.tmp/`,
+| Value | What a verified output does |
+|---|---|
+| `install` | Takes the original's place at once |
+| `always-wait` | Waits in Staged Files until a person accepts or rejects it |
+| `wait-when-unsure` | Takes the original's place unless the task is unsure of it by its own measure, and then waits with a review reason that says why |
+
+`tasks.default_finished_output` is `install`, because a staged video takes its disk space a second
+time until it is accepted, and a scheduled run whose outputs wait installs nothing until a person
+comes back. [Split Multi-Episode Files](../site/content/manual/manage-tasks/split-multi-episode-files.md) and
+[Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md) declare
+`always-wait`. `AbstractBatchProcessor::holdsOutput()` reads the value, and
+`waitsWhenUnsure()` tells a task whether to hold an output it is unsure of. Split is the only task
+with a measure of its own, a cut nothing confirms or a cut whose black screen or chapter mark lies
+more than half the search window from where it was expected, so every other task installs under
+`wait-when-unsure`. A hold for a look, such as a split whose subtitle file cannot be cut, holds
+under every value. Schema step 343 moved every stored value of the old switch, `auto_accept`, to
+`install` or `always-wait` in the setting, presets, schedules, and runs, and the API and the
+command line take only the new values.
+
+With Finished Output at `always-wait`, a successful output stays at its temp path in `<source dir>/.tmp/`,
 which the scan, the watcher, and a media server ignore. Nothing after the install happens: no
 `OutputFileReconciler` pass, no Servarr rescan or media server notification, no version tag,
 and no `task_file_processed` row. The outcome is `ProcessOutcome::staged()`, and the file's
-state is staged. A task may also stage an output it is unsure of with auto-accept on, through
-`ProcessOutcome::needingALook()`, and the reason shows on the Staged Files page.
+state is staged. A task may also stage an output for a look whatever Finished Output says,
+through `ProcessOutcome::needingALook()`, and the reason shows on the Staged Files page.
 
 | Part | What it does |
 |---|---|
@@ -1475,7 +1493,7 @@ putting in place now, so the page shows it with an Installing label through
 `StagedOutputRepository::idsBeingInstalled()`, and `countWaiting()` leaves it out of the top
 bar's count and of Needs a look.
 
-A split or a join that auto-accept installs writes its row first, through
+A split or a join that is installed at once writes its row first, through
 `StagedOutputHolder::recordBeforeInstall()`, with the reason
 `StagedOutputRepository::INSTALL_UNFINISHED`, and deletes it once the install is done. Before
 the row is written, `StagedInstallPreparer` brings the row's list of files up to date, so every
@@ -1488,6 +1506,37 @@ and one that placed a part keeps the row and the parts' temps. A failed join ins
 move back through `JoinedInstallUndo` and deletes the row, and keeps it only when a move could
 not be put back. `idsBeingAccepted()` also names a row with that reason while its run has not
 ended, so Accept and Reject leave it to the run that is installing it.
+
+### Adjusting a staged output
+
+A task that declares `stagesOutput` also declares, in its `#[Task]` attribute's
+`stagedAdjustment`, the way its staged output can be adjusted, a `StagedAdjustmentKind`:
+`Timeline`, `ChooseItems`, `OpenEditor`, or `None`. `StagedAdjustmentDeclarationTest` fails a
+stager that declares nothing, and a script task may not declare one. Split declares the timeline:
+
+```php
+stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::Timeline, [
+    'label' => 'Adjust Cuts', 'mark' => 'cut', 'marks' => 'cuts', 'adds' => true, 'keyframes' => true,
+]),
+```
+
+Every other stager declares `None` for now. The data an adjustment opens on travels in the file's
+report, `FileReport::$adjustment`, so a staged row and a skipped file carry it with no column of
+their own. Split's report holds its timeline: the runtime, the cuts it sent FFmpeg, each cut's
+expected place and search window, every black stretch and chapter mark found, and the episodes a
+part may become. A skip because nothing confirms a cut carries the same timeline.
+
+`StagedRerun` runs a task again for staged files, for Run Again with Other Options on the Staged
+Files page and for Apply in the timeline dialog, `TimelineAdjustment`. It launches the task on the
+originals with the options of the run that staged them, and names the rows in the run's
+`replaces_staged` option, `TaskJob::REPLACES_STAGED_OPTION`. `StagingSkips` lets those files
+through the "Output is waiting in Staged Files" skip, and `StagedReplacement` rejects each old row
+once the run has a new output for its file, whether the output waits or is installed at once,
+and writes "Replaced by the output of a later run" on the old run's row. A run that fails, is
+stopped, or skips the file leaves the old row as it was. A row with the reason
+`INSTALL_UNFINISHED` is the one exception: `StagedRerun` rejects it before the launch, which puts
+the original back from the trash, because the run reads the original. Apply hands Split its cuts,
+in milliseconds, and the episode of each part through the task's `planClass`, `SplitCutsPlan`.
 
 A join stages a `StagedFileRole::Joined` output, which replaces part 1 under the joined name,
 the joined subtitles as `JoinedSidecar`, one `Archive` entry per later part and per part's

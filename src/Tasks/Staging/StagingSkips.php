@@ -13,7 +13,8 @@ use App\Core\Utils\ResultHandler;
  *
  * A read that fails leaves that half empty, so the run processes those files. The unique key
  * on `staged_outputs` still refuses a second staging of a file, and a rejected file is only
- * worked on again, never lost.
+ * worked on again, never lost. A run that replaces staged outputs, {@see StagedReplacement}, names
+ * them, and their files are let through, because that run is there to stage them again.
  */
 class StagingSkips
 {
@@ -23,9 +24,14 @@ class StagingSkips
         private readonly ResultHandler          $resultHandler,
     ) {}
 
-    public function forTask(string $taskKey): StagingSkipSet
+    /** @param list<int> $replacedStagedIds the staged rows this run replaces */
+    public function forTask(string $taskKey, array $replacedStagedIds = []): StagingSkipSet
     {
         $stagedResult = $this->stagedOutputs->stagedFileIdsForTask($taskKey)->log($this->resultHandler, __METHOD__);
+        $staged = $stagedResult->isSuccess() ? $stagedResult->getValue() : [];
+        foreach ($this->replacedFileIds($taskKey, $replacedStagedIds) as $mediaFileId) {
+            unset($staged[$mediaFileId]);
+        }
         $rejectedResult = $this->stagedOutputs->rejectionsForTask($taskKey)->log($this->resultHandler, __METHOD__);
 
         $rejectedOn = [];
@@ -36,9 +42,32 @@ class StagingSkips
             }
         }
 
-        return new StagingSkipSet(
-            $stagedResult->isSuccess() ? $stagedResult->getValue() : [],
-            $rejectedOn,
-        );
+        return new StagingSkipSet($staged, $rejectedOn);
+    }
+
+    /**
+     * The files of the replaced rows that belong to this task. A failed read lets none through,
+     * so the run skips those files as staged and their outputs stay as they were.
+     *
+     * @param list<int> $replacedStagedIds
+     * @return list<int>
+     */
+    private function replacedFileIds(string $taskKey, array $replacedStagedIds): array
+    {
+        if ($replacedStagedIds === []) {
+            return [];
+        }
+        $rows = $this->stagedOutputs->findMany($replacedStagedIds)->log($this->resultHandler, __METHOD__);
+        if ($rows->isFailure()) {
+            return [];
+        }
+        $fileIds = [];
+        foreach ($rows->getValue() as $row) {
+            if ($row->taskKey === $taskKey) {
+                $fileIds[] = $row->mediaFileId;
+            }
+        }
+
+        return $fileIds;
     }
 }

@@ -27,13 +27,13 @@ By default the task looks in the library database for every file whose MediaInfo
 
 1. It remuxes the file in its own container: an MKV with mkvmerge, which writes the track list at the start, and any other file with FFmpeg, which moves an MP4's or a MOV's index to the start.
 2. It reads the new file's MediaInfo, which must say the file is streamable, or the original stays.
-3. With *Auto-accept Output* on, the new file takes the old one's place and the old one goes to the trash.
+3. Unless *Finished Output* is *Always Wait*, the new file takes the old one's place and the old one goes to the trash.
 
 The task monitor reports "Moved the index to the start of the file", or "Moved the track list to the start of the file" for an MKV.
 
 ### Undo
 
-With *Auto-accept Output* off, the new file waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash.
+With *Finished Output* at *Always Wait*, the new file waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash.
 
 Once installed, the old file is in [the trash](/manual/tasks/trash). Its [File History](/manual/tasks/file-history) shows the remux, and *Restore* on the old version puts it back.
 

@@ -91,7 +91,7 @@ final class FileInstallerHoldTest extends TestCase
         $result = $installer->installNewVersion($item, $second, 'mkv');
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('Auto-accept Output on', $result->getMessage());
+        self::assertStringContainsString('Finished Output set to Install', $result->getMessage());
         self::assertFileDoesNotExist($firstHeld, 'the refused output is deleted');
         self::assertSame('converted', file_get_contents($this->dir . '/.tmp/first.mkv'));
         self::assertSame('original', file_get_contents($this->original));
