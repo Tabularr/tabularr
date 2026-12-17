@@ -20,6 +20,7 @@ use App\MediaProcessing\Subtitles\Checks\SubtitleCheckKind;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskOptionApplier;
@@ -96,7 +97,8 @@ final readonly class MarkNewSubtitlesCheckedSystemTask implements ExecutableTask
 
                 return false;
             }
-            $reporter->emit('running', min(99, max(1, intdiv($reached * 100, max(1, $total)))), 'Marked ' . CountFormatter::format($reached) . ' of ' . CountFormatter::withNoun($total, 'subtitle', 'subtitles') . ' as checked');
+            $reporter->systemCount($reached, $total);
+            $reporter->emit('running', min(99, max(1, intdiv($reached * 100, max(1, $total)))), 'Marking the subtitles as checked.');
 
             return true;
         })->log($this->resultHandler, __METHOD__);
@@ -116,9 +118,10 @@ final readonly class MarkNewSubtitlesCheckedSystemTask implements ExecutableTask
                 return $stopped;
             }
         }
-        $message = self::outcomeSentence($count);
+        // The subtitles marked are the run's count, which the results bar shows.
+        $outcome = new SystemTaskOutcome($count === 0 ? '' : 'New Subtitles lists ' . ($count === 1 ? 'it' : 'them') . ' on Checked.', count: SystemTaskCount::all($count, 'subtitle', 'subtitles', 'marked'));
 
-        return Result::successWithObject(new SystemTaskOutcome($message), $message)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithObject($outcome, $outcome->terminalMessage())->withCategory(LogCategory::forClass(self::class));
     }
 
     /** The closing line, in the words the page's own Mark as Checked line uses. */

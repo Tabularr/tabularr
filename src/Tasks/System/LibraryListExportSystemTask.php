@@ -18,6 +18,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -75,21 +76,24 @@ final readonly class LibraryListExportSystemTask implements ExecutableTask
             return Result::runtimeFailure(ReaderMessage::of($result))->withCause($result)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $message = self::outcomeSentence($result->getValue(), $this->byteFormatter);
+        $outcome = new SystemTaskOutcome(self::outcomeSentence($result->getValue(), $this->byteFormatter), count: SystemTaskCount::all($result->getValue()->titles, 'title', 'titles', 'listed'));
 
-        return Result::successWithObject(new SystemTaskOutcome($message), $message)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithObject($outcome, $outcome->terminalMessage())->withCategory(LogCategory::forClass(self::class));
     }
 
-    /** The closing line, naming the folder because the files are found there and on Settings, Backups. */
+    /**
+     * The line under the task's name, naming the folder because the files are found there and on
+     * Settings, Backups. The titles listed are the run's count, which the results bar shows, and the
+     * files of those titles stay here, because they count another thing.
+     */
     public static function outcomeSentence(LibraryListExport $export, ByteFormatter $byteFormatter): string
     {
         return sprintf(
-            'Library list for %s written to %s: %s and %s, %s.',
+            'Wrote the library list for %s to %s, %s, with %s.',
             $export->forDate,
             $export->path,
-            CountFormatter::withNoun($export->titles, 'title', 'titles'),
-            CountFormatter::withNoun($export->files, 'file', 'files'),
             $byteFormatter->format($export->sizeBytes),
+            CountFormatter::withNoun($export->files, 'file', 'files'),
         );
     }
 

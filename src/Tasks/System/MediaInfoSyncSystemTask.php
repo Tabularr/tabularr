@@ -19,6 +19,9 @@ use App\Core\Utils\Cast;
 use App\MediaInfo\Services\MediaInfoCheckProgress;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
+use App\MediaInfo\Services\MediaInfoSyncRunner;
+use App\Core\Utils\CountFormatter;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -126,8 +129,30 @@ class MediaInfoSyncSystemTask implements ExecutableTask
         // It exists only to push the subprocess's captured output one last time.
         $message = $lastLines[0] !== '' ? $lastLines[0] : ($lastLines[1] !== '' ? $lastLines[1] : 'Read Missing MediaInfo finished.');
         $reporter->emit('running', 99, $message, null, 'info', ['raw_output' => $rawOutput]);
+        $outcome = self::outcome($message);
 
-        return Result::successWithObject(new SystemTaskOutcome($message), $message)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithObject($outcome, $outcome->terminalMessage())->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The run's outcome from the sync's closing line: the files whose MediaInfo it read of those it
+     * looked at, which the results bar shows, and in the line under the task's name only the files
+     * that went away before they were reached. A closing line the sync did not write in its own
+     * words, such as PHP's last warning, stays the line whole with no count.
+     */
+    public static function outcome(string $closingLine): SystemTaskOutcome
+    {
+        $counts = MediaInfoSyncRunner::closingCounts($closingLine);
+        if ($counts === null) {
+            return new SystemTaskOutcome($closingLine);
+        }
+        $gone = match (true) {
+            $counts['gone'] === 1 => 'One was replaced or removed before Tabularr reached it.',
+            $counts['gone'] > 1   => CountFormatter::format($counts['gone']) . ' were replaced or removed before Tabularr reached them.',
+            default               => '',
+        };
+
+        return new SystemTaskOutcome($gone, withErrors: $counts['failed'] > 0, count: new SystemTaskCount($counts['refreshed'], $counts['processed'], 'file', 'files', 'read', $counts['failed']));
     }
 
     /**
@@ -169,6 +194,9 @@ class MediaInfoSyncSystemTask implements ExecutableTask
             return;
         }
         $lastLine = $shown;
+        if ($checked !== null) {
+            $reporter->systemCount($checked[0], $checked[1]);
+        }
         $percent = $checked === null ? MediaInfoTaskProgress::FIRST_PERCENT : MediaInfoTaskProgress::percent($checked[0], $checked[1]);
         $reporter->emit('running', $percent, $shown, $currentFile, $level);
     }

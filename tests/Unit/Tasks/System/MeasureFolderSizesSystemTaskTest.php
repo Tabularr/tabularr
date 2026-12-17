@@ -26,9 +26,9 @@ final class MeasureFolderSizesSystemTaskTest extends TestCase
     /** @return iterable<string, array{int, string}> */
     public static function counts(): iterable
     {
-        yield 'none' => [0, 'Measured 0 data folders.'];
-        yield 'one' => [1, 'Measured 1 data folder.'];
-        yield 'several' => [8, 'Measured 8 data folders.'];
+        yield 'none' => [0, 'No changes needed.'];
+        yield 'one' => [1, '1 data folder measured.'];
+        yield 'several' => [8, '8 data folders measured.'];
     }
 
     #[DataProvider('counts')]
