@@ -2200,6 +2200,13 @@ final class SettingsRegistry
     public const int TRANSFER_PROGRESS_MIN_INTERVAL_SECONDS = 2;
 
     /**
+     * One piece of a checksum read, 1 MiB, so a read holds about 4 MB of memory whatever the
+     * file's size. On a lab guest a whole read ran at the disk's speed with pieces of 256 KiB to
+     * 4 MiB, and the run asks about Stop and the speed limit between two pieces.
+     */
+    public const int CHECKSUM_READ_CHUNK_BYTES = 1_048_576;
+
+    /**
      * How long a rename that changes only letter case waits for a network share to forget
      * the old name. Over CIFS from Linux, the share can report the rename as done while
      * doing nothing until its cache expires, which took one second when measured.

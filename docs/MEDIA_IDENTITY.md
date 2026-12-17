@@ -963,7 +963,9 @@ counts are reported as `entries_deleted` and `volumes_deleted`.
 
 The per-file rows go before the files, in step 3 of `purgeFileIds()`: the events, the
 MediaInfo snapshots in `media_file_snapshots`, the processed-file memory, and the track edit
-records in `task_track_reverts`, which have nothing left to write back to. The trash records in `task_trash_copies` and `media_file_trash_entries`
+records in `task_track_reverts`, which have nothing left to write back to. The checksums in
+`media_file_checksums` go in `MediaFileRemovalRepository::deleteFilesByIds()`, right before their
+rows, because a checksum describes one version of a file. The trash records in `task_trash_copies` and `media_file_trash_entries`
 stay. They carry their own paths and no foreign key, and the copies sit in the trash until Empty
 or retention removes them. The step first copies what Settings, Trash reads from the file row
 onto its `media_file_trash_entries` row.

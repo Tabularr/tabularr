@@ -19,7 +19,7 @@ It is the task behind *Purge Scanned Data* in the menu of a library or a path on
 
 ## What it does
 
-A purge is a restart from scratch for what it purges. Every file record goes, with its MediaInfo, its release details, its history, and what your media managers and media servers reported about it, and so does every title, with its episodes or tracks, its tags, and its metadata. The library and its paths stay, and they fill up again at the next scan. The files on disk and the copies in the trash are never touched.
+A purge is a restart from scratch for what it purges. Every file record goes, with its MediaInfo, its release details, its history, its checksum, and what your media managers and media servers reported about it, and so does every title, with its episodes or tracks, its tags, and its metadata. The library and its paths stay, and they fill up again at the next scan. The files on disk and the copies in the trash are never touched.
 
 ## How it works
 

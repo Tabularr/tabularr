@@ -33,7 +33,7 @@ final class TaskOptionSchemaCheck
     public const array CHECKBOX_VERBS = [
         'Add', 'Allow', 'Ask', 'Auto-accept', 'Check', 'Clean', 'Close', 'Compare', 'Convert', 'Copy', 'Extend', 'Extract', 'Fetch',
         'Fix', 'Flag', 'Force', 'Hide', 'Ignore', 'Include', 'Join', 'Keep', 'Limit', 'Lock', 'Log', 'Lower', 'Merge', 'Normalize',
-        'Move', 'Pad', 'Preview', 'Purge', 'Rebuild', 'Refresh', 'Remove', 'Rename', 'Repair', 'Replace', 'Rescan', 'Restore', 'Restyle', 'Rewrite', 'Save', 'Scan', 'Score', 'Search', 'Separate', 'Shorten',
+        'Move', 'Pad', 'Preview', 'Purge', 'Rebuild', 'Record', 'Refresh', 'Remove', 'Rename', 'Repair', 'Replace', 'Rescan', 'Restore', 'Restyle', 'Rewrite', 'Save', 'Scan', 'Score', 'Search', 'Separate', 'Shorten',
         'Skip', 'Split', 'Stamp', 'Strip', 'Title', 'Treat', 'Unlock', 'Unmonitor', 'Unwrap', 'Update', 'Use', 'Wrap',
         'Write',
     ];

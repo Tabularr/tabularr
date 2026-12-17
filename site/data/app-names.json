@@ -1652,6 +1652,11 @@
             "description": "The audio languages Sonarr or Radarr lists for each file are set to the ones MediaInfo reads.",
             "icon": "fa-globe"
         },
+        "1ef99d2f": {
+            "label": "Record File Checksums",
+            "description": "Reads every byte of each file and records its checksum with its size and modified time, so Check Files Against Checksums can later find a file whose bytes changed when nothing should have changed them.",
+            "icon": "fa-fingerprint"
+        },
         "20c92dd9": {
             "label": "Lock Titles and Summaries in Media Servers",
             "description": "Plex, Jellyfin, and Emby keep the title and the summary they show now for each episode and movie, through every refresh and every change of episode order. It suits a series that has ended and whose episodes are right today, and a movie whose title is right today.",
@@ -1976,6 +1981,11 @@
             "label": "Repair Duration Mismatch",
             "description": "A container, audio track, or subtitle track that runs past the video is cut at the video's end, and missing durations are restored by a remux.",
             "icon": "fa-wrench"
+        },
+        "874df7b5": {
+            "label": "Check Files Against Checksums",
+            "description": "Lists files whose bytes no longer match their recorded checksum while their size and modified time stayed the same, which is damage no program reported. Each file is read again, and files changed in the ordinary way are listed apart.",
+            "icon": "fa-file-shield"
         },
         "8dd9d4f9": {
             "label": "Upload Subtitles",
