@@ -32,7 +32,7 @@ A sample is a minute or two cut from a release's video, so you can check its pic
 2. A video counts only when it is a sample: its name starts or ends with the word sample, such as `sample-movie.mkv` or `Movie.2020.1080p-GROUP.sample.mkv`, or it sits in a `Sample` or `Samples` folder inside its title folder. Every other video is left out before the run counts its files.
 3. A sample goes only when the library holds its length from MediaInfo, the length is no longer than *Longest Sample*, and no Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby lists the file as one of its own.
 4. Every other file goes unless it is a kind a player or media manager reads, or is named after a video or an audio file beside it.
-5. It moves each file to the trash and records the move in the file's history. It asks no connection to rescan, because none of them lists what it moves.
+5. It moves each file to the trash and records the move in the file's history, and removes a `Sample` folder it emptied. It asks no connection to rescan, because none of them lists what it moves.
 
 A dry run lists every file it would move, with a check box beside each. Uncheck a file you want to keep, and *Run for Real* leaves it where it is.
 

@@ -135,6 +135,8 @@ final class RemoveReleaseLeftoverFilesTest extends TestCase
 
         self::assertTrue($outcome->changed);
         self::assertFileDoesNotExist($sample);
+        self::assertDirectoryDoesNotExist(dirname($sample), 'The Sample folder the run emptied goes too.');
+        self::assertDirectoryExists($this->root . '/movies/Heat (1995)');
     }
 
     /** A video Sonarr, Radarr, or a media server lists is one they use, whatever its name says. */

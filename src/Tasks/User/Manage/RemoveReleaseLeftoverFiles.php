@@ -52,7 +52,7 @@ use App\Tasks\Execution\TaskRunOptions;
  * image, a playlist, a cue sheet, a `.plexmatch`, and a file named after a video or an audio file
  * beside it, as Plex and Jellyfin read a track's lyrics from a `.txt` of its name.
  *
- * A person starts it, never a schedule or a trigger, and a dry run lists what it would move, with a
+ * A `Sample` folder the run emptied goes too. A person starts it, never a schedule or a trigger, and a dry run lists what it would move, with a
  * check box for each. It asks no connection to rescan, because no connected app lists what it
  * moves, and Restore Backup Copy brings a file back from the trash.
  *
@@ -232,6 +232,7 @@ class RemoveReleaseLeftoverFiles extends AbstractBatchProcessor implements Narro
             return Result::fileSystemFailure('Could not move the file to the trash')->withCause($moved);
         }
         $this->logger->info('Moved ' . LogText::path($realPath) . ' to the trash.', LogCategory::forClass(self::class));
+        $this->removeEmptiedSampleFolder(dirname($realPath));
 
         return Result::successWithObject((new ProcessOutcomeBuilder())
             ->markChanged()
@@ -297,6 +298,20 @@ class RemoveReleaseLeftoverFiles extends AbstractBatchProcessor implements Narro
         }
 
         return false;
+    }
+
+    /**
+     * Removes the `Sample` folder the sample just left, when nothing else is in it, because the
+     * folder is part of what the release brought. `rmdir()` leaves a folder that holds anything.
+     */
+    private function removeEmptiedSampleFolder(string $folder): void
+    {
+        if (!in_array(strtolower(basename($folder)), self::SAMPLE_FOLDERS, true)) {
+            return;
+        }
+        if (@rmdir(WindowsLongPath::forPhp($folder))) {
+            $this->logger->info('Removed the emptied sample folder ' . LogText::path($folder) . '.', LogCategory::forClass(self::class));
+        }
     }
 
     /** @return list<string> The words of a name in lower case, split at every character that is not a letter or a digit. */
