@@ -426,11 +426,13 @@ All notable changes to this project are documented here. The format follows
   value, and Finished Output on Settings, Tasks no longer decides it for this task, as it does not
   for Split Multi-Episode Files and Join Video Parts.
 - **Diagnostics — The memory panel names the run each task worker holds.** A task worker's row reads
-  "Task worker: Library Scan (run #45934)" where it read "Task worker task #45934", "Task worker:
-  between runs" for a worker that has finished its run and not yet taken the next, and "Task worker:
-  run #45934" for a run whose task name cannot be read. Its tooltip says that a task worker runs one
-  task and ends when its runs end, and the debug line written at the end of each run says that its
-  peak is PHP memory and that the whole process used more.
+  "Task worker: Library Scan (run #45934)" where it read "Task worker task #45934", also while the
+  worker is still starting its run and for a run of a script task that was switched off while it
+  runs, "Task worker: between runs" for a worker that has finished its run and not yet taken the
+  next, and "Task worker: run #45934" for a run whose task name cannot be read. Its tooltip says that
+  a task worker runs one queued task at a time and ends when no queued task is left for it, and the
+  debug line written at the end of each run says that its peak is PHP memory, writes the PHP memory
+  limit in the same units as the peak, such as 768 MB, and says that the whole process used more.
 - **Tasks — A task worker loads only the task it runs.** Each run's process now reads the definitions
   of the tasks from a file the web server and the background runner write when they start, and loads
   the class of its own task alone, so every run starts with about 11 MB less memory. A task that was
@@ -438,8 +440,8 @@ All notable changes to this project are documented here. The format follows
   read every task class as before.
 - **Tasks — A task that only reads files no longer loads the library rows of its whole scope first.**
   The Find tasks and every other task that writes no files look each file up as they reach it, so a
-  run over a library of up to 100,000 files uses about 100 MB less memory and finishes a few seconds
-  sooner.
+  run over up to 100,000 files uses about 100 MB less memory and finishes a few seconds sooner. A run
+  over more files looked each file up already, and uses what it did.
 - **Tasks — A task that reports by season or title uses less memory on a large library.** Find Mixed
   Release Groups, Find Mixed Resolution, and the other tasks whose results are grouped by season or
   title now group a run's files without a separate record for each file, so a run over 338,529 files
