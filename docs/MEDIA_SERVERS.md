@@ -913,8 +913,28 @@ evidence is in the private `verify/plex-force-investigation-and-requests-2026-12
 | Plex | `PUT /library/sections/{key}` with an agent | Add to Plex gives a library the agent | Neither | Queued nothing: no metadata refresh and no library scan. |
 | Plex | `GET /library/sections/{key}/refresh?path=…&force=1`, removed | Sent until this change after the work in the first row, a Confirm on Metadata Matches included | Metadata refresh of the whole section | Queued all 230 shows for a metadata refresh, ran 460 match jobs, tried about 1,000 image downloads, and was busy 24.5 s, for one folder. |
 | Plex | `GET /library/sections/{key}/refresh?force=1`, Refresh All Metadata, removed | Sent until this change by Add to Plex | Metadata refresh of the whole section | Queued all 230 shows, ran 460 match jobs, and was busy 16 s. |
-| Jellyfin, Emby | `POST /Library/Media/Updated` with the changed folders | The same work as the first Plex row | Library scan | Jellyfin scans a folder it does not hold yet from the nearest folder it holds, which for a new title folder is the library's own folder (lab, 2026-12-16). |
-| Jellyfin, Emby | `POST /Items/{id}/Refresh?Recursive=true&MetadataRefreshMode=FullRefresh` | Set Episode Order in Media Servers, for the one series | Metadata refresh of one item with its seasons and episodes | Not measured here. |
+| Jellyfin, Emby | `POST /Library/Media/Updated` with the changed folders | The same work as the first Plex row | Library scan | Measured below. Neither server refreshed the metadata of any item it held, in any case. |
+| Jellyfin, Emby | `POST /Items/{id}/Refresh?Recursive=true&MetadataRefreshMode=FullRefresh&ReplaceAllMetadata=false&ReplaceAllImages=false` | Set Episode Order in Media Servers and Look for New Orders, for the one series | Metadata refresh of one item with its seasons and episodes, which fills in what is missing and replaces nothing | That series alone: 4 NFS calls and 0.15 s of Jellyfin's time, 212 calls and 0.44 s of Emby's, and no item's metadata replaced. |
+
+Jellyfin 10.11.11 and Emby 4.9.5 were measured on lab guest 1377 on 2026-12-16 and 2026-12-17, in a
+library of 935 movies and in series libraries, every log at its most detailed level. What the server
+walked is read from its log, which names the folder it refreshes, and from the guest's NFS calls,
+because both servers read the media over NFS; a walk of the whole library cost 2,800 to 4,800 calls
+there. No case moved the refresh time of an item the server already held or called a provider for
+one. The evidence is in the private `verify/every-app-request-audit-2026-12-16/`.
+
+| Path the request names | Jellyfin | Emby |
+|---|---|---|
+| A video of a movie the server holds | That movie, 36 calls. A new subtitle beside it was not read. | That movie, 34 calls |
+| The folder of a movie the server holds | The whole library, 4,725 calls, because Jellyfin holds a movie as its video file and walks up to the library's folder. A new subtitle beside it was read. | That movie, 121 calls |
+| The folder of a series the server holds | That series, 161 calls | That series, 90 calls |
+| A new folder with a title the server never had | The whole library, 4,772 calls | The whole library, 2,884 calls |
+| A folder renamed whole | The whole library, 3,951 calls | The whole library, 5,667 calls |
+| A folder newly made with files moved into it, with the folder they left | The whole library, 3,922 calls | The folder they left and the whole library, 5,704 calls |
+| A deleted video of a movie the server holds | The whole library, 3,121 calls | That movie, 45 calls |
+| A deleted movie folder | The whole library, 7,259 calls | The whole library, 2,924 calls |
+| A file directly in the library's own folder, which Tabularr leaves out | The whole library, 3,818 calls | The whole library, 4,704 calls |
+| Two new folders 1 s apart | One walk of the whole library, 3,941 calls | Two walks of the whole library, 8,173 calls |
 
 An analyze is neither and is never sent: an analyze of a moved show, or of each moved episode, ran
 one analysis per request in 0.06 to 0.24 s per item on already analyzed files and changed no
@@ -958,11 +978,12 @@ that names a folder passes it: Plex's through `PlexFolderRefresh`, the only call
 - The library scan of a whole Plex section at the end of a run that removed a folder while another
   location of the section holds a copy stays, because a library scan of the folder alone would
   remove the copy's item.
-- Jellyfin scans a path it does not hold yet from the nearest folder it holds, which for a new
-  title folder is the library's own folder: told only of a renamed title folder, with its folder
-  watch off, it ran a library scan of the whole library a minute later and dropped the items of the old name
-  (lab, 2026-12-16). Tabularr cannot ask for less, because the new folder is what the request is
-  for. Emby was not measured, because its library there watched the folder itself.
+- Jellyfin and Emby scan a path they do not hold from the nearest folder they hold, which for a new,
+  renamed, or deleted title folder is the library's own folder, and Jellyfin does the same for the
+  folder of a movie it holds, because it holds a movie as its video file. The table in "Library
+  scans and metadata refreshes" gives each case. Each is a library scan, not a metadata refresh.
+  Tabularr cannot ask for less there, because Jellyfin reads a new subtitle beside a movie only for
+  a library scan of its folder.
 
 - A folder renamed whole keeps its modified time, and Plex reads the subtitle files beside the
   videos of a folder again in a library scan only when that time is newer than the one it stored.

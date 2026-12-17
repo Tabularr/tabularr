@@ -1360,7 +1360,12 @@ section. So no code that talks to a media server builds a request with `force`, 
 request for every Plex section, whoever starts it, and the one metadata refresh Tabularr sends is of
 a single item by its own ID. Every sentence, comment, and test about these requests names which of
 the two it means. docs/MEDIA_SERVERS.md "Library scans and metadata refreshes" lists every request.
-Enforced: `MediaServerRequestMustStayOnOneTitleRule`.
+The same holds for Sonarr, Radarr, Lidarr, Jellyfin, and Emby: no code sends them a refresh command
+(`RefreshSeries`, `RefreshMovie`, `RefreshArtist`, or `RefreshAlbum`), a refresh that replaces an
+item's metadata or images, a refresh of every Jellyfin or Emby library, or the start of one of their
+scheduled tasks. Their rescan reads only the disk, and one with no title named goes only where a
+person asked for a whole library by name, which `MediaManagerRequestsTouchOnlyChangedTitlesTest`
+holds. Enforced: `MediaServerRequestMustStayOnOneTitleRule`.
 
 ## Title artwork addresses
 
@@ -3457,7 +3462,7 @@ other in both directions, plus the count above.
 | `NoServiceLocatorInjectionRule` | No container (`DI\Container` or PSR-11) injection outside the allowlist |
 | `NoNewOfInjectableClassRule` | No `new` on a class whose constructor takes a service, meaning an interface or a class holding mutable state |
 | `NoMercureEnvAccessRule` | No `getenv('MERCURE_*')` outside `MercureSettingsFactory` |
-| `MediaServerRequestMustStayOnOneTitleRule` | No media server request carries `force`, asks for an analysis, or names every Plex section, so a library scan is never a metadata refresh of a library |
+| `MediaServerRequestMustStayOnOneTitleRule` | No media server request carries `force`, asks for an analysis, or names every Plex section, so a library scan is never a metadata refresh of a library, and no request sends Sonarr, Radarr, or Lidarr a refresh command or asks Jellyfin or Emby to replace metadata, refresh every library, or start a scheduled task |
 | `NoMercureTopicLiteralRule` | Mercure topics come only from `MercureTopics` |
 | `NoMercureInlinePayloadRule` | Mercure payloads come only from the typed event factories |
 | `NoDirectMercureTransportAccessRule` | Only `MercurePublisher` injects `MercureTransport` |

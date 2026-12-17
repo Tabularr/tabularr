@@ -632,8 +632,10 @@ Ask Media Servers narrow whom it asks.
 - A run with file filters goes title by title, because the filters take part of a path.
 - The closing sentence and each file's details name the connections asked. A dialog's line, a toast,
   and a result line say connections, because one request reaches every one that covers the folder.
-- The connections table's library rescan sends one command for the whole library too. Both are a
-  person's request, so they ignore the connection's Scan Requests choice.
+- The Rescan All item of a connection's menu on the Connections page sends one command for the
+  whole library too. Both are a person's request, so they ignore the connection's Scan Requests
+  choice. Nothing else sends a media manager a rescan of its whole library, and
+  `MediaManagerRequestsTouchOnlyChangedTitlesTest` holds that.
 
 Ask Connections to Rescan is also the run option `ask_connections_to_rescan` of a task that
 changes files. `LibraryChangeBroadcaster` then asks the connections that cover the files the run
@@ -665,7 +667,8 @@ waits for that title's rescan and then reads the title again, in one `ServarrSyn
 type through `ServarrRescanReads`. The rescan gives a renamed file a new file ID and reads its
 quality from the new name, so Release Info shows both at once rather than after the next Get Latest
 from Media Managers. A path no title holds, a title folder move, a copy, and a delete are rescanned
-without a wait.
+without a wait. Each title is asked once for each change, at its folder, however many of its
+folders changed, as [SCAN_AND_REFRESH.md](SCAN_AND_REFRESH.md) says.
 
 A run a scan queues for a file the manager has not listed has Skip Files in Use on, as
 `tasks.default_check_file_use` says, and so does the run a trigger queues for a file the manager

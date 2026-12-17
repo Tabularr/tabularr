@@ -477,6 +477,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — Sonarr, Radarr, and Lidarr are asked to rescan a title once, however many of its
+  folders changed.** A rename, a copy, or a move of files over three season folders of one series sent
+  Sonarr three rescans of the whole series, and Move to Trash sent one for each season folder it
+  emptied. Each title is now asked once for each change, at its own folder, and the files that moved
+  with a title's folder ask nothing more than the move itself.
+- **Connections — A library scan never asks Sonarr, Radarr, or Lidarr to rescan a whole library.**
+  When a scan found changed files the media manager did not list in more than 25 titles, and those were
+  more than a quarter of what the connection held, it asked the connection to rescan every title it
+  holds, which on a lab Radarr of 1,048 movies read every movie. With Scan Requests set to All Changes,
+  a scan now asks each of those titles in runs of 25, chained until every title has been asked. Only
+  the Rescan All item of a connection's menu on the Connections page rescans a whole library.
+
 - **Connections — Tabularr no longer asks Plex for a metadata refresh of a whole library.** A library
   scan and a metadata refresh are two different requests: a library scan reads the disk for files
   that were added, moved, or removed, and is light, while a metadata refresh asks Plex's agents and

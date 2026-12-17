@@ -3525,7 +3525,6 @@ final class ScanEnrichmentRunnerTest extends TestCase
             static fn(string $path): array => ['title_path' => $path, 'config_key' => 'radarr_main', 'connection_id' => 1],
             $noted->getArrayCopy(),
         )));
-        $owedReads->method('heldTitleCounts')->willReturn(Result::successWithArray([1 => 1000]));
         $owedReads->method('markAsked')->willReturn(Result::success());
         $connections = self::createStub(\App\Connections\Registry\ConnectionRegistry::class);
         $connections->method('getConnection')->willReturn(new \App\Connections\Registry\Connection('radarr_main', 'Radarr', 'radarr', true, 'radarr.lab', 7878, false, '', 'key', '', [], \App\Connections\Registry\ScanRequests::All));
@@ -3559,11 +3558,9 @@ final class ScanEnrichmentRunnerTest extends TestCase
             $owedReads,
             $connections,
             $rescans,
-            new \App\MediaManager\MediaManagerLibraryRescans([]),
             $request,
             new ResultHandler($this->logger),
             $this->logger,
-            self::createStub(\App\Config\Config::class),
         );
     }
 

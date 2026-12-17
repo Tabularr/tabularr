@@ -88,6 +88,9 @@ final class FinishRestoresSystemTaskTest extends TestCase
         $lidarr = $this->createMock(LidarrUpdateProcessor::class);
         $lidarr->expects($choice->includesAppChanges() && $type === 'lidarr' ? self::once() : self::never())
             ->method('rescanPath')->with($context, self::PATH)->willReturn(true);
+        // No title the media manager holds is known at the path, so the path itself is rescanned.
+        $satellites = self::createStub(MediaManagerSatelliteRepository::class);
+        $satellites->method('findTitlePathOf')->willReturn(Result::success());
         $processor = new ServarrProcessor(
             $logger,
             $contexts,
@@ -98,7 +101,7 @@ final class FinishRestoresSystemTaskTest extends TestCase
             self::createStub(ServarrCustomFormatProcessor::class),
             self::createStub(ServarrFilesClient::class),
             self::createStub(ServarrFileEditorProcessor::class),
-            self::createStub(MediaManagerSatelliteRepository::class),
+            $satellites,
             $lidarr,
             new ResultHandler($logger),
             self::createStub(ServarrTitleHolder::class),

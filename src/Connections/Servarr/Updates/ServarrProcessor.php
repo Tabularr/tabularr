@@ -682,6 +682,17 @@ class ServarrProcessor
         return $found->isSuccess() ? Cast::toInt($found->getValue()['id']) : null;
     }
 
+    /**
+     * The folder one rescan of the path covers: the folder of the title at or holding the path,
+     * or '' when no title of a media manager is known there, so the caller rescans the path
+     * itself. Sonarr and Radarr rescan a whole series or movie for each request, so one request
+     * for each title answers every changed file of it.
+     */
+    public function rescanScope(string $path): string
+    {
+        return $this->titlePathOf($path) ?? '';
+    }
+
     /** The folder of the title at or holding `$path`, or null when no title is known there. */
     private function titlePathOf(string $path): ?string
     {

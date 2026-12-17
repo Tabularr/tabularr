@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 namespace App\MediaManager;
 
-use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ScanRequests;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
-use App\Core\Logging\LogText;
 use App\Core\Progress\NullWorkProgress;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\CountFormatter;
@@ -34,15 +32,13 @@ use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
  * misses the file, and never after a rescan finished. The rescan is queued as
  * {@see \App\Tasks\User\Manage\AskConnectionsToRescan}, which waits for each and then reads the
  * titles again, in runs of {@see SettingsRegistry::MEDIAMANAGER_UNLISTED_RESCAN_CAP} titles
- * chained until every title has been asked. A connection whose titles to ask need more than one
- * run and pass {@see SettingsRegistry::MEDIAMANAGER_UNLISTED_LIBRARY_RESCAN_PERCENT} of the
- * titles it holds gets one rescan of its whole library instead, where its type can rescan one,
- * and the owed reads read the titles after it.
+ * chained until every title has been asked. Each run holds a title whose file is in use until it
+ * settles.
  *
- * With `tasks.default_check_file_use` on, the whole library is not rescanned while the
- * connection runs a move or a title to ask holds a file in use, because the media manager would
- * record the files a copy is still writing. The titles are asked in the chained runs instead,
- * and each run holds a title in use until it settles.
+ * A scan never asks a media manager to rescan its whole library, however many titles it owes,
+ * because Sonarr, Radarr, and Lidarr then read every title they hold where a few changed. Only
+ * the Rescan All item of a connection's menu on the Connections page, whose name says so, sends
+ * that.
  */
 final class UnlistedFileRescans
 {
@@ -51,11 +47,9 @@ final class UnlistedFileRescans
         private readonly MediaManagerOwedReadRepository  $owedReads,
         private readonly ConnectionRegistry              $connectionRegistry,
         private readonly MediaManagerTitleRescans        $rescans,
-        private readonly MediaManagerLibraryRescans      $libraryRescans,
         private readonly MediaManagerRescanRequest       $rescanRequest,
         private readonly ResultHandler                   $resultHandler,
         private readonly LoggerInterface                 $logger,
-        private readonly Config                          $config,
     ) {}
 
     /**
@@ -90,21 +84,14 @@ final class UnlistedFileRescans
             return 0;
         }
 
-        $held = $this->owedReads->heldTitleCounts(array_keys($byConnection))->log($this->resultHandler, __METHOD__);
-        $heldCounts = $held->isSuccess() ? $held->getValue() : [];
         $titlePaths = [];
-        $libraryAsked = 0;
-        foreach ($byConnection as $connectionId => [$connection, $paths]) {
-            if ($this->rescanLibraryInstead($connection, $paths, $heldCounts[$connectionId] ?? 0)) {
-                $libraryAsked += count($paths);
-                continue;
-            }
+        foreach ($byConnection as [, $paths]) {
             foreach ($paths as $path) {
                 $titlePaths[$path] = true;
             }
         }
 
-        return $libraryAsked + $this->queueTitleRescans(array_map(strval(...), array_keys($titlePaths)));
+        return $this->queueTitleRescans(array_map(strval(...), array_keys($titlePaths)));
     }
 
     /**
@@ -132,78 +119,6 @@ final class UnlistedFileRescans
         }
 
         return $byConnection;
-    }
-
-    /**
-     * Sends one rescan of the connection's whole library when its titles to ask need more than
-     * one run and pass the share, and records the titles rescanned once the connection accepts
-     * it.
-     *
-     * @param list<string> $titlePaths
-     */
-    private function rescanLibraryInstead(Connection $connection, array $titlePaths, int $heldTitles): bool
-    {
-        $libraryRescan = $this->libraryRescans->forType($connection->type);
-        if ($libraryRescan === null || count($titlePaths) <= SettingsRegistry::MEDIAMANAGER_UNLISTED_RESCAN_CAP
-            || count($titlePaths) * 100 <= $heldTitles * SettingsRegistry::MEDIAMANAGER_UNLISTED_LIBRARY_RESCAN_PERCENT) {
-            return false;
-        }
-        $wait = $this->libraryRescanWait($connection, $libraryRescan, $titlePaths);
-        if ($wait !== null) {
-            $this->logger->verbose(sprintf(
-                'Asked %s to rescan each of %s titles rather than its whole library, because %s.',
-                LogText::name($connection->name),
-                CountFormatter::format(count($titlePaths)),
-                $wait,
-            ), LogCategory::forClass(self::class));
-
-            return false;
-        }
-
-        $sent = $libraryRescan->rescanLibrary($connection)->log($this->resultHandler, __METHOD__);
-        if (!$sent->isSuccess()) {
-            return false;
-        }
-        $this->owedReads->markRescanned($titlePaths)->log($this->resultHandler, __METHOD__);
-        $this->logger->verbose(sprintf(
-            'Asked %s to rescan its whole library, because %s of the %s titles it holds have a changed file it did not list. The next scans read them again.',
-            LogText::name($connection->name),
-            CountFormatter::format(count($titlePaths)),
-            CountFormatter::format($heldTitles),
-        ), LogCategory::forClass(self::class));
-
-        return true;
-    }
-
-    /**
-     * Why the whole library must not be rescanned now, or null when it may be. Its command queue
-     * is read first, because one request answers for every title it holds, and the titles to ask
-     * are walked only when no move runs. A queue that cannot be read holds the rescan back too.
-     *
-     * @param list<string> $titlePaths
-     */
-    private function libraryRescanWait(Connection $connection, MediaManagerLibraryRescan $libraryRescan, array $titlePaths): ?string
-    {
-        if (!$this->config->settingBool('tasks.default_check_file_use')) {
-            return null;
-        }
-
-        $move = $libraryRescan->runningMove($connection)->log($this->resultHandler, __METHOD__);
-        if (!$move->isSuccess()) {
-            return 'its command queue could not be read';
-        }
-        if ($move->getValue() !== '') {
-            return 'it is running ' . $move->getValue();
-        }
-
-        foreach ($titlePaths as $titlePath) {
-            $busy = $this->rescanRequest->firstInUse($titlePath);
-            if ($busy !== null) {
-                return $busy . ' is in use';
-            }
-        }
-
-        return null;
     }
 
     /**
