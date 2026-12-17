@@ -353,6 +353,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — Write .plexmatch Files and Remove .plexmatch Files name their option Scan Series in
+  Plex.** The option was Refresh Series in Plex, but it sends Plex a library scan of each series
+  folder and no metadata refresh, and that library scan puts the episodes at the numbers the file
+  gives, for a series Plex already holds and for one it does not hold yet. Its descriptions, the
+  reason a series waits with an emptied file, and the run's lines say so, and presets and schedules
+  keep their value of the option.
+- **Tasks — A title that Check Modification Time put off says why in one sentence.** Its row in the
+  task monitor reads, for example, "Deferred: Castle.en.srt is in use, because it was modified 599
+  seconds ahead of this server's clock, so it is taken as still being written.", and every reason
+  of the check says "seconds" where it said "s".
+- **Library — The Library Scan names a folder that is no longer on disk only when it marked files
+  missing there.** A folder that held no file Tabularr indexed, such as the old folder of a title
+  the library already followed to its new folder name, is no longer named in the closing sentence,
+  which said that the files indexed under it were marked missing.
 - **Diagnostics — The memory panel names the run each task worker holds.** A task worker's row reads
   "Task worker: Library Scan (run #45934)" where it read "Task worker task #45934", "Task worker:
   between runs" for a worker that has finished its run and not yet taken the next, and "Task worker:
@@ -627,6 +641,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — The card says what a run waits for while Plex lists the titles it moved.** Where the
+  folder times were not set, the end of a run waits for Plex to list each moved title at its new
+  folder before it sends that title's metadata refresh, which can take a minute. The card and the
+  task monitor now say "Waiting for Plex to list 10 moved titles at their new folders before it
+  refreshes them." with the run's own count, where they showed the last file or the first title's
+  folder.
 - **Tasks — A run on named files lists a file that was deleted since.** A run started on named files,
   such as Run for Real on the files a dry run found, Retry Failed, or a run a connection starts for an
   imported file, now lists such a file as *File not found* under *Blocked* and counts it, where only
