@@ -168,7 +168,11 @@
         "ee4009d0": "Add Stereo AAC Track",
         "a0c5135a": "Add AC3 Track from DTS or TrueHD",
         "1bc47f76": "Mark Commentary Tracks",
-        "cf3a9da4": "Set Languages of Undetermined Audio Tracks"
+        "cf3a9da4": "Set Languages of Undetermined Audio Tracks",
+        "f75a07c5": "Find Interlaced Videos",
+        "ee821e77": "Find Low Bitrate for Resolution",
+        "b055f6c7": "Find Duplicate Episode Files",
+        "b54ea11e": "Find Duplicate Movie Files"
     },
     "retired": [
         "3cde026f",

@@ -81,7 +81,7 @@ While a new file waits, the things that normally follow a change are held back:
 
 A task can also hold back a new file for a look whatever *Finished Output* says, such as a split whose subtitle file cannot be cut at the parts. That file is marked *Needs a look*, with the task's reason.
 
-A split that {task:0dd0c39e} installs straight away records itself here first, and so does a join that {task:5819ec84} installs straight away. The row goes once the output is in the folder. When the run stops partway, the row stays and says that the run stopped while it put the output in place, so *Accept* can put the rest in place, and *Reject* puts back everything the run moved, so the folder holds the original and its files as it did before, each with the modified time it had. While that run is still working, the row is marked *Installing*, neither *Accept* nor *Reject* touches it, and the *Staged* button and *Needs a look* do not count it.
+A split that {task:0dd0c39e} installs straight away records itself here first, and so does a join that {task:5819ec84} installs straight away. The row goes once the output is in the folder. When the run stops partway, the row stays and says that the run stopped while it put the output in place, so *Accept* can put the rest in place, and *Reject* puts back everything the run moved, so the folder holds the original and its files as it did before, each with the modified time it had. While that run is still working, the row is marked *Installing*, neither *Accept* nor *Reject* touches it, and the *Staged* button and *Needs a look* do not count it. A run that replaces a split or a join waiting here records nothing, because the waiting row stays until the new output is in the folder.
 
 ## The page
 

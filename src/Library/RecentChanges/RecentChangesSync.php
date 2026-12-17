@@ -185,7 +185,7 @@ class RecentChangesSync
                 $reader->start();
 
                 return $reader;
-            });
+            }, $outcome->titleReadsNotAnswered(...));
         }
 
         return $outcome;
@@ -387,10 +387,10 @@ class RecentChangesSync
             $firstPart = false;
             if ($unread !== null && $unread->getPagesFailed() > 0) {
                 $outcome->notRead($connection->name, sprintf(
-                    'Reading again the %s that the recent changes of %s name failed on %s, so the next run reads these changes again.',
-                    CountFormatter::withNoun(count($read->readTitles), 'title', 'titles'),
+                    '%s did not answer %s of the requests for the %s its recent changes name, so the next run reads those changes again.',
                     $connection->name,
-                    CountFormatter::withNoun($unread->getPagesFailed(), 'page', 'pages'),
+                    CountFormatter::format($unread->getPagesFailed()),
+                    CountFormatter::withNoun(count($read->readTitles), 'title', 'titles'),
                 ));
 
                 return;

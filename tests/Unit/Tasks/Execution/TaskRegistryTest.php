@@ -51,6 +51,10 @@ use App\Tasks\User\Find\FindAbnormalEpisodeBitrate;
 use App\Tasks\User\Find\FindAbnormalEpisodeDuration;
 use App\Tasks\User\Find\FindAbnormalEpisodeSize;
 use App\Tasks\User\Find\FindAudioStartOffsets;
+use App\Tasks\User\Find\FindDuplicateEpisodeFiles;
+use App\Tasks\User\Find\FindDuplicateMovieFiles;
+use App\Tasks\User\Find\FindInterlacedVideos;
+use App\Tasks\User\Find\FindLowBitrateForResolution;
 use App\Tasks\User\Find\FindMixedAudioLanguage;
 use App\Tasks\User\Find\FindMixedReleaseGroups;
 use App\Tasks\User\Find\FindMixedResolution;
@@ -944,6 +948,8 @@ final class TaskRegistryTest extends TestCase
             TaskKeys::of(FindAudioStartOffsets::class), TaskKeys::of(FindVideoStartOffsets::class), TaskKeys::of(CheckVideoTruncation::class), TaskKeys::of(CheckKeyframeGaps::class),
             TaskKeys::of(CheckBrowserStreamSkips::class),
             TaskKeys::of(FindUntrackedEpisodeFiles::class), TaskKeys::of(FindUpgradableFormatScore::class),
+            TaskKeys::of(FindLowBitrateForResolution::class), TaskKeys::of(FindInterlacedVideos::class),
+            TaskKeys::of(FindDuplicateEpisodeFiles::class), TaskKeys::of(FindDuplicateMovieFiles::class),
         ] as $key) {
             $definition = $this->registry->get($key);
             self::assertNotNull($definition);

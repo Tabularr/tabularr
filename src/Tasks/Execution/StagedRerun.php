@@ -48,6 +48,7 @@ class StagedRerun
         private readonly MediaFileRepository    $mediaFileRepository,
         private readonly EditDryRunOptions      $editDryRunOptions,
         private readonly ResultHandler          $resultHandler,
+        private readonly TaskFirstScanGate      $firstScanGate,
     ) {}
 
     /**
@@ -128,6 +129,16 @@ class StagedRerun
             return $targets;
         }
         $paths = array_map(static fn(array $target): string => $target['path'], $targets->getValue());
+
+        // The first-scan question starts no run, so a stopped split keeps its row and its original
+        // stays where it is until the person answers Run Anyway, which puts it back then.
+        $stopped = array_any($rows, static fn(StagedOutput $row): bool => $row->reviewReason === StagedOutputRepository::INSTALL_UNFINISHED);
+        if ($stopped && !$firstScanAcknowledged) {
+            $pending = $this->firstScanGate->pendingLibraries($definition, $paths);
+            if ($pending !== []) {
+                return TaskFirstScanGate::noticeAnswer($definition->getKey(), $pending);
+            }
+        }
 
         // A stopped split's original is in the trash, and the run needs it back in its folder.
         $replaced = [];
