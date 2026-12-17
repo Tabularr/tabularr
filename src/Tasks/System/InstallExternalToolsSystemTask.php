@@ -7,6 +7,7 @@ namespace App\Tasks\System;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\FailureCause;
 use App\Core\Models\LogLevel;
@@ -98,7 +99,7 @@ class InstallExternalToolsSystemTask implements ExecutableTask
             return Result::invalidArgumentFailure(
                 ($requested === null || $requested->isMediaTool()
                     ? 'Tabularr installs FFmpeg, MediaInfo, and MKVToolNix only on Windows. Install them with your package manager instead.'
-                    : $requested->label() . ' has no build for this machine, so Tabularr cannot install it here.'),
+                    : LogText::name($requested->label()) . ' has no build for this machine, so Tabularr cannot install it here.'),
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }

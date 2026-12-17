@@ -135,7 +135,9 @@ final class UndeterminedLanguageFinderTest extends TestCase
         $utils = new LanguageUtils();
         $finder = new UndeterminedLanguageFinder(new TrackLanguageNormalizer($utils), $utils, new TrackRoleDetector());
         $answers = self::find($tracks, $original, $managers, $name);
-        $answer = $finder->withHeard($answers[array_key_last($answers)], $heard === null ? HeardLanguage::nothing('none of 3 stretches of the track held enough speech') : HeardLanguage::heard($heard, [$heard, $heard]));
+        $last = end($answers);
+        self::assertInstanceOf(UndeterminedLanguage::class, $last);
+        $answer = $finder->withHeard($last, $heard === null ? HeardLanguage::nothing('none of 3 stretches of the track held enough speech') : HeardLanguage::heard($heard, [$heard, $heard]));
 
         self::assertSame([$language, $confirmed, $contradicted, $heard, true], [$answer->language, $answer->confirmed, $answer->contradicted, $answer->heard, $answer->listened]);
         self::assertSame($heard !== null && $contradicted, $answer->disagrees());

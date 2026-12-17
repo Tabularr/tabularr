@@ -118,14 +118,37 @@ class SpokenLanguageListener
             $stretch = $prefix . $i . '.wav';
             $speech = $prefix . $i . '-speech.wav';
             $cut = $this->run($this->tools->commandLine(ExternalTool::Ffmpeg)->with(
-                '-hide_banner', '-loglevel', 'error', '-y', '-ss', sprintf('%.2F', $start), '-t', (string) self::STRETCH_SECONDS,
-                '-i', $path, '-map', '0:a:' . $audioIndex, '-vn', '-sn', '-dn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', $stretch,
+                '-hide_banner',
+                '-loglevel',
+                'error',
+                '-y',
+                '-ss',
+                sprintf('%.2F', $start),
+                '-t',
+                (string) self::STRETCH_SECONDS,
+                '-i',
+                $path,
+                '-map',
+                '0:a:' . $audioIndex,
+                '-vn',
+                '-sn',
+                '-dn',
+                '-ac',
+                '1',
+                '-ar',
+                '16000',
+                '-c:a',
+                'pcm_s16le',
+                $stretch,
             ), 'Could not cut a stretch of the track');
             if ($cut->isFailure()) {
                 return $cut;
             }
             $vad = $this->run($this->tools->commandLine(ExternalTool::SherpaVad)->with(
-                '--silero-vad-model=' . $this->model(self::VAD_MODEL), '--vad-num-threads=1', $stretch, $speech,
+                '--silero-vad-model=' . $this->model(self::VAD_MODEL),
+                '--vad-num-threads=1',
+                $stretch,
+                $speech,
             ), 'Could not find the speech in a stretch of the track');
             if ($vad->isFailure()) {
                 return $vad;
@@ -134,8 +157,10 @@ class SpokenLanguageListener
                 continue;
             }
             $named = $this->run($this->tools->commandLine(ExternalTool::SherpaLanguageId)->with(
-                '--whisper-encoder=' . $this->model(self::WHISPER_ENCODER), '--whisper-decoder=' . $this->model(self::WHISPER_DECODER),
-                '--num-threads=' . self::THREADS, $speech,
+                '--whisper-encoder=' . $this->model(self::WHISPER_ENCODER),
+                '--whisper-decoder=' . $this->model(self::WHISPER_DECODER),
+                '--num-threads=' . self::THREADS,
+                $speech,
             ), 'Could not hear the language of a stretch of the track');
             if ($named->isFailure()) {
                 return $named;

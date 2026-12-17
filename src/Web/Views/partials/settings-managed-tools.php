@@ -134,7 +134,7 @@ $reinstallInstruction = ($reinstallInstruction ?? null) instanceof InstallInstru
                         <span class="settings-row-desc"><?= ViewEscape::escape(ToolAvailability::emptyProgramsSentence($empty)) ?></span>
                     <?php endif; ?>
                     <?php if ($optionalPackage && !$runnable && $empty === []): ?>
-                        <span class="settings-row-desc"><?= ViewEscape::escape((string) ($row['optionalPurpose'] ?? '')) ?></span>
+                        <span class="settings-row-desc"><?= ViewEscape::escape(Cast::toString($row['optionalPurpose'] ?? '')) ?></span>
                     <?php elseif (!$runnable && $missing !== ''): ?>
                         <?php /* What is missing is a sentence under the name rather than words in the chip, because a chip holds a short label. */ ?>
                         <span class="settings-row-desc">Tabularr cannot find these programs: <?= ViewEscape::escape($missing) ?>.</span>

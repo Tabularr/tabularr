@@ -6,10 +6,13 @@ namespace Tests\Unit\MediaProcessing\SpokenLanguage;
 
 use App\MediaProcessing\SpokenLanguage\SpokenLanguageListener;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /** The listener's rule for a language, and how it reads the programs' answers. */
 final class SpokenLanguageListenerTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     /** Two stretches with speech that agree name the language. */
     public function testTwoAgreeingStretchesNameTheLanguage(): void
     {
@@ -47,8 +50,7 @@ final class SpokenLanguageListenerTest extends TestCase
     /** The seconds of a WAV come from its format and the size of its data. */
     public function testTheSecondsOfAWavComeFromItsDataChunk(): void
     {
-        $path = tempnam(sys_get_temp_dir(), 'wav');
-        self::assertIsString($path);
+        $path = $this->createTemporaryDirectory('wav-seconds') . '/speech.wav';
         try {
             $samples = 16000 * 7;
             $format = pack('vvVVvv', 1, 1, 16000, 32000, 2, 16);
