@@ -57,6 +57,9 @@ class FileSearch
     /** @var array<string, string> */
     private array $unseenFiles = [];
 
+    /** @var array<string, string> The unseen explicit files that nothing is at, as they were given. */
+    private array $missingFiles = [];
+
     /**
      * Directories the walk could not open, in the order it met them.
      *
@@ -376,6 +379,7 @@ class FileSearch
         $seen = [];
         $this->scopeFileCount = 0;
         $this->unseenFiles = [];
+        $this->missingFiles = [];
         // Per walk, like the counters above. The reconcile phase calls searchScope() once
         // per slice and reads the results per slice, and a list that survived the reset
         // would re-report slice 1's unreadable directory against slice 9.
@@ -403,6 +407,9 @@ class FileSearch
             $real = self::canonicalFile($libraries, $path);
             if ($real === false) {
                 $this->unseenFiles[$path] = $path;
+                if (!file_exists(WindowsLongPath::forPhp($path)) && !is_link(WindowsLongPath::forPhp($path))) {
+                    $this->missingFiles[$path] = $path;
+                }
                 continue;
             }
             if (isset($seen[$real])) {
@@ -1242,6 +1249,7 @@ class FileSearch
         $seen = [];
         $this->scopeFileCount = 0;
         $this->unseenFiles = [];
+        $this->missingFiles = [];
         // This entry point walks no directories, so it never adds to the list, and it
         // still clears it. Otherwise a caller reads the previous walk's unreadable
         // directories back out of a long-lived worker instance.
@@ -1295,6 +1303,18 @@ class FileSearch
     public function getUnseenFiles(): array
     {
         return array_values($this->unseenFiles);
+    }
+
+    /**
+     * The unseen explicit files of the last walk that nothing is at, as they were given, which a
+     * run on named files lists as not found. A file inside a silent share is unseen but not
+     * missing, because nothing asked whether it is there.
+     *
+     * @return list<string>
+     */
+    public function getMissingFiles(): array
+    {
+        return array_values($this->missingFiles);
     }
 
     /** @return string[] */
@@ -1416,6 +1436,7 @@ class FileSearch
         $this->totalFiles = 0;
         $this->scopeFileCount = 0;
         $this->unseenFiles = [];
+        $this->missingFiles = [];
         $this->unreadableDirectories = [];
         $this->collidedDirectories = [];
         $this->collidedPrefixes = [];

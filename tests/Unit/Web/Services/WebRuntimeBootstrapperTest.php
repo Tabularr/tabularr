@@ -272,6 +272,7 @@ final class WebRuntimeBootstrapperTest extends TestCase
             new HostResources(),
             new AppProcessTableCache($this->createTemporaryDirectory('web-runtime') . '/process-table.json'),
             new \App\Core\Utils\ResultHandler(self::createStub(\App\Core\Logging\LoggerInterface::class)),
+            self::createStub(\App\Core\Diagnostics\TaskWorkerRuns::class),
         );
         $health = new SystemHealthService([], new InMemoryNoticeRepository(), $resultHandler);
         $presenterFactory = new MediaRowPresenterFactory(

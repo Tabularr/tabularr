@@ -77,7 +77,7 @@ enum ProcessRole: string
     {
         return match ($this) {
             self::Web             => 'Pages and API requests are served by the HTTP process.',
-            self::TaskWorker      => 'Queued tasks are processed: conversions, subtitle work, and deletes.',
+            self::TaskWorker      => 'Runs one task, a system task such as a library scan or a task a person started, and ends when its runs end.',
             self::Background      => 'Due schedules run and filesystem events become targeted scans in this always-on process.',
             self::MediaInfoWorker => 'Files are probed with MediaInfo / ffprobe.',
             self::LibraryScan     => 'The filesystem is walked by a running library scan.',

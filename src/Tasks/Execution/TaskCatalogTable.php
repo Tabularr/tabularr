@@ -16,6 +16,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 
 /**
@@ -23,9 +24,11 @@ use App\Core\Utils\RowCast;
  * a query over `jobs` can join a label to a key. The table is derived data in `runtime.db`,
  * and nothing in the app reads it.
  *
- * The web kernel and the task worker call {@see sync()} when they boot, and a probe run calls
- * it after recording its answers. It writes only when the stored rows differ, so a call on an
- * unchanged install costs one read.
+ * The web kernel and the background runner, which start every run, call {@see sync()} when they
+ * boot, and a probe run calls it after recording its answers. A task worker does not, because it
+ * reads only the class of the run it runs, from {@see TaskDefinitionCache}, which the same call
+ * keeps current. It writes only when the stored rows differ, so a call on an unchanged install
+ * costs one read.
  */
 class TaskCatalogTable
 {
@@ -38,15 +41,27 @@ class TaskCatalogTable
         SqliteRunnerFactory $sqliteRunnerFactory,
         private readonly LoggerInterface $logger,
         private readonly TaskRegistry $taskRegistry,
+        private readonly ?TaskDefinitionCache $definitionCache = null,
+        private readonly ?ResultHandler $resultHandler = null,
     ) {
         $this->db = $mainDatabase->getDb();
         $this->statementRunner = $sqliteRunnerFactory->createStatementRunner($this->db, $logger, SqliteRetryPolicy::defaultWrite());
         $this->transactionRunner = $sqliteRunnerFactory->createTransactionRunner($this->db, $logger, SqliteRetryPolicy::defaultWrite());
     }
 
-    /** @return Result<int> The number of rows written, 0 when the table already matched. */
+    /**
+     * Brings the table, and the task definitions file the task workers read, up to the registry.
+     *
+     * @return Result<int> The number of rows written, 0 when the table already matched.
+     */
     public function sync(): Result
     {
+        // The worker reads the file and never writes it, so its own reading never replaces the
+        // one a process that read every class wrote.
+        if ($this->definitionCache !== null && !$this->definitionCache->readsHere() && $this->resultHandler !== null) {
+            $this->definitionCache->write($this->taskRegistry->userTaskDefinitions())->log($this->resultHandler, __METHOD__);
+        }
+
         $wanted = [];
         foreach ($this->taskRegistry->declaredScripts() as $definition) {
             $wanted[$definition->getKey()] = [$definition->handle(), $definition->getLabel(), $definition->getCategory()];

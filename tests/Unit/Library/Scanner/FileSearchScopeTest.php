@@ -328,6 +328,31 @@ final class FileSearchScopeTest extends TestCase
         self::assertSame(2, $search->getScopeFileCount(), 'the pre-filter count must not double either');
     }
 
+    /**
+     * A named file that is not on disk is one the walk could not see and one that is gone, so a
+     * run on named files can list it as not found, while a named file inside a silent share is
+     * only unseen, because nothing asked whether it is there.
+     */
+    public function testANamedFileThatIsNotOnDiskIsMissingAndUnseen(): void
+    {
+        $dir = $this->dir('library');
+        $kept = $this->file('library/a.mkv');
+        $gone = $this->root . '/library/gone.mkv';
+        $share = $this->dir('library/share');
+        $silent = $this->file('library/share/b.mkv');
+
+        $search = $this->search([$kept, $gone, $silent], [], false);
+        $search->skipSilentFolders([$share]);
+        $search->search();
+
+        self::assertSame([$gone], $search->getMissingFiles());
+        self::assertEqualsCanonicalizing([$gone, $silent], $search->getUnseenFiles());
+
+        $search->clear();
+        self::assertSame([], $search->getMissingFiles());
+        unset($dir);
+    }
+
     /** The same holds for the path-list entry point, which has its own copy of the guard. */
     public function testSearchFromPathsAlsoCountsAFileOnce(): void
     {

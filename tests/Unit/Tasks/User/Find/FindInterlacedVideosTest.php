@@ -109,6 +109,39 @@ final class FindInterlacedVideosTest extends TestCase
         self::assertTrue(BlockedReasons::contain(FindInterlacedVideos::class, 'MediaInfo gives the video no scan type'));
     }
 
+    /**
+     * AV1, VP9, and VP8 have no interlaced form, and MediaInfo gives them no scan type, so such a
+     * video is progressive rather than one nobody checked. MediaInfo 25.04 on lab guest 1398 gave an
+     * AV1 and a VP9 file no scan type.
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function progressiveOnlyFormats(): iterable
+    {
+        yield 'AV1' => ['AV1', 'AV1 has no interlaced form, so the video is progressive'];
+        yield 'VP9' => ['VP9', 'VP9 has no interlaced form, so the video is progressive'];
+        yield 'VP8' => ['VP8', 'VP8 has no interlaced form, so the video is progressive'];
+    }
+
+    #[DataProvider('progressiveOnlyFormats')]
+    public function testAFormatWithNoInterlacedFormIsProgressive(string $format, string $summary): void
+    {
+        $outcome = $this->decide(self::record([new MediaInfoVideo(streamOrder: 0, format: $format, width: 1920, height: 1080)]));
+
+        self::assertFalse($outcome->matched);
+        self::assertFalse($outcome->isSkipped());
+        self::assertSame($summary, $outcome->report?->summary);
+    }
+
+    /** HEVC codes interlaced video as fields, which neither MediaInfo nor FFprobe reads, so an HEVC video with no scan type was not checked. */
+    public function testAnHevcVideoWithNoScanTypeWasNotChecked(): void
+    {
+        $outcome = $this->decide(self::record([new MediaInfoVideo(streamOrder: 0, format: 'HEVC', width: 1920, height: 1080)]));
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('MediaInfo gives the video no scan type', $outcome->report?->summary);
+    }
+
     public function testAScanTypeTheTaskDoesNotKnowWasNotChecked(): void
     {
         $outcome = $this->decide(self::record([self::video('Telecine')]));
