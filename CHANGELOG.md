@@ -64,6 +64,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Convert Dolby Vision Profile 7 to 8.1 and Remove Dolby Vision Layer.** Convert Dolby
+  Vision Profile 7 to 8.1 rewrites the Dolby Vision of a UHD Blu-ray copy as profile 8.1, which most
+  televisions, streaming boxes, and Plex, Jellyfin, and Emby players play as Dolby Vision, and
+  leaves out the enhancement layer profile 8.1 has no place for. Remove Dolby Vision Layer takes
+  the Dolby Vision data out and keeps the HDR10, HLG, or SDR picture under it, for players that show
+  Dolby Vision badly, and leaves a profile 5 file as it is, because its colors are wrong without
+  the data. Both copy every picture as it is, in MKV, MP4, M4V, and MOV files, and keep the other
+  tracks and the chapters. By default a file whose enhancement layer either task drops, a full one
+  for the conversion and any profile 7 one for the removal, waits in Staged Files for you to accept.
+- **Media Tools — Tabularr installs dovi_tool on Windows, Linux, and macOS.** Convert Dolby Vision
+  Profile 7 to 8.1 needs dovi_tool, which no package manager carries, so the Media Tools page of
+  Settings offers it with an Install button on every system, and the container image includes it.
+
 - **Tasks — Keep Tracks, Choose Parts, and Open in Edit Subtitles adjust more outputs that wait in
   Staged Files.** Keep Tracks, in the row's Outputs of Remove Audio Tracks, Remove Subtitle Tracks,
   Remove Audio in Other Languages, and Remove Subtitles in Other Languages, lists each track the task

@@ -76,4 +76,18 @@ final class ExternalToolTest extends TestCase
         self::assertSame('https://mkvtoolnix.download/downloads.html', ExternalTool::MkvExtract->downloadUrl());
         self::assertSame('MKVToolNix', ExternalTool::MkvPropEdit->downloadProjectLabel());
     }
+
+    /** dovi_tool's name holds an underscore, which a version or an extension after it must not hide. */
+    public function testRecognizesDoviToolByItsNameWithItsUnderscore(): void
+    {
+        self::assertSame(
+            [ExternalTool::DoviTool, ExternalTool::DoviTool, ExternalTool::DoviTool, ExternalTool::Ffmpeg],
+            [
+                ExternalTool::fromProgram('/var/lib/tabularr/tools/dovi_tool/dovi_tool'),
+                ExternalTool::fromProgram('C:\\ProgramData\\Tabularr\\tools\\dovi_tool\\dovi_tool.exe'),
+                ExternalTool::fromCommand('dovi_tool -m 2 convert --discard'),
+                ExternalTool::fromProgram('ffmpeg_7'),
+            ],
+        );
+    }
 }
