@@ -19,17 +19,22 @@ use App\Core\Utils\PathNormalizer;
  * the copy, write its backup into the shared root, and run backup retention there, and every
  * other checkout then meets a database it cannot read.
  *
- * So the shared root says so itself. Its {@see MARKER_FILE_NAME} names the one checkout whose code
- * owns the copy, the main checkout, and `tools/preview-server.php` writes it there. Every start
- * on a root with the marker, web or command line, asks {@see refusal()} before anything opens
- * the database, and code from any other git checkout opens the copy at its own schema, brings an
- * older copy up only when every one of its steps is develop's, and never opens a copy newer than
- * its code. A data root without the marker, which is every install's, is never held, and neither
- * is a program folder that is not a git checkout, such as an installed app's that shares a root.
+ * So the shared root and the copy say so themselves. A {@see MARKER_FILE_NAME} names the one
+ * checkout whose code owns the copy, the main checkout, and `tools/preview-server.php` writes it
+ * into the main checkout's data root and into the folder of its database copy. Another data root
+ * whose config.json names that folder in `db_dir` opens the same copy, so the marker in the folder
+ * of the database a start opens holds the start as the one in its data root does. Every start that
+ * meets a marker, web or command line, asks {@see refusal()} before anything opens the database,
+ * and code from any other git checkout opens the copy at its own schema, brings an older copy up
+ * only when every one of its steps is develop's, and never opens a copy newer than its code. Such
+ * a start never syncs its own data root's config.json into the copy either, which
+ * {@see SharedCopyHold} tells the sync. A data root and a database folder without the marker,
+ * which are every install's, are never held, and neither is a program folder that is not a git
+ * checkout, such as an installed app's that shares a root.
  */
 final readonly class SharedCopyGuard
 {
-    /** The file in a data root that names the checkout whose code owns the root's database copy. */
+    /** The file in a data root, and in a database folder, that names the checkout whose code owns the database copy. */
     public const string MARKER_FILE_NAME = 'shared-copy.json';
 
     /** The key of {@see MARKER_FILE_NAME} that holds that checkout's folder. */
@@ -37,10 +42,20 @@ final readonly class SharedCopyGuard
 
     public function __construct(private DatabaseFileInspector $inspector, private TrunkSchemaSteps $trunk) {}
 
-    /** The checkout the marker in `$dataRoot` names, or null when the root has no readable marker. */
-    public static function referenceCheckout(string $dataRoot): ?string
+    /**
+     * The checkout a start on `$dataRoot` that opens the database at `$databasePath` is held to: the
+     * one the marker in the database's folder names, or else the one the data root's marker names,
+     * or null when neither folder has a readable marker.
+     */
+    public static function referenceCheckout(string $dataRoot, string $databasePath): ?string
     {
-        $path = self::markerPath($dataRoot);
+        return self::markerIn(dirname($databasePath)) ?? self::markerIn($dataRoot);
+    }
+
+    /** The checkout the marker in `$folder` names, or null when the folder has no readable marker. */
+    public static function markerIn(string $folder): ?string
+    {
+        $path = self::markerPath($folder);
         if (!is_file($path)) {
             return null;
         }
@@ -50,21 +65,22 @@ final readonly class SharedCopyGuard
         return is_string($checkout) && trim($checkout) !== '' ? trim($checkout) : null;
     }
 
-    /** Writes the marker that names `$checkout` into `$dataRoot`, and says whether it is there. */
-    public static function writeMarker(string $dataRoot, string $checkout): bool
+    /** Writes the marker that names `$checkout` into `$folder`, a data root or a database folder, and says whether it is there. */
+    public static function writeMarker(string $folder, string $checkout): bool
     {
         $json = Json::encodeValue([self::MARKER_KEY => PathNormalizer::normalize($checkout)], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 
-        return is_string($json) && file_put_contents(self::markerPath($dataRoot), $json . "\n") !== false;
+        return is_string($json) && file_put_contents(self::markerPath($folder), $json . "\n") !== false;
     }
 
     /**
-     * Whether the code in `$codeRoot` is held on `$dataRoot`: the root's marker names another
-     * checkout, and `$codeRoot` is a git checkout.
+     * Whether the code in `$codeRoot` is held on `$dataRoot` when it opens the database at
+     * `$databasePath`: the marker {@see referenceCheckout()} reads names another checkout, and
+     * `$codeRoot` is a git checkout.
      */
-    public static function holds(string $dataRoot, string $codeRoot): bool
+    public static function holds(string $dataRoot, string $codeRoot, string $databasePath): bool
     {
-        $reference = self::referenceCheckout($dataRoot);
+        $reference = self::referenceCheckout($dataRoot, $databasePath);
 
         return $reference !== null
             && !PathNormalizer::equalsOnDisk($reference, $codeRoot)
@@ -78,27 +94,29 @@ final readonly class SharedCopyGuard
      */
     public function refusal(string $dataRoot, string $codeRoot, string $mainPath, string $ownPath): ?string
     {
-        return self::holds($dataRoot, $codeRoot)
+        return self::holds($dataRoot, $codeRoot, $mainPath)
             ? $this->refusalFor($dataRoot, $codeRoot, $mainPath, $ownPath, $this->versions($mainPath))
             : null;
     }
 
     /**
-     * The watch a started worker asks at each request, or null when `$dataRoot` holds no marker, so
-     * an install never pays for one. The checkout the marker names gets a watch too, which only
+     * The watch a started worker asks at each request, or null when neither `$dataRoot` nor the
+     * folder of the database at `$mainPath` holds a marker, so an install never pays for one. The checkout the marker names gets a watch too, which only
      * reads the copy's schemas, so its worker brings up an older copy a person swaps in.
      */
     public function watch(string $dataRoot, string $codeRoot, string $mainPath, string $ownPath): ?SharedCopyWatch
     {
-        return self::referenceCheckout($dataRoot) !== null
-            ? new SharedCopyWatch($dataRoot, $codeRoot, $mainPath, $ownPath, self::holds($dataRoot, $codeRoot))
+        return self::referenceCheckout($dataRoot, $mainPath) !== null
+            ? new SharedCopyWatch($dataRoot, $codeRoot, $mainPath, $ownPath, self::holds($dataRoot, $codeRoot, $mainPath))
             : null;
     }
 
     /**
      * The rule for held code, given the schemas the copy is at. A copy newer than the code is
      * refused, a copy at the code's schema is served, another database at another schema is
-     * refused, and an older copy is brought up only when the trunk has every step of the code.
+     * refused, and an older copy is brought up only when the trunk has every step of the code. A
+     * database in a folder that holds the marker is the copy itself, whichever root's database it
+     * is, so only a database outside such a folder is another database.
      *
      * @param array{main: ?int, runtime: ?int} $versions
      */
@@ -110,7 +128,7 @@ final readonly class SharedCopyGuard
         if (self::matches($versions)) {
             return null;
         }
-        if (!PathNormalizer::equalsOnDisk($mainPath, $ownPath)) {
+        if (!PathNormalizer::equalsOnDisk($mainPath, $ownPath) && self::markerIn(dirname($mainPath)) === null) {
             return self::otherDatabaseRefusal($mainPath, $dataRoot);
         }
 
@@ -184,7 +202,7 @@ final readonly class SharedCopyGuard
     {
         return sprintf(
             'The shared database copy %s is at %s, which is newer than this worktree\'s code, at %s. '
-            . 'A worktree never opens a copy newer than its code on the main checkout\'s data root, '
+            . 'A worktree never opens a copy newer than its code, whichever data root names the copy, '
             . 'so it does not start. Merge develop into this worktree, or %s',
             PathNormalizer::forDisplay($mainPath),
             self::describe($versions['main'], $versions['runtime']),
@@ -205,7 +223,7 @@ final readonly class SharedCopyGuard
 
         return sprintf(
             'This worktree\'s code, at %s, has schema steps that %s does not have, or has in another form: %s. '
-            . 'The shared database copy %s is at %s, and this worktree on the main checkout\'s data root '
+            . 'The shared database copy %s is at %s, and this worktree '
             . 'could apply those steps to it, so it does not start. Only steps %s has may update that copy. %s',
             self::describe(SchemaMigrator::SCHEMA_VERSION, RuntimeSchemaMigrator::SCHEMA_VERSION),
             $trunk,
@@ -235,10 +253,10 @@ final readonly class SharedCopyGuard
         );
     }
 
-    /** The marker's path in `$dataRoot`. */
-    private static function markerPath(string $dataRoot): string
+    /** The marker's path in `$folder`. */
+    private static function markerPath(string $folder): string
     {
-        return rtrim($dataRoot, '/\\') . '/' . self::MARKER_FILE_NAME;
+        return rtrim($folder, '/\\') . '/' . self::MARKER_FILE_NAME;
     }
 
     /** A main and a runtime schema version, as the refusals write them. */

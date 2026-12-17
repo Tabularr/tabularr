@@ -174,18 +174,29 @@ have leaves the copy at a schema no other checkout reads. Two branches can each 
 step with one number, so each main and runtime step's file is compared with develop's file at the
 same path, not the numbers, and with master when develop does not exist.
 
-The data root says so itself. `tools/preview-server.php` writes `shared-copy.json` into the main
-checkout's data root whenever it starts a preview there, from the main checkout or from a worktree,
-and the file names the main checkout as the checkout whose code owns the copy. On a root with that
-file, every start, web or command line, asks `App\Core\Database\Migration\SharedCopyGuard` before
-anything opens the database, and the guard holds code from any other git checkout to the rule
-above. A data root without the file, which is every install's, is never held, and neither is an
-installed app's program folder, which is not a git checkout. A main checkout whose data root has
-never served a preview gets the file by hand, with the main checkout's folder in place of `<main>`:
+The data root and the copy say so themselves. `tools/preview-server.php` writes `shared-copy.json`
+into the main checkout's data root and into the folder of its database copy, the folder its
+`db_dir` names, whenever it starts a preview there, from the main checkout or from a worktree, and
+the file names the main checkout as the checkout whose code owns the copy. Every start, web or
+command line, reads the file in the folder of the database it opens and, when that folder has
+none, the one in its data root, so another data root whose `config.json` names the copy's folder in
+`db_dir` is held as the main checkout's root is. A start that meets the file asks
+`App\Core\Database\Migration\SharedCopyGuard` before anything opens the database, and the guard
+holds code from any other git checkout to the rule above. A data root and a database folder
+without the file, which are every install's, are never held, and neither is an installed app's
+program folder, which is not a git checkout. A main checkout whose data root has never served a
+preview gets both files by hand, with the main checkout's folder in place of `<main>` and the
+folder its `db_dir` names in place of `<db dir>`:
 
 ```bash
 echo '{"reference_checkout": "<main>"}' > "<main>/data/shared-copy.json"
+echo '{"reference_checkout": "<main>"}' > "<db dir>/shared-copy.json"
 ```
+
+A held start that may open the copy, because the copy is at its schema or every step is
+develop's, never syncs its own data root's `config.json` into the copy, so the copy's libraries
+and connections come from the main checkout's data root alone. Libraries and connections a person
+saves on a held preview's settings pages are written as on any root.
 
 | A worktree's code on the shared root | What happens |
 |---|---|
@@ -194,6 +205,7 @@ echo '{"reference_checkout": "<main>"}' > "<main>/data/shared-copy.json"
 | A step develop does not have, or has in another form | It does not start, and it names each such step and both schemas. |
 | A copy newer than the worktree's code | It does not start, and it names both schemas. Merging develop is the fix. |
 | `TABULARR_DB_PATH` names another database at another schema | It does not start, because updating that database would write its backup into the shared root and remove backups there by the rows it holds. |
+| Another data root's `config.json` names the copy's folder in `db_dir`, or its `TABULARR_DB_PATH` names the copy | It is held as on the shared root, by the file in the copy's folder, and it never syncs that root's `config.json` into the copy. |
 | The main checkout brings the copy past the code of a preview that is running | The next request answers 503 with the page that says why. |
 | An older copy is swapped in while a worker preview runs | The next request starts the worker again, which brings the copy up as its own start would, when every step is develop's. |
 | A merge changes the worktree's steps while its preview runs | The next start compares them again. A `php -S` preview starts again at every request, and a worker preview restarts when a file changes. |
@@ -227,7 +239,9 @@ A worktree with a step develop does not have runs on a private data root that ho
    with `--data-root=<folder>` before the `--` and a free port in place of 8811.
 3. Start it. The first start writes the folder's `config.json`, which names the preview's port,
    starts read only, and turns on `development_mode` and `skip_update_backup`, so bringing the
-   copy up makes no backup. No option before the `--` allows requests or jobs, which matters here,
+   copy up makes no backup. Its `db_dir` stays blank, so the folder's own `databases` copy opens.
+   A `config.json` copied from the main checkout names the shared copy's folder instead, and the
+   start is then held as on the shared root. No option before the `--` allows requests or jobs, which matters here,
    because the copy holds the real connections, schedules, queued jobs, and notification targets.
    A script runs on the same folder with `TABULARR_DATA_DIR` set to it.
 4. Stop the preview and delete the folder when the check is done.
