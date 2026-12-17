@@ -67,7 +67,7 @@ describe('the media table toolbar', () => {
         const hovered = declarations('web/assets/css/app/toolbar.css', '.toolbar-right .combobox--flat.is-active:hover');
         expect(hovered.background).toBe('var(--ctl-narrowing-bg-hover)');
         const tokens = declarations('web/assets/css/app/tokens.css', ':root');
-        expect(tokens['--ctl-narrowing-bg']).toBe('color-mix(in oklab, var(--accent-highlight) var(--accent-highlight-wash), var(--ctl-bg))');
+        expect(tokens['--ctl-narrowing-bg']).toBe('color-mix(in oklab, var(--accent-highlight) var(--accent-highlight-wash), var(--elevated-bg-mix))');
         expect(tokens['--ctl-narrowing-bg-hover']).toBe('color-mix(in oklab, var(--accent-highlight) var(--accent-highlight-wash), var(--ctl-bg-hover))');
 
         // The edge stays where it was, and nothing in the toolbar's sheet edges or washes a box
