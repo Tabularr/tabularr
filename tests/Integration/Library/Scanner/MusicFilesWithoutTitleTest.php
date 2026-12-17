@@ -181,15 +181,34 @@ final class MusicFilesWithoutTitleTest extends TestCase
         $this->openLibrary();
         $groups = $this->container()->get(ExtensionGroupService::class);
         self::assertInstanceOf(ExtensionGroupService::class, $groups);
-        $audio = implode(', ', [...$groups->getMergedGroups()['audio'], 'dsf']);
+        $audio = implode(', ', [...$groups->getMergedGroups()['audio'], 'dff']);
         self::assertTrue($groups->updateGroup('audio', $audio)->isSuccess());
-        $this->write('Kelp/Deep (2021)/01 - Trench.dsf');
+        $this->write('Kelp/Deep (2021)/01 - Trench.dff');
         $this->write('Kelp/Odd (2022)/notes.xyz');
         $this->write('Kelp/Bare (2023)/README');
 
         $this->scan();
 
         self::assertSame(['Music/Kelp/Deep (2021)'], $this->titlePaths());
+    }
+
+    /**
+     * Musepack, Speex, TAK, OptimFROG, M4B, AIFC, and DSF files are audio out of the box, so a scan
+     * puts each into the album its folder holds, where the music tag tasks reach it.
+     */
+    public function testTheBuiltInAudioExtensionsMakeTheirAlbum(): void
+    {
+        $this->openLibrary();
+        foreach (['mpc', 'spx', 'tak', 'ofr', 'm4b', 'aifc', 'dsf'] as $number => $extension) {
+            $this->write('Kelp/Deep (2021)/0' . ($number + 1) . ' - Trench.' . $extension);
+        }
+
+        $this->scan();
+
+        self::assertSame(['Music/Kelp/Deep (2021)'], $this->titlePaths());
+        $titles = $this->fileTitles();
+        self::assertCount(7, $titles);
+        self::assertSame(['Music/Kelp/Deep (2021)'], array_values(array_unique($titles)));
     }
 
     /** A loose track at artist level makes its own title, as before. */

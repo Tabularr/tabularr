@@ -427,6 +427,13 @@ All notable changes to this project are documented here. The format follows
   cell whose figure is not MediaInfo's own says in its tooltip where the figure comes from. The
   update stores the figure of every video track once, which took under a minute on a library of
   700,000 files, its backup included.
+- **Library — A scan takes Musepack, Speex, TAK, OptimFROG, M4B, AIFF-C, and DSF files as music.**
+  Files ending in `.mpc`, `.spx`, `.tak`, `.ofr`, `.m4b`, `.aifc`, and `.dsf` are in the built-in
+  `audio` group, so a scan of a music library puts each into its album, and Write ReplayGain Tags
+  and Embed Cover Art in Music Files reach it. An `audio` group you changed yourself stays as you
+  set it.
+- **Tasks — Write ReplayGain Tags and Embed Cover Art in Music Files write DSF files.** The tag of a
+  DSF file goes at its end, where its header points, and the samples are copied byte for byte.
 - **Library — Tabularr asks Plex only about the Plex libraries it reads.** A scan and Get Recent
   Changes from Managers and Servers asked Plex what changed in every Plex library, also in the
   libraries that hold no folder of a Tabularr library, which on a Plex with 20 libraries was 20

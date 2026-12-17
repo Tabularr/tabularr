@@ -46,13 +46,6 @@ final class MusicTagFormatTest extends TestCase
         self::assertSame($format, MusicTagFormat::detect($head, $extension));
     }
 
-    public function testEveryFormatButDsfIsWritten(): void
-    {
-        foreach (MusicTagFormat::cases() as $format) {
-            self::assertSame($format !== MusicTagFormat::Dsf, $format->writable(), $format->label());
-        }
-    }
-
     public function testTheOggChecksumIsTheOneTheFormatNames(): void
     {
         // The check value of CRC-32 with start 0 and no final value, as Ogg computes it.
