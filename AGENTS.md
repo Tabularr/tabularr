@@ -34,7 +34,7 @@ for the reasoning.
   asks Plex for a forced request (`force=1`), an analysis, or a metadata refresh of a whole library
   or section, whoever starts it, a person's button included, because Plex turns `force=1` into a
   metadata refresh of every item in the section. The one metadata refresh it sends is of a single
-  item by its own id, as Confirm on Metadata Matches sends for the one title a person confirmed. Its
+  item by its own ID, as Confirm on Metadata Matches sends for the one title a person confirmed. Its
   library scans are of a changed title's folder, one per title per run, and one library scan of a
   whole section per run only where no folder scan reaches the change: past 25 folders in a run, or
   for a file directly in a library's own folder. Name which of the two requests you mean in every

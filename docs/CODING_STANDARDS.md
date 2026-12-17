@@ -1357,7 +1357,7 @@ providers again, downloads images, and matches again, and is heavy. A request wh
 can be a metadata refresh: Plex turns `force=1` into a metadata refresh of every item in the
 section. So no code that talks to a media server builds a request with `force`, an analysis, or a
 request for every Plex section, whoever starts it, and the one metadata refresh Tabularr sends is of
-a single item by its own id. Every sentence, comment, and test about these requests names which of
+a single item by its own ID. Every sentence, comment, and test about these requests names which of
 the two it means. docs/MEDIA_SERVERS.md "Library scans and metadata refreshes" lists every request.
 Enforced: `MediaServerRequestMustStayOnOneTitleRule`.
 

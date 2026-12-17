@@ -31,7 +31,7 @@ class ProviderTextServers
 
     /**
      * Each enabled server whose library with the provider in its agent holds an item of the title,
-     * with the server's own ids of those items, and the TMDB and TheTVDB IDs they hold, which say
+     * with the server's own IDs of those items, and the TMDB and TheTVDB IDs they hold, which say
      * what the server matched.
      *
      * @return list<array{connection: Connection, remoteIds: list<string>, tmdbIds: list<string>, tvdbIds: list<string>}>

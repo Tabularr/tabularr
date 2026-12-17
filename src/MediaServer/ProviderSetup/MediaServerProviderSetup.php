@@ -56,7 +56,7 @@ interface MediaServerProviderSetup extends ConnectionPort
     public function add(Connection $connection, string $baseUrl, ProviderAddress $provider, array $libraryKeys): Result;
 
     /**
-     * A metadata refresh of each item by its own id on the server, which has the server ask its
+     * A metadata refresh of each item by its own ID on the server, which has the server ask its
      * agents again for that one title and no other. It is never a metadata refresh of a whole
      * library.
      *

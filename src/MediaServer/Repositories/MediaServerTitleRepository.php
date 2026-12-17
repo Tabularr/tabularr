@@ -536,7 +536,7 @@ class MediaServerTitleRepository
     }
 
     /**
-     * Each media server item of a title, with its connection's key, its library, its own id on the
+     * Each media server item of a title, with its connection's key, its library, its own ID on the
      * server, and the TMDB and
      * TheTVDB IDs the server holds for it, which say what the server matched the title to. A
      * connection that is off holds none here, because nothing would ask it to refresh the title.

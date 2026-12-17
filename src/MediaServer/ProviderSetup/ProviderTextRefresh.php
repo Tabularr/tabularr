@@ -13,7 +13,7 @@ use App\Core\Utils\ResultHandler;
  * of them, once the scan the decision queued has fetched it.
  *
  * {@see ProviderTextServers} names the servers and their items. Each item is refreshed by its own
- * id on the server, so the server asks its agents again for the one title the person confirmed and
+ * ID on the server, so the server asks its agents again for the one title the person confirmed and
  * for nothing else: never a library scan of a folder with `force=1`, and never a metadata refresh of
  * a whole library. The server keeps the fields a person locked in it. See docs/METADATA_PROVIDERS.md
  * "The Tabularr Metadata Provider".
