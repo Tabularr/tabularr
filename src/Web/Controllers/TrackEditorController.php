@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Config;
 use App\Core\Http\RequestJson;
 use App\Core\Logging\LogCategory;
@@ -19,8 +20,10 @@ use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackDefaults;
 use App\MediaServer\Notify\AskConnectionsOptionsResolver;
 use App\MediaTable\Presets\UiPresetRepository;
+use App\Tasks\Execution\EditorAdjustment;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Plans\TrackEditPlan;
 use App\Tasks\TrackEdit\StreamKind;
 use App\Tasks\TrackEdit\TrackEditConversion;
@@ -65,6 +68,7 @@ final class TrackEditorController
         private readonly TaskRegistry $taskRegistry,
         private readonly TrackSourceMatcher $sourceMatcher,
         private readonly StagedOutputNote $stagedOutputNote,
+        private readonly EditorAdjustment $editorAdjustment,
     ) {}
 
     /** POST /partials/ctx-dialog/edit-tracks/title-formats */
@@ -99,15 +103,34 @@ final class TrackEditorController
         return Response::json(['ok' => true, 'formats' => $result->getValue()['formats']]);
     }
 
-    /** GET /partials/ctx-dialog/edit-tracks */
+    /**
+     * GET /partials/ctx-dialog/edit-tracks, with `file_ids[]` and `folder_paths[]`, or with
+     * `staged_id`, which opens the dialog on the original of an output that waits in Staged Files
+     * with the presets of the run that staged it and its plan for the video, and Apply then
+     * replaces that output.
+     */
     public function editTracksDialogPartial(Request $request): Response
     {
-        $selection = $this->mixedEditSelectionResolver->resolve($request, 'Edit Tracks', EditFileLimit::trackFiles())
-            ->log($this->resultHandler, __METHOD__);
-        if ($selection->isFailure()) {
-            return $this->dialogError(ReaderMessage::of($selection));
+        $staged = null;
+        $stagedId = $request->getIntQuery('staged_id');
+        if ($stagedId > 0) {
+            $opening = $this->editorAdjustment->forStaged($stagedId)->log($this->resultHandler, __METHOD__);
+            if ($opening->isFailure()) {
+                return $this->dialogError(ReaderMessage::of($opening));
+            }
+            $staged = $opening->getValue();
+            if ($staged['editor'] !== 'edit-tracks') {
+                return $this->dialogError('This output opens in Edit Subtitles, not Edit Tracks.');
+            }
+            $fileIds = $staged['video_ids'];
+        } else {
+            $selection = $this->mixedEditSelectionResolver->resolve($request, 'Edit Tracks', EditFileLimit::trackFiles())
+                ->log($this->resultHandler, __METHOD__);
+            if ($selection->isFailure()) {
+                return $this->dialogError(ReaderMessage::of($selection));
+            }
+            $fileIds = $selection->getValue();
         }
-        $fileIds = $selection->getValue();
         $this->logger->debug('editTracksDialogPartial: ' . count($fileIds) . ' file(s)', LogCategory::forClass(self::class));
         if ($fileIds === []) {
             return $this->dialogError('No files selected.');
@@ -136,7 +159,9 @@ final class TrackEditorController
             'askConnectionsContext' => 'edit-tracks',
             'mediaManagerRenameData' => $answers['rename'],
             'mediaManagerRenameDefaultChecked' => $this->config->settingBool('tasks.default_rename_in_media_manager'),
-            'stagesOutput' => $this->stagedOutputNote->isOn(),
+            'stagesOutput' => $staged !== null || $this->stagedOutputNote->isOn(),
+            'replacesStaged' => $staged === null ? 0 : $staged['staged_id'],
+            'opening' => $staged === null ? null : ['preset_ids' => array_map(strval(...), $staged['preset_ids']), 'plan_entry' => $staged['plan_entry'], 'notice' => $staged['notice']],
         ]));
     }
 
@@ -257,6 +282,13 @@ final class TrackEditorController
             $options['rename_in_media_manager'] = $renameInMediaManagerChoice;
         }
 
+        // Opened from an output that waits in Staged Files, the run replaces it once its new output
+        // exists, and that output waits in Staged Files beside the others the person is reviewing.
+        $replaces = Cast::toInt($request->getBodyParam('replaces_staged', 0));
+        if ($replaces > 0) {
+            $options[FinishedOutput::OPTION] = FinishedOutput::AlwaysWait->value;
+        }
+
         $launch = $this->taskHandler->launch([
             'task_key' => $this->taskRegistry->keyFor(EditTracks::class),
             'preset_ids' => $chain->presetIds(),
@@ -266,6 +298,7 @@ final class TrackEditorController
             'plan' => $plan,
             'options' => $options,
             'trigger_source' => 'manual',
+            ...($replaces > 0 ? [TaskJob::REPLACES_STAGED_OPTION => [$replaces]] : []),
         ])->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($launch->isFailureOrNoOp()) {
             $this->logger->notice('editTracksLaunch failed: ' . $launch->getMessage(), LogCategory::forClass(self::class));

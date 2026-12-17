@@ -13,6 +13,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Extensions\FileTypeService;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
 use App\Tasks\Contracts\StagedAdjustmentKind;
+use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Staging\StagedOutput;
 use App\Tasks\Staging\StagedOutputRepository;
@@ -20,8 +21,9 @@ use App\Tasks\User\Subtitles\SubtitleSyncTaskOption;
 
 /**
  * The Open Editor kind of a staged output's adjustment, {@see StagedAdjustmentKind::OpenEditor}:
- * what an editor Tabularr has opens on when a person adjusts a staged output in it, such as Edit
- * Subtitles on the step of the task that staged a subtitle.
+ * what an editor Tabularr has opens on when a person adjusts a staged output in it, Edit Subtitles
+ * on the step of the task that staged a subtitle, or Edit Tracks on a video with the presets of
+ * the run and its plan for the video.
  *
  * The editor opens on the original, which stays in place while its output waits, with the options
  * of the run that staged it, so its preview shows what the task did and the choices it found, and
@@ -38,6 +40,7 @@ class EditorAdjustment
         private readonly TaskJobRepository        $taskJobRepository,
         private readonly TaskRegistry             $taskRegistry,
         private readonly SubtitleInventoryService $subtitleInventory,
+        private readonly EditDryRunOptions        $editDryRunOptions,
         private readonly ResultHandler            $resultHandler,
     ) {}
 
@@ -45,8 +48,10 @@ class EditorAdjustment
      * What the editor opens on for staged row `$stagedId`: the editor and its step, the videos it
      * lists, the subtitle files or embedded tracks it checks, the folder that holds a subtitle
      * file, and the options of the run that staged the row, limited to the task's own options.
+     * Edit Tracks also opens on the presets of the run, by their IDs, the run's plan for the
+     * video, and a notice when a preset of the run was changed or deleted since.
      *
-     * @return Result<array{staged_id: int, editor: string, step: string, video_ids: list<int>, folder: string, opened_ids: list<int>, opened_keys: list<string>, options: array<string, mixed>}>
+     * @return Result<array{staged_id: int, editor: string, step: string, video_ids: list<int>, folder: string, opened_ids: list<int>, opened_keys: list<string>, options: array<string, mixed>, preset_ids: list<int>, plan_entry: array<string, mixed>, notice: string}>
      */
     public function forStaged(int $stagedId): Result
     {
@@ -96,7 +101,13 @@ class EditorAdjustment
             'opened_ids' => [],
             'opened_keys' => [],
             'options' => $taskOptions,
+            'preset_ids' => [],
+            'plan_entry' => [],
+            'notice' => '',
         ];
+        if ($declared->text('editor') === 'edit-tracks') {
+            return $this->tracksOpening($opening, $row, $job->getValue());
+        }
         // A subtitle file opens in its folder, checked by its own ID, as the file menu opens it.
         if (!FileTypeService::isPrimaryMediaExtension(pathinfo($row->sourcePath, PATHINFO_EXTENSION))) {
             return Result::successWithArray(['folder' => PathNormalizer::normalize(dirname($row->sourcePath)), 'opened_ids' => [$row->mediaFileId]] + $opening, 'Read what the editor opens on.', LogLevel::Debug)
@@ -115,6 +126,37 @@ class EditorAdjustment
 
         return Result::successWithArray(['video_ids' => [$row->mediaFileId], 'opened_keys' => $keys] + $opening, 'Read what the editor opens on.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Edit Tracks' opening of a staged video: the video, the presets the run applied that are
+     * still saved as the run used them, and the run's plan entry for the video, which holds the
+     * edit the output has whether it came from the presets or from a person's hand edits.
+     *
+     * @param array{staged_id: int, editor: string, step: string, video_ids: list<int>, folder: string, opened_ids: list<int>, opened_keys: list<string>, options: array<string, mixed>, preset_ids: list<int>, plan_entry: array<string, mixed>, notice: string} $opening
+     * @return Result<array{staged_id: int, editor: string, step: string, video_ids: list<int>, folder: string, opened_ids: list<int>, opened_keys: list<string>, options: array<string, mixed>, preset_ids: list<int>, plan_entry: array<string, mixed>, notice: string}>
+     */
+    private function tracksOpening(array $opening, StagedOutput $row, TaskJob $job): Result
+    {
+        $presets = $this->editDryRunOptions->presetsOf($job)->log($this->resultHandler, __METHOD__);
+        if ($presets->isFailure()) {
+            return $presets;
+        }
+        $entry = [];
+        $entries = $job->plan['entries'] ?? [];
+        foreach (is_array($entries) ? $entries : [] as $candidate) {
+            if (is_array($candidate) && Cast::toInt($candidate['media_file_id'] ?? 0) === $row->mediaFileId) {
+                $entry = Cast::toStringKeyedArray($candidate);
+                break;
+            }
+        }
+
+        return Result::successWithArray([
+            'video_ids' => [$row->mediaFileId],
+            'preset_ids' => $presets->getValue()['ids'],
+            'plan_entry' => $entry,
+            'notice' => $presets->getValue()['unmatched'] > 0 ? 'A preset the staging run used was changed or deleted since, so it is not chosen.' : '',
+        ] + $opening, 'Read what Edit Tracks opens on.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** @return Result<never> */

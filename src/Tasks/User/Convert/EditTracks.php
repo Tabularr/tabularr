@@ -89,8 +89,10 @@ use App\Tasks\TrackEdit\TrackEditStartPlanner;
     keepsNoCopy        : true,
     fileHistoryRestores: true,
     stagesOutput       : true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
-        'reason' => 'Its edits are a plan compiled from presets for each file when the run starts, and Keep Tracks runs a task again with the IDs of the tracks a person keeps, which that plan does not read, so the output offers Run Again with Other Options and its presets.',
+    // Edit Tracks opens on the original with the run's presets and its plan for the file, because
+    // the dialog shows every change the task makes, and its Apply replaces the staged output.
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::OpenEditor, [
+        'label' => 'Open in Edit Tracks', 'editor' => 'edit-tracks',
     ]),
     description        : 'Audio, subtitle, and video tracks in MKV, MP4, and M4V files are reordered, removed, retagged, and given new flags. With Convert Unsupported Videos to MKV on, other videos are converted to MKV as they are edited.',
     icon               : 'fa-sliders',

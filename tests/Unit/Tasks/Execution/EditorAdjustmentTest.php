@@ -8,6 +8,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
 use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Execution\EditDryRunOptions;
 use App\Tasks\Execution\EditorAdjustment;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJob;
@@ -15,6 +16,7 @@ use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Staging\StagedOutput;
 use App\Tasks\Staging\StagedOutputRepository;
 use App\Tasks\User\Audio\RemoveNonEnglishAudio;
+use App\Tasks\User\Convert\EditTracks;
 use App\Tasks\User\Subtitles\FixSubtitleFiles;
 use App\Tasks\User\Subtitles\SyncSubtitleFiles;
 use PHPUnit\Framework\TestCase;
@@ -56,6 +58,28 @@ final class EditorAdjustmentTest extends TestCase
         self::assertSame('sync', $offset['step']);
     }
 
+    /**
+     * Open in Edit Tracks opens Edit Tracks on the original video with the presets of the run that
+     * staged it and the run's plan for that file, so the dialog shows the edit the output holds,
+     * and says when a preset of the run is gone.
+     */
+    public function testAnEditTracksOutputOpensEditTracksWithTheRunsPresetsAndPlan(): void
+    {
+        $entry = ['media_file_id' => 40, 'path' => '/tv/Show/Show S01E01.mkv', 'container' => 'mkv', 'tracks' => [['source_stream_order' => 0]]];
+        $opening = self::assertSucceeded($this->adjustment(
+            $this->row(EditTracks::class, '/tv/Show/Show S01E01.mkv'),
+            ['convert_to_mkv' => true],
+            ['version' => 2, 'entries' => [['media_file_id' => 41, 'path' => '/tv/Show/Show S01E02.mkv'], $entry]],
+            ['ids' => [5, 7], 'unmatched' => 1],
+        )->forStaged(4));
+
+        self::assertSame('edit-tracks', $opening['editor']);
+        self::assertSame([40], $opening['video_ids']);
+        self::assertSame([5, 7], $opening['preset_ids']);
+        self::assertSame($entry, $opening['plan_entry']);
+        self::assertSame('A preset the staging run used was changed or deleted since, so it is not chosen.', $opening['notice']);
+    }
+
     public function testATaskWithoutAnEditorIsRefused(): void
     {
         $result = $this->adjustment($this->row(RemoveNonEnglishAudio::class, '/tv/Show/Show S01E01.mkv'), [])->forStaged(4);
@@ -78,8 +102,12 @@ final class EditorAdjustmentTest extends TestCase
         return new StagedOutput(4, 3, TaskKeys::of($task), 40, $source, 8, 1, [], 4, '2026-12-01 10:00:00', FileReport::summary('Fixed'));
     }
 
-    /** @param array<string, mixed>|null $options the staging run's options, or null when the run is gone */
-    private function adjustment(StagedOutput $row, ?array $options): EditorAdjustment
+    /**
+     * @param array<string, mixed>|null $options the staging run's options, or null when the run is gone
+     * @param array<string, mixed> $plan the staging run's plan
+     * @param array{ids: list<int>, unmatched: int} $presets the Edit Tracks presets of the run
+     */
+    private function adjustment(StagedOutput $row, ?array $options, array $plan = [], array $presets = ['ids' => [], 'unmatched' => 0]): EditorAdjustment
     {
         $staged = self::createStub(StagedOutputRepository::class);
         $staged->method('find')->willReturn(Result::successWithNullableObject($row, StagedOutput::class));
@@ -90,11 +118,14 @@ final class EditorAdjustmentTest extends TestCase
             : Result::successWithObject(self::assertSucceeded(TaskJob::fromRow([
                 'id' => 3, 'task_key' => $row->taskKey, 'status' => 'completed', 'trigger_source' => 'manual',
                 'origin' => 'manual', 'target_paths_json' => json_encode(['/tv']), 'options_json' => json_encode($options),
+                'plan_json' => $plan === [] ? null : json_encode($plan),
             ]))));
+        $dryRunOptions = self::createStub(EditDryRunOptions::class);
+        $dryRunOptions->method('presetsOf')->willReturn(Result::successWithArray($presets));
         // A subtitle file opens without reading the tracks of a video, so the inventory, which
         // reads the library database, is never asked here.
         $inventory = new \ReflectionClass(SubtitleInventoryService::class)->newInstanceWithoutConstructor();
 
-        return new EditorAdjustment($staged, $jobs, new TaskRegistry(), $inventory, self::createStub(ResultHandler::class));
+        return new EditorAdjustment($staged, $jobs, new TaskRegistry(), $inventory, $dryRunOptions, self::createStub(ResultHandler::class));
     }
 }
