@@ -1006,6 +1006,9 @@ final class SettingsSaveController
         $name = $key === SavedCleaningStrings::KEEP_SETTING ? 'Strings to Keep' : 'Strings to Remove';
         $before = $this->config->settingString($key);
         $after = SavedCleaningStrings::adding($before, $text);
+        if (SavedCleaningStrings::lines($after) === SavedCleaningStrings::lines($before)) {
+            return Response::json(['ok' => true, 'message' => $name . ' on ' . SettingsPath::Subtitles->value . ' already holds “' . $text . '”.']);
+        }
         if ($after !== $before) {
             $saved = $this->appSettingsRepository->upsertRaw($key, $after)->log($this->resultHandler, __METHOD__);
             if ($saved->isFailure()) {
