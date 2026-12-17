@@ -258,7 +258,7 @@ final readonly class WatchHistoryRestoreSystemTask implements ExecutableTask
         // The marks restored of those the run met are its count, which the results bar shows, so
         // the line says whose they are and what became of the rest, without naming marks again.
         $accounts = count(array_filter($report->counts(), static fn(array $counts): bool => $counts['changed'] > 0));
-        $sentences = [$report->total('changed') === 0 ? '' : sprintf($dryRun ? '%s would get %s watch history back.' : '%s got %s watch history back.', ucfirst(self::number($accounts)) . ($accounts === 1 ? ' account' : ' accounts'), $accounts === 1 ? 'its' : 'their')];
+        $sentences = [$report->total('changed') === 0 ? '' : sprintf($dryRun ? '%s would get %s watch history back.' : '%s got %s watch history back.', ucfirst(self::number($accounts)) . ' ' . CountFormatter::noun($accounts, 'account', 'accounts'), CountFormatter::noun($accounts, 'its', 'their'))];
         foreach ([
             ['same', 'is already so.', 'are already so.'],
             ['played_since', 'was played since the save and left alone.', 'were played since the save and left alone.'],
@@ -269,7 +269,7 @@ final readonly class WatchHistoryRestoreSystemTask implements ExecutableTask
         ] as [$what, $one, $many]) {
             $count = $report->total($what);
             if ($count > 0) {
-                $sentences[] = ucfirst(self::number($count)) . ' ' . ($count === 1 ? $one : $many);
+                $sentences[] = ucfirst(self::number($count)) . ' ' . CountFormatter::noun($count, $one, $many);
             }
         }
         // The accounts left for one reason are named together, so each reason is said once.
