@@ -31,7 +31,7 @@ trait SkipsFilesOffThePlan
     private const string PLAN_UNREADABLE = 'Could not be read to compare with its preview';
 
     #[SkipReason(when: 'The run comes from Edit Subtitles, and the file\'s size or modification time is no longer what Edit Subtitles read.', blocked: true)]
-    private const string PLAN_CHANGED = ChangedFilesNote::REASON;
+    private const string PLAN_CHANGED = '{file} changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again';
 
     /** @var list<string> the file names of this run that changed after Edit Subtitles read them */
     private array $changedAfterTheRead = [];

@@ -25,6 +25,14 @@ final class ChangedFilesNoteTest extends TestCase
         );
     }
 
+    /** The reason the tasks declare is the one Edit Subtitles looks for. */
+    public function testTheTasksDeclareTheSameReason(): void
+    {
+        foreach ([\App\Tasks\User\Subtitles\EditSubtitleFiles::class, \App\Tasks\User\Subtitles\CleanSubtitleFiles::class, \App\Tasks\User\Subtitles\FixSubtitleFiles::class] as $task) {
+            self::assertSame(ChangedFilesNote::REASON, (new \ReflectionClassConstant($task, 'PLAN_CHANGED'))->getValue(), $task);
+        }
+    }
+
     /** The row's reason the service looks for is the one the task fills. */
     public function testTheReasonOfARowIsTheOneTheTaskFills(): void
     {

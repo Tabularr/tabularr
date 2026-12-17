@@ -15,8 +15,9 @@ use App\Core\Utils\ListWords;
 final class ChangedFilesNote
 {
     /**
-     * The reason a file's row gives, `{file}` its file name. {@see SkipsFilesOffThePlan} declares
-     * it, and Edit Subtitles finds the files a run left with it.
+     * The reason a file's row gives, `{file}` its file name, which Edit Subtitles finds the files a
+     * run left by. {@see SkipsFilesOffThePlan} declares the same text as a literal, because a skip
+     * reason is one, and `ChangedFilesNoteTest` keeps the two equal.
      */
     public const string REASON = '{file} changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again';
 
