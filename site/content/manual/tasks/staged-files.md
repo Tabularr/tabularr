@@ -80,6 +80,7 @@ While a new file waits, the things that normally follow a change are held back:
 
 - Sonarr, Radarr, and your media servers are not asked to rescan.
 - The task doesn't count the file as processed yet, and a later run of the same task skips the file with "Output is waiting in Staged Files".
+- Every other task that changes files skips the original too, and says whose new file waits, such as "The output of Add Stereo AAC Track is waiting in Staged Files, so accept or reject it first". A change to the original would leave the waiting file with nothing to replace, so accept or reject it first. A restore from [File History](file-history.md) or from {page:Settings.Trash} that would replace the original refuses for the same reason and changes nothing.
 
 A task can also hold back a new file for a look whatever *Finished Output* says, such as a split whose subtitle file cannot be cut at the parts. That file is marked *Needs a look*, with the task's reason.
 

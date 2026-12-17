@@ -726,6 +726,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A task leaves an original alone while another task's new file made from it waits in
+  Staged Files.** A second task could change the original, which left the waiting file with nothing
+  to replace, and a rerun of the first task from Choose New Tracks or another adjustment then put a
+  second row beside the old one. Every task that changes files now skips such a file and says whose
+  new file waits, such as "The output of Add Stereo AAC Track is waiting in Staged Files, so accept
+  or reject it first", and a restore from File History or Settings, Trash that would replace it
+  refuses and changes nothing.
+
 - **Tasks — A split stopped while FFmpeg cuts leaves no half-cut part behind.** The cut part and
   the list of parts stayed in the hidden `.tmp` folder beside the file until the daily cleanup a
   day later. Now the stop removes them, and so does the next run on the file.
