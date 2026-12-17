@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Tasks\SubtitleApply;
 
 use App\Core\Models\Result;
-use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
@@ -79,13 +78,6 @@ trait SkipsFilesOffThePlan
     /** The sentence of the run's closing line that names the files that changed, or '' for none. */
     private function changedFilesNote(): string
     {
-        $names = $this->changedAfterTheRead;
-        if ($names === []) {
-            return '';
-        }
-
-        return count($names) === 1
-            ? 'The file ' . $names[0] . ' changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again.'
-            : 'The files ' . ListWords::bounded($names) . ' changed after Edit Subtitles read them, so they were left as they are. Open them in Edit Subtitles again.';
+        return ChangedFilesNote::of($this->changedAfterTheRead);
     }
 }
