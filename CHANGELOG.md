@@ -76,13 +76,15 @@ All notable changes to this project are documented here. The format follows
   `.DS_Store`, or `@eaDir`, counts as empty, and any other file keeps it. A folder changed in the last
   two minutes stays while Skip Files in Use is on. Each media server gets a library scan of the folder
   that held a removed one, and Sonarr and Radarr are not asked, because a rescan of a title whose
-  folder is gone makes the folder again while their Create Empty Folders setting is on.
+  folder is gone makes the folder again while their Create Empty Folders setting is on. The task
+  monitor counts the folders as folders, as in "3 of 3 folders" and "Run for Real on 2 Folders".
 - **Tasks — Move Episodes into Season Folders moves each episode that sits loose in its series folder
   into the folder of its season.** The episode keeps its file name and takes its subtitles and other
   sidecars along. The folder the series already has for the season is used whatever its spelling, a
   series Sonarr manages gets a new folder by the Season Folder Format, which follows Sonarr's own, and
   a series Sonarr keeps with Use Season Folders off stays as it is. Sonarr rescans the series and each
-  media server gets a library scan of the series folder, never a metadata refresh.
+  media server gets a library scan of the series folder, never a metadata refresh. A disc image, an
+  ISO or IMG file that Sonarr holds as an episode file, moves with its sidecars as a video does.
 - **Tasks — Record File Checksums and Check Files Against Checksums find files damaged without a
   word.** Record File Checksums reads every byte of each video, audio, disc, and subtitle file and
   records its checksum with its size and modified time. Check Files Against Checksums reads each file
@@ -116,7 +118,8 @@ All notable changes to this project are documented here. The format follows
   lowest bitrate set for their resolution, with figures from Apple's streaming guidance for H.264 and a
   smaller share of them for HEVC, AV1, and VP9, which you can change in its options. Find Interlaced
   Videos lists videos that MediaInfo reads as interlaced, or as partly interlaced, and counts AV1, VP9, and VP8,
-  which have no interlaced form, as progressive. Find Duplicate
+  which have no interlaced form, as progressive. MediaInfo gives no HEVC video a scan type, so a run of it
+  over a library says how many HEVC videos it could not check. Find Duplicate
   Episode Files and Find Duplicate Movie Files list the files of an episode or a film that another file
   holds too in the same picture, and leave out a copy at another resolution, in HDR beside SDR, or of
   another edition, such as a director's cut, because you keep those on purpose.
@@ -626,6 +629,11 @@ All notable changes to this project are documented here. The format follows
   is named Middle English in the run's results when its file name or track says `enm`.
 
 ### Fixed
+
+- **Tasks — Check Actual Subtitle Language checks the text tracks of an MP4 or an M4V.** A timed
+  text track was left out of every run, because it was read with no format, and a track that was
+  read could be taken from another subtitle stream of the file. Each text track of such a video is
+  now read, under `srt` in Subtitle Formats to Check, from its own stream.
 
 - **Tasks — A run on named files lists a file that was deleted since.** A run started on named files,
   such as Run for Real on the files a dry run found, Retry Failed, or a run a connection starts for an
