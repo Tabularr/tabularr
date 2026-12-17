@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
+use App\Core\Utils\ListWords;
 use App\Core\Cache\CacheNamespace;
 use App\Core\Cache\VersionedCache;
 use App\Core\Logging\LogCategory;
@@ -18,6 +19,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\StepStages;
@@ -228,11 +230,15 @@ class InstallExternalToolsSystemTask implements ExecutableTask
             return Result::runtimeFailure($message, $failureLevel)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $summary = $this->summary($installed, $skipped, $systemProvided);
+        // The tools installed of those checked are the run's count, which the results bar shows.
+        $outcome = new SystemTaskOutcome(
+            $this->summary($installed, $skipped, $systemProvided),
+            count: new SystemTaskCount(count($installed), count($installed) + count($skipped) + count($systemProvided), 'tool', 'tools', 'installed'),
+        );
 
         return Result::successWithObject(
-            new SystemTaskOutcome($summary),
-            $summary,
+            $outcome,
+            $outcome->terminalMessage(),
         )->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -309,17 +315,15 @@ class InstallExternalToolsSystemTask implements ExecutableTask
     {
         $parts = [];
         if ($installed !== []) {
-            $parts[] = 'installed ' . implode(', ', $installed);
+            $parts[] = ListWords::joined($installed) . (count($installed) === 1 ? ' is' : ' are') . ' new';
         }
         if ($skipped !== []) {
-            $parts[] = implode(', ', $skipped) . ' already up to date';
+            $parts[] = ListWords::joined($skipped) . (count($skipped) === 1 ? ' was' : ' were') . ' up to date already';
         }
         if ($systemProvided !== []) {
-            $parts[] = implode(', ', $systemProvided) . ' already provided by this system';
+            $parts[] = ListWords::joined($systemProvided) . (count($systemProvided) === 1 ? ' comes' : ' come') . ' with this system';
         }
 
-        return $parts === []
-            ? 'Tool install completed: nothing to do.'
-            : 'Tool install completed: ' . implode('; ', $parts) . '.';
+        return $parts === [] ? '' : ucfirst(implode(', ', $parts)) . '.';
     }
 }
