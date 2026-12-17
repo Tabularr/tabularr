@@ -79,6 +79,15 @@ All notable changes to this project are documented here. The format follows
   original language when Sonarr or Radarr confirms it.** Every other undetermined track is listed with
   the language Tabularr found and why it was left, and Allow Unconfirmed Languages, after a dry run,
   sets a language nothing confirms.
+- **Tasks — Write ReplayGain Tags and Embed Cover Art in Music Files are new.** Write ReplayGain
+  Tags measures each song, and each album as a whole, with FFmpeg as ReplayGain 2.0 measures them,
+  and writes the track and album gains and peaks in FLAC, Ogg Vorbis, Opus, MP3, M4A, WavPack,
+  Monkey's Audio, Musepack, TAK, WAV, AIFF, and WMA files, so a player plays every song and every
+  album at the same loudness. Embed Cover Art in Music Files writes each album's cover into each of
+  its music files, from the image in the album folder or from the artwork sources, scaled down to
+  the size you choose, so players and devices that read no image beside the music still show it.
+  Both sit under Metadata in Run Task, copy the audio byte for byte, keep every other tag, and can
+  wait in Staged Files.
 - **Tasks — Remove Release Leftover Files moves the files a release brought that nothing reads to
   the trash.** It takes a release's `.txt`, `.url`, `.exe`, `.lnk`, `.nzb`, `.torrent`, `.sfv`,
   `.md5`, and `.par2` files, and a sample video no longer than Longest Sample, 5 minutes unless you
@@ -642,6 +651,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — Library Scans no longer queue one another without end.** When a media server named a
+  file that Tabularr does not hold and then did not answer, or the server's changes named a title
+  outside the folders being scanned, each Library Scan queued another scan of the same folders, about
+  two a second, until Tabularr was restarted and the queue emptied by hand. A folder the server's
+  changes name is now queued for a scan once, by the scan or the run of Get Recent Changes from
+  Managers and Servers that reads every title those changes name, and a server that does not answer
+  leaves the changes for the next run, which reads them again.
 - **Tasks — A run on named files lists a file that was deleted since.** A run started on named files,
   such as Run for Real on the files a dry run found, Retry Failed, or a run a connection starts for an
   imported file, now lists such a file as *File not found* under *Blocked* and counts it, where only

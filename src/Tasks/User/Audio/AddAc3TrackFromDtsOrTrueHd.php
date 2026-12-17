@@ -38,7 +38,7 @@ use App\Tasks\TrackEdit\TrackSnapshot;
     planClass    : ChosenItemsPlan::class,
     outputIsProcessed: true,
     description  : 'An AC3 track made from the main DTS or TrueHD track is added beside it, because many TVs and soundbars cannot pass DTS or TrueHD to the speakers. MKV, MP4, M4V, and MOV files keep their container.',
-    icon         : 'fa-volume-high',
+    icon         : 'fa-volume-low',
     category     : 'audio',
     changeVerb   : 'edited',
     defaults     : [
