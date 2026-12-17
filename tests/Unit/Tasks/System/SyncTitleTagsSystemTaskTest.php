@@ -492,7 +492,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertSame(
             [
                 'completed_with_errors',
-                'Sonarr and Sonarr 4K did not answer, so their tags were not synced. Nothing is accepting connections at localhost:1. Title tag sync completed. 1 title tag change was sent to connected applications.',
+                'Sonarr and Sonarr 4K did not answer, so their tags were not synced. Nothing is accepting connections at localhost:1. 1 tag change sent.',
             ],
             [$outcome->terminalStatus(), $outcome->terminalMessage()],
         );
@@ -516,7 +516,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertSame([], $this->gateway->reads);
         self::assertStringStartsWith(
             UnbrokenTimes::in('Sonarr was left out, so its tags were not synced, because it has been unavailable since 2026-12-09 15:14:00. ')
-            . 'Sonarr did not answer at localhost:1; nothing is accepting connections there. Title tag sync completed.',
+            . 'Sonarr did not answer at localhost:1; nothing is accepting connections there.',
             $outcome->terminalMessage(),
         );
         self::assertSame('completed_with_errors', $outcome->terminalStatus());
@@ -564,7 +564,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertStringNotContainsString('tag mapping', $executed->getMessage());
         $summary = $executed->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $summary);
-        self::assertSame('Completed: no Auto Tagging rule changed a title.', $summary->terminalMessage());
+        self::assertSame('No Auto Tagging rule changed a title.', $summary->terminalMessage());
     }
 
     /** A disabled connection still leaves the global queued push visible in the result. */
@@ -578,7 +578,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertSame([], $this->gateway->reads);
         $summary = $executed->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $summary);
-        self::assertSame('Completed: no tags were synced, because the chosen connection is turned off or deleted.', $summary->terminalMessage());
+        self::assertSame('No tags were synced, because the chosen connection is turned off or deleted.', $summary->terminalMessage());
     }
 
     public function testARunThatSyncedAConnectionNamesItInTheClosingSentence(): void
@@ -588,8 +588,8 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertTrue($executed->isSuccess(), $executed->getMessage());
         $summary = $executed->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $summary);
-        self::assertStringStartsWith('Title tag sync completed. Sonarr: read.', $summary->terminalMessage());
-        self::assertStringContainsString('2 title tag changes were sent to connected applications.', $summary->terminalMessage());
+        self::assertStringStartsWith('Sonarr: read.', $summary->terminalMessage());
+        self::assertStringContainsString('2 tag changes sent.', $summary->terminalMessage());
     }
 
     public function testTheMonitorReceivesTheCompletedSyncStages(): void
@@ -651,7 +651,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame(
-            ['completed', true, 'Title tag sync completed. Sonarr: read. 2 title tag changes were sent to connected applications.'],
+            ['completed', true, 'Sonarr: read. 2 tag changes sent.'],
             [$outcome->terminalStatus(), $outcome->notable(), $outcome->terminalMessage()],
         );
     }
@@ -668,7 +668,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame(
-            ['completed_with_errors', true, 'Title tag sync completed. Sonarr: read. Sonarr 4K stopped: The remote could not be read. 2 title tag changes were sent to connected applications.'],
+            ['completed_with_errors', true, 'Sonarr: read. Sonarr 4K stopped: The remote could not be read. 2 tag changes sent.'],
             [$outcome->terminalStatus(), $outcome->notable(), $outcome->terminalMessage()],
         );
         self::assertSame([1, 2], $this->gateway->reads);
@@ -708,7 +708,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertSame('completed', $outcome->terminalStatus());
         self::assertTrue($outcome->notable());
         self::assertSame(
-            'Title tag sync completed. The Anime link to Sonarr stopped sending and pulling, because Sonarr no longer has tag 208 “anime”. '
+            'The Anime link to Sonarr stopped sending and pulling, because Sonarr no longer has tag 208 “anime”. '
             . 'Link another connection tag in the tag editor, or unlink it there. 1 title tag push of this link waits until you do.',
             $outcome->terminalMessage(),
         );
@@ -735,7 +735,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame('completed', $outcome->terminalStatus());
         self::assertSame(
-            'Title tag sync completed. The Anime link to Sonarr stopped sending and pulling, because Sonarr no longer has tag 208 “anime”. '
+            'The Anime link to Sonarr stopped sending and pulling, because Sonarr no longer has tag 208 “anime”. '
             . 'Link another connection tag in the tag editor, or unlink it there. 1 title tag push of this link waits until you do.',
             $outcome->terminalMessage(),
         );
@@ -757,7 +757,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertSame('completed_with_errors', $outcome->terminalStatus());
         self::assertTrue($outcome->notable());
         self::assertSame(
-            'Title tag sync completed. 1 title tag push is still queued because a connected application refused it.',
+            '1 title tag push is still queued because a connected application refused it.',
             $outcome->terminalMessage(),
         );
     }
@@ -821,7 +821,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
             . ' still queued because a connected application refused ' . ($count === 1 ? 'it' : 'them') . '.',
             $outcome->terminalMessage(),
         );
-        self::assertStringContainsString('sent to connected applications.', $outcome->terminalMessage());
+        self::assertMatchesRegularExpression('/ \d+ tag changes? sent\.$/', $outcome->terminalMessage());
     }
 
     /** @return iterable<string, array{list<int>, int, bool}> */
@@ -850,7 +850,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         self::assertFalse($outcome->notable());
         self::assertSame([[10, 'add']], $this->owedPushRows());
         self::assertSame(
-            'Completed: no tags were synced, because the chosen connection is turned off or deleted.',
+            'No tags were synced, because the chosen connection is turned off or deleted.',
             $outcome->terminalMessage(),
         );
     }

@@ -77,4 +77,4 @@ Tabularr reads each subtitle file again as it marks it, so the check belongs to 
 |---|---|---|
 | You check *Select All Shown* on 335,000 subtitles and press *Mark as Checked* | "Mark as Checked runs as a task for 335,000 subtitles, because that is more than it marks at once." | The run starts |
 | It runs | "Mark as Checked runs as a task. Marked 120,000 of 335,000 subtitles as checked." | The same, with its percent |
-| It ends | The list is drawn again with "335,000 subtitles are marked as checked, and New Subtitles lists them on Checked." | The run closes with the same sentence |
+| It ends | The list is drawn again with "335,000 subtitles marked." | The run closes with the same sentence |

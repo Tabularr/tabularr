@@ -11,6 +11,7 @@ use App\Core\Utils\CountFormatter;
 use App\Library\Statistics\FileAddedDatesOwed;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -58,7 +59,9 @@ class RebuildFileAddedDatesSystemTask implements ExecutableTask
         if (!$owed->getValue()) {
             $message = 'No file was waiting for its File Added date, so none changed.';
 
-            return Result::successWithObject(new SystemTaskOutcome($message, false), $message, LogLevel::Debug)
+            $outcome = new SystemTaskOutcome($message, false, count: SystemTaskCount::all(0, 'File Added date', 'File Added dates', 'changed'));
+
+            return Result::successWithObject($outcome, $outcome->terminalMessage(), LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -92,11 +95,11 @@ class RebuildFileAddedDatesSystemTask implements ExecutableTask
 
             return Result::noOp('Canceled by user.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
-        $message = $dated->getValue() > 0
-            ? sprintf('The File Added date of %s changed.', $files)
-            : 'Every file of the media servers turned on or off kept its File Added date.';
+        // The dates changed are the run's count, which the results bar shows.
+        $message = $dated->getValue() > 0 ? '' : 'Every file of the media servers turned on or off kept its File Added date.';
+        $outcome = new SystemTaskOutcome($message, $dated->getValue() > 0, count: SystemTaskCount::all($dated->getValue(), 'File Added date', 'File Added dates', 'changed'));
 
-        return Result::successWithObject(new SystemTaskOutcome($message, $dated->getValue() > 0), $message, $dated->getValue() > 0 ? LogLevel::Info : LogLevel::Debug)
+        return Result::successWithObject($outcome, $outcome->terminalMessage(), $dated->getValue() > 0 ? LogLevel::Info : LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

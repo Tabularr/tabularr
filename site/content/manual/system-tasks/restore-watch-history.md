@@ -120,5 +120,5 @@ A movie watched 40 times takes 40 requests, so restoring a large library can tak
 ## Examples
 
 ```text title="Closing line"
-Restored 12 marks for 2 accounts. 8,226 marks are already so. 4 marks were played since the save and left alone. Morgan was not restored. The server no longer has this account.
+2 accounts got their watch history back. 8,226 are already so. 4 were played since the save and left alone. Morgan was not restored. The server no longer has this account. 12 of 8,242 marks restored.
 ```

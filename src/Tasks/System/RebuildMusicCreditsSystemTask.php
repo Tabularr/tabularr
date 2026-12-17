@@ -13,6 +13,7 @@ use App\Library\Identity\PeopleCreditRouter;
 use App\Library\Identity\PeopleRepository;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -83,22 +84,27 @@ final class RebuildMusicCreditsSystemTask implements ExecutableTask
             $files += $counts['files'];
             $before += $counts['before'];
             $after += $counts['after'];
+            $reporter->systemCount($titles, $total);
             $reporter->emit(
                 'running',
                 min(99, (int) (100 * $titles / max(1, $total))),
-                sprintf('Rebuilt music credits for %s of %s.', CountFormatter::format($titles), CountFormatter::withNoun($total, 'title', 'titles')),
+                'Rebuilding the music credits.',
                 null,
                 'info',
             );
         }
-        $message = sprintf(
-            'Cleared %s. Rebuilt %s from %s. Music credits: %d before, %d after.',
-            CountFormatter::withNoun($cleared->getValue(), 'artist ID', 'artist IDs'),
-            CountFormatter::withNoun($titles, 'title', 'titles'),
-            CountFormatter::withNoun($files, 'file', 'files'),
-            $before,
-            $after,
+        // The titles rebuilt are the run's count, which the results bar shows. The artist IDs, the
+        // files, and the credits before and after stay in the line, because they count other things.
+        $outcome = new SystemTaskOutcome(
+            sprintf(
+                'Cleared %s and read %s. Music credits: %s before, %s after.',
+                CountFormatter::withNoun($cleared->getValue(), 'artist ID', 'artist IDs'),
+                CountFormatter::withNoun($files, 'file', 'files'),
+                CountFormatter::format($before),
+                CountFormatter::format($after),
+            ),
+            count: SystemTaskCount::all($titles, 'title', 'titles', 'rebuilt'),
         );
-        return Result::successWithObject(new SystemTaskOutcome($message), $message);
+        return Result::successWithObject($outcome, $outcome->terminalMessage());
     }
 }

@@ -11,6 +11,7 @@ use App\Core\Utils\CountFormatter;
 use App\Library\Cleanup\TrashVolumeRecorder;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -46,28 +47,25 @@ final class FindTrashFoldersSystemTask implements ExecutableTask
         }
         /** @var array{recorded: int, waiting: int} $counts */
         $counts = $recorded->getValue();
-        $message = self::sentence($counts['recorded'], $counts['waiting']);
+        // The files whose drive was recorded are the run's count, which the results bar shows.
+        $outcome = new SystemTaskOutcome(self::sentence($counts['recorded'], $counts['waiting']), false, count: SystemTaskCount::all($counts['recorded'], 'file', 'files', 'recorded'));
 
-        return Result::successWithObject(new SystemTaskOutcome($message, false), $message, LogLevel::Verbose)
+        return Result::successWithObject($outcome, $outcome->terminalMessage(), LogLevel::Verbose)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
     /** The run's closing line: what it recorded, and what waits for its folder to answer. */
     public static function sentence(int $recorded, int $waiting): string
     {
-        $parts = [];
-        if ($recorded > 0) {
-            $parts[] = sprintf('Recorded the drive of %s in the trash.', CountFormatter::withNoun($recorded, 'file', 'files'));
-        }
-        if ($waiting > 0) {
-            $parts[] = sprintf(
-                '%s %s for a trash folder that did not answer, and Clean Up Tabularr Data records %s once it does.',
-                CountFormatter::withNoun($waiting, 'file', 'files'),
-                $waiting === 1 ? 'waits' : 'wait',
-                $waiting === 1 ? 'it' : 'them',
-            );
+        if ($waiting === 0) {
+            return $recorded > 0 ? 'Tabularr knows the drive of each one in the trash now.' : '';
         }
 
-        return $parts === [] ? 'No trash copy needed its drive recorded.' : implode(' ', $parts);
+        return sprintf(
+            '%s more %s for a trash folder that did not answer, and Clean Up Tabularr Data records %s once it does.',
+            CountFormatter::format($waiting),
+            $waiting === 1 ? 'waits' : 'wait',
+            $waiting === 1 ? 'it' : 'them',
+        );
     }
 }

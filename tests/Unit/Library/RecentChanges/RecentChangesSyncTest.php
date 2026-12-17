@@ -164,7 +164,8 @@ final class RecentChangesSyncTest extends TestCase
         self::assertSame(self::NOW - 900 - SettingsRegistry::RECENT_CHANGES_OVERLAP_SECONDS, $this->queries[0]->since);
         self::assertSame([['sonarr_main', self::NOW - 900, '["41"]']], $this->cursorRows());
         self::assertSame('2026-11-20 00:00:00', $this->db->querySingle('SELECT read_at FROM runtime.connection_change_cursors'), 'the row is not rewritten');
-        self::assertSame('No change on 1 connection.', $outcome->sentence());
+        self::assertSame('', $outcome->sentence());
+        self::assertSame('1 connection checked; no changes needed.', \App\Tasks\System\RecentChangesSyncSystemTask::countOf($outcome)?->sentence());
     }
 
     public function testAnImportOfAFileTheLibraryHasNotWalkedQueuesAScanOfItsTitleFolder(): void
@@ -183,7 +184,8 @@ final class RecentChangesSyncTest extends TestCase
         self::assertSame(2, $outcome->scannedFolders);
         self::assertSame(77, $outcome->scanJobId);
         self::assertSame([['sonarr_main', self::NOW - 20, '["42","43","44"]']], $this->cursorRows());
-        self::assertSame('3 changes on 1 connection: 0 titles read again and 2 folders queued for a scan.', $outcome->sentence());
+        self::assertSame('Found 3 changes, so Tabularr looked again at 0 titles and queued 2 folders for a scan.', $outcome->sentence());
+        self::assertSame('1 connection checked.', \App\Tasks\System\RecentChangesSyncSystemTask::countOf($outcome)?->sentence());
     }
 
     /** A change to a file the library holds reads its title again, owing it one more read first. */
@@ -460,7 +462,7 @@ final class RecentChangesSyncTest extends TestCase
         self::assertSame(['Sonarr'], $outcome->notRead->names());
         self::assertSame([['sonarr_main', self::NOW - 900, '[]']], $this->cursorRows());
         self::assertSame(
-            'Sonarr could not be read, so its recent changes are read again on the next run. The request to Sonarr at 127.0.0.1:8989 failed. No connection was read.',
+            'Sonarr could not be read, so the next run asks it again. The request to Sonarr at 127.0.0.1:8989 failed. No connection was read.',
             $outcome->sentence(),
         );
         self::assertTrue($outcome->hasErrors());
@@ -484,7 +486,7 @@ final class RecentChangesSyncTest extends TestCase
         $outcome = $this->sync()->run(self::NOW);
 
         self::assertSame(
-            'Sonarr and Jellyfin did not answer, so their recent changes are read again on the next run. '
+            'Sonarr and Jellyfin did not answer, so the next run asks them again. '
             . 'Nothing is accepting connections at 127.0.0.1:8989 or 127.0.0.1:8096. No connection was read.',
             $outcome->sentence(),
         );
@@ -501,7 +503,7 @@ final class RecentChangesSyncTest extends TestCase
 
         self::assertCount(0, $this->queries, 'no request is sent to a connection held unavailable');
         self::assertSame(
-            UnbrokenTimes::in('Sonarr was left out, so its recent changes are read again on the next run, because it has been unavailable since 2026-12-09 15:14:00. ')
+            UnbrokenTimes::in('Sonarr was left out, so the next run asks it again, because it has been unavailable since 2026-12-09 15:14:00. ')
             . 'Sonarr did not answer at 127.0.0.1:8989; nothing is accepting connections there. No connection was read.',
             $outcome->sentence(),
         );

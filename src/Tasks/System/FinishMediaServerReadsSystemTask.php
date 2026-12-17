@@ -15,6 +15,7 @@ use App\MediaServer\Sync\MediaServerOwedReadRunner;
 use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\RunWait;
@@ -63,21 +64,23 @@ final class FinishMediaServerReadsSystemTask implements ExecutableTask
         $titles = $this->runner->run($changes, $notRead);
         $series = $this->orderFollowUps->run($changes);
         $this->announcer->announce($context->getJobId(), $changes);
+        // The titles read are the run's count, which the results bar shows. The series whose new
+        // episode order it read stay in the line, because they count another thing.
         $message = match (true) {
             $titles === 0 && $series === 0 && !$notRead->isEmpty() => 'No other media server had a title left to read.',
-            $titles === 0 && $series === 0 => 'No media server has a title left to read.',
-            $series === 0 => sprintf('Finished the reads the media servers had left: %s.', CountFormatter::withNoun($titles, 'title', 'titles')),
+            $titles === 0 && $series === 0 => 'No media server had a title left to read.',
+            $series === 0 => 'Finished the reads the media servers had left.',
             default => sprintf(
-                'Finished the reads the media servers had left: %s, and %s whose new episode order a media server had not shown yet.',
-                CountFormatter::withNoun($titles, 'title', 'titles'),
+                'Finished the reads the media servers had left, and read %s whose new episode order a media server had not shown yet.',
                 CountFormatter::withNoun($series, 'series', 'series'),
             ),
         };
         $read = $titles + $series > 0 || !$notRead->isEmpty();
-        $message = trim($notRead->sentences('its titles are read on the next run', 'their titles are read on the next run') . ' ' . $message);
+        $message = trim($notRead->sentences('the next run asks it again', 'the next run asks them again') . ' ' . $message);
+        $outcome = new SystemTaskOutcome($message, $read, count: SystemTaskCount::all($titles, 'title', 'titles', 'read'));
         $this->waitForTheNextSeries();
 
-        return Result::successWithObject(new SystemTaskOutcome($message, $read), $message, $read ? LogLevel::Verbose : LogLevel::Debug);
+        return Result::successWithObject($outcome, $outcome->terminalMessage(), $read ? LogLevel::Verbose : LogLevel::Debug);
     }
 
     /**

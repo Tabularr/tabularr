@@ -444,6 +444,15 @@ All notable changes to this project are documented here. The format follows
   set it.
 - **Tasks — Write ReplayGain Tags and Embed Cover Art in Music Files write DSF files.** The tag of a
   DSF file goes at its end, where its header points, and the samples are copied byte for byte.
+- **Tasks — A system task's count shows under its results bar, as a user task's does.** On the Tasks
+  page a system task, such as Library Scan, Save Posters, or Get Recent Changes from Managers and
+  Servers, now writes what it did under its results bar in the same words as a user task, as "1 of
+  12 titles changed", "32 posters saved", or "No changes needed", and while it runs toward a number
+  it knows, as "3 of 12 checked". The line under the task's name keeps only what the results do not
+  say, such as which connection did not answer, and no longer starts with "Completed". Notifications
+  and the Events page still read the whole sentence. Runs that finished before this update show as
+  they did.
+
 - **Library — Tabularr asks Plex only about the Plex libraries it reads.** A scan and Get Recent
   Changes from Managers and Servers asked Plex what changed in every Plex library, also in the
   libraries that hold no folder of a Tabularr library, which on a Plex with 20 libraries was 20

@@ -65,5 +65,5 @@ Each row is a run and the line it ends with.
 
 | Run | Closing line |
 |---|---|
-| Every library | Updated the statistics of all libraries: 3 titles, 4 files. |
-| The library Movies | Updated the statistics of the library Movies: 1 title, 2 files. |
+| Every library | Updated the statistics of all libraries, with 4 files. 3 titles counted. |
+| The library Movies | Updated the statistics of the library Movies, with 2 files. 1 title counted. |

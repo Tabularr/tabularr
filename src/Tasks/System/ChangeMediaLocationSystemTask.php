@@ -10,11 +10,11 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
-use App\Core\Utils\CountFormatter;
 use App\Library\Libraries\Location\MediaLocationMove;
 use App\Library\Libraries\Location\MediaLocationMover;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -64,14 +64,13 @@ class ChangeMediaLocationSystemTask implements ExecutableTask
 
         $report = $result->getValue();
         $files = $report['rows']['media_files.file_path'] ?? 0;
-        $message = sprintf(
-            'Changed the location of %s from %s to %s.',
-            CountFormatter::withNoun($files, 'indexed file', 'indexed files'),
-            $move->oldPrefix,
-            $move->newPrefix,
+        // The paths changed are the run's count, which the results bar shows.
+        $outcome = new SystemTaskOutcome(
+            sprintf('The location is now %s instead of %s.', $move->newPrefix, $move->oldPrefix),
+            count: SystemTaskCount::all($files, 'stored path', 'stored paths', 'changed'),
         );
 
-        return Result::successWithObject(new SystemTaskOutcome($message), $message, LogLevel::Info)
+        return Result::successWithObject($outcome, $outcome->terminalMessage(), LogLevel::Info)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

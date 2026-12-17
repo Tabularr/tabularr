@@ -26,6 +26,7 @@ use App\Library\Artwork\TitlePosterSaver;
 use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -168,7 +169,8 @@ final class SavePostersSystemTask implements ExecutableTask
                 default                     => 'unanswered',
             }]++;
             if (($at + 1) % self::PROGRESS_EVERY === 0) {
-                $reporter->emit('running', min(99, intdiv(100 * ($at + 1), $total)), self::savedOf($counts['saved'], $total), null, 'info');
+                $reporter->systemCount($at + 1, $total);
+                $reporter->emit('running', min(99, intdiv(100 * ($at + 1), $total)), 'Saving the posters that are not saved yet.', null, 'info');
             }
         }
 
@@ -191,13 +193,20 @@ final class SavePostersSystemTask implements ExecutableTask
         $errors = in_array($stopped, ['disk', 'kept'], true) || !$notRead->isEmpty() || $counts['unanswered'] > 0;
         $notable = $counts['saved'] > 0 || $errors;
 
-        return Result::successWithObject(new SystemTaskOutcome($message, $notable, $errors), $message, $notable ? LogLevel::Info : LogLevel::Debug)
+        // A look that was ended knows no whole, so its run counts nothing.
+        $count = $stopped !== '' && $total === 0 ? null : new SystemTaskCount($counts['saved'], $total, 'poster', 'posters', 'saved', $counts['unanswered']);
+        $outcome = new SystemTaskOutcome($message, $notable, $errors, count: $count);
+
+        return Result::successWithObject($outcome, $outcome->terminalMessage(), $notable ? LogLevel::Info : LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
-     * The closing sentences: the connections that did not answer, how many posters were saved of how
-     * many, what was dropped to make room for them, and why the rest were not.
+     * The closing sentences under the task's name: the connections that did not answer, what was
+     * dropped to make room, and why the rest were not saved. How many posters were saved of how many
+     * is the run's {@see SystemTaskCount}, which the results bar shows, so no sentence repeats it.
+     * How many older pictures were dropped and how many titles no source has a poster for stay
+     * here, because they count other things than the posters the bar counts.
      *
      * @param string $stopped why the run ended early: 'canceled', 'scan', 'room', 'disk', 'kept', or '' for a run that reached every title
      * @param array{saved: int, none: int, unanswered: int} $counts
@@ -211,20 +220,19 @@ final class SavePostersSystemTask implements ExecutableTask
             return match ($stopped) {
                 'canceled' => 'Save Posters was stopped before it saved a poster.',
                 'scan'     => 'Paused for a library scan before it saved a poster. The next run starts after the scan.',
-                default    => 'There was no poster left to save.',
+                default    => '',
             };
         }
         $left = $total - array_sum($counts);
-        $rest = $left === 1 ? 'The poster left loads when a page first shows it.' : 'The ' . CountFormatter::format($left) . ' posters left load when a page first shows them.';
+        $rest = $left === 1 ? 'The poster left loads when a page first shows it.' : 'The posters left load when a page first shows them.';
 
         return implode(' ', array_filter([
             $lead,
-            self::savedOf($counts['saved'], $total),
             $dropped === 0 ? '' : ($dropped === 1
                 ? 'To make room, Tabularr dropped 1 older picture, which loads again when a page shows it.'
                 : 'To make room, Tabularr dropped ' . CountFormatter::format($dropped) . ' older pictures, which load again when a page shows them.'),
             $counts['none'] === 0 ? '' : 'No source has a poster for ' . CountFormatter::withNoun($counts['none'], 'title', 'titles') . '.',
-            $counts['unanswered'] === 0 || $lead !== '' ? '' : CountFormatter::withNoun($counts['unanswered'], 'poster', 'posters') . ' could not be fetched now, and ' . ($counts['unanswered'] === 1 ? 'loads when a page first shows it.' : 'load when a page first shows them.'),
+            $counts['unanswered'] === 0 || $lead !== '' ? '' : ($counts['unanswered'] === 1 ? 'The poster that could not be fetched now loads when a page first shows it.' : 'The posters that could not be fetched now load when a page first shows them.'),
             match ($stopped) {
                 'canceled' => 'Save Posters was stopped. ' . $rest,
                 'scan'     => 'Paused for a library scan. The next run goes on after the scan.',
@@ -235,19 +243,6 @@ final class SavePostersSystemTask implements ExecutableTask
                 default    => '',
             },
         ], static fn(string $sentence): bool => $sentence !== ''));
-    }
-
-    /**
-     * How many posters are saved of how many were not, such as "Saved 1,250 of 20,000 posters.", or
-     * of one, "Saved 1 poster."
-     */
-    private static function savedOf(int $saved, int $total): string
-    {
-        if ($total === 1) {
-            return $saved === 1 ? 'Saved 1 poster.' : 'Saved no poster.';
-        }
-
-        return 'Saved ' . CountFormatter::format($saved) . ' of ' . CountFormatter::withNoun($total, 'poster', 'posters') . '.';
     }
 
     /** Why the run ends before its next poster: 'canceled', 'limit', 'scan', or '' to go on. */

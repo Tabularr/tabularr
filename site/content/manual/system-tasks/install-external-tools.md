@@ -77,5 +77,5 @@ Tabularr installs FFmpeg, MediaInfo, and MKVToolNix only on Windows. Install the
 ```
 
 ```text title="dovi_tool on Debian"
-Tool install completed: installed dovi_tool 2.3.4.
+dovi_tool 2.3.4 is new. 1 tool installed.
 ```

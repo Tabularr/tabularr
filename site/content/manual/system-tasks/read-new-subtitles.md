@@ -72,7 +72,7 @@ Tabularr starts it only while no run of it is going and no library scan runs or 
 ## Examples
 
 ```text title="Closing line"
-Read 1,240 new subtitles. Their alerts show on the New Subtitles page.
+1,240 new subtitles read.
 ```
 
 ```text title="Closing line of a run a library scan interrupted"

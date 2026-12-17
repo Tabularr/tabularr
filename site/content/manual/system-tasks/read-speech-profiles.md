@@ -88,7 +88,7 @@ FFmpeg has to read the whole video file to read its audio, so a film on a share 
 ## Examples
 
 ```text title="Closing line"
-Read the audio of 3 videos.
+3 videos read.
 ```
 
 ```text title="Closing line of a run a library scan interrupted"
@@ -100,5 +100,5 @@ Tabularr could not read the audio of 1 video whose audio is only dubbed.
 ```
 
 ```text title="Closing line of a run that could not read videos for two reasons"
-Read the audio of 4 videos. Tabularr could not read the audio of 3 videos: 1 whose audio is only dubbed and 2 whose files were not found.
+Tabularr could not read the audio of 3 videos: 1 whose audio is only dubbed and 2 whose files were not found. 4 videos read.
 ```

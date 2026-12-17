@@ -10,9 +10,9 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
-use App\Core\Utils\CountFormatter;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -72,11 +72,12 @@ class MeasureFolderSizesSystemTask implements ExecutableTask
         }
 
         $measured = Cast::toInt($result->getValue());
-        $message = 'Measured ' . CountFormatter::withNoun($measured, 'data folder', 'data folders') . '.';
+        // The folders measured are the run's count, which the results bar shows, so the line says
+        // nothing more. This measures only. It refreshes a number on a settings page and changes
+        // nothing, so a scheduled run has nothing to tell an event history.
+        $outcome = new SystemTaskOutcome('', false, count: SystemTaskCount::all($measured, 'data folder', 'data folders', 'measured'));
 
-        // This measures only. It refreshes a number on a settings page and changes nothing,
-        // so a scheduled run has nothing to tell an event history.
-        return Result::successWithObject(new SystemTaskOutcome($message, false), $message, LogLevel::Debug)
+        return Result::successWithObject($outcome, $outcome->terminalMessage(), LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 }

@@ -34,7 +34,7 @@ For every series whose orders Tabularr does not hold yet, it asks TMDB and TVDB 
 1. It goes through the series of TMDB and then of TVDB, each provider only when one of its connections is turned on, 50 series at a time.
 2. For each 50 it asks the provider for the series' records in one go and then for the orders Tabularr does not hold in another, so the requests run side by side as a scan's do.
 3. It leaves out the *Aired* order of a series whose files are all at the same episode number in it, because the episodes of *Aired* are the provider's episodes Tabularr holds already.
-4. When it ends, its closing line says how many series it fetched the orders of, from which providers, and in how many requests.
+4. When it ends, its *Results* on the {page:Tasks} say how many series it fetched the orders of, and its closing line says from which providers and in how many requests.
 
 After it, a series' orders are fetched again only on a day the provider's own list of changes names the series, so an airing show's orders follow its new episodes and an ended show's orders are fetched once.
 
@@ -82,13 +82,13 @@ A library of about 10,900 series sends TMDB and TVDB about 49,000 requests the f
 
 When a provider stops answering or asks Tabularr to slow down, the run ends early and says so in its closing line. Run it again later, and it fetches only what is still missing.
 
-A provider that did not answer is named at the start of the closing line, with why, such as "TMDB and TVDB did not answer, so the orders they offer are fetched on the next run.", or in the run after an update "TMDB did not answer, so Tabularr asks for the orders it offers again by itself after a wait.", and the run ends *Completed with errors*. A provider that the connection monitor holds unavailable is not asked at all, and the line says since when.
+A provider that did not answer is named at the start of the closing line, with why, such as "TMDB and TVDB did not answer, so the next run asks them again.", or in the run after an update "TMDB did not answer, so Tabularr asks for the orders it offers again by itself after a wait.", and the run ends *Completed with errors*. A provider that the connection monitor holds unavailable is not asked at all, and the line says since when.
 
 ## Examples
 
-| Moment | The closing line |
-|---|---|
-| The run Tabularr starts after an update from an older version | "Tabularr fetched the episode orders of 10,888 series from TMDB and TVDB, in 48,740 requests." |
-| The run after an update, when TMDB did not answer in time for one series | "Tabularr fetched the episode orders of 84 series from TMDB and TVDB, in 402 requests. 1 series still waits for an answer from TMDB, so Tabularr asks for its episode orders again by itself after a wait." |
-| The run after an update, while TMDB was down | "TMDB did not answer, so Tabularr asks for the orders it offers again by itself after a wait. Nothing is accepting connections at api.themoviedb.org. Tabularr fetched the episode orders of 85 series from TVDB, in 268 requests. 85 series still wait for an answer from TMDB." |
-| A second run | "Every series holds the episode orders its metadata providers offer, so nothing was fetched." |
+| Moment | Results | The closing line |
+|---|---|---|
+| The run Tabularr starts after an update from an older version | 10,888 series fetched | "Tabularr asked TMDB and TVDB for the episode orders in 48,740 requests." |
+| The run after an update, when TMDB did not answer in time for one series | 84 series fetched | "Tabularr asked TMDB and TVDB for the episode orders in 402 requests. TMDB still owes 1 more, so Tabularr asks for its episode orders again by itself after a wait." |
+| The run after an update, while TMDB was down | 85 series fetched | "TMDB did not answer, so Tabularr asks for the orders it offers again by itself after a wait. Nothing is accepting connections at api.themoviedb.org. Tabularr asked TVDB for the episode orders in 268 requests. TMDB still owes 85 more." |
+| A second run | No changes needed | "Every series holds the episode orders its metadata providers offer, so nothing was fetched." |

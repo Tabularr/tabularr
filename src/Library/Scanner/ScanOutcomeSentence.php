@@ -160,15 +160,18 @@ final class ScanOutcomeSentence
     }
 
     /**
-     * The sentence of a run that did `$did`, '' where the clauses say all there is, with the clauses after it.
+     * The sentence of a run that did `$did`, '' where the clauses say all there is, with the clauses
+     * after it. It names no "Completed", because the run's status says so beside it.
      *
      * @param list<string> $clauses
      */
     private static function opened(string $did, array $clauses): string
     {
-        $opening = $did === '' ? 'Completed' : 'Completed: ' . $did;
+        if ($did === '') {
+            return ucfirst(implode(' ', $clauses));
+        }
 
-        return $clauses === [] ? $opening . '.' : $opening . ', but ' . implode(' ', $clauses);
+        return ucfirst($did) . ($clauses === [] ? '.' : ', but ' . implode(' ', $clauses));
     }
 
     /**

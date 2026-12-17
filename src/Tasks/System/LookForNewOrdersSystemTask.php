@@ -26,6 +26,7 @@ use App\MetadataProvider\Models\ExternalIdScheme;
 use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -147,7 +148,10 @@ final readonly class LookForNewOrdersSystemTask implements ExecutableTask
             . self::sentence(OrderServer::labelOf($connection), $fetched, $refreshed, $allowed, $problems, array_keys($providers), $serverRead));
         $withErrors = $problems !== [] || !$notRead->isEmpty();
 
-        return Result::successWithObject(new SystemTaskOutcome($message, $fetched > 0 || $refreshed > 0 || $withErrors, $withErrors), $message)
+        // The series whose orders were fetched again are the run's count, which the results bar shows.
+        $outcome = new SystemTaskOutcome($message, $fetched > 0 || $refreshed > 0 || $withErrors, $withErrors, count: SystemTaskCount::all($fetched, 'series', 'series', 'fetched again'));
+
+        return Result::successWithObject($outcome, $outcome->terminalMessage())
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -158,9 +162,9 @@ final readonly class LookForNewOrdersSystemTask implements ExecutableTask
     }
 
     /**
-     * The closing sentence: how many series the metadata providers answered again and which
-     * providers those were, what became of the refresh the media server was asked for, and each
-     * problem once. A connection that allows the refresh but got none means the server did not take
+     * The line under the task's name: which providers answered again, what became of the refresh
+     * the media server was asked for, and each problem once. How many series were fetched again is
+     * the run's count, which the results bar shows. A connection that allows the refresh but got none means the server did not take
      * the request, and the problems after it say why.
      *
      * @param string $label The name of the server's type, such as Plex or Jellyfin, which the dialog's
@@ -176,14 +180,14 @@ final readonly class LookForNewOrdersSystemTask implements ExecutableTask
         $sentences = [];
         if ($fetched > 0) {
             $from = $providers === [] ? 'their metadata providers' : ListWords::joined($providers);
-            $sentences[] = 'Tabularr fetched the orders of ' . CountFormatter::withNoun($fetched, 'series', 'series') . ' from ' . $from . ' again.';
+            $sentences[] = 'The orders came from ' . $from . '.';
         }
         $sentences[] = match (true) {
             !$serverRead && $refreshed === 0 => '',
-            $refreshed > 0 => 'Tabularr asked ' . $label . ' to refresh ' . CountFormatter::withNoun($refreshed, 'series', 'series')
-                . '. ' . $label . ' takes a few seconds for each series, so an order it adds after that shows when you press Read Again from ' . $label . ' or open the dialog again.',
-            $allowed => $label . ' did not take the request to refresh the series.',
-            default  => 'Tabularr did not ask ' . $label . ' to refresh the series, because Allow Setting Episode Orders is off in its connection.',
+            $refreshed > 0 => 'Tabularr asked ' . $label . ' to refresh ' . ($refreshed === 1 ? 'one show' : CountFormatter::format($refreshed) . ' shows')
+                . '. ' . $label . ' takes a few seconds for each one, so an order it adds after that shows when you press Read Again from ' . $label . ' or open the dialog again.',
+            $allowed => $label . ' did not take the request to refresh the show.',
+            default  => 'Tabularr did not ask ' . $label . ' to refresh the show, because Allow Setting Episode Orders is off in its connection.',
         };
 
         return implode(' ', array_filter([...$sentences, ...$problems], static fn(string $sentence): bool => $sentence !== ''));
