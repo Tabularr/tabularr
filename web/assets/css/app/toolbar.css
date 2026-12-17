@@ -68,17 +68,15 @@
 /* A Filters or Libraries box that narrows the table takes a faint wash of the highlight inside
    the highlight edge combobox.css gives it, so the box reads as on and not only outlined. The
    wash is the top bar's current page amount, mixed over the box's own fill at rest and over its
-   hover fill on hover, so hover still looks different, and focus keeps its accent edge. It
-   mixes in oklab, because the dark fill carries a blue hue that an oklch mix keeps, which turned
-   the wash blue rather than mint. Styles
+   hover fill on hover, so hover still looks different, and focus keeps its accent edge. Styles
    and Columns always hold a preset and change how the table looks, not which rows it holds, so
    they never take it. */
 .toolbar-right .combobox--flat.is-active {
-    background: color-mix(in oklab, var(--accent-highlight) var(--accent-highlight-wash), var(--ctl-bg));
+    background: var(--ctl-narrowing-bg);
 }
 
 .toolbar-right .combobox--flat.is-active:hover {
-    background: color-mix(in oklab, var(--accent-highlight) var(--accent-highlight-wash), var(--ctl-bg-hover));
+    background: var(--ctl-narrowing-bg-hover);
 }
 
 /* The page header that holds the toolbar. It sticks to the top of the content column. */

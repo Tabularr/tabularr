@@ -683,6 +683,12 @@
      * button, sets its own. */
     --ctl-faded-text: var(--text-muted);
     --ctl-faded-border: var(--border-muted);
+    /* The fill of a control that narrows a list while it does, such as the media toolbar's
+       Filters and Libraries boxes: --accent-highlight-wash of the highlight over the control's
+       own fill, and over its hover fill on hover. It mixes in oklab, because the dark fill
+       carries a blue hue that an oklch mix keeps, which turned the wash blue rather than mint. */
+    --ctl-narrowing-bg: color-mix(in oklab, var(--accent-highlight) var(--accent-highlight-wash), var(--ctl-bg));
+    --ctl-narrowing-bg-hover: color-mix(in oklab, var(--accent-highlight) var(--accent-highlight-wash), var(--ctl-bg-hover));
 
     /* Primary (filled accent) */
     --ctl-primary-bg: var(--accent);

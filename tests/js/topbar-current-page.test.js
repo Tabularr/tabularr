@@ -62,10 +62,13 @@ describe('the top bar', () => {
 describe('the media table toolbar', () => {
     it('washes a narrowing Filters or Libraries box with the top bar\'s amount of the highlight', () => {
         const atRest = declarations('web/assets/css/app/toolbar.css', '.toolbar-right .combobox--flat.is-active');
-        expect(atRest.background).toBe('color-mix(in oklab, var(--accent-highlight) var(--accent-highlight-wash), var(--ctl-bg))');
+        expect(atRest.background).toBe('var(--ctl-narrowing-bg)');
 
         const hovered = declarations('web/assets/css/app/toolbar.css', '.toolbar-right .combobox--flat.is-active:hover');
-        expect(hovered.background).toBe('color-mix(in oklab, var(--accent-highlight) var(--accent-highlight-wash), var(--ctl-bg-hover))');
+        expect(hovered.background).toBe('var(--ctl-narrowing-bg-hover)');
+        const tokens = declarations('web/assets/css/app/tokens.css', ':root');
+        expect(tokens['--ctl-narrowing-bg']).toBe('color-mix(in oklab, var(--accent-highlight) var(--accent-highlight-wash), var(--ctl-bg))');
+        expect(tokens['--ctl-narrowing-bg-hover']).toBe('color-mix(in oklab, var(--accent-highlight) var(--accent-highlight-wash), var(--ctl-bg-hover))');
 
         // The edge stays where it was, and nothing in the toolbar's sheet edges or washes a box
         // that is not narrowing, so Styles and Columns keep their look.
