@@ -183,7 +183,9 @@ The app runs and its database can be queried on a development machine.
   which every app configuration in `.claude/launch.json` starts through.
 - A worktree's code on that shared root, in a preview or in a `bin/` script run with
   `TABULARR_DATA_DIR` there, updates its database copy only with the schema steps develop has,
-  because the root's `shared-copy.json` names the main checkout. A worktree that holds a step
+  because the `shared-copy.json` in the root and in the copy's folder names the main checkout, and
+  a root whose `db_dir` names that folder is held the same way and never syncs its own
+  `config.json` into the copy. A worktree that holds a step
   develop lacks, or meets a copy newer than its code, does not start: the preview tool refuses, a
   running server shows a page, and a script exits with code 1. Try such a worktree on a private
   data root with its own copy, as [docs/RUNNING_LOCALLY.md](docs/RUNNING_LOCALLY.md) "A worktree

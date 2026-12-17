@@ -122,6 +122,22 @@ final class PreviewServerTest extends TestCase
     }
 
     /** A database `TABULARR_DB_PATH` names is told apart from the root's own copy by its path. */
+    /**
+     * The main checkout's data root and the folder of its own copy carry the marker, so a root that
+     * names that folder in `db_dir` is held, while a folder that is not there yet, and the database
+     * `TABULARR_DB_PATH` names, carry none.
+     */
+    public function testTheMarkerGoesIntoTheRootAndTheFolderOfItsCopy(): void
+    {
+        $root = $this->createTemporaryDirectory('preview-main-root');
+        $copies = $this->createTemporaryDirectory('preview-shared-databases');
+        $config = (string) json_encode(['global_config' => ['db_dir' => $copies]]);
+
+        self::assertSame([$root, $copies], PreviewServer::markedFolders($root, $config));
+        self::assertSame([$root], PreviewServer::markedFolders($root, (string) json_encode(['global_config' => ['db_dir' => $copies . '/not-yet']])));
+        self::assertSame([$root], PreviewServer::markedFolders($root, (string) json_encode(['global_config' => ['db_dir' => $root]])), 'A copy in the root itself is marked once.');
+    }
+
     public function testPathsCompareAcrossSeparatorsAndCase(): void
     {
         self::assertTrue(PreviewServer::samePath('C:/home/me/databases/tabularr.db', 'c:\\Home\\me\\databases\\tabularr.db', true));
