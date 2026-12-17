@@ -1,0 +1,3 @@
+<?php
+// Asks Sonarr, Radarr, or Lidarr to rescan every title it holds: the rescan command with no title named.
+return $this->commandClient->send($context, ['name' => $context->getRescanCommand()]);

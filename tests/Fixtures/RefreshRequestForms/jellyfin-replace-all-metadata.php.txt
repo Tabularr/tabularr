@@ -1,0 +1,3 @@
+<?php
+// Asks Jellyfin or Emby to replace every field and image of an item from its providers.
+$url = $base . '/Items/' . $id . '/Refresh?' . http_build_query(['MetadataRefreshMode' => 'FullRefresh', 'ReplaceAllMetadata' => 'true', 'ReplaceAllImages' => 'true']);
