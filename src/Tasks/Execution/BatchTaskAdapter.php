@@ -377,8 +377,10 @@ final class BatchTaskAdapter implements ExecutableTask
                 },
             );
             try {
+                // A named file that is gone is a row of the run, "File not found", because a run
+                // on named files the monitor starts, such as Retry Failed, says nothing else of it.
                 $this->batchProcessorFactory
-                    ->create($processorInterface, $progressListener)
+                    ->create($processorInterface, $progressListener, listsGoneFiles: true)
                     ->run($taskJobId);
             } finally {
                 $this->libraryChangeBroadcaster?->setUpdateObserver(null);

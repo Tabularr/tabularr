@@ -1022,10 +1022,12 @@ program folder's `runtime/frankenphp`, and every spawn and the worker's start ba
    sidecar out of its files, because the video's rename moves the sidecar before the run would
    reach it.
 3. `BatchFileDiscoverer` walks the targets, queries the library, or asks the task, as
-   [SEARCH_MODE.md](SEARCH_MODE.md) describes. A named file that is not at its path is left out
-   of the run and reported as not found, except one the task says is somewhere else now, which
-   stays an item under its own path, so its row is the one the run books, and the run checks the
-   file where it is. Before the run starts, the adapter records
+   [SEARCH_MODE.md](SEARCH_MODE.md) describes. A named file that is not at its path is reported
+   as not found, except one the task says is somewhere else now, which stays an item under its own
+   path, so its row is the one the run books, and the run checks the file where it is. In a run the
+   worker starts, a named file that nothing is at is an item after the files the task took, so the
+   item check lists it as a row "File not found", skipped and blocked, while the command line
+   names it in the closing line and fails it, as `CommandLineFailedFileTest` holds. Before the run starts, the adapter records
    whether a person, a schedule, or the CLI started it, from the job's origin, because the File
    List Source option's Automatic walks the disk for every other run. The trigger source labels
    the run, so an API call labeled `manual` still walks, and it decides one other thing: a
@@ -1168,7 +1170,7 @@ and both clocks read `AwakeClock`. The batch mode never changes either limit.
 
 | Limit | Default | Clock |
 |---|---|---|
-| Time limit per file | 3600 seconds for user tasks, 7200 for [Check Video Integrity](../site/content/manual/check-tasks/check-video-integrity.md) | Starts before `beforeItem()` and ends after `afterItem()` in the per-file `finally`. It includes claim waits and excludes pacing. |
+| Time limit per file | 3600 seconds for user tasks, 7200 for [Check Video Integrity](../site/content/manual/check-tasks/check-video-integrity.md), and 14,400 for [Record File Checksums](../site/content/manual/check-tasks/record-file-checksums.md) and [Check Files Against Checksums](../site/content/manual/check-tasks/check-files-against-checksums.md) | Starts before `beforeItem()` and ends after `afterItem()` in the per-file `finally`. It includes claim waits and excludes pacing. |
 | Time limit per run | Zero for user tasks, and each system task declares its own value | Starts at `BatchProcessor::run()` or immediately before a system task executes. It includes discovery and pacing. |
 
 `CommandRunner` receives the earlier active deadline through the Core `CommandDeadline`
@@ -1520,6 +1522,13 @@ move back through `JoinedInstallUndo` and deletes the row, and keeps it only whe
 not be put back. `idsBeingAccepted()` also names a row with that reason while its run has not
 ended, so Accept and Reject leave it to the run that is installing it.
 
+A run that replaces a staged output of the same file, as Run Again with Other Options and Adjust
+Cuts with Install at Once start one, writes no such row, because the database holds one staged
+output per file and the old one stays until the new one is in place. `replacedByInstall()` then
+rejects the old row as replaced, which puts back none of its moves, because the row never
+installed and the moves its paths show are the new install's. An install that fails leaves the
+person's waiting output and its row as they were.
+
 ### Adjusting a staged output
 
 A task that declares `stagesOutput` also declares, in its `#[Task]` attribute's
@@ -1546,7 +1555,7 @@ and `StagedAdjustmentDeclarationTest` fails a list that names a kind twice or No
 |---|---|---|---|
 | `Timeline` | `label`, `mark`, `marks`, `adds`, `keyframes`, and `removes` | Split Multi-Episode Files, and Join Video Parts with `removes` | Moves, adds, or removes marks on the original's timeline, or with `removes` marks stretches of the output to cut out |
 | `ChooseItems` | `label`, `item`, `items`, `orders` | Join Video Parts, Remove Audio Tracks, Remove Subtitle Tracks, Remove Audio in Other Languages, Remove Subtitles in Other Languages | Keeps, leaves out, or orders the items the task chose |
-| `OpenEditor` | `label`, `editor`, and `step` for Edit Subtitles | Clean Embedded Subtitles, Clean Subtitle Files, Fix Subtitle Files, Fix Embedded Subtitles, Retime Subtitle Files, Retime Embedded Subtitles, and Edit Tracks with the editor `track-editor` | Opens the editor on the original with the staging run's options, and Edit Tracks with its presets and plan |
+| `OpenEditor` | `label`, `editor`, and `step` for Edit Subtitles | Clean Embedded Subtitles, Clean Subtitle Files, Cover Burned-in Subtitles, Fix Subtitle Files, Fix Embedded Subtitles, Retime Subtitle Files, Retime Embedded Subtitles, and Edit Tracks with the editor `track-editor` | Opens the editor on the original with the staging run's options, and Edit Tracks with its presets and plan |
 | `None` | `reason` | Every other stager | Run Again with Other Options only |
 
 The data an adjustment opens on travels in the file's report, `FileReport::$adjustment`, so a
@@ -1656,6 +1665,17 @@ and reports it as an `IndependentAdded` fact that names the file it was cut from
 split's own fact, so the subtitle checks give it that file's row. Restore of the original moves
 the video parts aside with the files named for them, as [FILE_RESTORE.md](FILE_RESTORE.md)
 says.
+
+A cover of Cover Burned-in Subtitles stages a `StagedFileRole::Beside` entry, a new file beside
+the original under a name of its own, whose source size and modified time are those of the file at
+that name when it was staged, or none when the name was free, and with Keep Original Subtitle off
+an `Archive` entry of kind `OutputKind::Trash` for the subtitle itself. The install refuses the
+whole row when the file at a Beside entry's name is not the one that was there, then installs the
+entry through `FileInstaller::installBeside()`, which sends the file at the name to the trash and
+records it on the item, and sends the subtitle to the trash path the row names through
+`FileInstaller::trashOriginal()`, which records it as the original subtitle, so Restore finds each.
+Reject moves the new file to the trash and leaves the subtitle and the file at the name as they
+were.
 
 Accept writes run history for an output that replaces the original, because the event it writes
 is what a Restore follows from the original to the file in its place.
@@ -2021,6 +2041,16 @@ renders from `TaskKeyRoles`, through `taskKey(role)` in `dom.js`. `runtime.tasks
 same names for SQL, so a query joins it to read a label. CODING_STANDARDS "Task identity"
 states the rule and what enforces it.
 
+The web server and the background runner, which start every run, bring `runtime.tasks` up to
+the registry when they boot, through `TaskCatalogTable::sync()`, and the same call writes
+`TaskDefinitionCache`, the user tasks' definitions as read from their classes, to a file under
+the data root's `runtime` folder. A task worker does neither. It reads the user tasks'
+definitions from that file, so it loads only the class of the run it runs, and of each run it
+takes from the queue after it, rather than every task class, which cost every run about 11 MB
+of PHP memory on a lab guest. The file names the code it was read from, the program folder, the
+version, and a hash of every user task file, so a worker whose code differs reads every class
+as before.
+
 The letter in every key stops `json_decode()` and PHP array keys from turning a key such as
 `12345678` into an integer. `tools/task-keys.json` records every key ever issued and lists
 retired keys, which are never issued again.
@@ -2041,6 +2071,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Ask Connections to Rescan](../site/content/manual/connection-tasks/ask-connections-to-rescan.md) | `ask-connections-to-rescan` | `eb7dd9e5` | `AskConnectionsToRescan` |
 | [Check Actual Subtitle Language](../site/content/manual/check-tasks/check-actual-subtitle-language.md) | `check-actual-subtitle-language` | `1a61c5be` | `CheckSubtitleLanguages` |
 | [Check Browser Stream Skips](../site/content/manual/check-tasks/check-browser-stream-skips.md) | `check-browser-stream-skips` | `f87fd7d4` | `CheckBrowserStreamSkips` |
+| [Check Files Against Checksums](../site/content/manual/check-tasks/check-files-against-checksums.md) | `check-files-against-checksums` | `874df7b5` | `CheckFilesAgainstChecksums` |
 | [Check Keyframe Gaps](../site/content/manual/check-tasks/check-keyframe-gaps.md) | `check-keyframe-gaps` | `f85b4440` | `CheckKeyframeGaps` |
 | [Check Video Integrity](../site/content/manual/check-tasks/check-video-integrity.md) | `check-video-integrity` | `0c099b81` | `CheckVideoIntegrity` |
 | [Check Video Truncation](../site/content/manual/check-tasks/check-video-truncation.md) | `check-video-truncation` | `0efa4f47` | `CheckVideoTruncation` |
@@ -2090,8 +2121,10 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Lock Titles and Summaries in Media Servers](../site/content/manual/metadata-tasks/lock-titles-and-summaries-in-media-servers.md) | `lock-titles-and-summaries-in-media-servers` | `20c92dd9` | `LockMetadataInPlex` |
 | [Move Files](../site/content/manual/manage-tasks/move-files.md) | `move-files` | `61183c70` | `MoveFiles` |
 | [Move to Trash](../site/content/manual/manage-tasks/move-to-trash.md) | `move-to-trash` | `cb0081ea` | `MoveToTrash` |
+| [Name Tracks from MediaInfo](../site/content/manual/edit-tasks/name-tracks-from-mediainfo.md) | `name-tracks-from-mediainfo` | `3294319a` | `NameTracksFromMediaInfo` |
 | [Rebuild Frame Count Metadata](../site/content/manual/fix-tasks/rebuild-frame-count-metadata.md) | `rebuild-frame-count-metadata` | `229f8faa` | `RebuildFrameCountMetadata` |
 | [Rebuild Track Size Metadata](../site/content/manual/fix-tasks/rebuild-track-size-metadata.md) | `rebuild-track-size-metadata` | `aaaae92c` | `RebuildTrackSizeMetadata` |
+| [Record File Checksums](../site/content/manual/check-tasks/record-file-checksums.md) | `record-file-checksums` | `1ef99d2f` | `RecordFileChecksums` |
 | [Remove .plexmatch Files](../site/content/manual/metadata-tasks/remove-plexmatch-files.md) | `remove-plexmatch-files` | `7338df0c` | `RemovePlexmatchFiles` |
 | [Remove ASS Tags from Embedded SRT](../site/content/manual/subtitle-tasks/remove-ass-tags-from-embedded-srt.md) | `remove-ass-tags-from-embedded-srt` | `f57a4307` | `RemoveAssTagsFromEmbeddedSrt` |
 | [Remove ASS Tags from SRT Files](../site/content/manual/subtitle-tasks/remove-ass-tags-from-srt-files.md) | `remove-ass-tags-from-srt-files` | `49f1f2b8` | `RemoveAssTagsFromSrtFiles` |
@@ -2117,6 +2150,9 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Retime Embedded Subtitles](../site/content/manual/subtitle-tasks/retime-embedded-subtitles.md) | `retime-embedded-subtitles` | `b3fc5052` | `SyncEmbeddedSubtitles` |
 | [Retime Subtitle Files](../site/content/manual/subtitle-tasks/retime-subtitle-files.md) | `retime-subtitle-files` | `e4fe9391` | `SyncSubtitleFiles` |
 | [Set Audio Languages in Media Manager](../site/content/manual/connection-tasks/set-audio-languages-in-media-manager.md) | `set-audio-languages-in-media-manager` | `1d5e6e3f` | `UpdateMediaManagerFileLanguages` |
+| [Set File Titles from Media Titles](../site/content/manual/edit-tasks/set-file-titles-from-media-titles.md) | `set-file-titles-from-media-titles` | `49e33208` | `SetFileTitlesFromMediaTitles` |
+| [Set Languages of Undetermined Subtitle Files](../site/content/manual/subtitle-tasks/set-languages-of-undetermined-subtitle-files.md) | `set-languages-of-undetermined-subtitle-files` | `f9075c79` | `SetLanguagesOfUndeterminedSubtitleFiles` |
+| [Set Languages of Undetermined Subtitle Tracks](../site/content/manual/subtitle-tasks/set-languages-of-undetermined-subtitle-tracks.md) | `set-languages-of-undetermined-subtitle-tracks` | `de89cee9` | `SetLanguagesOfUndeterminedSubtitleTracks` |
 | [Shorten Long Paths for Windows](../site/content/manual/rename-tasks/shorten-long-paths-for-windows.md) | `shorten-long-paths-for-windows` | `180674e4` | `ShortenFilenames` |
 | [Show Custom Format Score](../site/content/manual/find-tasks/show-custom-format-score.md) | `show-custom-format-score` | `4517b819` | `ShowCustomFormatScore` |
 | [Split Multi-Episode Files](../site/content/manual/manage-tasks/split-multi-episode-files.md) | `split-multi-episode-files` | `0dd0c39e` | `SplitMultiEpisodeFile` |

@@ -51,6 +51,7 @@ final class FileTransferNamePolicyTest extends TestCase
         'App\Tasks\User\Subtitles\ConvertSubtitles::processItem' => 'LongNamePolicy checks the kept sidecar destination without cutting its stem.',
         'App\Tasks\User\Subtitles\CoverBurnedInSubtitles::install' => 'processItem checks the cover destination through LongNamePolicy without cutting its stem. The script is written to a temp path first.',
         'App\Tasks\User\Subtitles\RenameSubtitles::processItem' => 'LongNamePolicy checks the paired name without cutting its stem.',
+        'App\Tasks\User\Subtitles\SetLanguagesOfUndeterminedSubtitleFiles::processItem' => 'LongNamePolicy checks the paired name without cutting its stem.',
         'App\Tasks\User\Subtitles\UploadSubtitles::installClaimed' => 'install checks the final sidecar through LongNamePolicy. Temp hops stay internal and rollback restores the checked target.',
     ];
 
@@ -103,6 +104,8 @@ final class FileTransferNamePolicyTest extends TestCase
         'App\MediaProcessing\Joining\PartJoiner::writeChapters' => 'Writes the chapter file beside the internal output temp.',
         'App\MediaProcessing\Joining\PartJoiner::trim' => 'Writes the chapter file beside the internal output temp of the trimmed join.',
         'App\MediaProcessing\Subtitles\SubtitlesWorkflow::cleanSubtitleCopy' => 'Copies the subtitle to the internal output temp the task names.',
+        'App\MediaProcessing\Pipeline\Services\FileInstaller::trashOriginal' => 'Moves the original to the internal trash name a staged output chose from TrashPathProvider.',
+        'App\Tasks\User\Subtitles\CoverBurnedInSubtitles::stage' => 'OutputTempPathProvider supplies the internal output temp name of the staged cover.',
         'App\Tasks\Staging\StagedOutputInstaller::copyJoinedPartsAhead' => 'Makes the internal trash folder of a joined part and copies the part there before anything moves.',
         'App\Tasks\Staging\JoinedInstallUndo::backToTemp' => 'Returns a placed joined output to the internal output temp it came from.',
         'App\Tasks\Staging\SplitInstallUndo::backToTemp' => 'Returns a placed part of a split to the internal output temp it came from.',
@@ -143,6 +146,7 @@ final class FileTransferNamePolicyTest extends TestCase
         'App\Tasks\User\Rename\RenameToEpisodeOrder::afterBatch' => 'Removes the season folders the run emptied and produces no name.',
         'App\Tasks\User\Rename\RenameToEpisodeOrder::rename' => 'Checks file identity at a collision and produces no name.',
         'App\Tasks\User\Subtitles\RenameSubtitles::holdsAnotherFile' => 'Checks file identity at a collision and produces no name.',
+        'App\Tasks\User\Subtitles\SetLanguagesOfUndeterminedSubtitleFiles::holdsAnotherFile' => 'Checks file identity at a collision and produces no name.',
         'App\Web\Controllers\SettingsDirectoryController::createDirectory' => 'Creates a user-selected folder. Only the 255-byte component check applies.',
     ];
 

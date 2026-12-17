@@ -148,6 +148,19 @@ $releases = $view->releases;
             </div>
             <?= $shots->frameHtml('task-picker', 'The Run Task picker with every task grouped by kind') ?>
         </div>
+        <div class="row-split">
+            <div class="copy">
+                <h3>Files in use are left alone</h3>
+                <p>With Skip Files in Use on, a task skips a file that another program is still writing, converting, or playing, and picks it up on a later run. Each check has its own switch in the settings.</p>
+                <p>A task also waits while another Tabularr task is changing the same file, and works on it once that task is done.</p>
+                <ul>
+                    <li>A copy still arriving, told by its modified time and a read of its last second</li>
+                    <li>Files that Tdarr, Unmanic, or FileFlows are converting or have queued</li>
+                    <li>Videos playing in Plex, Jellyfin, or Emby, even paused</li>
+                </ul>
+            </div>
+            <?= $shots->frameHtml('file-use-checks', 'The File Use Checks section of the Tasks settings, with a switch for each check') ?>
+        </div>
         <div class="row-pair">
             <div class="feat"><?= $shots->frameHtml('ctx-runtask', 'The right-click menu with Run Task open') ?><h3>Run a task from any row</h3><p>Right-click a file, a season, or a whole show, and your pinned tasks are one step away.</p></div>
             <div class="feat"><?= $shots->frameHtml('staged', 'The Staged Files page with the outputs of four tasks waiting') ?><h3>Staged before it lands</h3><p>Set Finished Output to Always Wait, and a modified file waits on Staged Files, where you preview the changes, until you accept or reject it.</p></div>

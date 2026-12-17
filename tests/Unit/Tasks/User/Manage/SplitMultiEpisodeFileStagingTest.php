@@ -21,6 +21,7 @@ use App\MediaProcessing\Splitting\BlackScreenDetector;
 use App\MediaProcessing\Splitting\MediaSplitter;
 use App\MediaProcessing\Splitting\SplitSegmentNamer;
 use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\OutputFile;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
@@ -145,6 +146,24 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertSame('original', file_get_contents($outcome->outputs[2]->path));
         self::assertSame('segment 0', file_get_contents($outcome->outputs[0]->path));
         self::assertSame($this->season, dirname($outcome->outputs[0]->path));
+    }
+
+    /**
+     * A split installed at once keeps what its install could not finish in the row, such as a
+     * subtitle of the original that the trash would not take and that stays beside the parts, as
+     * a join's row does. Before, the row said only "Split into 2 parts".
+     */
+    public function testAFileTheInstallLeftInTheFolderIsNamedInTheRow(): void
+    {
+        $installer = $this->createMock(StagedOutputInstaller::class);
+        $installer->expects($this->once())->method('install')->willReturn(Result::successWithObject(
+            ProcessOutcome::changed()->withReport(FileReport::summary('Installed')->withDetail(FileReportDetail::text('Not moved to the trash: Show S01E01-E02.en.srt'))),
+        ));
+
+        $outcome = $this->split(autoAccept: true, installer: $installer);
+
+        self::assertSame('Split into 2 parts', $outcome->report?->summary);
+        self::assertContains('Not moved to the trash: Show S01E01-E02.en.srt', array_map(static fn(FileReportDetail $detail): string => $detail->text, $outcome->report->details));
     }
 
     /**

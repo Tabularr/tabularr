@@ -435,6 +435,31 @@ export async function discardEditsBeforeClose() {
     }));
 }
 
+/**
+ * Leaves step 2 for the list with `leave`, at once when the step holds nothing unsaved, and else
+ * only once the person chose Discard Edits, because Back drops the edits as closing does.
+ *
+ * @param {() => unknown} leave
+ * @returns {Promise<void>}
+ */
+export async function leaveStepAsking(leave) {
+    if (!hasUnsavedEdits()) {
+        leave();
+        return;
+    }
+    const discard = await confirmDialog({
+        title: "Discard your edits?",
+        message: "Going back discards the edits you have not saved.",
+        variant: "warning",
+        okLabel: "Discard Edits",
+        cancelLabel: "Keep Editing",
+        initialFocus: "cancel",
+    });
+    if (discard) {
+        leave();
+    }
+}
+
 /** The text boxes a press of Escape leaves rather than closing the dialog. */
 const TEXT_BOX = 'textarea, input:not([type]), input[type="text"], input[type="search"], input[type="number"]';
 

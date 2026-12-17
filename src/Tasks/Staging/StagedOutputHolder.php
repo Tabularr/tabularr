@@ -95,7 +95,7 @@ class StagedOutputHolder
             }
             $bytes += $size;
             // The Changes panel compares this probe with the original's stored MediaInfo.
-            $files[] = in_array($file->role, [StagedFileRole::InPlace, StagedFileRole::JoinedSidecar, StagedFileRole::PartSidecar], true)
+            $files[] = in_array($file->role, [StagedFileRole::InPlace, StagedFileRole::Beside, StagedFileRole::JoinedSidecar, StagedFileRole::PartSidecar], true)
                 ? $file
                 : $file->withProbe($this->prober->probe($file->tempPath));
         }
@@ -151,8 +151,9 @@ class StagedOutputHolder
      *
      * Open pages are not told, because the row is normally gone again a moment later, and
      * {@see StagedOutputRepository::idsBeingAccepted()} keeps Accept and Reject off it while its
-     * run is still working. A run without a job, a file without a row, and a row the database did
-     * not take give null, and the run installs without the record, as it did before.
+     * run is still working. A run without a job, a file without a row, a run that replaces a staged
+     * output of the file, and a row the database did not take give null, and the run installs
+     * without the record, as it did before.
      *
      * @param list<StagedFile> $files
      */
@@ -175,11 +176,11 @@ class StagedOutputHolder
                 $bytes += (int) @filesize(WindowsLongPath::forPhp($file->tempPath));
             }
         }
-        // The output this run replaces goes before the new one is recorded, which the database's
-        // one staged output per file needs, and after the new one exists. A row that cannot go
-        // keeps the run from recording, and the run installs without the record.
-        $replaced = $this->replacement->replacedFor($taskKey, $mediaFileId);
-        if ($replaced !== null && $this->replacement->retire($replaced)->log($this->resultHandler, __METHOD__)->isFailure()) {
+        // A run that replaces a staged output of this file installs without the record, because
+        // the database holds one staged output per file and the old one stays until the new one
+        // is in place, when {@see replacedByInstall()} retires it. An install that fails then
+        // leaves the person's waiting output and its row as they were.
+        if ($this->replacement->replacedFor($taskKey, $mediaFileId) !== null) {
             return null;
         }
         $staged = $this->stagedOutputs->stage(

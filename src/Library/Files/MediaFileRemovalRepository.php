@@ -919,6 +919,8 @@ class MediaFileRemovalRepository
      * scan discovers the files as new rather than restoring them from missing.
      *
      * A row's `media_file_trash_entries` entry stays, as {@see carryTrashRecordFacts()} left it.
+     * Its `media_file_checksums` row goes first, in the same statement run, because the checksum
+     * describes this version of the file alone and its foreign key refuses to outlive the row.
      *
      * An empty array is a success that does nothing and returns 0.
      *
@@ -934,6 +936,17 @@ class MediaFileRemovalRepository
         $total = 0;
         foreach (array_chunk($mediaFileIds, 500) as $chunk) {
             $run = SqlFragment::positional(count($chunk));
+
+            $checksums = $this->db->prepare("DELETE FROM media_file_checksums WHERE media_file_id IN ({$run->sql})");
+            if ($checksums === false) {
+                return Result::databaseFailure('deleteFilesByIds could not prepare the checksum delete: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+            }
+            foreach (array_values($chunk) as $i => $id) {
+                $checksums->bindValue($i + 1, $id, SQLITE3_INTEGER);
+            }
+            if ($checksums->execute() === false) {
+                return Result::databaseFailure('deleteFilesByIds could not delete the checksums: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+            }
 
             $stmt = $this->db->prepare("DELETE FROM media_files WHERE id IN ({$run->sql})");
             if ($stmt === false) {

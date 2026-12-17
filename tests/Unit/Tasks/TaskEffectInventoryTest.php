@@ -30,6 +30,7 @@ final class TaskEffectInventoryTest extends TestCase
         'CheckBrowserStreamSkips'         => 'report-only',
         'CheckKeyframeGaps'               => 'report-only',
         'CheckSubtitleLanguages'          => 'report-only',
+        'CheckFilesAgainstChecksums'      => 'report-only',
         'CheckVideoIntegrity'             => 'report-only',
         'CheckVideoTruncation'            => 'report-only',
         'CleanEmbeddedSubtitles'          => 'modifies',
@@ -79,8 +80,10 @@ final class TaskEffectInventoryTest extends TestCase
         'LockMetadataInPlex'                    => 'connected-apps',
         'MoveFiles'                       => 'modifies',
         'MoveToTrash'                     => 'modifies',
+        'NameTracksFromMediaInfo'         => 'modifies',
         'RebuildFrameCountMetadata'       => 'modifies',
         'RebuildTrackSizeMetadata'        => 'irreversible',
+        'RecordFileChecksums'             => 'report-only',
         'RemoveAssTagsFromEmbeddedSrt'    => 'modifies',
         'RemoveAssTagsFromSrtFiles'       => 'modifies',
         'RemoveAudioTracks'               => 'modifies',
@@ -94,6 +97,9 @@ final class TaskEffectInventoryTest extends TestCase
         'RenameFilesInMediaManager'         => 'renames',
         'RenameFiles'                     => 'renames',
         'RenameSubtitles'                 => 'renames',
+        'SetFileTitlesFromMediaTitles'    => 'modifies',
+        'SetLanguagesOfUndeterminedSubtitleFiles' => 'renames',
+        'SetLanguagesOfUndeterminedSubtitleTracks' => 'modifies',
         'RenameTemporaryEpisodeNames'     => 'renames',
         'RenameTitleFoldersFromTemplate'  => 'renames',
         'RenameToEpisodeOrder'            => 'renames',
@@ -193,7 +199,7 @@ final class TaskEffectInventoryTest extends TestCase
         sort($declared);
         sort($recording);
 
-        self::assertSame(['CleanTrackTitles', 'EditTracks'], $recording, 'the scan must find the tasks that record a track revert');
+        self::assertSame(['CleanTrackTitles', 'EditTracks', 'NameTracksFromMediaInfo', 'SetFileTitlesFromMediaTitles', 'SetLanguagesOfUndeterminedSubtitleTracks'], $recording, 'the scan must find the tasks that record a track revert');
         self::assertSame($recording, $declared, 'fileHistoryRestores says Restore in File History writes the in-place edits of a run back, which it does for the tasks that record their track properties.');
     }
 

@@ -96,7 +96,7 @@ The run takes every one of these choices with the step's options. *Clear the Cho
 
 ### Close with unsaved edits
 
-Your choices and edits, and the cues you change in *Edit*, wait until you apply them. Esc or *Close* on a step that holds any asks first: *Discard Edits* closes the dialog and drops them, and *Keep Editing* takes you back to where you were. Esc in a text box only leaves the box, and in a cue's box of *Edit* it also puts back what the box held.
+Your choices and edits, and the cues you change in *Edit*, wait until you apply them. Esc or *Close* on a step that holds any asks first: *Discard Edits* closes the dialog and drops them, and *Keep Editing* takes you back to where you were. *Back* asks the same before it returns to the list of subtitles. Esc in a text box only leaves the box, and in a cue's box of *Edit* it also puts back what the box held.
 
 ### Save again soon after
 
@@ -122,7 +122,7 @@ Under its rows, *Label* lists the number, start time, and text of each cue of th
 
 The options of *Clean* and *Fix* are those of their tasks, and the result updates as you change one, while the options panel stays scrolled where it was. An option under a master switch, such as *Merge Fast Cues* under *Merge and Split Cues*, is folded away while its master switch is off, and so is *More Options* when every option in it is, as for *Clean* while *Advertisements* is off. A button that would do nothing is turned off, with the reason when you point at it: *Apply* while no checked subtitle would change, as for a subtitle that needs no cleaning, and a chip whose kind of cue has none to show.
 
-With {setting:tasks.default_finished_output} at *Always Wait*, a note beside *Apply* says each new file will wait in [Staged Files](/manual/tasks/staged-files). *Open in Edit Subtitles*, on a row in [Staged Files](/manual/tasks/staged-files#adjust-a-tasks-output) of a task that cleans, fixes, or retimes subtitles, opens this dialog on the row's original, on that task's step with the options of its run. Its *Apply* runs the task again, and the note beside *Apply* says the new file takes the place of the output that waits in *Staged Files*. An action that writes no new file, such as a *Label* change in an MKV, takes effect at once.
+With {setting:tasks.default_finished_output} at *Always Wait*, a note beside *Apply* says each new file will wait in [Staged Files](/manual/tasks/staged-files). *Open in Edit Subtitles*, on a row in [Staged Files](/manual/tasks/staged-files#adjust-a-tasks-output) of a task that cleans, fixes, retimes, or covers subtitles, opens this dialog on the row's original, on that task's step with the options of its run. Its *Apply* runs the task again, and the note beside *Apply* says the new file takes the place of the output that waits in *Staged Files*. An action that writes no new file, such as a *Label* change in an MKV, takes effect at once.
 
 ### Watch the result
 

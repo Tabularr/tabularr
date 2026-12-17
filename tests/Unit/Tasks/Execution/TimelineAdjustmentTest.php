@@ -249,7 +249,13 @@ final class TimelineAdjustmentTest extends TestCase
     {
         $staged = self::createStub(StagedOutputRepository::class);
         $staged->method('find')->willReturn(Result::successWithNullableObject($row, StagedOutput::class));
-        $staged->method('listWaiting')->willReturn(Result::successWithArray($waiting && $row !== null ? [$row] : []));
+        // The file menu asks for the file's own row, because reading every waiting row on each
+        // menu open took 0.9 s and ran out of memory with 20,000 rows waiting on a lab guest.
+        $staged->method('listWaiting')->willReturn(Result::databaseFailure('Every waiting row was read.'));
+        $staged->method('findWaitingFor')->willReturnCallback(static fn(string $taskKey, int $mediaFileId): Result => Result::successWithNullableObject(
+            $waiting && $row !== null && $row->taskKey === $taskKey && $row->mediaFileId === $mediaFileId ? $row : null,
+            StagedOutput::class,
+        ));
         $staged->method('idsBeingAccepted')->willReturn(Result::successWithArray([]));
         $history = self::createStub(TaskFileHistoryRepository::class);
         $history->method('findLatestTimelineJob')->willReturn(Result::successWithInt(9));

@@ -588,14 +588,7 @@ class TaskHandler
         if ($firstScanPending !== []
             && Cast::toBool($input[TaskFirstScanGate::NOTICE_INPUT] ?? false)
             && !Cast::toBool($input[TaskFirstScanGate::ACKNOWLEDGED_INPUT] ?? false)) {
-            return Result::successWithArray([
-                'job_id' => 0,
-                'task_key' => $taskKey,
-                'first_scan_notice' => [
-                    'message' => TaskFirstScanGate::noticeMessage($firstScanPending),
-                    'libraries' => $firstScanPending,
-                ],
-            ], 'The launch waits for the first-scan notice to be answered.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return TaskFirstScanGate::noticeAnswer($taskKey, $firstScanPending);
         }
 
         // Nothing below refuses the launch, so a work folder created here always gets its

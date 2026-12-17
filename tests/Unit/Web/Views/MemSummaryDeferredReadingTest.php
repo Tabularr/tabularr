@@ -66,6 +66,7 @@ final class MemSummaryDeferredReadingTest extends TestCase
             new HostResources($this->absentProcRoot, $this->absentProcRoot),
             new AppProcessTableCache($this->tableCacheFile),
             new \App\Core\Utils\ResultHandler(self::createStub(\App\Core\Logging\LoggerInterface::class)),
+            self::createStub(\App\Core\Diagnostics\TaskWorkerRuns::class),
         );
     }
 

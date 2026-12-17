@@ -443,6 +443,7 @@ final class TaskRegistryTest extends TestCase
  * profile. See testMetadataProfileTasksAreDeclaredWithTheirVerb().
  */
     private const array METADATA_TASK_VERBS = [
+        \App\Tasks\User\Check\RecordFileChecksums::class => 'recorded',
         AddReleaseGroupTags::class                    => 'tagged',
         AddStreamingServiceTags::class                => 'tagged',
         AddToMediaManager::class                 => 'added',
@@ -493,6 +494,7 @@ final class TaskRegistryTest extends TestCase
         RenameFilesInMediaManager::class => 'renamed',
         RenameFiles::class               => 'renamed',
         RenameSubtitles::class           => 'renamed',
+        \App\Tasks\User\Subtitles\SetLanguagesOfUndeterminedSubtitleFiles::class => 'renamed',
         RenameTemporaryEpisodeNames::class                 => 'renamed',
         \App\Tasks\User\Rename\RenameToEpisodeOrder::class  => 'renamed',
         ShortenFilenames::class          => 'renamed',
