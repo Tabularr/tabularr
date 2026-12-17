@@ -2922,6 +2922,9 @@
         "trigger-wizard": {
             "label": "Add Trigger"
         },
+        "trim-at-the-joins": {
+            "label": "Trim at the Joins"
+        },
         "unlink-tag": {
             "label": "Unlink"
         },
@@ -3932,7 +3935,6 @@
         "Write .plexmatch Files",
         "Write Again",
         "action",
-        "adjustment",
         "applyLabel",
         "button",
         "button-icon",
@@ -4188,6 +4190,9 @@
         "Keep This New track",
         "Keep This Track",
         "Keep This Part",
+        "Play Around the Mark",
+        "Add Mark",
+        "Remove Mark",
         "Play Around the Cut",
         "Add Cut",
         "Remove Cut",

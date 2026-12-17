@@ -40,8 +40,10 @@ import {
     applyManualOverrides,
     clearPresetBase,
     cycleFlagDecision,
+    handEditsFromPlan,
     recordManualOverride,
     releaseHeldChanges,
+    restoreManualState,
     restoreSourceBaseline,
     setPresetBase,
     settleReachesTrackList,
@@ -57,6 +59,7 @@ import {collectPlan, installTrackRows} from "app/track-editor-rows";
 import {hiddenHandEdits, hiddenHandEditsText, installTrackFileFilter, leftOutFiles, shownFileIds} from "app/track-editor-filter";
 import {appliedDraft, isUnsavedKey} from "app/track-editor-drafts";
 import {appliedPresets, installPresetOrdering, selectedPresetIds, syncPresetControls} from "app/track-editor-presets";
+import {getCombobox} from "app/combobox";
 
 let presetApplyTimer = null;
 let presetApplyGeneration = 0;
@@ -661,6 +664,42 @@ function discardEditsBeforeClose() {
     });
 }
 
+/**
+ * Opens a dialog that Open in Edit Tracks opened on an output waiting in Staged Files with the
+ * presets of the run that staged it, and lays the run's plan for the video over them as hand
+ * edits, so the tracks show the edit the output holds. It runs once per dialog, after the
+ * baseline is taken, so Reset still returns to the video as it is.
+ *
+ * @param {HTMLElement} root
+ */
+async function openOnStagedOutput(root) {
+    const script = root.querySelector("script[data-et-opening]");
+    if (!(script instanceof HTMLScriptElement) || root.dataset.openingApplied === "1") {
+        return;
+    }
+    root.dataset.openingApplied = "1";
+    /** @type {*} */
+    let opening = null;
+    try {
+        opening = JSON.parse(script.textContent || "null");
+    } catch {
+        return;
+    }
+    const ids = Array.isArray(opening?.preset_ids) ? opening.preset_ids.map(String) : [];
+    if (ids.length > 0) {
+        getCombobox("et-preset-combo")?.setValue(ids, true);
+        syncPresetControls();
+    }
+    await previewEditTracksPresets();
+    if (opening?.plan_entry && Array.isArray(opening.plan_entry.tracks)) {
+        restoreManualState(handEditsFromPlan(opening.plan_entry));
+        await previewEditTracksPresets();
+    }
+    if (typeof opening?.notice === "string" && opening.notice !== "") {
+        setStatus(opening.notice, false);
+    }
+}
+
 function installPresetPreview() {
     const initialize = () => {
         const root = document.getElementById("edit-tracks-root");
@@ -669,6 +708,7 @@ function installPresetPreview() {
             // Reset returns to this snapshot. It is taken once per dialog, before any edit, and
             // a later settle keeps it.
             initializeEditTracksBaseline(root);
+            void openOnStagedOutput(root);
             syncApplyState();
             const backdrop = root.closest(".modal-backdrop");
             if (backdrop instanceof HTMLElement) {
@@ -1083,9 +1123,12 @@ async function submitEditTracks(button) {
 
     const askConnections = askConnectionsChecked();
     const renameInMediaManager = renameInMediaManagerChecked();
+    const replaces = Number(root.dataset.replacesStaged || 0);
     const resp = await requestJson("/partials/ctx-dialog/edit-tracks", {json: {
             plan: plan,
             presets: appliedPresets(),
+            // Opened from an output waiting in Staged Files, the run replaces it.
+            ...(replaces > 0 ? {replaces_staged: replaces} : {}),
             convert_to_mkv: convertsUnsupported(),
             // An absent element reads as true, because the server's default skips a file
             // being written and a markup change does not disarm it without a word.

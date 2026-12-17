@@ -108,6 +108,7 @@ class TaskDefinition
      * @param array<string, list<ExternalTool>> $toolsFor The tools the task runs for some files only, keyed by those files.
      * @param Schedulable|null $schedulable Whether a person's own schedule may run the task, or null when the definition gives no answer.
      * @param Triggerable|null $triggerable Whether a trigger may start the task, or null when the definition gives no answer.
+     * @param StagedAdjustment|list<StagedAdjustment>|null $stagedAdjustment The adjustments a staged output offers, one button each.
      */
     public function __construct(
         private readonly string $key,
@@ -187,7 +188,7 @@ class TaskDefinition
         private readonly ?string $providerType = null,
         private readonly ?TaskEffect $systemEffect = null,
         private readonly ?ConnectionChange $mediaServerChange = null,
-        private readonly ?StagedAdjustment $stagedAdjustment = null,
+        private readonly StagedAdjustment|array|null $stagedAdjustment = null,
     ) {
         $this->requiredTools = array_values(array_filter(
             $requiredTools,
@@ -525,17 +526,29 @@ class TaskDefinition
     }
 
     /**
-     * The adjustment this task's staged output offers, as its #[Task] attribute declares it, or
-     * null for a task that stages nothing. A task that stages output and declares none offers
-     * None, which StagedAdjustmentDeclarationTest keeps from happening to a built-in task.
+     * The adjustments this task's staged output offers, one button each in the order its #[Task]
+     * attribute declares them, or none for a task that stages nothing. A task that stages output and
+     * declares none offers None, which StagedAdjustmentDeclarationTest keeps from happening to a
+     * built-in task.
+     *
+     * @return list<StagedAdjustment>
      */
-    public function stagedAdjustment(): ?StagedAdjustment
+    public function stagedAdjustments(): array
     {
         if (!$this->stagesOutput) {
-            return null;
+            return [];
         }
+        $declared = $this->stagedAdjustment ?? new StagedAdjustment(StagedAdjustmentKind::None);
 
-        return $this->stagedAdjustment ?? new StagedAdjustment(StagedAdjustmentKind::None);
+        return $declared instanceof StagedAdjustment
+            ? [$declared]
+            : array_values(array_filter($declared, static fn(mixed $adjustment): bool => $adjustment instanceof StagedAdjustment));
+    }
+
+    /** The adjustment of kind `$kind` this task's staged output offers, or null when it offers none of that kind. */
+    public function stagedAdjustmentOf(StagedAdjustmentKind $kind): ?StagedAdjustment
+    {
+        return array_find($this->stagedAdjustments(), static fn(StagedAdjustment $adjustment): bool => $adjustment->kind === $kind);
     }
 
     /** Whether this task's own #[Task] attribute names the adjustment its staged output offers. */
@@ -1070,7 +1083,7 @@ class TaskDefinition
             'requires_plan'                 => $this->requiresPlan,
             'writes_files'                  => $this->writesFiles,
             'stages_output'                 => $this->stagesOutput,
-            'staged_adjustment'             => $this->stagedAdjustment()?->toArray(),
+            'staged_adjustments'            => array_map(static fn(StagedAdjustment $adjustment): array => $adjustment->toArray(), $this->stagedAdjustments()),
             'task_picker_eligible'          => $this->isTaskPickerEligible(),
             'targets_table_view'            => $this->targetsTableView,
             'fixed_target'                  => $this->fixedTarget,

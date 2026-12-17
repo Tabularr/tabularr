@@ -22,6 +22,7 @@ use App\MediaManager\MediaManagerUpdateOptionsResolver;
 use App\MediaServer\Notify\AskConnectionsOptionsResolver;
 use App\MediaServer\Notify\MediaServerNotifyOptionsResolver;
 use App\MediaTable\Presets\UiPresetRepository;
+use App\Tasks\Execution\EditorAdjustment;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskPresetRepository;
 use App\Tasks\Execution\TaskRegistry;
@@ -77,8 +78,12 @@ final class TrackEditorControllerTest extends TestCase
     private Config&Stub $config;
     private MediaInfoRepository&Stub $mediainfoRepository;
 
+    /** @var EditorAdjustment&Stub */
+    private EditorAdjustment $editorAdjustment;
+
     protected function setUp(): void
     {
+        $this->editorAdjustment = self::createStub(EditorAdjustment::class);
         $this->viewRenderer = $this->createMock(ViewRenderer::class);
         $this->taskHandler = $this->createMock(TaskHandler::class);
         $this->mediaFileRepository = self::createStub(MediaFileRepository::class);
@@ -176,6 +181,7 @@ final class TrackEditorControllerTest extends TestCase
             new TaskRegistry(),
             new TrackSourceMatcher(new TrackLanguageNormalizer(new LanguageUtils())),
             new StagedOutputNote($this->config, new TaskRegistry()),
+            $this->editorAdjustment,
         );
     }
 
@@ -249,6 +255,65 @@ final class TrackEditorControllerTest extends TestCase
         $response = $this->controller->editTracksLaunch(new Request('POST', '/', body: ['plan' => $plan, 'convert_to_mkv' => true]));
         self::assertSame(200, $response->getStatusCode());
         self::assertSame([['convert_to_mkv' => true]], $launched, 'the yes is the task option of the run');
+    }
+
+    /**
+     * Apply in a dialog Open in Edit Tracks opened names the staged row it replaces, and its new
+     * output waits in Staged Files beside the others, as Open in Edit Subtitles does.
+     */
+    public function testALaunchThatReplacesAStagedOutputWaitsInStagedFiles(): void
+    {
+        $path = 'C:/library/movie.mkv';
+        $this->mediaFileRepository->method('findFileById')->willReturn(FileLookup::found(new \App\Library\Models\MediaFile(1, 10, 1, $path, 'movie.mkv', 'mkv', 1, null, 1, null, null, '2026-01-01 00:00:00', 'en')));
+        $this->mediainfoRepository->method('findRecordByMediaFileId')->willReturn(Result::successWithObject(new \App\MediaInfo\Models\MediaInfoRecord(
+            audioTracks: [new \App\MediaInfo\Models\MediaInfoAudio(streamOrder: 1, default: true)],
+        )));
+        $plan = [
+            'version' => 2,
+            'entries' => [['media_file_id' => 1, 'path' => $path, 'container' => 'mkv', 'tracks' => [[
+                'source_stream_order' => 1, 'uid' => null, 'stream_kind' => 'audio', 'language_edit' => 'fre',
+                'title_edit' => ['operation' => 'leave', 'value' => null], 'flags' => [],
+            ]], 'source' => [['source_stream_order' => 1, 'uid' => null, 'stream_kind' => 'audio', 'language' => '', 'title' => '']]]],
+        ];
+        $launched = [];
+        $this->taskHandler->method('launch')->willReturnCallback(static function (array $input) use (&$launched): Result {
+            $launched[] = $input;
+
+            return Result::successWithArray(['job_id' => 1]);
+        });
+
+        $response = $this->controller->editTracksLaunch(new Request('POST', '/', body: ['plan' => $plan, 'replaces_staged' => 7]));
+
+        self::assertSame(200, $response->getStatusCode(), $response->getBody());
+        self::assertSame([7], $launched[0][\App\Tasks\Jobs\TaskJob::REPLACES_STAGED_OPTION] ?? null);
+        $options = $launched[0]['options'] ?? null;
+        self::assertIsArray($options);
+        self::assertSame('always-wait', $options['finished_output'] ?? null);
+    }
+
+    /** A dialog opened from a staged row opens on its video with the run's presets and plan, and its Apply names the row. */
+    public function testADialogOpenedFromAStagedOutputOpensOnItsVideoWithTheRunsPresetsAndPlan(): void
+    {
+        $entry = ['media_file_id' => 1, 'tracks' => []];
+        $this->editorAdjustment->method('forStaged')->willReturn(Result::successWithArray([
+            'staged_id' => 7, 'editor' => 'track-editor', 'step' => '', 'video_ids' => [1], 'folder' => '', 'opened_ids' => [], 'opened_keys' => [],
+            'options' => [], 'preset_ids' => [5], 'plan_entry' => $entry, 'notice' => '',
+        ]));
+        $rendered = [];
+        $this->viewRenderer->method('render')->willReturnCallback(static function (string $view, array $data) use (&$rendered): string {
+            $rendered = $data;
+
+            return 'dialog';
+        });
+        $this->mediaFileRepository->method('findFileById')->willReturn(FileLookup::found(new \App\Library\Models\MediaFile(1, 10, 1, 'C:/library/movie.mkv', 'movie.mkv', 'mkv', 1, null, 1, null, null, '2026-01-01 00:00:00', 'en')));
+        $this->mediainfoRepository->method('findRecordByMediaFileId')->willReturn(Result::successWithNullableObject(null, MediaInfoRecord::class));
+        $this->uiPresetRepository->method('getTrackTitleFormats')->willReturn(Result::successWithArray([]));
+
+        $this->controller->editTracksDialogPartial(new Request('GET', '/x', ['staged_id' => '7']));
+
+        self::assertSame(7, $rendered['replacesStaged'] ?? null);
+        self::assertSame(['preset_ids' => ['5'], 'plan_entry' => $entry, 'notice' => ''], $rendered['opening'] ?? null);
+        self::assertTrue($rendered['stagesOutput'] ?? null);
     }
 
     public function testDialogPartialRendersErrorWhenFolderOutsideTitleTree(): void

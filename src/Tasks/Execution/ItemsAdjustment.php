@@ -157,8 +157,8 @@ class ItemsAdjustment
             return self::refusal(PathNormalizer::baseName($row->sourcePath) . ' is being installed now, so it cannot be adjusted.');
         }
         $definition = $this->taskRegistry->get($row->taskKey);
-        $declared = $definition?->stagedAdjustment();
-        if ($definition === null || $declared === null || $declared->kind !== StagedAdjustmentKind::ChooseItems) {
+        $declared = $definition?->stagedAdjustmentOf(StagedAdjustmentKind::ChooseItems);
+        if ($definition === null || $declared === null) {
             return self::refusal(($definition?->getLabel() ?? 'This task') . ' offers no items to choose.');
         }
         $items = self::itemsOf($row->report->adjustment ?? []);

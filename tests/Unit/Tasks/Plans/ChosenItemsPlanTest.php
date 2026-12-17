@@ -53,4 +53,34 @@ final class ChosenItemsPlanTest extends TestCase
         self::assertTrue($result->isFailure());
         self::assertSame('A plan entry lists its items, each with an ID and whether it is kept, and each ID once.', $result->getMessage());
     }
+
+    public function testAJoinsEntryCarriesTheStretchesToCutOut(): void
+    {
+        $plan = self::assertSucceeded(ChosenItemsPlan::fromArray(['version' => 1, 'entries' => [[
+            'media_file_id' => 40, 'path' => '/movies/Film/Film pt1.mkv', 'items' => [['id' => 'part:1', 'kept' => true]], 'trims_ms' => [[300000, 320000], [610000, 630000]],
+        ]]]));
+
+        $entry = $plan->entries()[0];
+        self::assertInstanceOf(ChosenItemsEntry::class, $entry);
+        self::assertSame([[300000, 320000], [610000, 630000]], $entry->trimsMs);
+    }
+
+    /** @return iterable<string, array{array<mixed>}> */
+    public static function badTrims(): iterable
+    {
+        yield 'an end before its start' => [[[320000, 300000]]];
+        yield 'two that overlap' => [[[300000, 320000], [310000, 330000]]];
+        yield 'out of order' => [[[600000, 610000], [300000, 320000]]];
+        yield 'not a pair' => [[[300000]]];
+    }
+
+    /** @param array<mixed> $trims */
+    #[DataProvider('badTrims')]
+    public function testStretchesThatAreNotInOrderAndApartAreRefused(array $trims): void
+    {
+        $result = ChosenItemsPlan::fromArray(['version' => 1, 'entries' => [['media_file_id' => 40, 'path' => '/tv/a.mkv', 'items' => [['id' => 'part:1', 'kept' => true]], 'trims_ms' => $trims]]]);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame('A plan entry lists each stretch to cut out as a start and a later end in milliseconds, in order and apart.', $result->getMessage());
+    }
 }

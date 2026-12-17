@@ -109,6 +109,10 @@ class SubtitleAdDetector
                     $subtitleFile->getCleanerData()->addTrimmedLine($line, $kept);
                 } else {
                     $subtitleFile->getCleanerData()->addPurgeBlock($line);
+                    // A score of exactly the threshold is the cleaner's closest call.
+                    if ($line->getCleanerData()->getRegexMatches() === $purgeThreshold) {
+                        $subtitleFile->getCleanerData()->addThresholdRemoval($line);
+                    }
                 }
                 continue;
             }

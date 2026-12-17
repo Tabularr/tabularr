@@ -198,6 +198,126 @@ class PartJoiner
     }
 
     /**
+     * Cuts the stretches `$trimsMs` out of the joined file, for Trim at the Joins, into a new temp
+     * file beside the parts, and discards the old one. Each stretch is a start and an end in
+     * milliseconds of the parts joined whole. mkvmerge copies the streams and cuts only before a
+     * keyframe, so each stretch kept starts and ends on the first keyframe at or after the time
+     * asked, which ffprobe reads first and the join keeps in {@see JoinedParts::$kept}, and the
+     * joined subtitles are cut at the same times. The chapters move with the stretches, a chapter
+     * in a stretch cut out to where the next stretch kept starts. A trim that fails leaves the
+     * join as it was and its temp file in place.
+     *
+     * @param non-empty-list<string> $paths The parts, for where the new temp file goes.
+     * @param list<array{int, int}> $trimsMs
+     * @return Result<JoinedParts>
+     */
+    public function trim(JoinedParts $joined, array $paths, array $trimsMs): Result
+    {
+        $kept = [];
+        $at = 0.0;
+        foreach ($trimsMs as [$fromMs, $toMs]) {
+            if ($fromMs / 1000 > $at) {
+                $kept[] = [$at, $fromMs / 1000];
+            }
+            $at = max($at, $toMs / 1000);
+        }
+        if ($at < $joined->durationSeconds) {
+            $kept[] = [$at, $joined->durationSeconds];
+        }
+        $landed = [];
+        foreach ($kept as [$from, $to]) {
+            $start = $this->keyframeAtOrAfter($joined->tempPath, $from, $joined->durationSeconds);
+            $end = $this->keyframeAtOrAfter($joined->tempPath, $to, $joined->durationSeconds);
+            if ($start->isFailure() || $end->isFailure()) {
+                return Result::commandFailure('Could not read the keyframes of the joined file')->withCause($start->isFailure() ? $start : $end);
+            }
+            if ($end->getValue() - $start->getValue() > 0.0005) {
+                $landed[] = [$start->getValue(), $end->getValue()];
+            }
+        }
+        if ($landed === []) {
+            return Result::invalidArgumentFailure('Every stretch of the joined file would be cut out, so nothing is left to keep.', LogLevel::Notice)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $chapters = $this->chapterXmlOf($joined->tempPath, $joined->tempPath)->log($this->resultHandler, __METHOD__);
+        if ($chapters->isFailure()) {
+            return $chapters;
+        }
+        $tempResult = $this->outputTemps->forSources($paths, 'mkv')->log($this->resultHandler, __METHOD__);
+        if ($tempResult->isFailure()) {
+            return $tempResult;
+        }
+        $temp = $tempResult->getValue();
+        $ranges = [];
+        foreach ($landed as $index => [$from, $to]) {
+            $ranges[] = ($index === 0 ? '' : '+') . self::clock($from) . '-' . self::clock($to);
+        }
+        $command = $this->toolPaths->commandLine(ExternalTool::MkvMerge)
+            ->with('-o', $temp, '--split', 'parts:' . implode(',', $ranges), '--no-chapters', $joined->tempPath);
+        $execResult = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
+        if ($execResult->isFailureOrNoOp() || !is_file(WindowsLongPath::forPhp($temp))) {
+            $this->discard($temp);
+            return Result::commandFailure('mkvmerge could not cut the stretches out of the joined file')->withCause($execResult);
+        }
+
+        $expected = array_sum(array_map(static fn(array $stretch): float => $stretch[1] - $stretch[0], $landed));
+        $output = $this->recordOf($temp);
+        $duration = $output === null ? 0.0 : self::lengthOf($output);
+        if ($output === null || abs($duration - $expected) > self::SECONDS_OFF_PER_PART * count($landed)) {
+            $this->discard($temp);
+            return Result::logicFailure(sprintf(
+                'The trimmed file is %s long and the stretches kept are %s together',
+                DurationFormatter::position($duration),
+                DurationFormatter::position($expected),
+            ))->withCategory(LogCategory::forClass(self::class));
+        }
+        $trimmed = $joined->trimmedTo($temp, $landed, $duration);
+        if (trim($chapters->getValue()) !== '') {
+            $file = $temp . self::CHAPTER_FILE_SUFFIX;
+            $saved = $this->fileTransfer->writeFile($file, JoinedChapters::moved($chapters->getValue(), $trimmed->outputTime(...)), TransferOptions::labeled('joined-chapters'))
+                ->log($this->resultHandler, __METHOD__);
+            $edited = $saved->isFailure() ? $saved : $this->execCommand
+                ->run($this->toolPaths->commandLine(ExternalTool::MkvPropEdit)->with($temp, '--chapters', $file))
+                ->log($this->resultHandler, __METHOD__);
+            $this->delete($file);
+            if ($edited->isFailureOrNoOp()) {
+                $this->discard($temp);
+                return Result::commandFailure('Could not write the chapters of the trimmed file')->withCause($edited);
+            }
+        }
+        $this->discard($joined->tempPath);
+
+        return Result::successWithObject($trimmed, 'Cut ' . count($trimsMs) . ' stretches out of the joined file.', LogLevel::Debug);
+    }
+
+    /**
+     * The first keyframe at or after `$seconds` in the video of `$path`, or `$seconds` itself at the
+     * start or the end of the file, where the stream begins or ends.
+     *
+     * @return Result<float>
+     */
+    private function keyframeAtOrAfter(string $path, float $seconds, float $duration): Result
+    {
+        if ($seconds <= 0.0005 || $seconds >= $duration - 0.0005) {
+            return Result::successWithFloat($seconds <= 0.0005 ? 0.0 : $duration);
+        }
+        $read = $this->ffprobe->keyframeTimes($path, $seconds - 1.0, $seconds + 30.0)->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $found = array_find($read->getValue()['times'], static fn(float $time): bool => $time >= $seconds - 0.0005);
+
+        return Result::successWithFloat($found === null ? min($duration, $seconds) : min($duration, $found));
+    }
+
+    /** A time as mkvmerge reads it in a split, in whole milliseconds, such as "600000ms". */
+    private static function clock(float $seconds): string
+    {
+        return (int) round($seconds * 1000) . 'ms';
+    }
+
+    /**
      * The options that leave out of each later part the attachments an earlier part has too, such as
      * the cover of every part of an MP4. mkvmerge itself drops only one with the same UID.
      *
