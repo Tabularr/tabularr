@@ -42,6 +42,7 @@ use App\Library\Restore\FileRestoreService;
 use App\Library\Restore\RestoreCompletionQueue;
 use App\Library\Restore\RestoredSidecars;
 use App\Library\Restore\TrashSourceResolver;
+use App\Library\Restore\WaitingOutputs;
 use App\Library\Scanner\EdgeHashReader;
 use App\Library\Services\LiveFileRegistrar;
 use App\Library\Services\ProcessedFileLineageService;
@@ -92,6 +93,8 @@ final class FileRestoreServiceTest extends TestCase
 
     /** The NFO files a video's restore puts back, a stub that puts back none unless a test sets it. */
     private ?\App\Library\Restore\RestoredNfoFiles $nfoFiles = null;
+
+    private ?WaitingOutputs $waitingOutputs = null;
 
     private string $tempDir;
     private string $libraryDir;
@@ -557,6 +560,34 @@ final class FileRestoreServiceTest extends TestCase
         self::assertTrue($restored->isFailure());
         self::assertSame('This file cannot be restored: the safety policy "Keep it" protects the file it would replace.', $restored->getMessage());
         self::assertSame(['CURRENT', 'ORIGINAL'], [file_get_contents($originalPath), file_get_contents($trashedPath)]);
+    }
+
+    /**
+     * A version whose live successor stands at another path, with an output made from it waiting
+     * in Staged Files, stays in the trash, and the successor stays where it is, because setting it
+     * aside would leave that output with no original to replace.
+     */
+    public function testASuccessorWhoseOutputWaitsInStagedFilesRefusesTheRestore(): void
+    {
+        $db = $this->freshDb();
+        $itemId = $this->seedChain($db, $this->tempDir . '/Series/Show');
+        $trashedPath = $this->trashDir . '/MoveToTrash/a.avi';
+        mkdir(dirname($trashedPath), 0777, true);
+        file_put_contents($trashedPath, 'ORIGINAL');
+        $successorPath = $this->libraryDir . '/a.mkv';
+        file_put_contents($successorPath, 'REPLACEMENT');
+        $versionId = $this->insertFile($db, $itemId, $this->libraryDir . '/a.avi', deletedAt: $this->now, reason: DeleteReason::PROCESSED, trashedPath: $trashedPath);
+        $successorId = $this->insertFile($db, $itemId, $successorPath);
+        $this->seedReplacementEvent($db, $versionId, $successorId);
+        $waiting = self::createStub(WaitingOutputs::class);
+        $waiting->method('refusalFor')->willReturnCallback(static fn(string $path): ?string => basename($path) === 'a.mkv' ? 'The output of Add Stereo AAC Track is waiting.' : null);
+        $this->waitingOutputs = $waiting;
+
+        $result = $this->service()->restore($versionId, TrashFolder::of('FileRestoreSystemTask'));
+
+        self::assertTrue($result->isFailure());
+        self::assertSame('The output of Add Stereo AAC Track is waiting.', $result->getMessage());
+        self::assertSame([false, true, true], [is_file($this->libraryDir . '/a.avi'), is_file($trashedPath), is_file($successorPath)]);
     }
 
     /**
@@ -1550,6 +1581,7 @@ final class FileRestoreServiceTest extends TestCase
             self::noJoinedSubtitle(),
             new EdgeHashReader(new \App\Library\Scanner\EdgeHashProcessor($logger), $resultHandler),
             $this->nfoFiles ?? self::createStub(\App\Library\Restore\RestoredNfoFiles::class),
+            $this->waitingOutputs ?? self::createStub(WaitingOutputs::class),
         );
     }
 

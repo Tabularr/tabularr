@@ -650,7 +650,7 @@ so rather than one that names the option.
   run's extensions, unless a person changed them. A saved list that holds the default counts as
   unchanged.
 - The plan marks each entry it converts with `converts`, so the launch and the run count them, and
-  the run leaves out those whose last output waits in Staged Files.
+  the run leaves out those whose last output waits in Staged Files, its own or another task's.
 - Schedules and triggers hold no options, so a preset carries the option beside its recipe, as
   `convert_to_mkv` in its stored options. One converting preset turns it on for the run, unless the
   launch posts the option itself. Export and Copy JSON hold the recipe alone and leave it out.

@@ -18,6 +18,7 @@ use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskOptionApplier;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Staging\WaitingOutputCheck;
 use Override;
 
 /**
@@ -31,6 +32,7 @@ final class FileRestoreSystemTask implements ExecutableTask
         private readonly ResultHandler $resultHandler,
         private readonly TaskRunOptions $taskRunOptions,
         private readonly TaskOptionApplier $optionApplier,
+        private readonly WaitingOutputCheck $waitingOutputs,
     ) {}
 
     /** @return Result<null> */
@@ -56,6 +58,13 @@ final class FileRestoreSystemTask implements ExecutableTask
         $applied = $this->optionApplier->apply([], $context->getConfig())->log($this->resultHandler, __METHOD__);
         if ($applied->isFailure()) {
             return $applied;
+        }
+
+        // The version goes back to its own path, where the live file it replaces stands, and an
+        // in-place track edit is written back into that file, which the restore service never sees.
+        $refusal = $this->waitingOutputs->refusalFor((string) $context->getPrimaryPath());
+        if ($refusal !== null) {
+            return Result::invalidArgumentFailure($refusal, LogLevel::Warning);
         }
 
         // A file the restore moves out of the way goes to this task's folder of the trash.

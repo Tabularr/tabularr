@@ -100,6 +100,7 @@ enum TaskMonitorRowStatus: string
             in_array($status, ['failed', 'errored'], true)                 => self::Failed,
             $effect === 'deferred'                                         => self::Deferred,
             $status === 'skipped' && $report?->summary === FileReport::REASON_STAGED => self::WaitingInStaged,
+            $status === 'skipped' && $report?->code === FileReport::CODE_STAGED_BY_OTHER_TASK => self::WaitingInStaged,
             $status === 'skipped' && $report?->code === FileReport::CODE_REJECTED    => self::Rejected,
             $status === 'skipped'                                          => self::Skipped,
             $effect === 'staged'                                           => self::Staged,

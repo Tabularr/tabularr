@@ -37,6 +37,12 @@ final readonly class FileReport
     public const string REASON_PROCESSED = 'Already processed by this task';
     public const string REASON_FILTERED = 'Excluded by the filter';
     public const string REASON_STAGED = 'Output is waiting in Staged Files';
+    /**
+     * Why a task that changes files passes over a file whose output from another task waits, with
+     * that task's name, because the change would leave the waiting output with no original to
+     * replace.
+     */
+    public const string REASON_STAGED_BY_OTHER_TASK = 'The output of %s is waiting in Staged Files, so accept or reject it first';
     public const string REASON_RUN_TIME_LIMIT = 'Not reached before the time limit per run';
     public const string REASON_OUTSIDE_LIBRARY = 'Outside every library';
     public const string REASON_GONE_BEFORE_CHANGE = 'Moved or deleted before the change started';
@@ -56,6 +62,9 @@ final readonly class FileReport
 
     /** The code of a skip the user asked for by rejecting the file's staged output. */
     public const string CODE_REJECTED = 'rejected';
+
+    /** The code of a skip because the output of another task waits for the file in Staged Files. */
+    public const string CODE_STAGED_BY_OTHER_TASK = 'staged_by_other_task';
 
     /** The code of a dry run's file whose NFO file Compare shows as it is and as it would be. */
     public const string CODE_NFO_COMPARE = 'nfo_compare';
