@@ -1348,19 +1348,6 @@ final class SettingsRegistry
     public const int BACKGROUND_RUNNER_CACHE_MB = 8;
 
     /**
-     * The library page cache a task worker holds itself to, in MB, while `library_cache_size_mb`
-     * is Automatic, because that setting is sized for the folder view, which a worker never draws.
-     * A value a person set is followed as it is.
-     *
-     * Each worker is a process of its own with its own cache, and the first query of a run fills
-     * the 16 MB the Automatic setting gives, so even the lightest run carried all of it. On a lab
-     * guest with a copy of a 691,781-file library, workers at 8 MB used 8 to 11 MB less on the
-     * heavy system tasks and the same on the light ones, at the same speed, and a whole-library
-     * Scan & Update took no longer. 2 MB made Rebuild Title Metadata slower.
-     */
-    public const int TASK_WORKER_CACHE_MB = 8;
-
-    /**
      * The bounds on automatic `tasks.max_parallel_workers`, which is one task per CPU core.
      * The maximum is the fixed default it replaced. Two tasks at once on a 2-core machine
      * lets a short task run beside a scan, whose own lanes and mediainfo reads are sized
