@@ -266,7 +266,7 @@ class TaskLifecycleService
      * The launch keys of Run for Real on the files a finished dry run found: those files, with
      * the dry run's plan cut to their entries. A task that runs with a plan takes each entry at
      * the path the plan names, so a file that moved since the dry run is reported as gone, as
-     * Run for Real on every file reports it, and a task that runs without one takes each file at
+     * Run for Real reports it, and a task that runs without one takes each file at
      * its path now, which follows a move a scan recorded.
      *
      * @return Result<array<string, mixed>>

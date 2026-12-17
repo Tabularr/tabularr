@@ -163,4 +163,4 @@ A finished run is cleared in steps, which [Task History](../settings/tasks.md#ta
 
 {setting:jobs.prune.age_days} cannot be shorter than {setting:tasks.prune.age_days}. A run whose output waits in [Staged Files](staged-files.md), or can return there from the trash, keeps its row until that output is decided.
 
-A cleared run keeps its counts, and its monitor says the list was cleared. A dry run whose list was cleared can no longer [run for real on the files it found](../../guides/tasks/dry-runs.md#run-it-for-real), and the button says so, while *Run for Real on Every File* still works. [File History](file-history.md) keeps every change for good, with the task's one-line note about it.
+A cleared run keeps its counts, and its monitor says the list was cleared. A dry run whose list was cleared can no longer [run for real on the files it found](../../guides/tasks/dry-runs.md#run-it-for-real), and the button says so, while *Run for Real* still works. [File History](file-history.md) keeps every change for good, with the task's one-line note about it.

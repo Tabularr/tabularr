@@ -58,10 +58,15 @@ style, Vitest, ESLint, and Stylelint on a pull request and on a push of `develop
 the tests compile in, which `GithubChecksTest` keeps listed in the workflow. They decide nothing. A
 landing does, and it also runs the tests that need Windows, which are skipped on Linux.
 
-- A pull request is a stranger's code. Each workflow runs on `pull_request`, with a token that reads,
-  no secret, and every action pinned by commit hash. `GithubChecksTest` fails on a workflow that does
-  anything else, and on an event such as `pull_request_target`, which would run that code with the
+- A pull request is a stranger's code. Each check workflow runs on `pull_request`, with a token that
+  reads, no secret, and every action pinned by commit hash. `GithubChecksTest` fails on a workflow that
+  does anything else, and on an event such as `pull_request_target`, which would run that code with the
   repository's own token.
+- `runtimes.yml` is the one workflow that builds rather than checks, and PACKAGING.md "The GitHub build
+  of the macOS and arm64 runtimes" describes it. It starts only by its Run workflow button or a pushed
+  release tag, so it runs only the maintainer's commits, and it may write nothing but the attestation of
+  what it built. `GithubChecksTest` holds it to that, to an attestation of every file it uploads, and to
+  an upload kept 7 days at most.
 - The commands run in the container of `.github/ci/Dockerfile`, through `.github/ci/run.sh`. No hosted
   runner has SQLite 3.50, so the image builds the release that `deploy/linux/frankenphp-build.json`
   gives the app's runtime. A move of that pin moves the Dockerfile with it.

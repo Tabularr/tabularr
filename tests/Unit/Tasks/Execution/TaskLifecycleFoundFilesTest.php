@@ -67,7 +67,7 @@ final class TaskLifecycleFoundFilesTest extends TestCase
         self::assertFalse($this->canceled);
     }
 
-    /** Run for Real on every file keeps the whole scope, as it did. */
+    /** Run for Real keeps everything the dry run ran on, as it did. */
     public function testRunForRealOnEveryFileKeepsTheWholeScope(): void
     {
         self::assertSucceeded($this->service(self::dryRun('completed', ['/tv']), [])->runForReal(7));
