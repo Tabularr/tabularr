@@ -28,7 +28,7 @@ final class TaskSubtitleTiming
     public const array TIMING_KEPT = [
         'AcceptStagedOutput', 'AddBlankForcedSubtitleTracks', 'CleanEmbeddedSubtitles', 'CleanSubtitleFiles', 'CleanTrackTitles',
         'ConvertAssToSrt', 'ConvertDolbyVisionProfile7To81', 'ConvertSubtitles', 'ConvertToMkv', 'ConvertToMp4', 'ConvertVttToSrt', 'CopyFiles',
-        'CoverBurnedInSubtitles', 'DeleteTitle', 'EditTracks', 'EmbedSubtitles', 'ExportArtwork', 'ExtractAudio',
+        'CoverBurnedInSubtitles', 'DeleteTitle', 'EditTracks', 'EmbedCoverArtInMusicFiles', 'EmbedSubtitles', 'ExportArtwork', 'ExtractAudio',
         'ExtractSubtitles', 'ExtractVideo', 'FixAssSubtitlePlayback', 'FixEmbeddedSubtitles', 'FixIncompatibleAac',
         'FixIsStreamable', 'ImportFiles', 'MoveEpisodesIntoSeasonFolders', 'MoveFiles', 'MoveToTrash', 'NameTracksFromMediaInfo', 'RebuildFrameCountMetadata',
         'RebuildTrackSizeMetadata', 'RemoveAssTagsFromEmbeddedSrt', 'RemoveAssTagsFromSrtFiles', 'RemoveAudioTracks', 'RemoveDolbyVisionLayer',
@@ -38,7 +38,7 @@ final class TaskSubtitleTiming
         'RepairUnreadableContainers', 'Remux', 'SetFileTitlesFromMediaTitles', 'SetLanguagesOfUndeterminedSubtitleFiles',
         'SetLanguagesOfUndeterminedSubtitleTracks', 'ShortenFilenames', 'StripSpecialCharacters', 'SyncEmbeddedSubtitles',
         'SyncTitleFolderName', 'TrimSubtitlesToVideoDuration', 'UploadFiles', 'UploadSubtitles', 'WriteNfoFiles',
-        'WritePlexmatchFiles',
+        'WritePlexmatchFiles', 'WriteReplayGainTags',
     ];
 
     /**

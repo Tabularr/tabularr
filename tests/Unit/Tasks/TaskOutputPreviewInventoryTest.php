@@ -67,6 +67,7 @@ final class TaskOutputPreviewInventoryTest extends TestCase
         'CopyFiles'                    => 'added',
         'CoverBurnedInSubtitles'       => 'replacement',
         'EditTracks'                   => 'in-place',
+        'EmbedCoverArtInMusicFiles'    => 'replacement',
         'EmbedSubtitles'               => 'replacement',
         'ExportArtwork'                => 'added',
         'ExtractAudio'                 => 'added',
@@ -105,6 +106,7 @@ final class TaskOutputPreviewInventoryTest extends TestCase
         'UploadFiles'                  => 'in-place',
         'UploadSubtitles'              => 'in-place',
         'WriteNfoFiles'                => 'written',
+        'WriteReplayGainTags'          => 'replacement',
         'WritePlexmatchFiles'          => 'written',
     ];
 

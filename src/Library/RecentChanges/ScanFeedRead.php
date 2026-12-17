@@ -12,8 +12,11 @@ use App\Connections\Registry\Connection;
  *
  * The titles join that server's scope in the scan, and the cursor is saved only once the pass
  * read them, through {@see RecentChangesSync::finishScanRead()}, so a scan that stops before
- * then leaves the part for the next reader, the task or the next scan. docs/LIBRARY_SCAN_CONTRACT.md
- * "A scan reads what each media server says changed before it reads the server" states the rule.
+ * then leaves the part for the next reader, the task or the next scan. The folders the changes
+ * name that Tabularr does not hold are queued for a scan of their own only by the read that saves
+ * the cursor, so scans that read the same changes in a row queue each folder once.
+ * docs/LIBRARY_SCAN_CONTRACT.md "A scan reads what each media server says changed before it reads
+ * the server" states the rule.
  */
 final readonly class ScanFeedRead
 {
@@ -23,6 +26,7 @@ final readonly class ScanFeedRead
      * @param list<string> $namedTitlePaths every title folder the changes name, whether Tabularr holds it or not
      * @param bool $upToPresent whether the read took every change the server saved up to the moment it answered at
      * @param ConnectionChangeCursor|null $cursor the cursor to save once the pass read the titles, or null when there is nothing to save
+     * @param list<string> $scanFolders the title folders the changes name that Tabularr does not hold, which are queued for a scan of their own when the cursor is saved
      */
     public function __construct(
         public Connection $connection,
@@ -32,5 +36,6 @@ final readonly class ScanFeedRead
         public bool $upToPresent = false,
         public ?ConnectionChangeCursor $cursor = null,
         public int $changes = 0,
+        public array $scanFolders = [],
     ) {}
 }

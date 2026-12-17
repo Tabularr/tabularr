@@ -47,6 +47,7 @@ final class TaskEffectInventoryTest extends TestCase
         'CoverBurnedInSubtitles'          => 'modifies',
         'DeleteTitle'                     => 'modifies',
         'EditTracks'                      => 'modifies',
+        'EmbedCoverArtInMusicFiles'       => 'modifies',
         'EmbedSubtitles'                  => 'modifies',
         'ExportArtwork'                   => 'adds-files',
         'ExtractAudio'                    => 'adds-files',
@@ -126,6 +127,7 @@ final class TaskEffectInventoryTest extends TestCase
         'UploadFiles'                     => 'adds-files',
         'UploadSubtitles'                 => 'adds-files',
         'WriteNfoFiles'                   => 'modifies',
+        'WriteReplayGainTags'             => 'modifies',
         'WritePlexmatchFiles'             => 'adds-files',
     ];
 

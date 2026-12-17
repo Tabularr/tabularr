@@ -60,6 +60,7 @@ final class TaskScheduleInventoryTest extends TestCase
         'Delete Provider Details'                      => Schedulable::StartedByTabularr,
         'Delete Title'                                 => Schedulable::RemovesPickedFiles,
         'Edit Tracks'                                  => Schedulable::Yes,
+        'Embed Cover Art in Music Files'               => Schedulable::Yes,
         'Embed Subtitles'                              => Schedulable::Yes,
         'Empty Trash'                                  => Schedulable::NeedsItsDialog,
         'Export Library List'                          => Schedulable::Yes,
@@ -194,6 +195,7 @@ final class TaskScheduleInventoryTest extends TestCase
         'Write .plexmatch Files'                       => Schedulable::Yes,
         'Write Artwork Files'                          => Schedulable::Yes,
         'Write NFO Files'                              => Schedulable::Yes,
+        'Write ReplayGain Tags'                        => Schedulable::Yes,
     ];
 
     public function testEveryTaskGivesTheAnswerThisListHolds(): void

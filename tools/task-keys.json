@@ -179,7 +179,9 @@
         "3294319a": "Name Tracks from MediaInfo",
         "49e33208": "Set File Titles from Media Titles",
         "1ef99d2f": "Record File Checksums",
-        "874df7b5": "Check Files Against Checksums"
+        "874df7b5": "Check Files Against Checksums",
+        "278169b7": "Write ReplayGain Tags",
+        "67054a09": "Embed Cover Art in Music Files"
     },
     "retired": [
         "3cde026f",
