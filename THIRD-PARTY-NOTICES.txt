@@ -3875,7 +3875,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 --------------------------------------------------------------------------------
-PHP 8.6.0
+PHP 8.6.1
 --------------------------------------------------------------------------------
 In Tabularr: Runs every line of Tabularr's own code, inside FrankenPHP.
 Files: inside the FrankenPHP binary on Linux and macOS, and php8ts.dll beside it
@@ -3883,11 +3883,11 @@ on Windows
 License: BSD-3-Clause, with the bundled libraries under the licenses
 README.REDIST.BINS lists
 Home page: https://www.php.net
-Source: https://www.php.net/distributions/php-8.6.0.tar.xz
+Source: https://www.php.net/distributions/php-8.6.1.tar.xz
 
 The Windows build carries PHP's own license.txt and readme-redist-bins.txt
 beside php8ts.dll, and README.REDIST.BINS below is the same file from the PHP
-8.6.0 source.
+8.6.1 source.
 
 The Linux runtime compiles the parts of README.REDIST.BINS that belong to its
 extensions: PCRE2, the crypt, rand, scanf, strnatcmp and uuencode code of the
@@ -4611,10 +4611,10 @@ You can contact the author at:
   - xxHash source repository: https://github.com/Cyan4973/xxHash
 
 --------------------------------------------------------------------------------
-Boost.Context's fiber switch, inside the Zend Engine PHP 8.6.0
+Boost.Context's fiber switch, inside the Zend Engine PHP 8.6.1
 --------------------------------------------------------------------------------
 License: BSL-1.0
-Home page: https://github.com/php/php-src/tree/php-8.6.0/Zend/asm
+Home page: https://github.com/php/php-src/tree/php-8.6.1/Zend/asm
 
 The assembly that switches between PHP fibers, from Boost.Context.
 
@@ -4626,10 +4626,10 @@ http://www.boost.org/LICENSE_1_0.txt)
 License text: BSL-1.0, in the appendix at the end of this file.
 
 --------------------------------------------------------------------------------
-David M. Gay's strtod and dtoa, inside the Zend Engine PHP 8.6.0
+David M. Gay's strtod and dtoa, inside the Zend Engine PHP 8.6.1
 --------------------------------------------------------------------------------
 License: dtoa
-Home page: https://github.com/php/php-src/blob/php-8.6.0/Zend/zend_strtod.c
+Home page: https://github.com/php/php-src/blob/php-8.6.1/Zend/zend_strtod.c
 
 The conversion between numbers and their text in Zend/zend_strtod.c.
 
@@ -4649,10 +4649,10 @@ REPRESENTATION OR WARRANTY OF ANY KIND CONCERNING THE MERCHANTABILITY
 OF THIS SOFTWARE OR ITS FITNESS FOR ANY PARTICULAR PURPOSE.
 
 --------------------------------------------------------------------------------
-libc++'s sort, inside the Zend Engine PHP 8.6.0
+libc++'s sort, inside the Zend Engine PHP 8.6.1
 --------------------------------------------------------------------------------
 License: MIT, chosen from the NCSA OR MIT choice libc++ offers
-Home page: https://github.com/php/php-src/blob/php-8.6.0/Zend/zend_sort.c
+Home page: https://github.com/php/php-src/blob/php-8.6.1/Zend/zend_sort.c
 
 The hybrid insertion sort in Zend/zend_sort.c, derived from LLVM's libc++.
 
@@ -4736,10 +4736,10 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
 IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
-xsse, inside the Zend Engine PHP 8.6.0
+xsse, inside the Zend Engine PHP 8.6.1
 --------------------------------------------------------------------------------
 License: MIT
-Home page: https://github.com/php/php-src/blob/php-8.6.0/Zend/zend_simd.h
+Home page: https://github.com/php/php-src/blob/php-8.6.1/Zend/zend_simd.h
 
 The SIMD helpers in Zend/zend_simd.h.
 
@@ -4765,7 +4765,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
-IR, the JIT framework inside PHP's OPcache PHP 8.6.0
+IR, the JIT framework inside PHP's OPcache PHP 8.6.1
 --------------------------------------------------------------------------------
 License: MIT
 Home page: https://github.com/dstogov/ir
@@ -4830,7 +4830,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 [ MIT license: https://www.opensource.org/licenses/mit-license.php ]
 
 --------------------------------------------------------------------------------
-SIMD Base64 code, inside PHP's standard library PHP 8.6.0
+SIMD Base64 code, inside PHP's standard library PHP 8.6.1
 --------------------------------------------------------------------------------
 License: BSD-2-Clause
 Home page: https://github.com/aklomp/base64
@@ -4905,10 +4905,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 --------------------------------------------------------------------------------
-Keccak Code Package, inside PHP's hash extension PHP 8.6.0
+Keccak Code Package, inside PHP's hash extension PHP 8.6.1
 --------------------------------------------------------------------------------
 License: CC0-1.0, with brg_endian.h under Brian Gladman's license
-Home page: https://github.com/php/php-src/tree/php-8.6.0/ext/hash/sha3
+Home page: https://github.com/php/php-src/tree/php-8.6.1/ext/hash/sha3
 
 The SHA-3 code of ext/hash/sha3 is dedicated to the public domain under CC0. Its
 brg_endian.h, which tells the code the byte order, is Brian Gladman's, whose
@@ -4939,7 +4939,7 @@ in respect of its properties, including, but not limited to, correctness
 and/or fitness for purpose.
 
 --------------------------------------------------------------------------------
-crypt_blowfish, inside PHP's standard library PHP 8.6.0
+crypt_blowfish, inside PHP's standard library PHP 8.6.1
 --------------------------------------------------------------------------------
 License: LicenseRef-Fedora-Public-Domain, a public domain dedication with a
 permissive fallback
@@ -4974,10 +4974,10 @@ you place this code and any modifications you make under a license
 of your choice.
 
 --------------------------------------------------------------------------------
-libmbfl, inside PHP's mbstring PHP 8.6.0
+libmbfl, inside PHP's mbstring PHP 8.6.1
 --------------------------------------------------------------------------------
 License: LGPL-2.1, as ext/mbstring/libmbfl/LICENSE states
-Home page: https://github.com/php/php-src/tree/php-8.6.0/ext/mbstring/libmbfl
+Home page: https://github.com/php/php-src/tree/php-8.6.1/ext/mbstring/libmbfl
 Copyright (c) 1998,1999,2000,2001 HappySize, Inc. All rights reserved.
 
 README.REDIST.BINS above names this file and the five that follow without
@@ -4986,23 +4986,23 @@ printing them, so they are printed here.
 License text: LGPL-2.1-or-later, in the appendix at the end of this file.
 
 --------------------------------------------------------------------------------
-libbcmath, inside PHP's bcmath PHP 8.6.0
+libbcmath, inside PHP's bcmath PHP 8.6.1
 --------------------------------------------------------------------------------
 Files: inside PHP on Windows. The Linux and macOS runtimes have no bcmath.
 License: LGPL-2.1, as ext/bcmath/libbcmath/LICENSE states
-Home page: https://github.com/php/php-src/tree/php-8.6.0/ext/bcmath/libbcmath
+Home page: https://github.com/php/php-src/tree/php-8.6.1/ext/bcmath/libbcmath
 Copyright (C) 1991, 1992, 1993, 1994, 1997 Free Software Foundation, Inc.
 Copyright (C) 2000 Philip A. Nelson
 
 License text: LGPL-2.1-or-later, in the appendix at the end of this file.
 
 --------------------------------------------------------------------------------
-libmagic, inside PHP's fileinfo PHP 8.6.0
+libmagic, inside PHP's fileinfo PHP 8.6.1
 --------------------------------------------------------------------------------
 Files: inside php_fileinfo.dll of the FrankenPHP release zip for Windows. No
 package carries it.
 License: BSD-2-Clause
-Home page: https://github.com/php/php-src/tree/php-8.6.0/ext/fileinfo/libmagic
+Home page: https://github.com/php/php-src/tree/php-8.6.1/ext/fileinfo/libmagic
 
 $File: COPYING,v 1.2 2018/09/09 20:33:28 christos Exp $
 Copyright (c) Ian F. Darwin 1986, 1987, 1989, 1990, 1991, 1992, 1994, 1995.
@@ -5035,11 +5035,11 @@ OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
-avifinfo, inside PHP's standard library PHP 8.6.0
+avifinfo, inside PHP's standard library PHP 8.6.1
 --------------------------------------------------------------------------------
 License: BSD-2-Clause
 Home page: https://github.com/php/php-
-src/tree/php-8.6.0/ext/standard/libavifinfo
+src/tree/php-8.6.1/ext/standard/libavifinfo
 
 Copyright (c) 2021, Alliance for Open Media. All rights reserved.
 
@@ -5069,10 +5069,10 @@ ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
-FreeType's outline rasterizer, inside PHP's GD PHP 8.6.0
+FreeType's outline rasterizer, inside PHP's GD PHP 8.6.1
 --------------------------------------------------------------------------------
 License: FTL, the FreeType project license its files name
-Home page: https://github.com/php/php-src/tree/php-8.6.0/ext/gd/libgd/ftraster
+Home page: https://github.com/php/php-src/tree/php-8.6.1/ext/gd/libgd/ftraster
 Portions of this software are copyright © 2000-2020 The FreeType Project (https://freetype.org). All rights reserved.
 Copyright (C) 2000-2020 by David Turner, Robert Wilhelm, and Werner Lemberg.
 
@@ -5082,12 +5082,12 @@ The anti-aliasing rasterizer, its fixed-point math, and its stroker, which libgd
 License text: the same as under FreeType above.
 
 --------------------------------------------------------------------------------
-cairo's arc code, inside PHP's GD PHP 8.6.0
+cairo's arc code, inside PHP's GD PHP 8.6.1
 --------------------------------------------------------------------------------
 License: MPL-1.1, chosen from LGPL-2.1-only OR MPL-1.1, the choice its notice
 gives
 Home page: https://github.com/php/php-
-src/blob/php-8.6.0/ext/gd/libgd/gd_path_arc.c
+src/blob/php-8.6.1/ext/gd/libgd/gd_path_arc.c
 
 The code that turns an arc into curves, which libgd 2.4 ported from the cairo
 graphics library. Its source is in PHP's source, which the sources archive of
@@ -5133,12 +5133,12 @@ Carl Worth <cworth@cworth.org>
 License text: MPL-1.1, in the appendix at the end of this file.
 
 --------------------------------------------------------------------------------
-NeuQuant, inside PHP's GD PHP 8.6.0
+NeuQuant, inside PHP's GD PHP 8.6.1
 --------------------------------------------------------------------------------
 License: LicenseRef-NeuQuant, a permissive grant that asks only that its notice
 stay intact
 Home page: https://github.com/php/php-
-src/blob/php-8.6.0/ext/gd/libgd/gd_nnquant.c
+src/blob/php-8.6.1/ext/gd/libgd/gd_nnquant.c
 
 The neural-net color quantizer libgd uses to reduce a true-color image to a
 palette.
@@ -5172,10 +5172,10 @@ Ported to libgd by Pierre A. Joye
 (and make it thread safety by droping static and  global variables)
 
 --------------------------------------------------------------------------------
-QOI, inside PHP's GD PHP 8.6.0
+QOI, inside PHP's GD PHP 8.6.1
 --------------------------------------------------------------------------------
 License: MIT
-Home page: https://github.com/php/php-src/blob/php-8.6.0/ext/gd/libgd/gd_qoi.h
+Home page: https://github.com/php/php-src/blob/php-8.6.1/ext/gd/libgd/gd_qoi.h
 Copyright (c) 2021, Dominic Szablewski - https://phoboslab.org
 
 The encoder and decoder of the Quite OK Image format, which libgd 2.4 carries.
@@ -5183,10 +5183,10 @@ The encoder and decoder of the Quite OK Image format, which libgd 2.4 carries.
 License text: MIT, in the appendix at the end of this file.
 
 --------------------------------------------------------------------------------
-Lexbor, inside PHP's lexbor extension PHP 8.6.0
+Lexbor, inside PHP's lexbor extension PHP 8.6.1
 --------------------------------------------------------------------------------
 License: Apache-2.0
-Home page: https://github.com/php/php-src/tree/php-8.6.0/ext/lexbor
+Home page: https://github.com/php/php-src/tree/php-8.6.1/ext/lexbor
 Copyright (C) 2018-2025 Alexander Borisov
 
 
@@ -5209,10 +5209,10 @@ Copyright (C) 2018-2025 Alexander Borisov
 License text: Apache-2.0, in the appendix at the end of this file.
 
 --------------------------------------------------------------------------------
-uriparser, inside PHP's uri extension PHP 8.6.0
+uriparser, inside PHP's uri extension PHP 8.6.1
 --------------------------------------------------------------------------------
 License: BSD-3-Clause
-Home page: https://github.com/php/php-src/tree/php-8.6.0/ext/uri/uriparser
+Home page: https://github.com/php/php-src/tree/php-8.6.1/ext/uri/uriparser
 
 uriparser - RFC 3986 URI parsing library
 
@@ -14045,7 +14045,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 The .deb, the .rpm, the Arch package and the container image on both
 architectures. deploy/linux/build-frankenphp.sh builds the runtime with
 StaticPHP, as FrankenPHP's releases are built, from FrankenPHP 1.14.1 and PHP
-8.6.0 with only the extensions Tabularr declares, and links the libraries below
+8.6.1 with only the extensions Tabularr declares, and links the libraries below
 into the one file. The list is the build's own linker command.
 deploy/linux/frankenphp-build.json pins each library's version, and its source
 by SHA-256 or commit.

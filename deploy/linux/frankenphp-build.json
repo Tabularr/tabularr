@@ -14,7 +14,7 @@
         "sha256": "dd158c0afd41d15fac89e1b4e47b5d42911fe316c3687cd5edac98319b25d028"
     },
     "builder_image": "ghcr.io/static-php/packages-builder-rhel-8@sha256:53edc92540a58c0fc4918d4a2fe4946e0728675b705284a726d6eadbc54fa6c6",
-    "php": "8.6.0",
+    "php": "8.6.1",
     "caddy": "v2.11.9",
     "xcaddy": {
         "version": "v0.4.7",
@@ -508,20 +508,20 @@
             }
         },
         "php-src": {
-            "url": "https://www.php.net/distributions/php-8.6.0.tar.xz",
-            "version": "8.6.0",
-            "sha256": "5f84beaa3d763aee1e4feed99bf54ec692c383b322e25626807b589238c3a087",
+            "url": "https://www.php.net/distributions/php-8.6.1.tar.xz",
+            "version": "8.6.1",
+            "sha256": "0f10e14e6ba8727db99623ec63f71db63f7057bb64553b6da5b6332673cb95dd",
             "spc": {
                 "source": {
                     "lock_type": "source",
                     "cache_type": "archive",
-                    "filename": "php-8.6.0.tar.xz",
+                    "filename": "php-8.6.1.tar.xz",
                     "extract": null,
-                    "hash": "4360d8d8bed4063fb2b403cb0f362c20de1b1809",
+                    "hash": "17cea0689e25a02e1315d72a94b3a8654581134e",
                     "time": 0,
                     "version": null,
                     "config": {
-                        "url": "https://www.php.net/distributions/php-8.6.0.tar.xz"
+                        "url": "https://www.php.net/distributions/php-8.6.1.tar.xz"
                     },
                     "downloader": "StaticPHP\\Artifact\\Downloader\\Type\\Url"
                 },

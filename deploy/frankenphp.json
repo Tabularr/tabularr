@@ -4,8 +4,8 @@
     "linux-x86_64": {
         "asset": "frankenphp-linux-x86_64",
         "build": "deploy/linux/frankenphp-build.json",
-        "sha256": "327298b92ff73dff332ba92a3f6a5dcb7f6dc3038a582f9b07717fa378a79b62",
-        "php": "8.6.0"
+        "sha256": "ebf3dfd95faff0d725191d2c55b776ae8a42d0626220d32775ab02dfc7b31b98",
+        "php": "8.6.1"
     },
     "linux-aarch64": {
         "asset": "frankenphp-linux-aarch64",
