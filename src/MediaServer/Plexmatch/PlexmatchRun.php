@@ -138,7 +138,7 @@ class PlexmatchRun
         }
         $done = PlexmatchResult::done(self::summary($plan, $before, $moves, false), $details, $text);
         if (!$this->options->refresh) {
-            return $done->withDetails(['Plex reads the file at its next scan. Some episodes may wait for a refresh of the series.', ...($this->options->saveWatchHistory ? ['Watch history was saved, and Restore Watch History puts it back after that.'] : [])]);
+            return $done->withDetails(['Plex reads the file at its next scan.', ...($this->options->saveWatchHistory ? ['Watch history was saved, and Restore Watch History puts it back after that.'] : [])]);
         }
 
         return $done->withDetails($this->settle($series, $places, $titlePath, $expected, $now));
@@ -265,7 +265,7 @@ class PlexmatchRun
             return $stopped;
         }
         if (!$asked || !$this->options->refresh) {
-            return PlexmatchResult::done($this->options->refresh ? 'Emptied the file, which the next run deletes' : 'Emptied the file, which a run that refreshes Plex deletes', [$asked
+            return PlexmatchResult::done($this->options->refresh ? 'Emptied the file, which the next run deletes' : 'Emptied the file, which a run that has Plex scan the series deletes', [$asked
                 ? 'Plex reads the empty file at its next scan.'
                 : ($found->isFailure() ? $found->getMessage() : 'No Plex server could be asked.') . ' The file stays empty, because Plex keeps what a deleted one said.']);
         }
