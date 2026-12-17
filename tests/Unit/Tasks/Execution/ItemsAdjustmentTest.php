@@ -83,6 +83,32 @@ final class ItemsAdjustmentTest extends TestCase
         self::assertSame(['Joined when you apply', 'Left out when you apply, so it stays in the folder'], [$dialog['kept_line'], $dialog['left_line']]);
     }
 
+    /**
+     * Choose Parts runs the join again with no stretch cut out, so on a join Trim at the Joins
+     * trimmed the dialog names each stretch the new output keeps, and says nothing on one it did
+     * not trim.
+     */
+    public function testChoosePartsNamesTheStretchesTrimAtTheJoinsCutOut(): void
+    {
+        $trimmed = [...self::PARTS, 'also' => [['kind' => 'timeline', 'duration' => 106.0, 'whole' => 120.064, 'joins' => [36.0, 76.022],
+            'kept' => [[0.0, 36.0], [40.021, 110.0], [114.0, 120.064]], 'trims' => [[35043, 40021], [110000, 114000]]]]];
+
+        $dialog = self::assertSucceeded($this->adjustment($this->row(JoinVideoParts::class, $trimmed))->forStaged(4));
+        self::assertSame('Trim at the Joins cut out 0:36 to 0:40 and 1:50 to 1:54, and the new output keeps those stretches.', $dialog['trim_line']);
+
+        $atTheEnds = [...self::PARTS, 'also' => [['kind' => 'timeline', 'duration' => 110.0, 'whole' => 120.0, 'kept' => [[5.0, 115.0]], 'trims' => [[0, 5000], [115000, 120000]]]]];
+        $dialog = self::assertSucceeded($this->adjustment($this->row(JoinVideoParts::class, $atTheEnds))->forStaged(4));
+        self::assertSame('Trim at the Joins cut out 0:00 to 0:05 and 1:55 to 2:00, and the new output keeps those stretches.', $dialog['trim_line']);
+
+        $one = [...self::PARTS, 'also' => [['kind' => 'timeline', 'duration' => 116.0, 'whole' => 120.064, 'kept' => [[0.0, 36.0], [40.021, 120.064]], 'trims' => [[35043, 40021]]]]];
+        $dialog = self::assertSucceeded($this->adjustment($this->row(JoinVideoParts::class, $one))->forStaged(4));
+        self::assertSame('Trim at the Joins cut out 0:36 to 0:40, and the new output keeps that stretch.', $dialog['trim_line']);
+
+        $untrimmed = [...self::PARTS, 'also' => [['kind' => 'timeline', 'duration' => 120.064, 'whole' => 120.064, 'kept' => [], 'trims' => []]]];
+        self::assertSame('', self::assertSucceeded($this->adjustment($this->row(JoinVideoParts::class, $untrimmed))->forStaged(4))['trim_line']);
+        self::assertSame('', self::assertSucceeded($this->adjustment($this->row(JoinVideoParts::class, self::PARTS))->forStaged(4))['trim_line']);
+    }
+
     public function testApplyRunsTheTaskAgainWithAPlanOfThePersonsItems(): void
     {
         $chosen = [['id' => 'stream:2', 'kept' => true], ['id' => 'stream:3', 'kept' => false]];
