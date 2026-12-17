@@ -64,6 +64,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Record File Checksums and Check Files Against Checksums find files damaged without a
+  word.** Record File Checksums reads every byte of each video, audio, disc, and subtitle file and
+  records its checksum with its size and modified time. Check Files Against Checksums reads each file
+  again and lists it as Damaged when its bytes changed while its size and modified time stayed the
+  same, which a failing disk, a bad cable, or faulty memory does and no program's write does. A file
+  a program changed, such as an upgrade by Sonarr or a task of Tabularr, is listed as Changed
+  without being read, and its row offers Record File Checksums to record it again. A renamed or
+  moved file keeps its checksum. Read Speed Limit leaves a player its share of the disk, and Check
+  Again After lets runs with a time limit work through a large library over several nights.
 - **Tasks — Keep Tracks, Choose Parts, and Open in Edit Subtitles adjust more outputs that wait in
   Staged Files.** Keep Tracks, in the row's Outputs of Remove Audio Tracks, Remove Subtitle Tracks,
   Remove Audio in Other Languages, and Remove Subtitles in Other Languages, lists each track the task

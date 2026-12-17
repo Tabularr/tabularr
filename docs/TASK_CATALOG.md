@@ -108,7 +108,8 @@ Both preserve size, bitrate, and duration context in their result columns.
 ## Check tasks
 
 The Check tasks open each file to flag the ones with a problem, and the modal shows all
-five under Check.
+seven under Check. Record File Checksums sits there too, because it records what Check Files
+Against Checksums compares a file with.
 
 | Handle | Reason |
 |---|---|
@@ -117,9 +118,21 @@ five under Check.
 | `check-actual-subtitle-language` | Compares the text of embedded tracks and subtitle files with their language tags. |
 | `check-keyframe-gaps` | Finds a Matroska file's keyframes by their block flags and flags keyframes further apart than the Keyframe Gap Limit. |
 | `check-browser-stream-skips` | Predicts the stretches of an HEVC file that Plex Web skips in a Chromium browser, and flags more than the Stream Skip Limit. |
+| `record-file-checksums` | Reads every byte of a file and records its XXH128 checksum with its size and modified time in `media_file_checksums`, and leaves a file whose record still has its size and modified time. |
+| `check-files-against-checksums` | Reads a file again and flags it when its bytes changed while its size and modified time stayed as recorded, and lists a file whose size or modified time changed apart, unread. |
 
-[Check Video Integrity](../site/content/manual/check-tasks/check-video-integrity.md) is the one user task with a longer default time limit per file, 7200
-seconds, because it decodes the whole file.
+[Check Video Integrity](../site/content/manual/check-tasks/check-video-integrity.md) has a longer default time limit per file, 7200
+seconds, because it decodes the whole file. [Record File Checksums](../site/content/manual/check-tasks/record-file-checksums.md) and
+[Check Files Against Checksums](../site/content/manual/check-tasks/check-files-against-checksums.md) have 14,400 seconds, because a
+100 GB file read at 7 MB/s, over a slow share or under a low Read Speed Limit, takes about four hours.
+
+A file's checksum is the one on its own `media_files` row, or else the newest one on a row of
+an earlier version of it with the same `media_item_id`, closed with a reason that says a newer
+version took its place, so a rename keeps the checksum and a change at the file's own path finds
+the checksum it is compared with. A task of Tabularr that rewrites a file gives it a new size and
+modified time, so Check Files Against Checksums lists it as Changed until Record File Checksums
+reads it again. Both tasks stage nothing, because neither writes a copy of a file, and the read
+asks the run's `TaskDeadline` between two pieces of 1 MiB, so Stop and the time limits end it.
 
 [Check Keyframe Gaps](../site/content/manual/check-tasks/check-keyframe-gaps.md) and Check Browser Stream Skips find keyframes with
 `MatroskaKeyframeFrames`, which walks every cluster's block headers and takes a keyframe from

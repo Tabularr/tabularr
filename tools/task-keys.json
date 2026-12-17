@@ -164,7 +164,9 @@
         "54e25720": "Compress Update Backups",
         "a37d48ec": "Rebuild File Added Dates",
         "a858a242": "Save Posters",
-        "364c2758": "Edit Subtitle Files"
+        "364c2758": "Edit Subtitle Files",
+        "1ef99d2f": "Record File Checksums",
+        "874df7b5": "Check Files Against Checksums"
     },
     "retired": [
         "3cde026f",

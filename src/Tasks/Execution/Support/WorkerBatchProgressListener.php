@@ -42,6 +42,7 @@ final class WorkerBatchProgressListener implements BatchProgressListener
         'install-in-place' => 'Installing',
         'trash-original-subtitle' => 'Moving to trash',
         'restore' => 'Restoring',
+        'checksum-read' => 'Reading',
     ];
 
     /** @var array<string, int> The paths the run listed, each with its library ID or 0. */
