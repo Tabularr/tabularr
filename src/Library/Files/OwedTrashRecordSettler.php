@@ -29,7 +29,9 @@ use App\Library\Cleanup\TrashLocations;
  * was. So does a file an install or a restore moved aside for a file that never took its name.
  * A file that left its place in a library that answers, while the library still lists it,
  * is the file's own move: its row is soft-deleted with the copy's path, as the run would have
- * done, and Restore puts it back. Every other copy becomes a backup copy, with the path it
+ * done, and Restore puts it back. A file that went with another, such as a video's NFO file,
+ * stays a copy of that file whether or not the library lists it, so restoring that file puts it
+ * back. Every other copy becomes a backup copy, with the path it
  * came from, so Settings, Trash lists it and Empty and retention reach it.
  *
  * A trash root or a library that does not answer leaves the record for a later pass, because a
@@ -111,6 +113,10 @@ class OwedTrashRecordSettler
             return $live;
         }
         if ($sourceGone && $library !== null && $live->getValue() > 0) {
+            if ($record->role === TrashCopyRole::TRASHED_WITH && $record->mediaFileId > 0 && $record->mediaFileId !== $live->getValue()) {
+                return $this->recordTrashedWith($live->getValue(), $record, $taskKey);
+            }
+
             return $this->recordFile($live->getValue(), $record);
         }
 
@@ -131,6 +137,26 @@ class OwedTrashRecordSettler
         $this->logger->info('Recorded the move of ' . LogText::path($record->sourcePath) . ' to ' . LogText::path($record->trashPath) . '.', LogCategory::forClass(self::class));
 
         return self::outcome(OwedTrashSettlement::RecordedFile);
+    }
+
+    /**
+     * Records a file that went to the trash with another, such as a video's NFO file, as trashed
+     * with that file when the library lists it too, so restoring that file puts it back as it does
+     * where the library does not list it. Its own row leaves the library first, with no trash entry
+     * of its own, so the Trash page lists the copy once and Empty and retention reach it once. A
+     * pass that stops between the two writes finds no live row the next time and records the copy.
+     *
+     * @return Result<OwedTrashSettlement>
+     */
+    private function recordTrashedWith(int $ownRowId, OwedTrashRecord $record, string $taskKey): Result
+    {
+        $deleted = $this->lifecycle->softDeleteFile($ownRowId, DbClock::now(), DeleteReason::TRASHED);
+        if ($deleted->isFailure()) {
+            return $deleted;
+        }
+        $this->regenerable->purgeByMediaFileIds([$ownRowId])->log($this->resultHandler, __METHOD__);
+
+        return $this->recordCopy($record, $taskKey, true);
     }
 
     /** @return Result<OwedTrashSettlement> */

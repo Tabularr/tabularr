@@ -15,14 +15,17 @@ use App\Library\Rename\SidecarFiles;
 
 /**
  * The NFO files a deleted title leaves in its folders, which Delete Title takes to the trash with
- * the title's videos and audio files, each with the file whose restore puts it back.
+ * the title's videos, disc images, and audio files, each with the file whose restore puts it back.
  *
- * A folder in which no video or audio file stays, in it or in a folder below it, is the deleted
- * title's alone, so every NFO file in it goes: a series' `tvshow.nfo`, a season's `season.nfo`, a
- * film's `movie.nfo`, an album's `album.nfo`, and the NFO files of its episodes and films. A
- * folder in which such a file stays holds the files of another title, or a file the title kept,
- * so only the NFO files named for a file the run moved from it go, and every other NFO file in it
- * stays with the file that stays. An NFO file named for a file goes with that file, and any other
+ * A folder in which no such file stays, in it or in a folder below it, is the deleted title's
+ * alone, so every NFO file in it goes: a series' `tvshow.nfo`, a season's `season.nfo`, a film's
+ * `movie.nfo`, an album's `album.nfo`, and the NFO files of its episodes and films. A folder in
+ * which such a file stays holds the files of another title, or a file the title kept, so only the
+ * NFO files named for a file the run moved from it go, and every other NFO file in it stays with
+ * the file that stays. A linked folder below counts as one in which a file stays, because it is
+ * not looked into. A file that lay directly in a library's own folder, or in any folder that is
+ * not one of the title's folders, takes only the NFO files named for it, because that folder is
+ * never the deleted title's alone. An NFO file named for a file goes with that file, and any other
  * NFO file goes with the first file the run moved from its folder or from a folder below it, so
  * restoring that file, or the whole title, puts it back into a folder the restore made again.
  */
@@ -30,11 +33,12 @@ final class TitleNfoFiles
 {
     /**
      * The NFO files to take to the trash, each as its path and the path of the file it goes with,
-     * in the order of `$folders` and then of each folder's listing. `$movedFiles` are the paths of
-     * the files the run moved to the trash, which have left their folders, in the order the run
-     * moved them, of which only the videos and audio files take NFO files, and `$folders` are the
-     * folders those files left with each folder above them up to the title's folder. A folder that
-     * cannot be listed gives nothing, so its NFO files stay.
+     * in the order of `$folders`, then of the other folders the files left, and then of each
+     * folder's listing. `$movedFiles` are the paths of the files the run moved to the trash, which
+     * have left their folders, in the order the run moved them, of which only the videos, disc
+     * images, and audio files take NFO files, and `$folders` are the folders those files left with
+     * each folder above them up to the title's folder. A folder that cannot be listed gives nothing,
+     * so its NFO files stay.
      *
      * @param list<string> $movedFiles
      * @param list<string> $folders
@@ -52,9 +56,23 @@ final class TitleNfoFiles
             return [];
         }
 
+        // A folder the files left that is not one of the title's folders, such as a library's own
+        // folder, follows the title's folders and gives up only the NFO files named for a file.
+        $titleFolders = [];
+        foreach ($folders as $folder) {
+            $titleFolders[PathNormalizer::onDiskKey(PathNormalizer::normalize($folder))] = true;
+        }
+        $visits = array_map(static fn(string $folder): array => [$folder, true], $folders);
+        foreach ($media as $file) {
+            $own = PathNormalizer::normalize(dirname($file));
+            if (!isset($titleFolders[PathNormalizer::onDiskKey($own)])) {
+                $visits[] = [$own, false];
+            }
+        }
+
         $taken = [];
         $seen = [];
-        foreach ($folders as $folder) {
+        foreach ($visits as [$folder, $titleFolder]) {
             $folder = PathNormalizer::normalize($folder);
             $key = PathNormalizer::onDiskKey($folder);
             if (isset($seen[$key])) {
@@ -68,7 +86,7 @@ final class TitleNfoFiles
             }
             $here = array_values(array_filter($below, static fn(string $file): bool => PathNormalizer::equalsOnDisk(dirname($file), $folder)));
             $owners = self::namedOwners($here, $names);
-            $whole = !self::holdsMedia($folder);
+            $whole = $titleFolder && !self::holdsMedia($folder);
             foreach ($names as $name) {
                 if (!NfoWriteGate::names($name)) {
                     continue;
@@ -83,13 +101,19 @@ final class TitleNfoFiles
         return $taken;
     }
 
-    /** Whether the file name's extension is a video or an audio extension in {@see FileTypeService}. */
+    /**
+     * Whether the file is one that takes NFO files: a video, a disc image, or an audio file, by its
+     * extension's category in {@see FileTypeService}. A disc image counts, because the media
+     * managers, Jellyfin, and Emby hold one as an episode or a film, as {@see SidecarFiles} does.
+     */
     public static function isMedia(string $name): bool
     {
         $dot = strrpos($name, '.');
         $category = $dot !== false && $dot > 0 ? FileTypeService::getCategory(substr($name, $dot + 1)) : '';
 
-        return $category === FileTypeService::CATEGORY_VIDEO || $category === FileTypeService::CATEGORY_AUDIO;
+        return $category === FileTypeService::CATEGORY_VIDEO
+            || $category === FileTypeService::CATEGORY_DISC
+            || $category === FileTypeService::CATEGORY_AUDIO;
     }
 
     /**
@@ -139,10 +163,11 @@ final class TitleNfoFiles
     }
 
     /**
-     * Whether a video or an audio file stays in the folder or in a folder below it. A linked folder
-     * and the trash's own folder are not looked into, a trashed copy is neither because its name
-     * ends in {@see TrashDirectoryNames::SUFFIX}, and a folder that cannot be listed counts as one
-     * that holds one, so a guess never takes an NFO file another title may need.
+     * Whether a video, a disc image, or an audio file stays in the folder or in a folder below it.
+     * The trash's own folder is not looked into, and a trashed copy is none because its name ends
+     * in {@see TrashDirectoryNames::SUFFIX}. A linked folder is not looked into either, and it
+     * counts as one that holds such a file, as a folder that cannot be listed does, so a guess
+     * never takes an NFO file another title may need.
      */
     private static function holdsMedia(string $folder): bool
     {
@@ -161,7 +186,7 @@ final class TitleNfoFiles
                 }
                 continue;
             }
-            if ($entry !== TrashDirectoryNames::DIRECTORY && !FilesystemLink::isLink($path) && self::holdsMedia($path)) {
+            if ($entry !== TrashDirectoryNames::DIRECTORY && (FilesystemLink::isLink($path) || self::holdsMedia($path))) {
                 return true;
             }
         }
