@@ -33,6 +33,13 @@ final class RecentChangesOutcome
     /** The titles read again because a media server scanned the library their waiting files are in. */
     public int $serverWaitsRead = 0;
 
+    /**
+     * @var array<string, int> the media servers that did not answer some of the requests for the
+     *      titles the run read by themselves after the last connection, by name, each with the
+     *      number of those requests, whose titles the next run reads again
+     */
+    public array $unansweredTitleReads = [];
+
     /** @var array<string, string> the connections whose changes could not be read, by name, each with the sentence that says why */
     public array $failed = [];
     /** @var list<string> the names of the media server connections that answer as another server, which nothing reads until a person answers */
@@ -90,10 +97,22 @@ final class RecentChangesOutcome
         $this->answeredByWalks[$connection] = [$before + $answered, $leftBefore + $left, $foldersBefore + array_fill_keys($folders, true)];
     }
 
-    /** Whether some connection's changes were not read, so the run ends with errors. */
+    /**
+     * Puts a media server that did not answer `$requests` of the requests for the titles the run
+     * read by themselves in the outcome.
+     */
+    public function titleReadsNotAnswered(string $connection, int $requests): void
+    {
+        $this->unansweredTitleReads[$connection] = ($this->unansweredTitleReads[$connection] ?? 0) + $requests;
+    }
+
+    /**
+     * Whether some connection's changes were not read, or a media server did not answer some of
+     * the requests for the titles the run read by themselves, so the run ends with errors.
+     */
     public function hasErrors(): bool
     {
-        return $this->failed !== [] || !$this->notRead->isEmpty();
+        return $this->failed !== [] || $this->unansweredTitleReads !== [] || !$this->notRead->isEmpty();
     }
 
     /** Whether the run read, queued or owed anything. */
@@ -131,6 +150,13 @@ final class RecentChangesOutcome
                 'Read %s again, because a media server that had not listed %s files has scanned the library that holds them.',
                 CountFormatter::withNoun($this->serverWaitsRead, 'title', 'titles'),
                 $this->serverWaitsRead === 1 ? 'its' : 'their',
+            );
+        }
+        foreach ($this->unansweredTitleReads as $connection => $requests) {
+            $parts[] = sprintf(
+                '%s did not answer %s of the requests for the titles it read by themselves, so the next run reads those titles again.',
+                $connection,
+                CountFormatter::format($requests),
             );
         }
         foreach ($this->answeredByWalks as $connection => [$answered, $left, $folders]) {

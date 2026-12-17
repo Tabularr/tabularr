@@ -7,10 +7,12 @@ namespace App\MediaInfo\Models;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\ScriptTaskApi;
 use App\Core\Utils\Cast;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\StoredJsonProblem;
 
+#[ScriptTaskApi('A record\'s video tracks.')]
 final readonly class MediaInfoVideo
 {
     /** @param array<string, mixed> $extra */

@@ -2064,6 +2064,10 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Find Abnormal Episode Duration](../site/content/manual/find-tasks/find-abnormal-episode-duration.md) | `find-abnormal-episode-duration` | `b7aeb8e3` | `FindAbnormalEpisodeDuration` |
 | [Find Abnormal Episode Size](../site/content/manual/find-tasks/find-abnormal-episode-size.md) | `find-abnormal-episode-size` | `3c52d11c` | `FindAbnormalEpisodeSize` |
 | [Find Audio Start Offsets](../site/content/manual/find-tasks/find-audio-start-offsets.md) | `find-audio-start-offsets` | `3fbf06e9` | `FindAudioStartOffsets` |
+| [Find Duplicate Episode Files](../site/content/manual/find-tasks/find-duplicate-episode-files.md) | `find-duplicate-episode-files` | `b055f6c7` | `FindDuplicateEpisodeFiles` |
+| [Find Duplicate Movie Files](../site/content/manual/find-tasks/find-duplicate-movie-files.md) | `find-duplicate-movie-files` | `b54ea11e` | `FindDuplicateMovieFiles` |
+| [Find Interlaced Videos](../site/content/manual/find-tasks/find-interlaced-videos.md) | `find-interlaced-videos` | `f75a07c5` | `FindInterlacedVideos` |
+| [Find Low Bitrate for Resolution](../site/content/manual/find-tasks/find-low-bitrate-for-resolution.md) | `find-low-bitrate-for-resolution` | `ee821e77` | `FindLowBitrateForResolution` |
 | [Find Mixed Audio Language](../site/content/manual/find-tasks/find-mixed-audio-language.md) | `find-mixed-audio-language` | `e6079b05` | `FindMixedAudioLanguage` |
 | [Find Mixed Release Groups](../site/content/manual/find-tasks/find-mixed-release-groups.md) | `find-mixed-release-groups` | `7d7227cb` | `FindMixedReleaseGroups` |
 | [Find Mixed Resolution](../site/content/manual/find-tasks/find-mixed-resolution.md) | `find-mixed-resolution` | `5b39c7e4` | `FindMixedResolution` |

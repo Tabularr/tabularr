@@ -2143,8 +2143,14 @@ behind it all day. A read therefore has three bounds, and each part it finishes 
 
 A connection that was not read, or that its limit stopped, is named in the closing sentence with
 a sentence of its own that says why and what the next run does, such as "The request for the
-recent changes of Jellyfin failed, so the next run asks again from the same place." A run with a
-connection that was not read ends Completed with errors.
+recent changes of Jellyfin failed, so the next run asks again from the same place." A read whose
+pages failed says the server did not answer, as in "Lab Jellyfin did not answer 8 of the requests
+for the 26 titles its recent changes name, so the next run reads those changes again." A run with a
+connection that was not read ends Completed with errors, and so does a run in which a media server
+did not answer some of the requests for the titles it read after the last connection, because
+those titles were not marked read: its closing sentence says, for example, "Lab Jellyfin did not
+answer 10 of the requests for the titles it read by themselves, so the next run reads those titles
+again."
 
 A part keeps the cursor's `since` and its seen keys, so the next part asks for the same changes,
 and the feed's place moves on in the adapter's state. The part also adds the key and the stamp of

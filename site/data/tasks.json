@@ -14062,6 +14062,144 @@
                 "run-time-limit"
             ]
         },
+        "b055f6c7": {
+            "label": "Find Duplicate Episode Files",
+            "description": "Lists episode files whose episode another video file holds too, at the same resolution and dynamic range.",
+            "notice": "",
+            "category": "find",
+            "labels": [
+                {
+                    "text": "Report only",
+                    "tone": "muted",
+                    "title": "Reads files and reports on them, and changes nothing."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Find/FindDuplicateEpisodeFiles.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": false,
+                "mutates_files": false,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": false,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "finder"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [
+                    {
+                        "files": "A file with no stored media information, or one changed since it was read",
+                        "tools": [
+                            {
+                                "name": "MediaInfo",
+                                "setting": "tools.mediainfo_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "A file MediaInfo reads no tracks from",
+                        "tools": [
+                            {
+                                "name": "FFprobe",
+                                "setting": "tools.ffprobe_path"
+                            }
+                        ]
+                    }
+                ],
+                "file_types": [
+                    "@video"
+                ]
+            },
+            "options": [
+                {
+                    "key": "compare_across_resolutions",
+                    "label": "Compare Across Resolutions",
+                    "type": "checkbox",
+                    "description": "Files at different resolutions, such as a 4K and a 1080p copy, are compared, so either can be listed as a duplicate. When this is off, such a file is a version kept on purpose and is not listed.",
+                    "default": false,
+                    "folded": true
+                },
+                {
+                    "key": "compare_across_dynamic_ranges",
+                    "label": "Compare Across Dynamic Ranges",
+                    "type": "checkbox",
+                    "description": "Files in different dynamic ranges, such as an HDR and an SDR copy, are compared, so either can be listed as a duplicate. When this is off, such a file is a version kept on purpose and is not listed.",
+                    "default": false,
+                    "folded": true
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "skip_processed": false,
+                "check_file_use": false,
+                "include_extensions": [
+                    "@video"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "hidden",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "run-time-limit",
+                "tool"
+            ],
+            "own_skips": [
+                {
+                    "reason": "This task checks episode files only",
+                    "when": "The file is in a movie, music, or other library, and only a series library holds episodes."
+                },
+                {
+                    "reason": "The file is on no episode",
+                    "when": "The library placed the file on no episode, because its name gives none and no media manager or media server placed it, so there is no episode to compare."
+                },
+                {
+                    "reason": "No other file holds this {unit}",
+                    "when": "No other live video holds the same {unit}, at the same part."
+                },
+                {
+                    "reason": "Every other file of this {unit} is a version at another resolution or dynamic range",
+                    "when": "Every other file of the {unit} differs from this one in resolution or dynamic range, and *Compare Across Resolutions* and *Compare Across Dynamic Ranges* are off, so each is a version."
+                },
+                {
+                    "reason": "Another file of this {unit} could not be compared",
+                    "when": "No other file of the {unit} is a duplicate, and at least one of them has no picture Tabularr could read, so nobody knows whether it is one. The details name it."
+                },
+                {
+                    "reason": "The file has no video stream",
+                    "when": "The file itself has no video stream with a picture size, so its picture cannot be compared with another."
+                }
+            ]
+        },
         "b299c95a": {
             "label": "Get Latest from Emby",
             "description": "Emby data is read again for every library in scope that overlaps a Tabularr library. No file discovery, MediaInfo, Plex, or Jellyfin work runs.",
@@ -14681,6 +14819,156 @@
             "presets": [],
             "requires_one_of": [],
             "skips": []
+        },
+        "b54ea11e": {
+            "label": "Find Duplicate Movie Files",
+            "description": "Lists movie files whose film another video file holds too, in the same edition, resolution, and dynamic range.",
+            "notice": "",
+            "category": "find",
+            "labels": [
+                {
+                    "text": "Report only",
+                    "tone": "muted",
+                    "title": "Reads files and reports on them, and changes nothing."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Find/FindDuplicateMovieFiles.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": false,
+                "mutates_files": false,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": false,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "finder"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [
+                    {
+                        "files": "A file with no stored media information, or one changed since it was read",
+                        "tools": [
+                            {
+                                "name": "MediaInfo",
+                                "setting": "tools.mediainfo_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "A file MediaInfo reads no tracks from",
+                        "tools": [
+                            {
+                                "name": "FFprobe",
+                                "setting": "tools.ffprobe_path"
+                            }
+                        ]
+                    }
+                ],
+                "file_types": [
+                    "@video"
+                ]
+            },
+            "options": [
+                {
+                    "key": "compare_across_editions",
+                    "label": "Compare Across Editions",
+                    "type": "checkbox",
+                    "description": "Files of different editions, such as a director's cut and the theatrical cut, are compared, so either can be listed as a duplicate. When this is off, such a file is another film to watch and is not listed. The edition comes from the file name, Radarr, or a media server.",
+                    "default": false,
+                    "folded": true
+                },
+                {
+                    "key": "compare_across_resolutions",
+                    "label": "Compare Across Resolutions",
+                    "type": "checkbox",
+                    "description": "Files at different resolutions, such as a 4K and a 1080p copy, are compared, so either can be listed as a duplicate. When this is off, such a file is a version kept on purpose and is not listed.",
+                    "default": false,
+                    "folded": true
+                },
+                {
+                    "key": "compare_across_dynamic_ranges",
+                    "label": "Compare Across Dynamic Ranges",
+                    "type": "checkbox",
+                    "description": "Files in different dynamic ranges, such as an HDR and an SDR copy, are compared, so either can be listed as a duplicate. When this is off, such a file is a version kept on purpose and is not listed.",
+                    "default": false,
+                    "folded": true
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "skip_processed": false,
+                "check_file_use": false,
+                "include_extensions": [
+                    "@video"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "hidden",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "run-time-limit",
+                "tool"
+            ],
+            "own_skips": [
+                {
+                    "reason": "This task checks movie files only",
+                    "when": "The file is in a series, music, or other library, and only a movie library holds films."
+                },
+                {
+                    "reason": "The file is an extra, not the film",
+                    "when": "The file is one of the film's extras, such as a trailer or a featurette, which is never a copy of the film."
+                },
+                {
+                    "reason": "Every other file of this film is another edition or a version",
+                    "when": "Every other file of the film is another edition, or a version at another resolution or dynamic range, and *Compare Across Editions*, *Compare Across Resolutions*, and *Compare Across Dynamic Ranges* are off, so each is set apart."
+                },
+                {
+                    "reason": "No other file holds this {unit}",
+                    "when": "No other live video holds the same {unit}, at the same part."
+                },
+                {
+                    "reason": "Every other file of this {unit} is a version at another resolution or dynamic range",
+                    "when": "Every other file of the {unit} differs from this one in resolution or dynamic range, and *Compare Across Resolutions* and *Compare Across Dynamic Ranges* are off, so each is a version."
+                },
+                {
+                    "reason": "Another file of this {unit} could not be compared",
+                    "when": "No other file of the {unit} is a duplicate, and at least one of them has no picture Tabularr could read, so nobody knows whether it is one. The details name it."
+                },
+                {
+                    "reason": "The file has no video stream",
+                    "when": "The file itself has no video stream with a picture size, so its picture cannot be compared with another."
+                }
+            ]
         },
         "b5c1ca5e": {
             "label": "Rename Temporary Episode Titles",
@@ -20999,6 +21287,201 @@
             "requires_one_of": [],
             "skips": []
         },
+        "ee821e77": {
+            "label": "Find Low Bitrate for Resolution",
+            "description": "Lists videos whose bitrate is under the lowest bitrate set for their resolution and codec.",
+            "notice": "",
+            "category": "find",
+            "labels": [
+                {
+                    "text": "Report only",
+                    "tone": "muted",
+                    "title": "Reads files and reports on them, and changes nothing."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Find/FindLowBitrateForResolution.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": false,
+                "mutates_files": false,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": false,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "finder"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [
+                    {
+                        "files": "A file with no stored media information, or one changed since it was read",
+                        "tools": [
+                            {
+                                "name": "MediaInfo",
+                                "setting": "tools.mediainfo_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "A file MediaInfo reads no tracks from",
+                        "tools": [
+                            {
+                                "name": "FFprobe",
+                                "setting": "tools.ffprobe_path"
+                            }
+                        ]
+                    }
+                ],
+                "file_types": [
+                    "@video"
+                ]
+            },
+            "options": [
+                {
+                    "key": "lowest_4k_mbps",
+                    "label": "Lowest 4K Bitrate",
+                    "type": "number",
+                    "description": "A 4K video is listed when its video bitrate is under this figure, which is for H.264. 5K and 8K videos take this figure too.",
+                    "default": 15.5,
+                    "heading": "Lowest Bitrate for H.264",
+                    "min": 0,
+                    "step": 0.01,
+                    "unit": "Mbps"
+                },
+                {
+                    "key": "lowest_1440p_mbps",
+                    "label": "Lowest 1440p Bitrate",
+                    "type": "number",
+                    "description": "A 1440p video is listed when its video bitrate is under this figure, which is for H.264.",
+                    "default": 10.8,
+                    "heading": "Lowest Bitrate for H.264",
+                    "min": 0,
+                    "step": 0.01,
+                    "unit": "Mbps"
+                },
+                {
+                    "key": "lowest_1080p_mbps",
+                    "label": "Lowest 1080p Bitrate",
+                    "type": "number",
+                    "description": "A 1080p video is listed when its video bitrate is under this figure, which is for H.264.",
+                    "default": 6.0,
+                    "heading": "Lowest Bitrate for H.264",
+                    "min": 0,
+                    "step": 0.01,
+                    "unit": "Mbps"
+                },
+                {
+                    "key": "lowest_720p_mbps",
+                    "label": "Lowest 720p Bitrate",
+                    "type": "number",
+                    "description": "A 720p or 900p video is listed when its video bitrate is under this figure, which is for H.264.",
+                    "default": 3.0,
+                    "heading": "Lowest Bitrate for H.264",
+                    "min": 0,
+                    "step": 0.01,
+                    "unit": "Mbps"
+                },
+                {
+                    "key": "lowest_sd_mbps",
+                    "label": "Lowest SD Bitrate",
+                    "type": "number",
+                    "description": "A 480p, 540p, or 576p video is listed when its video bitrate is under this figure, which is for H.264. A smaller video is compared with this figure scaled down by its size.",
+                    "default": 0.73,
+                    "heading": "Lowest Bitrate for H.264",
+                    "min": 0,
+                    "step": 0.01,
+                    "unit": "Mbps"
+                },
+                {
+                    "key": "hevc_share",
+                    "label": "HEVC Share of the H.264 Bitrate",
+                    "type": "number",
+                    "description": "An HEVC video is compared with this share of the figure for its resolution, because HEVC needs fewer bits than H.264 for the same picture.",
+                    "default": 75,
+                    "folded": true,
+                    "min": 1,
+                    "unit": "%"
+                },
+                {
+                    "key": "av1_share",
+                    "label": "AV1 Share of the H.264 Bitrate",
+                    "type": "number",
+                    "description": "An AV1 video is compared with this share of the figure for its resolution, because AV1 needs fewer bits than H.264 for the same picture.",
+                    "default": 50,
+                    "folded": true,
+                    "min": 1,
+                    "unit": "%"
+                },
+                {
+                    "key": "vp9_share",
+                    "label": "VP9 Share of the H.264 Bitrate",
+                    "type": "number",
+                    "description": "A VP9 video is compared with this share of the figure for its resolution, because VP9 needs fewer bits than H.264 for the same picture.",
+                    "default": 75,
+                    "folded": true,
+                    "min": 1,
+                    "unit": "%"
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "skip_processed": false,
+                "check_file_use": false,
+                "include_extensions": [
+                    "@video"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "hidden",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "run-time-limit",
+                "tool"
+            ],
+            "own_skips": [
+                {
+                    "reason": "{bitrate}, at or over the lowest bitrate of {lowest} for {kind}",
+                    "when": "The video's bitrate is at or over the lowest bitrate the run sets for its resolution and codec."
+                },
+                {
+                    "reason": "MediaInfo gives no bitrate for the video or the file",
+                    "when": "MediaInfo gave neither the video track nor the file a bitrate or a size and length to work one out from, so nothing could be compared."
+                },
+                {
+                    "reason": "The file has no video stream",
+                    "when": "The file has no video stream with a picture size, only audio or a cover image, so there is no picture to check."
+                }
+            ]
+        },
         "f1a3180f": {
             "label": "Export Library List",
             "description": "Every title and file the library held on a day is written as CSV files with the IDs of each title, beside the list files Radarr, Sonarr, and Lidarr import.",
@@ -21697,6 +22180,131 @@
             "presets": [],
             "requires_one_of": [],
             "skips": []
+        },
+        "f75a07c5": {
+            "label": "Find Interlaced Videos",
+            "description": "Lists videos that MediaInfo reads as interlaced, or as mixed, partly interlaced and partly progressive.",
+            "notice": "",
+            "category": "find",
+            "labels": [
+                {
+                    "text": "Report only",
+                    "tone": "muted",
+                    "title": "Reads files and reports on them, and changes nothing."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Find/FindInterlacedVideos.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": false,
+                "mutates_files": false,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": false,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "finder"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [
+                    {
+                        "files": "A file with no stored media information, or one changed since it was read",
+                        "tools": [
+                            {
+                                "name": "MediaInfo",
+                                "setting": "tools.mediainfo_path"
+                            }
+                        ]
+                    },
+                    {
+                        "files": "A file MediaInfo reads no tracks from",
+                        "tools": [
+                            {
+                                "name": "FFprobe",
+                                "setting": "tools.ffprobe_path"
+                            }
+                        ]
+                    }
+                ],
+                "file_types": [
+                    "@video"
+                ]
+            },
+            "options": [
+                {
+                    "key": "include_mixed",
+                    "label": "Include Mixed Videos",
+                    "type": "checkbox",
+                    "description": "Videos that MediaInfo reads as mixed, partly interlaced and partly progressive, are listed with the interlaced ones. When this is off, only videos read as interlaced are listed.",
+                    "default": true
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "skip_processed": false,
+                "check_file_use": false,
+                "include_extensions": [
+                    "@video"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "hidden",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "run-time-limit",
+                "tool"
+            ],
+            "own_skips": [
+                {
+                    "reason": "MediaInfo reads the video as progressive",
+                    "when": "MediaInfo reads the main video stream as progressive, so there is nothing to deinterlace."
+                },
+                {
+                    "reason": "The video is mixed, and Include Mixed Videos is off",
+                    "when": "*Include Mixed Videos* is off, and MediaInfo reads the main video stream as mixed, partly interlaced and partly progressive."
+                },
+                {
+                    "reason": "MediaInfo gives the video no scan type",
+                    "when": "MediaInfo gave the main video stream no scan type, so nobody knows whether it is interlaced."
+                },
+                {
+                    "reason": "MediaInfo gives the video the scan type {scanType}, which this task does not know",
+                    "when": "MediaInfo gave the main video stream a scan type that is none of interlaced, MBAFF, PAFF, mixed, or progressive, so the task cannot say what it is."
+                },
+                {
+                    "reason": "The file has no video stream",
+                    "when": "The file has no video stream with a picture size, only audio or a cover image, so there is no picture to check."
+                }
+            ]
         },
         "f85b4440": {
             "label": "Check Keyframe Gaps",
