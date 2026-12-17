@@ -23,6 +23,8 @@ use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\Library\Exclusions\ExtensionListParser;
 use App\Library\Extensions\ExtensionGroupDefaults;
+use App\Library\Extensions\ExtensionGroupService;
+use App\Library\Files\VideoCopyRepository;
 use App\Library\Files\SearchQueryValidator;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Conversion\DurationToleranceValidator;
@@ -32,13 +34,16 @@ use App\Tasks\Batch\Contracts\ProcessorInterface;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Facts\LibraryLookups;
 use App\Tasks\Facts\LiveFileQuery;
+use App\Tasks\Facts\VideoCopies;
 use App\Tasks\User\Convert\ConvertToMp4;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\MigrationStates;
 use Tests\Support\ReadsFolders;
 use Tests\Support\RunOptionsFactory;
+use Tests\Support\Tasks\BuildsTaskFacts;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -67,6 +72,8 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 #[ReadsFolders('src/Tasks/User')]
 final class MediaFilesScopeQueryPlanTest extends TestCase
 {
+    use BuildsTaskFacts;
+
     use CreatesTemporaryDirectories;
 
     private string $tmpDir;
@@ -809,6 +816,12 @@ final class MediaFilesScopeQueryPlanTest extends TestCase
             LanguageUtils::class => $languages,
             LanguageMatcher::class => new LanguageMatcher($languages),
         ];
+        // The duplicate finders name the extensions of a copy through the library's groups, so their
+        // search reads the built-in groups as a fresh install does.
+        $groups = self::createStub(ExtensionGroupService::class);
+        $groups->method('getMergedGroups')->willReturn(ExtensionGroupDefaults::BUILT_IN_GROUPS);
+        $services[LibraryLookups::class] = self::libraryLookups(extensionGroupService: $groups);
+        $services[VideoCopies::class] = new VideoCopies(self::createStub(VideoCopyRepository::class), $services[LibraryLookups::class]);
 
         $arguments = [];
         foreach ($reflection->getConstructor()?->getParameters() ?? [] as $parameter) {

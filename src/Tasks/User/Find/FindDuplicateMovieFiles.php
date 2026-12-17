@@ -9,6 +9,7 @@ use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
+use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
@@ -29,7 +30,7 @@ use App\Tasks\Contracts\Triggerable;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     description  : 'Lists movie files whose film another video file holds too, in the same edition, resolution, and dynamic range.',
-    icon         : 'fa-clone',
+    icon         : 'fa-masks-theater',
     category     : 'find',
     defaults     : [
         'check_file_use'                   => false,
@@ -89,8 +90,14 @@ class FindDuplicateMovieFiles extends AbstractDuplicateVideoFinder
     #[SkipReason(when: "The file is one of the film's extras, such as a trailer or a featurette, which is never a copy of the film.", blocked: true)]
     private const string EXTRA = 'The file is an extra, not the film';
 
-    #[SkipReason(when: 'Every other file of the film is another edition, or a version at another resolution or dynamic range, which the *Compare Across* options leave apart while they are off.')]
+    #[SkipReason(when: 'Every other file of the film is another edition, or a version at another resolution or dynamic range, and *Compare Across Editions*, *Compare Across Resolutions*, and *Compare Across Dynamic Ranges* are off, so each is set apart.')]
     private const string ONLY_EDITIONS_OR_VERSIONS = 'Every other file of this film is another edition or a version';
+
+    #[\Override]
+    public function getDefaultSearchMode(): string
+    {
+        return SearchMode::QUERY;
+    }
 
     #[\Override]
     protected function mediaKind(): MediaKind

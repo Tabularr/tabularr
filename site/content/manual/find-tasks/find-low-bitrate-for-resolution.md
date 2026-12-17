@@ -29,7 +29,7 @@ A video's bitrate is how much data it uses for each second of picture, measured 
 
 1. It asks the library for the videos whose video bitrate is under the figure for their resolution and codec, and for the videos whose video track has no bitrate of its own. A video no scan has read yet is missed, unless the run reads the disk: a run a trigger starts, or one with *File List Source* set to *Disk*. A run that names files checks those files instead.
 2. It reads the file's media information from the library, or with MediaInfo when the library has none, and takes the main video stream, the picture you watch. A cover image stored as a video track is never the main stream.
-3. It names the picture's resolution as the Resolution column does, so a 1920x800 film counts as 1080p.
+3. It names the picture's resolution as the *Resolution* column does, so a 1920x800 film counts as 1080p.
 4. It takes the video's bitrate from the video track. When the track has none, it divides the track's size by its length, and when that is missing too, it takes the file's overall bitrate less the bitrate of its audio tracks, and the report says so under *Bitrate*.
 5. It takes the figure for the resolution from the options, which are for H.264, and for an HEVC, AV1, or VP9 video it takes that codec's share of the figure.
 6. A video under the figure is listed as *Low bitrate*, with its share of the figure under *Share of the lowest bitrate*. Any other video is listed as *Enough bitrate*.

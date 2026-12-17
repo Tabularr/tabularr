@@ -2080,7 +2080,7 @@
         "b54ea11e": {
             "label": "Find Duplicate Movie Files",
             "description": "Lists movie files whose film another video file holds too, in the same edition, resolution, and dynamic range.",
-            "icon": "fa-clone"
+            "icon": "fa-masks-theater"
         },
         "b5c1ca5e": {
             "label": "Rename Temporary Episode Titles",

@@ -14946,7 +14946,7 @@
                 },
                 {
                     "reason": "Every other file of this film is another edition or a version",
-                    "when": "Every other file of the film is another edition, or a version at another resolution or dynamic range, which the *Compare Across* options leave apart while they are off."
+                    "when": "Every other file of the film is another edition, or a version at another resolution or dynamic range, and *Compare Across Editions*, *Compare Across Resolutions*, and *Compare Across Dynamic Ranges* are off, so each is set apart."
                 },
                 {
                     "reason": "No other file holds this {unit}",

@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Config\Model\MediaKind;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\VideoCopyRepository;
 use App\Library\Paths\MediaTypeClassifier;
@@ -88,12 +89,16 @@ final class FindDuplicateVideoFilesTest extends TestCase
         foreach ([FindDuplicateEpisodeFiles::class => 2, FindDuplicateMovieFiles::class => 3] as $class => $count) {
             $definition = (new TaskRegistry())->all()[TaskKeys::of($class)];
             $defaults = $definition->getDefaultOptions();
-            $fields = array_values(array_filter($definition->getOptionsSchema(), static fn(mixed $field): bool => is_array($field) && str_starts_with((string) ($field['key'] ?? ''), 'compare_across_')));
-            self::assertCount($count, $fields, $class);
-            foreach ($fields as $field) {
-                self::assertFalse($defaults[$field['key']] ?? null, $class . ' ' . $field['key']);
-                self::assertTrue($field['folded'] ?? false, $class . ' ' . $field['key']);
+            $folded = [];
+            foreach ($definition->getOptionsSchema() as $field) {
+                $key = is_array($field) ? Cast::toString($field['key'] ?? '') : '';
+                if (str_starts_with($key, 'compare_across_')) {
+                    self::assertFalse($defaults[$key] ?? null, $class . ' ' . $key);
+                    $folded[$key] = is_array($field) && ($field['folded'] ?? false) === true;
+                }
             }
+            self::assertCount($count, $folded, $class);
+            self::assertNotContains(false, $folded, $class . ' folds every Compare Across option.');
         }
     }
 

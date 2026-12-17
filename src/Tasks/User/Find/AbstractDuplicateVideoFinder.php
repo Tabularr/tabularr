@@ -20,7 +20,6 @@ use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
-use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -125,12 +124,6 @@ abstract class AbstractDuplicateVideoFinder extends AbstractBatchProcessor
     protected function onlyVersionsReason(): TaskSkip
     {
         return TaskSkip::of(self::ONLY_VERSIONS, unit: $this->unit());
-    }
-
-    #[\Override]
-    public function getDefaultSearchMode(): string
-    {
-        return SearchMode::QUERY;
     }
 
     /** The files that another live video holds the same episode or film as. */

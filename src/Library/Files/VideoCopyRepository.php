@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Files;
 
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteConnection;
@@ -206,12 +207,16 @@ class VideoCopyRepository
             : "me.kind = '" . MediaItemKind::TITLE . "'";
     }
 
-    /** The edition the release facts give the file under `$alias`, or else the first a media server shows. */
+    /**
+     * The edition the release facts give the file under `$alias`, or else the first a media server
+     * in use shows, so a server that is off names no edition.
+     */
     private static function editionSql(string $alias): string
     {
         return "COALESCE(
             (SELECT NULLIF(TRIM(r.edition), '') FROM media_file_releases r WHERE r.media_file_id = {$alias}.id),
-            (SELECT NULLIF(TRIM(s.edition_title), '') FROM mediaserver_files s WHERE s.media_file_id = {$alias}.id AND NULLIF(TRIM(s.edition_title), '') IS NOT NULL ORDER BY s.id LIMIT 1)
+            (SELECT NULLIF(TRIM(s.edition_title), '') FROM mediaserver_files s WHERE s.media_file_id = {$alias}.id AND "
+            . ConnectionInUseSql::predicate('s.connection_id') . " AND NULLIF(TRIM(s.edition_title), '') IS NOT NULL ORDER BY s.id LIMIT 1)
         )";
     }
 

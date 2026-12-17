@@ -9,6 +9,7 @@ use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
+use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
@@ -74,6 +75,12 @@ class FindDuplicateEpisodeFiles extends AbstractDuplicateVideoFinder
 
     #[SkipReason(when: 'The library placed the file on no episode, because its name gives none and no media manager or media server placed it, so there is no episode to compare.', blocked: true)]
     private const string NO_EPISODE = 'The file is on no episode';
+
+    #[\Override]
+    public function getDefaultSearchMode(): string
+    {
+        return SearchMode::QUERY;
+    }
 
     #[\Override]
     protected function mediaKind(): MediaKind
