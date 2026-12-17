@@ -50,7 +50,7 @@ final class TrashEmptySystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Deleted 2 files from the trash.', $outcome->message);
+        self::assertSame('', $outcome->message);
         self::assertFalse($outcome->withErrors);
     }
 
@@ -81,7 +81,7 @@ final class TrashEmptySystemTaskTest extends TestCase
         $result = $this->task($emptier)->execute($this->context(), self::createStub(TaskProgressReporter::class));
 
         self::assertTrue($result->isSuccess());
-        self::assertSame('No file matched in the trash.', $result->getMessage());
+        self::assertSame('No changes needed.', $result->getMessage());
     }
 
     /** @return iterable<string, array{array<string, mixed>}> */
@@ -115,18 +115,18 @@ final class TrashEmptySystemTaskTest extends TestCase
     /** @return iterable<string, array{array{deleted: int, missing: int, outside: int, failed: int, offline: int, read_only: int, unrecorded: int, offline_folders: list<string>}, string}> */
     public static function sentences(): iterable
     {
-        yield 'one deleted' => [self::counts(deleted: 1), 'Deleted 1 file from the trash.'];
-        yield 'only missing records' => [self::counts(missing: 1), '1 file was already missing, and is no longer listed.'];
-        yield 'nothing' => [self::counts(), 'No file matched in the trash.'];
-        yield 'one copy with no recorded drive' => [self::counts(unrecorded: 1), '1 file was not found and stays listed, because no record says which drive it was on.'];
+        yield 'one deleted' => [self::counts(deleted: 1), ''];
+        yield 'only missing records' => [self::counts(missing: 1), '1 was already missing, and is no longer listed.'];
+        yield 'nothing' => [self::counts(), ''];
+        yield 'one copy with no recorded drive' => [self::counts(unrecorded: 1), '1 was not found and stays listed, because no record says which drive it was on.'];
         yield 'everything that can stay' => [
             self::counts(deleted: 3, missing: 2, offline: 2, folders: ['/mnt/films/.trash', 'T:/.trash'], readOnly: 1, outside: 1, failed: 2, unrecorded: 2),
-            'Deleted 3 files from the trash. 2 files were already missing, and are no longer listed.'
-            . ' 2 files stay in the trash, because /mnt/films/.trash, T:/.trash are not reachable.'
-            . ' 2 files were not found and stay listed, because no record says which drive they were on.'
-            . ' 1 file stays in the trash, because library access is read only.'
-            . ' 1 file was skipped, because the recorded path is outside every trash folder.'
-            . ' 2 files could not be deleted. The log says why.',
+            '2 were already missing, and are no longer listed.'
+            . ' 2 stay in the trash, because /mnt/films/.trash, T:/.trash are not reachable.'
+            . ' 2 were not found and stay listed, because no record says which drive they were on.'
+            . ' 1 stays in the trash, because library access is read only.'
+            . ' 1 was skipped, because the recorded path is outside every trash folder.'
+            . ' The log says why some failed.',
         ];
     }
 
