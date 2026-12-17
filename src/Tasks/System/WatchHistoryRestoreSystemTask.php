@@ -252,9 +252,43 @@ final readonly class WatchHistoryRestoreSystemTask implements ExecutableTask
         return new SystemTaskCount($report->total('changed'), $whole, 'mark', 'marks', $dryRun ? 'would change' : 'restored', $report->total('failed'));
     }
 
-    /** The closing line, which says what was left alone and names each account that could not be read. */
-    public static function sentence(WatchRestoreReport $report, bool $dryRun): string
+    /**
+     * The closing line with its counts in it, as "Restored 2 marks for 1 account.", which Put Back
+     * Watch History writes for each server, because its run has no one count a results bar could
+     * show for every server.
+     */
+    private static function countedSentence(WatchRestoreReport $report, bool $dryRun): string
     {
+        $accounts = CountFormatter::withNoun(count(array_filter($report->counts(), static fn(array $counts): bool => $counts['changed'] > 0)), 'account', 'accounts');
+        $changed = $report->total('changed');
+        $sentences = [match (true) {
+            $changed === 0 => $dryRun ? 'Nothing would change.' : 'Nothing was changed.',
+            $dryRun        => sprintf('%s would change for %s.', CountFormatter::withNoun($changed, 'mark', 'marks'), $accounts),
+            default        => sprintf('Restored %s for %s.', CountFormatter::withNoun($changed, 'mark', 'marks'), $accounts),
+        }];
+        foreach ([
+            ['same', 'mark is already so.', 'marks are already so.'],
+            ['played_since', 'mark was played since the save and left alone.', 'marks were played since the save and left alone.'],
+            ['already_more', 'mark was left alone, because the server holds more.', 'marks were left alone, because the server holds more.'],
+            ['outside', 'mark was left alone, because the change would reach a library the save does not hold.', 'marks were left alone, because the changes would reach a library the save does not hold.'],
+            ['not_found', 'mark was left out, because its file was not found or holds another episode.', 'marks were left out, because their files were not found or hold other episodes.'],
+            ['failed', 'mark was not changed, because the server did not take it.', 'marks were not changed, because the server did not take them.'],
+        ] as [$what, $one, $many]) {
+            $count = $report->total($what);
+            if ($count > 0) {
+                $sentences[] = CountFormatter::withNoun($count, $one, $many);
+            }
+        }
+
+        return implode(' ', [...$sentences, ...self::unreadSentences($report)]);
+    }
+
+    /** The closing line, which says what was left alone and names each account that could not be read. */
+    public static function sentence(WatchRestoreReport $report, bool $dryRun, bool $counted = false): string
+    {
+        if ($counted) {
+            return self::countedSentence($report, $dryRun);
+        }
         // The marks restored of those the run met are its count, which the results bar shows, so
         // the line says whose they are and what became of the rest, without naming marks again.
         $accounts = count(array_filter($report->counts(), static fn(array $counts): bool => $counts['changed'] > 0));
@@ -272,16 +306,26 @@ final readonly class WatchHistoryRestoreSystemTask implements ExecutableTask
                 $sentences[] = ucfirst(self::number($count)) . ' ' . CountFormatter::noun($count, $one, $many);
             }
         }
-        // The accounts left for one reason are named together, so each reason is said once.
+        return implode(' ', array_filter([...$sentences, ...self::unreadSentences($report)], static fn(string $sentence): bool => $sentence !== ''));
+    }
+
+    /**
+     * The accounts that were not restored, named together for each reason, so each reason is said once.
+     *
+     * @return list<string>
+     */
+    private static function unreadSentences(WatchRestoreReport $report): array
+    {
         $byReason = [];
         foreach ($report->unread() as $account) {
             $byReason[$account->reason][] = $account->name;
         }
+        $sentences = [];
         foreach ($byReason as $reason => $names) {
             $sentences[] = sprintf('%s %s not restored. %s', ListWords::joined($names), count($names) === 1 ? 'was' : 'were', $reason);
         }
 
-        return implode(' ', array_filter($sentences, static fn(string $sentence): bool => $sentence !== ''));
+        return $sentences;
     }
 
     /** @return Result<array{WatchHistorySave, Connection, WatchRestoreRequest}> */

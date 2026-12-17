@@ -113,6 +113,7 @@ These rules hold for every change.
 - [Prose — text the user reads](#prose--text-the-user-reads)
   - [Names and paths a page shows](#names-and-paths-a-page-shows)
   - [Names of the views of Metadata Matches](#names-of-the-views-of-metadata-matches)
+  - [A run's counts go under its results bar](#a-runs-counts-go-under-its-results-bar)
   - [Alert labels](#alert-labels)
   - [A confirm that destroys data](#a-confirm-that-destroys-data)
 - [Docs that follow the code — `covers` and `tools/docs-affected.php`](#docs-that-follow-the-code--covers-and-toolsdocs-affectedphp)
