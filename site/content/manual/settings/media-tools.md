@@ -1,6 +1,6 @@
 ---
 title: Media Tools
-description: Media Tools shows whether FFmpeg, MediaInfo, and MKVToolNix run, and installs Tabularr's own copies.
+description: Media Tools shows whether FFmpeg, MediaInfo, MKVToolNix, and dovi_tool run, and installs Tabularr's own copies.
 order: 19
 where:
   - Settings → Media Tools
@@ -15,6 +15,8 @@ covers:
   - setting:tools.mkvmerge_path
   - setting:tools.mkvextract_path
   - setting:tools.mkvpropedit_path
+  - setting:tools.dovi_tool_path
+  - src/Web/Views/partials/settings-managed-tools.php
   - src/Core/Process/ToolPathTrust.php
   - task:34c8eda0
 help:
@@ -32,8 +34,11 @@ Each tool shows whether the copy Tabularr found works, and whether it is the sys
 | FFmpeg | Converts, remuxes, encodes, plays files the browser can't, and burns in subtitles. FFprobe, which comes with it, reads streams and keyframes. |
 | MediaInfo | Reads every codec, track, and duration the table shows. |
 | MKVToolNix | Edits MKV tracks, flags, titles, and languages, and extracts tracks without re-encoding. |
+| dovi_tool | Rewrites Dolby Vision profile 7 as profile 8.1 for {task:56e572fc}. Nothing else needs it, so its line says *Not installed* rather than warning while it is missing. |
 
 On Windows, *Install Own Copy* runs {task:34c8eda0}, which downloads the exact version Tabularr is built for and uses it instead of the system's copy. A link beside it opens the tool's website. Each tool's line names the copy that actually runs, so a custom path shows *Ready, your own copy* even when Tabularr's own copy is installed too. When a Tabularr update calls for a newer version, {page:Settings.Status} says so and the tool's button here says *Update*. Nothing is downloaded until you press it. On Linux and in Docker the package manager provides the tools. On a Mac, Homebrew provides them for the Mac app and for Homebrew's own Tabularr, and [Install the media tools](../../guides/getting-started/mac-app.md#install-the-media-tools) gives the command.
+
+dovi_tool is the exception: no package manager carries it, so its line offers *Install* on every system, Linux and macOS included, and the container image already holds it. *Install Everything Missing* leaves it out, because only {task:56e572fc} needs it.
 
 ## Custom Executable Paths
 

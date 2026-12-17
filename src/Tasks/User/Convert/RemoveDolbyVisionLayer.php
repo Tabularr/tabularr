@@ -65,7 +65,6 @@ use App\Tasks\Facts\LiveFileQuery;
         'reason' => 'It takes out the Dolby Vision data and copies every picture as it is, so the output holds no choice a person could correct, and a profile 7 enhancement layer it drops is said under Wait When Unsure.',
     ]),
     description     : 'The Dolby Vision data is removed from videos and their HDR10, HLG, or SDR picture is kept, for players that show Dolby Vision badly.',
-    changeVerb      : 'converted',
     icon            : 'fa-eraser',
     category        : 'convert',
     defaults        : [

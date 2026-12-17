@@ -5246,7 +5246,7 @@
         },
         "34c8eda0": {
             "label": "Install External Tools",
-            "description": "A pinned FFmpeg, MediaInfo, or MKVToolNix build is downloaded from its official source and installed in Tabularr's data folder. This runs on Windows only.",
+            "description": "A pinned FFmpeg, MediaInfo, MKVToolNix, or dovi_tool build is downloaded from its official source and installed in Tabularr's data folder. FFmpeg, MediaInfo, and MKVToolNix are installed on Windows only, and dovi_tool on every system.",
             "notice": "",
             "category": "system",
             "labels": [],
@@ -5276,7 +5276,7 @@
                     "key": "package",
                     "label": "Tool Package",
                     "type": "text",
-                    "description": "The named package is installed: ffmpeg, mediainfo, or mkvtoolnix. Empty installs each of the three this system does not already provide.",
+                    "description": "The named package is installed: ffmpeg, mediainfo, mkvtoolnix, or dovi_tool. Empty installs each of the first three this system does not already provide.",
                     "default": ""
                 },
                 {

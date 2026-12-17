@@ -198,7 +198,7 @@ $reinstallInstruction = ($reinstallInstruction ?? null) instanceof InstallInstru
             </button>
         <?php else: ?>
             <p class="settings-section-desc">
-                Everything is available.<?= $offersOwnCopy ? ' The install buttons above replace your own copy with the build Tabularr pins.' : '' ?>
+                FFmpeg, MediaInfo, and MKVToolNix are available.<?= $offersOwnCopy ? ' The install buttons above replace your own copy with the build Tabularr pins.' : '' ?>
 
             </p>
         <?php endif; ?>
