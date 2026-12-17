@@ -181,6 +181,59 @@ final class WebKernelSharedCopyTest extends TestCase
         self::assertNull($worker->sharedCopyRefusal(), 'The checkout the marker names is never held.');
     }
 
+    /**
+     * 726-REVIEW-STAGED-SECOND-ROUND 2: a data root with no marker of its own whose config.json
+     * names the shared copy's folder in `db_dir` is held by the marker in that folder, as the
+     * main checkout's root is, and leaves the copy as it was.
+     */
+    public function testARootThatNamesTheSharedCopysFolderIsHeldByTheFoldersMarker(): void
+    {
+        $sharedFolder = $this->createTemporaryDirectory('shared-databases');
+        $this->writeConfig($sharedFolder);
+        $this->seed($sharedFolder, SchemaMigrator::SCHEMA_VERSION + 1);
+        $this->markFolder($sharedFolder, $this->createTemporaryDirectory('main-checkout'));
+        $before = $this->fingerprints($sharedFolder);
+
+        $kernel = new WebKernel(new Bootstrap());
+        $kernel->warmRuntimeBootstrap();
+        $page = $kernel->handle(new Request('GET', '/'));
+
+        self::assertFileDoesNotExist($this->root . '/shared-copy.json', 'The data root carries no marker of its own.');
+        self::assertSame(503, $page->getStatusCode());
+        self::assertStringContainsString('This preview leaves the shared database copy alone', $page->getBody());
+        self::assertStringContainsString('which is newer than this worktree', $page->getBody());
+        self::assertSame($before, $this->fingerprints($sharedFolder), 'The copy and its runtime.db are untouched.');
+    }
+
+    /**
+     * 726-REVIEW-STAGED-SECOND-ROUND 2, option D: a held start that may open the copy, at its own
+     * schema, never syncs its own data root's config.json into it, so the copy keeps the
+     * connections, libraries, and settings rows the main checkout's root gave it, whatever another
+     * root that names its folder lists.
+     */
+    public function testAHeldStartLeavesTheCopysConnectionsAndSettingsAsTheyWere(): void
+    {
+        $sharedFolder = $this->createTemporaryDirectory('shared-databases');
+        $this->writeConfig($sharedFolder, ['main_sonarr' => ['id' => 'main_sonarr', 'name' => 'Main Sonarr', 'type' => 'sonarr', 'address' => '127.0.0.1:1', 'api_key' => 'main-key']]);
+        (new WebKernel(new Bootstrap()))->warmRuntimeBootstrap();
+        self::assertSame(['main_sonarr'], array_column($this->rows($sharedFolder, 'connections'), 'config_key'), 'The main root\'s start synced its connection into the copy.');
+        $this->markFolder($sharedFolder, $this->createTemporaryDirectory('main-checkout'));
+
+        $this->root = $this->createTemporaryDirectory('private-root');
+        mkdir($this->root . '/log');
+        putenv(AppDataRoot::ENV_VAR . '=' . $this->root);
+        AppDataRoot::resetForTests();
+        $this->writeConfig($sharedFolder, ['dummy_sonarr' => ['id' => 'dummy_sonarr', 'name' => 'Dummy Sonarr', 'type' => 'sonarr', 'address' => '127.0.0.1:2', 'api_key' => 'dummy-key']]);
+        $before = array_map(fn(string $table): array => $this->rows($sharedFolder, $table), ['connections', 'libraries', 'app_settings']);
+
+        $kernel = new WebKernel(new Bootstrap());
+        $kernel->warmRuntimeBootstrap();
+        $served = $kernel->handle(new Request('GET', '/settings', [], ['Host' => 'localhost:7676']));
+
+        self::assertNotSame(503, $served->getStatusCode(), 'The copy at the code\'s schema is served.');
+        self::assertSame($before, array_map(fn(string $table): array => $this->rows($sharedFolder, $table), ['connections', 'libraries', 'app_settings']));
+    }
+
     /** @return iterable<string, array{bool, int}> */
     public static function markedRoots(): iterable
     {
@@ -214,7 +267,13 @@ final class WebKernelSharedCopyTest extends TestCase
         return $hashes;
     }
 
-    private function writeConfig(): void
+    /**
+     * Writes the data root's config.json, whose `db_dir` is `$databaseFolder` or the root's own
+     * `db`, with `$connections`.
+     *
+     * @param array<string, array<string, string>> $connections
+     */
+    private function writeConfig(?string $databaseFolder = null, array $connections = []): void
     {
         $template = (new ConfigDocumentLoader())->load(dirname(__DIR__, 3) . '/src/Config/.config.json.template');
         if ($template->isFailure()) {
@@ -224,12 +283,52 @@ final class WebKernelSharedCopyTest extends TestCase
         $config = $template->getValue();
         $global = is_array($config['global_config'] ?? null) ? $config['global_config'] : [];
         $global['log_dir'] = $this->root . '/log';
-        $global['db_dir'] = $this->root . '/db';
+        $global['db_dir'] = $databaseFolder ?? $this->root . '/db';
         $config['global_config'] = $global;
         $config['libraries'] = [];
-        $config['connections'] = [];
+        $config['connections'] = $connections;
 
         file_put_contents($this->root . '/config.json', (string) json_encode($config, JSON_PRETTY_PRINT));
+    }
+
+    /** Seeds a copy at `$version` and a runtime.db at the code's runtime schema in `$folder`. */
+    private function seed(string $folder, int $version): void
+    {
+        $seeded = new SqliteConnection($folder . '/tabularr.db');
+        MigrationV81Fixture::load($seeded);
+        self::assertTrue($seeded->exec('PRAGMA user_version = ' . $version));
+        $seeded->close();
+        $runtime = new SqliteConnection($folder . '/runtime.db');
+        $runtime->exec('CREATE TABLE job_logs (id INTEGER PRIMARY KEY)');
+        $runtime->exec('PRAGMA user_version = ' . RuntimeSchemaMigrator::SCHEMA_VERSION);
+        $runtime->close();
+    }
+
+    /**
+     * Every row of `$table` in the copy in `$folder`, read without changing it.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function rows(string $folder, string $table): array
+    {
+        $database = new SqliteConnection($folder . '/tabularr.db', SQLITE3_OPEN_READONLY);
+        $result = $database->query('SELECT * FROM ' . $table . ' ORDER BY rowid');
+        $rows = [];
+        while ($result !== false && is_array($row = $result->fetchArray(SQLITE3_ASSOC))) {
+            $rows[] = $row;
+        }
+        $database->close();
+
+        return $rows;
+    }
+
+    /**
+     * Writes the marker `tools/preview-server.php` writes into the folder of the main checkout's
+     * database copy, naming `$checkout`.
+     */
+    private function markFolder(string $folder, string $checkout): void
+    {
+        file_put_contents($folder . '/shared-copy.json', (string) json_encode(['reference_checkout' => str_replace('\\', '/', $checkout)]));
     }
 
     /**

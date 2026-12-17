@@ -17,6 +17,7 @@ use App\Tasks\Staging\JoinedInstallUndo;
 use App\Tasks\Staging\StagedFile;
 use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\Staging\StagedOutputInstaller;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\FileTransferFactory;
@@ -242,14 +243,36 @@ final class StagedOutputInstallerTest extends TestCase
         self::assertSame(107 + 679, $row->replacedBytes());
     }
 
-    /** A file that came to the name, or changed there, since the output was staged stops the install, and nothing moves. */
-    public function testAFileBesideWhoseNameChangedSinceStagingStopsTheInstall(): void
+    /**
+     * What happened at a cover's name since the output was staged, as the refusal says it: a file
+     * took a name that was free, the earlier file at the name is gone, or the file there changed.
+     *
+     * @return iterable<string, array{?string, ?string, string}>
+     */
+    public static function namesChangedSinceStaging(): iterable
+    {
+        yield 'a file took a name that was free' => [null, 'a styled subtitle that arrived since', 'A file took the name %s after the output was staged.'];
+        yield 'the earlier cover is gone' => ['earlier cover', null, '%s is no longer there.'];
+        yield 'the file at the name changed' => ['earlier cover', 'an earlier cover a person edited', '%s changed after the output was staged.'];
+    }
+
+    /** A name whose file came, went, or changed since the output was staged stops the install, says which, and nothing moves. */
+    #[DataProvider('namesChangedSinceStaging')]
+    public function testAFileBesideWhoseNameChangedSinceStagingStopsTheInstall(?string $atStaging, ?string $now, string $what): void
     {
         $cover = $this->dir . '/Show - S01E01-E02.en.ass';
         $temp = $this->dir . '/.tmp/cover.ass';
         file_put_contents($temp, 'new cover');
-        $beside = new StagedFile($temp, $cover, StagedFileRole::Beside, OutputKind::AddIndependent);
-        file_put_contents($cover, 'a styled subtitle that arrived since');
+        if ($atStaging !== null) {
+            file_put_contents($cover, $atStaging);
+        }
+        $stamp = \App\Core\Files\FileStamp::of($cover);
+        $beside = new StagedFile($temp, $cover, StagedFileRole::Beside, OutputKind::AddIndependent, sourceSize: $stamp?->size, sourceMtime: $stamp?->mtime);
+        if ($now === null) {
+            unlink($cover);
+        } else {
+            file_put_contents($cover, $now);
+        }
         $installer = $this->createMock(FileInstaller::class);
         $installer->expects($this->never())->method('installBeside');
         $this->fileInstaller = $installer;
@@ -265,8 +288,14 @@ final class StagedOutputInstallerTest extends TestCase
         ))->install([$beside], new TaskRunFile($this->source));
 
         self::assertTrue($result->isFailure());
-        self::assertSame('The output was not installed, and the original stays where it is. ' . \App\Core\Logging\LogText::name('Show - S01E01-E02.en.ass') . ' changed after the output was staged. Reject the output and run the task again.', $result->getMessage());
-        self::assertSame('a styled subtitle that arrived since', file_get_contents($cover));
+        self::assertSame(
+            'The output was not installed, and the original stays where it is. '
+            . sprintf($what, \App\Core\Logging\LogText::name('Show - S01E01-E02.en.ass'))
+            . ' Reject the output and run the task again.',
+            $result->getMessage(),
+        );
+        self::assertSame($now, is_file($cover) ? file_get_contents($cover) : null, 'The file at the name stays as it is.');
+        self::assertSame('new cover', file_get_contents($temp), 'The staged cover waits.');
     }
 
     /** A conversion was held under its new container, which the install must keep. */
