@@ -165,6 +165,7 @@ final class FinderSearchQueryTest extends TestCase
         self::assertInstanceOf(FindInterlacedVideos::class, $queryRun);
         $this->runOn($queryRun, $this->queried($queryRun));
         self::assertSame('3 HEVC videos were not checked, because MediaInfo does not say whether an HEVC video is interlaced.', $queryRun->closingNote());
+        self::assertTrue($queryRun->leftScopeUnchecked(), 'A run that left HEVC videos unchecked covered less than it was asked to.');
 
         $mkvOnly = $this->task(FindInterlacedVideos::class, [], ['run_all' => true, 'include_extensions' => ['mkv']]);
         self::assertInstanceOf(FindInterlacedVideos::class, $mkvOnly);
@@ -175,6 +176,7 @@ final class FinderSearchQueryTest extends TestCase
         self::assertInstanceOf(FindInterlacedVideos::class, $walk);
         $this->matched($walk);
         self::assertSame('', $walk->closingNote(), 'A run that read every HEVC video listed each one under Blocked.');
+        self::assertFalse($walk->leftScopeUnchecked());
 
         $elsewhere = $this->task(FindInterlacedVideos::class, [], ['directories' => [$this->directory . '/elsewhere']]);
         self::assertInstanceOf(FindInterlacedVideos::class, $elsewhere);

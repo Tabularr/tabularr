@@ -67,6 +67,7 @@ final class ScriptTaskApiInventoryTest extends TestCase
         \App\MediaProcessing\Pipeline\Models\TaskRunFile::class,
         \App\MediaProcessing\Pipeline\Services\FileInstaller::class,
         \App\Tasks\Batch\Contracts\ClosingNoteInterface::class,
+        \App\Tasks\Batch\Contracts\LeavesScopeUncheckedInterface::class,
         \App\Tasks\Batch\Contracts\RunCompletionProcessorInterface::class,
         \App\Tasks\Batch\Models\BatchContext::class,
         \App\Tasks\Batch\Models\BatchMode::class,

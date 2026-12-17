@@ -15,6 +15,7 @@ use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Contracts\ClosingNoteInterface;
 use App\Tasks\Batch\Contracts\LeadsWithConnectionsNotReadInterface;
+use App\Tasks\Batch\Contracts\LeavesScopeUncheckedInterface;
 use App\Tasks\Batch\Contracts\ProcessorInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
@@ -289,6 +290,10 @@ class BatchProcessor
             }
             if ($this->processorInterface instanceof ClosingNoteInterface) {
                 $this->processState->setClosingNote($this->processorInterface->closingNote());
+            }
+            // Asked after the note, which works out what the run left unchecked.
+            if ($this->processorInterface instanceof LeavesScopeUncheckedInterface) {
+                $this->processState->setScopeIncomplete($this->processorInterface->leftScopeUnchecked());
             }
 
             $perfMark = PerfTrace::mark();

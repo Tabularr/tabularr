@@ -16,6 +16,7 @@ use App\Core\Process\RuntimeProcessContext;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Contracts\ClosingNoteInterface;
+use App\Tasks\Batch\Contracts\LeavesScopeUncheckedInterface;
 use App\Tasks\Batch\Contracts\ProcessorInterface;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Models\ProcessState;
@@ -27,6 +28,7 @@ use App\Tasks\Batch\Processors\BatchRunReporter;
 use App\Tasks\Batch\Processors\GroupCompletionTracker;
 use App\Tasks\Batch\Processors\GroupCompletionTrackerFactory;
 use App\Tasks\Execution\Models\TaskRunSummary;
+use App\Tasks\Execution\Models\TaskTerminalVerdict;
 use App\Tasks\Logging\BatchLogPresenter;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\CollectingLogSink;
@@ -113,6 +115,31 @@ final class BatchProcessorBannerTest extends TestCase
         self::assertSame('One more thing.', $processState->getClosingNote());
         $processState->setTotalItems(1);
         self::assertStringEndsWith(' One more thing.', TaskRunSummary::fromProcessState($processState)->terminalMessage());
+    }
+
+    /**
+     * A processor whose closing note names what it left unchecked marks the run as one that covered
+     * less than it was asked to, so the run keeps its sentence on its row and in its monitor, and a
+     * processor that left nothing unchecked does not.
+     */
+    public function testAProcessorThatLeftPartOfItsScopeUncheckedMarksTheRun(): void
+    {
+        foreach ([true, false] as $left) {
+            $processState = new ProcessState();
+            $logger = $this->logger(new CollectingLogSink());
+            $processor = self::createStubForIntersectionOfInterfaces([ProcessorInterface::class, ClosingNoteInterface::class, LeavesScopeUncheckedInterface::class]);
+            self::assertInstanceOf(ProcessorInterface::class, $processor);
+            $processor->method('getDefaultSearchMode')->willReturn('');
+            $processor->method('getDefaultBatchMode')->willReturn('single');
+            $processor->method('closingNote')->willReturn($left ? '3 HEVC videos were not checked.' : '');
+            $processor->method('leftScopeUnchecked')->willReturn($left);
+
+            $this->makeProcessor(self::createStub(BatchItemProcessor::class), new BatchLogPresenter($logger, $processState), $processState, $processor)->run(1);
+
+            $summary = TaskRunSummary::fromProcessState($processState);
+            self::assertSame($left, $summary->scopeIncomplete);
+            self::assertSame($left, TaskTerminalVerdict::fromOutcome($summary)->storedMessage() !== null, 'The run keeps its sentence only when it left part of its scope unchecked.');
+        }
     }
 
     /**

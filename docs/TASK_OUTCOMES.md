@@ -313,7 +313,9 @@ not as checked or skipped, so the sentence agrees with the monitor's chips, and 
 refusals and the files outside every library are among the blocked. `TaskRunSummary` keeps the
 blocked skips and the blocked checks apart from the plain ones for this. A processor that adds to the sentence as a `ClosingNoteInterface` keeps its note on a run that listed
 no file too, because Find Interlaced Videos says there how many HEVC videos its query could not see,
-and without it the run would read as if every video was checked. A processor that adds to the sentence as a `ClosingNoteInterface`, or as a settled folder's
+and without it the run would read as if every video was checked. Such a processor is also a
+`LeavesScopeUncheckedInterface`, asked after the note, whose answer sets `scopeIncomplete`, so the run
+keeps its sentence on its Task Dashboard row, in its monitor, and on the Events page. A processor that adds to the sentence as a `ClosingNoteInterface`, or as a settled folder's
 closing sentence, names at most three things in each list it writes, the ones that matter most,
 and says how many there are in all, because Run Info lists each one with its files, so a run of
 500 names writes a sentence as short as a run of four. `ListWords::bounded()` words such a list,

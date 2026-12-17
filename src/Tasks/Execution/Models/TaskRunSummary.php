@@ -236,6 +236,7 @@ final readonly class TaskRunSummary implements TaskOutcome
             protectedBy: $state->getProtectedBy(),
             unseenFiles: $state->getUnseenFiles(),
             closingNote: $state->getClosingNote(),
+            scopeIncomplete: $state->isScopeIncomplete(),
             deferredRetried: $state->deferredRetried(),
             blockedSkipped: $state->getTotalBlockedSkipped(),
             blockedChecked: $state->getTotalBlockedChecked(),

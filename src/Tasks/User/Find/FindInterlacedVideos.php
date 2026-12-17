@@ -23,6 +23,7 @@ use App\MediaInfo\Models\MediaInfoVideo;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Contracts\ClosingNoteInterface;
+use App\Tasks\Batch\Contracts\LeavesScopeUncheckedInterface;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
@@ -94,7 +95,7 @@ use App\Tasks\Facts\VideoPictures;
         'A file MediaInfo reads no tracks from' => [ExternalTool::Ffprobe],
     ],
 )]
-class FindInterlacedVideos extends AbstractBatchProcessor implements ClosingNoteInterface
+class FindInterlacedVideos extends AbstractBatchProcessor implements ClosingNoteInterface, LeavesScopeUncheckedInterface
 {
     /** Mixed videos are listed, because a person who deinterlaces a library wants them as well. */
     public const bool DEFAULT_INCLUDE_MIXED = true;
@@ -157,6 +158,9 @@ class FindInterlacedVideos extends AbstractBatchProcessor implements ClosingNote
      * @var array<string, true>
      */
     private array $readHevc = [];
+
+    /** How many HEVC videos the run's closing note counted as not checked. */
+    private int $uncheckedHevc = 0;
 
     public function __construct(
         Config                            $config,
@@ -258,6 +262,7 @@ class FindInterlacedVideos extends AbstractBatchProcessor implements ClosingNote
     public function prepareDiscovery(): Result
     {
         $this->readHevc = [];
+        $this->uncheckedHevc = 0;
 
         return parent::prepareDiscovery();
     }
@@ -274,6 +279,7 @@ class FindInterlacedVideos extends AbstractBatchProcessor implements ClosingNote
     {
         $read = $this->readHevc;
         $this->readHevc = [];
+        $this->uncheckedHevc = 0;
         if ($this->runOptions->getFiles() !== [] && $this->runOptions->getDirectories() === [] && !$this->runOptions->isRunAll()) {
             return '';
         }
@@ -294,6 +300,7 @@ class FindInterlacedVideos extends AbstractBatchProcessor implements ClosingNote
                 $unchecked++;
             }
         }
+        $this->uncheckedHevc = $unchecked;
         if ($unchecked === 0) {
             return '';
         }
@@ -312,6 +319,16 @@ class FindInterlacedVideos extends AbstractBatchProcessor implements ClosingNote
         }
 
         return false;
+    }
+
+    /**
+     * Whether the run's closing note counted HEVC videos it did not check, which makes the run one
+     * that covered less than it was asked to, so it keeps its closing line where a person reads it.
+     */
+    #[\Override]
+    public function leftScopeUnchecked(): bool
+    {
+        return $this->uncheckedHevc > 0;
     }
 
     /**
