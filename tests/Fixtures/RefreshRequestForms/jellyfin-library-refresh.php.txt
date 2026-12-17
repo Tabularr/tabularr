@@ -1,3 +1,0 @@
-<?php
-// Asks Jellyfin or Emby to refresh every library it holds.
-$this->httpClient->request('POST', $baseUrl . '/Library/Refresh', $headers);

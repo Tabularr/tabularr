@@ -538,10 +538,14 @@ services:
     -
         class: Tests\PHPStan\Rules\MediaServerRequestMustStayOnOneTitleRule
         arguments:
-            # The code that builds requests to media servers. A library scan and a metadata refresh
-            # are two different requests, and nothing here may ask for a forced one or an analysis.
+            # The code that builds requests to media servers and media managers. A library scan and a
+            # metadata refresh are two different requests, and nothing here may ask for a forced one,
+            # an analysis, a refresh command, or a refresh that replaces metadata.
             namespacePrefixes:
                 - App\Connections\Plex\
+                - App\Connections\Jellyfin\
+                - App\Connections\Servarr\
+                - App\MediaManager\
                 - App\MediaServer\
         tags:
             - phpstan.rules.rule

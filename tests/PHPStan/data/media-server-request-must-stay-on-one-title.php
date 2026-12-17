@@ -38,6 +38,51 @@ final class Requests
         return '?FORCE=true';
     }
 
+    /** @return array<string, string> A metadata refresh of every series Sonarr holds. */
+    public function servarrRefreshCommand(): array
+    {
+        return ['name' => 'RefreshSeries'];
+    }
+
+    /** @return array<string, mixed> The refresh command a Sonarr, Radarr, or Lidarr type holds, sent. */
+    public function servarrRefreshCommandOfAType(object $meta, int $id): array
+    {
+        return ['name' => $meta->refreshCommand, 'movieId' => $id];
+    }
+
+    public function jellyfinReplaceAll(string $id): string
+    {
+        return '/Items/' . $id . '/Refresh?' . http_build_query(['MetadataRefreshMode' => 'FullRefresh', 'ReplaceAllMetadata' => 'true', 'ReplaceAllImages' => true]);
+    }
+
+    public function jellyfinEveryLibrary(): string
+    {
+        return '/Library/Refresh';
+    }
+
+    public function jellyfinScheduledTask(string $task): string
+    {
+        return '/ScheduledTasks/Running/' . $task;
+    }
+
+    /** @return array<string, mixed> Allowed: a rescan of one series, which reads only the disk. */
+    public function servarrRescanOfOneTitle(int $id): array
+    {
+        return ['name' => 'RescanSeries', 'seriesId' => $id];
+    }
+
+    /** @return array<string, string> Allowed: the name of a refresh command read from the command queue. */
+    public function servarrRefreshNameRead(): array
+    {
+        return ['refreshCommand' => 'RefreshMovie'];
+    }
+
+    /** Allowed: a refresh of one Jellyfin item that fills in what is missing and replaces nothing. */
+    public function jellyfinOneItem(string $id): string
+    {
+        return '/Items/' . $id . '/Refresh?' . http_build_query(['MetadataRefreshMode' => 'FullRefresh', 'ReplaceAllMetadata' => 'false', 'ReplaceAllImages' => 'false']);
+    }
+
     /** Allowed: the metadata refresh of one item by its rating key. */
     public function oneItem(string $ratingKey): string
     {

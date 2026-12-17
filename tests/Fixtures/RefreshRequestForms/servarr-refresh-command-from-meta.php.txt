@@ -1,3 +1,0 @@
-<?php
-// Asks Radarr, Sonarr, or Lidarr for its refresh command, by the name its type holds.
-$commands->send($context, ['name' => $context->getMeta()->refreshCommand, 'movieId' => $id]);

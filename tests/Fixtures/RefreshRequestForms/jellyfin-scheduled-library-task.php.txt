@@ -1,3 +1,0 @@
-<?php
-// Starts Jellyfin's or Emby's Scan Media Library task, which reads every library.
-$this->httpClient->request('POST', $baseUrl . '/ScheduledTasks/Running/' . $taskId, $headers);

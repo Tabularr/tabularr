@@ -1,3 +1,0 @@
-<?php
-// Asks Sonarr to refresh the metadata of every series: RefreshSeries with no series named.
-$commands->send($context, ['name' => 'RefreshSeries']);
