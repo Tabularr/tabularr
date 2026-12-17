@@ -91,7 +91,7 @@ final class StatisticsWriterBackfillDutyTest extends TestCase
         self::assertSame([null, 3_071_294, null], $this->stored(2));
         self::assertFalse($duty->hasBacklog());
 
-        $duty->tick();
+        self::assertFalse($duty->tick()->isFailure());
         self::assertCount(1, $this->reads, 'no file needs the name, so the duty rests');
         self::assertSame(StatisticsWriterBackfillDuty::REST_SECONDS, $duty->secondsUntilNextTick());
     }
@@ -128,7 +128,7 @@ final class StatisticsWriterBackfillDutyTest extends TestCase
         foreach ([1, 2, 3] as $id) {
             self::assertSame([null, 2_117_488, 'file_copied'], $this->stored($id));
         }
-        $duty->tick();
+        self::assertTrue($duty->tick()->isNoOp());
         self::assertCount(1, $this->reads, 'the files passed by wait for the next look');
         self::assertSame(StatisticsWriterBackfillDuty::REST_SECONDS, $duty->secondsUntilNextTick());
 
@@ -149,8 +149,9 @@ final class StatisticsWriterBackfillDutyTest extends TestCase
         self::assertTrue($duty->tick()->isSuccess());
         self::assertSame(['', 2_117_488, 'file_copied'], $this->stored(1));
         $this->clock->advance(StatisticsWriterBackfillDuty::REST_SECONDS);
-        $duty->tick();
-        $duty->tick();
+        $first = $duty->tick();
+        $second = $duty->tick();
+        self::assertFalse($first->isFailure() || $second->isFailure());
         self::assertCount(1, $this->reads, 'the file is not read again');
     }
 

@@ -58,6 +58,10 @@ class TaskResultRepository
 
     /**
      * Stores a group and returns its identity on insert or update.
+     *
+     * A unit row, which has a `seq`, keeps the label the run gave it, because the run names a unit
+     * for the whole run, with its library when two units share a title, and a task that records
+     * the unit's result names it only by its title.
      * @param array<string, mixed> $values
      * @return Result<int>
      */
@@ -76,7 +80,8 @@ class TaskResultRepository
             'INSERT INTO "runtime"."job_data_groups" (job_id, group_key, group_label, data_json, created_at)
              VALUES (:job_id, :group_key, :label, :data_json, CURRENT_TIMESTAMP)
              ON CONFLICT(job_id, group_key) DO UPDATE SET
-                 group_label = COALESCE(excluded.group_label, job_data_groups.group_label),
+                 group_label = CASE WHEN job_data_groups.seq IS NOT NULL THEN job_data_groups.group_label
+                                    ELSE COALESCE(excluded.group_label, job_data_groups.group_label) END,
                  data_json   = excluded.data_json,
                  created_at  = CURRENT_TIMESTAMP
              RETURNING id',
