@@ -237,8 +237,8 @@ All notable changes to this project are documented here. The format follows
   run that found files offers Run for Real on 5 Files, which runs the task only on the files the dry
   run would change, failed on, or put off, and judges each one again first, so a dry run over a
   whole library no longer has every file read again for a few changes. A check box beside each file
-  the dry run would change leaves that file out of the run when you uncheck it. Run for Real on
-  Every File still reads the dry run's whole scope again.
+  the dry run would change leaves that file out of the run when you uncheck it. Run for Real still
+  runs on everything the dry run ran on and checks it all again.
 - **Processing — Edit Tracks edits an AVI, a MOV, or a WebM by converting it to MKV.** The Edit
   Tracks dialog lists the tracks of these videos and edits them like any other. While the list holds
   one, the check Convert Unsupported Videos to MKV says which formats it is for. With the check on,

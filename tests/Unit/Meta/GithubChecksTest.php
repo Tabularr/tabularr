@@ -12,13 +12,24 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * The workflows on GitHub run a stranger's code, so each one reads, holds no secret, and runs only
- * what a full commit hash or a digest names. The sign-off check runs on real git.
+ * what a full commit hash or a digest names. The build of the runtimes runs only the maintainer's
+ * own commits, by its button or a release tag, and may write nothing but the attestation of what it
+ * built. The sign-off check runs on real git.
  */
 final class GithubChecksTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
     private const string ROOT = __DIR__ . '/../../..';
+
+    /**
+     * The workflows that build files for a release rather than check a change. A stranger's pull
+     * request never starts one.
+     */
+    private const array BUILDS = ['runtimes.yml'];
+
+    /** How many days a build keeps what it uploads. The build rig takes the files the same day. */
+    private const int MOST_RETENTION_DAYS = 7;
 
     /** A commit by Dependabot carries this author and another address in its sign-off. */
     private const string DEPENDABOT = '49699333+dependabot[bot]@users.noreply.github.com';
@@ -44,6 +55,11 @@ final class GithubChecksTest extends TestCase
     {
         $on = $workflow['on'] ?? null;
         self::assertIsArray($on, 'A workflow names its events as a map.');
+        if (self::isBuild($workflow)) {
+            self::assertSame(['workflow_dispatch' => null, 'push' => ['tags' => ['v*']]], $on, 'A build starts by its button or a release tag, never by a pull request.');
+
+            return;
+        }
         self::assertSame([], array_diff(array_keys($on), ['pull_request', 'push']), 'pull_request_target and workflow_run give a stranger\'s code the repository\'s own token.');
         if (isset($on['push'])) {
             self::assertIsArray($on['push']);
@@ -55,7 +71,10 @@ final class GithubChecksTest extends TestCase
     #[DataProvider('workflowProvider')]
     public function testAWorkflowReadsAndHoldsNoSecret(string $text, array $workflow): void
     {
-        self::assertSame(['contents' => 'read'], $workflow['permissions'] ?? null);
+        $permissions = self::isBuild($workflow)
+            ? ['contents' => 'read', 'id-token' => 'write', 'attestations' => 'write']
+            : ['contents' => 'read'];
+        self::assertSame($permissions, $workflow['permissions'] ?? null);
         self::assertDoesNotMatchRegularExpression('/\bsecrets\b|github\.token|GITHUB_TOKEN/', preg_replace('/^\s*#.*$/m', '', $text) ?? '');
         foreach (self::jobs($workflow) as $name => $job) {
             self::assertArrayNotHasKey('permissions', $job, "$name takes the workflow's permissions.");
@@ -104,6 +123,45 @@ final class GithubChecksTest extends TestCase
                 self::assertIsString($run);
                 self::assertStringNotContainsString('${{', $run, 'A value reaches a command through `env`.');
             }
+        }
+    }
+
+    /**
+     * A build attests every file the build rig takes from it before it uploads them, and keeps
+     * the upload a few days, because the rig refuses a file its attestation does not name.
+     */
+    public function testABuildAttestsWhatItUploadsAndKeepsItAFewDays(): void
+    {
+        $builds = array_filter(self::workflowProvider(), static fn(array $found): bool => self::isBuild($found[1]));
+        self::assertSame(self::BUILDS, array_keys($builds));
+        foreach ($builds as $name => [, $workflow]) {
+            foreach (self::jobs($workflow) as $jobName => $job) {
+                $attested = null;
+                $uploaded = null;
+                foreach (self::steps($job) as $step) {
+                    $uses = is_string($step['uses'] ?? null) ? $step['uses'] : '';
+                    $with = is_array($step['with'] ?? null) ? $step['with'] : [];
+                    if (str_starts_with($uses, 'actions/attest-build-provenance@')) {
+                        self::assertNull($uploaded, "$name $jobName attests before it uploads.");
+                        self::assertIsString($with['subject-path'] ?? null);
+                        $attested = array_values(array_filter(array_map('trim', explode("\n", $with['subject-path']))));
+                    }
+                    if (str_starts_with($uses, 'actions/upload-artifact@')) {
+                        self::assertIsInt($with['retention-days'] ?? null, "$name $jobName names how long it keeps its upload.");
+                        self::assertGreaterThan(0, $with['retention-days']);
+                        self::assertLessThanOrEqual(self::MOST_RETENTION_DAYS, $with['retention-days']);
+                        self::assertIsString($with['path'] ?? null);
+                        $uploaded = rtrim($with['path'], '/') . '/';
+                    }
+                }
+                self::assertNotNull($attested, "$name $jobName attests what it built.");
+                self::assertNotSame([], $attested);
+                self::assertNotNull($uploaded, "$name $jobName uploads what it built.");
+                foreach ($attested as $subject) {
+                    self::assertStringStartsWith($uploaded, $subject, "$name $jobName uploads every file it attests.");
+                }
+            }
+            self::assertFalse($workflow['concurrency']['cancel-in-progress'] ?? null, 'A second press never cancels a build halfway.');
         }
     }
 
@@ -195,6 +253,14 @@ final class GithubChecksTest extends TestCase
         return "commit refs/heads/$branch\nmark :$mark\nauthor Ada <$email> " . (1700000000 + $mark) . " +0000\n"
             . 'committer Ada <ada@example.invalid> ' . (1700000000 + $mark) . " +0000\n"
             . 'data ' . strlen($message) . "\n$message\n" . $parents;
+    }
+
+    /** @param array<mixed> $workflow */
+    private static function isBuild(array $workflow): bool
+    {
+        $on = $workflow['on'] ?? null;
+
+        return is_array($on) && array_key_exists('workflow_dispatch', $on);
     }
 
     /**

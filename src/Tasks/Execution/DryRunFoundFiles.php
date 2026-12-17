@@ -39,7 +39,7 @@ class DryRunFoundFiles
     }
 
     /**
-     * What the dry run's footer offers beside Run for Real on Every File, or null when it offers
+     * What the dry run's footer offers beside Run for Real, or null when it offers
      * nothing more: a dry run that waits, works, or did not finish, one that ran for real, and one
      * that found nothing to change and nothing it could not judge.
      */
