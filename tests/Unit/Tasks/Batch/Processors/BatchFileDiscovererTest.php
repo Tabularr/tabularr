@@ -102,6 +102,50 @@ final class BatchFileDiscovererTest extends TestCase
         self::assertSame(2, $state->getScopeFileCount(), 'A file that was narrowed away is not one the input rules left out.');
     }
 
+    /**
+     * A named file that is gone from disk is an item of a run the worker starts, after the files
+     * the processor took and ordered, so the item check lists it as a row "File not found",
+     * skipped, and the run counts it. On the command line it stays a file the run did not see.
+     */
+    public function testANamedFileThatIsGoneIsAnItemOfTheRunAfterTheFilesItFound(): void
+    {
+        $search = self::createStub(FileSearch::class);
+        $search->method('getTotalFiles')->willReturn(2);
+        $search->method('getScopeFileCount')->willReturn(2);
+        $search->method('getFiles')->willReturn(['/A/1.mkv', '/A/2.mkv']);
+        $search->method('getUnseenFiles')->willReturn(['/A/gone.mkv', '/silent/3.mkv']);
+        $search->method('getMissingFiles')->willReturn(['/A/gone.mkv']);
+        $state = new ProcessState();
+        $processor = self::createStubForIntersectionOfInterfaces([ProcessorInterface::class, NarrowsFoundFilesInterface::class]);
+        self::assertInstanceOf(ProcessorInterface::class, $processor);
+        $processor->method('narrowFoundFiles')->willReturnCallback(static function (array $files): array {
+            self::assertSame(['/A/1.mkv', '/A/2.mkv'], $files, 'The processor narrows the files on disk only.');
+
+            return $files;
+        });
+        $discoverer = new BatchFileDiscoverer(
+            self::createStub(RunOptions::class),
+            $search,
+            self::createStub(LiveFileSnapshotRepository::class),
+            self::createStub(TitlePathResolver::class),
+            self::createStub(MediaTypeClassifier::class),
+            self::createStub(LoggerInterface::class),
+            $state,
+            self::createStub(LibraryRegistry::class),
+            new FilterSqlCompiler(new \App\Core\Utils\LanguageMatcher(new \App\Core\Utils\LanguageUtils())),
+            new LiveFileQuery(RunOptionsFactory::with(), new QueryPathFilter()),
+            self::noFirstScanPending(),
+        );
+
+        self::assertSame(['/A/1.mkv', '/A/2.mkv'], $discoverer->discover($processor, SearchMode::FILESYSTEM), 'The command line names a gone file as one it did not see.');
+        self::assertSame(['/A/gone.mkv', '/silent/3.mkv'], $state->getUnseenFiles());
+
+        self::assertSame(['/A/1.mkv', '/A/2.mkv', '/A/gone.mkv'], $discoverer->discover($processor, SearchMode::FILESYSTEM, listsGoneFiles: true));
+        self::assertSame(3, $state->getTotalItems());
+        self::assertSame(3, $state->getScopeFileCount());
+        self::assertSame(['/silent/3.mkv'], $state->getUnseenFiles());
+    }
+
     /** A processor that orders its files gets them in its order, and the run counts them all. */
     public function testAProcessorOrdersTheFilesTheRunFound(): void
     {

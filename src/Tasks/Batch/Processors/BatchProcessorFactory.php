@@ -49,10 +49,14 @@ class BatchProcessorFactory
      * The listener is the per-run collaborator: a BatchProgressBridge on the CLI path, a
      * WorkerBatchProgressListener on the worker path. It defaults to a no-op so a processor
      * can run inert, as an interactive CLI run with no task job does.
+     *
+     * `$listsGoneFiles` is the worker path's: a named file that is gone is then a row of the run,
+     * "File not found", skipped, while the command line names it and counts it as failed.
      */
     public function create(
         ProcessorInterface     $processorInterface,
         ?BatchProgressListener $progressListener = null,
+        bool                   $listsGoneFiles = false,
     ): BatchProcessor {
         $this->logger->debug('create: instantiating BatchProcessor for ' . get_class($processorInterface), LogCategory::forClass(self::class));
         return new BatchProcessor(
@@ -72,6 +76,7 @@ class BatchProcessorFactory
             $this->libraryChangeBroadcaster,
             $this->stoppedSidecarMoves,
             $this->reportUnits,
+            $listsGoneFiles,
         );
     }
 }

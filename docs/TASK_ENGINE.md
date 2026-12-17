@@ -1022,10 +1022,12 @@ program folder's `runtime/frankenphp`, and every spawn and the worker's start ba
    sidecar out of its files, because the video's rename moves the sidecar before the run would
    reach it.
 3. `BatchFileDiscoverer` walks the targets, queries the library, or asks the task, as
-   [SEARCH_MODE.md](SEARCH_MODE.md) describes. A named file that is not at its path is left out
-   of the run and reported as not found, except one the task says is somewhere else now, which
-   stays an item under its own path, so its row is the one the run books, and the run checks the
-   file where it is. Before the run starts, the adapter records
+   [SEARCH_MODE.md](SEARCH_MODE.md) describes. A named file that is not at its path is reported
+   as not found, except one the task says is somewhere else now, which stays an item under its own
+   path, so its row is the one the run books, and the run checks the file where it is. In a run the
+   worker starts, a named file that nothing is at is an item after the files the task took, so the
+   item check lists it as a row "File not found", skipped and blocked, while the command line
+   names it in the closing line and fails it, as `CommandLineFailedFileTest` holds. Before the run starts, the adapter records
    whether a person, a schedule, or the CLI started it, from the job's origin, because the File
    List Source option's Automatic walks the disk for every other run. The trigger source labels
    the run, so an API call labeled `manual` still walks, and it decides one other thing: a
