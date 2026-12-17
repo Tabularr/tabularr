@@ -53,7 +53,8 @@ use UnexpectedValueException;
  * {@see requestsOwedBy()} makes the requests of a run that was stopped.
  *
  * @phpstan-import-type MediaServerUpdate from MediaServerNotifyClient
- * @phpstan-type MediaServerEvent = array{sourcePath: string, directory: string, type: MediaServerUpdateType, gone?: bool, arrived?: bool, left?: array{from: string, to: list<string>}, removed?: array<string, list<string>|null>, sidecarOnly?: bool}
+ * @phpstan-import-type MediaServerItemRefresh from MediaServerNotifyClient
+ * @phpstan-type MediaServerEvent = array{sourcePath: string, directory: string, type: MediaServerUpdateType, gone?: bool, arrived?: bool, left?: array{from: string, to: list<string>}, removed?: array<string, list<string>|null>, sidecarOnly?: bool, untimedFrom?: string}
  * @phpstan-type ScanLedgerBatch = array{connection: Connection, events: list<MediaServerEvent>, media: array<string, true>, sidecar: array<string, true>, unread: array<string, true>}
  */
 class MediaServerNotifier
@@ -297,14 +298,19 @@ class MediaServerNotifier
 
     /**
      * Each change is told twice, as the folder its files left and the folder they went to, and a
-     * server is sent a library scan of each, never a metadata refresh.
+     * server is sent a library scan of each.
      *
      * A folder renamed whole keeps its modified time, and Plex reads the subtitle files beside the
      * videos of a folder again in a library scan only when that time is newer than the one it
      * stored. So before the library scan, the folder each moved or renamed folder became, and every
      * folder inside it, takes the time of now, where a server on its library path has
-     * {@see \App\Connections\Registry\ConnectionFolderTimes::LABEL} on. A folder whose time
-     * cannot be set is named in a warning, and its library scan is sent all the same.
+     * {@see \App\Connections\Registry\ConnectionFolderTimes::LABEL} on. Where no such server
+     * asks for it, or the time cannot be set, which a warning names, the library scan is sent all the
+     * same, and the folder the title left goes with it as `untimedFrom`, so a server that reads those
+     * subtitle files again only through a metadata refresh is sent one of that title alone once it
+     * lists the title at its new folder. Every caller is a move or a rename Tabularr made or asked
+     * Sonarr or Radarr for, because a folder another app renamed on its own reaches the servers
+     * through {@see afterScanLedger()}, which sends at most a library scan.
      *
      * @param list<array{kind: string, oldPath: string, newPath: string}> $pathChanges
      */
@@ -320,21 +326,23 @@ class MediaServerNotifier
             $newPath = PathNormalizer::normalize($change['newPath']);
             $isFolder = $change['kind'] === 'folder';
             $newDirectory = $isFolder ? $newPath : dirname($newPath);
-            if ($isFolder) {
-                $this->setFolderTimes($newPath);
-            }
+            $timed = !$isFolder || $this->setFolderTimes($newPath);
             $events[] = [
                 'sourcePath' => $oldPath,
                 'directory' => dirname($oldPath),
                 'type' => MediaServerUpdateType::Deleted,
                 'left' => ['from' => $isFolder ? $oldPath : dirname($oldPath), 'to' => [$newDirectory]],
             ];
-            $events[] = [
+            $created = [
                 'sourcePath' => $newPath,
                 'directory' => $newDirectory,
                 'type' => MediaServerUpdateType::Created,
                 'arrived' => $this->titleFolderOf($newDirectory) !== $this->titleFolderOf($isFolder ? $oldPath : dirname($oldPath)),
             ];
+            if (!$timed) {
+                $created['untimedFrom'] = $oldPath;
+            }
+            $events[] = $created;
         }
 
         $this->dispatch($events, MediaServerSender::MoveOrRename);
@@ -344,16 +352,25 @@ class MediaServerNotifier
      * Sets the modified time of a folder the app moved or renamed, and of every folder inside it,
      * when a server on its library path asks for it, whatever that server's Scan Requests says,
      * because the server's own library scan reads the folder then too.
+     *
+     * @return bool Whether the folder now has a new time, which a dry run counts as set.
      */
-    private function setFolderTimes(string $folder): void
+    private function setFolderTimes(string $folder): bool
     {
-        if ($this->runOptions->isDryRun() || !array_any($this->connectionsForPath($folder, true, false), static fn(Connection $connection): bool => $connection->setsFolderTimes())) {
-            return;
+        if ($this->runOptions->isDryRun()) {
+            return true;
+        }
+        if (!array_any($this->connectionsForPath($folder, true, false), static fn(Connection $connection): bool => $connection->setsFolderTimes())) {
+            return false;
         }
         $set = $this->folderTimes->setToNow($folder);
         if ($set->isFailure()) {
-            $this->logger->warning($set->getMessage() . ' Plex finds the moved videos at their new place, and keeps the subtitle files beside them at the old one until it refreshes the show.', LogCategory::forClass(self::class));
+            $this->logger->warning($set->getMessage() . ' Plex is sent a metadata refresh of the title once it lists the title at its new folder, so it reads the subtitle files beside the moved videos again.', LogCategory::forClass(self::class));
+
+            return false;
         }
+
+        return true;
     }
 
     /**
@@ -893,6 +910,8 @@ class MediaServerNotifier
         $removed = [];
         /** @var array<string, array<string, string|false>> $heldAt by connection and update key, the title folder the server may hold there, or false where it holds none */
         $heldAt = [];
+        /** @var array<string, array<string, array<string, MediaServerItemRefresh>>> $refresh by connection, update key, and item ID, the items of a title whose folder kept its time */
+        $refresh = [];
         foreach ($events as $event) {
             // A server that asks for title folders is sent one library scan of a title's folder,
             // however many folders inside it changed. A folder that files left keeps its own,
@@ -913,6 +932,11 @@ class MediaServerNotifier
                     $batches[$connection->id]['updates'][$key] ??= ['path' => $remoteDirectory, 'type' => $event['type']];
                     if (($event['arrived'] ?? false) === true) {
                         $batches[$connection->id]['updates'][$key]['arrived'] = true;
+                    }
+                    if (isset($event['untimedFrom'])) {
+                        foreach ($this->heldItemIds($connection, [$event['directory'], $event['untimedFrom']]) as $id) {
+                            $refresh[$connection->id][$key][$id] = ['id' => $id, 'from' => $mapper->toRemoteCandidates($event['untimedFrom'])];
+                        }
                     }
                     $heldAt[$connection->id][$key] = isset($heldAt[$connection->id][$key]) && $heldAt[$connection->id][$key] !== $titleOf ? false : $titleOf;
                     $gone[$connection->id][$key] = ($event['gone'] ?? false) && ($gone[$connection->id][$key] ?? true);
@@ -948,6 +972,11 @@ class MediaServerNotifier
                 }
                 foreach ($left[$connectionId][$key] ?? [] as $from => $to) {
                     $batch['updates'][$key]['left'][] = ['from' => (string) $from, 'to' => array_map(strval(...), array_keys($to))];
+                }
+            }
+            foreach ($refresh[$connectionId] ?? [] as $key => $items) {
+                if (isset($batch['updates'][$key])) {
+                    $batch['updates'][$key]['refresh'] = array_values($items);
                 }
             }
             $built[$connectionId] = ['connection' => $batch['connection'], 'updates' => array_values($batch['updates'])];
@@ -987,6 +1016,23 @@ class MediaServerNotifier
         $kinds = $this->heldTitles->heldTitleKinds($connection->id, $folders)->log($this->resultHandler, __METHOD__);
 
         return $kinds->isSuccess() ? $kinds->getValue() : [];
+    }
+
+    /**
+     * The connection's own IDs of the items of the titles whose folders hold these paths, read
+     * before the title's row follows its new folder and after.
+     *
+     * @param list<string> $paths
+     * @return list<string>
+     */
+    private function heldItemIds(Connection $connection, array $paths): array
+    {
+        if ($this->heldTitles === null) {
+            return [];
+        }
+        $ids = $this->heldTitles->heldItemIds($connection->id, array_map($this->titleFolderOf(...), $paths))->log($this->resultHandler, __METHOD__);
+
+        return $ids->isSuccess() ? $ids->getValue() : [];
     }
 
     /**

@@ -19,7 +19,8 @@ use RecursiveIteratorIterator;
  * for the end of the run of Write NFO Files. Tabularr sends no metadata
  * refresh of a library at all, which `MediaServerRequestMustStayOnOneTitleRule` holds, and no method
  * that could send one exists. The metadata refresh of one item is pinned to its callers too, Set
- * Episode Order, Write NFO Files, and Confirm on Metadata Matches, because a new caller in a loop
+ * Episode Order, Write NFO Files, Confirm on Metadata Matches, and a title Tabularr moved whose
+ * folder kept its modified time, because a new caller in a loop
  * would refresh the metadata of every item it reached.
  */
 final class ServerScanRequestsPassTheGuardTest extends TestCase
@@ -40,6 +41,7 @@ final class ServerScanRequestsPassTheGuardTest extends TestCase
         yield 'a metadata refresh of one item' => ['->refreshItem(', [
             'src/Connections/Jellyfin/EpisodeOrders/JellyfinFamilyShowOrders.php',
             'src/Connections/Plex/Notify/PlexNfoReader.php',
+            'src/Connections/Plex/Notify/PlexTitleRefreshAfterMove.php',
             'src/Connections/Plex/ProviderSetup/PlexProviderSetup.php',
         ]];
         yield 'a Plex metadata refresh of one show' => ['->putRefresh(', ['src/Connections/Plex/EpisodeOrders/PlexShowOrders.php']];

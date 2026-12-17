@@ -18,11 +18,15 @@ use App\Connections\Registry\ConnectionPort;
  * `left` names the folders that files left, each with every folder they went to, so a client can
  * tell a move from a deletion. `removed` names the folders below `path` that go with their files,
  * each with the folders that still hold a copy of one of the files, or null when those could not
- * be read.
+ * be read. `refresh` names the server's own IDs of the items of a title the app moved or renamed
+ * whose folder kept its modified time, each with the folders the title left as the server names
+ * them, so a client whose server reads the subtitle files beside the moved videos again only
+ * through a metadata refresh sends one of each item once the server lists it at its new folder.
  *
  * @phpstan-type MediaServerFolderLeft = array{from: string, to: list<string>}
  * @phpstan-type MediaServerFolderRemoved = array{from: string, copies: list<string>|null}
- * @phpstan-type MediaServerUpdate = array{path: string, type: MediaServerUpdateType, arrived?: true, gone?: true, held?: string, left?: list<MediaServerFolderLeft>, removed?: list<MediaServerFolderRemoved>}
+ * @phpstan-type MediaServerItemRefresh = array{id: string, from: list<string>}
+ * @phpstan-type MediaServerUpdate = array{path: string, type: MediaServerUpdateType, arrived?: true, gone?: true, held?: string, left?: list<MediaServerFolderLeft>, removed?: list<MediaServerFolderRemoved>, refresh?: list<MediaServerItemRefresh>}
  */
 interface MediaServerNotifyClient extends ConnectionPort
 {

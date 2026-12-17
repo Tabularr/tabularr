@@ -23,7 +23,9 @@ use App\MediaServer\Notify\MediaServerSender;
  * Plex turns `force=1` with a path into a metadata refresh of every item in the section: one forced
  * library scan of a show's folder refreshed all 230 shows of a lab library (Plex 1.43.6.11212, 2026-12-16).
  * A folder the app moved or renamed reads right after the plain scan once its modified time is new,
- * which {@see \App\Core\Files\FolderTimes} sets before the request is sent.
+ * which {@see \App\Core\Files\FolderTimes} sets before the request is sent. Where that time was
+ * not set, each item the update names in `refresh` gets one metadata refresh of that item alone at
+ * the end of the run, after the run's library scans, through {@see PlexTitleRefreshAfterMove}.
  *
  * The folder its files left is asked for only in a section that
  * holds none of the folders they went to. In one that does, the items follow their files, and a
@@ -49,10 +51,14 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
     /** What the key of a scan of a whole section starts with. */
     private const string SECTION = 'section ';
 
+    /** What the key of the metadata refresh of one moved title starts with. */
+    private const string ITEM = 'item ';
+
     public function __construct(
         private PlexApiClient    $plexApiClient,
         private PlexSectionIndex $plexSectionIndex,
         private PlexFolderRefresh $folderRefresh,
+        private PlexTitleRefreshAfterMove $titleRefresh,
         private LoggerInterface  $logger,
         private ResultHandler    $resultHandler,
     ) {}
@@ -110,6 +116,13 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
             }
         }
         $changed = array_filter($updates, static fn(array $update): bool => !isset($update['left']) && !isset($update['gone']));
+        // Held for the end of the run, so each goes after the library scan that moves its title.
+        foreach ($changed as $update) {
+            foreach ($update['refresh'] ?? [] as $item) {
+                $key = self::itemKey($item['id'], $item['from']);
+                $scans[$key] = $this->titleRefresh($connection, $baseUrl, $item['id'], $item['from']);
+            }
+        }
         // A folder that files left and others stayed in follows the folders they went to.
         usort($changed, static fn(array $a, array $b): int => isset($vacated[PathNormalizer::normalize($a['path'])]) <=> isset($vacated[PathNormalizer::normalize($b['path'])]));
         foreach ($changed as $update) {
@@ -222,7 +235,35 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
 
     public function atRunEnd(Connection $connection, string $baseUrl, string $key): ?\Closure
     {
+        if (str_starts_with($key, self::ITEM)) {
+            $parts = explode("\0", substr($key, strlen(self::ITEM)));
+
+            return count($parts) < 2 ? null : $this->titleRefresh($connection, $baseUrl, $parts[0], array_slice($parts, 1));
+        }
+
         return str_starts_with($key, self::SECTION) ? $this->sectionScan($connection, $baseUrl, substr($key, strlen(self::SECTION))) : null;
+    }
+
+    /**
+     * The key of the metadata refresh of one moved title, which names the item and the folders it
+     * left, so the request is made again from the key after the run's process ended.
+     *
+     * @param list<string> $from
+     */
+    private static function itemKey(string $ratingKey, array $from): string
+    {
+        return self::ITEM . implode("\0", [$ratingKey, ...$from]);
+    }
+
+    /**
+     * @param list<string> $from
+     * @return \Closure(): void
+     */
+    private function titleRefresh(Connection $connection, string $baseUrl, string $ratingKey, array $from): \Closure
+    {
+        return function () use ($connection, $baseUrl, $ratingKey, $from): void {
+            $this->titleRefresh->refresh($connection, $baseUrl, $ratingKey, $from);
+        };
     }
 
     /** @return \Closure(): void */
