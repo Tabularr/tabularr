@@ -829,6 +829,90 @@ class TaskFileHistoryRepository
     }
 
     /**
+     * The files Run for Real on the files a dry run found takes: the files the dry run would
+     * change, failed, or put off, and every file of a season or title that holds one, less the
+     * rows a person left out ({@see DryRunLeftOutRows}). A file the dry run found unchanged, or
+     * skipped for good, is never taken. Each comes with its path now, `path`, which follows a
+     * move a scan recorded, with the path the dry run listed, `listed_path`, which a saved plan
+     * names, and with its unit id, or 0 in a run that reports by file.
+     *
+     * @return Result<list<array{path: string, listed_path: string, unit_id: int}>>
+     */
+    public function foundFilesOfDryRun(int $jobId): Result
+    {
+        $fetched = $this->sqliteStatementRunner->fetchAll(
+            /* sql-identifier: literal predicates from this class and DryRunLeftOutRows */
+            'SELECT /* bulk-read-allow: the files one dry run found, which its real run takes */ DISTINCT
+                    COALESCE(mf.file_path, tfh.file_path) AS file_path,
+                    COALESCE(tfh.file_path, mf.file_path) AS listed_path,
+                    COALESCE(l.unit_id, 0) AS unit_id
+             FROM "runtime"."job_listed_files" l
+             LEFT JOIN "runtime"."job_files" tfh ON tfh.id = l.job_file_id
+             LEFT JOIN media_files mf ON mf.id = l.media_file_id
+             WHERE ' . self::foundByDryRun(),
+            [':job_id' => [$jobId, SQLITE3_INTEGER], ':left_out_key' => [DryRunLeftOutRows::GROUP_KEY, SQLITE3_TEXT]],
+            'foundFilesOfDryRun',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetched->isFailure()) {
+            return $fetched;
+        }
+        $files = [];
+        foreach ($fetched->getValue() as $row) {
+            $path = RowCast::string($row['file_path'] ?? '');
+            if ($path !== '') {
+                $files[] = ['path' => $path, 'listed_path' => RowCast::string($row['listed_path'] ?? '') ?: $path, 'unit_id' => RowCast::int($row['unit_id'] ?? 0)];
+            }
+        }
+
+        return Result::successWithArray($files, 'The files the dry run found are loaded.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * How many files, and how many seasons or titles, {@see foundFilesOfDryRun()} takes, for the
+     * label of its button, without reading their paths.
+     *
+     * @return Result<array{files: int, units: int}>
+     */
+    public function foundCountsOfDryRun(int $jobId): Result
+    {
+        $fetched = $this->sqliteStatementRunner->fetchOne(
+            /* sql-identifier: literal predicates from this class and DryRunLeftOutRows */
+            'SELECT COUNT(DISTINCT COALESCE(mf.file_path, tfh.file_path)) AS files, COUNT(DISTINCT l.unit_id) AS units
+             FROM "runtime"."job_listed_files" l
+             LEFT JOIN "runtime"."job_files" tfh ON tfh.id = l.job_file_id
+             LEFT JOIN media_files mf ON mf.id = l.media_file_id
+             WHERE ' . self::foundByDryRun(),
+            [':job_id' => [$jobId, SQLITE3_INTEGER], ':left_out_key' => [DryRunLeftOutRows::GROUP_KEY, SQLITE3_TEXT]],
+            'foundCountsOfDryRun',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetched->isFailure()) {
+            return $fetched;
+        }
+        $row = $fetched->getValue();
+
+        return Result::successWithArray(
+            ['files' => RowCast::int($row['files'] ?? 0), 'units' => RowCast::int($row['units'] ?? 0)],
+            'The files the dry run found are counted.',
+            LogLevel::Debug,
+        )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The WHERE of the files a dry run found, over the list `l`, its `job_files` row `tfh`, and
+     * its media file `mf`, with `:job_id` and `:left_out_key` bound by the caller.
+     */
+    private static function foundByDryRun(): string
+    {
+        $found = '(l.state IN (' . JobFileState::Changed->value . ', ' . JobFileState::Failed->value . ')'
+            . ' OR (l.state = ' . JobFileState::Skipped->value . " AND tfh.effect = 'deferred'))";
+
+        return 'l.job_id = :job_id AND (' . $found . ' OR ' . self::inPickedUnit($found, '') . ')'
+            . ' AND NOT ' . DryRunLeftOutRows::leftOutTerm(':left_out_key');
+    }
+
+    /**
      * Whether the file listed in `l` belongs to a season or title that holds a file in `$state`
      * and, when `$ids` names files, one of those files, so an action that picks files of a run
      * that reports by unit takes whole units. A unit's Retry names the unit by its first file,
