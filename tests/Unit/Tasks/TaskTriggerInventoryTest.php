@@ -119,6 +119,7 @@ final class TaskTriggerInventoryTest extends TestCase
         'Mark New Subtitles as Checked'                 => null,
         'Matcher Calibration'                           => null,
         'Measure Folder Sizes'                          => null,
+        'Move Episodes into Season Folders'             => Triggerable::Yes,
         'Move Files'                                    => null,
         'Move to Trash'                                 => null,
         'Optimize Databases'                            => null,
@@ -146,7 +147,9 @@ final class TaskTriggerInventoryTest extends TestCase
         'Remove ASS Tags from SRT Files'                => Triggerable::Yes,
         'Remove Audio in Other Languages'               => Triggerable::Yes,
         'Remove Audio Tracks'                           => Triggerable::Yes,
+        'Remove Empty Title Folders'                    => Triggerable::Yes,
         'Remove Image Tracks'                           => Triggerable::Yes,
+        'Remove Release Leftover Files'                 => Triggerable::NeedsAJudgment,
         'Remove Subtitle Tracks'                        => Triggerable::Yes,
         'Remove Subtitles in Other Languages'           => Triggerable::Yes,
         'Remove Words from Track Titles'                => Triggerable::Yes,
@@ -221,7 +224,7 @@ final class TaskTriggerInventoryTest extends TestCase
         sort($yes, SORT_STRING | SORT_FLAG_CASE);
 
         self::assertSame($yes, $offered);
-        self::assertCount(96, $offered);
+        self::assertCount(98, $offered);
     }
 
     public function testARefusalNamesTheTaskAndItsReason(): void

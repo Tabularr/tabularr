@@ -298,6 +298,12 @@ class Task
         // file with a new version of it leaves this false, although the old version goes to the
         // trash. The Block Move to Trash safety policy refuses a task that declares it.
         public readonly bool               $removesFiles = false,
+        // removesOnlyWhatItFinds: whether a task that declares removesFiles takes out only the files
+        // among those it is given that it finds to be of its kind, as Remove Release Leftover Files
+        // takes a release's leftovers and leaves every episode and movie. A run over a whole library
+        // is then what the task is for, so its launch is not refused for naming a folder that holds a
+        // library, while the Block Move to Trash safety policy still refuses it.
+        public readonly bool               $removesOnlyWhatItFinds = false,
         // movesFiles: whether the task renames, moves, or deletes the files it is given, as Move
         // Files, Import Files, and a split or a join do. `renamesOnly` and `removesFiles` say so
         // already, so a task with either leaves this false. A task that puts a new version of a

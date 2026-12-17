@@ -37,6 +37,7 @@ final class TaskDiscTreeInventoryTest extends TestCase
         ImportFiles::class,
         MoveFiles::class,
         MoveToTrash::class,
+        \App\Tasks\User\Manage\RemoveEmptyTitleFolders::class,
         SyncTitleFolderName::class,
         \App\Tasks\User\Rename\RenameTitleFoldersFromTemplate::class,
     ];
