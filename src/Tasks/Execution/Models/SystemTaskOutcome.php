@@ -62,12 +62,11 @@ final readonly class SystemTaskOutcome implements TaskOutcome
      */
     public static function closingMessage(?SystemTaskCount $count, string $line): string
     {
-        $line = trim($line);
         if ($count === null) {
             return $line;
         }
 
-        return trim($line . ' ' . $count->sentence());
+        return trim(trim($line) . ' ' . $count->sentence());
     }
 
     /** @inheritDoc */
