@@ -536,9 +536,14 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — A deferred title says what holds it.** In a task's title list, a title whose folder waits
   for a file in use now names the file and what was found, such as the media server playing it,
   where it named only the file, and a title whose files a task deferred names the first file that
-  holds it and why, where it showed only how many files were deferred. The result line of a file or title that Skip Files in Use deferred
-  names, in its tooltip, the check that found the file in use and that the check is set at
-  Settings → Tasks → File Use Checks.
+  holds it and why, where it showed only how many files were deferred. The result line of a file or
+  title that Skip Files in Use deferred names, in its tooltip, the check that found the file in use
+  and that the check is set at Settings → Tasks → File Use Checks.
+- **Plex — A movie loose in a library's folder appears after Write NFO Files.** Plex was not asked
+  to read the NFO file of a movie that lies directly in a library's own folder, so the movie appeared
+  only at Plex's own next library scan. Once a run of Write NFO Files is over, each such library now
+  gets one library scan, however many such movies the run wrote for, which adds the movies with what
+  their NFO files say and refreshes the metadata of no other item.
 - **Library — A file on a share whose clock runs ahead waits until its copy ends.** A network share
   whose clock runs ahead of the server's gives a file it is still copying a modified time in the
   future, which a library scan and a task took for a finished file, so a scan read the file partway

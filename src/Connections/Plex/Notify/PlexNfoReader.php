@@ -15,6 +15,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\NfoReads\MediaServerNfoReader;
 use App\MediaServer\NfoReads\NfoReadAnswer;
@@ -28,8 +29,13 @@ use Override;
  *
  * A refresh of the movie or the show reads its files, the show's with its episodes', where a scan does
  * not (Plex 1.43.3, 2026-11-23). Where Plex holds no item of the title in such a library, a plain scan
- * of the folder adds it and reads its files (Plex 1.43.6.11212, 2026-12-16). A folder at or above a
- * library's own folder is not scanned, as {@see PlexFolderRefresh} keeps every such request out.
+ * of the folder adds it and reads its files (Plex 1.43.6.11212, 2026-12-16). A movie that lies in a
+ * library's own folder is reached by no library scan of a folder below it, so the library is held for
+ * the end of the ledger, which is one run of Write NFO Files, and then gets one library scan of the
+ * whole library, however many such movies asked for it. That scan is never forced, so Plex reads the
+ * disk, adds the movies with what their NFO files say, and refreshes the metadata of no other item.
+ * A folder above a library's own folder is not scanned, as {@see PlexFolderRefresh} keeps every such
+ * request out.
  */
 final class PlexNfoReader implements MediaServerNfoReader
 {
@@ -41,6 +47,9 @@ final class PlexNfoReader implements MediaServerNfoReader
 
     /** @var array<string, array{at: float, keys: list<string>}> by connection */
     private array $nfoLibraries = [];
+
+    /** @var array<string, array<string, true>> by connection, the libraries held for one library scan of each at the end of the ledger */
+    private array $held = [];
 
     public function __construct(
         private readonly PlexApiClient $plex,
@@ -91,21 +100,65 @@ final class PlexNfoReader implements MediaServerNfoReader
                 unset($holding[$item['library']]);
             }
         }
+        $held = false;
         foreach ($holding as $key => $folder) {
+            if (self::isLocationOf($folder, $sections, (string) $key)) {
+                $this->held[$connection->id][(string) $key] = true;
+                $held = true;
+                continue;
+            }
             $scanned = $this->folderRefresh->refresh($connection, $baseUrl, (string) $key, $folder, MediaServerSender::NfoRead)->log($this->resultHandler, __METHOD__);
             if ($scanned->isFailure()) {
                 return $scanned;
             }
         }
 
-        return Result::successWithObject(NfoReadAnswer::Asked, '', LogLevel::Debug);
+        return Result::successWithObject($held ? NfoReadAnswer::Held : NfoReadAnswer::Asked, '', LogLevel::Debug);
     }
 
-    /** Plex holds nothing for the end of a ledger. */
+    /**
+     * One library scan of each whole library a movie in the library's own folder asked for, never
+     * forced. A library Plex no longer lists is dropped, and one whose request Plex did not take is
+     * kept for the next try.
+     */
     #[Override]
     public function afterLedger(Connection $connection, string $baseUrl): Result
     {
+        if (($this->held[$connection->id] ?? []) === []) {
+            return Result::success('', LogLevel::Debug);
+        }
+        $sections = $this->sectionIndex->sections($connection, $baseUrl);
+        if ($sections === null) {
+            return Result::dependencyFailure(LogText::name($connection->name) . ' did not list its libraries.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+        $listed = array_column($sections, 'key');
+        foreach (array_keys($this->held[$connection->id]) as $key) {
+            if (in_array((string) $key, $listed, true)) {
+                $scanned = $this->plex->refreshSection($baseUrl, $connection->apiKey, (string) $key)->log($this->resultHandler, __METHOD__);
+                if ($scanned->isFailure()) {
+                    return $scanned;
+                }
+            }
+            unset($this->held[$connection->id][$key]);
+        }
+
         return Result::success('', LogLevel::Debug);
+    }
+
+    /**
+     * Whether the folder is one of the library's own folders, as Plex names it.
+     *
+     * @param list<array{key: string, locations: list<string>}> $sections
+     */
+    private static function isLocationOf(string $folder, array $sections, string $sectionKey): bool
+    {
+        $section = array_find($sections, static fn(array $one): bool => $one['key'] === $sectionKey);
+        $asked = PathNormalizer::normalize(PathNormalizer::toUnix(rtrim($folder, '/\\')));
+
+        return $section !== null && array_any(
+            $section['locations'],
+            static fn(string $location): bool => PathNormalizer::normalize(PathNormalizer::toUnix(rtrim($location, '/\\'))) === $asked,
+        );
     }
 
     /**

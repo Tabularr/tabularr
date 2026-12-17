@@ -29,7 +29,10 @@ final class ServerScanRequestsPassTheGuardTest extends TestCase
     {
         yield 'a Plex library scan of a folder' => ['->refreshSectionPath(', ['src/Connections/Plex/Services/PlexFolderRefresh.php']];
         yield 'a Jellyfin or Emby library scan of folders' => ['->notifyLibraryUpdates(', ['src/Connections/Jellyfin/Notify/JellyfinFamilyMediaUpdates.php']];
-        yield 'a Plex library scan of a whole section' => ['->refreshSection(', ['src/Connections/Plex/Notify/PlexNotifyClient.php']];
+        yield 'a Plex library scan of a whole section' => ['->refreshSection(', [
+            'src/Connections/Plex/Notify/PlexNfoReader.php',
+            'src/Connections/Plex/Notify/PlexNotifyClient.php',
+        ]];
         yield 'a Jellyfin or Emby library scan of a whole library' => ['->sendWholeLibrary(', [
             'src/Connections/Jellyfin/Notify/JellyfinFamilyNfoReader.php',
             'src/Connections/Jellyfin/Notify/JellyfinFamilyNotifyClient.php',
