@@ -68,6 +68,7 @@ final class AppMemoryProbe
         private readonly HostResources       $hostResources,
         private readonly AppProcessTableCache $tableCache,
         private readonly ResultHandler $resultHandler,
+        private readonly TaskWorkerRuns $taskWorkerRuns,
     ) {}
 
     public function snapshot(): AppMemorySnapshot
@@ -334,6 +335,7 @@ final class AppMemoryProbe
      */
     private function assemble(array $processes): AppMemorySnapshot
     {
+        $processes = $this->withWorkerRuns($processes);
         $total = 0;
         $metric = MemoryMetric::Pss;
         foreach ($processes as $process) {
@@ -357,8 +359,36 @@ final class AppMemoryProbe
     }
 
     /**
-     * Labels a task worker with its task number, a scan lane with its connection type's name,
-     * and other processes with their argument.
+     * The rows with each task worker's detail naming the run it holds now, which the run rows
+     * say, because a worker that drains the queue has long left the run its command line names.
+     *
+     * @param list<ProcessMemory> $processes
+     * @return list<ProcessMemory>
+     */
+    private function withWorkerRuns(array $processes): array
+    {
+        $workers = [];
+        foreach ($processes as $process) {
+            if ($process->role === ProcessRole::TaskWorker) {
+                $workers[] = $process->pid;
+            }
+        }
+        if ($workers === []) {
+            return $processes;
+        }
+        $runs = $this->taskWorkerRuns->describe($workers);
+
+        return array_map(
+            static fn(ProcessMemory $process): ProcessMemory => $process->role === ProcessRole::TaskWorker
+                ? $process->withDetail($runs[$process->pid] ?? '')
+                : $process,
+            $processes,
+        );
+    }
+
+    /**
+     * Labels a scan lane with its connection type's name and other processes with their
+     * argument. A task worker's detail is the run it holds, which {@see withWorkerRuns()} reads.
      */
     private function detailFor(string $script, string $cmdline, string $binDir): string
     {
@@ -368,7 +398,7 @@ final class AppMemoryProbe
         }
 
         return match (ProcessRole::fromScript($script)) {
-            ProcessRole::TaskWorker => ctype_digit($argument) ? 'task #' . $argument : $argument,
+            ProcessRole::TaskWorker => '',
             ProcessRole::ScanLane => ConnectionTypes::find($argument)?->laneName() ?? $argument,
             default => $argument,
         };
