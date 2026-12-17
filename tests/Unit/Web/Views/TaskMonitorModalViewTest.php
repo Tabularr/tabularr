@@ -141,7 +141,7 @@ final class TaskMonitorModalViewTest extends TestCase
         self::assertStringContainsString('hx-post="/ui/tasks/42/run-for-real"', $completed);
         self::assertStringContainsString('data-hx-after-request="task-monitor.ran-for-real"', $completed);
         self::assertStringContainsString('Dry run finished', $completed);
-        self::assertStringContainsString('reads each one again, so files can change', $completed);
+        self::assertStringContainsString('ran on and checks it all again, so files can change', $completed);
         self::assertStringContainsString('Dry run in progress', $this->render('running', true));
         self::assertStringContainsString('Dry run failed', $this->render('failed', true));
         self::assertStringContainsString('Dry run canceled', $this->render('canceled', true));

@@ -787,7 +787,7 @@ opens it the same way, in place of Run for Real, and a second press, such as one
 is refused with a sentence, after which that tab's footer is drawn again and offers the real run.
 
 A finished dry run can also run for real on the files it found alone, which the footer offers as
-"Run for Real on 5 Files" beside Run for Real on Every File. `runForReal($jobId, true)` asks
+"Run for Real on 5 Files" beside Run for Real. `runForReal($jobId, true)` asks
 `DryRunFoundFiles::filesFor()` for the dry run's files that would change, that failed, or that
 were deferred, read from `job_listed_files` by `TaskFileHistoryRepository::foundFilesOfDryRun()`,
 which takes the whole unit of a unit run and leaves out what a person unchecked. The real run gets
@@ -1469,15 +1469,15 @@ and [Remove Dolby Vision Layer](../site/content/manual/convert-tasks/remove-dolb
 | Join Video Parts | A part a fifth of the longest part or shorter |
 | Fix Audio Sync Delay | A delay only one of mkvmerge and MediaInfo reads |
 | Convert to MP4 | A subtitle left out, or an ASS or SSA subtitle kept without its styling |
-| Clean Subtitle Files, Clean Embedded Subtitles | A cue the cleaner removed with a score of exactly the Removal Score Threshold, which `SubtitleAdDetector` records as a threshold removal and the extract, clean, and embed workflow carries out in `SubtitleConversionOutcome::$thresholdRemovals` |
+| Clean Subtitle Files, Clean Embedded Subtitles, and Fix Subtitle Files and Fix Embedded Subtitles with Subtitle Cleaning on | A cue the cleaner removed with a score of exactly the Removal Score Threshold, which `SubtitleAdDetector` records as a threshold removal, the extract, clean, and embed workflow carries out in `SubtitleConversionOutcome::$thresholdRemovals`, and `FixPreview` carries out of a fix in its `thresholdRemovals` |
 | Convert Dolby Vision Profile 7 to 8.1 | A file whose enhancement layer, which the conversion drops, is full, as dovi_tool reads the RPUs of the whole video |
 | Remove Dolby Vision Layer | A profile 7 file, whose enhancement layer the removal drops |
 | Retime Subtitle Files, Retime Embedded Subtitles | A sync against the audio whose match `SpeechCertainty` calls Fairly sure, which `SpeechCheckWords::weakMatch()` words |
 
 Every other task installs under `wait-when-unsure`. Clean Subtitle Files cleans a copy of the
 file while its run may hold the output, through `SubtitlesWorkflow::cleanSubtitleCopy()`, and
-installs a copy it is sure of as Accept would, and Clean Embedded Subtitles embeds first and
-installs after its measure, so the hold is set before the install reads it. A hold for a look, such as a split whose subtitle file cannot be cut, holds
+installs a copy it is sure of as Accept would, and Clean Embedded Subtitles and Fix Embedded
+Subtitles embed first and install after their measure, so the hold is set before the install reads it. A hold for a look, such as a split whose subtitle file cannot be cut, holds
 under every value. Schema step 343 moved every stored value of the old switch, `auto_accept`, to
 `install` or `always-wait` in the setting, presets, schedules, and runs, and the API and the
 command line take only the new values.

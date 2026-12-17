@@ -1,0 +1,84 @@
+# Builds the two runtimes and the window that no machine of the maintainer's builds: the Linux aarch64
+# runtime on GitHub's arm64 runner, and the macOS runtime and the desktop window on GitHub's Apple
+# silicon runner, from the commit the run starts on. Each job then runs the checks that need no
+# signature on what it built, keeps their log, attests every file it built, and uploads them.
+#
+# The maintainer starts it with the Run workflow button, or by pushing a release tag. It holds no
+# secret: the Mac app is assembled, signed, and notarized on the maintainer's build rig, and the
+# provider keys never reach GitHub. Before anything uses a file of a run, the rig checks the file's
+# attestation with sigstore, as docs/PACKAGING.md "The GitHub build of the macOS and arm64 runtimes"
+# says.
+name: Runtimes
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+# The attestation signs each file with the run's own identity, which needs the OpenID token, and
+# stores the result with the repository. Nothing else is written.
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  linux-aarch64:
+    name: Linux aarch64 runtime
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and check
+        run: bash .github/ci/runtime-build.sh linux-aarch64 "$RUNNER_TEMP/out"
+      - name: Attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/out/frankenphp-linux-aarch64
+            ${{ runner.temp }}/out/frankenphp-linux-aarch64-sources.tar
+      - name: Upload
+        if: ${{ success() || failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-aarch64
+          path: ${{ runner.temp }}/out/
+          retention-days: 5
+          compression-level: 0
+          if-no-files-found: error
+
+  macos:
+    name: macOS runtime and window
+    runs-on: macos-26
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and check the window
+        run: bash .github/ci/runtime-build.sh macos-window "$RUNNER_TEMP/out"
+      - name: Build and check the runtime
+        run: bash .github/ci/runtime-build.sh macos-runtime "$RUNNER_TEMP/out"
+      - name: Attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/out/frankenphp-mac-arm64
+            ${{ runner.temp }}/out/frankenphp-mac-arm64-sources.tar
+            ${{ runner.temp }}/out/TabularrShell
+            ${{ runner.temp }}/out/launcher/Tabularr
+      - name: Upload
+        if: ${{ success() || failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos
+          path: ${{ runner.temp }}/out/
+          retention-days: 5
+          compression-level: 0
+          if-no-files-found: error

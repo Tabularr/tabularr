@@ -26,8 +26,10 @@ use App\MediaProcessing\Subtitles\Fixing\FixPreview;
 use App\MediaProcessing\Subtitles\Fixing\SubFixerRunner;
 use App\MediaProcessing\Subtitles\Fixing\SubFixerTaskOptionsMapper;
 use App\MediaProcessing\Subtitles\Fixing\SubFixerTuning;
+use App\MediaProcessing\Subtitles\SubtitleCleanerLineData;
 use App\MediaProcessing\Subtitles\SubtitleFile;
 use App\MediaProcessing\Subtitles\SubtitleLayout;
+use App\MediaProcessing\Subtitles\SubtitleLine;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\FileReportTagTone;
@@ -600,6 +602,70 @@ final class FixSubtitleFilesTest extends TestCase
         self::assertStringEqualsFile($path, $fixed);
     }
 
+    /**
+     * With Subtitle Cleaning on, the fix holds an output whose clean removed a cue at exactly the
+     * Removal Score Threshold under Wait When Unsure, with the reason Clean Subtitle Files gives,
+     * so the same cleaner holds the same cue whichever task ran it.
+     */
+    public function testWaitWhenUnsureHoldsAFixWhoseCleanRemovedACueAtTheThreshold(): void
+    {
+        [$path, $fixed] = $this->fileWithAnAdCue();
+        $before = (string) file_get_contents($path);
+        $this->runOptions->setScriptDefaults(['finished_output' => 'wait-when-unsure']);
+        $this->givenTaskOptions([...self::FIXING_OPTIONS, 'clean_first' => true]);
+        $this->subtitleCleaner = $this->cleanerThatWrites($fixed, 'Subtitles by an advertiser', 7200.0);
+
+        $result = $this->newTask()->processItem(new TaskRunFile($path));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertTrue($outcome->isStaged());
+        self::assertSame(StagedFileRole::InPlace, $outcome->stagedFiles[0]->role);
+        $threshold = (new SubFixerTaskOptionsMapper())->cleaningOptions([...self::FIXING_OPTIONS, 'clean_first' => true])->purgeThreshold;
+        self::assertSame(
+            'Finished Output is Wait When Unsure, and the cleaner removed the cue at 2:00:00, "Subtitles by an advertiser", whose score is exactly the Removal Score Threshold of '
+            . $threshold . ' points, so the fixed subtitle waits in Staged Files.',
+            $outcome->reviewReason,
+        );
+        self::assertStringEqualsFile($path, $before);
+        self::assertStringEqualsFile($outcome->stagedFiles[0]->tempPath, $fixed);
+    }
+
+    public function testWaitWhenUnsureInstallsAFixWhoseCleanRemovedNoCueAtTheThreshold(): void
+    {
+        [$path, $fixed] = $this->fileWithAnAdCue();
+        $this->runOptions->setScriptDefaults(['finished_output' => 'wait-when-unsure']);
+        $this->givenTaskOptions([...self::FIXING_OPTIONS, 'clean_first' => true]);
+        $this->subtitleCleaner = $this->cleanerThatWrites($fixed);
+
+        $result = $this->newTask()->processItem(new TaskRunFile($path));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertFalse($outcome->isStaged());
+        self::assertNull($outcome->reviewReason);
+        self::assertStringEqualsFile($path, $fixed);
+    }
+
+    /**
+     * A subtitle already fixed with an ad cue added at its end, and the fixed text without it.
+     *
+     * @return array{string, string}
+     */
+    private function fileWithAnAdCue(): array
+    {
+        $path = $this->copyFixture('01-sdh.srt');
+        $this->givenTaskOptions(self::FIXING_OPTIONS);
+        self::assertTrue($this->newTask()->processItem(new TaskRunFile($path))->isSuccess());
+        $fixed = (string) file_get_contents($path);
+        array_map(unlink(...), glob($this->trashDir . '/*') ?: []);
+        file_put_contents($path, $fixed . "\n999\n02:00:00,000 --> 02:00:03,000\nSubtitles by an advertiser\n");
+
+        return [$path, $fixed];
+    }
+
     public function testACleanerFailureFailsTheItemAndLeavesTheFileAlone(): void
     {
         $path = $this->copyFixture('01-sdh.srt');
@@ -885,12 +951,23 @@ The fix would keep 5 of 12 cues.", FileReport::failure($result)->details[0]->tex
         );
     }
 
-    /** A cleaner that rewrites the working copy with the given text and reports a change. */
-    private function cleanerThatWrites(string $text): SubtitleCleaner
+    /**
+     * A cleaner that rewrites the working copy with the given text and reports a change, and with
+     * `$atThreshold` records that it removed that cue, starting at `$start` seconds, with a score
+     * of exactly the Removal Score Threshold.
+     */
+    private function cleanerThatWrites(string $text, ?string $atThreshold = null, float $start = 0.0): SubtitleCleaner
     {
         $cleaner = self::createStub(SubtitleCleaner::class);
-        $cleaner->method('cleanSubtitle')->willReturnCallback(static function (SubtitleFile $file) use ($text): Result {
+        $cleaner->method('cleanSubtitle')->willReturnCallback(static function (SubtitleFile $file) use ($text, $atThreshold, $start): Result {
             file_put_contents($file->getRealPath(), $text);
+            if ($atThreshold !== null) {
+                $line = new SubtitleLine(new SubtitleCleanerLineData());
+                $line->setText($atThreshold);
+                $line->setStartTime($start);
+                $file->getCleanerData()->addPurgeBlock($line);
+                $file->getCleanerData()->addThresholdRemoval($line);
+            }
 
             return Result::success('cleaned');
         });
