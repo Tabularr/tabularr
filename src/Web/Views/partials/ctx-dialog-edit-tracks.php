@@ -284,7 +284,7 @@ foreach ($files as $file) {
             <script nonce="<?= ViewEscape::escape(Cast::toString($cspNonce ?? '')) ?>" type="application/json" id="et-title-format-config" data-lang-names><?= ViewEscape::jsonElement($titleFormatConfig) ?></script>
 
             <div class="et-body-region">
-            <div class="et-body" id="edit-tracks-root" data-scroll-host<?= ($replacesStaged ?? 0) > 0 ? ' data-replaces-staged="' . (int) $replacesStaged . '"' : '' ?>>
+            <div class="et-body" id="edit-tracks-root" data-scroll-host<?= Cast::toInt($replacesStaged ?? 0) > 0 ? ' data-replaces-staged="' . Cast::toInt($replacesStaged) . '"' : '' ?>>
                 <?php if (($opening ?? null) !== null): ?>
                     <script nonce="<?= ViewEscape::escape(Cast::toString($cspNonce ?? '')) ?>" type="application/json" data-et-opening><?= ViewEscape::jsonElement($opening) ?></script>
                 <?php endif; ?>
@@ -538,7 +538,7 @@ foreach ($files as $file) {
                     <?php // Shown by app/track-editor while an edit writes a new video.
                     if ($stagesOutput ?? false):
                         $stagedNoun = 'video';
-                        $stagedReplaces = ($replacesStaged ?? 0) > 0; ?>
+                        $stagedReplaces = Cast::toInt($replacesStaged ?? 0) > 0; ?>
                         <span class="et-footer-note" id="et-staged-note" hidden><?php include __DIR__ . '/_staged-output-note.php'; ?></span>
                     <?php endif; ?>
                     <?php // The same after options as move, copy and rename. Edit Tracks changes files

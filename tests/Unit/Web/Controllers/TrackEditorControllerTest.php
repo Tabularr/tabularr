@@ -286,7 +286,9 @@ final class TrackEditorControllerTest extends TestCase
 
         self::assertSame(200, $response->getStatusCode(), $response->getBody());
         self::assertSame([7], $launched[0][\App\Tasks\Jobs\TaskJob::REPLACES_STAGED_OPTION] ?? null);
-        self::assertSame('always-wait', $launched[0]['options']['finished_output'] ?? null);
+        $options = $launched[0]['options'] ?? null;
+        self::assertIsArray($options);
+        self::assertSame('always-wait', $options['finished_output'] ?? null);
     }
 
     /** A dialog opened from a staged row opens on its video with the run's presets and plan, and its Apply names the row. */
