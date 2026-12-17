@@ -1991,6 +1991,16 @@ renders from `TaskKeyRoles`, through `taskKey(role)` in `dom.js`. `runtime.tasks
 same names for SQL, so a query joins it to read a label. CODING_STANDARDS "Task identity"
 states the rule and what enforces it.
 
+The web server and the background runner, which start every run, bring `runtime.tasks` up to
+the registry when they boot, through `TaskCatalogTable::sync()`, and the same call writes
+`TaskDefinitionCache`, the user tasks' definitions as read from their classes, to a file under
+the data root's `runtime` folder. A task worker does neither. It reads the user tasks'
+definitions from that file, so it loads only the class of the run it runs, and of each run it
+takes from the queue after it, rather than every task class, which cost every run about 11 MB
+of PHP memory on a lab guest. The file names the code it was read from, the program folder, the
+version, and a hash of every user task file, so a worker whose code differs reads every class
+as before.
+
 The letter in every key stops `json_decode()` and PHP array keys from turning a key such as
 `12345678` into an integer. `tools/task-keys.json` records every key ever issued and lists
 retired keys, which are never issued again.

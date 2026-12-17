@@ -23,12 +23,6 @@ final readonly class ReportUnitGroup
         public array   $paths,
     ) {}
 
-    /** The group with one more file. */
-    public function with(string $path): self
-    {
-        return new self($this->key, $this->label, $this->titlePath, $this->seasonKey, [...$this->paths, $path]);
-    }
-
     /**
      * The group as one batch for {@see \App\Tasks\Batch\Processors\BatchItemProcessor::processBatchPaths()},
      * in the shape {@see \App\Tasks\Batch\Processors\BatchFileDiscoverer::buildBatches()} yields.

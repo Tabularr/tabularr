@@ -26,7 +26,7 @@ final readonly class ProcessMemory
     public function __construct(
         public int           $pid,
         public ProcessRole   $role,
-        /** A qualifier shown after the role, such as a job number. Empty when there is none. */
+        /** A qualifier shown after the role, such as the run a task worker holds. Empty when there is none. */
         public string        $detail,
         public int           $bytes,
         public MemoryMetric  $metric,
@@ -36,6 +36,12 @@ final readonly class ProcessMemory
         /** The arena's high-water mark, which on a long-lived worker is the peak since it started. */
         public ?int          $arenaPeakBytes = null,
     ) {}
+
+    /** The same reading with another qualifier after the role. */
+    public function withDetail(string $detail): self
+    {
+        return new self($this->pid, $this->role, $detail, $this->bytes, $this->metric, $this->limitBytes, $this->arenaBytes, $this->arenaPeakBytes);
+    }
 
     /**
      * How close this thread has come to its `memory_limit`, as a percentage.
