@@ -298,6 +298,15 @@ of the file has an absolute number, and every other file takes the Standard Epis
   read the format of one file, and `App\Library\Rename\SeriesNamingFormat` answers it from the database
   alone, so neither waits for Sonarr. They read the Standard Episode Format while the type is null.
 
+### Use Season Folders
+
+Sonarr keeps for each series whether its episodes go in a folder for each season, `seasonFolder` on
+the series record, which Edit Title shows as Use Season Folders. Tabularr stores no copy of it.
+[Move Episodes into Season Folders](../site/content/manual/manage-tasks/move-episodes-into-season-folders.md)
+asks it through `MediaManagerSeasonFolderSource` once a run for each series it would move an episode
+of, one read of the series' record from the Sonarr that covers the folder, and leaves a series whose
+setting is off as it is, because Sonarr would put its next episode in the series folder again. A
+Sonarr that does not answer fails those episodes, and a series no Sonarr holds is not asked about.
 ### The dates
 
 Each date holds what its label says, read from the field below.
