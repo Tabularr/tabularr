@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Execution\Support;
 
 use App\Core\Logging\LogText;
+use App\Core\Models\ReaderMessage;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\Events\TaskProgressEvent;
@@ -48,6 +49,9 @@ final class WorkerBatchProgressListener implements BatchProgressListener
     /** @var array<string, int> The paths the run listed, each with its library ID or 0. */
     private array $seenPaths = [];
 
+    /** Why the run's list of files could not be written, or '' while it could. See {@see listNotWritten()}. */
+    private string $listNotWritten = '';
+
     /**
      * The last percent published per file, so a repeat of the same reading is dropped
      * rather than published again. Per run, like everything else on this object.
@@ -85,13 +89,18 @@ final class WorkerBatchProgressListener implements BatchProgressListener
         $eligibleFileCount = max($total, count($files));
         $scopeFileCount = max($eligibleFileCount, $scopeFileCount);
         $this->stages?->discovered();
-        $freshCount = $this->discoveredFilesRecorder->record(
+        $listed = $this->discoveredFilesRecorder->record(
             $this->jobId,
             $files,
             $this->seenPaths,
             $scopeFileCount,
             $eligibleFileCount,
-        );
+        )->log($this->resultHandler, __METHOD__);
+        if ($listed->isFailure()) {
+            $this->listNotWritten = ReaderMessage::of($listed);
+            return;
+        }
+        $freshCount = $listed->getValue();
         if ($freshCount < 1 && $scopeFileCount < 1) {
             return;
         }
@@ -117,6 +126,11 @@ final class WorkerBatchProgressListener implements BatchProgressListener
             ],
         );
         $this->mercurePublisher->publishTaskEvent($this->jobId, $event)->log($this->resultHandler, __METHOD__);
+    }
+
+    public function listNotWritten(): string
+    {
+        return $this->listNotWritten;
     }
 
     public function listedFileId(string $path): int

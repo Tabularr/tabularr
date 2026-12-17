@@ -5469,6 +5469,14 @@ final class SettingsRegistry
     public const int TASK_DISCOVERY_SEED_CHUNK_PATHS = 5_000;
 
     /**
+     * Listed files a Skip Processed run decides at a time
+     * ({@see \App\Tasks\Batch\Processors\ProcessedFilesWindow}). The run reads the processed
+     * memory of these files alone, so its memory does not grow with what the task processed
+     * before, in this library or any other.
+     */
+    public const int TASK_SKIP_PROCESSED_CHUNK_FILES = 2_000;
+
+    /**
      * Target paths the task monitor's side panel lists before the rest collapse into a
      * count.
      */

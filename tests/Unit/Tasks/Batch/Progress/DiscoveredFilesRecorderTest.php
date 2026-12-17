@@ -31,7 +31,7 @@ final class DiscoveredFilesRecorderTest extends TestCase
         $recorder = new DiscoveredFilesRecorder($repo, $lifecycle, $publisher, self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class));
         $seen = [];
 
-        self::assertSame(1, $recorder->record(1, ['/a.mkv'], $seen, 0, 0));
+        self::assertSame(1, $recorder->record(1, ['/a.mkv'], $seen, 0, 0)->getValue());
         self::assertSame(['/a.mkv' => 0], $seen, 'A file the library does not know has no ID.');
     }
 
@@ -59,7 +59,7 @@ final class DiscoveredFilesRecorderTest extends TestCase
         $recorder = new DiscoveredFilesRecorder($repo, $lifecycle, $publisher, self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class));
 
         $seen = [];
-        $fresh = $recorder->record(5, ['/a.mkv', '/b.mkv', '/c.mkv'], $seen, 4, 2);
+        $fresh = $recorder->record(5, ['/a.mkv', '/b.mkv', '/c.mkv'], $seen, 4, 2)->getValue();
 
         $this->assertSame(3, $fresh);
         $this->assertArrayHasKey('/a.mkv', $seen);
@@ -84,7 +84,7 @@ final class DiscoveredFilesRecorderTest extends TestCase
         $recorder = new DiscoveredFilesRecorder($repo, $lifecycle, $publisher, self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class));
 
         $seen = ['/a.mkv' => 10];
-        $fresh = $recorder->record(5, ['/a.mkv', '/b.mkv'], $seen, 2, 2);
+        $fresh = $recorder->record(5, ['/a.mkv', '/b.mkv'], $seen, 2, 2)->getValue();
 
         $this->assertSame(1, $fresh);
     }
@@ -101,7 +101,7 @@ final class DiscoveredFilesRecorderTest extends TestCase
         $recorder = new DiscoveredFilesRecorder($repo, $lifecycle, $publisher, self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class));
 
         $seen = ['/a.mkv' => 10];
-        $this->assertSame(0, $recorder->record(5, ['/a.mkv'], $seen, 1, 1));
+        $this->assertSame(0, $recorder->record(5, ['/a.mkv'], $seen, 1, 1)->getValue());
     }
 
     public function testRecordGuardsEmptyFilesAndInvalidJob(): void
@@ -115,26 +115,55 @@ final class DiscoveredFilesRecorderTest extends TestCase
         $recorder = new DiscoveredFilesRecorder($repo, $lifecycle, self::createStub(MercurePublisher::class), self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class));
 
         $seen = [];
-        $this->assertSame(0, $recorder->record(5, [], $seen, 12, 0));
-        $this->assertSame(0, $recorder->record(0, ['/a.mkv'], $seen, 1, 1));
+        $this->assertSame(0, $recorder->record(5, [], $seen, 12, 0)->getValue());
+        $this->assertSame(0, $recorder->record(0, ['/a.mkv'], $seen, 1, 1)->getValue());
     }
 
-    public function testRecordIsBestEffortOnException(): void
+    /**
+     * A list that throws while it is written is given back as a failure, so the run stops before
+     * its first file rather than changing files with no record of what it changed.
+     */
+    public function testAListThatThrowsIsGivenBackAsAFailure(): void
     {
         $repo = self::createStub(TaskJobRepository::class);
         $repo->method('getMediaFileRowsByPaths')->willThrowException(new \RuntimeException('db down'));
         $lifecycle = self::createStub(TaskJobLifecycleRepository::class);
         $lifecycle->method('updateDiscoveryCounts')->willReturn(Result::successWithInt(1, 'ok'));
 
-        $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects($this->once())->method('warning')
-            ->with($this->stringContains('Failed to list the discovered files'));
-
-        $recorder = new DiscoveredFilesRecorder($repo, $lifecycle, self::createStub(MercurePublisher::class), $logger, self::createStub(ResultHandler::class));
+        $recorder = new DiscoveredFilesRecorder($repo, $lifecycle, self::createStub(MercurePublisher::class), self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class));
 
         $seen = [];
-        // Must not throw. A failed seed degrades to "no rows recorded".
-        $this->assertSame(0, $recorder->record(5, ['/a.mkv'], $seen, 1, 1));
+        $listed = $recorder->record(5, ['/a.mkv'], $seen, 1, 1);
+
+        self::assertTrue($listed->isDatabaseFailure());
+        self::assertStringContainsString('db down', $listed->getMessage());
+    }
+
+    /**
+     * A chunk the database refuses to list, as a full runtime database refuses it, is given back
+     * as that failure, and no later chunk is written or announced.
+     */
+    public function testAChunkThatCannotBeListedStopsTheListing(): void
+    {
+        $paths = [];
+        for ($i = 0; $i < SettingsRegistry::TASK_DISCOVERY_SEED_CHUNK_PATHS + 3; $i++) {
+            $paths[] = sprintf('/lib/f%06d.mkv', $i);
+        }
+        $repo = self::createStub(TaskJobRepository::class);
+        $repo->method('getMediaFileRowsByPaths')->willReturn(Result::successWithArray([]));
+        $lifecycle = $this->createMock(TaskJobLifecycleRepository::class);
+        $lifecycle->method('updateDiscoveryCounts')->willReturn(Result::successWithInt(1, 'ok'));
+        $lifecycle->expects($this->once())->method('seedJobFiles')->willReturn(Result::databaseFailure('database or disk is full'));
+        $publisher = $this->createMock(MercurePublisher::class);
+        $publisher->expects($this->never())->method('publishFilesDiscovered');
+
+        $recorder = new DiscoveredFilesRecorder($repo, $lifecycle, $publisher, self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class));
+
+        $seen = [];
+        $listed = $recorder->record(5, $paths, $seen, count($paths), count($paths));
+
+        self::assertTrue($listed->isDatabaseFailure());
+        self::assertSame('database or disk is full', $listed->getMessage());
     }
 
     /**
@@ -184,7 +213,7 @@ final class DiscoveredFilesRecorderTest extends TestCase
         );
 
         $seen = [];
-        $fresh = $recorder->record(5, $paths, $seen, count($paths), count($paths));
+        $fresh = $recorder->record(5, $paths, $seen, count($paths), count($paths))->getValue();
 
         // Read the recorded sizes once. `$seenChunkSizes` is captured by reference by the
         // resolver closure above, so every assertion below would otherwise be reading a
@@ -256,7 +285,7 @@ final class DiscoveredFilesRecorderTest extends TestCase
         );
 
         $seen = [];
-        $recorder->record(5, $paths, $seen, count($paths), count($paths));
+        self::assertTrue($recorder->record(5, $paths, $seen, count($paths), count($paths))->isSuccess());
 
         self::assertCount(count($paths), $seededIds);
         self::assertSame(range(1, count($paths)), $seededIds, 'ids must arrive complete and in discovery order');

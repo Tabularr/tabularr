@@ -764,6 +764,14 @@ All notable changes to this project are documented here. The format follows
   update, and on a Linux or macOS system set to a Chinese or Japanese legacy character set, a file
   name made for it could break the quoting of one command Tabularr runs. The hub that updates open
   pages is Mercure 1.1.9.
+- **Tasks — A second run with Skip Processed Files on no longer runs out of memory on a large
+  library.** Before its first file, such a run read every file the task had ever processed, in
+  every library, so a second run of Shorten Long Paths for Windows over a library of about 700,000
+  files could pass the task worker's memory limit and end with "Worker exited unexpectedly". A run
+  now reads what the task processed of its own files, 2,000 at a time, and skips the same files as
+  before. A run whose list of files cannot be saved, as when the disk that holds the database is
+  full, now stops before working on any file and says why, where it went on before and changed
+  files with no record of what it changed.
 - **Tasks — Two rows of one name in a task's list name their library.** A series whose folders of
   one name sit in two libraries, such as an anime library and its dual-audio twin, gave a task that
   reports by season or title two rows such as "Show (2020) {tvdb-1}: Season 01" that a person could
