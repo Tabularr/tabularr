@@ -1702,6 +1702,11 @@
             "description": "Lists files with a video track that starts at or after the configured offset.",
             "icon": "fa-backward-step"
         },
+        "3294319a": {
+            "label": "Name Tracks from MediaInfo",
+            "description": "The audio and subtitle tracks of video files are titled from what MediaInfo reads, such as English 5.1 DTS-HD MA.",
+            "icon": "fa-font"
+        },
         "344efb6d": {
             "label": "Read Detailed MediaInfo",
             "description": "Each file that a scan read fast is read in detail, newest files first and as many at once as a library scan reads them, so the audio and video details a fast read can leave empty or wrong are set right. With no target paths, every such file in every library is read, and the run pauses while a library scan runs.",
@@ -1781,6 +1786,11 @@
             "label": "Remux",
             "description": "Video files are remuxed without re-encoding. Each file keeps its container, so an MP4 stays an MP4.",
             "icon": "fa-shuffle"
+        },
+        "49e33208": {
+            "label": "Set File Titles from Media Titles",
+            "description": "The title stored inside each video file is set to its episode or movie title, or cleared.",
+            "icon": "fa-quote-right"
         },
         "49f1f2b8": {
             "label": "Remove ASS Tags from SRT Files",
@@ -2170,7 +2180,7 @@
         "cf3a9da4": {
             "label": "Set Languages of Undetermined Audio Tracks",
             "description": "An audio track tagged undetermined takes the title's original language when a media manager confirms it, in MKV, MP4, and M4V files. Every other undetermined track is listed with why it was left.",
-            "icon": "fa-earth-americas"
+            "icon": "fa-earth-europe"
         },
         "cff71ed8": {
             "label": "Rename Files in Media Manager",
@@ -2211,6 +2221,11 @@
             "label": "Get Recent Changes from Metadata Providers",
             "description": "Titles each metadata provider changed since the last refresh are fetched again, read from the provider's change feed. Nothing runs when no metadata provider connection is enabled.",
             "icon": "fa-square-rss"
+        },
+        "de89cee9": {
+            "label": "Set Languages of Undetermined Subtitle Tracks",
+            "description": "A text subtitle track tagged undetermined is tagged with the language its text reads as.",
+            "icon": "fa-earth-americas"
         },
         "df67aee3": {
             "label": "Scan & Update",
@@ -2341,6 +2356,11 @@
             "label": "Check Browser Stream Skips",
             "description": "Lists HEVC MKV files whose stream in Plex Web skips parts of the video in Chrome, Edge, and Brave more times than the Stream Skip Limit allows.",
             "icon": "fa-forward"
+        },
+        "f9075c79": {
+            "label": "Set Languages of Undetermined Subtitle Files",
+            "description": "A subtitle file whose name names no language is renamed with the language its text reads as.",
+            "icon": "fa-file-signature"
         },
         "fa5b0d84": {
             "label": "Rename from MediaInfo",

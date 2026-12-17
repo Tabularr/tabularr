@@ -47,6 +47,7 @@ final class DetailedMediaInfoTaskNeedsTest extends TestCase
             ExtractAudio::class,
             RemoveAudioTracks::class,
             EditTracks::class,
+            \App\Tasks\User\Convert\NameTracksFromMediaInfo::class,
             RebuildFrameCountMetadata::class,
             RenameFiles::class,
             RenameFromMediaInfo::class,

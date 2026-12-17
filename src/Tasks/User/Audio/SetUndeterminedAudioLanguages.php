@@ -76,7 +76,7 @@ use App\Tasks\TrackEdit\UndeterminedLanguageFinder;
     keepsNoCopy  : true,
     fileHistoryRestores: true,
     description  : 'An audio track tagged undetermined takes the title\'s original language when a media manager confirms it, in MKV, MP4, and M4V files. Every other undetermined track is listed with why it was left.',
-    icon         : 'fa-earth-americas',
+    icon         : 'fa-earth-europe',
     category     : 'audio',
     changeVerb   : 'tagged',
     defaults     : [
