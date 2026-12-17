@@ -62,6 +62,9 @@ class DolbyVisionRewriter
     /** @var list<string> Every file this rewrite made, deleted by {@see self::cleanup()} unless kept. */
     private array $madeFiles = [];
 
+    /** @var array<string, bool> Whether each FFmpeg program has the `dovi_rpu` filter, by the command that runs it. */
+    private array $doviRpuFilter = [];
+
     public function __construct(
         private readonly ToolPathResolver $tools,
         private readonly CommandRunner $runner,
@@ -268,6 +271,23 @@ class DolbyVisionRewriter
         $this->discard($times->getValue());
 
         return $written->isFailure() ? $written : Result::successWithObject(new RewrittenVideo($written->getValue(), null));
+    }
+
+    /**
+     * Whether the FFmpeg Tabularr runs has the `dovi_rpu` filter, which removes Dolby Vision from
+     * AV1 video. FFmpeg 7.1 and later have it, and Ubuntu 24.04's FFmpeg 6.1.1 has not, as lab
+     * guest 1396 measured. The answer is kept for the FFmpeg it came from.
+     */
+    public function hasDoviRpuFilter(): bool
+    {
+        $command = $this->tools->commandLine(ExternalTool::Ffmpeg)->with('-hide_banner', '-bsfs');
+        $key = $command->render();
+        if (!isset($this->doviRpuFilter[$key])) {
+            $ran = $this->runner->run($command, logDebug: false)->log($this->resultHandler, __METHOD__);
+            $this->doviRpuFilter[$key] = $ran->isSuccess() && preg_match('/^\s*dovi_rpu\s*$/m', $this->runner->stdout()) === 1;
+        }
+
+        return $this->doviRpuFilter[$key];
     }
 
     /**

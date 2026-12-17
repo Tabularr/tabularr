@@ -85,6 +85,16 @@ final class RemoveDolbyVisionLayerTest extends DolbyVisionTaskHarness
         self::assertSame(['This FFmpeg cannot remove Dolby Vision from AV1 video. FFmpeg 7.1 and later can', []], [$outcome->report?->summary, $this->installed]);
     }
 
+    /** Ubuntu 24.04's FFmpeg 6.1.1 has no `dovi_rpu` filter, so a dry run there says it would leave an AV1 file. */
+    public function testADryRunWithoutTheAv1FilterSaysItWouldLeaveTheFile(): void
+    {
+        $av1 = self::video('AV1', 'Dolby Vision / SMPTE ST 2086', 'dav1.10 / ', 'BL+RPU / ', 'HDR10 / HDR10');
+
+        $outcome = $this->outcome($av1, null, dryRun: true, av1Filter: false);
+
+        self::assertSame('This FFmpeg cannot remove Dolby Vision from AV1 video. FFmpeg 7.1 and later can', $outcome->report?->summary);
+    }
+
     public function testACopyStillReadAsDolbyVisionIsRefused(): void
     {
         $result = $this->runTask(self::profile81(), self::profile81(), removed: self::removed());
@@ -109,9 +119,9 @@ final class RemoveDolbyVisionLayerTest extends DolbyVisionTaskHarness
     }
 
     /** @param Result<RewrittenVideo>|null $removed */
-    private function outcome(MediaInfoVideo $before, ?MediaInfoVideo $after, bool $dryRun = false, ?Result $removed = null): ProcessOutcome
+    private function outcome(MediaInfoVideo $before, ?MediaInfoVideo $after, bool $dryRun = false, ?Result $removed = null, bool $av1Filter = true): ProcessOutcome
     {
-        $result = $this->runTask($before, $after, $dryRun, $removed);
+        $result = $this->runTask($before, $after, $dryRun, $removed, $av1Filter);
         self::assertTrue($result->isSuccess(), $result->getMessage());
 
         return $result->getValue();
@@ -121,14 +131,14 @@ final class RemoveDolbyVisionLayerTest extends DolbyVisionTaskHarness
      * @param Result<RewrittenVideo>|null $removed
      * @return Result<ProcessOutcome>
      */
-    private function runTask(MediaInfoVideo $before, ?MediaInfoVideo $after, bool $dryRun = false, ?Result $removed = null): Result
+    private function runTask(MediaInfoVideo $before, ?MediaInfoVideo $after, bool $dryRun = false, ?Result $removed = null, bool $av1Filter = true): Result
     {
         $task = new RemoveDolbyVisionLayer(
             $this->config($dryRun),
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
             $this->mediaInfo($before, $after),
-            $this->rewriter(remove: $removed),
+            $this->rewriter(remove: $removed, av1Filter: $av1Filter),
             $this->installer(),
             LiveFileQueryFactory::create(),
         );

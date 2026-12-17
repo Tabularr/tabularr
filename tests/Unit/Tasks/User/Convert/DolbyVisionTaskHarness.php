@@ -83,9 +83,10 @@ abstract class DolbyVisionTaskHarness extends TestCase
     }
 
     /** @param Result<\App\MediaProcessing\DolbyVision\RewrittenVideo>|null $remove */
-    protected function rewriter(?Result $convert = null, ?Result $remove = null, bool $fullLayer = false): DolbyVisionRewriter
+    protected function rewriter(?Result $convert = null, ?Result $remove = null, bool $fullLayer = false, bool $av1Filter = true): DolbyVisionRewriter
     {
         $rewriter = self::createStub(DolbyVisionRewriter::class);
+        $rewriter->method('hasDoviRpuFilter')->willReturn($av1Filter);
         $rewriter->method('readLayers')->willReturn(Result::successWithObject(new \App\MediaProcessing\DolbyVision\DoviToolSummary(120, 7, $fullLayer)));
         if ($convert !== null) {
             $rewriter->method('convertToProfile81')->willReturn($convert);

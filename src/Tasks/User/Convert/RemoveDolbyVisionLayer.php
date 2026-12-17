@@ -162,6 +162,9 @@ class RemoveDolbyVisionLayer extends AbstractBatchProcessor
         if ($container === null) {
             return ItemResult::unchanged(TaskSkip::of(self::OTHER_CONTAINER));
         }
+        if ($stream->codec === 'AV1' && !$this->rewriter->hasDoviRpuFilter()) {
+            return ItemResult::unchanged(TaskSkip::of(self::NO_AV1_FILTER));
+        }
 
         if ($this->runOptions->isDryRun()) {
             return Result::successWithObject(
