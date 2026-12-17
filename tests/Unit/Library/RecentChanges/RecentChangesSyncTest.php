@@ -2120,6 +2120,104 @@ final class RecentChangesSyncTest extends TestCase
         self::assertNull($this->queries[1]->readsFolder);
     }
 
+    /**
+     * Scans in a row, of every library and of the folder itself, alternately, while the server
+     * answers nothing, answers too slowly, answers with an error, answers a part of the changes
+     * and then fails, or goes away while the scan reads the titles its changes name, queue no
+     * folder, and the first scan that takes the changes queues each folder once. A scan in lanes
+     * reads the feed and finishes it through the same two calls, so this holds it too.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('serversThatFail')]
+    public function testScansInARowWhileTheServerFailsQueueEachFolderOnce(string $type, string $failure): void
+    {
+        $key = $type . '_main';
+        $this->connections = [self::connection($key, $type)];
+        $this->storeCursor(self::NOW - 900, [], $key);
+        $changes = [
+            new ConnectionChange('a:e', self::NOW - 60, ['/lib/Held Show/S01E01.mkv'], titleItemId: 'series-9'),
+            new ConnectionChange('b:e', self::NOW - 40, ['/lib/New Film/Film.mkv'], titleItemId: 'movie-7'),
+        ];
+        $page = static fn(bool $complete = true): Result => Result::successWithObject(new ConnectionChangePage($changes, self::NOW - 40, ['user' => 'u'], $complete));
+        $queued = [];
+        $this->scanQueue->method('queue')->willReturnCallback(static function (array $folders) use (&$queued): Result {
+            $queued[] = $folders;
+
+            return Result::successWithInt(80 + count($queued));
+        });
+        $sync = $this->sync();
+        $failed = match ($failure) {
+            'nothing' => Result::commandFailure('The server accepted the request and sent nothing before the request timed out.'),
+            'slowly' => self::timedOut(),
+            'error' => Result::commandFailure('The server answered 500.'),
+            default => null,
+        };
+
+        foreach ([ScanFence::everyLibrary(), ScanFence::selected(['/lib/New Film']), ScanFence::everyLibrary(), ScanFence::selected(['/lib/Held Show'])] as $index => $fence) {
+            $titlesRead = true;
+            if ($failure === 'a part and then fails' && $index === 0) {
+                // The first part names only the held title, and the read that goes on fails.
+                $this->answers[] = Result::successWithObject(new ConnectionChangePage([$changes[0]], null, ['user' => 'u', 'part' => '1'], false));
+            } elseif ($failure === 'a part and then fails') {
+                $this->answers[] = Result::commandFailure('The server went away in the middle of the read.');
+            } elseif ($failed !== null) {
+                $this->answers[] = $failed;
+            } else {
+                $this->answers[] = $page();
+                $titlesRead = false;
+            }
+            $read = $sync->readForScan($this->connections[0], $fence, self::NOW + $index);
+            $sync->finishScanRead($read, $titlesRead);
+        }
+        self::assertSame([], $queued, 'no scan that failed to take the changes queued a folder');
+
+        foreach ([ScanFence::everyLibrary(), ScanFence::selected(['/lib/New Film']), ScanFence::everyLibrary()] as $index => $fence) {
+            $this->answers[] = $page();
+            $read = $sync->readForScan($this->connections[0], $fence, self::NOW + 10 + $index);
+            $sync->finishScanRead($read, true);
+        }
+        self::assertSame([['/lib/New Film']], $queued, 'the scan that took the changes queued the folder once, and the scans after it read the changes as taken');
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function serversThatFail(): iterable
+    {
+        foreach (['plex', 'jellyfin', 'emby'] as $type) {
+            foreach (['nothing', 'slowly', 'error', 'a part and then fails', 'goes away while its titles are read'] as $failure) {
+                yield sprintf('%s answers %s', $type, $failure) => [$type, $failure];
+            }
+        }
+    }
+
+    /**
+     * Two folders whose changes name each other, each read by a scan of its own folder in turn,
+     * queue each other once, because the first scan that takes the changes queues both and the
+     * other scan reads them as taken.
+     */
+    public function testTwoFoldersWhoseChangesNameEachOtherQueueEachOtherOnce(): void
+    {
+        $this->connections = [self::connection('plex_main', 'plex')];
+        $this->storeCursor(self::NOW - 900, [], 'plex_main');
+        $changes = [
+            new ConnectionChange('a:e', self::NOW - 50, ['/lib/Film A/A.mkv'], titleItemId: 'movie-1'),
+            new ConnectionChange('b:e', self::NOW - 40, ['/lib/Film B/B.mkv'], titleItemId: 'movie-2'),
+        ];
+        $queued = [];
+        $this->scanQueue->method('queue')->willReturnCallback(static function (array $folders) use (&$queued): Result {
+            $queued[] = $folders;
+
+            return Result::successWithInt(80 + count($queued));
+        });
+        $sync = $this->sync();
+
+        foreach (['/lib/Film A', '/lib/Film B', '/lib/Film A', '/lib/Film B'] as $index => $folder) {
+            $this->answers[] = Result::successWithObject(new ConnectionChangePage($changes, self::NOW - 40, ['user' => 'u']));
+            $read = $sync->readForScan($this->connections[0], ScanFence::selected([$folder]), self::NOW + $index);
+            $sync->finishScanRead($read, true);
+        }
+
+        self::assertSame([['/lib/Film A', '/lib/Film B']], $queued);
+    }
+
     /** The runtime database refuses every write of a cursor from here on, as a read-only file does. */
     private function refuseCursorWrites(): void
     {
