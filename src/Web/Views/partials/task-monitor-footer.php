@@ -3,10 +3,13 @@ declare(strict_types=1);
 
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Execution\EditDryRunOptions;
+use App\Tasks\Execution\FoundFilesOffer;
 use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\TaskResultProfile;
+use App\Tasks\Execution\Models\TaskResultWording;
 use App\Tasks\Jobs\TaskJob;
 use App\Web\Config\AppDestination;
 use App\Web\Config\Icon;
@@ -39,12 +42,20 @@ use App\Web\Presenters\ViewEscape;
  * button, so the footer never offers the same retry twice, and a file left after that retry is
  * retried from the newer run.
  *
- * Run for Real is offered while a dry run waits or works too, beside Cancel Task, and its
- * question then says the dry run stops first and the real run takes every file the dry run was
- * given. The stop refreshes this footer before the answer arrives, so the button holds its swap
- * shield until its request ends, as `data-confirm-hold` in htmx-confirm.js says. A dry run runs
- * for real once, so a dry run it stopped, which ends canceled, and a finished dry run that ran for
- * real open the real run with Open Task in place of Run for Real, as a retried run opens its retry.
+ * A finished dry run that found files to change, or files it could not judge, offers Run for
+ * Real on the files it found as its next step, as "Run for Real on 5 Files", which counts the
+ * files, or the seasons or titles of a run that reports by one, still checked in its list, and
+ * Run for Real on Every File, which reads the dry run's whole scope again, stays quiet before it.
+ * {@see FoundFilesOffer} says when the first is held back and why, and a dry run that found
+ * nothing offers the second alone, as its next step.
+ *
+ * Run for Real on Every File is offered while a dry run waits or works too, beside Cancel Task,
+ * and its question then says the dry run stops first and the real run takes every file the dry
+ * run was given. The stop refreshes this footer before the answer arrives, so the button holds
+ * its swap shield until its request ends, as `data-confirm-hold` in htmx-confirm.js says. A dry
+ * run runs for real once, whichever button runs it, so a dry run it stopped, which ends canceled,
+ * and a finished dry run that ran for real open the real run with Open Task in place of both, as
+ * a retried run opens its retry.
  */
 $jobId = Cast::toInt($jobId ?? 0);
 $job = ($job ?? null) instanceof TaskJob ? $job : null;
@@ -88,6 +99,10 @@ $footerRealRunIn = $dryRun && in_array($footerStatus, ['canceled', 'completed', 
     ? Cast::toInt(reset($footerRealRunIds) ?: 0) : 0;
 // A dry run that waits or works runs for real once it is stopped, and one asked to stop is left alone.
 $footerRealWhileWorking = $dryRun && $footerActive && $footerStatus !== 'cancel_requested';
+$footerRealOffered = $dryRun && $footerRealRunIn < 1 && ($footerCompleted || $footerRealWhileWorking);
+// Run for Real on the files a finished dry run found, which takes the primary place while it runs.
+$footerFound = $footerRealOffered && $footerCompleted && ($foundOffer ?? null) instanceof FoundFilesOffer ? $foundOffer : null;
+$footerFoundWording = TaskResultWording::fromDefinitionArray($definition)->forUnit($job->reportUnit ?? ReportUnit::File);
 // Edit Options, which opens Run Task on the dry run's options, files, and scope.
 $footerEditOptions = $job !== null && EditDryRunOptions::isOffered($job, (bool) ($definition['task_picker_eligible'] ?? false));
 // The files the run left out because they wait for their Detailed MediaInfo.
@@ -103,7 +118,7 @@ $footerHasResults = $footerMode === TaskMonitorMode::Files
 // The buttons below draw in this order, so the step chosen first here is also the last one drawn.
 $footerNext = match (true) {
     $footerExportUrl !== ''             => 'csv',
-    $dryRun && $footerRealRunIn < 1 && ($footerCompleted || $footerRealWhileWorking) => 'real',
+    $footerRealOffered                  => 'real',
     $footerCompleted && $footerStaged > 0 => 'staged',
     $footerHasResults                   => 'results',
     default                             => '',
@@ -189,18 +204,40 @@ $footerNext = match (true) {
         <?php if ($footerCompleted && $footerStaged > 0): ?>
             <a class="btn <?= $footerNext === 'staged' ? 'btn--primary' : 'btn--secondary' ?>" href="<?= ViewEscape::escape(AppLink::url(AppDestination::Staged, query: ['job' => $jobId])) ?>">View Staged Files</a>
         <?php endif; ?>
-        <?php if ($dryRun && $footerRealRunIn < 1 && ($footerCompleted || $footerRealWhileWorking)): ?>
-            <button class="btn <?= $footerNext === 'real' ? 'btn--primary' : 'btn--secondary' ?>" type="button"
+        <?php if ($footerRealOffered): ?>
+            <button class="btn <?= $footerNext !== 'real' ? 'btn--secondary' : ($footerFound?->runs() === true ? 'btn--ghost' : 'btn--primary') ?>" type="button"
+                    id="task-monitor-real-every"
+                    data-tooltip="Reads every file of the dry run's scope again, not only the files it found"
                     hx-post="/ui/tasks/<?= $jobId ?>/run-for-real"
                     hx-swap="none" hx-disabled-elt="this"
                     hx-confirm="<?= $footerRealWhileWorking
                         ? 'The dry run stops first. Then the task runs for real over every file the dry run was given, including the files it has not reached yet, so those files can change.'
-                        : 'This launches the task over the same scope with dry run turned off, so files can change.' ?>"
-                    data-confirm-title="Run for Real" data-confirm-ok="Run for Real" data-confirm-cancel="<?= $footerRealWhileWorking ? 'Keep Running' : 'Cancel' ?>"
+                        : 'The task runs for real over every file dry run #' . $jobId . ' was given and reads each one again, so files can change.' ?>"
+                    data-confirm-title="Run for Real on Every File" data-confirm-ok="Run for Real" data-confirm-cancel="<?= $footerRealWhileWorking ? 'Keep Running' : 'Cancel' ?>"
                     <?= $footerRealWhileWorking ? 'data-confirm-hold' : '' ?>
                     data-hx-after-request="task-monitor.ran-for-real">
-                <?= Icon::RunLive->html() ?> Run for Real
+                <?= Icon::RunLive->html() ?> Run for Real on Every File
             </button>
+        <?php endif; ?>
+        <?php if ($footerFound !== null): ?>
+            <?php $footerFoundLabel = $footerFound->label($footerFoundWording); ?>
+            <?php if ($footerFound->runs()): ?>
+                <button class="btn <?= $footerNext === 'real' ? 'btn--primary' : 'btn--secondary' ?>" type="button"
+                        id="task-monitor-real-found"
+                        hx-post="/ui/tasks/<?= $jobId ?>/run-for-real"
+                        hx-vals='{"found_files":"1"}'
+                        hx-swap="none" hx-disabled-elt="this"
+                        hx-confirm="<?= ViewEscape::escape($footerFound->question($footerFoundWording, $jobId)) ?>"
+                        data-confirm-title="<?= ViewEscape::escape($footerFoundLabel) ?>" data-confirm-ok="Run for Real" data-confirm-cancel="Cancel"
+                        data-hx-after-request="task-monitor.ran-for-real">
+                    <?= Icon::RunLive->html() ?> <?= ViewEscape::escape($footerFoundLabel) ?>
+                </button>
+            <?php else: ?>
+                <button class="btn btn--ghost" type="button" id="task-monitor-real-found" disabled
+                        data-tooltip="<?= ViewEscape::escape($footerFound->refusal($footerFoundWording)) ?>">
+                    <?= Icon::RunLive->html() ?> <?= ViewEscape::escape($footerFoundLabel) ?>
+                </button>
+            <?php endif; ?>
         <?php endif; ?>
         <?php if ($footerExportUrl !== ''): ?>
             <a class="btn <?= $footerNext === 'csv' ? 'btn--primary' : 'btn--secondary' ?>" id="task-monitor-export-download" href="<?= ViewEscape::escape($footerExportUrl) ?>">

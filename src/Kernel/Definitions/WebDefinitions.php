@@ -268,8 +268,11 @@ final class WebDefinitions
             \App\Web\Controllers\PlexProviderController::class => autowire(),
             \App\Web\Controllers\PlexProviderSettingsController::class => autowire(),
             TaskPartialsController::class                     => autowire()
-                ->constructorParameter('reportUnits', get(\App\Tasks\Execution\History\JobReportUnitRepository::class)),
-            TasksController::class                            => autowire(),
+                ->constructorParameter('reportUnits', get(\App\Tasks\Execution\History\JobReportUnitRepository::class))
+                ->constructorParameter('dryRunFoundFiles', get(\App\Tasks\Execution\DryRunFoundFiles::class)),
+            // The found files are optional only so that a test of something else may leave them out.
+            TasksController::class                            => autowire()
+                ->constructorParameter('dryRunFoundFiles', get(\App\Tasks\Execution\DryRunFoundFiles::class)),
             TitleTagController::class                         => autowire(),
             \App\Web\Controllers\TitleTagPageController::class => autowire(),
             \App\Web\Controllers\TaskPresetPageController::class => autowire(),

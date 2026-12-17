@@ -370,6 +370,58 @@ final class TaskMonitorFilesViewTest extends TestCase
         self::assertSame(0, $this->countNodes($without, '//*[@id="tm-side-stages"]'));
     }
 
+    /**
+     * A finished dry run that has not run for real draws a check box in place of the status icon of
+     * each row it would change, checked unless a person left the file out, and none on a row it
+     * left unchanged or failed on. One line above the rows says a file left out is found again by
+     * the next run and links Settings → Scanning, where Exclude Path Patterns keeps it out of every run.
+     */
+    public function testADryRunsWouldChangeRowsCarryCheckBoxesAndOneLineAboutExclusions(): void
+    {
+        $files = [
+            ['seq' => 1, 'state' => 2, 'media_file_id' => 7, 'file_path' => '/media/a.mkv', 'filename' => 'a.mkv', 'result_status' => 'evaluated', 'effect' => 'would_change'],
+            ['seq' => 2, 'state' => 2, 'media_file_id' => 8, 'file_path' => '/media/b.mkv', 'filename' => 'b.mkv', 'result_status' => 'evaluated', 'effect' => 'would_change'],
+            ['seq' => 3, 'state' => 3, 'media_file_id' => 9, 'file_path' => '/media/c.mkv', 'filename' => 'c.mkv', 'result_status' => 'evaluated'],
+            ['seq' => 4, 'state' => 5, 'media_file_id' => 10, 'file_path' => '/media/d.mkv', 'filename' => 'd.mkv', 'result_status' => 'failed'],
+        ];
+        $paging = ['page' => 1, 'page_size' => 25, 'total' => 4, 'total_pages' => 1];
+        $choice = \App\Web\Presenters\FoundFilesChoice::of(42, ['files' => [2], 'units' => []]);
+
+        $html = $this->render($this->createJob(scopeFileCount: 4, total: 4), files: $files, paging: $paging, extra: ['foundChoice' => $choice]);
+
+        self::assertSame(2, $this->countNodes($html, '//input[@type="checkbox"][@hx-post="/ui/tasks/42/found-files"]'));
+        self::assertSame(1, $this->countNodes($html, '//*[@id="tmr-row-7"]//input[@type="checkbox"][@checked][@hx-vals=\'{"row":"1"}\'][@aria-label="Run for Real on a.mkv"]'));
+        self::assertSame(1, $this->countNodes($html, '//*[@id="tmr-row-8"]//input[@type="checkbox"][not(@checked)][@hx-vals=\'{"row":"2"}\']'));
+        self::assertSame(0, $this->countNodes($html, '//*[@id="tmr-row-9" or @id="tmr-row-10"]//input[@type="checkbox"]'));
+        self::assertSame(1, $this->countNodes($html, '//*[@id="task-monitor-found-note"]'));
+        self::assertStringContainsString('A file you uncheck here is found again by the next run, while Exclude Path Patterns on', $html);
+        self::assertSame(1, $this->countNodes($html, '//*[@id="task-monitor-found-note"]//a[@href="/settings/scanning?setting=library.exclude.ignore_patterns"]'));
+
+        $after = $this->render($this->createJob(scopeFileCount: 4, total: 4), files: $files, paging: $paging);
+        self::assertSame(0, $this->countNodes($after, '//input[@type="checkbox"][@hx-post]'));
+        self::assertSame(0, $this->countNodes($after, '//*[@id="task-monitor-found-note"]'));
+    }
+
+    /**
+     * In a run that reports by title, a title that holds a file the dry run would change carries the
+     * check box, which leaves out the whole title, and a title it would not change carries none.
+     */
+    public function testATitleRunChoosesWholeTitles(): void
+    {
+        $job = self::assertSucceeded(TaskJob::fromRow(['id' => 42, 'task_key' => 'x', 'status' => 'completed', 'report_unit' => 'title', 'options_json' => '{"dry_run":true}']));
+        $units = [
+            ['id' => 5, 'group_label' => 'Show A', 'state' => 2, 'counts_json' => '{"changed":1,"unchanged":3}', 'seq' => 1],
+            ['id' => 6, 'group_label' => 'Show B', 'state' => 3, 'counts_json' => '{"unchanged":2}', 'seq' => 2],
+        ];
+        $html = $this->render($job, files: [], paging: ['page' => 1, 'page_size' => 25, 'total' => 2, 'total_pages' => 1], extra: [
+            'units' => $units,
+            'foundChoice' => \App\Web\Presenters\FoundFilesChoice::of(42, ['files' => [], 'units' => []]),
+        ]);
+
+        self::assertSame(1, $this->countNodes($html, '//*[@id="tmr-unit-5"]//input[@type="checkbox"][@checked][@hx-vals=\'{"unit":"5"}\']'));
+        self::assertSame(0, $this->countNodes($html, '//*[@id="tmr-unit-6"]//input[@type="checkbox"]'));
+    }
+
     private function countNodes(string $html, string $expression): int
     {
         $document = new \DOMDocument();

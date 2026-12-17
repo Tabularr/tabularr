@@ -21,6 +21,7 @@ use App\Realtime\Mercure\Events\TaskJobsMutatedEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
+use App\Tasks\Execution\DryRunFoundFiles;
 use App\Tasks\Execution\EditDryRunOptions;
 use App\Tasks\Execution\Models\TaskPreset;
 use App\Tasks\Execution\TaskFirstScanGate;
@@ -77,6 +78,7 @@ class TasksController
         private readonly MediaFileRepository  $mediaFileRepository,
         private readonly ViewCsvFileSweeper   $viewCsvFileSweeper,
         private readonly EditDryRunOptions    $editDryRunOptions,
+        private readonly ?DryRunFoundFiles    $dryRunFoundFiles = null,
     ) {}
 
     public function dashboard(Request $request): Response
@@ -743,11 +745,15 @@ class TasksController
         ]), 404);
     }
 
-    /** Launches a dry run with file changes enabled, and stops it first when it still waits or works. */
+    /**
+     * Launches a dry run with file changes enabled, and stops it first when it still waits or works.
+     * `found_files=1` asks for the files a finished dry run found in place of its whole scope.
+     */
     public function runForReal(Request $request): Response
     {
         $id = $request->getRouteId() ?? 0;
-        $result = $this->taskLifecycleService->runForReal($id)->asAnswer()->log($this->resultHandler, __METHOD__);
+        $foundFiles = Cast::toBool($request->getBodyParam('found_files', false));
+        $result = $this->taskLifecycleService->runForReal($id, $foundFiles)->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($result->isFailureOrNoOp()) {
             $this->logger->notice('Run for Real failed id=' . $id . ' error=' . $result->getMessage(), LogCategory::forClass(self::class));
             return ApiResponder::error(
@@ -760,6 +766,31 @@ class TasksController
         /** @var array<string, mixed> $value */
         $value = $result->getValue();
         return ApiResponder::ok($value);
+    }
+
+    /**
+     * POST /ui/tasks/{id}/found-files keeps one row of a finished dry run's list in its run for
+     * real, or leaves it out, as its check box says: `row` names a file row by its place in the
+     * run and `unit` a season or title row, and `checked` is 1 while the box is checked.
+     */
+    public function chooseFoundFile(Request $request): Response
+    {
+        $id = $request->getRouteId() ?? 0;
+        $unitId = Cast::toInt($request->getBodyParam('unit', 0));
+        $rowId = $unitId > 0 ? $unitId : Cast::toInt($request->getBodyParam('row', 0));
+        $job = $this->taskJobRepository->getById($id)->log($this->resultHandler, __METHOD__);
+        if ($job->isFailure() || $this->dryRunFoundFiles === null || $rowId < 1) {
+            return ApiResponder::error('Task #' . $id . ' has no such row to choose.', 404, 'not_found');
+        }
+        $realRuns = $this->taskJobRepository->realRunIdsOf($id)->log($this->resultHandler, __METHOD__);
+        $checked = Cast::toBool($request->getBodyParam('checked', false));
+        $result = $this->dryRunFoundFiles->choose($job->getValue(), $realRuns->isFailure() || $realRuns->getValue() !== [], $rowId, $unitId > 0, !$checked)
+            ->asAnswer()->log($this->resultHandler, __METHOD__);
+        if ($result->isFailure()) {
+            return ApiResponder::error(ReaderMessage::of($result), 400, 'task_choice_refused');
+        }
+
+        return ApiResponder::ok(['checked' => $checked]);
     }
 
     /**

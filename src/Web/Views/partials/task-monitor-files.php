@@ -11,7 +11,10 @@ use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\TaskResultWording;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\User\Rename\SeriesRenameGroup;
+use App\Web\Config\SettingsDestination;
+use App\Web\Presenters\AppLink;
 use App\Web\Presenters\Callout;
+use App\Web\Presenters\FoundFilesChoice;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\RenumberedNote;
@@ -50,6 +53,9 @@ use App\Web\Templating\AssetVersionStamp;
  *        it runs when the pull asked for it, else null, as when the read failed.
  * @param int $noopsClearedDays The days after which the run's skipped and unchanged files
  *        were cleared, or 0 when they are still listed.
+ * @param FoundFilesChoice|null $foundChoice The check boxes of a finished dry run that has not run
+ *        for real, which its rows draw, with one line above the rows of the tabs that show them
+ *        saying that a row left out is found again by the next run.
  */
 $jobId = Cast::toInt($jobId ?? 0);
 
@@ -101,6 +107,8 @@ $clearedNote = 'The list of skipped and unchanged files was cleared '
 // An empty page says it in its empty state. A page with rows says it at the top of the list,
 // where it scrolls away with the rows and leaves a short window the whole list height.
 $clearedEmpty = $showsClearedFiles && empty($listed) && !$searching;
+$foundChoice = ($foundChoice ?? null) instanceof FoundFilesChoice ? $foundChoice : null;
+$showsFoundNote = $foundChoice !== null && !empty($listed) && in_array($tab, [TaskMonitorTab::All, TaskMonitorTab::Changed], true);
 ?>
 <div id="tmr-page-meta"
      data-page="<?= $currentPage ?>"
@@ -112,6 +120,9 @@ $clearedEmpty = $showsClearedFiles && empty($listed) && !$searching;
 <div class="tm-rows" id="tm-rows" data-current-media-file-id="<?= ViewEscape::escape($inFlightMediaFileId) ?>" data-report-unit="<?= ViewEscape::escape($reportUnit->value) ?>">
     <?php if ($showsClearedFiles && !$clearedEmpty): ?>
         <?= Callout::open(small: true, attributes: ['id' => 'task-monitor-noops-cleared', 'role' => 'note'], extra: 'tm-cleared-note') ?><?= ViewEscape::escape($clearedNote) ?><?= Callout::close() ?>
+    <?php endif; ?>
+    <?php if ($showsFoundNote): ?>
+        <?= Callout::open(small: true, attributes: ['id' => 'task-monitor-found-note', 'role' => 'note'], extra: 'tm-cleared-note') ?>A <?= ViewEscape::escape(TaskResultWording::fromDefinitionArray($definition)->forUnit($reportUnit)->itemNoun(1)) ?> you uncheck here is found again by the next run, while Exclude Path Patterns on <?= AppLink::html(SettingsDestination::Scanning, setting: 'library.exclude.ignore_patterns', label: 'Settings → Scanning') ?> keeps a file out of every run.<?= Callout::close() ?>
     <?php endif; ?>
     <?php if (empty($listed)): ?>
         <div class="task-monitor-placeholder" id="task-monitor-empty-state">

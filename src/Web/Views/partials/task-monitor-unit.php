@@ -4,11 +4,14 @@ declare(strict_types=1);
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Execution\History\OutcomeTally;
+use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\Models\TaskResultWording;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
+use App\Web\Presenters\FoundFilesChoice;
 use App\Web\Presenters\TaskMonitorRowStatus;
 use App\Web\Presenters\TaskMonitorUnitRow;
 use App\Web\Presenters\ValueTitle;
@@ -29,6 +32,9 @@ use App\Web\Presenters\ViewEscape;
  * @param int $jobId
  * @param array<string, mixed> $definition
  * @param bool $dryRun
+ * @param FoundFilesChoice|null $foundChoice The check boxes of a finished dry run that has not run
+ *     for real. A unit that holds a file the dry run would change draws its box in place of its
+ *     status icon, and leaving it out leaves out every file of it.
  */
 /** @var array<string, mixed> $unit */
 $unit = is_array($unit ?? null) ? $unit : [];
@@ -45,11 +51,16 @@ $firstFileId = Cast::toInt($unit['first_media_file_id'] ?? 0);
 $unitFiles = is_array($unit['files'] ?? null) ? $unit['files'] : [];
 $fileTotal = Cast::toInt($unit['file_total'] ?? count($unitFiles));
 $unitName = $unitRow->newName !== '' ? $unitRow->name . ' → ' . $unitRow->newName : $unitRow->name;
+$unitFoundChoice = ($foundChoice ?? null) instanceof FoundFilesChoice && OutcomeTally::fromStored($unit['counts_json'] ?? null)->of(TaskMonitorTab::Changed) > 0 ? $foundChoice : null;
 ?>
 <div class="tmr-unit<?= $unitRow->open ? ' is-open' : '' ?>" role="listitem" id="tmr-unit-<?= (int) $unitRow->id ?>">
     <div class="task-monitor-row tmr-row tmr-unit-row <?= ViewEscape::escape($unitRow->status->rowClass()) ?>">
         <span class="tmr-time"></span>
-        <span class="tmr-status-icon" aria-hidden="true"><i class="<?= ViewEscape::escape($unitRow->status->iconClasses()) ?>"></i></span>
+        <?php if ($unitFoundChoice !== null): ?>
+            <span class="tmr-status-icon"><?= $unitFoundChoice->unitBox((int) $unitRow->id, $unitRow->name) ?></span>
+        <?php else: ?>
+            <span class="tmr-status-icon" aria-hidden="true"><i class="<?= ViewEscape::escape($unitRow->status->iconClasses()) ?>"></i></span>
+        <?php endif; ?>
         <div class="tmr-main">
             <button type="button" class="tmr-unit-toggle"
                     aria-expanded="<?= $unitRow->open ? 'true' : 'false' ?>"
