@@ -649,6 +649,32 @@ class ServarrProcessor
     }
 
     /**
+     * Whether Sonarr keeps the episodes of the series at a title folder in season folders, its Use
+     * Season Folders. A series Sonarr does not hold there is a no-op, and so is one no Sonarr covers.
+     *
+     * @return Result<bool>
+     */
+    public function seasonFolders(string $titlePath): Result
+    {
+        $context = $this->resolveContext($titlePath, __FUNCTION__);
+        if ($context === null) {
+            return Result::noOp('No media manager covers this title', LogLevel::Debug);
+        }
+        $found = $this->resolveIn($context, $titlePath, __METHOD__, sendOwedFolder: false);
+        if ($found->isNoOp() || $found->isInvalidArgumentFailure()) {
+            return Result::noOp($found->getMessage(), LogLevel::Debug);
+        }
+        if (!$found->isSuccess()) {
+            return Result::dependencyFailure($found->getMessage(), $this->failureLevel($context, $titlePath));
+        }
+        $uses = SonarrSeriesFields::seasonFolders($found->getValue());
+
+        return $uses === null
+            ? Result::dependencyFailure(LogText::name($context->label()) . ' did not say whether the series uses season folders.', LogLevel::Warning)
+            : Result::successWithBool($uses, $uses ? 'The series uses season folders.' : 'The series does not use season folders.', LogLevel::Debug);
+    }
+
+    /**
      * @return array<string, array{totalScore: int, breakdown: array<int, array{id: int, name: string, score: int}>}>|null
      */
     public function getEpisodeFilesCustomFormatScores(string $titlePath): ?array

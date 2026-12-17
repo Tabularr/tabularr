@@ -164,7 +164,10 @@
         "54e25720": "Compress Update Backups",
         "a37d48ec": "Rebuild File Added Dates",
         "a858a242": "Save Posters",
-        "364c2758": "Edit Subtitle Files"
+        "364c2758": "Edit Subtitle Files",
+        "c68ca265": "Remove Release Leftover Files",
+        "cc2632c1": "Remove Empty Title Folders",
+        "1cd7fc9a": "Move Episodes into Season Folders"
     },
     "retired": [
         "3cde026f",

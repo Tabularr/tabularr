@@ -349,7 +349,7 @@ class TaskHandler
         // chooses them, because a run on the parent finds the same files far faster than a run
         // on thousands of its folders. A task that takes files out of the library never gets a
         // library's folder this way, because it is refused one below.
-        $targetPaths = $this->libraryPathGuard->wholeParentFolders(array_values(array_unique($targetPaths)), intoRoots: !$definition->removesFiles());
+        $targetPaths = $this->libraryPathGuard->wholeParentFolders(array_values(array_unique($targetPaths)), intoRoots: !$definition->refusesWholeLibraries());
 
         // Resolve bulk media_file_ids into target_paths server-side, which keeps the ids out
         // of the DOM. A failed read refuses the launch, because a run without those files would
@@ -491,10 +491,11 @@ class TaskHandler
             }
         }
 
-        // A task that takes files out of the library works one title at a time. A library root,
-        // or a folder above one, would send every title of it to the trash, so it is refused
-        // here rather than failing once per file.
-        $wholeLibraries = $definition->removesFiles() ? $this->libraryPathGuard->pathsHoldingARoot($targetPaths) : [];
+        // A task that takes the files it is given out of the library works one title at a time. A
+        // library root, or a folder above one, would send every title of it to the trash, so it is
+        // refused here rather than failing once per file. A task that takes out only the files it
+        // finds to be of its kind, as Remove Release Leftover Files does, is made for such a run.
+        $wholeLibraries = $definition->refusesWholeLibraries() ? $this->libraryPathGuard->pathsHoldingARoot($targetPaths) : [];
         if ($wholeLibraries !== []) {
             $message = LibraryPathGuard::wholeLibraryRefusal($definition->getLabel(), $wholeLibraries[0]);
             $this->logger->notice($message, LogCategory::forClass(self::class));
@@ -504,7 +505,7 @@ class TaskHandler
 
         // A run over every library names every title too, whoever asks for it: an API call or a
         // script trigger with `runAll`, or a retry of such a run.
-        if ($definition->removesFiles() && Cast::toBool($input['run_all'] ?? false)) {
+        if ($definition->refusesWholeLibraries() && Cast::toBool($input['run_all'] ?? false)) {
             $message = LibraryPathGuard::everyLibraryRefusal($definition->getLabel());
             $this->logger->notice($message, LogCategory::forClass(self::class));
 

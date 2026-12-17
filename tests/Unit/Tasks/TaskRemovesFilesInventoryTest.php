@@ -19,7 +19,7 @@ final class TaskRemovesFilesInventoryTest extends TestCase
 {
     private const string USER_TASK_DIR = __DIR__ . '/../../../src/Tasks/User';
 
-    private const array REMOVES_FILES = ['DeleteTitle', 'MoveToTrash'];
+    private const array REMOVES_FILES = ['DeleteTitle', 'MoveToTrash', 'RemoveReleaseLeftoverFiles'];
 
     /** The tasks that archive an original through `TrashPathProvider` and write what they made from it. */
     private const array ARCHIVES_ORIGINALS = [

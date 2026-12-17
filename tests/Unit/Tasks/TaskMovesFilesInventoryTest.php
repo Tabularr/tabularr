@@ -18,8 +18,8 @@ use PHPUnit\Framework\TestCase;
 final class TaskMovesFilesInventoryTest extends TestCase
 {
     private const array MOVES_FILES = [
-        'AcceptStagedOutput', 'DeleteTitle', 'ImportFiles', 'JoinVideoParts', 'MoveFiles', 'MoveToTrash',
-        'RenameFiles', 'RenameFilesInMediaManager', 'RenameFromMediaInfo', 'RenameFromTemplate', 'RenameSubtitles',
+        'AcceptStagedOutput', 'DeleteTitle', 'ImportFiles', 'JoinVideoParts', 'MoveEpisodesIntoSeasonFolders', 'MoveFiles', 'MoveToTrash',
+        'RemoveEmptyTitleFolders', 'RemoveReleaseLeftoverFiles', 'RenameFiles', 'RenameFilesInMediaManager', 'RenameFromMediaInfo', 'RenameFromTemplate', 'RenameSubtitles',
         'RenameTemporaryEpisodeNames', 'RenameTitleFoldersFromTemplate', 'RenameToEpisodeOrder', 'ShortenFilenames',
         'SplitMultiEpisodeFile', 'StripSpecialCharacters', 'SyncTitleFolderName',
     ];
