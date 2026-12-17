@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Tests\PHPStan\Rules;
 
 use PhpParser\Node;
-use PhpParser\Node\Identifier;
+use PhpParser\Node\ArrayItem;
 use PhpParser\Node\Expr\ConstFetch;
 use PhpParser\Node\Expr\PropertyFetch;
-use PhpParser\Node\ArrayItem;
+use PhpParser\Node\Identifier;
 use PhpParser\Node\Scalar\String_;
 use PHPStan\Analyser\Scope;
 use PHPStan\Rules\Rule;
