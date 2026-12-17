@@ -72,6 +72,8 @@ final class MediaServerTitleRepositoryBehaviorTest extends TestCase
         self::assertSame(['41', '43'], self::assertSucceeded($this->repository->heldItemIds('plex-first', ['/Media/First', '/Media/Gone'])));
         self::assertSame(['77'], $this->repository->heldItemIds('plex-second', ['/Media/First'])->getValue());
         self::assertSame([], $this->repository->heldItemIds('plex-first', [''])->getValue());
+        $this->titleDatabase->getDb()->exec("UPDATE connections SET enabled = 0 WHERE config_key = 'plex-second'");
+        self::assertSame([], $this->repository->heldItemIds('plex-second', ['/Media/First'])->getValue(), 'A connection that is off holds nothing to refresh.');
     }
 
     public function testRemoteResolutionTrimsAndChunksWithoutCrossingAConnectionOrService(): void

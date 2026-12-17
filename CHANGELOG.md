@@ -546,13 +546,13 @@ All notable changes to this project are documented here. The format follows
   holds it and why, where it showed only how many files were deferred. The result line of a file or
   title that Skip Files in Use deferred names, in its tooltip, the check that found the file in use
   and that the check is set at Settings → Tasks → File Use Checks.
-- **Plex — Subtitles keep playing after a folder rename where the folder's time was not set.** When
+- **Connections — Plex keeps playing subtitles after a folder rename where the folder's time was not set.** When
   Tabularr renamed or moved a title folder, or asked Sonarr or Radarr to, with the Plex connection's
   Allow Setting Folder Times off, or in a folder that did not let Tabularr set its time, Plex kept
   the subtitle files beside the moved videos at the old folder, where they did not play. Once the
   task is over and Plex lists the title at its new folder, Tabularr now asks Plex to refresh that
   one title's metadata, which reads the subtitles again.
-- **Plex — A movie loose in a library's folder appears after Write NFO Files.** Plex was not asked
+- **Connections — A movie loose in a library's folder appears in Plex after Write NFO Files.** Plex was not asked
   to read the NFO file of a movie that lies directly in a library's own folder, so the movie appeared
   only at Plex's own next library scan. Once a run of Write NFO Files is over, each such library now
   gets one library scan, however many such movies the run wrote for, which adds the movies with what

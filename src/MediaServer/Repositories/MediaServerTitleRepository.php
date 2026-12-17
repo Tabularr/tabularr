@@ -585,7 +585,7 @@ class MediaServerTitleRepository
             'SELECT DISTINCT t.remote_id FROM media_titles mt
                JOIN mediaserver_titles t ON t.media_title_id = mt.id
                JOIN connections c ON c.id = t.connection_id
-              WHERE ' . $in->sql . ' AND c.config_key = :connection_key AND t.remote_id <> \'\'
+              WHERE ' . $in->sql . ' AND c.config_key = :connection_key AND ' . ConnectionInUseSql::row('c') . ' AND t.remote_id <> \'\'
               ORDER BY t.remote_id',
             [...$in->bindings, ':connection_key' => [$connectionKey, SQLITE3_TEXT]],
             'items a media server holds of titles by folder',
