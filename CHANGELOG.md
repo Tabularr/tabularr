@@ -633,7 +633,7 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — Check Actual Subtitle Language checks the text tracks of an MP4 or an M4V.** A timed
   text track was left out of every run, because it was read with no format, and a track that was
   read could be taken from another subtitle stream of the file. Each text track of such a video is
-  now read, under `srt` in Subtitle Formats to Check, from its own stream.
+  now read from its own stream, and a timed text track counts as `srt` in Subtitle Formats to Check.
 
 - **Tasks — A run on named files lists a file that was deleted since.** A run started on named files,
   such as Run for Real on the files a dry run found, Retry Failed, or a run a connection starts for an
