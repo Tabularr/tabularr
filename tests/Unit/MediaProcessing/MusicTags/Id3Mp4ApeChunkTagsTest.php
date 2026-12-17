@@ -6,7 +6,6 @@ namespace Tests\Unit\MediaProcessing\MusicTags;
 
 use App\MediaProcessing\MusicTags\EmbeddedPicture;
 use App\MediaProcessing\MusicTags\Mp4ChunkCheck;
-use App\MediaProcessing\MusicTags\MusicTagEdit;
 use App\MediaProcessing\MusicTags\MusicTagFiles;
 use App\MediaProcessing\MusicTags\MusicTagFormat;
 use Tests\Support\MusicTags\MusicFixtures;
