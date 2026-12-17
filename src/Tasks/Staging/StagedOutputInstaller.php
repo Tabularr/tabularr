@@ -189,8 +189,8 @@ class StagedOutputInstaller
      * Installs the files staged beside the original under names of their own, such as a cover
      * script beside its subtitle, each over the file at its name, which goes to the trash, and then
      * sends the original to its trash path when the row archives it. A name whose file changed
-     * since the output was staged, or that a file took since, refuses the whole install before
-     * anything moves.
+     * since the output was staged, that a file took since, or whose file is gone since refuses the
+     * whole install before anything moves, and the refusal says which of the three happened.
      *
      * @param list<StagedFile> $files
      * @return Result<ProcessOutcome>
@@ -198,10 +198,10 @@ class StagedOutputInstaller
     private function installBeside(array $files, TaskRunFile $original, ProcessOutcomeBuilder $builder): Result
     {
         foreach ($files as $file) {
-            if ($file->role === StagedFileRole::Beside && !self::nameAsStaged($file)) {
+            $changed = $file->role === StagedFileRole::Beside ? self::nameChange($file) : null;
+            if ($changed !== null) {
                 return Result::logicFailure(
-                    'The output was not installed, and the original stays where it is. ' . LogText::name(basename($file->finalPath))
-                    . ' changed after the output was staged. Reject the output and run the task again.',
+                    'The output was not installed, and the original stays where it is. ' . $changed . ' Reject the output and run the task again.',
                 )->withCategory(LogCategory::forClass(self::class));
             }
         }
@@ -232,13 +232,23 @@ class StagedOutputInstaller
         return Result::successWithObject($builder->build());
     }
 
-    /** Whether the file at a beside entry's name is the one that was there when it was staged, or the name is still free. */
-    private static function nameAsStaged(StagedFile $file): bool
+    /**
+     * What happened at a beside entry's name since the output was staged, as a sentence, or null
+     * when the file there is the one that was there then, or the name is still free: a file took a
+     * name that was free, the file that was there is gone, or the file there is another one.
+     */
+    private static function nameChange(StagedFile $file): ?string
     {
         $recorded = $file->sourceStamp();
         $now = FileStamp::of($file->finalPath);
+        $name = LogText::name(basename($file->finalPath));
 
-        return $recorded === null ? $now === null : $recorded->matches($now);
+        return match (true) {
+            $recorded === null => $now === null ? null : 'A file took the name ' . $name . ' after the output was staged.',
+            $now === null => $name . ' is no longer there.',
+            $recorded->matches($now) => null,
+            default => $name . ' changed after the output was staged.',
+        };
     }
 
     /**

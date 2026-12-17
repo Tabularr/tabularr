@@ -291,6 +291,7 @@ final class LibraryDefinitions
                     self::resolve($container, \App\Library\Merge\ScanOwedMergeRepository::class),
                     self::resolve($container, \App\Library\Exclusions\AppFolderPlaces::class),
                     self::resolve($container, \App\Realtime\Mercure\MercurePublisher::class),
+                    self::resolve($container, \App\Core\Database\Migration\SharedCopyHold::class),
                 );
             }),
             LibraryPathGuard::class => autowire(),

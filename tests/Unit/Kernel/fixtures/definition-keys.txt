@@ -88,6 +88,7 @@ App\Core\Database\Migration\MigrationRunnerStartClaim
 App\Core\Database\Migration\MigrationState
 App\Core\Database\Migration\OwedRefreshCatalog
 App\Core\Database\Migration\SchemaMigrator
+App\Core\Database\Migration\SharedCopyHold
 App\Core\Database\Migration\UpdateBackup
 App\Core\Database\NewDatabaseConsent
 App\Core\Database\PageCacheCeiling

@@ -47,7 +47,7 @@ final class SharedCopyGuardTest extends TestCase
     {
         $this->stamp(SchemaMigrator::SCHEMA_VERSION + 1, RuntimeSchemaMigrator::SCHEMA_VERSION);
 
-        self::assertNull(SharedCopyGuard::referenceCheckout($this->dataRoot));
+        self::assertNull(SharedCopyGuard::referenceCheckout($this->dataRoot, $this->mainPath));
         self::assertNull($this->guard()->refusal($this->dataRoot, $this->worktree, $this->mainPath, $this->mainPath));
         self::assertNull($this->guard()->watch($this->dataRoot, $this->worktree, $this->mainPath, $this->mainPath));
     }
@@ -56,7 +56,7 @@ final class SharedCopyGuardTest extends TestCase
     {
         self::assertTrue(SharedCopyGuard::writeMarker($this->dataRoot, 'C:\\Work\\tabularr'));
 
-        self::assertSame('C:/Work/tabularr', SharedCopyGuard::referenceCheckout($this->dataRoot));
+        self::assertSame('C:/Work/tabularr', SharedCopyGuard::markerIn($this->dataRoot));
         self::assertFileExists($this->dataRoot . '/' . SharedCopyGuard::MARKER_FILE_NAME);
     }
 
@@ -64,8 +64,8 @@ final class SharedCopyGuardTest extends TestCase
     {
         file_put_contents($this->dataRoot . '/' . SharedCopyGuard::MARKER_FILE_NAME, '{"reference_checkout": ""}');
 
-        self::assertNull(SharedCopyGuard::referenceCheckout($this->dataRoot));
-        self::assertFalse(SharedCopyGuard::holds($this->dataRoot, $this->worktree));
+        self::assertNull(SharedCopyGuard::markerIn($this->dataRoot));
+        self::assertFalse(SharedCopyGuard::holds($this->dataRoot, $this->worktree, $this->mainPath));
     }
 
     /** The checkout the marker names, and a program folder that is not a git checkout, are never held. */
@@ -75,9 +75,50 @@ final class SharedCopyGuardTest extends TestCase
         $installed = $this->createTemporaryDirectory('installed');
         SharedCopyGuard::writeMarker($this->dataRoot, $main);
 
-        self::assertTrue(SharedCopyGuard::holds($this->dataRoot, $this->worktree));
-        self::assertFalse(SharedCopyGuard::holds($this->dataRoot, $main));
-        self::assertFalse(SharedCopyGuard::holds($this->dataRoot, $installed));
+        self::assertTrue(SharedCopyGuard::holds($this->dataRoot, $this->worktree, $this->mainPath));
+        self::assertFalse(SharedCopyGuard::holds($this->dataRoot, $main, $this->mainPath));
+        self::assertFalse(SharedCopyGuard::holds($this->dataRoot, $installed, $this->mainPath));
+    }
+
+    /**
+     * 726-REVIEW-STAGED-SECOND-ROUND 2: a data root with no marker of its own whose config.json
+     * names the shared copy's folder in `db_dir` is held, because the marker in the folder of the
+     * database a start opens holds every root that names that folder.
+     */
+    public function testARootWithoutAMarkerIsHeldWhenTheFolderOfItsDatabaseHasOne(): void
+    {
+        $sharedFolder = $this->createTemporaryDirectory('shared-databases');
+        $copy = $sharedFolder . '/tabularr.db';
+        $main = $this->createTemporaryDirectory('main');
+        self::assertTrue(SharedCopyGuard::writeMarker($sharedFolder, $main));
+        $this->stamp(SchemaMigrator::SCHEMA_VERSION + 1, RuntimeSchemaMigrator::SCHEMA_VERSION, $copy);
+
+        self::assertNull(SharedCopyGuard::markerIn($this->dataRoot), 'The data root carries no marker of its own.');
+        self::assertSame(str_replace('\\', '/', $main), SharedCopyGuard::referenceCheckout($this->dataRoot, $copy));
+        self::assertTrue(SharedCopyGuard::holds($this->dataRoot, $this->worktree, $copy));
+        self::assertFalse(SharedCopyGuard::holds($this->dataRoot, $main, $copy), 'The checkout the marker names is not held.');
+        self::assertStringContainsString('which is newer than this worktree\'s code', (string) $this->guard()->refusal($this->dataRoot, $this->worktree, $copy, $copy));
+        self::assertNotNull($this->guard()->watch($this->dataRoot, $this->worktree, $copy, $copy));
+    }
+
+    /**
+     * A root whose own database is elsewhere, with `TABULARR_DB_PATH` at the shared copy, opens the
+     * copy itself, so the copy's rule holds it, not the rule for another database.
+     */
+    public function testTheSharedCopyNamedByTheDatabasePathOfAnotherRootIsHeldAsTheCopy(): void
+    {
+        $sharedFolder = $this->createTemporaryDirectory('shared-databases');
+        $copy = $sharedFolder . '/tabularr.db';
+        $this->worktree = dirname(__DIR__, 5);
+        SharedCopyGuard::writeMarker($sharedFolder, $this->createTemporaryDirectory('main'));
+        $this->stamp(SchemaMigrator::SCHEMA_VERSION - 1, RuntimeSchemaMigrator::SCHEMA_VERSION, $copy);
+        $lastStep = array_key_last(SharedCopyGuard::stepFiles());
+        self::assertNotNull($lastStep);
+
+        $refusal = $this->guard(lacking: [$lastStep])->refusal($this->dataRoot, $this->worktree, $copy, $this->mainPath);
+
+        self::assertNotNull($refusal);
+        self::assertStringContainsString('has schema steps that develop does not have', $refusal);
     }
 
     public function testACopyAtTheCodesSchemaIsServedWithoutAskingGit(): void
@@ -239,9 +280,10 @@ final class SharedCopyGuardTest extends TestCase
         SharedCopyGuard::writeMarker($this->dataRoot, $this->createTemporaryDirectory('main'));
     }
 
-    private function stamp(int $main, int $runtime): void
+    private function stamp(int $main, int $runtime, ?string $mainPath = null): void
     {
-        foreach ([$this->mainPath => $main, dirname($this->mainPath) . '/runtime.db' => $runtime] as $path => $version) {
+        $mainPath ??= $this->mainPath;
+        foreach ([$mainPath => $main, dirname($mainPath) . '/runtime.db' => $runtime] as $path => $version) {
             $db = new SqliteConnection($path);
             self::assertTrue($db->exec('CREATE TABLE marker (id INTEGER PRIMARY KEY)'));
             self::assertTrue($db->exec('PRAGMA user_version = ' . $version));
