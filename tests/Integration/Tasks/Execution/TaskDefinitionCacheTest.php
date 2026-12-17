@@ -13,6 +13,7 @@ use App\Tasks\User\Convert\Remux;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\CreatesMigratedJobDatabase;
 use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Tasks\UsesScriptTaskDatabase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -25,6 +26,7 @@ final class TaskDefinitionCacheTest extends TestCase
 {
     use CreatesMigratedJobDatabase;
     use CreatesTemporaryDirectories;
+    use UsesScriptTaskDatabase;
 
     private string $runtimeDir;
 
@@ -51,6 +53,72 @@ final class TaskDefinitionCacheTest extends TestCase
         self::assertSame(serialize(new TaskRegistry()->all()), serialize($worker->all()));
         self::assertSame('Remux', $worker->get(TaskKeys::of(Remux::class))?->getLabel());
         self::assertSame(count($starter->all()), $this->db->querySingle('SELECT COUNT(*) FROM runtime.tasks'));
+    }
+
+    /**
+     * Every task a worker knows, each built-in task and a person's script task, has the definition
+     * that loading every class gives, field by field: the same key, class, name, options, and
+     * declarations, so a run never takes options, a name, or a class from the file that its task's
+     * own class does not give.
+     */
+    public function testEveryDefinitionAWorkerReadsIsTheOneTheClassesGive(): void
+    {
+        $this->openScriptTaskDatabase();
+        try {
+            $this->recordScript('find-big.php', 'a1b2c3d4', 'Find Big Files');
+            $this->switchOnScript('find-big.php');
+
+            $starter = new TaskRegistry($this->scriptCatalog(), $this->cache(readHere: false));
+            $synced = (new TaskCatalogTable($this->library, new SqliteRunnerFactory(), $this->logger, $starter, $this->cache(readHere: false), new ResultHandler($this->logger)))->sync();
+            self::assertTrue($synced->isSuccess(), $synced->getMessage());
+            self::assertNotNull($this->cache(readHere: true)->read(), 'the worker reads the file the sync wrote');
+
+            $classes = new TaskRegistry($this->scriptCatalog())->all();
+            $worker = new TaskRegistry($this->scriptCatalog(), $this->cache(readHere: true))->all();
+
+            self::assertSame(array_keys($classes), array_keys($worker));
+            self::assertArrayHasKey('a1b2c3d4', $worker, 'the script task is among them');
+            self::assertGreaterThan(150, count($worker), 'every built-in task is among them');
+            foreach ($classes as $key => $definition) {
+                self::assertEquals($definition, $worker[$key], 'task ' . $key . ', ' . $definition->getLabel());
+                self::assertSame($definition->getClassName(), $worker[$key]->getClassName(), 'task ' . $key);
+                self::assertSame($definition->getDefaultOptions(), $worker[$key]->getDefaultOptions(), 'task ' . $key);
+                self::assertSame($definition->getOptionsSchema(), $worker[$key]->getOptionsSchema(), 'task ' . $key);
+            }
+        } finally {
+            $this->closeScriptTaskDatabase();
+        }
+    }
+
+    /**
+     * A worker that finds no file, an empty one, one cut short, or a folder at its name, such as
+     * a worker that starts before the web server or the background runner wrote it, or one whose
+     * data root it cannot read, reads every class and runs every task as before.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('unusableFiles')]
+    public function testAWorkerWithoutAUsableFileReadsEveryClass(string $case): void
+    {
+        self::assertTrue($this->cache(readHere: false)->write(new TaskRegistry()->userTaskDefinitions())->isSuccess());
+        $file = (glob($this->runtimeDir . '/task-definitions-*') ?: [''])[0];
+        $written = (string) file_get_contents($file);
+        match ($case) {
+            'missing' => unlink($file),
+            'empty' => file_put_contents($file, ''),
+            'cut short' => file_put_contents($file, substr($written, 0, intdiv(strlen($written), 2))),
+            'stamp only' => file_put_contents($file, strstr($written, "\n", true) . "\n"),
+            default => unlink($file) && mkdir($file),
+        };
+
+        self::assertNull($this->cache(readHere: true)->read(), $case);
+        self::assertSame(serialize(new TaskRegistry()->all()), serialize(new TaskRegistry(null, $this->cache(readHere: true))->all()), $case);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function unusableFiles(): iterable
+    {
+        foreach (['missing', 'empty', 'cut short', 'stamp only', 'a folder'] as $case) {
+            yield $case => [$case];
+        }
     }
 
     /** A worker never writes the file, so its own reading cannot replace the classes' reading. */
