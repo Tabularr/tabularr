@@ -74,6 +74,7 @@ abstract class MusicTagFilesTestCase extends TestCase
         );
     }
 
+    /** @return non-empty-string */
     protected static function cover(): string
     {
         return MusicFixtures::jpeg();

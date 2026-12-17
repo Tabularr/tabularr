@@ -132,7 +132,7 @@ final class Id3Mp4ApeChunkTagsTest extends MusicTagFilesTestCase
         self::assertSame('abc', $contents->value('MusicBrainz Track Id'));
         self::assertSame('-6.20 dB', $contents->value('REPLAYGAIN_TRACK_GAIN'));
         self::assertSame([self::cover()], array_map(static fn(EmbeddedPicture $picture): string => $picture->bytes, $contents->pictures), 'The old cover gives way.');
-        self::assertStringEndsWith(substr((string) file_get_contents($path), -120), $bytes, 'The audio is copied as it was.');
+        self::assertSame(substr((string) file_get_contents($path), -120), substr($bytes, -120), 'The audio is copied as it was.');
     }
 
     public function testAnM4aWithNoTagsTakesAUdtaAndKeepsItsOffsetsWhenTheAudioComesFirst(): void
@@ -145,7 +145,7 @@ final class Id3Mp4ApeChunkTagsTest extends MusicTagFilesTestCase
         self::assertNull(Mp4ChunkCheck::problem($path, $copy));
         self::assertSame('0.988556', $this->read($copy)->value('REPLAYGAIN_TRACK_PEAK'));
         $audioEnd = (int) strpos($original, 'moov') - 4;
-        self::assertStringStartsWith(substr($original, 0, $audioEnd), (string) file_get_contents($copy), 'The audio before the moov box does not move.');
+        self::assertSame(substr($original, 0, $audioEnd), substr((string) file_get_contents($copy), 0, $audioEnd), 'The audio before the moov box does not move.');
     }
 
     public function testTheChunkCheckCatchesAnOffsetThatDidNotMove(): void

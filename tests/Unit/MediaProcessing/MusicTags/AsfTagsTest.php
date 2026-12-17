@@ -33,7 +33,7 @@ final class AsfTagsTest extends MusicTagFilesTestCase
         self::assertSame(1, count(array_filter($contents->fields, static fn(array $field): bool => strcasecmp($field[0], 'REPLAYGAIN_TRACK_GAIN') === 0)));
         self::assertSame([self::cover()], array_map(static fn(EmbeddedPicture $picture): string => $picture->bytes, $contents->covers()));
         self::assertStringEndsWith(self::dataObject(), $bytes);
-        self::assertSame(strlen($bytes), unpack('P', $bytes, (int) strpos($bytes, self::FILE_PROPERTIES) + 40)[1], 'The File Properties object records the new size.');
+        self::assertSame(strlen($bytes), MusicFixtures::int('P', $bytes, (int) strpos($bytes, self::FILE_PROPERTIES) + 40), 'The File Properties object records the new size.');
     }
 
     public function testACoverLargerThan64KbGoesInTheMetadataLibrary(): void
@@ -69,9 +69,12 @@ final class AsfTagsTest extends MusicTagFilesTestCase
         return $header . self::dataObject();
     }
 
+    /** @return non-empty-string */
     private static function dataObject(): string
     {
-        return self::object(self::DATA, str_repeat("\x00", 16) . MusicFixtures::AUDIO);
+        $content = str_repeat("\x00", 16) . MusicFixtures::AUDIO;
+
+        return self::DATA . pack('P', 24 + strlen($content)) . $content;
     }
 
     private static function object(string $guid, string $content): string

@@ -10,8 +10,8 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
-use App\Library\Models\ArtworkFlags;
 use App\Library\Files\TitleAudioFiles;
+use App\Library\Models\ArtworkFlags;
 use App\MediaProcessing\MusicTags\CoverImagePreparer;
 use App\MediaProcessing\MusicTags\EmbeddedPicture;
 use App\MediaProcessing\MusicTags\MusicTagFiles;
@@ -45,7 +45,9 @@ final class EmbedCoverArtInMusicFilesTest extends ArtworkTest
     protected function setUp(): void
     {
         parent::setUp();
-        self::assertTrue($this->db->exec('ALTER TABLE media_files ADD COLUMN file_extension TEXT'));
+        // The harness's table leaves out the extension, which the album's file list filters on.
+        self::assertTrue($this->db->exec('DROP TABLE media_files'));
+        self::assertTrue($this->db->exec('CREATE TABLE media_files (id INTEGER PRIMARY KEY, media_item_id INTEGER, file_path TEXT, filename TEXT, file_extension TEXT, edge_hash TEXT, file_size INTEGER, file_mtime INTEGER, deleted_at TEXT)'));
     }
 
     public function testTheFolderImageIsEmbeddedInEachFile(): void
@@ -283,10 +285,10 @@ final class EmbedCoverArtInMusicFilesTest extends ArtworkTest
         $covers = [];
         foreach (MusicFixtures::readFlac((string) file_get_contents($this->title . '/' . $relative))['blocks'] as $block) {
             if ($block['type'] === 6) {
-                $mimeLength = unpack('N', $block['body'], 4)[1];
-                $descriptionLength = unpack('N', $block['body'], 8 + $mimeLength)[1];
+                $mimeLength = MusicFixtures::int('N', $block['body'], 4);
+                $descriptionLength = MusicFixtures::int('N', $block['body'], 8 + $mimeLength);
                 $at = 12 + $mimeLength + $descriptionLength + 16;
-                $covers[] = substr($block['body'], $at + 4, unpack('N', $block['body'], $at)[1]);
+                $covers[] = substr($block['body'], $at + 4, MusicFixtures::int('N', $block['body'], $at));
             }
         }
 

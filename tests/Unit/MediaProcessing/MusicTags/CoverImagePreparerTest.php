@@ -32,6 +32,7 @@ final class CoverImagePreparerTest extends TestCase
     public function testAJpegWithinTheSizeIsEmbeddedByteForByte(): void
     {
         $prepared = $this->preparer()->prepare(MusicFixtures::jpeg(), 1000);
+        self::assertTrue($prepared->isSuccess());
 
         self::assertSame(MusicFixtures::jpeg(), $prepared->getValue()->bytes);
         self::assertSame('image/jpeg', $prepared->getValue()->mime);
@@ -43,6 +44,7 @@ final class CoverImagePreparerTest extends TestCase
         $wide = self::jpegOf(2000, 1000);
 
         $prepared = $this->preparer()->prepare($wide, 1000);
+        self::assertTrue($prepared->isSuccess());
 
         self::assertSame('SCALED', $prepared->getValue()->bytes);
         self::assertSame('image/jpeg', $prepared->getValue()->mime);
@@ -55,6 +57,7 @@ final class CoverImagePreparerTest extends TestCase
     public function testZeroKeepsALargeCoverAtItsOwnSize(): void
     {
         $prepared = $this->preparer()->prepare(self::jpegOf(3000, 3000), 0);
+        self::assertTrue($prepared->isSuccess());
 
         self::assertSame([], $this->commands);
         self::assertSame('image/jpeg', $prepared->getValue()->mime);
@@ -66,6 +69,7 @@ final class CoverImagePreparerTest extends TestCase
         $webp = 'RIFF' . pack('V', 30) . 'WEBPVP8X' . pack('V', 10) . "\x00\x00\x00\x00" . "\x1D\x00\x00" . "\x13\x00\x00";
 
         $prepared = $this->preparer()->prepare($webp, 1000);
+        self::assertTrue($prepared->isSuccess());
 
         self::assertSame('SCALED', $prepared->getValue()->bytes);
         self::assertStringContainsString('scale=30:20:flags=lanczos', implode(' ', $this->commands[0]));

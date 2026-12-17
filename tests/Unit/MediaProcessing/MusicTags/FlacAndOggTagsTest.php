@@ -97,7 +97,7 @@ final class FlacAndOggTagsTest extends MusicTagFilesTestCase
         $comments = MusicFixtures::readComments($comment);
         self::assertSame(['TITLE=Song', 'R128_TRACK_GAIN=-3584'], array_slice($comments, 0, 2));
         self::assertStringStartsWith('METADATA_BLOCK_PICTURE=', $comments[2]);
-        self::assertSame([960, 1920, 2880], array_map(static fn(array $page): int => unpack('P', $page['granule'])[1], array_slice($pages, -3)));
+        self::assertSame([960, 1920, 2880], array_map(static fn(array $page): int => MusicFixtures::int('P', $page['granule']), array_slice($pages, -3)));
         self::assertSame(4, $pages[count($pages) - 1]['type'], 'The last page keeps its end-of-stream mark.');
     }
 
@@ -157,7 +157,7 @@ final class FlacAndOggTagsTest extends MusicTagFilesTestCase
         $pages = MusicFixtures::readOgg($this->write($path, self::gains()));
 
         self::assertSame(['FIRST-AUDIO', 'MORE-AUDIO'], array_slice(MusicFixtures::oggPackets($pages), 2));
-        self::assertSame(960, unpack('P', $pages[2]['granule'])[1], 'The audio keeps the granule position of the page it was on.');
+        self::assertSame(960, MusicFixtures::int('P', $pages[2]['granule']), 'The audio keeps the granule position of the page it was on.');
         self::assertSame(array_fill(0, count($pages), true), array_column($pages, 'crcOk'));
     }
 }

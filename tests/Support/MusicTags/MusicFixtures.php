@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Support\MusicTags;
 
+use PHPUnit\Framework\Assert;
+
 /**
  * Small music files of each container, built byte by byte from the formats' own layouts and with no
  * code of `App\MediaProcessing\MusicTags`, so a test of a writer reads its output with eyes of its
@@ -19,14 +21,37 @@ final class MusicFixtures
 
     public const string PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j2i8AAAAASUVORK5CYII=';
 
-    public static function jpeg(): string
+    /** An unsigned integer unpacked from `$bytes` at `$offset`, in the `unpack()` format given. */
+    public static function int(string $format, string $bytes, int $offset = 0): int
     {
-        return (string) base64_decode(self::JPEG, true);
+        $values = unpack($format, $bytes, $offset);
+        $value = $values === false ? null : ($values[1] ?? null);
+        Assert::assertIsInt($value, 'The fixture bytes end early');
+
+        return $value;
     }
 
+    /** @return non-empty-string */
+    public static function jpeg(): string
+    {
+        return self::decoded(self::JPEG);
+    }
+
+    /** @return non-empty-string */
     public static function png(): string
     {
-        return (string) base64_decode(self::PNG, true);
+        return self::decoded(self::PNG);
+    }
+
+    /** @return non-empty-string */
+    private static function decoded(string $base64): string
+    {
+        $bytes = base64_decode($base64, true);
+        if ($bytes === false || $bytes === '') {
+            Assert::fail('A fixture picture does not decode');
+        }
+
+        return $bytes;
     }
 
     /**
@@ -41,7 +66,7 @@ final class MusicFixtures
         foreach ($blocks as $index => [$type, $body]) {
             $last = $index === count($blocks) - 1 ? 0x80 : 0;
             $length = strlen($body);
-            $out .= chr($last | $type) . chr(($length >> 16) & 0xFF) . chr(($length >> 8) & 0xFF) . chr($length & 0xFF) . $body;
+            $out .= chr(($last | $type) & 0xFF) . chr(($length >> 16) & 0xFF) . chr(($length >> 8) & 0xFF) . chr($length & 0xFF) . $body;
         }
 
         return $out . self::AUDIO;
@@ -96,13 +121,13 @@ final class MusicFixtures
     /** @return list<string> The comments of a Vorbis comment's bytes. */
     public static function readComments(string $bytes): array
     {
-        $vendor = unpack('V', $bytes, 0)[1];
+        $vendor = self::int('V', $bytes);
         $at = 4 + $vendor;
-        $count = unpack('V', $bytes, $at)[1];
+        $count = self::int('V', $bytes, $at);
         $at += 4;
         $comments = [];
         for ($i = 0; $i < $count; $i++) {
-            $length = unpack('V', $bytes, $at)[1];
+            $length = self::int('V', $bytes, $at);
             $comments[] = substr($bytes, $at + 4, $length);
             $at += 4 + $length;
         }
@@ -118,8 +143,8 @@ final class MusicFixtures
      */
     public static function oggPage(int $type, int $granule, int $serial, int $sequence, array $lacing, string $body): string
     {
-        $page = 'OggS' . "\x00" . chr($type) . pack('P', $granule) . pack('V', $serial) . pack('V', $sequence) . "\x00\x00\x00\x00"
-            . chr(count($lacing)) . pack('C*', ...$lacing) . $body;
+        $page = 'OggS' . "\x00" . chr($type & 0xFF) . pack('P', $granule) . pack('V', $serial) . pack('V', $sequence) . "\x00\x00\x00\x00"
+            . chr(count($lacing) & 0xFF) . pack('C*', ...$lacing) . $body;
 
         return substr_replace($page, pack('V', self::oggCrc($page)), 22, 4);
     }
@@ -156,16 +181,19 @@ final class MusicFixtures
         while ($at < strlen($file)) {
             self::check(substr($file, $at, 4) === 'OggS', 'no Ogg page at ' . $at);
             $count = ord($file[$at + 26]);
-            $lacing = array_values(unpack('C*', substr($file, $at + 27, $count)) ?: []);
+            $lacing = [];
+            for ($i = 0; $i < $count; $i++) {
+                $lacing[] = ord($file[$at + 27 + $i]);
+            }
             $length = 27 + $count + array_sum($lacing);
             $page = substr($file, $at, $length);
-            $stored = unpack('V', $page, 22)[1];
+            $stored = self::int('V', $page, 22);
             $pages[] = [
                 'type' => ord($page[5]),
                 'granule' => substr($page, 6, 8),
-                'serial' => unpack('V', $page, 14)[1],
-                'sequence' => unpack('V', $page, 18)[1],
-                'lacing' => array_map('intval', $lacing),
+                'serial' => self::int('V', $page, 14),
+                'sequence' => self::int('V', $page, 18),
+                'lacing' => $lacing,
                 'body' => substr($page, 27 + $count),
                 'crcOk' => $stored === self::oggCrc(substr_replace($page, "\x00\x00\x00\x00", 22, 4)),
             ];
@@ -203,6 +231,7 @@ final class MusicFixtures
     /** The Ogg CRC-32, polynomial 0x04C11DB7, start 0, no reflection, from a table built here. */
     public static function oggCrc(string $bytes): int
     {
+        /** @var list<int>|null $table */
         static $table = null;
         if ($table === null) {
             $table = [];
@@ -217,7 +246,7 @@ final class MusicFixtures
         $crc = 0;
         $length = strlen($bytes);
         for ($i = 0; $i < $length; $i++) {
-            $crc = (($crc << 8) & 0xFFFFFFFF) ^ $table[(($crc >> 24) & 0xFF) ^ ord($bytes[$i])];
+            $crc = (($crc << 8) & 0xFFFFFFFF) ^ (int) $table[(($crc >> 24) & 0xFF) ^ ord($bytes[$i])];
         }
 
         return $crc;
@@ -253,7 +282,7 @@ final class MusicFixtures
     /** An APIC frame's bytes in ISO-8859-1. */
     public static function apic(int $type, string $bytes, string $mime = 'image/jpeg'): string
     {
-        return "\x00" . $mime . "\x00" . chr($type) . "\x00" . $bytes;
+        return "\x00" . $mime . "\x00" . chr($type & 0xFF) . "\x00" . $bytes;
     }
 
     /**
@@ -271,7 +300,7 @@ final class MusicFixtures
         $frames = [];
         $at = 0;
         while ($at + 10 <= strlen($body) && $body[$at] !== "\x00") {
-            $length = $version === 4 ? self::unsynchsafe(substr($body, $at + 4, 4)) : unpack('N', $body, $at + 4)[1];
+            $length = $version === 4 ? self::unsynchsafe(substr($body, $at + 4, 4)) : self::int('N', $body, $at + 4);
             $frames[] = [substr($body, $at, 4), substr($body, $at + 10, $length)];
             $at += 10 + $length;
         }
@@ -337,6 +366,7 @@ final class MusicFixtures
      * count `$countDelta` more than it holds, as some taggers write.
      *
      * @param array<string, string> $items
+     * @return non-empty-string
      */
     public static function apeTag(array $items, ?string $cover = null, int $countDelta = 0): string
     {
@@ -357,7 +387,11 @@ final class MusicFixtures
         return $frame(0x80000000 | 0x20000000) . $body . $frame(0x80000000);
     }
 
-    /** An ID3v1 tag. */
+    /**
+     * An ID3v1 tag.
+     *
+     * @return non-empty-string
+     */
     public static function id3v1(): string
     {
         return 'TAG' . str_pad('Title', 30, "\x00") . str_repeat("\x00", 95);
@@ -385,11 +419,11 @@ final class MusicFixtures
      */
     public static function readRiff(string $file, bool $aiff = false): array
     {
-        $size = $aiff ? unpack('N', $file, 4)[1] : unpack('V', $file, 4)[1];
+        $size = self::int($aiff ? 'N' : 'V', $file, 4);
         $chunks = [];
         $at = 12;
         while ($at + 8 <= strlen($file)) {
-            $length = $aiff ? unpack('N', $file, $at + 4)[1] : unpack('V', $file, $at + 4)[1];
+            $length = self::int($aiff ? 'N' : 'V', $file, $at + 4);
             $chunks[] = [substr($file, $at, 4), substr($file, $at + 8, $length)];
             $at += 8 + $length + ($length % 2);
         }
@@ -399,8 +433,6 @@ final class MusicFixtures
 
     private static function check(bool $condition, string $message): void
     {
-        if (!$condition) {
-            throw new \RuntimeException($message);
-        }
+        Assert::assertTrue($condition, $message);
     }
 }

@@ -49,6 +49,7 @@ final class LoudnessMeterTest extends TestCase
 
         $reading = $this->meter([[$stdout, $log, true]])->measure('/music/song.mp3');
 
+        self::assertTrue($reading->isSuccess());
         self::assertSame([-120.0, -120.0, -INF], $reading->getValue()->blocks);
         self::assertSame(0.0, $reading->getValue()->peak);
         self::assertSame(2, $reading->getValue()->decodeErrors);
@@ -75,7 +76,11 @@ final class LoudnessMeterTest extends TestCase
         self::assertStringContainsString('Error opening input: Invalid data found when processing input', $reading->getMessage());
     }
 
-    /** The momentary loudness lines ametadata prints, one frame each. */
+    /**
+     * The momentary loudness lines ametadata prints, one frame each.
+     *
+     * @param list<float> $values
+     */
     private static function steps(array $values): string
     {
         $out = '';
