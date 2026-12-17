@@ -914,6 +914,12 @@ enum Icon: string
     /** Tags hidden in the media detail panel. */
     case PanelTagHidden = 'panel-tag-hidden';
 
+    /** A kind chip of a Clean or Fix result whose rows show. */
+    case DiffKindShown = 'diff-kind-shown';
+
+    /** A kind chip of a Clean or Fix result whose rows are hidden. */
+    case DiffKindHidden = 'diff-kind-hidden';
+
     /** Merge several saved presets into one. */
     case PresetMerge = 'preset-merge';
 
@@ -1328,6 +1334,12 @@ enum Icon: string
     /** A staged output its task was unsure of: the Needs a look pill, chip and reason. */
     case StagedNeedsLook = 'staged-needs-look';
 
+    /** The adjustment a task offers on its staged output, such as Adjust Cuts on a split. */
+    case StagedAdjust = 'staged-adjust';
+
+    /** Run Again with Other Options, which runs a staged output's task again for its file. */
+    case StagedRunAgain = 'staged-run-again';
+
     /** An old value becoming a new one, in a size or a changed setting. */
     case ChangedTo = 'changed-to';
 
@@ -1707,6 +1719,8 @@ enum Icon: string
             self::HideHidden        => 'fa-eye-slash',
             self::PanelTagShown     => 'fa-eye',
             self::PanelTagHidden    => 'fa-eye-slash',
+            self::DiffKindShown     => 'fa-eye',
+            self::DiffKindHidden    => 'fa-eye-slash',
             self::PresetMerge       => 'fa-object-group',
             self::PresetHide        => 'fa-eye-slash',
             self::PresetShow        => 'fa-eye',
@@ -1851,6 +1865,8 @@ enum Icon: string
             self::StagedPlay        => 'fa-play',
             self::StagedPlayEnd     => 'fa-forward-step',
             self::StagedNeedsLook   => 'fa-glasses',
+            self::StagedAdjust      => 'fa-sliders',
+            self::StagedRunAgain    => 'fa-repeat',
             self::ChangedTo         => 'fa-arrow-right',
             self::TagLinkPushes     => 'fa-arrow-right',
             self::AddedItem         => 'fa-plus',

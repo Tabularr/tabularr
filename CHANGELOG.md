@@ -8,6 +8,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Before You Update
 
+- **Tasks — Auto-accept Output is now Finished Output, and the API and the command line take its new
+  values.** A launch, a preset, a schedule, or a trigger sent through the API names the option
+  `finished_output` with `install`, `always-wait`, or `wait-when-unsure`, and the command line takes
+  `--finished-output` with the same values. A script that still sends `auto_accept` or
+  `--auto-accept` is refused, so change it before you update. Every value Tabularr saved, in
+  Settings, presets, and schedules, moves to the new option by itself and keeps what it did.
 - **Security — You sign in to Tabularr once more after the update.** Each installation now names its
   sign-in cookie by a key of its own, so two Tabularr servers that you open in one browser under one
   address, such as two containers on one NAS, keep a sign-in each. The old cookie no longer counts,
@@ -58,6 +64,22 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Tasks — Adjust Cuts moves, adds, or removes the cuts of a split that waits in Staged Files.**
+  The button in the row's Outputs opens a timeline of the original with the cuts, each cut's search
+  window with the black screens and chapter marks found in it, and the keyframes near the selected
+  cut, which show where each part really starts. Drag a cut, step it by a frame, a second, or five
+  seconds with the keys, move it to a black screen, a chapter mark, or a keyframe with a click, play
+  five seconds on each side of it, and choose the episode each part becomes. Apply splits the file
+  again with your cuts, and the new parts wait in Staged Files or are installed at once, as you
+  choose beside Apply. The parts that wait now go to the trash only once the new parts exist.
+- **Tasks — Choose Where to Cut sets the cuts of a file Split Multi-Episode Files skipped.** A file
+  skipped because nothing confirms a cut offers it on its row in the task monitor, and a video's
+  right-click menu offers the same timeline under Edit as Episode Cuts.
+- **Tasks — Run Again with Other Options runs a staged file's task again.** The button in a Staged
+  Files row's Outputs opens Run Task on the original with the options of the run that staged it,
+  and the bar at the bottom offers it for several files of one task. The new output replaces the one
+  that waits only once it exists, so a run that fails, is stopped, or skips the file leaves the old
+  one as it was.
 - **Processing — Edit Subtitles lets you change a cleaned or fixed subtitle by hand, and edit
   its cues in a step of their own.** In the Fix step, Undo on a change leaves that one change out,
   and the preview runs again without it. In the Clean and Fix steps, the pencil on a cue edits its
@@ -66,7 +88,13 @@ All notable changes to this project are documented here. The format follows
   Strings to Keep or Strings to Remove in the step's options. The new Edit button opens a table of
   an SRT or ASS file's cues beside the video, where you change a cue's text and times, split,
   merge, insert, and delete cues, find and replace text, shift cues, and undo and redo, and Save
-  writes the file with Edit Subtitle Files and keeps the original in the trash.
+  writes the file with Edit Subtitle Files and keeps the original in the trash. The chips above a
+  Clean or Fix result follow the word Show, each with an eye that is open while its cues show.
+  Closing the dialog while a step holds edits you have not applied asks first, with Discard Edits
+  and Keep Editing, and Esc in a text box only leaves the box. A save writes a file only while its
+  size and modified time are what the dialog read, so a second save a moment after the first is
+  written at once, and a file another program changed is left as it is, with a message that names
+  it and tells you to open it again.
 
 - **Tasks — A finished dry run runs for real on the files it found.** The task monitor of a dry
   run that found files offers Run for Real on 5 Files, which runs the task only on the files the dry
@@ -252,6 +280,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — Finished Output replaces Auto-accept Output and adds Wait When Unsure.** Install, the
+  default, puts a verified new file in place of the original at once, and Always Wait keeps it in
+  Staged Files until you accept or reject it, as on and off did. Wait When Unsure installs a new file
+  unless the task is unsure of it, and then keeps it in Staged Files with a sentence that says why.
+  Split Multi-Episode Files is unsure of a cut that nothing confirms, or one whose black screen or
+  chapter mark lies far from where the cut was expected. Split Multi-Episode Files and Join Video
+  Parts still start at Always Wait.
 - **Connections — No automatic request asks a media server to read a whole library.** Tabularr no
   longer asks Plex to refresh a library's own folder in full, or a folder that holds one, and no
   longer asks Plex, Jellyfin, or Emby on its own to scan a library's own folder, because either reads

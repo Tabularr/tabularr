@@ -77,7 +77,7 @@ final class TaskCatalogExportTest extends TestCase
 
         self::assertSame([], self::at($catalog, 'tasks', '0dd0c39e', 'needs', 'required_tools'), 'A file of one episode works without FFmpeg.');
         self::assertSame('A file it splits', self::at($catalog, 'tasks', '0dd0c39e', 'needs', 'tools_for', 0, 'files'));
-        self::assertSame(['auto_accept' => false, 'skip_processed' => false, 'include_extensions' => ['@video']], self::at($catalog, 'tasks', '0dd0c39e', 'run_defaults'));
+        self::assertSame(['finished_output' => 'always-wait', 'skip_processed' => false, 'include_extensions' => ['@video']], self::at($catalog, 'tasks', '0dd0c39e', 'run_defaults'));
         self::assertSame(['@video'], self::at($catalog, 'tasks', '0dd0c39e', 'needs', 'file_types'), 'A folder run splits video files and leaves their sidecars alone.');
         self::assertTrue(self::at($catalog, 'tasks', '0dd0c39e', 'changes', 'leaves_disc_trees_whole'));
         self::assertContains('disc-tree', self::list($catalog, 'tasks', '0dd0c39e', 'skips'));
@@ -165,7 +165,7 @@ final class TaskCatalogExportTest extends TestCase
         self::assertSame(
             [
                 'The subtitle needs no fix', 'The file holds no subtitles', 'Not named by the plan',
-                'Could not be read to compare with its preview', 'Changed after its preview',
+                'Could not be read to compare with its preview', '{file} changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again',
                 'Cue choices are not accepted by this task',
             ],
             array_column(self::list($catalog, 'tasks', 'dca621c0', 'own_skips'), 'reason'),
@@ -214,7 +214,7 @@ final class TaskCatalogExportTest extends TestCase
         $catalog = site_task_catalog(self::REPOSITORY);
 
         self::assertSame('tasks.default_skip_processed', self::at($catalog, 'run_options', 'skip_processed', 'setting'));
-        self::assertSame('tasks.default_auto_accept', self::at($catalog, 'run_options', 'auto_accept', 'setting'));
+        self::assertSame('tasks.default_finished_output', self::at($catalog, 'run_options', 'finished_output', 'setting'));
         self::assertSame('', self::at($catalog, 'run_options', 'log_reasoning', 'setting'));
     }
 

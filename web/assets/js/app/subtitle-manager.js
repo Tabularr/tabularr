@@ -22,6 +22,7 @@
 import {queueAffectedRowsForTask} from "app/row-status";
 import {requestJson} from "app/json-request";
 import {followJob} from "app/restore-job";
+import {toast} from "app/toast";
 import {countText, formatCount} from "app/count-formatter";
 import {registerActions} from "app/actions";
 import {getComboboxFromElement, initComboboxAuto} from "app/combobox";
@@ -42,6 +43,7 @@ import {
     beginUploadStep,
     beginStep,
     endStep,
+    leaveTextBoxesOnEscape,
     paintRows,
     selectRow,
     setIncluded,
@@ -328,6 +330,18 @@ const trashJobs = new Set();
 
 /** The Move to Trash runs that have ended since the list was last refreshed. @type {string[]} */
 const endedTrashJobs = [];
+
+/**
+ * The actions whose run writes a file only while it is what the dialog read, and leaves one that
+ * changed since.
+ */
+const READ_COMPARED_ACTIONS = ["edit", "clean", "fix"];
+
+/** The runs of those actions an Apply started. @type {Set<string>} */
+const comparedJobs = new Set();
+
+/** The runs of those actions that have ended since the list was last refreshed. @type {string[]} */
+const endedComparedJobs = [];
 
 /**
  * Opens step 2 of `action` on the checked subtitles, with `options` set over the defaults and
@@ -711,6 +725,9 @@ async function applyStep(button) {
     if (action === "trash") {
         started.filter((route) => route.kind !== "embedded").forEach((route) => trashJobs.add(String(route.job?.job_id ?? "")));
     }
+    if (READ_COMPARED_ACTIONS.includes(action)) {
+        started.forEach((route) => comparedJobs.add(String(route.job?.job_id ?? "")));
+    }
     closeStep();
     const failed = routes.filter((route) => !route?.job);
     const refused = Array.isArray(payload?.data?.refused) ? payload.data.refused.length : 0;
@@ -788,8 +805,11 @@ function jobEnded(id) {
     if (trashJobs.delete(id)) {
         endedTrashJobs.push(id);
     }
+    if (comparedJobs.delete(id)) {
+        endedComparedJobs.push(id);
+    }
     if (pendingJobs.size === 0) {
-        void refreshTree().then(() => reportTrashWaits());
+        void refreshTree().then(() => reportTrashWaits()).then(() => reportChangedFiles());
     }
 }
 
@@ -810,6 +830,26 @@ async function reportTrashWaits() {
     }
     if (sentences.length > 0) {
         setNote(sentences.join(" "), true);
+    }
+}
+
+/**
+ * Says in a warning toast which files the ended runs of Edit, Clean, and Fix left because another
+ * program changed them after the dialog read them, so the person opens them again. A run that left
+ * none says nothing.
+ */
+async function reportChangedFiles() {
+    const ids = endedComparedJobs.splice(0);
+    const sentences = [];
+    for (const id of ids) {
+        const response = await requestJson(`/ui/subtitles/changed?job=${encodeURIComponent(id)}`, {cache: "no-store"});
+        const sentence = response.ok ? String(response.data?.data?.sentence ?? "") : "";
+        if (sentence !== "") {
+            sentences.push(sentence);
+        }
+    }
+    if (sentences.length > 0) {
+        toast.warning(sentences.join(" "));
     }
 }
 
@@ -1059,6 +1099,7 @@ function mount(root) {
     resetTree();
     endStep();
     stepSequence++;
+    leaveTextBoxesOnEscape(root);
     root.addEventListener("subtitles:selection", (event) => {
         const detail = /** @type {CustomEvent<{rows: HTMLElement[], hidden: number}>} */ (event).detail;
         renderSelection(detail.rows, detail.hidden);

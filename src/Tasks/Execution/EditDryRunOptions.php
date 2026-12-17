@@ -37,7 +37,7 @@ use App\Tasks\User\Convert\EditTracks;
  * preset whose recipe is the one the dry run used, in the dry run's order, and says how many
  * recipes match no preset any more, because their preset was changed or deleted since.
  */
-final class EditDryRunOptions
+class EditDryRunOptions
 {
     public function __construct(
         private readonly TaskJobRepository $taskJobRepository,
@@ -269,7 +269,7 @@ final class EditDryRunOptions
      *
      * @return Result<array{ids: list<int>, unmatched: int}>
      */
-    private function presetsOf(TaskJob $job): Result
+    public function presetsOf(TaskJob $job): Result
     {
         $recipes = $job->taskOptions()['track_recipes'] ?? [];
         $recipes = is_array($recipes) ? array_values(array_filter($recipes, is_array(...))) : [];

@@ -975,11 +975,6 @@
             "page": "Settings.Tasks",
             "description": "A warning appears in the top bar and on the Settings → Status page when a task fails or completes with errors, and a reviewed run raises none. Dismissing the warning hides it until a newer task fails."
         },
-        "tasks.default_auto_accept": {
-            "label": "Auto-accept Output",
-            "page": "Settings.Tasks",
-            "description": "When this is on, verified output replaces the original, and when it is off, the output waits in Staged Files until you accept it."
-        },
         "tasks.default_check_file_use": {
             "label": "Skip Files in Use",
             "page": "Settings.Tasks",
@@ -994,6 +989,11 @@
             "label": "Time Limit Per File",
             "page": "Settings.Tasks",
             "description": "A file still being worked on after this long is stopped, and the run moves on. A task that sets its own limit keeps it, and 0 means no limit."
+        },
+        "tasks.default_finished_output": {
+            "label": "Finished Output",
+            "page": "Settings.Tasks",
+            "description": "Install puts a verified output in place of the original at once. Always Wait keeps it in Staged Files until you accept or reject it, and Wait When Unsure keeps only an output the task is unsure of. A staged video takes its disk space twice until it is accepted, and a scheduled run that waits installs nothing until you come back."
         },
         "tasks.default_rename_in_media_manager": {
             "label": "Rename in Media Managers",
@@ -2797,6 +2797,9 @@
         "task-preset-save": {
             "label": "Save as Preset"
         },
+        "timeline-adjust": {
+            "label": "Adjust Cuts"
+        },
         "title-tag-new": {
             "label": "New Tag"
         },
@@ -2981,6 +2984,8 @@
         "delete-item": "fa-trash",
         "desktop-page": "fa-window-maximize",
         "developer-settings": "fa-code",
+        "diff-kind-hidden": "fa-eye-slash",
+        "diff-kind-shown": "fa-eye",
         "disc": "fa-compact-disc",
         "download": "fa-download",
         "edit-item": "fa-pen",
@@ -3193,6 +3198,7 @@
         "source-text": "fa-closed-captioning",
         "sources-differ": "fa-code-compare",
         "staged-accept": "fa-check",
+        "staged-adjust": "fa-sliders",
         "staged-changes": "fa-list-check",
         "staged-files": "fa-box-open",
         "staged-needs-look": "fa-glasses",
@@ -3200,6 +3206,7 @@
         "staged-play": "fa-play",
         "staged-play-end": "fa-forward-step",
         "staged-reject": "fa-xmark",
+        "staged-run-again": "fa-repeat",
         "staged-split": "fa-scissors",
         "status-blocked": "fa-road-barrier",
         "status-completed": "fa-check",
@@ -3458,6 +3465,7 @@
         "Disable Authentication",
         "Discard",
         "Discard Changes",
+        "Discard Edits",
         "Discard and Update",
         "Dismiss",
         "Dismiss Only",
@@ -3607,6 +3615,7 @@
         "Pick a Date and Time",
         "Pick a tag color",
         "Pick language",
+        "Play Around the {}",
         "Play the video",
         "Preset actions",
         "Preset menu",
@@ -3655,6 +3664,7 @@
         "Remove mapping",
         "Remove the Stored Headers",
         "Remove the Stored Token",
+        "Remove {}",
         "Rename Files to Episode Order",
         "Rename in Sonarr",
         "Reorder Files",
@@ -3683,6 +3693,7 @@
         "Revoke",
         "Run & Monitor",
         "Run Again",
+        "Run Again with Other Options",
         "Run Anyway",
         "Run Now",
         "Run Task",
@@ -3731,6 +3742,7 @@
         "Set Titles",
         "Set in Tabularr",
         "Set in {}",
+        "Set the cuts on a timeline of the file, and split it there",
         "Share",
         "Shift Checked Cues",
         "Show All",
@@ -3821,6 +3833,7 @@
         "Write .plexmatch Files",
         "Write Again",
         "action",
+        "adjustment",
         "applyLabel",
         "button",
         "button-icon",
@@ -3907,6 +3920,7 @@
         "Revert the title": "fa-rotate-left",
         "Search all settings": "fa-magnifying-glass",
         "Select similar tracks": "fa-ellipsis-vertical",
+        "Set the cuts on a timeline of the file, and split it there": "fa-sliders",
         "Show all libraries": "fa-xmark",
         "Show event details": "fa-chevron-right",
         "Show its subtitles": "fa-chevron-right",
@@ -3946,6 +3960,7 @@
         "Edit Policy",
         "Edit Rule",
         "Edit Tag",
+        "Episode Cuts",
         "Expand All",
         "Export This Tag",
         "Fit Column to Content",
@@ -4071,6 +4086,9 @@
         "Open tag settings in Radarr"
     ],
     "built_names": [
+        "Play Around the Cut",
+        "Add Cut",
+        "Remove Cut",
         "Media manager",
         "Media Manager",
         "Media managers",

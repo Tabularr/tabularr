@@ -32,6 +32,8 @@ use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
@@ -49,6 +51,7 @@ use DI\NotFoundException;
     triggerable  : Triggerable::Yes,
     lossy        : true,
     stagesOutput : true,
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
     description  : '6-channel AAC tracks are re-encoded as standard 5.1 when an encoder such as HandBrake or Tdarr wrote them in the hexagonal layout, which plays the dialogue from the wrong speakers.',
     icon         : 'fa-wave-square',
     category     : 'audio',

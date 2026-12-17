@@ -16,11 +16,13 @@ covers:
   - src/Tasks/User/Manage/AcceptStagedOutput.php
   - src/Tasks/Staging/StagedOutputReturner.php
   - src/Tasks/Execution/Models/MasterOptions.php
+  - src/Config/Cli/FinishedOutput.php
+  - src/Tasks/Execution/StagedRerun.php
   - page:Staged
   - page:Tasks
   - page:Settings.Tasks
   - page:Settings.Status
-  - setting:tasks.default_auto_accept
+  - setting:tasks.default_finished_output
   - setting:tasks.staged.size_warning_gb
   - setting:library_read_only
   - task:484d8c6c
@@ -46,17 +48,27 @@ Nothing. The new file waits as long as you leave it, and the original stays in u
 ## Hold a task's output
 
 1. Open [Run Task](run-task.md) and choose a task that changes files.
-2. On *Run Options*, turn *Auto-accept Output* off.
+2. On *Run Options*, set *Finished Output* to *Always Wait*.
 3. Choose *Run*. Each new file shows up here once it passes its checks.
 
-*Auto-accept Output* applies to one run. {setting:tasks.default_auto_accept} on {page:Settings.Tasks} sets the default for every task, and starts on. {task:0dd0c39e} holds its parts for you by default whatever the setting says, and {task:5819ec84} does the same with its joined file. The option only shows on tasks that write a new file over the original, such as a conversion, a remux, or a track edit. A [dry run](../../guides/tasks/dry-runs.md) writes nothing, so it stages nothing.
+*Finished Output* applies to one run, and has three values:
+
+| Value | What happens to a new file that passes its checks |
+|---|---|
+| *Install* | It takes the original's place at once |
+| *Always Wait* | It waits here until you accept or reject it |
+| *Wait When Unsure* | It takes the original's place, unless the task is unsure of it by the task's own measure, and then it waits here with a sentence that says why |
+
+Only {task:0dd0c39e} has a measure of its own so far: a split waits when a cut has nothing to confirm it or lies far from where it was expected, as [its page](../manage-tasks/split-multi-episode-files.md#when-a-split-is-unsure) says. Every other task installs every new file under *Wait When Unsure*.
+
+{setting:tasks.default_finished_output} on {page:Settings.Tasks} sets the value for every task, and starts at *Install*, because a new file that waits here takes its disk space a second time until you accept it, and a scheduled run whose files wait installs nothing until you come back. {task:0dd0c39e} and {task:5819ec84} start at *Always Wait* whatever the setting says. The option only shows on tasks that write a new file over the original, such as a conversion, a remux, or a track edit. A [dry run](../../guides/tasks/dry-runs.md) writes nothing, so it stages nothing.
 
 While a new file waits, the things that normally follow a change are held back:
 
 - Sonarr, Radarr, and your media servers are not asked to rescan.
 - The task doesn't count the file as processed yet, and a later run of the same task skips the file with "Output is waiting in Staged Files".
 
-A task can also hold back a new file it isn't sure about, even with *Auto-accept Output* on. That file is marked *Needs a look*, with the task's reason.
+A task can also hold back a new file for a look whatever *Finished Output* says, such as a split whose subtitle file cannot be cut at the parts. That file is marked *Needs a look*, with the task's reason.
 
 A split that {task:0dd0c39e} installs straight away records itself here first, and so does a join that {task:5819ec84} installs straight away. The row goes once the output is in the folder. When the run stops partway, the row stays and says that the run stopped while it put the output in place, so *Accept* can put the rest in place, and *Reject* puts back everything the run moved, so the folder holds the original and its files as it did before, each with the modified time it had. While that run is still working, the row is marked *Installing*, neither *Accept* nor *Reject* touches it, and the *Staged* button and *Needs a look* do not count it.
 
@@ -85,13 +97,23 @@ A right click on a row opens its *Outputs*, *Changes*, *Accept*, and *Reject* in
 
 Check rows to accept or reject many files at once, with the bar at the bottom.
 
+## Run a task again
+
+*Run Again with Other Options*, in a row's *Outputs*, opens [Run Task](run-task.md) on the row's original with the options of the run that staged it, so you can change an option and run the task again without starting from its defaults. Check the rows of one task and choose *Run Again with Other Options* in the bar at the bottom to run the task again on all of them, with the options of the run that staged the newest of them. The bar offers it only while every checked row is of the same task.
+
+The new run replaces each output that waits here only once it has a new output for the same file. Then the old output goes to the trash, and its run's row in the task monitor says "Replaced by the output of a later run". A run that fails, is stopped, or skips the file leaves the old output here as it was. A row of a split that stopped while it put its parts in place is the one exception: its original is put back from the trash before the new run starts, because the task reads the original.
+
+## Adjust a task's output
+
+A task that offers a way to adjust its output shows a button for it in a row's *Outputs*, before *Run Again with Other Options*. {task:0dd0c39e} offers *Adjust Cuts*, which opens a timeline of the original where you move, add, or remove the cuts and run the split again with them, as [its page](../manage-tasks/split-multi-episode-files.md#adjust-the-cuts) explains. The button shows on a split staged after its timeline was kept, and not while the row is being accepted or put in place.
+
 ## Accept
 
 *Accept* runs {task:484d8c6c}, which shows on the {page:Tasks} with its own task monitor. The row says *Being accepted* until it finishes.
 
 It first checks that the original is still the file the task read, with the same size and modification time, and on a share whose file numbers do not last, such as a Windows share a Linux computer mounted without `serverino` or an sshfs or rclone mount, with the same first and last 64 KB. If the original changed after the new file was staged, the accept fails with "The original changed after its output was staged", and the original is left alone. To get a fresh one, reject the new file and run the task again. The task won't touch a file while its output is waiting here.
 
-Otherwise the new file takes the original's place and the original goes to [the trash](trash.md), into the folder of the task that made the new file, as it would in a run of that task with *Auto-accept Output* on. What the run held back happens now: the rescans, and the task's record of the file. For {task:48523bc2}, that record covers the new file too, so its next run passes over the new file as "Already processed by this task". If the install fails, for example because the trash is full or the folder can't be written to, the new file stays here and the original stays in place, so you can try again. A file split into parts is only installed when every part's name is free, and its parts are installed with the subtitle files cut for them, while the original's subtitle files, NFO file, thumbnail, and Jellyfin `.trickplay` folder go to the trash with the original. *Accept* looks for those files again, so one that arrived while the parts waited goes too. Parts joined into one file are only installed when no part has changed since the join, and the other parts go to the trash along with the first.
+Otherwise the new file takes the original's place and the original goes to [the trash](trash.md), into the folder of the task that made the new file, as it would in a run of that task at *Install*. What the run held back happens now: the rescans, and the task's record of the file. For {task:48523bc2}, that record covers the new file too, so its next run passes over the new file as "Already processed by this task". If the install fails, for example because the trash is full or the folder can't be written to, the new file stays here and the original stays in place, so you can try again. A file split into parts is only installed when every part's name is free, and its parts are installed with the subtitle files cut for them, while the original's subtitle files, NFO file, thumbnail, and Jellyfin `.trickplay` folder go to the trash with the original. *Accept* looks for those files again, so one that arrived while the parts waited goes too. Parts joined into one file are only installed when no part has changed since the join, and the other parts go to the trash along with the first.
 
 *Accept* changes files, so it is refused while {setting:library_read_only} is *Read Only*.
 

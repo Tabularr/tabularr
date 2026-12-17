@@ -417,7 +417,7 @@ final class ConvertToMkvTest extends TestCase
 
     /**
      * mkvmerge leaves out a track it cannot read and says nothing, as it does with QuickTime text.
-     * Such an output waits in Staged Files with Auto-accept on, because the source would go to
+     * Such an output waits in Staged Files with Finished Output set to Install, because the source would go to
      * the trash with the track.
      *
      * @param list<int> $before Audio and subtitle tracks of the source.

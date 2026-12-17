@@ -35,6 +35,9 @@ use App\MediaProcessing\Subtitles\SubtitleBytes;
 use App\MediaProcessing\Subtitles\SubtitleFile;
 use App\MediaProcessing\Subtitles\SubtitleLayout;
 use App\MediaProcessing\Subtitles\SubtitleLine;
+use App\Tasks\Batch\Contracts\ClosingNoteInterface;
+use App\Tasks\Batch\Contracts\ComparesPlannedFilesInterface;
+use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
@@ -46,6 +49,8 @@ use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Models\SubtitleCleaningTaskOption;
@@ -92,6 +97,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     schedulable               : Schedulable::Yes,
     triggerable               : Triggerable::Yes,
     stagesOutput              : true,
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
     description               : 'Subtitle timing, line breaks, SDH placement, and pacing are fixed.',
     icon                      : 'fa-wand-magic-sparkles',
     category                  : 'subtitles',
@@ -116,7 +122,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     mutatesFiles              : true,
     leavesDiscTreesWhole      : true,
 )]
-class FixSubtitleFiles extends AbstractBatchProcessor
+class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInterface, ComparesPlannedFilesInterface, RunStartProcessorInterface
 {
     use SkipsFilesOffThePlan;
     use RefusesPlannedLineChoices;
@@ -289,6 +295,20 @@ class FixSubtitleFiles extends AbstractBatchProcessor
         parent::__construct($config, $logger, $resultHandler);
     }
 
+    /** Forgets the files the run before left because they changed. */
+    #[\Override]
+    public function beforeRun(array $files, ?\Closure $report = null): void
+    {
+        $this->forgetChangedFiles();
+    }
+
+    /** Names the files the run left because they changed after Edit Subtitles read them. */
+    #[\Override]
+    public function closingNote(): string
+    {
+        return $this->changedFilesNote();
+    }
+
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
@@ -325,6 +345,10 @@ class FixSubtitleFiles extends AbstractBatchProcessor
         $claim = $this->claimFileForMutation($taskRunFile);
         if ($claim->isFailureOrNoOp()) {
             return $claim;
+        }
+        $changed = $this->changedOnceHeld($this->planAdmission, $realPath, LogChannel::SUBFIXER);
+        if ($changed !== null) {
+            return $changed;
         }
 
         $pathResult = $this->outputTempPathProvider->forSource($realPath)->log($this->resultHandler, __METHOD__);

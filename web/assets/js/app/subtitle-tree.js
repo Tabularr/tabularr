@@ -22,6 +22,7 @@ import {setCtxDialogDismissGuard} from "app/context-menus";
 import {postForm} from "app/csrf";
 import {pinPopoverToAnchor, trackAnchor, unpinPopover} from "app/popover-anchor";
 import {assignReceived, discardReceived, receiveSubtitle} from "app/received-subtitles";
+import {discardEditsBeforeClose} from "app/subtitle-step-table";
 import {applyFilterView, filtersShowing, paintStatus, readFilters, SHOW_ALL, trackRows, writeFilters} from "app/subtitle-filters";
 
 /** How many file rows read their subtitles' text at once. */
@@ -836,6 +837,9 @@ function wireReceived(root) {
     const backdrop = root.closest(".modal-backdrop");
     if (backdrop) {
         setCtxDialogDismissGuard(backdrop, async () => {
+            if (!await discardEditsBeforeClose()) {
+                return false;
+            }
             received.closing = true;
             await Promise.allSettled(Array.from(received.pending));
             try {

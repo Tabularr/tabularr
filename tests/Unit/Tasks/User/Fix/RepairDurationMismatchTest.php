@@ -510,7 +510,7 @@ final class RepairDurationMismatchTest extends TestCase
     }
 
     /**
-     * With Auto-accept Output off, the remux is held and the original stays, so the task
+     * With Finished Output set to Always Wait, the remux is held and the original stays, so the task
      * reports the remux rather than reading the original's missing durations again.
      */
     public function testAHeldRemuxIsReportedWithoutReadingTheOriginalAgain(): void

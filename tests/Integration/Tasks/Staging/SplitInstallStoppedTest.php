@@ -32,7 +32,7 @@ use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Web\ControllerDatabaseTest;
 
 /**
- * A split installed at once, as Auto-accept Output asks, whose run is stopped after its first part
+ * A split installed at once, as Finished Output asks, whose run is stopped after its first part
  * is in the folder and before the original goes to the trash, through the real container against
  * real files and a migrated database.
  *

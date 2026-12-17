@@ -62,8 +62,8 @@ final class MediaSplitterTest extends TestCase
         self::assertCount(2, $segments);
         self::assertSame($this->dir . '/' . $namer->epToString(self::EPISODES[0]) . '.mkv', $segments[0]->finalPath);
         self::assertSame($this->dir . '/' . $namer->epToString(self::EPISODES[1]) . '.mkv', $segments[1]->finalPath);
-        self::assertSame([0.0, 1351.0], [$segments[0]->startSeconds, $segments[1]->startSeconds], 'with no segment list, starts are the floored cuts ffmpeg was given');
-        self::assertSame([1351.0, 1349.0], [$segments[0]->lengthSeconds, $segments[1]->lengthSeconds]);
+        self::assertSame([0.0, 1351.7], [$segments[0]->startSeconds, $segments[1]->startSeconds], 'with no segment list, starts are the cuts ffmpeg was given, to the thousandth');
+        self::assertSame([1351.7, 1348.3], [$segments[0]->lengthSeconds, $segments[1]->lengthSeconds]);
 
         self::assertSame('segment 0', file_get_contents($segments[0]->tempPath));
         self::assertSame('segment 1', file_get_contents($segments[1]->tempPath));
@@ -182,7 +182,7 @@ final class MediaSplitterTest extends TestCase
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $segments = $result->getValue();
-        self::assertSame([[0.0, 1351.0], [1351.0, 2700.0]], $asked);
+        self::assertSame([[0.0, 1351.7], [1351.7, 2700.0]], $asked);
         self::assertSame('with its chapters', file_get_contents($segments[1]->tempPath));
         self::assertSame([basename($segments[0]->tempPath), basename($segments[1]->tempPath)], $this->tmpFiles(), 'no muxer-named segment is left over');
     }

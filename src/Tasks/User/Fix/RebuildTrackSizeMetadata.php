@@ -33,6 +33,8 @@ use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
@@ -49,6 +51,7 @@ use DI\NotFoundException;
     triggerable  : Triggerable::Yes,
     keepsNoCopy  : true,
     stagesOutput : true,
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
     description  : 'Track size statistics are rebuilt when they disagree with the file size.',
     icon         : 'fa-weight-scale',
     category     : 'fix',

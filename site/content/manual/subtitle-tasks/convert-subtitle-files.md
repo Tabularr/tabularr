@@ -36,9 +36,9 @@ The task monitor's line says "Converted ASS to SRT", or the pair of the file.
 
 ### Undo
 
-With *Auto-accept Output* off, the converted file waits in [Staged Files](/manual/tasks/staged-files) and the source stays in place and in use. *Accept* puts the converted file in place, and *Reject* moves it to the trash, so nothing has changed.
+With *Finished Output* at *Always Wait*, the converted file waits in [Staged Files](/manual/tasks/staged-files) and the source stays in place and in use. *Accept* puts the converted file in place, and *Reject* moves it to the trash, so nothing has changed.
 
-With *Auto-accept Output* on and *Keep Original Subtitle* off, the source moves to [the trash](/manual/tasks/trash) and the converted file takes its place under the new extension. [File History](/manual/tasks/file-history) records it as the next version of the subtitle, and *Restore* there puts the source back while the trash keeps it. With *Keep Original Subtitle* on, the source never moves, and deleting the converted file undoes the run.
+Unless *Finished Output* is *Always Wait*, with *Keep Original Subtitle* off, the source moves to [the trash](/manual/tasks/trash) and the converted file takes its place under the new extension. [File History](/manual/tasks/file-history) records it as the next version of the subtitle, and *Restore* there puts the source back while the trash keeps it. With *Keep Original Subtitle* on, the source never moves, and deleting the converted file undoes the run.
 
 ## What it needs
 

@@ -28,6 +28,8 @@ use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\ScheduleOptionGuard;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Contracts\TriggerOptionGuard;
@@ -42,6 +44,7 @@ use App\Tasks\Facts\LiveFileQuery;
     schedulable               : Schedulable::Yes,
     triggerable               : Triggerable::Yes,
     stagesOutput              : true,
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
     description               : 'Videos in other containers are converted to MKV without re-encoding their video or audio.',
     changeVerb                : 'converted',
     icon                      : 'fa-box',
@@ -84,7 +87,7 @@ use App\Tasks\Facts\LiveFileQuery;
     // mkvmerge does not.
     requiredTools             : [\App\Core\Process\ExternalTool::MkvMerge, \App\Core\Process\ExternalTool::Ffprobe, \App\Core\Process\ExternalTool::MediaInfo],
     notice: [
-        'message' => 'Video and audio are copied without re-encoding, and MP4 text subtitles become SRT. Titles, languages, and flags stay as far as the container holds them. A conversion that left out an audio or subtitle track always waits in Staged Files for review, even when Auto-accept is enabled.',
+        'message' => 'Video and audio are copied without re-encoding, and MP4 text subtitles become SRT. Titles, languages, and flags stay as far as the container holds them. A conversion that left out an audio or subtitle track always waits in Staged Files for review, whatever Finished Output says.',
         'type' => 'info',
     ],
 )]

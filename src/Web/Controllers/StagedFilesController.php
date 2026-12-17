@@ -7,8 +7,12 @@ namespace App\Web\Controllers;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
+use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
+use App\Tasks\Execution\StagedRerun;
+use App\Tasks\Execution\TaskFirstScanGate;
+use App\Tasks\Execution\TimelineAdjustment;
 use App\Tasks\Staging\StagedOutputDecisions;
 use App\Tasks\Staging\StagedOutputRepository;
 use App\Web\Http\ApiResponder;
@@ -16,7 +20,9 @@ use App\Web\Http\Request;
 use App\Web\Http\Response;
 
 /**
- * Accept, Reject and Allow Again, and the rejected count the Run Task panel shows.
+ * Accept, Reject, Allow Again, Run Again with Other Options, and the timeline a task's output
+ * is adjusted on, such as Adjust Cuts on a staged split and Choose Where to Cut on a file the
+ * split skipped, and the rejected count the Run Task panel shows.
  *
  * None of these routes is public, so AuthGuard protects them like every other page.
  */
@@ -27,7 +33,131 @@ class StagedFilesController
         private readonly StagedOutputRepository $stagedOutputs,
         private readonly ResultHandler          $resultHandler,
         private readonly LoggerInterface        $logger,
+        private readonly StagedRerun            $rerun,
+        private readonly TimelineAdjustment     $timeline,
     ) {}
+
+    /** GET /ui/timeline/staged/{id}: what the timeline dialog draws for a staged output. */
+    public function stagedTimeline(Request $request): Response
+    {
+        return $this->answer($this->timeline->forStaged($request->getRouteId() ?? 0), 'timeline_refused');
+    }
+
+    /**
+     * POST /ui/timeline/staged/{id} with `cuts_ms`, `episodes`, and `then`: runs the task again for
+     * the staged output with the person's marks.
+     */
+    public function applyStagedTimeline(Request $request): Response
+    {
+        [$cuts, $episodes, $then] = $this->timelineBody($request);
+
+        return $this->answer($this->timeline->applyStaged($request->getRouteId() ?? 0, $cuts, $episodes, $then), 'timeline_apply_failed');
+    }
+
+    /** GET /ui/timeline/skipped with `job_id` and `file_id`: what the dialog draws for a skipped file. */
+    public function skippedTimeline(Request $request): Response
+    {
+        return $this->answer($this->timeline->forSkipped(Cast::toInt($request->getQueryParam('job_id', 0)), Cast::toInt($request->getQueryParam('file_id', 0))), 'timeline_refused');
+    }
+
+    /**
+     * POST /ui/timeline/skipped with `job_id`, `file_id`, `cuts_ms`, `episodes`, and `then`: runs the
+     * task on the skipped file with the person's marks.
+     */
+    public function applySkippedTimeline(Request $request): Response
+    {
+        [$cuts, $episodes, $then] = $this->timelineBody($request);
+
+        return $this->answer($this->timeline->applySkipped(
+            Cast::toInt($request->getBodyParam('job_id', 0)),
+            Cast::toInt($request->getBodyParam('file_id', 0)),
+            $cuts,
+            $episodes,
+            $then,
+        ), 'timeline_apply_failed');
+    }
+
+    /**
+     * GET /ui/timeline/keyframes with `at`, and `staged_id` or `file_id`: the keyframes near a mark
+     * in the original of a staged output or in a library file.
+     */
+    public function timelineKeyframes(Request $request): Response
+    {
+        $result = $this->timeline->keyframes(
+            Cast::toInt($request->getQueryParam('staged_id', 0)),
+            Cast::toInt($request->getQueryParam('file_id', 0)),
+            Cast::toFloat($request->getQueryParam('at', 0)),
+        );
+
+        return $this->answer($result, 'keyframes_unread');
+    }
+
+    /**
+     * The marks, episodes, and Apply's choice a timeline post carries.
+     *
+     * @return array{list<int>, list<int>, string}
+     */
+    private function timelineBody(Request $request): array
+    {
+        $numbers = static fn(mixed $value): array => array_values(array_map(Cast::toInt(...), array_filter(Cast::toListFromJsonOrCsv($value), is_numeric(...))));
+
+        return [
+            $numbers($request->getBodyParam('cuts_ms', [])),
+            $numbers($request->getBodyParam('episodes', [])),
+            Cast::toString($request->getBodyParam('then', TimelineAdjustment::THEN_WAIT)),
+        ];
+    }
+
+    /** @param Result<mixed> $result */
+    private function answer(Result $result, string $code): Response
+    {
+        $result = $result->log($this->resultHandler, __METHOD__);
+        if ($result->isFailureOrNoOp()) {
+            return ApiResponder::error(ReaderMessage::of($result), $result->isFileNotFoundFailure() ? 404 : 400, $code);
+        }
+        $value = $result->getValue();
+
+        return ApiResponder::ok(is_array($value) ? $value : []);
+    }
+
+    /**
+     * GET /ui/staged/rerun-options with `ids`: what Run Again with Other Options opens the Run Task
+     * dialog with for those staged rows, their task, options, and originals.
+     */
+    public function rerunOptions(Request $request): Response
+    {
+        $ids = Cast::toUniquePositiveIntList(Cast::toListFromJsonOrCsv($request->getQueryParam('ids', [])));
+        $result = $this->rerun->form($ids)->log($this->resultHandler, __METHOD__);
+        if ($result->isFailure()) {
+            return ApiResponder::error(ReaderMessage::of($result), $result->isFileNotFoundFailure() ? 404 : 400, 'staged_rerun_refused');
+        }
+
+        return ApiResponder::ok($result->getValue());
+    }
+
+    /**
+     * POST /ui/staged/rerun with `ids`, `options`, and for Edit Tracks `preset_ids`: runs the task
+     * again for those staged rows, and the new outputs take the old ones' places once they exist.
+     */
+    public function rerun(Request $request): Response
+    {
+        $ids = Cast::toUniquePositiveIntList(Cast::toListFromJsonOrCsv($request->getBodyParam('ids')));
+        $options = $request->getBodyParam('options', []);
+        $result = $this->rerun->launch(
+            $ids,
+            is_array($options) ? array_filter($options, is_string(...), ARRAY_FILTER_USE_KEY) : [],
+            Cast::toUniquePositiveIntList(Cast::toListFromJsonOrCsv($request->getBodyParam('preset_ids', []))),
+            [],
+            Cast::toBool($request->getBodyParam(TaskFirstScanGate::ACKNOWLEDGED_INPUT, false)),
+        )->log($this->resultHandler, __METHOD__);
+        if ($result->isFailureOrNoOp()) {
+            return ApiResponder::error(ReaderMessage::of($result), $result->isFileNotFoundFailure() ? 404 : 400, 'staged_rerun_failed');
+        }
+        /** @var array<string, mixed> $value */
+        $value = is_array($result->getValue()) ? $result->getValue() : [];
+
+        return ApiResponder::ok($value);
+    }
 
     /** POST /ui/staged/accept with `ids`, the staged rows to install. */
     public function accept(Request $request): Response

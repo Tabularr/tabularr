@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution\Models;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Cli\RunOptions;
 use App\Core\Utils\SettingsPath;
 use App\Core\ValueCatalog;
@@ -131,13 +132,14 @@ final class MasterOptions
         // Only a task that declares `stagesOutput` shows it, which
         // TaskDefinition::getHiddenMasterOptions() derives.
         [
-            'key' => 'auto_accept',
-            'type' => 'checkbox',
-            'label' => 'Auto-accept Output',
-            'description' => 'Output replaces the original as soon as it passes verification. When this is off, the output waits in Staged Files until you accept or reject it.',
+            'key' => FinishedOutput::OPTION,
+            'type' => 'select',
+            'label' => 'Finished Output',
+            'description' => 'What happens to a task\'s output once it passes verification. Install puts it in place of the original at once. Always Wait keeps it in Staged Files until you accept or reject it. Wait When Unsure installs it unless the task is unsure of it, by the measure its manual page gives, and then keeps it in Staged Files.',
             'group' => self::GROUP,
             'section' => 'processing',
             'live_only' => true,
+            'options' => FinishedOutput::CHOICES,
         ],
         [
             'key' => 'skip_processed',
@@ -445,7 +447,7 @@ final class MasterOptions
             'update_version_tag' => $runOptions->isUpdateVersionTag(),
             'ask_connections_to_rescan' => $runOptions->isAskConnectionsToRescan(),
             'rename_in_media_manager' => $runOptions->isRenameInMediaManager(),
-            'auto_accept' => $runOptions->isAutoAccept(),
+            FinishedOutput::OPTION => (FinishedOutput::fromStored($runOptions->getFinishedOutputValue()) ?? FinishedOutput::registered())->value,
             'write_log_file' => $runOptions->isWriteLogFile(),
             default => null,
         };

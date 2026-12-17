@@ -28,6 +28,8 @@ use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\TaskRunOptions;
@@ -52,6 +54,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     schedulable: Schedulable::Yes,
     triggerable : Triggerable::Yes,
     stagesOutput: true,
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
     description: 'ASS tags in SRT files are translated to SRT formatting or removed, except the position tags and the tags the options keep. Overlapping positioned cues become one cue.',
     icon: 'fa-eraser',
     category: 'subtitles',

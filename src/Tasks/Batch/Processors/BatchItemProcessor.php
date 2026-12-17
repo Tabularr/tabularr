@@ -974,9 +974,18 @@ class BatchItemProcessor
         return $this->processedIdSet;
     }
 
-    /** The run's lazily loaded staging skips. */
+    /**
+     * The run's staging skips, loaded once. A run that replaces staged outputs reads them for each
+     * file instead, because it lets the files of those rows through and processes only those few
+     * files, and a set built from its options must not outlive it.
+     */
     private function stagingSkipSet(): StagingSkipSet
     {
+        $replaced = $this->runOptions->getReplacedStagedIds();
+        if ($replaced !== []) {
+            return $this->stagingSkips->forTask($this->taskRunHistory->currentTaskKey(), $replaced);
+        }
+
         return $this->stagingSkipSet ??= $this->stagingSkips->forTask($this->taskRunHistory->currentTaskKey());
     }
 
@@ -1319,6 +1328,8 @@ class BatchItemProcessor
                 $this->jobId,
                 $this->taskRunHistory->currentTaskKey(),
             );
+        } elseif ($outcome->changed && $this->runOptions->getReplacedStagedIds() !== []) {
+            $outcome = $this->stagedOutputHolder->replacedByInstall($outcome, $originalMediaFileId, $this->taskRunHistory->currentTaskKey());
         }
         $status = $outcome->resolution->value;
         $reportJson = $this->withRowSubject($taskRunFile, $outcome->report)?->toJson();

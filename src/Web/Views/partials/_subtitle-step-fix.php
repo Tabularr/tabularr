@@ -24,7 +24,7 @@ use App\Web\Presenters\ViewEscape;
 $options = $panel['options'];
 $diff = $panel['diff'];
 $diffView = ['scope' => 'subtitle-step', 'key' => $panel['focus'], 'optionAction' => 'subtitles.fix-option', 'choiceAction' => 'subtitles.step-line', 'editAction' => 'subtitles.step-edit'];
-$diffKinds = ['scope' => 'subtitle-step', 'icons' => false, 'also' => 'with changes that still apply'];
+$diffKinds = ['scope' => 'subtitle-step', 'eyes' => true, 'also' => 'with changes that still apply'];
 ?>
 <div class="sm-act-head sm-act-head--video">
     <div class="sm-act-title">

@@ -28,15 +28,15 @@ The task adds up the sizes MediaInfo reports for the file and its tracks and com
 2. A file whose sizes add up to within *Stream Size Tolerance* of the file's size is left as it was. A file with no video size recorded always counts as wrong.
 3. With *Rebuild File Container* off, the default, it skips a file that is not an MKV. On an MKV, mkvpropedit counts each track and writes its statistics into the file where it stands, and the task reads the sizes again to check them.
 4. With *Rebuild File Container* on, it remuxes the file in its own container. An MKV goes through mkvmerge first, and through FFmpeg when mkvmerge's result is still wrong. Any other file goes through FFmpeg. The first result whose sizes add up is installed.
-5. A remuxed file takes the old one's place with *Auto-accept Output* on, and the old one goes to the trash.
+5. Unless *Finished Output* is *Always Wait*, a remuxed file takes the old one's place, and the old one goes to the trash.
 
 The task monitor reports "Rebuilt the track sizes with mkvpropedit" or "Rebuilt the track sizes by remuxing".
 
 ### Undo
 
-With *Rebuild File Container* on and *Auto-accept Output* off, the new file waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash. Once installed, the old file is in [the trash](/manual/tasks/trash). Its [File History](/manual/tasks/file-history) shows the change, and *Restore* on the old version puts it back.
+With *Rebuild File Container* on and *Finished Output* at *Always Wait*, the new file waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash. Once installed, the old file is in [the trash](/manual/tasks/trash). Its [File History](/manual/tasks/file-history) shows the change, and *Restore* on the old version puts it back.
 
-An mkvpropedit repair keeps no copy. It changes the file at once, even with *Auto-accept Output* off, and nothing goes to *Staged Files* or the trash. The statistics it writes describe the file as it is, so there is nothing to take back. [File History](/manual/tasks/file-history) shows no *Restore* on the version it replaced, and reads *No copy was kept*.
+An mkvpropedit repair keeps no copy. It changes the file at once, whatever *Finished Output* says, and nothing goes to *Staged Files* or the trash. The statistics it writes describe the file as it is, so there is nothing to take back. [File History](/manual/tasks/file-history) shows no *Restore* on the version it replaced, and reads *No copy was kept*.
 
 ## What it needs
 
@@ -74,7 +74,7 @@ Turn on *Ask Connections to Rescan* for the run, so Sonarr, Radarr, and the medi
 
 ### An in-place repair does not wait for Accept
 
-mkvpropedit writes into the file where it stands, even with *Auto-accept Output* off, and keeps no copy in the trash. Run a dry run first to see which files a run would change.
+mkvpropedit writes into the file where it stands, whatever *Finished Output* says, and keeps no copy in the trash. Run a dry run first to see which files a run would change.
 
 ### PGS subtitles count half
 

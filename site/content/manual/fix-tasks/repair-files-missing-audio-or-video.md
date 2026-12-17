@@ -27,7 +27,7 @@ The task lists every file in which MediaInfo sees no audio track or no video tra
 2. A file with a general section, at least one video track, and at least one audio track is left as it was.
 3. With *Rebuild Unreadable Containers* off, the default, it reports the file and leaves it as it was.
 4. With the option on, it remuxes the file in its own container: an MKV with mkvmerge, any other with FFmpeg. It reads the new file's tracks, which must now include audio and video, or the original stays.
-5. With *Auto-accept Output* on, the new file takes the old one's place and the old one goes to the trash.
+5. Unless *Finished Output* is *Always Wait*, the new file takes the old one's place and the old one goes to the trash.
 
 The task monitor reports "Rebuilt the container", with the tracks before and after, such as "Before: 0 video tracks, 1 audio track" and "After: 1 video track, 1 audio track". A repair keeps what could be read. When a part could not, as on a failing disk, the line ends with "part of the source could not be read", and its details say what is missing where the tool says it, such as "The output has 2,853 of the 2,880 video frames".
 
@@ -35,7 +35,7 @@ The task monitor reports "Rebuilt the container", with the tracks before and aft
 
 With the option off, the task changes nothing.
 
-With it on and *Auto-accept Output* off, the new file waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash. Once installed, the old file is in [the trash](/manual/tasks/trash). Its [File History](/manual/tasks/file-history) shows the rebuild, and *Restore* on the old version puts it back.
+With it on and *Finished Output* at *Always Wait*, the new file waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to the trash. Once installed, the old file is in [the trash](/manual/tasks/trash). Its [File History](/manual/tasks/file-history) shows the rebuild, and *Restore* on the old version puts it back.
 
 ## What it needs
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\User\Fix;
 
+use App\Config\Cli\FinishedOutput;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Files\OutputTempPathProvider;
@@ -189,7 +190,7 @@ final class RepairDurationMismatchClaimTest extends TestCase
         $options->method('isDryRun')->willReturn($dryRun);
         // A remux and a trim run in one item only when the remux installs, so the output is
         // not held for Staged Files.
-        $options->method('isAutoAccept')->willReturn(true);
+        $options->method('getFinishedOutputValue')->willReturn(FinishedOutput::Install->value);
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn($options);
         $config->method('settingInt')->willReturn(0);

@@ -15,6 +15,8 @@ use App\Core\RowReference;
 use App\Core\ValueCatalog;
 use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Models\TaskDefinition;
@@ -104,9 +106,15 @@ final readonly class ScriptTaskDeclaration
         return (new ReflectionMethod(Task::class, '__construct'))->getParameters();
     }
 
-    /** The value with each enum replaced by its backing value, or a pure enum by its name, as JSON carries it. */
+    /**
+     * The value with each enum replaced by its backing value, or a pure enum by its name, and a
+     * staged adjustment by its kind and parameters, as JSON carries it.
+     */
     private static function plain(mixed $value): mixed
     {
+        if ($value instanceof StagedAdjustment) {
+            return ['kind' => $value->kind->value, 'parameters' => $value->parameters];
+        }
         if ($value instanceof \BackedEnum) {
             return $value->value;
         }
@@ -120,7 +128,28 @@ final readonly class ScriptTaskDeclaration
         return $value;
     }
 
-    /** The argument a plain value stands for: the enum cases the attribute's arguments hold. */
+    /**
+     * The staged adjustment a plain value stands for: a known kind with parameters that are each a
+     * string or a boolean. Any other value is returned as it is, which the type check refuses.
+     */
+    private static function stagedAdjustment(mixed $value): mixed
+    {
+        if (!is_array($value) || !is_string($value['kind'] ?? null) || !is_array($value['parameters'] ?? [])) {
+            return $value;
+        }
+        $kind = StagedAdjustmentKind::tryFrom($value['kind']);
+        $parameters = [];
+        foreach ($value['parameters'] ?? [] as $name => $parameter) {
+            if (!is_string($name) || (!is_string($parameter) && !is_bool($parameter))) {
+                return $value;
+            }
+            $parameters[$name] = $parameter;
+        }
+
+        return $kind !== null ? new StagedAdjustment($kind, $parameters) : $value;
+    }
+
+    /** The argument a plain value stands for: the enum cases and the staged adjustment the attribute's arguments hold. */
     private static function typed(string $name, mixed $value): mixed
     {
         return match ($name) {
@@ -128,6 +157,7 @@ final readonly class ScriptTaskDeclaration
             'reportUnit' => is_string($value) ? (ReportUnit::tryFrom($value) ?? $value) : $value,
             'schedulable' => is_string($value) ? (Schedulable::tryFrom($value) ?? $value) : $value,
             'triggerable' => is_string($value) ? (Triggerable::tryFrom($value) ?? $value) : $value,
+            'stagedAdjustment' => self::stagedAdjustment($value),
             'requiredTools' => is_array($value)
                 ? array_map(static fn(mixed $tool): mixed => is_string($tool) ? (ExternalTool::tryFrom($tool) ?? $tool) : $tool, $value)
                 : $value,

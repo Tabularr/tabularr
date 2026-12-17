@@ -138,7 +138,7 @@
     "shortcut-help.css": {"kind": "feature", "feature": "shortcut-help", "owns": ["shortcut-help"]},
     "help-page.css": {"kind": "feature", "feature": "help-page", "owns": ["help-page", "help-body", "help-section", "help-step", "help-steps", "help-table-box", "help-code", "help-figure", "help-shot", "help-lightbox", "help-crumbs", "help-finder", "help-pager", "help-index", "help-start", "help-list", "help-pages", "help-tabs", "help-fold", "help-name", "help-mark"]},
     "task-dashboard.css": {"kind": "feature", "feature": "task-dashboard", "owns": ["td", "task-dashboard"]},
-    "staged-files.css": {"kind": "feature", "feature": "staged-files", "owns": ["sf"]},
+    "staged-files.css": {"kind": "feature", "feature": "staged-files", "owns": ["sf", "tla"]},
     "provider-match.css": {"kind": "feature", "feature": "provider-match", "owns": ["pm"]},
     "new-subtitles.css": {"kind": "feature", "feature": "new-subtitles", "owns": ["ns"]},
     "metadata-choices.css": {"kind": "feature", "feature": "metadata-choices", "owns": ["metadata-choices"]},
@@ -176,7 +176,7 @@
     "edit-tracks": {"consumers": ["src/Web/Views/partials/ctx-dialog-edit-tracks.php", "src/Web/Views/partials/track-edit-preview.php", "web/assets/js/app/track-editor*.js", "web/assets/js/app/title-template.js", "web/assets/js/app/title-template-input.js", "src/Web/Controllers/TrackEditorController.php"]},
     "task-monitor": {"consumers": ["src/Web/Views/partials/task-monitor-*.php", "src/Web/Views/partials/task-log-modal.php", "src/Web/Views/partials/task-file-card.php", "src/Web/Views/partials/task-results-list.php", "src/Web/Views/partials/task-results-item.php", "web/assets/js/app/task-monitor.js", "web/assets/js/app/task-monitor-actions.js", "web/assets/js/app/task-stage-monitor.js"]},
     "task-dashboard": {"consumers": ["src/Web/Views/pages/tasks/dashboard.php", "src/Web/Views/partials/task-dashboard-*.php", "src/Web/Views/partials/task-paths-more.php", "src/Web/Presenters/TaskDashboardRowPresenter.php", "web/assets/js/app/task-dashboard-*.js", "web/assets/js/app/task-activity-refresh.js"]},
-    "staged-files": {"consumers": ["src/Web/Views/pages/staged/index.php", "src/Web/Views/partials/staged-*.php", "web/assets/js/app/staged-files.js", "src/Web/Controllers/StagedFilesPageController.php"]},
+    "staged-files": {"consumers": ["src/Web/Views/pages/staged/index.php", "src/Web/Views/partials/staged-*.php", "web/assets/js/app/staged-files.js", "web/assets/js/app/timeline-adjust.js", "src/Web/Controllers/StagedFilesPageController.php"]},
     "metadata-choices": {"consumers": ["src/Web/Views/partials/ctx-dialog-metadata-choices.php", "src/Web/Views/partials/metadata-choices-changes.php", "web/assets/js/app/metadata-choices.js"]},
     "provider-match": {"consumers": ["src/Web/Views/pages/review-matches/*.php", "src/Web/Views/partials/review-matches-*.php", "src/Web/Views/partials/provider-match-*.php", "src/Web/Views/partials/episode-compare-body.php", "src/Web/Controllers/ProviderMatchController.php", "src/Web/Presenters/CompareTitleRow.php", "src/Web/Presenters/EpisodeOrderUser.php", "src/Web/Presenters/MatchesMenu.php", "src/Web/Presenters/ProviderMark.php", "src/Web/Presenters/SiteIdLink.php", "web/assets/js/app/review-matches-details.js", "web/assets/js/app/review-matches-seasons.js"]},
     "new-subtitles": {"parent": "subtitle-manager", "consumers": ["src/Web/Views/pages/new-subtitles/index.php", "src/Web/Views/partials/new-subtitles-*.php", "web/assets/js/app/new-subtitles.js", "src/Web/Controllers/NewSubtitlesController.php"]},
@@ -227,6 +227,7 @@
   },
 
   "families": [
+    "tla-part--",
     "preset-browser-grid--", "preset-browser-th--",
     "setup-swatch--",
     "confirm-dialog--", "confirm-dialog__detail-segment--", "diff-kind--", "diff-view__row--",

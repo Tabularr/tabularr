@@ -1011,6 +1011,7 @@ final class BatchItemProcessorOutcomeRoutingTest extends TestCase
             $resultHandler,
             $this->silentLogger(),
             OutputTempPaths::alwaysReturning('/unused'),
+            self::createStub(\App\Tasks\Staging\StagedReplacement::class),
         ));
         $this->setProp($instance, 'processorInterface', self::createStub(ProcessorInterface::class));
 

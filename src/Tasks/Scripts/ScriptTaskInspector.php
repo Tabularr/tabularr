@@ -151,6 +151,7 @@ final class ScriptTaskInspector
             $task->planClass !== null || $task->requiresPlan => 'declares a plan, which only a built-in dialog can write',
             $task->builtInPresets !== [] => 'declares built-in presets, which are written at every boot of the web worker',
             $task->stagesOutput => 'declares stagesOutput, and a script cannot stage its output until the public set holds the classes staging takes',
+            $task->stagedAdjustment !== null => 'declares stagedAdjustment, which only a task that stages its output offers',
             $task->offersUndo => 'declares offersUndo, and only a built-in task has an undo',
             $task->fileHistoryRestores => 'declares fileHistoryRestores, and only a built-in task records the track properties that File History writes back',
             default => null,

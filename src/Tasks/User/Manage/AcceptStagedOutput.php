@@ -183,7 +183,7 @@ class AcceptStagedOutput extends AbstractBatchProcessor implements RelocatesSour
         // The row names every file the install moves before the first move, so a run that stops
         // partway leaves a row that Accept and Reject can still finish or put back. The files go
         // to the trash folder of the task that staged the output, as they would have in that
-        // task's own run with Auto-accept Output on.
+        // task's own run with Finished Output set to Install.
         $trashFolder = StagingTaskTrashFolder::of($this->taskRegistry, $staged->taskKey)->name;
         $prepared = $this->runtimeProcessContext->actingFor(
             $trashFolder,
@@ -248,7 +248,7 @@ class AcceptStagedOutput extends AbstractBatchProcessor implements RelocatesSour
 
     /**
      * Marks the file an accepted replacement put in the library as processed for the staging
-     * task, which a live run of that task with Auto-accept Output on does at its install. The
+     * task, which a live run of that task with Finished Output set to Install does at its install. The
      * library gives that file a row of its own, so the item's outputs are written first, and the
      * item then names the new row.
      */

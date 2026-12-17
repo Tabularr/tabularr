@@ -315,6 +315,11 @@ return [
         'why' => 'The words are keys of the keyboard, which a page writes plain as it writes every key.',
     ],
     [
+        'name' => ['Page Up', 'Page Down'],
+        'sentence' => 'and Page Up and Page Down by five seconds',
+        'why' => 'The words are keys of the keyboard, which a page writes plain as it writes every key.',
+    ],
+    [
         'name' => 'Back',
         'sentence' => 'browser\'s Back button',
         'why' => 'The Back button belongs to the browser, which is no part of Tabularr.',

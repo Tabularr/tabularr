@@ -66,7 +66,7 @@ final class StagedOutputNoteTest extends TestCase
         ), $kinds);
 
         self::assertSame($expected, self::note(false)->noun($action, $routes));
-        self::assertSame('', self::note(true)->noun($action, $routes), 'With Auto-accept Output on nothing waits.');
+        self::assertSame('', self::note(true)->noun($action, $routes), 'With Finished Output set to Install nothing waits.');
     }
 
     public function testEditTracksCanStage(): void
@@ -76,7 +76,7 @@ final class StagedOutputNoteTest extends TestCase
     }
 
     /**
-     * A task's declared Auto-accept default comes after the setting, so Join Video Parts, which
+     * A task's declared Finished Output default comes after the setting, so Join Video Parts, which
      * declares it off, keeps its joined file in Staged Files whatever the setting is, a task that
      * declares none follows the setting, and a task that stages nothing holds nothing.
      */
@@ -96,7 +96,7 @@ final class StagedOutputNoteTest extends TestCase
     public function testTheSentenceNamesThePageAndTheOption(): void
     {
         self::assertSame(
-            'Each new video waits in <span class="option-name">Staged Files</span>, because <span class="option-name">Auto-accept Output</span> is off.',
+            'Each new video waits in <span class="option-name">Staged Files</span>, because <span class="option-name">Finished Output</span> is Always Wait.',
             (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/_staged-output-note.php', ['stagedNoun' => 'video']),
         );
     }
@@ -104,7 +104,7 @@ final class StagedOutputNoteTest extends TestCase
     private static function note(bool $autoAccept): StagedOutputNote
     {
         $config = self::createStub(Config::class);
-        $config->method('settingBool')->willReturnCallback(static fn(string $key): bool => $key === 'tasks.default_auto_accept' && $autoAccept);
+        $config->method('settingString')->willReturnCallback(static fn(string $key): string => $key === 'tasks.default_finished_output' ? ($autoAccept ? 'install' : 'always-wait') : '');
 
         return new StagedOutputNote($config, new TaskRegistry());
     }

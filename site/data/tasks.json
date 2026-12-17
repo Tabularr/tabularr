@@ -161,13 +161,13 @@
             "unit": "",
             "setting": ""
         },
-        "auto_accept": {
-            "label": "Auto-accept Output",
-            "type": "checkbox",
+        "finished_output": {
+            "label": "Finished Output",
+            "type": "select",
             "section": "processing",
             "folded": false,
             "unit": "",
-            "setting": "tasks.default_auto_accept"
+            "setting": "tasks.default_finished_output"
         },
         "remove_temp_tracks": {
             "label": "Remove Temporary Tracks",
@@ -331,8 +331,8 @@
                     "when": "The run comes from Edit Subtitles, and the file could not be read to compare it with what the preview read."
                 },
                 {
-                    "reason": "Changed after its preview",
-                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what the preview read."
+                    "reason": "{file} changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again",
+                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what Edit Subtitles read."
                 },
                 {
                     "reason": "Cue choices are not accepted by this task",
@@ -571,7 +571,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -782,7 +782,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -1204,7 +1204,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -1464,7 +1464,7 @@
         "0dd0c39e": {
             "label": "Split Multi-Episode Files",
             "description": "Multi-episode video files are split into one file per episode. Each part has the tracks, cover, and attachments of the original and the chapters of its stretch, each subtitle file of the original, beside it or in its Subs folder, is cut at the same points so each part gets its own, and the original goes to the trash with its subtitle files and the other files named after it, such as its NFO file and its thumbnail.",
-            "notice": "A file with no black screen or chapter mark near a cut is not split unless Allow Unconfirmed Cuts is on. The row of a split whose cut is at a chapter mark, at a black screen far from where it was expected, or at the exact share of the runtime says why the cut is there. A split with a subtitle file whose times cannot be moved, such as a MicroDVD file, which then goes to the trash whole, waits in Staged Files for a look, even with Auto-accept Output on.",
+            "notice": "A file with no black screen or chapter mark near a cut is not split unless Allow Unconfirmed Cuts is on. The row of a split whose cut is at a chapter mark, at a black screen far from where it was expected, or at the exact share of the runtime says why the cut is there. A split with a subtitle file whose times cannot be moved, such as a MicroDVD file, which then goes to the trash whole, waits in Staged Files for a look, whatever Finished Output says.",
             "category": "manage",
             "labels": [
                 {
@@ -1576,7 +1576,7 @@
                     "key": "allow_unconfirmed_cuts",
                     "label": "Allow Unconfirmed Cuts",
                     "type": "checkbox",
-                    "description": "A cut that no black screen or chapter mark confirms is made at the exact share of the runtime, and the parts follow Auto-accept Output. Off, a file with such a cut is not split.",
+                    "description": "A cut that no black screen or chapter mark confirms is made at the exact share of the runtime, and the parts follow Finished Output, whose Wait When Unsure keeps them in Staged Files. Off, a file with such a cut is not split.",
                     "default": false,
                     "folded": true
                 },
@@ -1622,7 +1622,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -1644,7 +1644,7 @@
                 "write_log_file"
             ],
             "run_defaults": {
-                "auto_accept": false,
+                "finished_output": "always-wait",
                 "skip_processed": false,
                 "include_extensions": [
                     "@video"
@@ -3240,7 +3240,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -3585,8 +3585,8 @@
                     "when": "The run comes from Edit Subtitles, and the file could not be read to compare it with what the preview read."
                 },
                 {
-                    "reason": "Changed after its preview",
-                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what the preview read."
+                    "reason": "{file} changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again",
+                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what Edit Subtitles read."
                 }
             ]
         },
@@ -4927,7 +4927,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -5055,8 +5055,8 @@
                     "when": "The run comes from Edit Subtitles, and the file could not be read to compare it with what the preview read."
                 },
                 {
-                    "reason": "Changed after its preview",
-                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what the preview read."
+                    "reason": "{file} changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again",
+                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what Edit Subtitles read."
                 },
                 {
                     "reason": "A planned track is no longer where its preview found it",
@@ -5366,8 +5366,8 @@
                     "when": "The run comes from Edit Subtitles, and the file could not be read to compare it with what the preview read."
                 },
                 {
-                    "reason": "Changed after its preview",
-                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what the preview read."
+                    "reason": "{file} changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again",
+                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what Edit Subtitles read."
                 },
                 {
                     "reason": "Cue choices are not accepted by this task",
@@ -5804,7 +5804,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -6430,7 +6430,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -7868,8 +7868,8 @@
                     "when": "The run comes from Edit Subtitles, and the file could not be read to compare it with what the preview read."
                 },
                 {
-                    "reason": "Changed after its preview",
-                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what the preview read."
+                    "reason": "{file} changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again",
+                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what Edit Subtitles read."
                 },
                 {
                     "reason": "Cue choices are not accepted by this task",
@@ -8032,7 +8032,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -8134,7 +8134,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -8193,8 +8193,8 @@
                     "when": "The run comes from Edit Subtitles, and the file could not be read to compare it with what the preview read."
                 },
                 {
-                    "reason": "Changed after its preview",
-                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what the preview read."
+                    "reason": "{file} changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again",
+                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what Edit Subtitles read."
                 },
                 {
                     "reason": "Cue choices are not accepted by this task",
@@ -8726,15 +8726,15 @@
                     "when": "The run comes from Edit Subtitles, and the file could not be read to compare it with what the preview read."
                 },
                 {
-                    "reason": "Changed after its preview",
-                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what the preview read."
+                    "reason": "{file} changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again",
+                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what Edit Subtitles read."
                 }
             ]
         },
         "4c0462e8": {
             "label": "Convert to MKV",
             "description": "Videos in other containers are converted to MKV without re-encoding their video or audio.",
-            "notice": "Video and audio are copied without re-encoding, and MP4 text subtitles become SRT. Titles, languages, and flags stay as far as the container holds them. A conversion that left out an audio or subtitle track always waits in Staged Files for review, even when Auto-accept is enabled.",
+            "notice": "Video and audio are copied without re-encoding, and MP4 text subtitles become SRT. Titles, languages, and flags stay as far as the container holds them. A conversion that left out an audio or subtitle track always waits in Staged Files for review, whatever Finished Output says.",
             "category": "convert",
             "labels": [
                 {
@@ -8805,7 +8805,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -8998,7 +8998,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -9064,8 +9064,8 @@
                     "when": "The run comes from Edit Subtitles, and the file could not be read to compare it with what the preview read."
                 },
                 {
-                    "reason": "Changed after its preview",
-                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what the preview read."
+                    "reason": "{file} changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again",
+                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what Edit Subtitles read."
                 },
                 {
                     "reason": "A planned track is no longer where its preview found it",
@@ -9709,7 +9709,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -9794,7 +9794,7 @@
         "5819ec84": {
             "label": "Join Video Parts",
             "description": "The parts of one film or episode, such as pt1 and pt2, are joined into one file, with a chapter at the start of each part.",
-            "notice": "A join always waits in Staged Files for review, even when Auto-accept Output is on, when mkvmerge warned about it, when it left out an audio or subtitle track, or when its parts differ in an audio or subtitle language.",
+            "notice": "A join waits in Staged Files for review, whatever Finished Output says, when mkvmerge warned about it, when it left out an audio or subtitle track, or when its parts differ in an audio or subtitle language.",
             "category": "manage",
             "labels": [
                 {
@@ -9851,7 +9851,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -9873,7 +9873,7 @@
                 "write_log_file"
             ],
             "run_defaults": {
-                "auto_accept": false,
+                "finished_output": "always-wait",
                 "skip_processed": false,
                 "include_extensions": [
                     "@video"
@@ -10142,7 +10142,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -10208,8 +10208,8 @@
                     "when": "The run comes from Edit Subtitles, and the file could not be read to compare it with what the preview read."
                 },
                 {
-                    "reason": "Changed after its preview",
-                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what the preview read."
+                    "reason": "{file} changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again",
+                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what Edit Subtitles read."
                 },
                 {
                     "reason": "A planned track is no longer where its preview found it",
@@ -10495,7 +10495,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -10660,7 +10660,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -12331,7 +12331,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -12698,7 +12698,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -13221,7 +13221,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -13284,8 +13284,8 @@
                     "when": "The run comes from Edit Subtitles, and the file could not be read to compare it with what the preview read."
                 },
                 {
-                    "reason": "Changed after its preview",
-                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what the preview read."
+                    "reason": "{file} changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again",
+                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what Edit Subtitles read."
                 },
                 {
                     "reason": "Cue choices are not accepted by this task",
@@ -13624,7 +13624,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -14428,7 +14428,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -14516,8 +14516,8 @@
                     "when": "The run comes from Edit Subtitles, and the file could not be read to compare it with what the preview read."
                 },
                 {
-                    "reason": "Changed after its preview",
-                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what the preview read."
+                    "reason": "{file} changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again",
+                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what Edit Subtitles read."
                 },
                 {
                     "reason": "A planned track is no longer where its preview found it",
@@ -15561,7 +15561,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -16048,7 +16048,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -16229,7 +16229,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -17305,7 +17305,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -17421,8 +17421,8 @@
                     "when": "The run comes from Edit Subtitles, and the file could not be read to compare it with what the preview read."
                 },
                 {
-                    "reason": "Changed after its preview",
-                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what the preview read."
+                    "reason": "{file} changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again",
+                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what Edit Subtitles read."
                 },
                 {
                     "reason": "A planned track is no longer where its preview found it",
@@ -18726,7 +18726,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -18835,8 +18835,8 @@
                     "when": "The run comes from Edit Subtitles, and the file could not be read to compare it with what the preview read."
                 },
                 {
-                    "reason": "Changed after its preview",
-                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what the preview read."
+                    "reason": "{file} changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again",
+                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what Edit Subtitles read."
                 },
                 {
                     "reason": "Cue choices are not accepted by this task",
@@ -19258,8 +19258,8 @@
                     "when": "The run comes from Edit Subtitles, and the file could not be read to compare it with what the preview read."
                 },
                 {
-                    "reason": "Changed after its preview",
-                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what the preview read."
+                    "reason": "{file} changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again",
+                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what Edit Subtitles read."
                 },
                 {
                     "reason": "A planned track is no longer where its preview found it",
@@ -19617,7 +19617,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -19933,7 +19933,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -20015,8 +20015,8 @@
                     "when": "The run comes from Edit Subtitles, and the file could not be read to compare it with what the preview read."
                 },
                 {
-                    "reason": "Changed after its preview",
-                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what the preview read."
+                    "reason": "{file} changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again",
+                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what Edit Subtitles read."
                 },
                 {
                     "reason": "Cue choices are not accepted by this task",
@@ -21349,7 +21349,7 @@
             "run_options": [
                 "dry_run",
                 "log_reasoning",
-                "auto_accept",
+                "finished_output",
                 "skip_processed",
                 "check_file_use",
                 "file_source",
@@ -21422,8 +21422,8 @@
                     "when": "The run comes from Edit Subtitles, and the file could not be read to compare it with what the preview read."
                 },
                 {
-                    "reason": "Changed after its preview",
-                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what the preview read."
+                    "reason": "{file} changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again",
+                    "when": "The run comes from Edit Subtitles, and the file's size or modification time is no longer what Edit Subtitles read."
                 },
                 {
                     "reason": "A planned track is no longer where its preview found it",

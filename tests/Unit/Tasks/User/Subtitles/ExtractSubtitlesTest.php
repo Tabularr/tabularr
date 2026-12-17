@@ -350,7 +350,7 @@ final class ExtractSubtitlesTest extends TestCase
 
         self::assertTrue($result->isSuccess());
         self::assertTrue($result->getValue()->isSkipped());
-        self::assertSame('Changed after its preview', $result->getValue()->report?->summary);
+        self::assertSame(basename($video) . ' changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again', $result->getValue()->report?->summary);
     }
 
     private function plannedTrack(string $subtitlePath, int $streamOrder, string $uid, string $language): SubtitleTrack

@@ -30,7 +30,30 @@ export function applyTaskOptionSwitch(row, on) {
 }
 
 /**
- * Follows each run option switch that has a list of each task's value.
+ * Writes a run option's chosen value into the sentence and into every task that follows the
+ * picker, for an option with more than two values, such as Finished Output. Its dot stays lit
+ * unless the list's `data-dark-values` names the value.
+ *
+ * @param {Element} row The settings row that holds the picker and its list.
+ * @param {string} value
+ * @param {string} label
+ */
+export function applyTaskOptionChoice(row, value, label) {
+    const dark = String(row.querySelector("details[data-task-default]")?.getAttribute("data-dark-values") || "").split(" ");
+    row.querySelectorAll("[data-task-option-switch]").forEach((element) => {
+        element.textContent = label;
+    });
+    row.querySelectorAll("tr[data-follows-switch]").forEach((task) => {
+        const shown = task.querySelector("[data-task-option-value]");
+        if (shown) {
+            shown.textContent = label;
+        }
+        task.querySelector(".state-dot")?.classList.toggle("state-dot--muted", dark.includes(value));
+    });
+}
+
+/**
+ * Follows each run option switch or picker that has a list of each task's value.
  *
  * @param {ParentNode} [root]
  */
@@ -38,10 +61,32 @@ export function initTaskOptionValues(root = document) {
     root.querySelectorAll("details[data-task-default]").forEach((list) => {
         const row = list.closest(".settings-row");
         const toggle = row?.querySelector('.settings-row-value input[type="checkbox"]');
-        if (!row || !(toggle instanceof HTMLInputElement) || toggle.dataset.taskOptionValuesBound === "1") {
+        if (row && toggle instanceof HTMLInputElement) {
+            if (toggle.dataset.taskOptionValuesBound !== "1") {
+                toggle.dataset.taskOptionValuesBound = "1";
+                toggle.addEventListener("change", () => applyTaskOptionSwitch(row, toggle.checked));
+            }
             return;
         }
-        toggle.dataset.taskOptionValuesBound = "1";
-        toggle.addEventListener("change", () => applyTaskOptionSwitch(row, toggle.checked));
+        const picker = row?.querySelector(".settings-row-value [data-combo]");
+        if (!row || !(picker instanceof HTMLElement) || picker.dataset.taskOptionValuesBound === "1") {
+            return;
+        }
+        picker.dataset.taskOptionValuesBound = "1";
+        /** @type {Array<{value: string, label: string}>} */
+        let choices = [];
+        try {
+            choices = JSON.parse(picker.getAttribute("data-combo") || "{}").options || [];
+        } catch {
+            choices = [];
+        }
+        picker.addEventListener("change", (event) => {
+            const input = event.target;
+            if (!(input instanceof HTMLInputElement) || input.type !== "hidden") {
+                return;
+            }
+            const choice = choices.find((option) => option.value === input.value);
+            applyTaskOptionChoice(row, input.value, choice ? choice.label : input.value);
+        });
     });
 }

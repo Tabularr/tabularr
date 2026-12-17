@@ -330,12 +330,12 @@ final class OptionSpecRegistry
                 'Rename changed files to the names Sonarr or Radarr suggests after the rescan',
             ),
             new OptionSpec(
-                'auto-accept',
-                'auto_accept',
-                OptionSpec::TYPE_BOOL,
-                $bool(static fn(CliOptions $o, bool $v) => $o->setAutoAccept($v)),
-                '<bool>',
-                'Install verified output at once; off holds it in Staged Files',
+                'finished-output',
+                'finished_output',
+                OptionSpec::TYPE_STRING,
+                $string(static fn(CliOptions $o, string $v) => $o->setFinishedOutput($v)),
+                '<value>',
+                'What happens to verified output: install|always-wait|wait-when-unsure',
             ),
             new OptionSpec(
                 'write-log-file',

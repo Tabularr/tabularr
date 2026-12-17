@@ -154,12 +154,14 @@ class StagedOutputDecisions
      *
      * A row whose outputs could not all be deleted stays, so it can be rejected again.
      * With `$toTrashOnly`, which the page sends when it said the outputs go to the trash, a
-     * row whose trash is not available now stays too, and nothing of it is deleted.
+     * row whose trash is not available now stays too, and nothing of it is deleted. With
+     * `$replaced`, which a run that replaces the outputs sends, the staging run's row says the
+     * output was replaced rather than rejected.
      *
      * @param list<int> $stagedIds
      * @return Result<int> How many were rejected.
      */
-    public function reject(array $stagedIds, bool $skipOnLaterRuns, bool $toTrashOnly = false): Result
+    public function reject(array $stagedIds, bool $skipOnLaterRuns, bool $toTrashOnly = false, bool $replaced = false): Result
     {
         $rowsResult = $this->stagedOutputs->findMany($stagedIds)->log($this->resultHandler, __METHOD__);
         if ($rowsResult->isFailure()) {
@@ -215,7 +217,7 @@ class StagedOutputDecisions
                 'evaluated',
                 null,
                 JobFileEffect::Rejected,
-                StagedDecisionReport::rejected($row->report, $skipOnLaterRuns)->toJson(),
+                StagedDecisionReport::rejected($row->report, $skipOnLaterRuns, $replaced)->toJson(),
             )->log($this->resultHandler, __METHOD__);
             $this->logger->info('Rejected the staged output of ' . LogText::path($row->sourcePath), LogCategory::forClass(self::CATEGORY));
             $rejected++;

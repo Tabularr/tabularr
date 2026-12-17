@@ -116,7 +116,7 @@ final class JoinVideoPartsTest extends TestCase
         self::assertSame('Joined 2 parts into Movie (1999).mkv', $outcome->report?->summary);
     }
 
-    /** A mkvmerge warning stages the join even with Auto-accept on. */
+    /** A mkvmerge warning stages the join whatever Finished Output says. */
     public function testAWarningWaitsForALookEvenWithAutoAcceptOn(): void
     {
         $this->warnings = ["The codec's private data does not match."];
@@ -438,9 +438,9 @@ final class JoinVideoPartsTest extends TestCase
     {
         $attribute = (new \ReflectionClass(JoinVideoParts::class))->getAttributes(Task::class)[0]->newInstance();
 
-        self::assertFalse($attribute->defaults['auto_accept'] ?? null);
+        self::assertSame('always-wait', $attribute->defaults['finished_output'] ?? null);
         self::assertTrue($attribute->defaults['ask_connections_to_rescan'] ?? null);
-        self::assertSame(['skip_processed', 'include_extensions', 'auto_accept', 'ask_connections_to_rescan'], array_keys($attribute->defaults));
+        self::assertSame(['skip_processed', 'include_extensions', 'finished_output', 'ask_connections_to_rescan'], array_keys($attribute->defaults));
         self::assertSame(SearchMode::QUERY, $this->task(dryRun: false)->getDefaultSearchMode());
     }
 

@@ -9,4 +9,4 @@ use App\Web\Presenters\ViewEscape;
  *
  * @var string $stagedNoun What waits, `file` or `video`, from `StagedOutputNote::noun()`.
  */
-?>Each new <?= ViewEscape::escape($stagedNoun) ?> waits in <span class="option-name">Staged Files</span>, because <span class="option-name">Auto-accept Output</span> is off.
+?>Each new <?= ViewEscape::escape($stagedNoun) ?> waits in <span class="option-name">Staged Files</span>, because <span class="option-name">Finished Output</span> is Always Wait.

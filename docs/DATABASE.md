@@ -548,6 +548,13 @@ whose edit list starts late, and then takes that start off the file's length, an
 bit rate of that length, by V341's rule. It reads every stored video and audio track once, which takes
 well under a second on a large library.
 
+`V343FinishedOutputValues` turns the Auto-accept Output switch into Finished Output, which takes three
+values. The setting `tasks.default_auto_accept` becomes `tasks.default_finished_output`, and each
+preset, schedule, and run that holds `auto_accept` holds `finished_output` in its place, `install` for
+on and `always-wait` for off, so every stored value keeps what it did. Finished runs are included,
+because Retry and Run for Real start a new run with their options. A settings file or a preset file
+written before the step is read the same way. TASK_ENGINE.md "Staged output" has the option's rules.
+
 ### Change journal
 
 `Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write

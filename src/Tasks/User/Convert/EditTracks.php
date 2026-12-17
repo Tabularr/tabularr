@@ -36,6 +36,8 @@ use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
@@ -87,6 +89,7 @@ use App\Tasks\TrackEdit\TrackEditStartPlanner;
     keepsNoCopy        : true,
     fileHistoryRestores: true,
     stagesOutput       : true,
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
     description        : 'Audio, subtitle, and video tracks in MKV, MP4, and M4V files are reordered, removed, retagged, and given new flags. With Convert Unsupported Videos to MKV on, other videos are converted to MKV as they are edited.',
     icon               : 'fa-sliders',
     category           : 'edit',

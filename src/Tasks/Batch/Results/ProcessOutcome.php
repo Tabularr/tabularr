@@ -31,8 +31,8 @@ use App\Tasks\Staging\StagedFile;
  *
  * A staged outcome is evaluated with its verified outputs held for the user rather than
  * installed. It carries no other effect and no outputs, so nothing after an install runs
- * for it. A `reviewReason` says why a task staged an output it was unsure of, which it may
- * do with auto-accept on. See docs/TASK_ENGINE.md "Staged output".
+ * for it. A `reviewReason` says why a task staged an output it was unsure of or holds for a
+ * look, which it may do whatever Finished Output says. See docs/TASK_ENGINE.md "Staged output".
  *
  * Prefer the named constructors for the common cases, and use
  * {@see ProcessOutcomeBuilder} when a processor accumulates effects or outputs.
@@ -188,7 +188,7 @@ final readonly class ProcessOutcome
     }
 
     /**
-     * Evaluated in a live run with auto-accept off: the outputs passed verification and wait
+     * Evaluated in a live run whose Finished Output holds it: the outputs passed verification and wait
      * at their temp paths for Accept or Reject. The batch processor records them in
      * `staged_outputs` and runs none of the post-install work.
      */

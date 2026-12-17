@@ -13,8 +13,10 @@ use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
+use App\Library\FileUse\WriterHandoverRegistry;
 use App\Library\TitleTags\TitleTagTaskScope;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\Tasks\Batch\Contracts\ComparesPlannedFilesInterface;
 use App\Tasks\Batch\Contracts\PlansAtRunStartInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Processors\BatchProcessorFactory;
@@ -30,6 +32,7 @@ use App\Tasks\Execution\Support\TaskOptionApplier;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\Support\TaskTargetExpander;
 use App\Tasks\Execution\Support\WorkerBatchProgressListenerFactory;
+use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Plans\PlanInterface;
 use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\Scripts\ScriptTaskLoader;
@@ -56,6 +59,7 @@ final class BatchTaskAdapter implements ExecutableTask
         private readonly TaskTargetExpander                 $targetPathResolver,
         private readonly StaleTargetResolver                $staleTargetResolver,
         private readonly TaskPlanRegistry                   $taskPlanRegistry,
+        private readonly WriterHandoverRegistry             $writerHandoverRegistry,
         private readonly TaskOptionApplier                  $taskOptionApplier,
         private readonly JobSettingsRepository              $jobSettingsRepository,
         private readonly LoggerInterface                    $logger,
@@ -135,6 +139,7 @@ final class BatchTaskAdapter implements ExecutableTask
         $this->runOptions->setStartedBySchedule($context->belongsToASchedule());
         $this->runOptions->setTriggerSource($context->getTriggerSource());
         $this->runOptions->setRetriedJobId($context->getRetryOfJobId());
+        $this->runOptions->setReplacedStagedIds(TaskJob::replacedStagedIdsOf($context->getConfig()));
         $this->runOptions->setReadsDetailedMediaInfoFirst($context->readsDetailedMediaInfoFirst());
         $this->runOptions->setRealRunOfJobId($context->getRealRunOfJobId());
 
@@ -218,6 +223,9 @@ final class BatchTaskAdapter implements ExecutableTask
             $this->taskPlanRegistry->initialize($planDto, $entriesByResolvedPath);
             $targetPaths = array_values($resolvedPaths);
             $planSeeded = true;
+            if ($processorInterface instanceof ComparesPlannedFilesInterface) {
+                $this->writerHandoverRegistry->admitPlannedFiles($targetPaths);
+            }
         }
 
         // Re-resolve any missing file target to its current live file for the same durable

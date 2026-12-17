@@ -319,6 +319,7 @@ function paintTable(root, key) {
         const text = document.createElement("textarea");
         text.className = "control control--sm control--fit sm-edit-text";
         text.value = cue.text;
+        text.defaultValue = cue.text;
         text.rows = Math.max(1, cue.text.split("\n").length);
         text.dataset.editField = "text";
         text.dataset.actionChange = "subtitles.edit-field";
@@ -388,6 +389,7 @@ function timeField(ms, edge, number) {
     input.type = "text";
     input.className = "control control--sm control--mono sm-edit-time-input";
     input.value = formatTime(ms);
+    input.defaultValue = input.value;
     input.dataset.editField = edge;
     input.dataset.actionChange = "subtitles.edit-field";
     input.setAttribute("aria-label", `${edge === "start" ? "Start" : "End"} of cue ${number}`);

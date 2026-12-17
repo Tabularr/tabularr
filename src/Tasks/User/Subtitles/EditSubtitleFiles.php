@@ -24,6 +24,9 @@ use App\MediaProcessing\Pipeline\Services\FileInstaller;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
 use App\MediaProcessing\Subtitles\Editing\SubtitleCueEditor;
 use App\MediaProcessing\Subtitles\SubtitleBytes;
+use App\Tasks\Batch\Contracts\ClosingNoteInterface;
+use App\Tasks\Batch\Contracts\ComparesPlannedFilesInterface;
+use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\ItemResult;
@@ -32,6 +35,8 @@ use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Plans\SubtitleFilePlan;
 use App\Tasks\Staging\StagedFile;
@@ -62,6 +67,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     writesFiles          : true,
     schedulable          : Schedulable::NeedsAPlan,
     stagesOutput         : true,
+    stagedAdjustment     : new StagedAdjustment(StagedAdjustmentKind::None),
     description          : 'Subtitle files are written with the cues edited in Edit Subtitles, and the originals are copied to the trash.',
     changeVerb           : 'edited',
     icon                 : 'fa-pen',
@@ -76,7 +82,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     sharedOptions        : false,
     acceptedSharedOptions: ['check_file_use', 'ask_connections_to_rescan'],
 )]
-class EditSubtitleFiles extends AbstractBatchProcessor
+class EditSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInterface, ComparesPlannedFilesInterface, RunStartProcessorInterface
 {
     use SkipsFilesOffThePlan;
     use RefusesPlannedLineChoices;
@@ -97,6 +103,20 @@ class EditSubtitleFiles extends AbstractBatchProcessor
         private readonly HardLinkGuard             $hardLinkGuard,
     ) {
         parent::__construct($config, $logger, $resultHandler);
+    }
+
+    /** Forgets the files the run before left because they changed. */
+    #[\Override]
+    public function beforeRun(array $files, ?\Closure $report = null): void
+    {
+        $this->forgetChangedFiles();
+    }
+
+    /** Names the files the run left because they changed after Edit Subtitles read them. */
+    #[\Override]
+    public function closingNote(): string
+    {
+        return $this->changedFilesNote();
     }
 
     #[\Override]
@@ -140,6 +160,10 @@ class EditSubtitleFiles extends AbstractBatchProcessor
         $claim = $this->claimFileForMutation($taskRunFile);
         if ($claim->isFailureOrNoOp()) {
             return $claim;
+        }
+        $changed = $this->changedOnceHeld($this->planAdmission, $realPath, LogChannel::SUBTITLE_PLAN);
+        if ($changed !== null) {
+            return $changed;
         }
 
         // The install writes over the subtitle where it stands, so the hard link policy runs

@@ -21,6 +21,8 @@ use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
@@ -35,6 +37,7 @@ use DI\NotFoundException;
     schedulable  : Schedulable::RepeatsEveryRun,
     triggerable  : Triggerable::Yes,
     stagesOutput : true,
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
     description  : 'Video files are remuxed without re-encoding. Each file keeps its container, so an MP4 stays an MP4.',
     changeVerb   : 'remuxed',
     icon         : 'fa-shuffle',

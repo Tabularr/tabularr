@@ -59,7 +59,7 @@ A checked subtitle that a filter hides stays checked, but actions skip it. The l
 
 The bar above the list has the actions. Each opens a second step that shows the result before anything changes.
 
-In the second step, a click anywhere on a subtitle in the list on the left shows its result in the panel beside it, except a click on its checkbox, which only includes the subtitle in the action or leaves it out. A subtitle you left out shows no result. The chips above a result show or hide kinds of cues, and *Only with changes* hides the subtitles that won't change. Both only change what you see: a line says how many are hidden, and a hidden change still applies.
+In the second step, a click anywhere on a subtitle in the list on the left shows its result in the panel beside it, except a click on its checkbox, which only includes the subtitle in the action or leaves it out. A subtitle you left out shows no result. The chips after *Show* above a result show or hide kinds of cues, each with an eye that is open while its cues show and crossed while they are hidden, and *Only with changes* hides the subtitles that won't change. Both only change what you see: a line says how many are hidden, and a hidden change still applies.
 
 | Action | What it does |
 |---|---|
@@ -94,6 +94,14 @@ The *Clean* and *Fix* steps show each change, and you can take one back or make 
 
 The run takes every one of these choices with the step's options. *Clear the Choices and Edits* in the *Clean* step takes them all back for the subtitle shown.
 
+### Close with unsaved edits
+
+Your choices and edits, and the cues you change in *Edit*, wait until you apply them. Esc or *Close* on a step that holds any asks first: *Discard Edits* closes the dialog and drops them, and *Keep Editing* takes you back to where you were. Esc in a text box only leaves the box, and in a cue's box of *Edit* it also puts back what the box held.
+
+### Save again soon after
+
+A save writes a file only while its size and modified time are what the dialog read, so you can save a second edit of the same file a moment after the first. A file that another program changed after the dialog read it is left as it is, and the task monitor and the toast name it and tell you to open it in *Edit Subtitles* again, so your edits never land on text you did not see.
+
 ### Edit cues
 
 *Edit* opens a table of the cues of one SRT or ASS file at a time, beside the video. Change a cue's start, end, or text in its box, which takes the change when you leave the box or press Enter in a time. The buttons above the table act on the cue you are in:
@@ -114,7 +122,7 @@ Under its rows, *Label* lists the number, start time, and text of each cue of th
 
 The options of *Clean* and *Fix* are those of their tasks, and the result updates as you change one, while the options panel stays scrolled where it was. An option under a master switch, such as *Merge Fast Cues* under *Merge and Split Cues*, is folded away while its master switch is off, and so is *More Options* when every option in it is, as for *Clean* while *Advertisements* is off. A button that would do nothing is turned off, with the reason when you point at it: *Apply* while no checked subtitle would change, as for a subtitle that needs no cleaning, and a chip whose kind of cue has none to show.
 
-With {setting:tasks.default_auto_accept} off, a note beside *Apply* says each new file will wait in [Staged Files](/manual/tasks/staged-files). An action that writes no new file, such as a *Label* change in an MKV, takes effect at once.
+With {setting:tasks.default_finished_output} at *Always Wait*, a note beside *Apply* says each new file will wait in [Staged Files](/manual/tasks/staged-files). An action that writes no new file, such as a *Label* change in an MKV, takes effect at once.
 
 ### Watch the result
 
