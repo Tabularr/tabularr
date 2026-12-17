@@ -312,6 +312,10 @@ All notable changes to this project are documented here. The format follows
   The Find tasks and every other task that writes no files look each file up as they reach it, so a
   run over a library of up to 100,000 files uses about 100 MB less memory and finishes a few seconds
   sooner.
+- **Tasks — A task that reports by season or title uses less memory on a large library.** Find Mixed
+  Release Groups, Find Mixed Resolution, and the other tasks whose results are grouped by season or
+  title now group a run's files without a separate record for each file, so a run over 338,529 files
+  takes about 110 MB less memory at its peak, and the grouping takes less time.
 - **Tasks — Finished Output replaces Auto-accept Output and adds Wait When Unsure.** Install, the
   default, puts a verified new file in place of the original at once, and Always Wait keeps it in
   Staged Files until you accept or reject it, as on and off did. Wait When Unsure installs a new file
