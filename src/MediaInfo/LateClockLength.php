@@ -28,6 +28,12 @@ use App\Streaming\SourceFacts;
  * of that line. A length that already counts from the start meets that only when a subtitle track
  * runs on past the last picture and sound by the start less that margin or more. A file whose
  * tracks give no delay, or no length, keeps what MediaInfo gave.
+ *
+ * MediaInfo gives an MP4 whose edit list starts late, as one that holds 2 minutes of film from 10
+ * minutes on, no delay at all, and 12:00 as its length and as each of its tracks' lengths. It gives
+ * the start and each track's own length only as the track's source delay, in milliseconds, and its
+ * source length, so a track with no delay takes those first, and the rule above then reads the file
+ * as it reads the MKV.
  */
 final class LateClockLength
 {
@@ -37,6 +43,16 @@ final class LateClockLength
     /** Takes the start off the file's length and its subtitle tracks' lengths when they count from 0 of its clock. */
     public static function apply(MediaInfoRecordBuilder $record): void
     {
+        $record->setVideoTracks(array_map(static function (MediaInfoVideo $track): MediaInfoVideo {
+            $times = self::sourceTimes($track);
+
+            return $times === null ? $track : $track->withSourceTimes(...$times);
+        }, $record->videoTracks));
+        $record->setAudioTracks(array_map(static function (MediaInfoAudio $track): MediaInfoAudio {
+            $times = self::sourceTimes($track);
+
+            return $times === null ? $track : $track->withSourceTimes(...$times);
+        }, $record->audioTracks));
         $general = $record->general;
         $start = self::start($record->videoTracks, $record->audioTracks);
         $span = self::longest($record->videoTracks, $record->audioTracks);
@@ -52,6 +68,47 @@ final class LateClockLength
                 : $track,
             $record->textTracks,
         ));
+    }
+
+    /**
+     * The start and the length of the track's source, which MediaInfo gives as `Source_Delay` in
+     * milliseconds and `Source_Duration` in seconds, as the arguments of the track's
+     * `withSourceTimes()`, or null when MediaInfo gives the track a delay of its own, or no source
+     * delay that is a finite number. A track with no such source length keeps its own length.
+     *
+     * @return array{float, ?string, ?float}|null
+     */
+    private static function sourceTimes(MediaInfoVideo|MediaInfoAudio $track): ?array
+    {
+        if ($track->delay !== null) {
+            return null;
+        }
+        $delayMs = self::number($track->extra['Source_Delay'] ?? $track->misc['Source_Delay'] ?? null);
+        if ($delayMs === null) {
+            return null;
+        }
+        $length = self::number($track->misc['Source_Duration'] ?? $track->extra['Source_Duration'] ?? null);
+        $source = $track->extra['Source_Delay_Source'] ?? $track->misc['Source_Delay_Source'] ?? null;
+
+        return [
+            $delayMs / 1000,
+            is_string($source) && trim($source) !== '' ? trim($source) : $track->delaySource,
+            $length !== null && $length > 0 ? $length : $track->duration,
+        ];
+    }
+
+    /** A finite number MediaInfo wrote as text or as a number, or null for anything else. */
+    private static function number(mixed $value): ?float
+    {
+        if (is_int($value) || is_float($value)) {
+            $number = (float) $value;
+        } elseif (is_string($value) && is_numeric(trim($value))) {
+            $number = (float) trim($value);
+        } else {
+            return null;
+        }
+
+        return is_finite($number) ? $number : null;
     }
 
     /**

@@ -515,9 +515,11 @@ All notable changes to this project are documented here. The format follows
   the file stopped. A scan now leaves a file that is still being written as it was, as a task leaves
   one, and queues a scan of its folder that reads it two minutes after the copy ends, unless the
   folder watcher or a page reads it first. A new file still being copied into a library is listed
-  once its copy ends. When a file changes under an open player, the player says what happened to
-  it, as in "The file changed on disk after the player opened it. Open it again to play it as it is
-  now.", where it went blank or said that a trashed copy was no longer available.
+  once its copy ends. A copy that goes on for long, as a recording does, is looked at less often the
+  longer it lasts, at least once every 16 minutes, and a file in a library's own folder is scanned
+  alone rather than with its whole library. When a file changes under an open player, the player says
+  what happened to it, as in "The file changed on disk after the player opened it. Open it again to
+  play it as it is now.", where it went blank or said that a trashed copy was no longer available.
 - **Library — Long Name Handling cuts the titles of a file of several episodes as Sonarr does.** When
   the name of a file that holds two or more episodes was too long, Long Name Handling cut the end of
   the joined titles, as in `Pilot + The Second Ti...`, so Tabularr and Sonarr gave the file different
@@ -637,11 +639,18 @@ All notable changes to this project are documented here. The format follows
   until its check runs again, which happens by itself while Check New Subtitles Against the Audio is
   For Every New Subtitle. An MKV that FFmpeg cut out of a longer recording also keeps the length it
   plays for, where its length counted the recording's start too, so 9:35 of film read 19:35 in the
-  Duration column, in Edit Subtitles, in the check of New Subtitles, and in a match. The update
-  corrects the lengths Tabularr already keeps. A task no longer waits two minutes after such a file
+  Duration column, in Edit Subtitles, in the check of New Subtitles, and in a match, and its bit rate,
+  which is its size over its length, was counted over 19:35 too. The update corrects the lengths and
+  the bit rates Tabularr already keeps. A task no longer waits two minutes after such a file
   changes, taking it for a file still being copied. Extract Subtitles writes the subtitles of such an
   MKV from 0:00, because Plex, Jellyfin, and mpv show a subtitle file beside a video from 0:00, and
-  each line of a file that kept the recording's clock showed 10 minutes late or not at all.
+  each line of a file that kept the recording's clock showed 10 minutes late or not at all. An MP4
+  whose edit list starts late, as a cutting or remuxing tool writes one that holds 2 minutes of film
+  from 10 minutes on, keeps the length of its film too, 2:00 rather than 12:00, and its tracks show
+  where they start in their *Delay*, which MediaInfo gives such a file only as the start of its
+  source. A video whose fast MediaInfo read gave its picture no *Delay* waits for its *Detailed
+  MediaInfo* in a rename by `{general.duration}` and in a filter on its length, as it waits for a
+  delay.
 - **UI — An MP4 or a MOV with a still picture before its film plays the film.** A video whose first
   video track is a picture, such as a cover stored in front of the film, could not be previewed. The
   player now plays the film, and moves to the moment you choose in it, also when the cover is kept

@@ -93,7 +93,9 @@ repository stores an empty `misc` as NULL. The parser keeps the source language 
 normalized ISO-2 value; `und` becomes null. Both parsers hand the record to `LateClockLength`,
 which takes the start of a clock that starts 0.5 seconds or more from 0 off the file's length and
 its subtitle tracks' lengths when the file's length holds that start and its longest video or audio
-track, as ffmpeg writes the length of an MKV cut out of a longer recording.
+track, as ffmpeg writes the length of an MKV cut out of a longer recording. A video or audio track
+that MediaInfo gives no delay takes its `Source_Delay`, in milliseconds, and its `Source_Duration`
+first, which is how MediaInfo gives the start of an MP4 whose edit list starts late.
 
 `MediaInfoRepository` replaces a record and its track rows in one transaction. It also
 relinks those rows to a new `media_file_id` when a move or rename retains the file's

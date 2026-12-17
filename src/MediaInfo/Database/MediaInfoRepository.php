@@ -571,7 +571,7 @@ class MediaInfoRepository
             return $audio;
         }
         $video = $this->runner->fetchAll(
-            'SELECT format, hdr_format, frame_count
+            'SELECT format, hdr_format, frame_count, delay
                FROM mediainfo_video_tracks WHERE media_file_id = :media_file_id ORDER BY stream_kind_order, stream_order, id',
             [':media_file_id' => [$mediaFileId, SQLITE3_INTEGER]],
             'fastReadTracks.video',

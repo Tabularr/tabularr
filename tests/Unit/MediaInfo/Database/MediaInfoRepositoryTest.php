@@ -1647,7 +1647,7 @@ final class MediaInfoRepositoryTest extends TestCase
                 ['format' => 'DTS', 'format_commercial_if_any' => '', 'channel_layout' => '', 'service_kind' => ''],
                 ['format' => 'AC-3', 'format_commercial_if_any' => 'Dolby Digital', 'channel_layout' => 'L R C LFE Ls Rs', 'service_kind' => 'CM'],
             ],
-            'video' => [['format' => 'HEVC', 'hdr_format' => 'Dolby Vision', 'frame_count' => '']],
+            'video' => [['format' => 'HEVC', 'hdr_format' => 'Dolby Vision', 'frame_count' => '', 'delay' => '']],
             'unreadable' => false,
         ], self::assertSucceeded($this->repo->fastReadTracks($id)));
     }

@@ -134,7 +134,7 @@ A scan takes a file whose size and modified time match the library's record as u
 
 ### A file still being copied is read once the copy ends
 
-A scan that finds a file still being copied into a library, or copied over a file that is already there, leaves it as it was. A new file is not listed yet, and a file that is being copied over keeps its row, so a video that plays it plays on. The scan's last line says how many files it left. About two minutes after the copy ends, a scan of the file's folder reads it, unless *Monitor for Changes* or {setting:ui.check_file} has had it read already. Tabularr tells a copy from a finished file by its end, which does not play yet, or by its size, which grows while Tabularr looks at it.
+A scan that finds a file still being copied into a library, or copied over a file that is already there, leaves it as it was. A new file is not listed yet, and a file that is being copied over keeps its row, so a video that plays it plays on. The scan's last line says how many files it left. About two minutes after the copy ends, a scan of the file's folder reads it, unless *Monitor for Changes* or {setting:ui.check_file} has had it read already. A copy that goes on for long, as a recording does, is looked at less often the longer it lasts, at least once every 16 minutes, so the file can be read up to 16 minutes after its copy ends. Tabularr tells a copy from a finished file by its end, which does not play yet, or by its size, which grows while Tabularr looks at it.
 
 ### A library waits for its first scan to start
 

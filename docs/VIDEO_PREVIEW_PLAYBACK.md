@@ -477,18 +477,20 @@ session's `.source` file for the restarts.
   less the start already, as `LateClockLength` does, so its last cue lies past it too, and only a
   length read without the tracks' starts loses the start here. An MP4's list follows its edit
   list, so a shifted MP4 plays by the guess. An MP4 plays for the length ffprobe gives it, which
-  runs from its first picture or sound, because MediaInfo counts the Duration of an MP4 whose edit
-  list starts late from 0 and gives its tracks no delay, so `LateClockLength` leaves it: 610.146
-  seconds for a film of 600.125 seconds after an empty edit of 10 seconds. Where ffprobe gives no
-  length, such an MP4 plays for its Duration less the start.
+  runs from its first picture or sound, and never for more than its Duration. MediaInfo counts the
+  Duration of an MP4 whose edit list starts late from 0, 610.146 seconds for a film of 600.125
+  seconds after an empty edit of 10 seconds, and gives its tracks no delay, so a MediaInfo read takes
+  the start and each track's length from the tracks' source delays and source lengths, and
+  `LateClockLength` then takes the start off the Duration, as it does an MKV's. Where ffprobe gives no
+  length, such an MP4 plays for its Duration.
 - A browser plays a file from its serve URL on the file's own clock: Chrome opened an MKV cut at
   10:00 at 10:00 of a 30:00 time bar, and an MP4 whose edit list starts at 10 seconds at 0:09.98. So
   `/ui/files/{id}/mediainfo` carries `starts_far_from_zero`, which the earliest delay of the file's
   video and sound tracks in its MediaInfo says, and `decideVideoPlayback()` streams such a file
   rather than play it directly. Where MediaInfo gives no track delay, `SourceProbe` answers, one
-  ffprobe of the file's header as a session starts with. A fast read of MediaInfo keeps no delays,
-  Detailed MediaInfo set to Fast Scan Only leaves every file so, and MediaInfo gives no delay to an
-  MP4 whose edit list starts late in either read, so this is the rule for such files. A file the
+  ffprobe of the file's header as a session starts with. A fast read of MediaInfo can leave the delays
+  empty, Detailed MediaInfo set to Fast Scan Only leaves such a file so, and a file MediaInfo has not
+  read yet has none, so this is the rule for such files. A file the
   player cannot open is said to start at 0, and the stream that opens it then says why.
 
 The clock of a transport stream counts 2^33 ticks of 90 kHz and starts again at 0 after about 26.5
