@@ -6109,7 +6109,7 @@
         },
         "38fe7369": {
             "label": "Convert Embedded Picture Subtitles to SRT Files",
-            "description": "The PGS subtitle tracks inside a video are read as text and written as SRT files beside it, which wait in Staged Files for a person to check.",
+            "description": "The PGS and VobSub subtitle tracks inside a video are read as text and written as SRT files beside it, which wait in Staged Files for a person to check.",
             "notice": "",
             "category": "subtitles",
             "labels": [
@@ -6234,12 +6234,12 @@
             ],
             "own_skips": [
                 {
-                    "reason": "The video has no PGS subtitle track",
-                    "when": "The video has no PGS subtitle track."
+                    "reason": "The video has no picture subtitle track",
+                    "when": "The video has no picture subtitle track."
                 },
                 {
-                    "reason": "No PGS subtitle track of the video can be converted",
-                    "when": "No PGS track of the video can be read: its language has no installed model, it is tagged undetermined, *Track Languages to Convert* leaves it out, or an SRT file of its name is already beside the video. A line for each track says which."
+                    "reason": "No picture subtitle track of the video can be converted",
+                    "when": "No picture subtitle track of the video can be read: its language has no installed model, it is tagged undetermined, *Track Languages to Convert* leaves it out, it is a DVB subtitle, or an SRT file of its name is already beside the video. A line for each track says which."
                 },
                 {
                     "reason": "The stored media information is older than the file",
@@ -21597,7 +21597,7 @@
                 },
                 {
                     "reason": "Every undetermined subtitle track is a picture subtitle Tabularr cannot read",
-                    "when": "Each undetermined subtitle track is a picture subtitle Tabularr cannot read: a VobSub or DVB track, or a PGS track while Tesseract or its models are not installed on Settings, Media Tools. Edit Tracks sets its language by hand."
+                    "when": "Each undetermined subtitle track is a picture subtitle Tabularr cannot read: a DVB track, a VobSub track of a file other than MKV, or a PGS or VobSub track while Tesseract or its models are not installed on Settings, Media Tools. Edit Tracks sets its language by hand."
                 },
                 {
                     "reason": "Tabularr is not sure of the language of any undetermined subtitle track",

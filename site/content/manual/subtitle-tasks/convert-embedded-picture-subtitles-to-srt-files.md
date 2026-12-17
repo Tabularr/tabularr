@@ -1,6 +1,6 @@
 ---
 title: Convert Embedded Picture Subtitles to SRT Files
-description: Convert Embedded Picture Subtitles to SRT Files reads the PGS subtitle tracks of a Blu-ray video as text and writes them as SRT files beside the video, which wait in Staged Files for you to check.
+description: Convert Embedded Picture Subtitles to SRT Files reads the PGS subtitle tracks of a Blu-ray video and the VobSub subtitle tracks of a DVD video as text and writes them as SRT files beside the video, which wait in Staged Files for you to check.
 order: 24
 covers:
   - task:38fe7369
@@ -12,11 +12,11 @@ help:
 
 ## When to use it
 
-Reach for it when a video's only subtitles are PGS tracks, the pictures of text a Blu-ray carries, and you want a text subtitle: one a TV plays without making the server transcode the video, that you can search and correct, or that {task:4b48ea81} and {task:a5f62764} can work on. The SRT file goes beside the video and the PGS track stays in it.
+Reach for it when a video's only subtitles are pictures of text, the PGS tracks a Blu-ray carries or the VobSub tracks a DVD carries, and you want a text subtitle: one a TV plays without making the server transcode the video, that you can search and correct, or that {task:4b48ea81} and {task:a5f62764} can work on. The SRT file goes beside the video and the picture track stays in it.
 
 ## What it does
 
-A PGS track holds each line of a subtitle as a picture, and a player draws the picture over the video. Tabularr reads the text in each picture with Tesseract, an open source text reader, which reads each language with a model of that language. Tesseract misreads some letters, so the task repairs the mistakes it makes most often, such as a capital I read as `l` or `|` and a music note read as another sign, and every SRT file it writes waits in [Staged Files](/manual/tasks/staged-files) for you to read before it takes its place.
+A PGS or VobSub track holds each line of a subtitle as a picture, and a player draws the picture over the video. Tabularr reads the text in each picture with Tesseract, an open source text reader, which reads each language with a model of that language. Tesseract misreads some letters, so the task repairs the mistakes it makes most often, such as a capital I read as `l` or `|` and a music note read as another sign, and every SRT file it writes waits in [Staged Files](/manual/tasks/staged-files) for you to read before it takes its place.
 
 Measured on real English Blu-ray subtitles, about one cue in 25 still needs a correction after the repairs, mostly a word Tesseract read wrong. *Open in Edit Subtitles* on the Staged Files row opens the file in the *Edit* step of Edit Subtitles, where you correct those cues before you accept it.
 
@@ -24,9 +24,9 @@ Measured on real English Blu-ray subtitles, about one cue in 25 still needs a co
 
 <!-- task:summary 38fe7369 -->
 
-1. It looks in the library database for videos with a PGS track.
-2. It reads the video's subtitle tracks, a Matroska file with mkvmerge and a Blu-ray transport stream from FFprobe's subtitle streams, and keeps each PGS track in a language of *Track Languages to Convert*.
-3. It leaves a track it cannot read with a line that says why: a track tagged undetermined, a language Tabularr has no model of, a language whose model is not installed, or a track whose SRT file would take the name of a subtitle file already beside the video.
+1. It looks in the library database for videos with a PGS, VobSub, or DVB track.
+2. It reads the video's subtitle tracks, a Matroska file with mkvmerge and a Blu-ray transport stream from FFprobe's subtitle streams, and keeps each PGS track, and each VobSub track of a Matroska file, in a language of *Track Languages to Convert*.
+3. It leaves a track it cannot read with a line that says why: a DVB track, a VobSub track of a file other than Matroska, a track tagged undetermined, a language Tabularr has no model of, a language whose model is not installed, or a track whose SRT file would take the name of a subtitle file already beside the video.
 4. It extracts each track it reads and draws every cue of it on black, which is how Tesseract reads subtitles best.
 5. It reads every cue with Tesseract and the model of the track's language, repairs the text, and leaves out a cue in which Tesseract read no text, which the task monitor counts.
 6. It writes the cues as an SRT file named after the video, the language, and the track's kind, such as `Movie (2020).en.srt` or `Movie (2020).en.forced.srt`, and holds it in Staged Files, whatever *Finished Output* says.
@@ -49,13 +49,13 @@ It needs Tesseract and the model of each language it reads, which {page:Settings
 
 ### Track Languages to Convert
 
-Only PGS tracks in these languages are read. Left blank, which is the default, every language Tabularr has a model of is read, and a track in another language is named in the task monitor with the reason.
+Only picture subtitle tracks in these languages are read. Left blank, which is the default, every language Tabularr has a model of is read, and a track in another language is named in the task monitor with the reason.
 
 ## What it skips
 
 <!-- task:skips 38fe7369 -->
 
-A track tagged undetermined is left, because Tabularr does not know which model to read it with. {task:de89cee9} reads the language of a PGS track first, and a later run of this task then reads it.
+A track tagged undetermined is left, because Tabularr does not know which model to read it with. {task:de89cee9} reads the language of a PGS or VobSub track first, and a later run of this task then reads it.
 
 ## What overrides it
 
@@ -71,11 +71,15 @@ Tesseract reports no italics, so a line the picture shows in italics is written 
 
 ### Chinese, Japanese, and Arabic are not read
 
-Tesseract reads too few cues of these languages right for the result to be worth checking, so Tabularr has no model of them, and a track in one of them is left with its reason.
+Tabularr has no model of these languages, so a track in one of them is left with its reason.
 
-### A VobSub or DVB track is not read
+### A DVB track is not read
 
-Only Blu-ray's PGS tracks are read. A DVD's VobSub tracks and a TV recording's DVB tracks are pictures too, and they are left as they are.
+A TV recording's DVB subtitles are pictures too, but Tesseract misreads their dashes and dots more often than those of a Blu-ray or a DVD, so a DVB track is left with a line that says so.
+
+### A VobSub track is read only from a Matroska file
+
+mkvextract writes a VobSub track as the two files Tabularr reads, an `.idx` index and a `.sub` file of pictures, and FFmpeg writes neither, so a VobSub track in another container, such as an MP4 file, is left with its reason.
 
 ### A cue at the top and one at the bottom become one cue
 
