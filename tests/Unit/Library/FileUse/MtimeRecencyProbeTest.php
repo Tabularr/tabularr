@@ -425,6 +425,7 @@ final class MtimeRecencyProbeTest extends TestCase
     private function probeWithCompleteness(
         MediaCompletenessInspector $inspector,
         ?Config $config = null,
+        ?\Closure $pause = null,
     ): MtimeRecencyProbe {
         /** @var MediaFileRepository&MockObject $repository */
         $repository = self::createStub(MediaFileRepository::class);
@@ -438,6 +439,7 @@ final class MtimeRecencyProbeTest extends TestCase
             self::createStub(LoggerInterface::class),
             $inspector,
             $config,
+            $pause ?? static function (float $seconds): void {},
         );
     }
 
@@ -474,6 +476,70 @@ final class MtimeRecencyProbeTest extends TestCase
         self::assertStringContainsString('will not decode', $verdict->reason);
         self::assertStringContainsString('still being written', $verdict->reason);
         self::assertSame(FileUseCause::IncompleteTail, $verdict->cause);
+    }
+
+    /**
+     * A file whose end decodes is still being written when it grew while the end was decoded,
+     * as a transport stream still being copied does, whose header names no length, so the end
+     * that is there decodes as an end.
+     */
+    public function testAHotFileThatGrowsWhileItsEndIsDecodedIsStillBeingWritten(): void
+    {
+        $this->ageFileBy(30);
+
+        $verdict = $this->probeWithCompleteness(CompletenessInspectors::decodingWhileTheFileGrows($this->file))->probe($this->file);
+
+        self::assertSame(FileUseState::InUse, $verdict->state);
+        self::assertSame(FileUseCause::IncompleteTail, $verdict->cause);
+        self::assertStringContainsString('grew while it was read, so it is still being written', $verdict->reason);
+    }
+
+    /**
+     * A copy that writes less often than its end takes to decode, as a slow one over a network
+     * does, is seen by a second look once the file has been quiet for the look's seconds.
+     */
+    public function testAFileWrittenJustNowThatGrowsBeforeTheSecondLookIsStillBeingWritten(): void
+    {
+        $this->ageFileBy(0);
+        $waited = [];
+        $pause = function (float $seconds) use (&$waited): void {
+            $waited[] = $seconds;
+            file_put_contents($this->file, 'MORE', FILE_APPEND);
+        };
+
+        $verdict = $this->probeWithCompleteness(CompletenessInspectors::reportingComplete(), null, $pause)->probe($this->file);
+
+        self::assertSame(FileUseState::InUse, $verdict->state);
+        self::assertSame(FileUseCause::IncompleteTail, $verdict->cause);
+        self::assertCount(1, $waited);
+        self::assertGreaterThan(0.0, $waited[0]);
+        self::assertLessThanOrEqual(MtimeRecencyProbe::QUIET_SECONDS + 1.0, $waited[0]);
+    }
+
+    /** A file whose last write was just now and that stays as it was through the look is complete. */
+    public function testAFileWrittenJustNowThatStaysQuietIsReleased(): void
+    {
+        $this->ageFileBy(0);
+        $looks = 0;
+        $pause = static function (float $seconds) use (&$looks): void {
+            $looks++;
+        };
+
+        $verdict = $this->probeWithCompleteness(CompletenessInspectors::reportingComplete(), null, $pause)->probe($this->file);
+
+        self::assertSame(FileUseState::Free, $verdict->state);
+        self::assertSame(1, $looks);
+    }
+
+    /** A file quiet for longer than the look's seconds is not looked at again. */
+    public function testAFileQuietForLongerThanTheLookIsNotLookedAtAgain(): void
+    {
+        $this->ageFileBy(MtimeRecencyProbe::QUIET_SECONDS + 1);
+        $pause = static function (float $seconds): void {
+            self::fail('A file quiet for longer than the look waits for nothing.');
+        };
+
+        self::assertSame(FileUseState::Free, $this->probeWithCompleteness(CompletenessInspectors::reportingComplete(), null, $pause)->probe($this->file)->state);
     }
 
     /**

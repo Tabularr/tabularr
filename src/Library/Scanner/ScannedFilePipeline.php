@@ -40,6 +40,7 @@ use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRemovalRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaWriteTransaction;
+use App\Library\FileUse\FileStillWritten;
 use App\Library\Identity\MediaIdentityPurgeRepository;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemIdentityResolver;
@@ -204,6 +205,7 @@ class ScannedFilePipeline
         private readonly ?OwedHandoverRepository $owedHandovers = null,
         private readonly ?FileNameIndexPause $fileNameIndexPause = null,
         private readonly ?RenumberedFileAnswers $renumberedAnswers = null,
+        private readonly ?FileStillWritten $stillWritten = null,
     ) {
         $this->volumeSettleWait = $volumeSettleWait ?? VolumeSettleWait::system();
         $this->rowUpdatePublisher = new NullRowUpdatePublisher();
@@ -977,6 +979,9 @@ class ScannedFilePipeline
         $this->logger->verbose('Slow path for: ' . LogText::path($filePath), LogChannel::LIBRARY_SCAN);
 
         \assert($classification->scannedFile !== null);
+        if ($this->leavesWhileWritten($classification->class, $filePath, $state)) {
+            return;
+        }
         // A rename, move, relink, or change can name a title or an item a pending new file
         // creates, so those files are written first. See writeNewFiles().
         if ($classification->class !== FileClass::New) {
@@ -1046,6 +1051,27 @@ class ScannedFilePipeline
         }
 
         $this->insertNewFile($scanned, $state);
+    }
+
+    /**
+     * Whether a new or changed file is left as it is, because it is still being written, as a
+     * task defers such a file. A file copied over a library file keeps its row, so a player open
+     * on it plays on, and a new one gets no row yet. The path was counted as seen, so no row is
+     * marked missing, and the scan after the write reads the file as new or changed.
+     */
+    private function leavesWhileWritten(FileClass $class, string $filePath, ScanState $state): bool
+    {
+        if ($this->stillWritten === null || ($class !== FileClass::New && $class !== FileClass::Changed)) {
+            return false;
+        }
+        $verdict = $this->stillWritten->check($filePath);
+        if ($verdict === null) {
+            return false;
+        }
+        $state->incrementStillWritten($filePath);
+        $this->logger->info('Left as it is until it is written, because it is ' . $verdict->describe() . ': ' . LogText::path($filePath), LogChannel::LIBRARY_SCAN);
+
+        return true;
     }
 
     /**

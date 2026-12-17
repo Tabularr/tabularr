@@ -133,6 +133,12 @@ final readonly class MediaInfoText
         );
     }
 
+    /** A copy holding the track's length in seconds, which {@see \App\MediaInfo\LateClockLength} sets. */
+    public function withDuration(?float $duration): self
+    {
+        return clone($this, ['duration' => $duration]);
+    }
+
     /**
      * A copy holding `$misc`, which the parser works out once the columns are filled.
      *

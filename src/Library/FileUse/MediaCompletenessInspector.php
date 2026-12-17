@@ -15,6 +15,8 @@ use App\Core\Process\PosixTimeout;
 use App\Core\Process\ToolInputFormats;
 use App\Core\Process\ToolPathResolver;
 use App\Core\Utils\ProcessUtils;
+use App\Streaming\MatroskaKeyframeIndex;
+use App\Streaming\SourceFacts;
 
 /**
  * Asks the file itself whether its tail is there, by decoding the last second.
@@ -51,6 +53,17 @@ use App\Core\Utils\ProcessUtils;
  * `video:0KiB audio:0KiB`, which ffmpeg also phrases as an empty output file, is the one
  * signal that holds across MKV, MP4 in either atom layout, and FLAC.
  *
+ * `-sseof` seeks back from the length ffmpeg reads, added to the time the file's clock starts at.
+ * ffmpeg writes the length of an MKV whose clock starts far from 0 on that clock, from 0, so an MKV
+ * it cut out of a longer recording at 10 minutes says 19:35 for 9:35 of film, and the seek lands
+ * 10 minutes past its end, where nothing decodes. mkvmerge writes the length of the same film as
+ * 9:35, and the two read the same to ffmpeg. When the last second of an MKV that starts far from 0
+ * decodes nothing, its Cues tell them apart, as the player's {@see \App\Streaming\HlsSessionManager}
+ * does: Cues that end within the length mean the length counts from 0, and the last second before
+ * that length is decoded once more, which counts as a second probe of the run, and with no probe
+ * left the verdict is unknown. A copy still being
+ * written has no Cues yet, because ffmpeg and mkvmerge write them last, so it stays incomplete.
+ *
  * The blind spot is a container an encoder is writing now, whose header carries no duration.
  * It reads as complete, because its end is whatever exists so far and that decodes. A growing
  * MKV probed mid-write returned `video:9KiB audio:161KiB`. This probe therefore answers for a
@@ -71,6 +84,9 @@ final class MediaCompletenessInspector
         'mkv', 'mp4', 'm4v', 'avi', 'mov', 'wmv', 'ts', 'm2ts', 'mpg', 'mpeg', 'webm', 'flv',
         'mp3', 'flac', 'm4a', 'aac', 'ogg', 'opus', 'wav', 'wma', 'alac', 'aiff',
     ];
+
+    /** ffmpeg's line for its input's length and the time its clock starts at. */
+    private const string LENGTH_AND_START = '/Duration: (\d+):(\d{2}):(\d{2}(?:\.\d+)?), start: (-?\d+(?:\.\d+)?)/';
 
     /** ffmpeg's own words when the decoder produced nothing at all. */
     private const string EMPTY_OUTPUT_MARKER = 'Output file is empty';
@@ -94,10 +110,11 @@ final class MediaCompletenessInspector
     private readonly bool $isWindows;
 
     public function __construct(
-        private readonly CommandExecutor  $commandExecutor,
-        private readonly ToolPathResolver $toolPaths,
-        private readonly LoggerInterface  $logger,
-        ?HostPlatform                     $platform = null,
+        private readonly CommandExecutor       $commandExecutor,
+        private readonly ToolPathResolver      $toolPaths,
+        private readonly LoggerInterface       $logger,
+        private readonly MatroskaKeyframeIndex $keyframeIndex,
+        ?HostPlatform                          $platform = null,
     ) {
         $this->platform = $platform ?? HostPlatform::current();
         $this->isWindows = $this->platform->isWindows();
@@ -137,8 +154,29 @@ final class MediaCompletenessInspector
         }
 
         $this->probesSpent++;
+        $verdict = $this->decodeFrom($path, null);
+        if ($verdict[0] !== CompletenessVerdict::Incomplete || ($seek = $this->endOfALengthFromZero($path, $verdict[1])) === null) {
+            return $verdict[0];
+        }
+        // Without a probe left, the empty tail says nothing, because the length counts from 0.
+        if ($this->probesSpent >= SettingsRegistry::FILE_USE_COMPLETENESS_PROBES_PER_RUN) {
+            return CompletenessVerdict::Unknown;
+        }
+        $this->logger->debug('The length of ' . LogText::path($path) . ' counts from 0 of a clock that starts far from it, so its last second is decoded at ' . sprintf('%.3F', $seek) . ' s.', LogCategory::forClass(self::class));
+        $this->probesSpent++;
 
-        $result = $this->commandExecutor->execute($this->command($path));
+        return $this->decodeFrom($path, $seek)[0];
+    }
+
+    /**
+     * Decodes the file's last second, from `-sseof -1`, or from $seek seconds after the start of
+     * its clock, and answers the verdict with ffmpeg's output.
+     *
+     * @return array{CompletenessVerdict, string}
+     */
+    private function decodeFrom(string $path, ?float $seek): array
+    {
+        $result = $this->commandExecutor->execute($this->command($path, $seek));
         $output = $result['output'];
 
         if (
@@ -146,7 +184,7 @@ final class MediaCompletenessInspector
             || PosixTimeout::timedOut($this->platform, $result['exitCode'], $result['seconds'], SettingsRegistry::FILE_USE_COMPLETENESS_TIMEOUT_SECONDS)
         ) {
             $this->logger->debug('Probe timed out for ' . LogText::path($path) . '.', LogCategory::forClass(self::class));
-            return CompletenessVerdict::Unknown;
+            return [CompletenessVerdict::Unknown, $output];
         }
 
         // Another hand, such as the OOM killer, ended ffmpeg, so its output is no answer.
@@ -157,19 +195,46 @@ final class MediaCompletenessInspector
                 SettingsRegistry::FILE_USE_COMPLETENESS_TIMEOUT_SECONDS,
                 LogText::path($path),
             ), LogCategory::forClass(self::class));
-            return CompletenessVerdict::Unknown;
+            return [CompletenessVerdict::Unknown, $output];
         }
 
         if (str_contains($output, self::EMPTY_OUTPUT_MARKER)) {
-            return CompletenessVerdict::Incomplete;
+            return [CompletenessVerdict::Incomplete, $output];
         }
 
         $decoded = $this->decodedBytes($output);
         if ($decoded === null) {
-            return CompletenessVerdict::Unknown;
+            return [CompletenessVerdict::Unknown, $output];
         }
 
-        return $decoded > 0 ? CompletenessVerdict::Complete : CompletenessVerdict::Incomplete;
+        return [$decoded > 0 ? CompletenessVerdict::Complete : CompletenessVerdict::Incomplete, $output];
+    }
+
+    /**
+     * Where the last second of an MKV starts on its clock, when ffmpeg's length of it counts from
+     * 0 of a clock that starts {@see SourceFacts::FAR_SECONDS} or more from 0, or null.
+     *
+     * The length counts from 0 when the file's Cues end within it. Without Cues the file is either
+     * still being written or one no other check reads, and null keeps its verdict.
+     */
+    private function endOfALengthFromZero(string $path, string $output): ?float
+    {
+        if (!in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), ['mkv', 'webm'], true)
+            || preg_match(self::LENGTH_AND_START, $output, $m) !== 1) {
+            return null;
+        }
+        $length = (int) $m[1] * 3600 + (int) $m[2] * 60 + (float) $m[3];
+        $start = (float) $m[4];
+        if ($start < SourceFacts::FAR_SECONDS || $length <= $start + 1.0) {
+            return null;
+        }
+        $index = $this->keyframeIndex->videoIndex($path);
+        $cues = $index->isSuccess() ? $index->getValue()?->cueSeconds() ?? [] : [];
+        if ($cues === [] || end($cues) > $length) {
+            return null;
+        }
+
+        return $length - $start - 1.0;
     }
 
     /**
@@ -200,16 +265,17 @@ final class MediaCompletenessInspector
      * stderr is merged into stdout, because that is where ffmpeg reports both the summary line
      * and the empty-output marker and {@see CommandExecutor} captures stdout alone.
      */
-    private function command(string $path): string
+    private function command(string $path, ?float $seek = null): string
     {
         if ($this->isWindows) {
-            return $this->windowsCommand($path);
+            return $this->windowsCommand($path, $seek);
         }
 
         return ProcessUtils::firstToEnd($this->platform)
             . PosixTimeout::prefix($this->platform, SettingsRegistry::FILE_USE_COMPLETENESS_TIMEOUT_SECONDS)
             . $this->toolPaths->command(ExternalTool::Ffmpeg)
-            . ' -hide_banner -nostdin -sseof -1 -format_whitelist ' . ToolInputFormats::MEDIA . ' -i ' . escapeshellarg($path)
+            . ' -hide_banner -nostdin ' . ($seek === null ? '-sseof -1' : '-ss ' . sprintf('%.3F', $seek))
+            . ' -format_whitelist ' . ToolInputFormats::MEDIA . ' -i ' . escapeshellarg($path)
             . ' -f null - 2>&1';
     }
 
@@ -218,7 +284,7 @@ final class MediaCompletenessInspector
      * watchdog is required. It keeps stderr, where the signal is, and puts ffmpeg's arguments
      * on both sides of the input path.
      */
-    private function windowsCommand(string $path): string
+    private function windowsCommand(string $path, ?float $seek): string
     {
         $script = dirname(__DIR__, 3) . '/bin/windows/run-tail-decode.ps1';
 
@@ -231,6 +297,7 @@ final class MediaCompletenessInspector
             . ' -Formats ' . escapeshellarg(ToolInputFormats::MEDIA)
             . ' -TimeoutSeconds ' . SettingsRegistry::FILE_USE_COMPLETENESS_TIMEOUT_SECONDS
             . ' -TimeoutMarker ' . escapeshellarg(self::TIMEOUT_MARKER)
+            . ($seek === null ? '' : ' -SeekSeconds ' . sprintf('%.3F', $seek))
             . ' 2>&1';
     }
 }

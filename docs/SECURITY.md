@@ -2112,12 +2112,20 @@ primitive.
 
 ## Sessions
 
-The session cookie is named `tabularr_session_` and eight hex digits of the install's data root,
-rather than `PHPSESSID`. Cookies on a host are scoped by host and never by port, so every service
-sharing the hostname sits in one jar with this app, and two of them under one name are one cookie
-where whichever wrote last wins. Signing in to another PHP service on the same host, or opening
-another install of the app on another port, would otherwise replace this install's session ID, and
-its open pages would be refused for a stale token. `WebKernel::sessionCookieName()` names it.
+The session cookie is named `tabularr_session_` and eight hex digits of the install, rather than
+`PHPSESSID`. Cookies on a host are scoped by host and never by port, so every service sharing the
+hostname sits in one jar with this app, and two of them under one name are one cookie where
+whichever wrote last wins. Signing in to another PHP service on the same host, or opening another
+install of the app on another port, would otherwise replace this install's session ID, and its open
+pages, its playback's segment requests among them, would be refused for a stale token.
+`WebKernel::sessionCookieName()` names it.
+
+`AppDataRoot::cookieSuffix()` gives the digits, from the data root and the subscriber key of the
+live updates hub, which provisioning makes at random for each install before any server starts. The
+root alone is not enough, because every Docker container keeps its data in `/config` and every
+Linux package in `/var/lib/tabularr`, so two of them that one browser reached through one host name
+shared a cookie. The key goes through an HMAC first, so the digits say nothing of it. A root whose
+`config.json` holds no key yet, which no started server has, gives the digits of the root alone.
 
 `WebKernel::applySessionCookiePolicy()` sets two ini values before `session_start()`, because
 PHP reads both there and both default the wrong way:
@@ -3047,7 +3055,7 @@ The subscriber credential works this way:
   scoped to the hub's path, carrying a Mercure 1 access token that grants `subscribe` and is
   signed with the issuer block's subscriber key. The Caddyfile's `cookie_name` names the same
   cookie, and both read `App\Config\Deployment\MercureHubIdentity`. The suffix is
-  `AppDataRoot::cookieSuffix()`, eight hex digits of the data root, as the session cookie's is,
+  `AppDataRoot::cookieSuffix()`, eight hex digits of the install, as the session cookie's is,
   so two installations on one host name keep a token each. The token lives
   `SettingsRegistry::MERCURE_SUBSCRIBER_TOKEN_TTL_SECONDS`, 3,600 s. The hub ends a
   subscription when its token expires and refuses the token after, measured on 2026-11-22

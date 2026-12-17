@@ -160,7 +160,10 @@ through the file.
 - Every time it keeps is one of the clock the player shows the video on, which counts from 0. ffmpeg
   writes such times, and mkvextract writes the times an MKV holds, so every track of an MKV whose
   clock starts far from 0 is read with ffmpeg. Manifest version 3 marks extractions made under this
-  rule, and one of an earlier version is made again when asked for.
+  rule, and one of an earlier version is made again when asked for. Extract Subtitles writes the
+  files beside such an MKV from 0 as well, as Plex, Jellyfin, and mpv place a file beside a video,
+  through `SubtitleExtractorUsingMkvMerge`, which has mkvmerge copy the tracks into a temporary MKV
+  with the start taken off before mkvextract reads them, so every codec keeps its format.
 - An extraction past `EMBEDDED_TEXT_EXTRACTION_MAX_BYTES`, 4 GB, is stopped and fails, because a
   small video can hold far more once it is unpacked.
 - `EmbeddedTextCachePruner` deletes entries unread for 7 days, then the least recently read
@@ -609,7 +612,8 @@ another part's line comes after, and the offset and factor ranges above.
   recording whose own clock starts far from 0 is read from that start, as
   [VIDEO_PREVIEW_PLAYBACK.md](VIDEO_PREVIEW_PLAYBACK.md#a-file-whose-clock-starts-far-from-0) says.
   Runtime step 119 took away the profiles and the settled checks read before that rule of such a
-  file, so each is read again on this clock when asked for. Retime Embedded Subtitles retimes a
+  file, and step 120 those of a video whose MediaInfo gives no track delay, so each is read again on
+  this clock when asked for. Retime Embedded Subtitles retimes a
   track of an MKV whose clock starts far from 0 on the same clock and writes it back on the MKV's
   own, because mkvextract and mkvmerge work on the times the MKV holds.
 - `SpeechAligner` hands its answer over as such parts, one for each piece of the subtitle that

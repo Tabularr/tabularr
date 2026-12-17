@@ -198,6 +198,12 @@ final readonly class MediaInfoGeneral
         ]]);
     }
 
+    /** A copy holding the file's length in seconds, which {@see \App\MediaInfo\LateClockLength} sets. */
+    public function withDuration(?float $duration): self
+    {
+        return clone($this, ['duration' => $duration]);
+    }
+
     /** A copy recording the level mediainfo read the file at. */
     public function withParseSpeed(?MediaInfoParseSpeed $parseSpeed): self
     {

@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Before You Update
 
+- **Security — You sign in to Tabularr once more after the update.** Each installation now names its
+  sign-in cookie by a key of its own, so two Tabularr servers that you open in one browser under one
+  address, such as two containers on one NAS, keep a sign-in each. The old cookie no longer counts,
+  so every browser shows the sign-in page once. An installation that asks for no sign-in shows its
+  pages as before.
 - **API — `tasks.queued` in the system summary no longer counts a task set to start later.** A run
   that waits for a start time set on it, such as a scheduled task that starts at midnight, is
   counted in `tasks.queued` of `GET /api/v1/system/summary` only once that time comes, so a Homarr,
@@ -498,6 +503,21 @@ All notable changes to this project are documented here. The format follows
   Sonarr or Radarr to rename one, it now sets the modified time of that folder and of the folders
   inside it to now before the library scan, which the Plex connection's new Allow Setting Folder
   Times, on by default, turns off. A folder that Sonarr or Radarr renames on its own keeps its time.
+- **Security — Two Tabularr servers opened in one browser keep a sign-in each.** Every installation
+  of the Linux package, and every container that keeps its data in `/config`, gave its sign-in
+  cookie the same name, so two of them opened in one browser under one address, at different ports,
+  took each other's sign-in. Their pages then had requests refused, and a video playing in one had
+  each of its parts refused once before it played. Each installation now names its cookies by a key
+  of its own.
+- **Library — A file copied over a library file keeps its row until the copy ends.** While a file
+  was being copied over one in the library, every check of a page that showed it started a Scan &
+  Update that gave the file a new row, ten rows for one copy of eight minutes, and a player open on
+  the file stopped. A scan now leaves a file that is still being written as it was, as a task leaves
+  one, and queues a scan of its folder that reads it two minutes after the copy ends, unless the
+  folder watcher or a page reads it first. A new file still being copied into a library is listed
+  once its copy ends. When a file changes under an open player, the player says what happened to
+  it, as in "The file changed on disk after the player opened it. Open it again to play it as it is
+  now.", where it went blank or said that a trashed copy was no longer available.
 - **Library — Long Name Handling cuts the titles of a file of several episodes as Sonarr does.** When
   the name of a file that holds two or more episodes was too long, Long Name Handling cut the end of
   the joined titles, as in `Pilot + The Second Ti...`, so Tabularr and Sonarr gave the file different
@@ -595,8 +615,9 @@ All notable changes to this project are documented here. The format follows
   the player says so for a few seconds, as in "This video can only start at certain points, so it
   plays from 1:46 instead of 1:21." A click in the last minutes of such a file, or past its end,
   plays the end of the video, where it showed nothing before. While such a file is still being
-  copied, a click past what has been copied plays the end of that part, and a later click plays
-  what has been copied by then, without opening the player again.
+  copied, a click past what has been copied plays the last part copied so far, and the player says
+  so, as in "This video is still being copied, so it plays from 2:50, the last part copied so far."
+  A later click plays what has been copied by then, without opening the player again.
 - **UI — A video plays at its true times from the first second.** While Tabularr converted only the
   sound of an MKV or a WebM, or converted the picture of a video your browser cannot play, or burned
   a subtitle into it, its picture and sound ran 0.08 seconds late against its subtitles until the
@@ -605,14 +626,22 @@ All notable changes to this project are documented here. The format follows
   clock can start hours from 0, opened on a black picture that never moved, and an MKV cut out of a
   longer recording or an MP4 whose start is set later in the file played on that clock, so their
   time bar did not start at 0:00 and their subtitles did not meet the picture. Such a file now
-  plays from 0:00, as in any other player, and so does a recording whose clock starts again at 0 in
-  its middle, as one does after about 26.5 hours. A transport stream that FFmpeg wrote, whose
+  plays from 0:00, as in any other player, also when its MediaInfo was read with a fast read, and
+  so does a recording whose clock starts again at 0 in its middle, as one does after about 26.5
+  hours. The time bar of such an MP4 shows the length of its film. A transport stream that FFmpeg wrote, whose
   subtitles showed 1.4 seconds early, now meets its subtitles too. Sync to Audio, the check of New
   Subtitles, Edit Subtitles, and Retime Embedded Subtitles read such a file and the subtitles inside
-  an MKV on the same clock. The speech and the checks kept from before for such a file are read
+  an MKV on the same clock. The speech and the checks kept from before for such a file, and for a
+  video whose MediaInfo does not say where its clock starts, are read
   again the next time something asks for them, so its row on New Subtitles shows Audio Not Checked
   until its check runs again, which happens by itself while Check New Subtitles Against the Audio is
-  For Every New Subtitle.
+  For Every New Subtitle. An MKV that FFmpeg cut out of a longer recording also keeps the length it
+  plays for, where its length counted the recording's start too, so 9:35 of film read 19:35 in the
+  Duration column, in Edit Subtitles, in the check of New Subtitles, and in a match. The update
+  corrects the lengths Tabularr already keeps. A task no longer waits two minutes after such a file
+  changes, taking it for a file still being copied. Extract Subtitles writes the subtitles of such an
+  MKV from 0:00, because Plex, Jellyfin, and mpv show a subtitle file beside a video from 0:00, and
+  each line of a file that kept the recording's clock showed 10 minutes late or not at all.
 - **UI — An MP4 or a MOV with a still picture before its film plays the film.** A video whose first
   video track is a picture, such as a cover stored in front of the film, could not be previewed. The
   player now plays the film, and moves to the moment you choose in it, also when the cover is kept

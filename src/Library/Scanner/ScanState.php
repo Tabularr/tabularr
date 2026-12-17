@@ -227,6 +227,12 @@ final class ScanState
         $this->stats->incrementUnreadableFiles($pathTooLong);
     }
 
+    /** Counts a new or changed file the scan left because it is still being written. */
+    public function incrementStillWritten(string $path): void
+    {
+        $this->stats->incrementStillWritten($path);
+    }
+
     /**
      * Remembers a file this run could not stat and why, to report once the scan knows its lost
      * shares. `$indexed` says whether a live row holds the path.

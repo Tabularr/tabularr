@@ -15,6 +15,7 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LinkedFileRoots;
 use App\Library\Access\LinkedFileRule;
+use App\Library\Files\DeleteReason;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Models\MediaFile;
 use App\Library\Restore\TrashSourceResolver;
@@ -121,6 +122,10 @@ final class PlayableFileLocator
             if ($source !== null && !array_key_exists(3, $answers)) {
                 return $this->silent($context, 'media_file_id=' . $mediaFileId, $source->path);
             }
+            $gone = $source === null ? self::whatHappenedTo($file) : null;
+            if ($gone !== null) {
+                return $this->refuse($context, 'library_file_retired media_file_id=' . $mediaFileId . ' reason=' . $file->deletedReason, $gone, 404, 'not_found');
+            }
             if ($source === null || ($answers[0] ?? false) !== true) {
                 return $this->refuse(
                     $context,
@@ -159,6 +164,27 @@ final class PlayableFileLocator
         }
 
         return $this->locateLive($file->filePath, $context, 'media_file_id=' . $mediaFileId);
+    }
+
+    /**
+     * What happened to a library file whose row was retired without a copy in the trash, or null
+     * for a row a task trashed. A player open on the file reads it, because the row it opened on
+     * is gone while the file may still be on disk under a new row, as after a copy over it.
+     */
+    private static function whatHappenedTo(MediaFile $file): ?string
+    {
+        return match (strtolower(trim((string) $file->deletedReason))) {
+            DeleteReason::CHANGED => 'The file changed on disk after the player opened it. Open it again to play it as it is now.',
+            DeleteReason::RENAMED => 'The file was renamed after the player opened it. Open it again under its new name.',
+            DeleteReason::MOVED => 'The file moved to another folder after the player opened it. Open it again in its new folder.',
+            DeleteReason::MISSING => 'The file is no longer on disk.',
+            DeleteReason::MEDIA_MANAGER_UPGRADED => 'A media manager replaced the file with an upgrade after the player opened it.',
+            DeleteReason::EXCLUDED => 'An exclusion rule now hides the file from its library.',
+            DeleteReason::LIBRARY_DELETED => 'The library that held the file was deleted.',
+            DeleteReason::LIBRARY_PATH_DELETED => 'The library folder that held the file was removed from its library.',
+            DeleteReason::DUPLICATE_LIVE_PATH => 'The file is listed under another row now. Open it again to play it.',
+            default => null,
+        };
     }
 
     /**
