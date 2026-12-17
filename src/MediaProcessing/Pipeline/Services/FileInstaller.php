@@ -890,6 +890,31 @@ class FileInstaller
         return Result::successWithString($trashFile);
     }
 
+    /**
+     * Move the item's own file to `$trashPath`, which a staged output chose when it was staged, and
+     * record it as the original subtitle, so a restore finds it, for an output that goes beside the
+     * file and leaves the file itself out, as a cover with Keep Original Subtitle off does.
+     *
+     * @return Result<string> The trash path.
+     */
+    public function trashOriginal(TaskRunFile $taskRunFile, string $trashPath): Result
+    {
+        if ($this->runOptions->isDryRun()) {
+            return Result::invalidArgumentFailure('trashOriginal called during a dry run.', LogLevel::Error)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+        $path = $taskRunFile->getEffectivePath();
+        $moved = $this->fileTransfer->move($path, $trashPath, $this->transferOptions($taskRunFile, 'trash-subtitle'))
+            ->log($this->resultHandler, __METHOD__);
+        if ($moved->isFailure()) {
+            return Result::fileSystemFailure('Could not move ' . LogText::name(basename($path)) . ' to the trash: ' . $moved->getMessage());
+        }
+        $taskRunFile->addTrashFile('original_subtitle', $this->trashPathProvider->toTrashRelative($trashPath), originalPath: $path);
+        $this->logger->info('Moved to the trash: ' . LogText::path($path), LogCategory::forClass(self::class));
+
+        return Result::successWithString($trashPath);
+    }
+
     /** Reports a staged rewrite's transfer with the file's callback and the hop's label. */
     private function transferOptions(TaskRunFile $taskRunFile, string $label): TransferOptions
     {

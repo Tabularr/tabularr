@@ -203,6 +203,72 @@ final class StagedOutputInstallerTest extends TestCase
         self::assertTrue($outcome->writeRunHistory, 'a Restore follows the recorded edit back to the original');
     }
 
+    /**
+     * A file staged beside the original under a name of its own, such as a cover script beside its
+     * subtitle, is installed over the file at that name, which goes to the trash, and the original
+     * goes to its trash path when the row archives it, recorded so a Restore brings it back.
+     */
+    public function testAFileBesideTheOriginalIsInstalledOverItsNameAndTheOriginalArchived(): void
+    {
+        $original = new TaskRunFile($this->source);
+        $cover = $this->dir . '/Show - S01E01-E02.en.ass';
+        file_put_contents($cover, 'earlier cover');
+        $temp = $this->dir . '/.tmp/cover.ass';
+        file_put_contents($temp, 'new cover');
+        $stamp = \App\Core\Files\FileStamp::of($cover);
+        $beside = new StagedFile($temp, $cover, StagedFileRole::Beside, OutputKind::AddIndependent, sourceSize: $stamp?->size, sourceMtime: $stamp?->mtime);
+        $installer = $this->createMock(FileInstaller::class);
+        $installer->expects($this->once())->method('installBeside')->with($original, $temp, $cover)->willReturn(Result::successWithString('/trash/earlier.ass'));
+        $installer->expects($this->once())->method('trashOriginal')->with($original, $this->archivePath)->willReturn(Result::successWithString($this->archivePath));
+        $this->fileInstaller = $installer;
+
+        $outcome = $this->install([$beside, $this->archive()], FileTransferFactory::sameDevice(), $original);
+
+        self::assertSame([[$cover, OutputKind::AddIndependent], [$this->archivePath, OutputKind::Trash]], self::declared($outcome));
+        self::assertFalse($outcome->writeRunHistory, 'nothing takes the original\'s place');
+    }
+
+    /**
+     * A cover's row counts the subtitle once, though it is both the row's original and the entry that
+     * sends it to the trash, and the earlier cover at the name it replaces.
+     */
+    public function testACoverRowCountsItsSubtitleOnceAndTheCoverItReplaces(): void
+    {
+        $row = new \App\Tasks\Staging\StagedOutput(1, 1, '47b73511', 1, $this->source, 107, 1, [
+            new StagedFile($this->dir . '/.tmp/cover.ass', $this->dir . '/a.ass', StagedFileRole::Beside, OutputKind::AddIndependent, sourceSize: 679, sourceMtime: 1),
+            new StagedFile($this->source, $this->archivePath, StagedFileRole::Archive, OutputKind::Trash, sourceSize: 107, sourceMtime: 1),
+        ], 679, '2026-12-17 10:00:00');
+
+        self::assertSame(107 + 679, $row->replacedBytes());
+    }
+
+    /** A file that came to the name, or changed there, since the output was staged stops the install, and nothing moves. */
+    public function testAFileBesideWhoseNameChangedSinceStagingStopsTheInstall(): void
+    {
+        $cover = $this->dir . '/Show - S01E01-E02.en.ass';
+        $temp = $this->dir . '/.tmp/cover.ass';
+        file_put_contents($temp, 'new cover');
+        $beside = new StagedFile($temp, $cover, StagedFileRole::Beside, OutputKind::AddIndependent);
+        file_put_contents($cover, 'a styled subtitle that arrived since');
+        $installer = $this->createMock(FileInstaller::class);
+        $installer->expects($this->never())->method('installBeside');
+        $this->fileInstaller = $installer;
+
+        $result = (new StagedOutputInstaller(
+            FileTransferFactory::sameDevice(),
+            OutputTempPaths::alwaysReturning('/unused'),
+            new ResultHandler(FileTransferFactory::silentLogger()),
+            FileTransferFactory::silentLogger(),
+            $this->fileInstaller,
+            FixedLongNameConfig::policy(),
+            self::createStub(JoinedInstallUndo::class),
+        ))->install([$beside], new TaskRunFile($this->source));
+
+        self::assertTrue($result->isFailure());
+        self::assertSame('The output was not installed, and the original stays where it is. ' . \App\Core\Logging\LogText::name('Show - S01E01-E02.en.ass') . ' changed after the output was staged. Reject the output and run the task again.', $result->getMessage());
+        self::assertSame('a styled subtitle that arrived since', file_get_contents($cover));
+    }
+
     /** A conversion was held under its new container, which the install must keep. */
     public function testAReplacementHeldUnderAnotherContainerKeepsIt(): void
     {

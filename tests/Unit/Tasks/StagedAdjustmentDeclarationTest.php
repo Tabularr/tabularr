@@ -26,6 +26,7 @@ final class StagedAdjustmentDeclarationTest extends TestCase
         'Convert to MP4'                            => StagedAdjustmentKind::None,
         'Convert Dolby Vision Profile 7 to 8.1'     => StagedAdjustmentKind::None,
         'Remove Dolby Vision Layer'                 => StagedAdjustmentKind::None,
+        'Cover Burned-in Subtitles'                 => StagedAdjustmentKind::OpenEditor,
         'Edit Subtitle Files'                       => StagedAdjustmentKind::None,
         'Edit Tracks'                               => StagedAdjustmentKind::None,
         'Fix AAC 5.1 Channel Layout'                => StagedAdjustmentKind::None,

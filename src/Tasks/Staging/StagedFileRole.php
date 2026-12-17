@@ -15,6 +15,15 @@ enum StagedFileRole: string
     /** A rewritten file installed at its original path. */
     case InPlace = 'in_place';
 
+    /**
+     * A new file beside the original under a name of its own, such as a cover script beside its
+     * subtitle, which Accept installs through `FileInstaller::installBeside()`, sending a file
+     * already at that name to the trash. The entry's source size and modified time are those of
+     * the file at that name when the output was staged, and none when the name was free, so Accept
+     * refuses a name that changed since, because it replaces only what was there.
+     */
+    case Beside = 'beside';
+
     /** One of several new files cut from the original. */
     case Part = 'part';
 

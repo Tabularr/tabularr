@@ -1539,7 +1539,7 @@ an Open Editor that names an editor Tabularr does not have, and a parameter a ki
 |---|---|---|---|
 | `Timeline` | `label`, `mark`, `marks`, `adds`, `keyframes` | Split Multi-Episode Files | Moves, adds, or removes marks on the original's timeline |
 | `ChooseItems` | `label`, `item`, `items`, `orders` | Join Video Parts, Remove Audio Tracks, Remove Subtitle Tracks, Remove Audio in Other Languages, Remove Subtitles in Other Languages | Keeps, leaves out, or orders the items the task chose |
-| `OpenEditor` | `label`, `editor`, and `step` for Edit Subtitles | Clean Embedded Subtitles, Fix Subtitle Files, Fix Embedded Subtitles, Retime Subtitle Files, Retime Embedded Subtitles | Opens the editor on the original with the staging run's options |
+| `OpenEditor` | `label`, `editor`, and `step` for Edit Subtitles | Clean Embedded Subtitles, Cover Burned-in Subtitles, Fix Subtitle Files, Fix Embedded Subtitles, Retime Subtitle Files, Retime Embedded Subtitles | Opens the editor on the original with the staging run's options |
 | `None` | `reason` | Every other stager | Run Again with Other Options only |
 
 The data an adjustment opens on travels in the file's report, `FileReport::$adjustment`, so a
@@ -1630,6 +1630,17 @@ and reports it as an `IndependentAdded` fact that names the file it was cut from
 split's own fact, so the subtitle checks give it that file's row. Restore of the original moves
 the video parts aside with the files named for them, as [FILE_RESTORE.md](FILE_RESTORE.md)
 says.
+
+A cover of Cover Burned-in Subtitles stages a `StagedFileRole::Beside` entry, a new file beside
+the original under a name of its own, whose source size and modified time are those of the file at
+that name when it was staged, or none when the name was free, and with Keep Original Subtitle off
+an `Archive` entry of kind `OutputKind::Trash` for the subtitle itself. The install refuses the
+whole row when the file at a Beside entry's name is not the one that was there, then installs the
+entry through `FileInstaller::installBeside()`, which sends the file at the name to the trash and
+records it on the item, and sends the subtitle to the trash path the row names through
+`FileInstaller::trashOriginal()`, which records it as the original subtitle, so Restore finds each.
+Reject moves the new file to the trash and leaves the subtitle and the file at the name as they
+were.
 
 Accept writes run history for an output that replaces the original, because the event it writes
 is what a Restore follows from the original to the file in its place.
