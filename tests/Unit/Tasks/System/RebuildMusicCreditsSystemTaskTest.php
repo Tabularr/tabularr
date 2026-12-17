@@ -29,7 +29,7 @@ final class RebuildMusicCreditsSystemTaskTest extends LibraryMutationDatabaseTes
         self::assertSame([1], self::assertSucceeded($this->people()->invalidMusicBrainzPeople()));
         $result = $this->runTask();
         self::assertSucceeded($result);
-        self::assertStringContainsString('Cleared 1 artist ID. Rebuilt 1 title from 2 files.', $result->getMessage());
+        self::assertStringContainsString('Cleared 1 artist ID and read 2 files.', $result->getMessage());
         self::assertSame([
             ['name' => 'Alice', 'musicbrainz_artist_id' => 'alice-id'],
             ['name' => 'Bob', 'musicbrainz_artist_id' => 'bob-id'],
@@ -80,7 +80,7 @@ final class RebuildMusicCreditsSystemTaskTest extends LibraryMutationDatabaseTes
             VALUES (1, 1, 'performer', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
         $result = $this->runTask();
         self::assertSucceeded($result);
-        self::assertStringContainsString('Cleared 1 artist ID. Rebuilt 1 title', $result->getMessage());
+        self::assertStringContainsString('Cleared 1 artist ID and read 1 file.', $result->getMessage());
         self::assertSame([['name' => 'Joined', 'musicbrainz_artist_id' => null]], $this->rows('SELECT name, musicbrainz_artist_id FROM people'));
         self::assertSame(1, $this->db->querySingle('SELECT count(*) FROM media_title_people'));
     }
@@ -91,11 +91,11 @@ final class RebuildMusicCreditsSystemTaskTest extends LibraryMutationDatabaseTes
         $this->tags(1, 'Artist', 'artist-id', 'Artist', 'artist-id');
         $default = $this->runTask();
         self::assertSucceeded($default);
-        self::assertStringContainsString('Rebuilt 0 titles', $default->getMessage());
+        self::assertStringContainsString('No changes needed.', $default->getMessage());
         self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM media_title_people'));
         $all = $this->runTask(true);
         self::assertSucceeded($all);
-        self::assertStringContainsString('Rebuilt 1 title', $all->getMessage());
+        self::assertStringContainsString('1 title rebuilt.', $all->getMessage());
         self::assertSame(1, $this->db->querySingle('SELECT count(*) FROM media_title_people'));
         $snapshot = $this->snapshot();
         self::assertSucceeded($this->runTask(true));
@@ -138,7 +138,7 @@ final class RebuildMusicCreditsSystemTaskTest extends LibraryMutationDatabaseTes
             VALUES (1, 1, 'performer', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
         $result = $this->runTask();
         self::assertSucceeded($result);
-        self::assertStringContainsString('Rebuilt 1 title from 0 files', $result->getMessage());
+        self::assertStringContainsString('read 0 files', $result->getMessage());
         self::assertSame(1, $this->db->querySingle('SELECT count(*) FROM people'));
         self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM media_title_people'));
     }

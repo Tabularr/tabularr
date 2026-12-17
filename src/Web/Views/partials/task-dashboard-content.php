@@ -652,7 +652,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                     $summaryText = $rowPresenter->resultSummary($job, $resultSnapshots, $resultPresenter, $jobStaged, $blockedCounts[$job->id] ?? null);
                     $rel = $dateFormatter !== null ? $dateFormatter->eventHtml($job->updatedAt) : ViewEscape::escape($job->updatedAt);
                     $pathPreview = array_slice($job->targetPaths, 0, 3);
-                    ['error' => $errText, 'notice' => $noticeText] = $rowPresenter->rowMessages($job, $failureReasons);
+                    ['error' => $errText, 'notice' => $noticeText] = $rowPresenter->rowMessages($job, $failureReasons, $resultPresenter, $resultSnapshots);
                     // A failure reason can carry a whole path, so the notice clips it as the
                     // error line does. A stored notice is shown whole.
                     $noticeShown = $failureReasons->describe($job->id) !== null && mb_strlen($noticeText) > 120
@@ -662,8 +662,8 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                     // otherwise be blank while its closing sentence, the only place it says
                     // what it did, such as "13,800 titles, 138,000 files", sat unread in
                     // the log modal. Counts-bearing tasks keep their path stack.
-                    $logLine = $rowPresenter->lastLine($job, $jobLabel, $noticeText);
-                    $closingLine = $rowPresenter->closingLineBeforeFolders($job, $jobLabel, isset($systemTasks[$job->taskKey]), $noticeText);
+                    $logLine = $rowPresenter->lastLine($job, $jobLabel, $noticeText, $resultPresenter, $resultSnapshots);
+                    $closingLine = $rowPresenter->closingLineBeforeFolders($job, $jobLabel, isset($systemTasks[$job->taskKey]), $noticeText, $resultPresenter, $resultSnapshots);
                     // A canceled run says under its name what it did before it stopped, in place of
                     // its last log line, which only says Canceled again.
                     $canceledLine = $rowPresenter->canceledLine($job, $resultSnapshots, $resultPresenter);

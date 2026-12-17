@@ -19,6 +19,7 @@ use App\MetadataProvider\Calibration\MatcherCalibration;
 use App\MetadataProvider\Calibration\NameStyle;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -68,7 +69,8 @@ class MatcherCalibrationSystemTask implements ExecutableTask
         $reporter->emit('running', 1, $rescore > 0 ? 'Rescoring calibration run ' . $rescore . '.' : 'Starting a matcher calibration run.', null, 'info');
         $progress = function (int $done, int $total) use ($reporter): bool {
             $percent = $total > 0 ? 1 + intdiv(98 * $done, $total) : 99;
-            $reporter->emit('running', $percent, sprintf('Graded %d of %d titles.', $done, $total), null, 'info');
+            $reporter->systemCount($done, $total);
+            $reporter->emit('running', $percent, 'Grading the titles.', null, 'info');
 
             return !$reporter->isCancelRequested() && !$this->deadline->runLimitReached();
         };
@@ -88,16 +90,21 @@ class MatcherCalibrationSystemTask implements ExecutableTask
         }
 
         $value = $run->getValue();
-        $message = sprintf(
-            'Calibration run %d %s %d titles: %d requests sent, %d answered from the record.',
-            $value->id,
-            $value->state === CalibrationRun::FINISHED ? 'graded' : 'stopped after',
-            $value->titles,
-            $value->sent,
-            $value->recorded,
+        // The titles graded are the run's count, which the results bar shows. The requests stay in
+        // the line, because they count another thing.
+        $outcome = new SystemTaskOutcome(
+            sprintf(
+                'Calibration run %d %s: %d requests sent, %d answered from the record.',
+                $value->id,
+                $value->state === CalibrationRun::FINISHED ? 'finished' : 'stopped early',
+                $value->sent,
+                $value->recorded,
+            ),
+            false,
+            count: SystemTaskCount::all($value->titles, 'title', 'titles', 'graded'),
         );
 
-        return Result::successWithObject(new SystemTaskOutcome($message, false), $message, LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithObject($outcome, $outcome->terminalMessage(), LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
     }
 
     private static function rescoreRun(TaskExecutionContext $context): int

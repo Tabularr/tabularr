@@ -148,7 +148,7 @@ final class LibraryScanCliRunnerTest extends TestCase
 
         $this->assertOpenedJob();
         self::assertSame([[self::JOB_ID, 'completed', null]], $this->finished);
-        $this->assertClosingProgress('completed', 'Completed: 2 checked, 2 changed of 2.');
+        $this->assertClosingProgress('completed', '2 files changed.');
         self::assertSame([[self::JOB_ID, 'Scan & Update', 41, self::TARGET_PATHS]], $this->announced, 'The scan announces its titles from the id before it ran.');
         self::assertSame([[self::JOB_ID, [
             'total' => 2,
@@ -162,7 +162,7 @@ final class LibraryScanCliRunnerTest extends TestCase
         ]]], $this->counts);
         self::assertSame([
             [EventType::TaskStarted, "Started '$this->taskLabel' on 1 folder.", self::JOB_ID],
-            [EventType::TaskFinished, "'$this->taskLabel' finished: 2 files modified.", self::JOB_ID],
+            [EventType::TaskFinished, "'$this->taskLabel' finished: 2 files changed.", self::JOB_ID],
         ], $this->events);
     }
 
@@ -397,6 +397,7 @@ final class LibraryScanCliRunnerTest extends TestCase
             return Result::successWithInt(1, '', LogLevel::Debug);
         });
         $repository->method('updateResultCounts')->willReturnCallback($this->captureCounts(...));
+        $repository->method('updateResultSnapshot')->willReturn(Result::successWithInt(1, '', LogLevel::Debug));
         // How far the run got, which a failed run's closing event carries.
         $repository->method('storedPercent')->willReturn(37);
 

@@ -120,7 +120,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
 
         $message = $this->runTask();
 
-        self::assertSame('Read the audio of 3 videos.', $message);
+        self::assertSame('', $message);
         self::assertSame(['3.mkv', '2.mkv', '1.mkv'], $this->read);
         self::assertSame(3, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_profiles'));
         self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.media_file_owed_speech_profiles'));
@@ -144,7 +144,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Read the audio of 1 video. Checked 1 subtitle against the audio.', $outcome->message);
+        self::assertSame('Checked 1 subtitle against the audio.', $outcome->message);
         self::assertSame(SpeechCheckKind::TooFewLines, $this->checks->known([$subject])[$subject->key()]->check->kind(), 'One line is too few to line up.');
         self::assertSame([['/subtitles/speech/1', SpeechCheckedEvent::class]], array_map(static fn(array $sent): array => [$sent[0], $sent[1]::class], $this->published));
     }
@@ -172,7 +172,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Read the audio of 1 video. Checked 201 subtitles against the audio.', $outcome->message);
+        self::assertSame('Checked 201 subtitles against the audio.', $outcome->message);
         self::assertSame('', $this->checks->owedState()->getValue(), 'No check waits for the next run.');
         self::assertCount(SpeechChecks::RUN_BATCH + 1, $this->checks->known($subjects));
     }
@@ -187,7 +187,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
 
         $message = $this->runTask();
 
-        self::assertSame('Paused for a library scan after reading the audio of 1 video. The next run goes on after the scan.', $message);
+        self::assertSame('Paused for a library scan. The next run goes on after the scan.', $message);
         self::assertSame(['2.mkv'], $this->read);
         self::assertSame(1, $this->asks->next()->getValue()?->mediaFileId, 'The other ask waits for the next run.');
     }
@@ -213,7 +213,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
             return false;
         });
 
-        self::assertSame('Paused for a library scan before reading the audio of any video. The next run goes on after the scan.', $message);
+        self::assertSame('Paused for a library scan. The next run goes on after the scan.', $message);
         self::assertLessThanOrEqual(3, $stopsAsked, 'The scan is noticed within two seconds of the read.');
         self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_speech_profiles'));
         self::assertSame(1, $this->asks->next()->getValue()?->mediaFileId, 'The ask waits for the next run.');
@@ -224,7 +224,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         $this->askAt(1, '2026-12-09 10:00:00');
         $this->scanning = true;
 
-        self::assertSame('Paused for a library scan before reading the audio of any video. The next run goes on after the scan.', $this->runTask());
+        self::assertSame('Paused for a library scan. The next run goes on after the scan.', $this->runTask());
         self::assertSame([], $this->read);
     }
 
@@ -240,7 +240,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         self::assertSame('Tabularr could not read the audio of 1 video whose audio is only dubbed.', $this->runTask());
         self::assertSame([], $this->read);
         self::assertSame(SpeechProfileRefusal::OnlyDubs->value, $this->db->querySingle('SELECT refused_kind FROM runtime.media_file_owed_speech_profiles'));
-        self::assertSame('No video was waiting for its audio to be read.', $this->runTask());
+        self::assertSame('', $this->runTask());
     }
 
     /** A file that changed on its drive since the last scan is left for the scan, so no profile is kept for the wrong file. */
@@ -279,7 +279,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         }
         unlink($this->folder . '/2.mkv');
 
-        self::assertSame('Read the audio of 1 video. Tabularr could not read the audio of 2 videos: 1 whose audio is only dubbed and 1 whose file was not found.', $this->runTask());
+        self::assertSame('Tabularr could not read the audio of 2 videos: 1 whose audio is only dubbed and 1 whose file was not found.', $this->runTask());
     }
 
     /**
@@ -337,7 +337,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         self::assertTrue($quiet->isSuccess(), $quiet->getMessage());
         $outcome = $quiet->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('No video was waiting for its audio to be read.', $outcome->message);
+        self::assertSame('', $outcome->message);
         self::assertFalse($outcome->notable());
         self::assertSame(LogLevel::Debug, $quiet->getLogLevel());
 
@@ -360,7 +360,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         $this->askAt(1, '2026-12-09 10:00:00');
         $this->readSteps = [[0, 10.0], [1, 70.0], [5, 130.0], [5, 135.0], [5, 200.0]];
 
-        self::assertSame('Read the audio of 1 video.', $this->runTask());
+        self::assertSame('', $this->runTask());
 
         $progress = array_values(array_filter($this->published, static fn(array $sent): bool => $sent[1] instanceof SpeechReadProgressEvent));
         self::assertSame(
@@ -393,7 +393,7 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
-        self::assertSame('Read the audio of 1 video. Checked 1 subtitle against the audio.', $outcome->message);
+        self::assertSame('Checked 1 subtitle against the audio.', $outcome->message);
         self::assertSame(2, $pauses, 'The run looked again until the extraction ended.');
         self::assertSame('', $this->checks->owedState()->getValue(), 'No check waits for a later run.');
     }

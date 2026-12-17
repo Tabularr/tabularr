@@ -17,6 +17,7 @@ use App\Library\Cleanup\TrashEmptier;
 use App\Library\Files\TrashLedgerSource;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskOptionApplier;
@@ -93,10 +94,13 @@ final class TrashEmptySystemTask implements ExecutableTask
             }
         }
 
-        $message = self::sentence($counts);
         $stayed = $counts['offline'] + $counts['unrecorded'] + $counts['read_only'] + $counts['failed'] + $counts['outside'] > 0;
+        // The files deleted of those the run met are its count, which the results bar shows, and
+        // the line says what became of the rest.
+        $whole = $counts['deleted'] + $counts['missing'] + $counts['offline'] + $counts['unrecorded'] + $counts['read_only'] + $counts['outside'] + $counts['failed'];
+        $outcome = new SystemTaskOutcome(self::sentence($counts), withErrors: $stayed, count: new SystemTaskCount($counts['deleted'], $whole, 'file', 'files', 'deleted', $counts['failed']));
 
-        return Result::successWithObject(new SystemTaskOutcome($message, withErrors: $stayed), $message, LogLevel::Verbose);
+        return Result::successWithObject($outcome, $outcome->terminalMessage(), LogLevel::Verbose);
     }
 
     /**
@@ -107,9 +111,6 @@ final class TrashEmptySystemTask implements ExecutableTask
     public static function sentence(array $counts): string
     {
         $parts = [];
-        if ($counts['deleted'] > 0) {
-            $parts[] = sprintf('Deleted %s from the trash.', self::files($counts['deleted']));
-        }
         if ($counts['missing'] > 0) {
             $parts[] = sprintf('%s already missing, and %s no longer listed.', self::files($counts['missing'], 'was', 'were'), $counts['missing'] === 1 ? 'is' : 'are');
         }
@@ -136,19 +137,19 @@ final class TrashEmptySystemTask implements ExecutableTask
             $parts[] = sprintf('%s skipped, because the recorded path is outside every trash folder.', self::files($counts['outside'], 'was', 'were'));
         }
         if ($counts['failed'] > 0) {
-            $parts[] = sprintf('%s not be deleted. The log says why.', self::files($counts['failed'], 'could', 'could'));
+            $parts[] = 'The log says why some failed.';
         }
 
-        return $parts === [] ? 'No file matched in the trash.' : implode(' ', $parts);
+        return implode(' ', $parts);
     }
 
-    /** "1 file" or "3 files", with the verb that follows when one is given. */
-    private static function files(int $count, string $singular = '', string $plural = ''): string
+    /**
+     * A count with the verb that follows, as "1 was" or "3 stay", which names no noun, because the
+     * results bar counts the files and the line says what became of some of them.
+     */
+    private static function files(int $count, string $singular, string $plural): string
     {
-        $noun = CountFormatter::withNoun($count, 'file', 'files');
-        $verb = CountFormatter::noun($count, $singular, $plural);
-
-        return $verb === '' ? $noun : $noun . ' ' . $verb;
+        return CountFormatter::format($count) . ' ' . CountFormatter::noun($count, $singular, $plural);
     }
 
     /** A text option, or its registry default. */

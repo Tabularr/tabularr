@@ -40,7 +40,7 @@ final class CleanUpAfterUpgradesSystemTaskTest extends TestCase
         $this->assertSucceeded($result);
         self::assertNotNull($result->getValue());
         self::assertTrue($result->getValue()->notable());
-        self::assertSame('Clean Up After Media Manager Upgrades moved 1 replaced file to the trash.', $result->getValue()->terminalMessage());
+        self::assertSame('1 replaced file moved to the trash.', $result->getValue()->terminalMessage());
     }
 
     public function testAReadFailureFailsTheWorker(): void

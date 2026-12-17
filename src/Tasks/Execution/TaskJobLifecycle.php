@@ -15,6 +15,7 @@ use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\Events\TaskProgressEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Execution\Models\JobLifecycle;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Models\TaskResultProfile;
 use App\Tasks\Execution\Models\TaskResultSnapshot;
@@ -134,12 +135,31 @@ final class TaskJobLifecycle
      *
      * The one place either process does it, so a CLI-owned job and a worker-run job end in
      * the same state. The counts come from the run's TaskRunSummary for a batch task and a
-     * system task alike, so a task that returns a summary never reports 0 of 0. A running
-     * batch's progress writes carry the tally so far, and this final write replaces it. The
-     * job keeps its message only when the verdict needs attention.
+     * system task alike, so a task that returns a summary never reports 0 of 0, or from a
+     * system task's {@see SystemTaskCount}. A running batch's progress writes carry the tally
+     * so far, and this final write replaces it. A system task's count also writes its words
+     * into the run's result snapshot, which the Task Dashboard reads the count in. The job keeps
+     * its message only when the verdict needs attention.
      */
-    public function recordTerminal(int $jobId, TaskTerminalVerdict $verdict, ?TaskRunSummary $summary): void
+    public function recordTerminal(int $jobId, TaskTerminalVerdict $verdict, ?TaskOutcome $outcome): void
     {
+        $summary = $outcome instanceof TaskRunSummary ? $outcome : null;
+        $count = $outcome instanceof SystemTaskOutcome ? $outcome->count : null;
+        if ($count !== null) {
+            $whole = $count->storedWhole();
+            $this->taskJobLifecycleRepository->updateResultCounts($jobId, [
+                'total'     => $whole,
+                'evaluated' => $whole - max(0, $count->failed),
+                'failed'    => max(0, $count->failed),
+                'changed'   => max(0, $count->part),
+            ])->log($this->resultHandler, __METHOD__);
+            $this->taskJobLifecycleRepository->updateResultSnapshot($jobId, new TaskResultSnapshot(TaskResultProfile::System, $count->wording()))
+                ->log($this->resultHandler, __METHOD__);
+        }
+        if ($summary !== null && $summary->words->profile === TaskResultProfile::System && $summary->words->row !== '') {
+            $this->taskJobLifecycleRepository->updateResultSnapshot($jobId, new TaskResultSnapshot(TaskResultProfile::System, $summary->words))
+                ->log($this->resultHandler, __METHOD__);
+        }
         if ($summary !== null) {
             $this->taskJobLifecycleRepository->updateResultCounts($jobId, [
                 'total'        => $summary->total,
@@ -176,7 +196,7 @@ final class TaskJobLifecycle
         ?TaskOutcome        $outcome = null,
         string              $triggerSource = 'cli',
     ): Result {
-        $this->recordTerminal($jobId, $verdict, $outcome instanceof TaskRunSummary ? $outcome : null);
+        $this->recordTerminal($jobId, $verdict, $outcome);
 
         $this->taskJobLifecycleRepository->updateProgress($jobId, $verdict->status, 100, $verdict->message)
             ->log($this->resultHandler, __METHOD__);

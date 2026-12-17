@@ -18,6 +18,8 @@ use App\Core\Utils\MonotonicClock;
 use App\MediaInfo\Services\MediaInfoService;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskRunSummary;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use Override;
@@ -108,13 +110,18 @@ class RereadMediaInfoSystemTask implements ExecutableTask
         // `skipped` means already fresh, so it lands in completed, shown as "up to date".
         // `failed` lands in failed. `total` and `processed` are the files examined. The
         // worker persists these counts and emits the single terminal event.
+        // The files read again of those examined are the run's count, which the results bar shows,
+        // so its line says nothing more.
         $processed = $stats['processed'];
+        $count = new SystemTaskCount($stats['refreshed'], $processed, 'file', 'files', 'read again', $stats['failed']);
         $summary = new TaskRunSummary(
             total    : $processed,
             evaluated: max(0, $processed - $stats['failed']),
             failed   : $stats['failed'],
             skipped  : 0,
             changed  : $stats['refreshed'],
+            closingSentence: SystemTaskOutcome::closingMessage($count, ''),
+            words: $count->wording(),
         );
 
         return Result::successWithObject($summary, sprintf('MediaInfo refresh completed. Processed %s: %d refreshed, %d skipped, and %d failed.', CountFormatter::withNoun($stats['processed'], 'file', 'files'), $stats['refreshed'], $stats['skipped'], $stats['failed']))->withCategory(LogCategory::forClass(self::class));

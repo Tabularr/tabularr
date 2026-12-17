@@ -1175,6 +1175,49 @@ class TaskJobLifecycleRepository implements JobCancelRequests
     }
 
     /**
+     * Replace the run's result snapshot, which a system task's closing count does, because its
+     * noun and verb are known only once the run has counted, as "1 of 12 titles changed".
+     *
+     * @return Result<int>
+     */
+    public function updateResultSnapshot(int $jobId, TaskResultSnapshot $snapshot): Result
+    {
+        $json = Json::encodeValue($snapshot->toArray());
+        if ($json === null) {
+            return Result::invalidJsonFailure('Could not encode jobs.result_snapshot_json as JSON: ' . json_last_error_msg());
+        }
+
+        return $this->sqliteStatementRunner->execute(
+            'UPDATE "jobs" SET result_snapshot_json = :result_snapshot_json, updated_at = CURRENT_TIMESTAMP WHERE id = :id',
+            [
+                ':result_snapshot_json' => [$json, SQLITE3_TEXT],
+                ':id'                   => [$jobId, SQLITE3_INTEGER],
+            ],
+            'updateResultSnapshot',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Persist the whole a running system task counts toward, so its row reads "3 of 12 checked"
+     * under the results bar while it runs.
+     *
+     * @return Result<int>
+     */
+    public function updateResultTotal(int $jobId, int $total): Result
+    {
+        return $this->sqliteStatementRunner->execute(
+            'UPDATE "jobs" SET result_total = :result_total, updated_at = CURRENT_TIMESTAMP WHERE id = :id AND finished_at IS NULL',
+            [
+                ':result_total' => [max(0, $total), SQLITE3_INTEGER],
+                ':id'           => [$jobId, SQLITE3_INTEGER],
+            ],
+            'updateResultTotal',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
      * Persist discovery accounting as soon as the candidate list is known so an
      * open task monitor can explain pre-filter files before the job finishes.
      *

@@ -210,9 +210,12 @@ final class TaskDashboardRowPresenter
      * line first and its folders after it. A file task's closing line repeats the Results
      * column, a running task's line is its progress, and a line the status or the notice
      * already says would be said twice, so none of those is shown here. A run of any task that
-     * went back to the queue to wait shows the line that says why and when it looks again.
+     * went back to the queue to wait shows the line that says why and when it looks again. A
+     * system task's count is left out, because the results bar shows it.
+     *
+     * @param array<string, TaskResultSnapshot> $resultSnapshots
      */
-    public function closingLineBeforeFolders(TaskJob $job, string $statusLabel, bool $systemTask, string $notice): string
+    public function closingLineBeforeFolders(TaskJob $job, string $statusLabel, bool $systemTask, string $notice, ?TaskResultPresenter $resultPresenter = null, array $resultSnapshots = []): string
     {
         // A run that went back to the queue to wait has started before, and its line says what
         // it waits for and when it looks again, which its row shows whatever the task.
@@ -222,7 +225,7 @@ final class TaskDashboardRowPresenter
         if (!$systemTask || $job->targetPaths === [] || JobLifecycle::isUnfinishedStatus($job->status)) {
             return '';
         }
-        $line = $this->cleanLog($job->latestLogLine);
+        $line = $this->withoutCount($job, $this->cleanLog($job->latestLogLine), $resultPresenter, $resultSnapshots);
 
         return self::repeats($line, $statusLabel, $notice) ? '' : $line;
     }
@@ -250,16 +253,36 @@ final class TaskDashboardRowPresenter
      * line, which is its progress, or a finished run's closing line, or '' when that closing
      * line says only what the status or the notice above it already says. A run that completed
      * with errors keeps its closing line as the notice, so the gray line under it said the same
-     * sentence a second time.
+     * sentence a second time. A finished system task's count is left out, because the results
+     * bar shows it.
+     *
+     * @param array<string, TaskResultSnapshot> $resultSnapshots
      */
-    public function lastLine(TaskJob $job, string $statusLabel, string $notice): string
+    public function lastLine(TaskJob $job, string $statusLabel, string $notice, ?TaskResultPresenter $resultPresenter = null, array $resultSnapshots = []): string
     {
         $line = $this->cleanLog($job->latestLogLine);
         if (JobLifecycle::isUnfinishedStatus($job->status)) {
             return $line;
         }
+        $line = $this->withoutCount($job, $line, $resultPresenter, $resultSnapshots);
 
         return self::repeats($line, $statusLabel, $notice) ? '' : $line;
+    }
+
+    /**
+     * A finished system task's line without the count its results bar shows, so the line under
+     * the task's name never repeats the bar.
+     *
+     * @param array<string, TaskResultSnapshot> $resultSnapshots
+     */
+    private function withoutCount(TaskJob $job, string $line, ?TaskResultPresenter $resultPresenter, array $resultSnapshots): string
+    {
+        if ($resultPresenter === null || $line === '') {
+            return $line;
+        }
+        $snapshot = $this->snapshotForJob($job, $resultSnapshots);
+
+        return $resultPresenter->lineWithoutCount($job, $snapshot->profile, $snapshot->wording, $line);
     }
 
     /** Whether a closing line is empty or says only what the status or the notice says. */
@@ -319,14 +342,16 @@ final class TaskDashboardRowPresenter
     }
 
     /**
-     * Returns the cleaned error or notice, substituting a file failure reason when available.
+     * Returns the cleaned error or notice, substituting a file failure reason when available. A
+     * system task's notice leaves out the count its results bar shows.
+     * @param array<string, TaskResultSnapshot> $resultSnapshots
      * @return array{error: string, notice: string}
      */
-    public function rowMessages(TaskJob $job, TaskFailureReasons $failureReasons): array
+    public function rowMessages(TaskJob $job, TaskFailureReasons $failureReasons, ?TaskResultPresenter $resultPresenter = null, array $resultSnapshots = []): array
     {
         [$jobStatus] = $this->normalizeStatus($job->status, $job->cancelRequestedAt);
         $error = $jobStatus === 'failed' ? TaskMessageText::forDisplay($job->errorMessage) : '';
-        $notice = $error === '' && $jobStatus !== 'canceled' ? TaskMessageText::forDisplay($job->errorMessage) : '';
+        $notice = $error === '' && $jobStatus !== 'canceled' ? $this->withoutCount($job, TaskMessageText::forDisplay($job->errorMessage), $resultPresenter, $resultSnapshots) : '';
         $failureReason = $failureReasons->describe($job->id);
         if ($failureReason !== null) {
             $error = $error !== '' ? $failureReason : '';

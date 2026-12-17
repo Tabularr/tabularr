@@ -143,6 +143,6 @@ class BackUpDatabaseSystemTask implements ExecutableTask
             return ' The library list was not written: ' . ReaderMessage::of($result);
         }
 
-        return ' ' . LibraryListExportSystemTask::outcomeSentence($result->getValue(), $this->byteFormatter);
+        return ' ' . LibraryListExportSystemTask::outcomeSentence($result->getValue(), $this->byteFormatter, true);
     }
 }

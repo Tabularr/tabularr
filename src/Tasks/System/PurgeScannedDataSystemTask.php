@@ -22,6 +22,7 @@ use App\Library\Services\WorkFolderService;
 use App\Library\Statistics\LibraryStatisticsCache;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskCount;
 use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\Support\TaskOptionApplier;
@@ -169,9 +170,10 @@ final class PurgeScannedDataSystemTask implements ExecutableTask
             $removed = $removal->getValue();
         }
 
-        $sentence = $this->sentence($what, $counts, $stopped, ReaderMessage::of($purged)) . $removed;
+        // The files purged are the run's count, which the results bar shows.
+        $outcome = new SystemTaskOutcome(trim($this->sentence($what, $counts, $stopped, ReaderMessage::of($purged)) . $removed), count: SystemTaskCount::all($counts['files_deleted'], 'file', 'files', 'purged'));
 
-        return Result::successWithObject(new SystemTaskOutcome($sentence), $sentence, LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithObject($outcome, $outcome->terminalMessage(), LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** How far a purge is after `$done` of the `$total` files or titles of `$step`. */
@@ -213,13 +215,15 @@ final class PurgeScannedDataSystemTask implements ExecutableTask
         }
         $this->statistics->markAllStale()->log($this->resultHandler, __METHOD__);
         $titles = Cast::toInt($purged->getValue()['titles_deleted']);
-        $sentence = match (true) {
-            $albums                         => CountFormatter::withNoun($titles, 'album', 'albums') . ' removed.',
-            $titles === 0 && ReaderMessage::of($purged) !== '' => ReaderMessage::of($purged),
-            default                         => 'Removed ' . CountFormatter::withNoun($titles, 'empty title', 'empty titles') . '.',
+        // The titles removed are the run's count, which the results bar shows, so the line says
+        // nothing more, unless the purge said why it removed none.
+        $outcome = match (true) {
+            $albums => new SystemTaskOutcome('', count: SystemTaskCount::all($titles, 'album', 'albums', 'removed')),
+            $titles === 0 && ReaderMessage::of($purged) !== '' => new SystemTaskOutcome(ReaderMessage::of($purged)),
+            default => new SystemTaskOutcome('', count: SystemTaskCount::all($titles, 'empty title', 'empty titles', 'removed')),
         };
 
-        return Result::successWithObject(new SystemTaskOutcome($sentence), $sentence, LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithObject($outcome, $outcome->terminalMessage(), LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -254,15 +258,17 @@ final class PurgeScannedDataSystemTask implements ExecutableTask
      */
     private function sentence(string $what, array $counts, bool $stopped, string $nothingReason): string
     {
-        $removed = CountFormatter::withNoun($counts['files_deleted'], 'file', 'files') . ' and ' . CountFormatter::withNoun($counts['titles_deleted'], 'title', 'titles');
+        // The files purged are the run's count, which the results bar shows, and the titles stay
+        // here, because they count another thing.
+        $titles = CountFormatter::withNoun($counts['titles_deleted'], 'title', 'titles');
         if ($stopped) {
-            return 'The purge of ' . $what . ' stopped after it removed ' . $removed . '. Purge it again to remove the rest.';
+            return 'The purge of ' . $what . ' stopped early' . ($counts['titles_deleted'] > 0 ? ', after it removed ' . $titles : '') . '. Purge it again to remove the rest.';
         }
         if ($counts['files_deleted'] === 0 && $counts['titles_deleted'] === 0) {
             return $nothingReason !== '' ? rtrim($nothingReason, '.') . '.' : 'There was no scanned data of ' . $what . ' to purge.';
         }
 
-        return 'Purged the scanned data of ' . $what . ': ' . $removed . '.';
+        return 'The scanned data of ' . $what . ' is gone, along with ' . $titles . '.';
     }
 
     /** What the run purges, in the words its sentences use. */

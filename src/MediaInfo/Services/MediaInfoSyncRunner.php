@@ -78,23 +78,49 @@ class MediaInfoSyncRunner
         $throughput = $stats['processed'] / $elapsedSeconds;
 
         $this->logger->debug('MediaInfo sync complete.');
-        $this->logger->info(sprintf(
-            'Looked at %s: read the MediaInfo of %s, %s needed no new read, and %s failed.%s',
-            CountFormatter::withNoun($stats['processed'], 'file', 'files'),
-            CountFormatter::format($stats['refreshed']),
-            CountFormatter::format($stats['skipped']),
-            CountFormatter::format($stats['failed']),
-            match (true) {
-                $stats['gone'] === 1 => ' 1 file was replaced or removed before it was read.',
-                $stats['gone'] > 1   => ' ' . CountFormatter::format($stats['gone']) . ' files were replaced or removed before they were read.',
-                default              => '',
-            },
-        ));
+        $this->logger->info(self::closingLine($stats['processed'], $stats['refreshed'], $stats['skipped'], $stats['failed'], $stats['gone']));
         $this->logger->debug(sprintf(
             'Elapsed=%.2fs Throughput=%.2f files/s Workers=%s',
             $elapsedSeconds,
             $throughput,
             CountFormatter::format($workerCount),
         ));
+    }
+
+    /**
+     * The closing line of a sync, which Read Missing MediaInfo reads back through
+     * {@see closingCounts()} for the count under its results bar.
+     */
+    public static function closingLine(int $processed, int $refreshed, int $skipped, int $failed, int $gone): string
+    {
+        return sprintf(
+            'Looked at %s: read the MediaInfo of %s, %s needed no new read, and %s failed.%s',
+            CountFormatter::withNoun($processed, 'file', 'files'),
+            CountFormatter::format($refreshed),
+            CountFormatter::format($skipped),
+            CountFormatter::format($failed),
+            match (true) {
+                $gone === 1 => ' 1 file was replaced or removed before it was read.',
+                $gone > 1   => ' ' . CountFormatter::format($gone) . ' files were replaced or removed before they were read.',
+                default     => '',
+            },
+        );
+    }
+
+    /**
+     * The counts a {@see closingLine()} names, or null for any other text.
+     *
+     * @return array{processed: int, refreshed: int, failed: int, gone: int}|null
+     */
+    public static function closingCounts(string $line): ?array
+    {
+        $pattern = '/^Looked at ([\d,]+) files?: read the MediaInfo of ([\d,]+), [\d,]+ needed no new read, and ([\d,]+) failed\.(?: (?:1 file was|([\d,]+) files were) replaced or removed before (?:it was|they were) read\.)?$/';
+        if (preg_match($pattern, trim($line), $matches) !== 1) {
+            return null;
+        }
+        $number = static fn(string $text): int => (int) str_replace(',', '', $text);
+        $gone = isset($matches[4]) ? $number($matches[4]) : (str_contains($line, '1 file was replaced') ? 1 : 0);
+
+        return ['processed' => $number($matches[1]), 'refreshed' => $number($matches[2]), 'failed' => $number($matches[3]), 'gone' => $gone];
     }
 }

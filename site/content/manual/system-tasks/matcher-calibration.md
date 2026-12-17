@@ -122,5 +122,5 @@ TMDB answers nothing for a name with one letter wrong, so the `typo` style leave
 On the development copy of the library, a sample of 2,000 titles searched as named.
 
 ```text title="Closing line"
-Calibration run 2 graded 2000 titles: 4640 requests sent, 1944 answered from the record.
+Calibration run 2 finished: 4640 requests sent, 1944 answered from the record. 2,000 titles graded.
 ```

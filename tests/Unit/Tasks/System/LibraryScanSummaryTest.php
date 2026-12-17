@@ -135,7 +135,7 @@ final class LibraryScanSummaryTest extends TestCase
         $summary = LibraryScanSummary::fromStats($stats);
 
         self::assertSame([1, 1, 0, 0], [$summary->total, $summary->evaluated, $summary->changed, $summary->failed]);
-        self::assertSame('Completed: 1 title refreshed from Sonarr, none changed.', $summary->terminalMessage());
+        self::assertSame('1 title refreshed from Sonarr, none changed.', $summary->terminalMessage());
     }
 
     /**
@@ -150,7 +150,7 @@ final class LibraryScanSummaryTest extends TestCase
 
         $summary = LibraryScanSummary::fromStats($stats);
 
-        self::assertSame('Completed: 1 title refreshed from Sonarr, 1 changed.', $summary->terminalMessage());
+        self::assertSame('1 title refreshed from Sonarr, 1 changed.', $summary->terminalMessage());
         self::assertSame([1, 1, 1, 0, 0], [$summary->total, $summary->evaluated, $summary->changed, $summary->failed, $summary->skipped]);
         self::assertSame('completed', $summary->terminalStatus());
     }
@@ -185,7 +185,7 @@ final class LibraryScanSummaryTest extends TestCase
         self::assertSame([9, 9, 0, 0], [$summary->total, $summary->evaluated, $summary->changed, $summary->failed]);
         self::assertSame('completed', $summary->terminalStatus());
         self::assertFalse($summary->scopeIncomplete);
-        self::assertSame('Completed: 8 titles refreshed from Sonarr, none changed; 1 title is not in Sonarr.', $summary->terminalMessage());
+        self::assertSame('8 titles refreshed from Sonarr, none changed; 1 title is not in Sonarr.', $summary->terminalMessage());
     }
 
     /**
@@ -208,7 +208,7 @@ final class LibraryScanSummaryTest extends TestCase
     /**
      * A media server read whose page went unanswered keeps the rows that page held and reads the
      * library again next run, so the run says so and closes at warning level, where it said
-     * "Completed: 286 titles refreshed from Plex." with a green status, as Get Latest from Plex
+     * "286 titles refreshed from Plex." with a green status, as Get Latest from Plex
      * did on lab guest 1250 on 2026-12-13 when Plex failed the read of which albums carry a label.
      */
     public function testAMediaServerPageThatWasNotReadMakesTheRunSaySoAtWarningLevel(): void
@@ -222,7 +222,7 @@ final class LibraryScanSummaryTest extends TestCase
         self::assertTrue($summary->scopeIncomplete);
         self::assertSame(0, $summary->failed);
         self::assertSame(
-            'Completed: 286 titles refreshed from Plex, but 1 page that Plex was asked for could not be read, so the next run reads its library again.',
+            '286 titles refreshed from Plex, but 1 page that Plex was asked for could not be read, so the next run reads its library again.',
             $summary->terminalMessage(),
         );
     }

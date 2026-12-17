@@ -29,7 +29,7 @@ final class RecentChangesSyncSystemTaskTest extends TestCase
 
         $closing = $this->closing($outcome);
 
-        self::assertSame('No change on 2 connections.', $closing->message);
+        self::assertSame('', $closing->message);
         self::assertFalse($closing->notable);
         self::assertFalse($closing->withErrors);
     }
@@ -46,7 +46,7 @@ final class RecentChangesSyncSystemTaskTest extends TestCase
 
         $closing = $this->closing($outcome);
 
-        self::assertSame('2 changes on 1 connection: 1 title read again and 1 folder queued for a scan. Read 3 titles owed a media manager read. The request for the recent changes of Plex failed, so the next run asks again from the same place.', $closing->message);
+        self::assertSame('Found 2 changes, so Tabularr looked again at 1 title and queued 1 folder for a scan. Read 3 titles owed a media manager read. The request for the recent changes of Plex failed, so the next run asks again from the same place.', $closing->message);
         self::assertTrue($closing->notable);
         self::assertTrue($closing->withErrors);
     }

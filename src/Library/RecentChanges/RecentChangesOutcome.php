@@ -20,8 +20,8 @@ use App\Core\Utils\SettingsPath;
 final class RecentChangesOutcome
 {
     /** What the run does about one connection it could not read, and about several. */
-    public const string NOT_READ_ONE = 'its recent changes are read again on the next run';
-    public const string NOT_READ_MANY = 'their recent changes are read again on the next run';
+    public const string NOT_READ_ONE = 'the next run asks it again';
+    public const string NOT_READ_MANY = 'the next run asks them again';
 
     public int $connections = 0;
     public int $changes = 0;
@@ -121,7 +121,12 @@ final class RecentChangesOutcome
         return $this->changes > 0 || $this->titlesRead > 0 || $this->scannedFolders > 0 || $this->owedReads > 0 || $this->serverWaitsRead > 0 || $this->librariesRead !== [];
     }
 
-    /** The run's closing sentence. */
+    /**
+     * The run's line under the task's name, which leaves out the count the results bar shows,
+     * {@see \App\Tasks\System\RecentChangesSyncSystemTask::countOf()}. The changes it found and
+     * what they led to, the titles read again and the folders queued for a scan, stay here, because
+     * they count other things than the connections the bar counts.
+     */
     public function sentence(): string
     {
         $parts = [];
@@ -129,15 +134,12 @@ final class RecentChangesOutcome
         if ($notRead !== '') {
             $parts[] = $notRead;
         }
-        // A server whose libraries were read once says so in its own sentence, which "No change"
-        // would contradict.
-        if ($this->changes === 0 && $this->librariesRead === []) {
-            $parts[] = $this->connections === 0 ? 'No connection was read.' : sprintf('No change on %s.', CountFormatter::withNoun($this->connections, 'connection', 'connections'));
+        if ($this->changes === 0 && $this->librariesRead === [] && $this->connections === 0) {
+            $parts[] = 'No connection was read.';
         } elseif ($this->changes > 0) {
             $parts[] = sprintf(
-                '%s on %s: %s read again and %s queued for a scan.',
+                'Found %s, so Tabularr looked again at %s and queued %s for a scan.',
                 CountFormatter::withNoun($this->changes, 'change', 'changes'),
-                CountFormatter::withNoun($this->connections, 'connection', 'connections'),
                 CountFormatter::withNoun($this->titlesRead, 'title', 'titles'),
                 CountFormatter::withNoun($this->scannedFolders, 'folder', 'folders'),
             );

@@ -112,4 +112,4 @@ A music library of one file moves from `/media/Music` to `/media/moved/Music`. T
 | Run | Closing line |
 |---|---|
 | Before the files moved | `/media/moved/Music` does not open as a folder. The folder does not exist. The deepest part of that path that does exist is `/media`, so everything below that is missing. That is usually a drive or network share that is not mounted here. |
-| After the files moved | Changed the location of 1 indexed file from `/media/Music` to `/media/moved/Music`. |
+| After the files moved | The location is now `/media/moved/Music` instead of `/media/Music`. 1 stored path changed. |
