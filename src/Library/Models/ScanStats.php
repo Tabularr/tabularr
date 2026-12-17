@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Models;
 
+use App\Core\Utils\PathNormalizer;
 use App\Library\ValueObjects\LostRootReason;
 use App\Library\ValueObjects\ScanPhase;
 use App\Library\ValueObjects\UnreachableDirectory;
@@ -112,6 +113,9 @@ class ScanStats
      * @var list<string>
      */
     private array $vanishedRoots = [];
+
+    /** @var array<string, true> the folders of the indexed files the run found gone, by folder */
+    private array $foldersFoundMissing = [];
     /**
      * Directories inside the walked scope that could not be opened, so their contents were
      * never seen.
@@ -623,6 +627,36 @@ class ScanStats
     public function getVanishedRoots(): array
     {
         return $this->vanishedRoots;
+    }
+
+    /**
+     * Adds the folders of indexed files the run found gone.
+     *
+     * @param list<string> $folders
+     */
+    public function noteFoldersFoundMissing(array $folders): void
+    {
+        foreach ($folders as $folder) {
+            $this->foldersFoundMissing[$folder] = true;
+        }
+    }
+
+    /**
+     * The scanned folders that are no longer on disk and held files the database indexed, which
+     * the run found gone. A folder that held none, as the old folder of a title the library
+     * already followed to its new folder, is left out, because the closing sentence says that the
+     * files indexed under each folder it names were marked missing.
+     *
+     * @return list<string>
+     */
+    public function getVanishedRootsThatHeldFiles(): array
+    {
+        $folders = array_map('strval', array_keys($this->foldersFoundMissing));
+
+        return array_values(array_filter(
+            $this->vanishedRoots,
+            static fn(string $root): bool => array_any($folders, static fn(string $folder): bool => PathNormalizer::isAncestorOrEqualOnDisk($root, $folder)),
+        ));
     }
 
     /**

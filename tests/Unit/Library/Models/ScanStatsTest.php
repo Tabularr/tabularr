@@ -285,6 +285,20 @@ final class ScanStatsTest extends TestCase
         self::assertSame(5, $stats->getAbsorbedWatchFolders());
     }
 
+    /**
+     * A gone folder counts as holding indexed files when the run found gone a file at it or in a
+     * folder below it, such as a season folder, and a gone folder that held none is left out.
+     */
+    public function testTheGoneFoldersThatHeldFilesAreThoseAFileWasFoundGoneUnder(): void
+    {
+        $stats = new ScanStats();
+        $stats->recordVanishedRoots(['/tv/Show A (2010)', '/tv/Show B (2011)', '/tv/Show']);
+        $stats->noteFoldersFoundMissing(['/tv/Show A (2010)/Season 01', '/tv/Show C (2012)']);
+
+        self::assertSame(['/tv/Show A (2010)'], $stats->getVanishedRootsThatHeldFiles());
+        self::assertSame(['/tv/Show A (2010)', '/tv/Show B (2011)', '/tv/Show'], $stats->getVanishedRoots());
+    }
+
     /** A root lost partway, gone from disk, or skipped as unreachable is not a walk that finished. */
     public function testTheFinishedWalkRootsLeaveOutTheRootsTheWalkDidNotFinish(): void
     {

@@ -454,6 +454,18 @@ final class ScanState
         $this->stats->recordStartWaits($waits);
     }
 
+    /**
+     * Notes the folders of the indexed files this run found gone, which it marks missing unless the
+     * Bulk Delete Guard stops it, so the closing sentence names a scanned folder that is no longer
+     * on disk only where files indexed under it were found gone.
+     *
+     * @param list<string> $paths
+     */
+    public function noteFoundMissing(array $paths): void
+    {
+        $this->stats->noteFoldersFoundMissing(array_values(array_unique(array_map(dirname(...), $paths))));
+    }
+
     /** @param list<string> $roots */
     public function recordVanishedRoots(array $roots): void
     {
