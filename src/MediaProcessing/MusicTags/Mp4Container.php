@@ -100,10 +100,11 @@ final class Mp4Container implements MusicTagContainer
 
     /**
      * The first and the last chunk offset of each offset table in the file, in the order of its
-     * tracks, or why they could not be read.
+     * tracks, each with how many bytes lie from it to the end of the top-level box that holds it,
+     * which is the most of the chunk a check may compare, or why they could not be read.
      *
      * @param resource $in
-     * @return list<int>|string
+     * @return list<array{offset: int, room: int}>|string
      */
     public function edgeOffsets($in, int $size): array|string
     {
@@ -113,8 +114,18 @@ final class Mp4Container implements MusicTagContainer
         }
         $offsets = [];
         $this->collectEdges($moov['bytes'], 8, $offsets);
+        $edges = [];
+        foreach ($offsets as $offset) {
+            $room = 0;
+            foreach ($moov['top'] as [$start, $end]) {
+                if ($offset >= $start && $offset < $end) {
+                    $room = $end - $offset;
+                }
+            }
+            $edges[] = ['offset' => $offset, 'room' => $room];
+        }
 
-        return $offsets;
+        return $edges;
     }
 
     /** @param list<int> $offsets */
@@ -142,17 +153,19 @@ final class Mp4Container implements MusicTagContainer
     }
 
     /**
-     * The `moov` box with where it starts, its size in the file, and the length of its header, and
-     * whether the file has fragments, or why it could not be read.
+     * The `moov` box with where it starts, its size in the file, and the length of its header,
+     * whether the file has fragments, and where each top-level box starts and ends, or why it could
+     * not be read.
      *
      * @param resource $in
-     * @return array{at: int, size: int, header: int, bytes: string, fragmented: bool}|string
+     * @return array{at: int, size: int, header: int, bytes: string, fragmented: bool, top: list<array{0: int, 1: int}>}|string
      */
     private function moov($in, int $size): array|string
     {
         $at = 0;
         $found = null;
         $fragmented = false;
+        $top = [];
         while ($at + 8 <= $size) {
             $header = Streams::read($in, $at, min(16, $size - $at));
             if ($header === null) {
@@ -168,6 +181,7 @@ final class Mp4Container implements MusicTagContainer
             if ($box['type'] === 'moof') {
                 $fragmented = true;
             }
+            $top[] = [$at, $at + $box['size']];
             $at += $box['size'];
         }
         if ($found === null) {
@@ -183,7 +197,7 @@ final class Mp4Container implements MusicTagContainer
             $bytes = pack('N', strlen($bytes)) . substr($bytes, 4);
         }
 
-        return ['at' => $found['at'], 'size' => $found['size'], 'header' => 8, 'bytes' => $bytes, 'fragmented' => $fragmented];
+        return ['at' => $found['at'], 'size' => $found['size'], 'header' => 8, 'bytes' => $bytes, 'fragmented' => $fragmented, 'top' => $top];
     }
 
     /** The `udta` box with its `meta` box edited, or a new one made. */

@@ -27,11 +27,12 @@ final class Mp4ChunkCheck
         if (count($old['offsets']) !== count($new['offsets'])) {
             return 'it has a different number of chunk offset tables';
         }
-        foreach ($old['offsets'] as $index => $offset) {
-            // The last chunk may end closer to the end of the file than the bytes compared.
-            $length = max(0, min(self::SAMPLE_BYTES, $old['size'] - $offset));
-            $before = Streams::read($old['handle'], $offset, $length);
-            $after = Streams::read($new['handle'], $new['offsets'][$index], $length);
+        foreach ($old['offsets'] as $index => $edge) {
+            // A chunk is compared only up to the end of the box that holds it, so the bytes of the
+            // moov box after a last chunk, which the write changed, are not read as audio.
+            $length = min(self::SAMPLE_BYTES, $edge['room']);
+            $before = Streams::read($old['handle'], $edge['offset'], $length);
+            $after = Streams::read($new['handle'], $new['offsets'][$index]['offset'], $length);
             if ($length === 0 || $before === null || $before !== $after) {
                 fclose($old['handle']);
                 fclose($new['handle']);
@@ -45,7 +46,7 @@ final class Mp4ChunkCheck
         return null;
     }
 
-    /** @return array{handle: resource, size: int, offsets: list<int>}|string */
+    /** @return array{handle: resource, offsets: list<array{offset: int, room: int}>}|string */
     private static function edges(string $path): array|string
     {
         $handle = @fopen(WindowsLongPath::forPhp($path), 'rb');
@@ -60,6 +61,6 @@ final class Mp4ChunkCheck
             return $offsets;
         }
 
-        return ['handle' => $handle, 'size' => $size, 'offsets' => $offsets];
+        return ['handle' => $handle, 'offsets' => $offsets];
     }
 }
