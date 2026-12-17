@@ -27,7 +27,7 @@ enum NewDatabase implements Consequence
             self::Presets => 'Presets for columns, filters, styles, renames, and tasks',
             self::Automation => 'Schedules, triggers, notification targets, and which script tasks are on',
             self::Access => 'The sign-in account and the API tokens',
-            self::History => 'Task history, file history, the episode orders set in Plex, and the outputs in Staged Files',
+            self::History => 'Task history, file history, the checksums of your files, the episode orders set in Plex, and the outputs in Staged Files',
             self::Trash => 'What the trash knows about its files, such as where each one came from',
         };
     }
@@ -60,7 +60,7 @@ enum NewDatabase implements Consequence
             ],
             self::Access => ['api_tokens', 'users'],
             self::History => [
-                'job_preset_snapshots', 'job_settings', 'jobs', 'media_file_events', 'media_file_snapshots', 'mediaserver_field_locks', 'mediaserver_order_changes', 'staged_output_rejections',
+                'job_preset_snapshots', 'job_settings', 'jobs', 'media_file_checksums', 'media_file_events', 'media_file_snapshots', 'mediaserver_field_locks', 'mediaserver_order_changes', 'staged_output_rejections',
                 'staged_outputs', 'task_processed_files', 'task_track_reverts',
             ],
             self::Trash => ['media_file_trash_entries', 'media_owed_trash_records', 'task_trash_copies'],

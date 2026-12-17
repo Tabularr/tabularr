@@ -952,6 +952,16 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         return $this->currentBatch?->getResultRecorder();
     }
 
+    /**
+     * The run's clocks and its Stop, for a task whose own work on one file runs long without an
+     * external command, so it can end that work when the run is stopped or a time limit passes.
+     * It is null outside a batch, as when a test calls processItem() directly.
+     */
+    protected function currentDeadline(): ?TaskDeadline
+    {
+        return $this->currentBatch?->getDeadline();
+    }
+
     protected function getCurrentBatchContext(): BatchContext
     {
         if ($this->currentBatch === null) {

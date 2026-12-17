@@ -106,6 +106,7 @@ final class BatchProgressBridge implements BatchProgressListener
         'install-in-place' => 'Installing',
         'trash-original-subtitle' => 'Moving to trash',
         'restore' => 'Restoring',
+        'checksum-read' => 'Reading',
     ];
 
     /**

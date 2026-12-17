@@ -1,0 +1,132 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Library\Checksums;
+
+use App\Core\Database\MainDatabase;
+use App\Core\Database\Schema\CurrentSchema;
+use App\Core\Database\SqliteRetryPolicy;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Database\SqliteStatementRunner;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\DbClock;
+use App\Core\Utils\Json;
+
+/**
+ * Reads and writes `media_file_checksums`, the checksum Record File Checksums read from each
+ * file with the size and modified time the file had then.
+ *
+ * A file's checksum is the one on its own row, or else the newest one on a row of an earlier
+ * version of the same file. A rename, a move, and a change at the file's own path each give the
+ * file a new `media_files` row that keeps its `media_item_id`, and the old row is closed with a
+ * reason that says a newer version took its place, which
+ * {@see CurrentSchema::ADDED_DATE_SUCCEEDED_REASONS} lists. So a renamed file keeps its
+ * checksum, and a file changed in the ordinary way finds the checksum of the version before,
+ * whose size or modified time differs, which tells the change apart from damage.
+ */
+final class FileChecksumRepository
+{
+    private const string COLUMNS = 'c.media_file_id, c.kind, c.checksum, c.file_size, c.file_mtime, c.recorded_at, c.checked_at';
+
+    private readonly SqliteStatementRunner $runner;
+
+    public function __construct(MainDatabase $mainDatabase, SqliteRunnerFactory $sqliteRunnerFactory, LoggerInterface $logger)
+    {
+        $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
+    }
+
+    /**
+     * The checksum of the file whose row is `$mediaFileId`, from its own row or from the newest
+     * row of an earlier version of it, or null when no read of the file was recorded.
+     *
+     * @return Result<FileChecksum|null>
+     */
+    public function forFile(int $mediaFileId): Result
+    {
+        $category = LogCategory::forClass(self::class);
+        $own = $this->runner->fetchOne(
+            'SELECT ' . self::COLUMNS . ' FROM media_file_checksums c WHERE c.media_file_id = :id',
+            [':id' => [$mediaFileId, SQLITE3_INTEGER]],
+            'checksum of a file',
+            $category,
+        );
+        if ($own->isFailure()) {
+            return $own;
+        }
+        $row = $own->getValue();
+        if ($row !== null) {
+            return Result::successWithObject(FileChecksum::fromRow($row), '', LogLevel::Debug)->withCategory($category);
+        }
+
+        $reasons = Json::encodeValue(CurrentSchema::ADDED_DATE_SUCCEEDED_REASONS) ?? '[]';
+        $earlier = $this->runner->fetchOne(
+            'SELECT ' . self::COLUMNS . '
+             FROM media_files f
+             JOIN media_files earlier ON earlier.media_item_id = f.media_item_id
+                                     AND earlier.id < f.id
+                                     AND earlier.deleted_reason IN (SELECT value FROM json_each(:reasons))
+             JOIN media_file_checksums c ON c.media_file_id = earlier.id
+             WHERE f.id = :id AND f.media_item_id IS NOT NULL
+             ORDER BY earlier.id DESC',
+            [':id' => [$mediaFileId, SQLITE3_INTEGER], ':reasons' => [$reasons, SQLITE3_TEXT]],
+            'checksum of an earlier version of a file',
+            $category,
+        );
+        if ($earlier->isFailure()) {
+            return $earlier;
+        }
+        $row = $earlier->getValue();
+
+        return Result::successWithNullableObject($row === null ? null : FileChecksum::fromRow($row), FileChecksum::class, '', LogLevel::Debug)->withCategory($category);
+    }
+
+    /**
+     * Records the checksum of the file whose row is `$mediaFileId`, with the size and modified
+     * time the read found, in place of any the row held.
+     *
+     * @return Result<int>
+     */
+    public function record(int $mediaFileId, ChecksumReading $reading): Result
+    {
+        return $this->runner->execute(
+            'INSERT INTO media_file_checksums (media_file_id, kind, checksum, file_size, file_mtime, recorded_at, checked_at)
+             VALUES (:id, :kind, :checksum, :size, :mtime, :now, NULL)
+             ON CONFLICT(media_file_id) DO UPDATE SET
+                 kind = excluded.kind,
+                 checksum = excluded.checksum,
+                 file_size = excluded.file_size,
+                 file_mtime = excluded.file_mtime,
+                 recorded_at = excluded.recorded_at,
+                 checked_at = NULL',
+            [
+                ':id' => [$mediaFileId, SQLITE3_INTEGER],
+                ':kind' => [$reading->kind, SQLITE3_TEXT],
+                ':checksum' => [$reading->checksum, SQLITE3_TEXT],
+                ':size' => [$reading->fileSize, SQLITE3_INTEGER],
+                ':mtime' => [$reading->fileMtime, SQLITE3_INTEGER],
+                ':now' => [DbClock::now(), SQLITE3_TEXT],
+            ],
+            'record a file checksum',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Notes that a check found the bytes the checksum on row `$mediaFileId` was read from.
+     *
+     * @return Result<int>
+     */
+    public function markChecked(int $mediaFileId): Result
+    {
+        return $this->runner->execute(
+            'UPDATE media_file_checksums SET checked_at = :now WHERE media_file_id = :id',
+            [':id' => [$mediaFileId, SQLITE3_INTEGER], ':now' => [DbClock::now(), SQLITE3_TEXT]],
+            'note a checked file checksum',
+            LogCategory::forClass(self::class),
+        );
+    }
+}
