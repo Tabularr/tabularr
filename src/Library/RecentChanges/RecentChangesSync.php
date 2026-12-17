@@ -656,10 +656,7 @@ class RecentChangesSync
             ? new ChangedTitles(SettingsRegistry::RECENT_CHANGES_READ_PART_TITLES, fn(string $remote): ?string => $this->localPath($mapper, $remote)[1] ?? null)
             : null;
         // A media server lists its changes library by library, so it is told which of its folders a
-        // library path covers, and lists no library that holds no file Tabularr reads. The check
-        // asks a mapper that logs nothing, because a folder of a library Tabularr does not read
-        // is no fault, and the read asks it of every library each time.
-        $covering = new PathMapper($connection->pathMappings, $roots);
+        // library path covers, and lists no library that holds no file Tabularr reads.
         $page = $feed->changesSince($connection, new ConnectionChangeQuery(
             $cursor->since - $overlap,
             $cursor->state,
@@ -667,7 +664,7 @@ class RecentChangesSync
             $mayReadOn,
             $tell,
             $titles,
-            $isServer ? static fn(string $remote): bool => self::overlapsALibrary($covering, $roots, $remote) : null,
+            $isServer ? static fn(string $remote): bool => self::overlapsALibrary($mapper, $roots, $remote) : null,
         ))
             ->log($this->resultHandler, __METHOD__);
         if ($page->isFailure()) {
