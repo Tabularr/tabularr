@@ -9,6 +9,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\StoredJsonProblem;
 use App\Tasks\Batch\Results\FileReport;
@@ -99,13 +100,19 @@ final readonly class StagedOutput
         return new FileStamp($this->sourceSize, $this->sourceMtime, null, $edges);
     }
 
-    /** The size of everything the output replaces: the original, and the later parts of a join. */
+    /**
+     * The size of everything the output replaces: the original, the later parts of a join, and the
+     * file at the name of a new file staged beside the original, such as an earlier cover.
+     */
     public function replacedBytes(): int
     {
         $bytes = $this->sourceSize;
         foreach ($this->files as $file) {
-            // Part 1's own entry is the original, which the row's size already counts.
-            $bytes += $file->role === StagedFileRole::ReplacedPart ? 0 : ($file->sourceSize ?? 0);
+            // Part 1's own entry and a cover's entry that sends its subtitle to the trash are the
+            // original, which the row's size already counts.
+            $isOriginal = $file->role === StagedFileRole::ReplacedPart
+                || ($file->role === StagedFileRole::Archive && PathNormalizer::equalsOnDisk($file->tempPath, $this->sourcePath));
+            $bytes += $isOriginal ? 0 : ($file->sourceSize ?? 0);
         }
 
         return $bytes;

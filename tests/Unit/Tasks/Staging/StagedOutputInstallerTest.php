@@ -228,6 +228,20 @@ final class StagedOutputInstallerTest extends TestCase
         self::assertFalse($outcome->writeRunHistory, 'nothing takes the original\'s place');
     }
 
+    /**
+     * A cover's row counts the subtitle once, though it is both the row's original and the entry that
+     * sends it to the trash, and the earlier cover at the name it replaces.
+     */
+    public function testACoverRowCountsItsSubtitleOnceAndTheCoverItReplaces(): void
+    {
+        $row = new \App\Tasks\Staging\StagedOutput(1, 1, '47b73511', 1, $this->source, 107, 1, [
+            new StagedFile($this->dir . '/.tmp/cover.ass', $this->dir . '/a.ass', StagedFileRole::Beside, OutputKind::AddIndependent, sourceSize: 679, sourceMtime: 1),
+            new StagedFile($this->source, $this->archivePath, StagedFileRole::Archive, OutputKind::Trash, sourceSize: 107, sourceMtime: 1),
+        ], 679, '2026-12-17 10:00:00');
+
+        self::assertSame(107 + 679, $row->replacedBytes());
+    }
+
     /** A file that came to the name, or changed there, since the output was staged stops the install, and nothing moves. */
     public function testAFileBesideWhoseNameChangedSinceStagingStopsTheInstall(): void
     {
