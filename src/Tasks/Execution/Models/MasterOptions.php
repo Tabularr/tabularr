@@ -53,6 +53,7 @@ final class MasterOptions
         \App\Tasks\User\Subtitles\FixEmbeddedSubtitles::class,
         \App\Tasks\User\Subtitles\RemoveAssTagsFromEmbeddedSrt::class,
         \App\Tasks\User\Fix\RepairDurationMismatch::class,
+        \App\Tasks\User\Subtitles\SetLanguagesOfUndeterminedSubtitleTracks::class,
         \App\Tasks\User\Subtitles\SyncEmbeddedSubtitles::class,
         \App\Tasks\User\Subtitles\TrimSubtitlesToVideoDuration::class,
     ];

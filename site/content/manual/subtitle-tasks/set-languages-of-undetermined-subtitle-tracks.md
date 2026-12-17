@@ -1,0 +1,93 @@
+---
+title: Set Languages of Undetermined Subtitle Tracks
+description: Set Languages of Undetermined Subtitle Tracks reads the text of each subtitle track inside a video that is tagged undetermined, and tags it with the language the text reads as.
+order: 23
+covers:
+  - task:de89cee9
+  - src/Tasks/User/Subtitles/SetLanguagesOfUndeterminedSubtitleTracks.php
+  - src/MediaProcessing/Pipeline/Processors/FfmpegProcessor.php
+  - src/MediaProcessing/Subtitles/Analysis/Language/LanguageEvidence.php
+help:
+  - task:de89cee9
+---
+
+## When to use it
+
+Reach for it when a player lists a subtitle track inside a video as Unknown or Undetermined, because the track carries no language tag. The task reads the track's text, and when the text reads clearly as one language it tags the track with that language. A track Tabularr is not sure of, and a picture subtitle such as PGS, keep their tag and are listed, so you choose their language yourself in *Edit Tracks*.
+
+## What it does
+
+A player and a media server read a subtitle track's language from its tag. A track tagged `und`, or with no tag, shows as an unknown language, and a player that picks subtitles by language never picks it. The task reads the language from the track's own words, the way [Check Actual Subtitle Language](/manual/check-tasks/check-actual-subtitle-language) does, and writes it into the track's tag.
+
+## How it works
+
+<!-- task:summary de89cee9 -->
+
+1. It looks in the library database for videos whose media information lists a subtitle track with no language. A video the scan has not read yet is missed, unless the run reads the disk: a run a trigger or an API call starts, or one with *File List Source* set to *Disk*.
+2. It reads the video's subtitle tracks with mkvmerge and takes each one tagged `und` or with no tag.
+3. A picture subtitle, such as PGS, VobSub, or DVB, has no text to read, so it keeps its tag and the row says so.
+4. It copies each text track out of the video and reads which language it reads as.
+5. A track Tabularr is not sure of keeps its tag, and the row says why: too little text, two languages in its lines, two close languages that read alike, or few words of a language Tabularr knows. The row names the language it reads most like.
+6. When *Languages to Set* lists languages and a track reads as another one, the track keeps its tag.
+7. For an MKV, it writes each language into the file's header with mkvpropedit, where the file stands.
+8. For an MP4 or an M4V, it writes a new file with FFmpeg that copies every track and carries the new languages, and installs it in the original's place.
+
+The task monitor's line says "Set the language of 2 subtitle tracks", with a tag for each track, such as "Track 3: English", and a line for each track it left.
+
+### Undo
+
+The task never holds its output in *Staged Files*, because a language it is not sure of is never written, so there is nothing to look at before it applies. An MKV is edited where it stands, so [the trash](/manual/tasks/trash) keeps no copy of it. The run stores the track properties it changed, and *Restore* on the old version in [File History](/manual/tasks/file-history) writes them back with mkvpropedit.
+
+For an MP4 or an M4V, the original moves to the trash and the new file takes its path, and *Restore* in *File History* puts the original back while the trash keeps it.
+
+## What it needs
+
+<!-- task:needs de89cee9 -->
+
+It needs mkvmerge to list the tracks, mkvextract and mkvpropedit for an MKV, and FFmpeg for an MP4 or an M4V. {page:Settings.Tools} shows where Tabularr finds each tool. A run that reads the library database needs the media information a library scan reads.
+
+## Options
+
+<!-- task:options de89cee9 -->
+
+### Languages to Set
+
+The list starts blank, so a run writes whichever language a track's text reads as. Name languages, such as `en` and `es`, to tag only the tracks that read as one of them, and a track that reads as another language keeps its tag.
+
+## What it skips
+
+<!-- task:skips de89cee9 -->
+
+A video skipped with a reason keeps every tag. To choose the language of a track the task left, select the video in the *Media Table* and open *Edit Tracks*.
+
+## What overrides it
+
+<!-- task:overrides de89cee9 -->
+
+## Pitfalls and quirks
+
+### A picture subtitle is never read
+
+A PGS or VobSub track is a series of pictures, and Tabularr reads no text out of a picture. Such a track keeps its `und` tag and is named in the row, so you can set it in *Edit Tracks*.
+
+### A forced track is often too short
+
+A forced track of a few lines often holds too little text to tell its language, so the task leaves it and says so.
+
+### A dialect is written as its language
+
+The text tells a language, not a region, so a track in Brazilian Portuguese is tagged `pt`, not `pt-BR`. Set the region in *Edit Tracks* when it matters to you.
+
+## Examples
+
+### A video with three undetermined tracks
+
+`Movie (2020).mkv` holds these subtitle tracks, all tagged `und`:
+
+| Track | What it holds | After the run |
+|---|---|---|
+| Track 2, SRT | English dialogue | Tagged English |
+| Track 3, SRT | 8 lines of French signs | Keeps `und`, with "Tabularr is not sure which language the text is in, because there is too little text to tell. It reads most like French." |
+| Track 4, PGS | English pictures | Keeps `und`, with "Track 4 is a picture subtitle (PGS), which has no text to read, so it stays undetermined." |
+
+The task monitor's line says "Set the language of 1 subtitle track".

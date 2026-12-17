@@ -502,6 +502,32 @@ final class FfmpegProcessorArgvTest extends TestCase
         ], $this->lastArgv());
     }
 
+    // updateTrackLanguages: one language per stream, every other track copied as it is
+
+    public function testTheTrackLanguageVectorSetsEachLanguageOnItsStream(): void
+    {
+        self::assertTrue($this->processor->updateTrackLanguages(
+            $this->taskRunFile('/media/movie.mp4', 'mp4'),
+            [2 => 'eng', 4 => 'spa'],
+        )->isFailure());
+
+        self::assertSame([
+            'ffmpeg',
+            '-i', '/media/movie.mp4',
+            '-c', 'copy',
+            '-map', '0',
+            '-metadata:s:2', 'language=eng',
+            '-metadata:s:4', 'language=spa',
+            '/tmp/proc/movie.mp4',
+        ], $this->lastArgv());
+    }
+
+    public function testNoLanguageToWriteRunsNothing(): void
+    {
+        self::assertTrue($this->processor->updateTrackLanguages($this->taskRunFile('/media/movie.mp4', 'mp4'), [])->isNoOp());
+        self::assertSame([], $this->argvs);
+    }
+
     // fixAac6ChannelLayout: which tracks get re-encoded
 
     /**
