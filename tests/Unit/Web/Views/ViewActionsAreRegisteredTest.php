@@ -82,8 +82,9 @@ final class ViewActionsAreRegisteredTest extends TestCase
         // written by the HelpPageMarkup presenter into the built help fragments. A settings
         // choice's radios are written by the SettingsChoice presenter, and a growth chart's
         // switches by the GrowthChart presenter. The footer's link of the Posters view is written by the
-        // PostersSummary presenter.
-        $builtRatherThanWritten = ['preview.open-trash', 'preview.open-staged', 'task-monitor.go-to-page', 'task-monitor.open-task', 'option-lines.open', 'help.tab', 'help.shot', 'settings.choice', 'growth-chart.choose', 'posters-view.untitled'];
+        // PostersSummary presenter. The check box of a file or a unit a finished dry run found is
+        // written by the FoundFilesChoice presenter.
+        $builtRatherThanWritten = ['preview.open-trash', 'preview.open-staged', 'task-monitor.go-to-page', 'task-monitor.open-task', 'option-lines.open', 'help.tab', 'help.shot', 'settings.choice', 'growth-chart.choose', 'posters-view.untitled', 'task-monitor.found-file-chosen'];
 
         $unused = array_values(array_diff(
             DelegatedActionScanner::registeredInModules(self::moduleRoot()),

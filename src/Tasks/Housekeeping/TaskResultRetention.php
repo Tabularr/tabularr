@@ -35,13 +35,31 @@ final readonly class TaskResultRetention
             : 0;
     }
 
+    /** Days after a run ends that every file of its list is cleared, or 0 when pruning is off. */
+    public function resultDays(): int
+    {
+        return $this->config->settingBool('tasks.prune.enabled')
+            ? max(0, $this->config->settingInt('tasks.prune.age_days'))
+            : 0;
+    }
+
     /**
      * Whether the run's skipped and unchanged files were cleared by `$now`, a Unix time. A
      * terminal run with no `finished_at` ends at its last update, as the pruner reads it.
      */
     public function noopsCleared(TaskJob $job, int $now): bool
     {
-        $days = $this->noopDays();
+        return self::endedBefore($job, $this->noopDays(), $now);
+    }
+
+    /** Whether every file of the run's list was cleared by `$now`, a Unix time, as {@see noopsCleared()} reads the run's end. */
+    public function resultsCleared(TaskJob $job, int $now): bool
+    {
+        return self::endedBefore($job, $this->resultDays(), $now);
+    }
+
+    private static function endedBefore(TaskJob $job, int $days, int $now): bool
+    {
         if ($days <= 0) {
             return false;
         }

@@ -218,6 +218,10 @@ final class ViewEchoScanner
         // address and its tooltip, and its classes and its target are fixed.
         'usedByHtml'              => \App\Web\Presenters\EpisodeOrderUser::class,
         'elsewhereHtml'           => \App\Web\Presenters\EpisodeOrderUser::class,
+        // The check box of a file or a unit a finished dry run found escapes the name in its
+        // label and its row as a JSON attribute, and the run's number is an integer.
+        'fileBoxHtml'             => \App\Web\Presenters\FoundFilesChoice::class,
+        'unitBoxHtml'             => \App\Web\Presenters\FoundFilesChoice::class,
     ];
 
     /**

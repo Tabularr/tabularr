@@ -1,6 +1,6 @@
 ---
 title: Dry runs
-description: A dry run lists every file a task would change and changes none of them. When the list looks right, Run for Real starts the same task on the same files.
+description: A dry run lists every file a task would change and changes none of them. When the list looks right, Run for Real runs the task on the files it found.
 order: 1
 where:
   - Run Task
@@ -64,11 +64,25 @@ The new dry run gets its own row on the {page:Tasks} and its own *Run for Real*.
 
 ## Run it for real
 
-*Run for Real* at the foot of the task monitor starts the same task over the same files and folders, with the same options and the dry run turned off. It asks once, because this run changes files.
+When the dry run has finished, the colored button at the foot of the task monitor runs the task for real on the files it found, with the same options and the dry run turned off. It counts them, as "Run for Real on 5 Files", or counts the seasons or title folders of a task that works on whole ones, as "Run for Real on 2 Title Folders". It takes the files the dry run would change, and the files it could not judge: the ones that failed and the ones it put off, such as a file still being copied. It never reads the files the dry run found unchanged, so a dry run over a whole library that found 5 files runs for real on those 5 files alone. It asks once, because this run changes files, and its question says which files it takes.
 
-You do not have to wait for the dry run to finish. When the first results already look right, *Run for Real* is there while the dry run waits or works too, beside *Cancel Task*. Its question then says that the dry run stops first, and that the real run takes every file the dry run was given, including the files the dry run has not reached yet. Once you confirm, the dry run stops as *Cancel Task* stops it and ends as *Canceled*, and the real run starts and opens in the task monitor. The dry run's monitor then has a button, such as "Open Task #32", that opens the real run.
+*Run for Real on Every File*, before it, runs the task over every file and folder the dry run was given, as the dry run did, so it reads every file again. A dry run that found nothing to change and nothing it could not judge offers only this button.
 
-The real run decides each file again, so a file that changed after the dry run is judged as it is now. It looks for the files where the dry run did, so the dry run of a trigger's preset, which walks the folders, is followed by a real run that walks them too and finds an episode imported a minute ago. The real run's task log names the dry run it followed, as in `File List Source: Disk (kept from dry run #118, which this run runs for real)`. Its row on the {page:Tasks} reads *Real run of* and the dry run's number, which opens the dry run's monitor. [Where a run finds its files](../../manual/tasks/run-task.md#where-a-run-finds-its-files) explains the choices. *Run for Real* shows on a dry run that waits, works, or finished, with or without failed files, and not on one that was canceled or failed. A dry run runs for real once, so a finished dry run that already ran for real offers a button such as "Open Task #32" in its place, and a press from a second tab that the first tab beat is refused with a message that says so, after which that tab offers the same button. When the task cannot run for real, for example because {setting:library_read_only} is *Read Only* or a title tag has the safety policy *Require Dry Run for Mutations*, *Run for Real* says why, and a dry run that was still working keeps working.
+### Leave a file out
+
+In the *Would Change* tab, and in *All*, each file the dry run would change has a check box in place of its icon, and each one starts checked. Uncheck a file to leave it out, and the colored button counts the files still checked. A task that works on whole seasons or title folders has the check box on the season or title folder instead, and unchecking it leaves out every file in it. The check boxes stay as you left them when you close the task monitor and open it again.
+
+A file you leave out is not changed, but the next run of the task finds it again. To keep a file out of every run, add a pattern that matches its path to {setting:library.exclude.ignore_patterns} on {page:Settings.Scanning}, which keeps it out of the library, as the line above the files says.
+
+### Before the dry run finishes
+
+You do not have to wait for the dry run to finish. When the first results already look right, *Run for Real on Every File* is there while the dry run waits or works too, beside *Cancel Task*. Its question then says that the dry run stops first, and that the real run takes every file the dry run was given, including the files the dry run has not reached yet. Once you confirm, the dry run stops as *Cancel Task* stops it and ends as *Canceled*, and the real run starts and opens in the task monitor. The dry run's monitor then has a button, such as "Open Task #32", that opens the real run. The button that counts the files found shows only once the dry run has finished, because until then the dry run has not looked at every file.
+
+### What the real run does
+
+The real run decides each file again, so a file that changed after the dry run is judged as it is now. It looks for the files where the dry run did, so the dry run of a trigger's preset, which walks the folders, is followed by a real run that walks them too and finds an episode imported a minute ago. The real run's task log names the dry run it followed, as in `File List Source: Disk (kept from dry run #118, which this run runs for real)`. Its row on the {page:Tasks} reads *Real run of* and the dry run's number, which opens the dry run's monitor. [Where a run finds its files](../../manual/tasks/run-task.md#where-a-run-finds-its-files) explains the choices. *Run for Real on Every File* shows on a dry run that waits, works, or finished, with or without failed files, and not on one that was canceled or failed. A dry run runs for real once, whichever of the two buttons you press, so a finished dry run that already ran for real offers a button such as "Open Task #32" in place of both, and a press from a second tab that the first tab beat is refused with a message that says so, after which that tab offers the same button. When the task cannot run for real, for example because {setting:library_read_only} is *Read Only* or a title tag has the safety policy *Require Dry Run for Mutations*, the button you pressed says why, and a dry run that was still working keeps working.
+
+The task history keeps a dry run's list of files for the days set on {page:Settings.Tasks}. Once it has cleared the list, Tabularr no longer knows which files the dry run found, so the button that counts them is dimmed and says why, and *Run for Real on Every File* is the one that runs.
 
 > [!CAUTION]
 > **Run for Real changes your files.** A replaced file goes to the trash, and *File History* keeps every version of it.

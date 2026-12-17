@@ -48,7 +48,7 @@ use Tests\Support\Web\HxSwapInventory;
  * every one of them failed this test. An Infection run's three surviving mode mutants are among
  * them.
  *
- * All 336 attributes are literal today, so all 336 are pinned. The open-log buttons carry
+ * All 337 attributes are literal today, so all 337 are pinned. The open-log buttons carry
  * theirs through `TaskLogLink`, which `TaskLogLinkTest` pins. A mode assembled at render
  * time would come back as `(php)` and would need the island's own rendered-HTML test; there
  * are none, and {@see self::testEveryModeIsALiteralTheTemplateCanBePinnedOn} fails the
@@ -825,7 +825,8 @@ final class HxSwapModesArePinnedTest extends TestCase
             ['hx-post=(php)', 'none'],
             ['hx-post=(php)', 'none'],
             ['hx-post=(php)', 'none'],
-            ['hx-post=(php)', 'none'],
+            ['id=task-monitor-real-every', 'none'],
+            ['id=task-monitor-real-found', 'none'],
             ['id=task-monitor-cancel-btn', 'none'],
         ],
         'partials/task-monitor-row.php' => [
