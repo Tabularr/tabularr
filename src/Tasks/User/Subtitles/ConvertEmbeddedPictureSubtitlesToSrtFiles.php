@@ -233,7 +233,7 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
                 $notes[] = self::trackName($track) . ' holds no text Tesseract could read, so no file was written for it.';
                 continue;
             }
-            $staged = $this->stage($taskRunFile, $entry['destination'], PictureSubtitleOcr::srt($cues['cues']));
+            $staged = $this->stage($taskRunFile, $entry['destination'], PictureSubtitleOcr::srt($cues['cues']), $track->getSubtitleFile()->getRealPath());
             if ($staged instanceof Result) {
                 return $staged;
             }
@@ -323,13 +323,15 @@ class ConvertEmbeddedPictureSubtitlesToSrtFiles extends AbstractBatchProcessor
     }
 
     /**
-     * The SRT text written to a temp file and held in Staged Files beside the video.
+     * The SRT text written to a temp file and held in Staged Files beside the video. The free space
+     * it needs is that of the extracted picture track, `$pictures`, which is larger than the text
+     * read from it, rather than that of the video.
      *
      * @return StagedFile|Result<never>
      */
-    private function stage(TaskRunFile $taskRunFile, string $destination, string $srt): StagedFile|Result
+    private function stage(TaskRunFile $taskRunFile, string $destination, string $srt, string $pictures): StagedFile|Result
     {
-        $path = $this->tempPaths->forSource($taskRunFile->getRealPath(), 'srt')->log($this->resultHandler, __METHOD__);
+        $path = $this->tempPaths->forSource($taskRunFile->getRealPath(), 'srt', [$pictures])->log($this->resultHandler, __METHOD__);
         if ($path->isFailure()) {
             return Result::fileSystemFailure('Could not write the SRT file')->withCause($path);
         }
