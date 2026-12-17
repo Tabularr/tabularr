@@ -107,10 +107,11 @@ class StagedOutputInstaller
             $made = array_any($files, static fn(StagedFile $file): bool => $file->role === StagedFileRole::Joined)
                 ? 'the parts were joined'
                 : 'the file was split';
-            $what = is_file(WindowsLongPath::forPhp($changed)) ? ' changed after ' . $made . '.' : ' is no longer there.';
+            $there = is_file(WindowsLongPath::forPhp($changed));
+            $what = $there ? ' changed after ' . $made . '.' : ' is no longer there.';
             return Result::logicFailure(
                 'The output was not installed, and the original stays where it is. ' . basename($changed) . $what . ' Reject the output and run the task again.',
-            )->withCategory(LogCategory::forClass(self::class));
+            )->withFailureReason($there ? StagedInstallRefusal::FileChanged : StagedInstallRefusal::FileGone)->withCategory(LogCategory::forClass(self::class));
         }
         $uncut = self::uncutSubtitles($files);
         if ($uncut !== []) {
@@ -119,14 +120,14 @@ class StagedOutputInstaller
                 CountFormatter::noun(count($uncut), 'The subtitle file ', 'The subtitle files ') . ListWords::joined($uncut),
                 count($uncut) === 1 ? 'was' : 'were',
                 count($uncut) === 1 ? 'it' : 'them',
-            ))->withCategory(LogCategory::forClass(self::class));
+            ))->withFailureReason(StagedInstallRefusal::SubtitlesNotCut)->withCategory(LogCategory::forClass(self::class));
         }
         $taken = $this->takenPartNames($files);
         if ($taken !== []) {
             return Result::fileSystemFailure(
                 'The output was not installed, and the original stays where it is. A file already has the name of '
                 . implode(', ', $taken) . '.',
-            )->withCategory(LogCategory::forClass(self::class));
+            )->withFailureReason(StagedInstallRefusal::NameTaken)->withCategory(LogCategory::forClass(self::class));
         }
 
         if (array_any($files, static fn(StagedFile $file): bool => $file->role === StagedFileRole::Beside)) {
@@ -176,7 +177,7 @@ class StagedOutputInstaller
         if ($failures !== []) {
             return Result::fileSystemFailure(
                 'The output was not installed, and the original stays where it is. ' . implode(' ', $failures),
-            )->withCategory(LogCategory::forClass(self::class));
+            )->withFailureReason(StagedInstallRefusal::NotMoved)->withCategory(LogCategory::forClass(self::class));
         }
 
         $this->archiveAll($archives, $copies, $builder);
@@ -201,8 +202,8 @@ class StagedOutputInstaller
             $changed = $file->role === StagedFileRole::Beside ? self::nameChange($file) : null;
             if ($changed !== null) {
                 return Result::logicFailure(
-                    'The output was not installed, and the original stays where it is. ' . $changed . ' Reject the output and run the task again.',
-                )->withCategory(LogCategory::forClass(self::class));
+                    'The output was not installed, and the original stays where it is. ' . $changed[0] . ' Reject the output and run the task again.',
+                )->withFailureReason($changed[1])->withCategory(LogCategory::forClass(self::class));
             }
         }
         foreach ($files as $file) {
@@ -212,7 +213,7 @@ class StagedOutputInstaller
             $installed = $this->fileInstaller->installBeside($original, $file->tempPath, $file->finalPath)->log($this->resultHandler, __METHOD__);
             if ($installed->isFailure()) {
                 return Result::fileSystemFailure('The output was not installed, and the original stays where it is. ' . ReaderMessage::of($installed))
-                    ->withCause($installed)->withCategory(LogCategory::forClass(self::class));
+                    ->withCause($installed)->withFailureReason(StagedInstallRefusal::NotMoved)->withCategory(LogCategory::forClass(self::class));
             }
             $builder->withOutput(new OutputFile($file->finalPath, $file->kind ?? OutputKind::AddIndependent));
         }
@@ -233,21 +234,24 @@ class StagedOutputInstaller
     }
 
     /**
-     * What happened at a beside entry's name since the output was staged, as a sentence, or null
-     * when the file there is the one that was there then, or the name is still free: a file took a
-     * name that was free, the file that was there is gone, or the file there is another one.
+     * What happened at a beside entry's name since the output was staged, as a sentence with its
+     * kind, or null when the file there is the one that was there then, or the name is still free:
+     * a file took a name that was free, the file that was there is gone, or the file there is
+     * another one.
+     *
+     * @return array{string, StagedInstallRefusal}|null
      */
-    private static function nameChange(StagedFile $file): ?string
+    private static function nameChange(StagedFile $file): ?array
     {
         $recorded = $file->sourceStamp();
         $now = FileStamp::of($file->finalPath);
         $name = LogText::name(basename($file->finalPath));
 
         return match (true) {
-            $recorded === null => $now === null ? null : 'A file took the name ' . $name . ' after the output was staged.',
-            $now === null => $name . ' is no longer there.',
+            $recorded === null => $now === null ? null : ['A file took the name ' . $name . ' after the output was staged.', StagedInstallRefusal::NameTaken],
+            $now === null => [$name . ' is no longer there.', StagedInstallRefusal::FileGone],
             $recorded->matches($now) => null,
-            default => $name . ' changed after the output was staged.',
+            default => [$name . ' changed after the output was staged.', StagedInstallRefusal::FileChanged],
         };
     }
 
@@ -274,7 +278,7 @@ class StagedOutputInstaller
         if ($joined === null || $partOne === null || $partOneStamp === null) {
             $this->removeCopies($copies);
             return Result::logicFailure('The output was not installed, and the original stays where it is. The row does not say where part 1 goes. Reject the output and run the task again.')
-                ->withCategory(LogCategory::forClass(self::class));
+                ->withFailureReason(StagedInstallRefusal::RowIncomplete)->withCategory(LogCategory::forClass(self::class));
         }
 
         $failure = null;
@@ -341,14 +345,14 @@ class StagedOutputInstaller
         $left = $this->joinUndo->undo($files);
         if ($left === []) {
             return Result::fileSystemFailure('The output was not installed, and the original stays where it is. ' . $why)
-                ->withCategory(LogCategory::forClass(self::class));
+                ->withFailureReason(StagedInstallRefusal::NotMoved)->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::fileSystemFailure(sprintf(
             'The output was not installed, and part of it could not be put back: %s %s Accept puts the rest in place, and Reject tries again to put it back.',
             implode(' ', $left),
             $why,
-        ))->withCategory(LogCategory::forClass(self::class));
+        ))->withFailureReason(StagedInstallRefusal::PartlyPutBack)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -491,7 +495,7 @@ class StagedOutputInstaller
 
                 return Result::fileSystemFailure(
                     'The output was not installed, and the original stays where it is. The trash cannot take ' . LogText::name(basename($file->tempPath)) . '.',
-                )->withCause($done);
+                )->withCause($done)->withFailureReason(StagedInstallRefusal::TrashRefused);
             }
         }
 

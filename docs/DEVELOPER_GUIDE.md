@@ -299,7 +299,10 @@ The preview tool asks the same before it starts a server, a started worker asks 
 request, because the main checkout may bring the copy past the worker's code while it runs, and a
 script exits with code 1. A held start that opens the copy never syncs its own root's `config.json`
 into it, because `LibraryConfigSyncService` asks `SharedCopyHold` first, so another root's
-connections never replace the main root's in the copy. A data root and a database folder without
+connections never replace the main root's in the copy. For the same reason a save of the
+connections or the libraries on such a start is refused when its own data root holds no file, which
+`SharedCopyHold::refusesSaves()` decides, while a worktree on the main root, which holds the file,
+saves into its `config.json` and the copy together. A data root and a database folder without
 the file, which are every install's, are never held. The
 main checkout's own previews and scripts, and `tabularr-master`, which serves the main checkout's
 code, are not held. Every started worker on a root with the file reads the copy's schemas at each

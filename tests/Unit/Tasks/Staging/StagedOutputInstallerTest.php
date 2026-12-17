@@ -247,18 +247,21 @@ final class StagedOutputInstallerTest extends TestCase
      * What happened at a cover's name since the output was staged, as the refusal says it: a file
      * took a name that was free, the earlier file at the name is gone, or the file there changed.
      *
-     * @return iterable<string, array{?string, ?string, string}>
+     * @return iterable<string, array{?string, ?string, string, \App\Tasks\Staging\StagedInstallRefusal}>
      */
     public static function namesChangedSinceStaging(): iterable
     {
-        yield 'a file took a name that was free' => [null, 'a styled subtitle that arrived since', 'A file took the name %s after the output was staged.'];
-        yield 'the earlier cover is gone' => ['earlier cover', null, '%s is no longer there.'];
-        yield 'the file at the name changed' => ['earlier cover', 'an earlier cover a person edited', '%s changed after the output was staged.'];
+        yield 'a file took a name that was free' => [null, 'a styled subtitle that arrived since', 'A file took the name %s after the output was staged.', \App\Tasks\Staging\StagedInstallRefusal::NameTaken];
+        yield 'the earlier cover is gone' => ['earlier cover', null, '%s is no longer there.', \App\Tasks\Staging\StagedInstallRefusal::FileGone];
+        yield 'the file at the name changed' => ['earlier cover', 'an earlier cover a person edited', '%s changed after the output was staged.', \App\Tasks\Staging\StagedInstallRefusal::FileChanged];
     }
 
-    /** A name whose file came, went, or changed since the output was staged stops the install, says which, and nothing moves. */
+    /**
+     * A name whose file came, went, or changed since the output was staged stops the install, says
+     * which in words and by its kind, which Accept Staged Output's row reads, and nothing moves.
+     */
     #[DataProvider('namesChangedSinceStaging')]
-    public function testAFileBesideWhoseNameChangedSinceStagingStopsTheInstall(?string $atStaging, ?string $now, string $what): void
+    public function testAFileBesideWhoseNameChangedSinceStagingStopsTheInstall(?string $atStaging, ?string $now, string $what, \App\Tasks\Staging\StagedInstallRefusal $kind): void
     {
         $cover = $this->dir . '/Show - S01E01-E02.en.ass';
         $temp = $this->dir . '/.tmp/cover.ass';
@@ -294,6 +297,7 @@ final class StagedOutputInstallerTest extends TestCase
             . ' Reject the output and run the task again.',
             $result->getMessage(),
         );
+        self::assertSame($kind, $result->getFailureReason());
         self::assertSame($now, is_file($cover) ? file_get_contents($cover) : null, 'The file at the name stays as it is.');
         self::assertSame('new cover', file_get_contents($temp), 'The staged cover waits.');
     }

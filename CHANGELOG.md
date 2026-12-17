@@ -419,6 +419,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — The Filters and Libraries boxes of the media toolbar take a faint wash while they narrow
+  the table.** Beside their highlight edge, they take a faint wash of the same color, the amount
+  the top bar gives the current page, so a box that narrows the table reads as on. Styles and
+  Columns look as before.
 - **UI — The Bitrate column of the Video group shows the bitrate Find Low Bitrate for
   Resolution compares.** Where MediaInfo's own figure for a video is not the stream's, such as the
   encoder's target of a short clip or the statistics tags a file kept from the file it was made
@@ -748,6 +752,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — An Accept Staged Output run that could not install says why on the Tasks page.** The
+  run's row said only "Could not install the staged output", and the reason was only in View Log.
+  The row now says why, such as "A file took a name the output goes to after the output was
+  staged.", as it already did for an original that changed after its output was staged, and the
+  file's details in the run name the file, as in "A file took the name Show - S01E01.en.ass after
+  the output was staged."
 - **Tasks — Two rows of one name in a task's list name their library.** A series whose folders of
   one name sit in two libraries, such as an anime library and its dual-audio twin, gave a task that
   reports by season or title two rows such as "Show (2020) {tvdb-1}: Season 01" that a person could
