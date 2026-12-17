@@ -38,6 +38,7 @@ use App\Tasks\Staging\StagedDecisionReport;
 use App\Tasks\Staging\StagedFile;
 use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\Staging\StagedInstallPreparer;
+use App\Tasks\Staging\StagedInstallRefusal;
 use App\Tasks\Staging\StagedOutput;
 use App\Tasks\Staging\StagedOutputInstaller;
 use App\Tasks\Staging\StagedOutputNotifier;
@@ -213,7 +214,7 @@ class AcceptStagedOutput extends AbstractBatchProcessor implements RelocatesSour
                 return Result::fileSystemFailure("The staged output is gone\nReject it and run the task again.")->withCause($installed);
             }
 
-            return Result::fileSystemFailure('Could not install the staged output')->withCause($installed);
+            return self::installRefusal($installed);
         }
 
         $this->stagedOutputs->delete($staged->id)->log($this->resultHandler, __METHOD__);
@@ -278,6 +279,30 @@ class AcceptStagedOutput extends AbstractBatchProcessor implements RelocatesSour
         $attributes = (new \ReflectionClass($definition->getClassName()))->getAttributes(Task::class);
 
         return $attributes !== [] && $attributes[0]->newInstance()->outputIsProcessed;
+    }
+
+    /**
+     * The failure of an install the installer refused or could not finish, whose first line says
+     * why, which the Tasks page row shows, and whose cause is the installer's own sentence, which
+     * names the file and shows in the file's details and in View Log. The first line names no file,
+     * because the failures box groups a run's files by it.
+     *
+     * @param Result<mixed> $installed
+     * @return Result<never>
+     */
+    private static function installRefusal(Result $installed): Result
+    {
+        return match ($installed->getFailureReason()) {
+            StagedInstallRefusal::NameTaken => Result::logicFailure('A file took a name the output goes to after the output was staged. Reject the output and run the task again.')->withCause($installed)->withCategory(LogCategory::forClass(self::class)),
+            StagedInstallRefusal::FileGone => Result::logicFailure('A file the install moves is no longer there. Reject the output and run the task again.')->withCause($installed)->withCategory(LogCategory::forClass(self::class)),
+            StagedInstallRefusal::FileChanged => Result::logicFailure('A file the install moves changed after the output was staged. Reject the output and run the task again.')->withCause($installed)->withCategory(LogCategory::forClass(self::class)),
+            StagedInstallRefusal::SubtitlesNotCut => Result::logicFailure('A subtitle file of the original was not cut with it. Reject the output and run the task again.')->withCause($installed)->withCategory(LogCategory::forClass(self::class)),
+            StagedInstallRefusal::RowIncomplete => Result::logicFailure('The row does not say where part 1 goes. Reject the output and run the task again.')->withCause($installed)->withCategory(LogCategory::forClass(self::class)),
+            StagedInstallRefusal::TrashRefused => Result::fileSystemFailure('The trash cannot take a file the install moves there')->withCause($installed)->withCategory(LogCategory::forClass(self::class)),
+            StagedInstallRefusal::NotMoved => Result::fileSystemFailure('A file could not be moved into place')->withCause($installed)->withCategory(LogCategory::forClass(self::class)),
+            StagedInstallRefusal::PartlyPutBack => Result::fileSystemFailure('Part of the output could not be put back. Accept puts the rest in place, and Reject tries again to put it back.')->withCause($installed)->withCategory(LogCategory::forClass(self::class)),
+            default => Result::fileSystemFailure('Could not install the staged output')->withCause($installed)->withCategory(LogCategory::forClass(self::class)),
+        };
     }
 
     /** @return Result<ProcessOutcome> */

@@ -280,6 +280,67 @@ final class AcceptStagedOutputTest extends TestCase
         self::assertFileDoesNotExist($this->dir . '/Show S01E01.mkv');
     }
 
+    /**
+     * When the install refuses, the first line of the file's report, which the Tasks page row
+     * shows, says why, rather than a bare "Could not install the staged output", and names no
+     * file, because the failures box groups a run's files by it. The install's own sentence,
+     * which names the cover, is in the file's details.
+     */
+    #[DataProvider('refusedCoverNames')]
+    public function testARefusedInstallSaysWhyOnTheRow(bool $takenSinceStaging, string $why, string $sentence): void
+    {
+        $cover = $this->dir . '/Show S01E01-E02.en.ass';
+        file_put_contents($this->dir . '/.tmp/cover.ass', 'cover');
+        $stamp = null;
+        if (!$takenSinceStaging) {
+            file_put_contents($cover, 'earlier cover');
+            $stamp = \App\Core\Files\FileStamp::of($cover);
+            unlink($cover);
+        } else {
+            file_put_contents($cover, 'a person\'s own subtitles');
+        }
+        clearstatcache();
+        $this->staged = new StagedOutput(
+            id         : 7,
+            jobId      : 12,
+            taskKey    : TaskKeys::of(\App\Tasks\User\Subtitles\CoverBurnedInSubtitles::class),
+            mediaFileId: 40,
+            sourcePath : $this->source,
+            sourceSize : 8,
+            sourceMtime: 1_700_000_000,
+            files      : [new StagedFile($this->dir . '/.tmp/cover.ass', $cover, StagedFileRole::Beside, OutputKind::AddIndependent, sourceSize: $stamp?->size, sourceMtime: $stamp?->mtime)],
+            bytes      : 5,
+            stagedAt   : '2026-09-24 10:00:00',
+            report     : FileReport::summary('Covered'),
+        );
+        $repository = $this->createMock(StagedOutputRepository::class);
+        $repository->method('find')->willReturn(Result::successWithNullableObject($this->staged, StagedOutput::class));
+        $repository->expects($this->never())->method('delete');
+
+        $result = $this->task($repository, self::createStub(TaskJobLifecycleRepository::class))->processItem(new TaskRunFile($this->source));
+
+        self::assertTrue($result->isFailure());
+        $report = FileReport::failure($result);
+        self::assertSame($why, $report->summary);
+        self::assertStringContainsString('The output was not installed, and the original stays where it is. ' . $sentence . ' Reject the output and run the task again.', $report->details[0]->text ?? '');
+        self::assertFileExists($this->dir . '/.tmp/cover.ass');
+    }
+
+    /** @return iterable<string, array{bool, string, string}> */
+    public static function refusedCoverNames(): iterable
+    {
+        yield 'a file took the name' => [
+            true,
+            'A file took a name the output goes to after the output was staged. Reject the output and run the task again.',
+            'A file took the name Show S01E01-E02.en.ass after the output was staged.',
+        ];
+        yield 'the file at the name is gone' => [
+            false,
+            'A file the install moves is no longer there. Reject the output and run the task again.',
+            'Show S01E01-E02.en.ass is no longer there.',
+        ];
+    }
+
     public function testAnOutputAlreadyDecidedIsSkipped(): void
     {
         $repository = self::createStub(StagedOutputRepository::class);
