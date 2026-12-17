@@ -72,7 +72,7 @@ A sample runs a minute or two. A video named or filed as a sample that runs long
 
 ### It never runs on a schedule
 
-A schedule and a trigger cannot start it, because it moves files by their names alone, and a person looks at what a dry run finds before they go. Start it from Run Task.
+A schedule and a trigger cannot start it, because it moves files by their names alone, and a person looks at what a dry run finds before they go. Start it from *Run Task*.
 
 ### A sample stays with the reason "The video's length is not read yet"
 
@@ -80,7 +80,7 @@ The library has no MediaInfo for the video, as when *Read MediaInfo in Library S
 
 ### A `.txt` file stays
 
-A text file named after a video or a song beside it stays, because a player may read it as lyrics. Move it to the trash from the Media Table if you do not want it.
+A text file named after a video or a song beside it stays, because a player may read it as lyrics. Move it to the trash from the *Media Table* if you do not want it.
 
 ## Examples
 

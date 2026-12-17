@@ -10,6 +10,7 @@ use App\Config\Model\NamingFormat;
 use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\FolderListing;
+use App\Core\Files\LongNamePolicy;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -130,6 +131,7 @@ class MoveEpisodesIntoSeasonFolders extends AbstractBatchProcessor implements Ca
         private readonly MediaManagerSeasonFolderSources $seasonFolderSources,
         private readonly NamingFormats $namingFormats,
         private readonly TemplateContextSource $contexts,
+        private readonly LongNamePolicy $longNamePolicy,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -189,6 +191,11 @@ class MoveEpisodesIntoSeasonFolders extends AbstractBatchProcessor implements Ca
         }
         if (file_exists(WindowsLongPath::forPhp($newPath)) || is_link(WindowsLongPath::forPhp($newPath))) {
             return ItemResult::skippedReason(TaskSkip::of(self::NAME_TAKEN))->withCategory(LogCategory::forClass(self::class));
+        }
+        // The file keeps its name, so a path the season folder makes too long is refused rather than cut.
+        $fits = $this->longNamePolicy->fit($newPath, pairedSidecar: true)->log($this->resultHandler, __METHOD__);
+        if ($fits->isFailure()) {
+            return Result::fileSystemFailure('The episode would not fit in the season folder')->withCause($fits)->withCategory(LogCategory::forClass(self::class));
         }
 
         $sidecars = $this->followingSidecars->planAlone($realPath, $newPath);

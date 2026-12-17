@@ -41,7 +41,7 @@ Season 0 goes to `Specials`, as Sonarr and Plex name it.
 
 ### Undo
 
-Nothing goes to [the trash](../tasks/trash.md), because a move keeps every file. The file's [File History](../tasks/file-history.md) shows the move. To move a file back, select it in the Media Table and use *Move to Folder…*.
+Nothing goes to [the trash](../tasks/trash.md), because a move keeps every file. The file's [File History](../tasks/file-history.md) shows the move. To move a file back, select it in the *Media Table* and use *Move to Folder…*.
 
 ## What it needs
 

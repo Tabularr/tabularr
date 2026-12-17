@@ -231,6 +231,7 @@ final class MoveEpisodesIntoSeasonFoldersTest extends TestCase
             new MediaManagerSeasonFolderSources(['sonarr' => $source]),
             new NamingFormats($config),
             self::createStub(TemplateContextSource::class),
+            $policy,
         );
     }
 

@@ -71,7 +71,7 @@ Plex shows no title for a folder with no video, so nothing changes there. Jellyf
 
 ### A folder with only a poster or an NFO file stays
 
-It holds a file, and a media server reads it. Move the file to the trash from the Media Table, then run the task again.
+It holds a file, and a media server reads it. Move the file to the trash from the *Media Table*, then run the task again.
 
 ## Examples
 

@@ -289,6 +289,7 @@ App\MediaManager\MediaManagerPathContexts
 App\MediaManager\MediaManagerReleaseEditors
 App\MediaManager\MediaManagerRescanRequest
 App\MediaManager\MediaManagerScanSyncs
+App\MediaManager\MediaManagerSeasonFolderSources
 App\MediaManager\MediaManagerSeriesTypeSources
 App\MediaManager\MediaManagerTitleAdders
 App\MediaManager\MediaManagerTitleEditors
