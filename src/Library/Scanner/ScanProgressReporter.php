@@ -2410,9 +2410,21 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
     }
 
     /**
+     * What a pass that names the libraries it reads, rather than what it counts, counted, as each
+     * pass name a held first pass takes reads in a finished lane's sentence.
+     */
+    private const array COUNTED_IN = [
+        'all but the unfinished libraries' => 'titles in every library but the unfinished ones',
+        'all but the held albums' => 'titles in every library but the held albums',
+        'all but music' => 'titles in every library but music',
+    ];
+
+    /**
      * What a finished lane counted, pass by pass, as in `35,733 titles found by the file scan,
      * then 8 titles not yet answered`, or '' when fewer than two passes counted. The counts are
-     * not summed, because an owed read pass can read titles an earlier pass already counted.
+     * not summed, because an owed read pass can read titles an earlier pass already counted. A
+     * pass named by the libraries it reads says what it counted in them, as in `7 titles in every
+     * library but the unfinished ones`.
      *
      * @param LaneState $lane
      */
@@ -2428,7 +2440,7 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
             $count = $done >= $total
                 ? CountFormatter::format($total)
                 : CountFormatter::format($done) . ' of ' . CountFormatter::format($total);
-            $parts[] = $count . ' ' . ($name !== '' ? $name : 'titles');
+            $parts[] = $count . ' ' . (self::COUNTED_IN[$name] ?? ($name !== '' ? $name : 'titles'));
         }
 
         return implode(', then ', $parts);

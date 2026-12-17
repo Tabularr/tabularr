@@ -2300,11 +2300,8 @@ class ScanEnrichmentRunner
             foreach ($outcome['counts'] as $key => $value) {
                 $counts[] = $key . '=' . $value;
             }
-            $phase = $outcome['lane']->phase();
-            if ($phase->mediaServerType() !== null) {
-                $this->progress->recordRead($phase, $outcome['counts']['titles'] ?? 0, $outcome['counts']['files'] ?? 0);
-            }
-
+            // What a media server lane read reached its row as a `read` event when its summary
+            // arrived, see LaneSupervisor::applyEvent(), so it is not recorded again here.
             if ($outcome['ok']) {
                 $line = sprintf(
                     '%s lane finished after %s. %s',

@@ -1006,6 +1006,11 @@ final class LaneSupervisor
                 $child['ok'] = false;
                 $child['message'] = Cast::toString($event['note'] ?? '');
             }
+            // A media server lane's row says what it read as soon as the lane ends, rather than
+            // keeping its last note until every lane has joined at the end of the scan.
+            if ($phase->mediaServerType() !== null) {
+                $onEvent($lane, $phase, 'read', $counts['titles'] ?? 0, $counts['files'] ?? 0, '', 0.0, null);
+            }
             return $child;
         }
 

@@ -4232,8 +4232,13 @@ These rules fall out of that, and they are structural rather than advisory:
   in more than one names each with its own count, as in `35,733 titles found by the file scan,
   then 8 titles not yet answered`, and shows no single counter. The counts are not added up,
   because an owed read pass can read titles an earlier pass counted, and the fourth purge's Radarr
-  row read `8 / 8` after a 50-minute first pass when only the last pass's count stood. A finished media server row counts
-  no units, so it keeps what its passes matched, as in `203 titles, 4,946 files`. A held lane whose wave-1 pass ended
+  row read `8 / 8` after a 50-minute first pass when only the last pass's count stood. A first pass held for
+  the libraries an earlier scan left unfinished counts `titles in every library but the unfinished ones`, so
+  the sentence reads `Radarr read 7 titles in every library but the unfinished ones, then 162 titles not yet
+  answered.` A finished media server row counts
+  no units, so it keeps what its passes matched, as in `203 titles, 4,946 files`, from the moment a lane's
+  summary reaches the scanning process, which `LaneSupervisor` hands on as a `read` event, so a server that
+  finished while another still reads says what it read rather than its last note. A held lane whose wave-1 pass ended
   reads `waiting for media info`, then `waiting for its turn` once media info ends, with no
   liveness clause until its next pass starts, whether the scanning process or a lane of wave 2
   makes that pass. Each
