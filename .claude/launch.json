@@ -145,24 +145,6 @@
         "feedback/bin/dev-router.php"
       ],
       "port": 8871
-    },
-    {
-      "name": "dv-preview",
-      "runtimeExecutable": "php",
-      "runtimeArgs": [
-        "tools/preview-server.php",
-        "--data-root=S:/Windows/Temp/dvroot",
-        "--",
-        "php",
-        "-d",
-        "memory_limit=1G",
-        "-S",
-        "127.0.0.1:9900",
-        "-t",
-        "web",
-        "web/router.php"
-      ],
-      "port": 9900
     }
   ]
 }
