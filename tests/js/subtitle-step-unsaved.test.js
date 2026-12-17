@@ -121,11 +121,11 @@ describe("Escape in a text box of the dialog", () => {
         editor.append(text);
         root.append(editor);
         /** @type {string[]} */
-        const cancelled = [];
-        layers.pushLayer({element: editor, dismiss: () => cancelled.push("cancelled")});
+        const canceled = [];
+        layers.pushLayer({element: editor, dismiss: () => canceled.push("canceled")});
         text.focus();
         pressEscape();
-        expect(cancelled).toEqual(["cancelled"]);
+        expect(canceled).toEqual(["canceled"]);
         expect(closed).toEqual([]);
     });
 });

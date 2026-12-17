@@ -100,7 +100,7 @@ Your choices and edits, and the cues you change in *Edit*, wait until you apply 
 
 ### Save again soon after
 
-A save writes a file only while its size and modified time are what the dialog read, so you can save a second edit of the same file a moment after the first. A file that another program changed after the dialog read it is left as it is, and the task monitor and the toast name it and tell you to open it in Edit Subtitles again, so your edits never land on text you did not see.
+A save writes a file only while its size and modified time are what the dialog read, so you can save a second edit of the same file a moment after the first. A file that another program changed after the dialog read it is left as it is, and the task monitor and the toast name it and tell you to open it in *Edit Subtitles* again, so your edits never land on text you did not see.
 
 ### Edit cues
 
