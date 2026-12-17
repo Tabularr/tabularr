@@ -1630,11 +1630,15 @@ upgrade a discovery row without restarting its read count or due time.
 Deleted for move-source title folders to connections set to All Changes. `ScanState` keeps
 source folders separately, each with the title folders its files went to, so they never widen the
 changed-title ledger. Plex is asked about a source folder only in a library none of those folders
-is in, and Jellyfin and Emby are told of every one. Both sets count toward the notification storm
-cap, which each server counts over the folders of every connection to it, and dry runs send nothing.
-A title folder that is a server library's own folder is asked of no server, by this and by the
-follow-up read below, because a scan of it walks the whole library, as MEDIA_SERVERS.md "No
-request reads a whole library" says.
+is in, and Jellyfin and Emby are told of every one, with a library scan of the folder where the
+server holds its title, other than a Jellyfin movie, and the folder is still there, and otherwise with the one library scan of the
+whole library that the scan sends at its end, because they reach such a folder only through their
+whole library. Both sets count toward the
+notification storm cap, which each server counts over the folders of every connection to it, and dry
+runs send nothing. A title folder that is a server library's own folder is never asked for on its
+own, by this or by the follow-up read below, because a library scan of it walks the whole library,
+so its changes reach the server only through the one library scan of the whole library that the
+run sends at its end, as MEDIA_SERVERS.md "No request reads a whole library" says.
 A title whose only changed files are NFO files or images, `ScanState::sidecarOnlyTitlePaths()`,
 takes no room under the cap, and neither does a source folder whose only files that left are NFO
 files or images, because `ScanState::noteTitleMove()` keeps the kind of each moved file. Jellyfin and Emby give it a cap of its own, past which it is left
@@ -1672,8 +1676,9 @@ A satellite row carries the time of the pass that wrote it, so that row is an it
 server holds now, found by this read. The row counts when it is linked to the title or
 carries one of the title's tvdb, tmdb, or imdb IDs. A series item with no episodes is linked
 by provider ID, and after a move that ID first names the title the files left, which keeps
-its identity. That connection alone receives one `Modified` request naming the title folder,
-through `MediaServerNotifier::rescanTitlesFor()`, the connection's path mappings, its
+its identity. That connection alone receives one `Modified` request naming the title folder, or
+for a Jellyfin movie, which Jellyfin reaches only through its whole library, the one library scan of
+that library at the end of the read, through `MediaServerNotifier::rescanTitlesFor()`, the connection's path mappings, its
 request pacing, and its Scan Requests choice. The title's rows record the request in
 `rescan_asked_at`, so the title is asked once while any of its rows waits, and a file
 recorded later for the same title waits without a second request. A title that lists some
@@ -1684,8 +1689,9 @@ plain scan that reads due titles applies it as the follow-up task does.
 The request counts as one of the app's changes. Off sends nothing, and Tabularr's Changes
 and All Changes both send it. The change behind a pending row may have come from outside
 the app, but the request answers what the app's own read found on the server, a title with
-none of its files, rather than repeating that change. It is one request per title, so the
-storm cap does not apply to it.
+none of its files, rather than repeating that change. The requests of one read are a run of their
+own, so more title folders than the storm cap become one library scan of the whole library, as a
+task's run does.
 
 A server that does not hold the title at all is asked once too, from the title's second read
 on, through `MediaServerOwedReadRepository::titlesTheServerDoesNotHold()`, which finds each

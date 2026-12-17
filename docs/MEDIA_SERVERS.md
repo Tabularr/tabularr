@@ -936,7 +936,7 @@ one. The evidence is in the private `verify/every-app-request-audit-2026-12-16/`
 | A folder newly made with files moved into it, with the folder they left | The whole library, 3,922 calls | The folder they left and the whole library, 5,704 calls |
 | A deleted video of a movie the server holds | The whole library, 3,121 calls | That movie, 45 calls |
 | A deleted movie folder | The whole library, 7,259 calls | The whole library, 2,924 calls |
-| A file directly in the library's own folder, which Tabularr leaves out | The whole library, 3,818 calls | The whole library, 4,704 calls |
+| A file directly in the library's own folder, which Tabularr sends only as the one library scan of the whole library at the run's end | The whole library, 3,818 calls | The whole library, 4,704 calls |
 | Two new folders 1 s apart | One walk of the whole library, 3,941 calls | Two walks of the whole library, 8,173 calls |
 
 An analyze is neither and is never sent: an analyze of a moved show, or of each moved episode, ran

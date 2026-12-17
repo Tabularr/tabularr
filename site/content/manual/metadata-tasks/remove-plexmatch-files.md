@@ -31,7 +31,7 @@ Plex keeps what a `.plexmatch` said even after the file is deleted. Only emptyin
 2. It leaves alone a file it did not write, or one that someone changed since.
 3. With *Keep Watch History* on, it saves what people watched of the series.
 4. It empties the file.
-5. With *Refresh Series in Plex* on, it asks Plex to scan and refresh the series folder, and waits until Plex shows each file at its own number.
+5. With *Refresh Series in Plex* on, it asks Plex for a library scan of the series folder, which reads the emptied file and refreshes no metadata, and waits until Plex shows each file at its own number.
 6. It deletes the file and puts the watch history back, file by file.
 7. It deletes a file of its own that was left in a folder with no video, as after the episodes were moved by hand or deleted. Plex is not asked, because it has no video there. A run on folders searches those folders for such leftovers, and every run also checks the folders of the series it works on. A run narrowed by an option, such as *Required Paths*, checks only those series folders.
 
