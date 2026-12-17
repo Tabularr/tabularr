@@ -19,6 +19,7 @@ use App\Web\Http\ApiResponder;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Services\SubtitleManager\SubtitleAction;
+use App\Web\Services\SubtitleManager\SubtitleChangedFiles;
 use App\Web\Services\SubtitleManager\SubtitleTrashWaits;
 
 /**
@@ -30,7 +31,9 @@ use App\Web\Services\SubtitleManager\SubtitleTrashWaits;
  * the received file plan, which {@see UploadSubtitlesPreflight} checks against this
  * browser session. `GET /ui/subtitles/trash/waited` answers, once a Move to Trash run the
  * dialog started has ended, the sentence about the files it left because a program wrote them
- * too recently. `AuthGuard` and the kernel's CSRF check cover every route.
+ * too recently, and `GET /ui/subtitles/changed` answers, once a run of Edit, Clean, or Fix Subtitle
+ * Files the dialog started has ended, the sentence about the files it left because they changed
+ * after the dialog read them. `AuthGuard` and the kernel's CSRF check cover every route.
  */
 final readonly class SubtitleApplyController
 {
@@ -42,7 +45,25 @@ final readonly class SubtitleApplyController
         private ResultHandler            $resultHandler,
         private LoggerInterface          $logger,
         private SubtitleTrashWaits       $trashWaits,
+        private SubtitleChangedFiles     $changedFiles,
     ) {}
+
+    /** GET /ui/subtitles/changed?job=ID: `sentence`, empty when the run left no file that changed. */
+    public function changedFiles(Request $request): Response
+    {
+        $jobId = $request->getIntQuery('job');
+        if ($jobId < 1) {
+            $this->logger->notice('The files that changed after Edit Subtitles read them were asked for without a run.', LogCategory::forClass(self::CATEGORY));
+            return ApiResponder::error('A run is needed.', 400, 'validation_error');
+        }
+        $sentence = $this->changedFiles->sentence($jobId)->log($this->resultHandler, __METHOD__);
+        if ($sentence->isFailure()) {
+            $this->logger->error('Could not read the files that changed in run ' . $jobId . ': ' . $sentence->getMessage(), LogCategory::forClass(self::CATEGORY));
+            return ApiResponder::error('The files that changed could not be read.', 500, 'read_failed');
+        }
+
+        return ApiResponder::ok(['sentence' => $sentence->getValue()]);
+    }
 
     /** GET /ui/subtitles/trash/waited?job=ID: `sentence`, empty when the run left no file it waited for. */
     public function trashWaited(Request $request): Response

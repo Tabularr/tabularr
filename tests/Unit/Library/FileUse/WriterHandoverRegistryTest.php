@@ -257,4 +257,26 @@ final class WriterHandoverRegistryTest extends TestCase
         self::assertFalse($this->registry->isHandedOver('', time()));
         self::assertFalse($this->registry->isHandedOver(self::PATH, time()));
     }
+
+    /**
+     * A run from Edit Subtitles whose task compares each file with the size and modified time the
+     * dialog read names its files here, so the two-minute wait gives way to that comparison. The
+     * next job starts with nothing named, because one worker drains job after job.
+     */
+    public function testAPlanThatComparesItsFilesAdmitsThemUntilTheNextJob(): void
+    {
+        $this->registry->initializeFromJob(false, [], '');
+        $this->registry->admitPlannedFiles([self::PATH]);
+
+        self::assertTrue($this->registry->isPlannedFile(self::PATH));
+        self::assertFalse($this->registry->isPlannedFile('/media/tv/Other/Other.mkv'));
+        self::assertFalse($this->registry->isDeclared(self::PATH), 'A planned file is not a handover.');
+
+        $this->registry->initializeFromJob(false, [], '');
+        self::assertFalse($this->registry->isPlannedFile(self::PATH));
+
+        $this->registry->admitPlannedFiles([self::PATH]);
+        $this->registry->clear();
+        self::assertFalse($this->registry->isPlannedFile(self::PATH));
+    }
 }

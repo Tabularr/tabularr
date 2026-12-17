@@ -102,12 +102,24 @@ final class EditSubtitleFilesTest extends TestCase
         $cues = $this->cuesOf($path);
         $this->givenPlan($path, [[...$cues[0], 'text' => 'Edited']]);
         file_put_contents($path, self::SRT . "\r\n4\r\n00:00:30,000 --> 00:00:31,000\r\nMore\r\n");
+        $task = $this->newTask();
+        $task->beforeRun([$path]);
 
-        $result = $this->newTask()->processItem(new TaskRunFile($path));
+        $result = $task->processItem(new TaskRunFile($path));
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertTrue($result->getValue()->isSkipped());
+        self::assertSame(
+            basename($path) . ' changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again',
+            $result->getValue()->report?->summary,
+            'The row names the file and says to open it again.',
+        );
         self::assertStringNotContainsString('Edited', (string) file_get_contents($path));
+        self::assertSame(
+            'The file ' . basename($path) . ' changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again.',
+            $task->closingNote(),
+            'The toast says the same.',
+        );
     }
 
     public function testADryRunWritesNothing(): void

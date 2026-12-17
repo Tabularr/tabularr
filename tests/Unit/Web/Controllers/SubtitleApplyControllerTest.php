@@ -115,7 +115,7 @@ final class SubtitleApplyControllerTest extends TestCase
         $router->method('route')->willReturn(Result::databaseFailure('locked'));
         $logger = new SpyLogger();
 
-        $response = (new SubtitleApplyController($router, $this->unusedPreflight(), new ResultHandler($logger), $logger, self::createStub(SubtitleTrashWaits::class)))->check($this->request('clean', self::BODY));
+        $response = (new SubtitleApplyController($router, $this->unusedPreflight(), new ResultHandler($logger), $logger, self::createStub(SubtitleTrashWaits::class), self::createStub(\App\Web\Services\SubtitleManager\SubtitleChangedFiles::class)))->check($this->request('clean', self::BODY));
 
         self::assertSame(500, $response->getStatusCode());
     }
@@ -135,7 +135,7 @@ final class SubtitleApplyControllerTest extends TestCase
         });
         $logger = new SpyLogger();
 
-        return new SubtitleApplyController($router, $this->unusedPreflight(), new ResultHandler($logger), $logger, self::createStub(SubtitleTrashWaits::class));
+        return new SubtitleApplyController($router, $this->unusedPreflight(), new ResultHandler($logger), $logger, self::createStub(SubtitleTrashWaits::class), self::createStub(\App\Web\Services\SubtitleManager\SubtitleChangedFiles::class));
     }
 
     private function unusedPreflight(): UploadSubtitlesPreflight

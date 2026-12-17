@@ -257,7 +257,7 @@ final class FixSubtitleFilesTest extends TestCase
 
         $result = $this->newTask()->processItem(new TaskRunFile($path));
 
-        $this->assertSkippedWith($result, 'Changed after its preview');
+        $this->assertSkippedWith($result, basename($path) . ' changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again');
         self::assertSame($changed, file_get_contents($path));
     }
 
@@ -286,7 +286,7 @@ final class FixSubtitleFilesTest extends TestCase
         file_put_contents($path, "\n", FILE_APPEND);
         clearstatcache();
 
-        $this->assertSkippedWith($this->newTask()->processItem(new TaskRunFile($path)), 'Changed after its preview');
+        $this->assertSkippedWith($this->newTask()->processItem(new TaskRunFile($path)), basename($path) . ' changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again');
     }
 
     public function testFixSubtitleFilesDeclaresTheSubtitleFilePlanAndStillRunsWithoutOne(): void

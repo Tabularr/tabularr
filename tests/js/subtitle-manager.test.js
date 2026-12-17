@@ -642,6 +642,31 @@ describe('the Edit Subtitles modal', () => {
         expect(modal.querySelector('[data-subtitle-note]').hidden).toBe(false);
     });
 
+    it('says in a toast which files a run of Edit, Clean, or Fix left because they changed after the dialog read them', async () => {
+        const step = `<div data-step-part="header"></div><div data-step-part="body"></div>
+            <div data-step-part="footer"><span class="sm-foot-note"><span data-step-note></span></span><button data-action="subtitles.apply">Apply to 1 file</button></div>`;
+        const sentence = 'The file episode.en.srt changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again.';
+        post.mockImplementation((url) => Promise.resolve(url === '/ui/subtitles/apply/clean'
+            ? new Response(JSON.stringify({ok: true, data: {routes: [{task_label: 'Clean Subtitle Files', kind: 'external', job: {job_id: 75}}], refused: [], unchanged: []}}))
+            : (String(url).startsWith('/ui/subtitles/changed')
+                ? new Response(JSON.stringify({ok: true, data: {sentence}}))
+                : new Response(step))));
+        const modal = mountModal();
+        chip('1-a').click();
+        const clean = /** @type {HTMLElement} */ (modal.querySelector('[data-subtitle-action="clean"]'));
+        clean.dataset.stepReady = '1';
+        clean.click();
+        await vi.waitFor(() => expect(modal.querySelector('[data-step-slot="body"]').hidden).toBe(false));
+        modal.querySelector('[data-action="subtitles.apply"]').click();
+        await vi.waitFor(() => expect(modal.querySelector('[data-subtitle-body]').hidden).toBe(false));
+
+        window.dispatchEvent(new CustomEvent('task-progress-event', {detail: JSON.stringify({task_job_id: 75, status: 'completed'})}));
+
+        await vi.waitFor(() => expect(document.querySelector('.toast--warning')?.textContent).toContain(sentence));
+        expect(post).toHaveBeenCalledWith('/ui/subtitles/changed?job=75', expect.anything());
+        expect(post).not.toHaveBeenCalledWith(expect.stringContaining('/ui/subtitles/trash/waited'), expect.anything());
+    });
+
     it('asks nothing about waiting files after a run that was not Move to Trash', async () => {
         const step = `<div data-step-part="header"></div><div data-step-part="body"></div>
             <div data-step-part="footer"><span class="sm-foot-note"><span data-step-note></span></span><button data-action="subtitles.apply">Apply to 1 file</button></div>`;
@@ -659,6 +684,7 @@ describe('the Edit Subtitles modal', () => {
         await vi.waitFor(() => expect(document.querySelector('[data-subtitle-note-text]').textContent).toBe('Nothing is written until you apply an action.'));
 
         expect(post).not.toHaveBeenCalledWith(expect.stringContaining('/ui/subtitles/trash/waited'), expect.anything());
+        expect(post).not.toHaveBeenCalledWith(expect.stringContaining('/ui/subtitles/changed'), expect.anything());
     });
 
     it('loads the focused subtitle\'s preview and draws the New Subtitles strip again when the tree refreshes after a step', async () => {

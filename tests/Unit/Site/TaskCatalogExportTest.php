@@ -165,7 +165,7 @@ final class TaskCatalogExportTest extends TestCase
         self::assertSame(
             [
                 'The subtitle needs no fix', 'The file holds no subtitles', 'Not named by the plan',
-                'Could not be read to compare with its preview', 'Changed after its preview',
+                'Could not be read to compare with its preview', '{file} changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again',
                 'Cue choices are not accepted by this task',
             ],
             array_column(self::list($catalog, 'tasks', 'dca621c0', 'own_skips'), 'reason'),

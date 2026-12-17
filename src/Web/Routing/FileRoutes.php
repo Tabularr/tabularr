@@ -80,5 +80,6 @@ final class FileRoutes
         $router->post('/ui/subtitles/apply/{action}/check', fn(Request $request): Response => $subtitleApplyController->check($request));
         $router->post('/ui/subtitles/apply/{action}', fn(Request $request): Response => $subtitleApplyController->apply($request));
         $router->get('/ui/subtitles/trash/waited', fn(Request $request): Response => $subtitleApplyController->trashWaited($request));
+        $router->get('/ui/subtitles/changed', fn(Request $request): Response => $subtitleApplyController->changedFiles($request));
     }
 }
