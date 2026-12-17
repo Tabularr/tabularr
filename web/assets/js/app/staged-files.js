@@ -473,9 +473,32 @@ document.addEventListener("htmx:afterSwap", (event) => {
     }
 });
 
+/**
+ * Opens the adjustment a staged row's task declares, by its kind: the timeline of Adjust Cuts,
+ * the list of Choose Items, or the editor of Open Editor on the original. Each loads when it is
+ * first opened, so the page fetches it only then.
+ *
+ * @param {HTMLElement} element
+ */
+function openAdjustment(element) {
+    const id = String(element.dataset.id || "");
+    const kind = String(element.dataset.kind || "");
+    if (kind === "open-editor" && element.dataset.editor === "edit-subtitles") {
+        void import("app/context-menus").then((menus) => menus.loadCtxDialog("/partials/subtitles", new URLSearchParams({staged_id: id})));
+    } else if (kind === "choose-items") {
+        void import("app/choose-items").then((choose) => choose.openStagedItems(id, element, String(element.dataset.focusItem || "")));
+    } else {
+        void import("app/timeline-adjust").then((timeline) => timeline.openStagedTimeline(id, element));
+    }
+}
+
 registerActions({
-    // Adjust Cuts loads its dialog when it is first opened, so the page fetches it only then.
-    "staged.adjust": (element) => void import("app/timeline-adjust").then((timeline) => timeline.openStagedTimeline(String(element.dataset.id || ""), element)),
+    "staged.adjust": (element) => openAdjustment(element),
+    // Keep This Track on the Changes panel opens Choose Items with that track checked, which is
+    // the person's own choice, and nothing runs until Apply.
+    "staged.keep-item": (element) => void import("app/choose-items").then((choose) => choose.openStagedItems(
+        String(element.dataset.id || ""), element, String(element.dataset.focusItem || ""), true,
+    )),
     "staged.filter-task": (element) => refilter({task: String(element.dataset.task || "")}),
     "staged.filter-run": (element, event) => {
         event.preventDefault();

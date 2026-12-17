@@ -56,7 +56,9 @@ use DI\NotFoundException;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     stagesOutput : true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
+        'reason' => 'It cuts what runs past the video at the end of the longest video track, a time it measures rather than guesses, and a gap past the Auto-trim Limit is only reported, so no cut is left for a person to move.',
+    ]),
     description  : 'A container, audio track, or subtitle track that runs past the video is cut at the video\'s end, and missing durations are restored by a remux.',
     icon         : 'fa-wrench',
     category     : 'fix',

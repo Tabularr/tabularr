@@ -829,6 +829,7 @@ final class SubtitleManagerControllerTest extends TestCase
             new StagedOutputNote($config, new TaskRegistry()),
             $strip ?? self::createStub(\App\Web\Services\NewSubtitleStrip::class),
             $this->labelCues($this->externalOnlyPreviewReader($this->treeRoot . '/embedded-text'), $this->treeRoot),
+            self::createStub(\App\Tasks\Execution\EditorAdjustment::class),
         );
     }
 

@@ -39,6 +39,9 @@ use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Facts\LiveFileQuery;
+use App\Tasks\Plans\ChosenItemsPlan;
+use App\Tasks\Plans\TaskPlanRegistry;
+use App\Tasks\TrackRemoval\ChosenTracks;
 use App\Tasks\TrackRemoval\TrackRemovalReport;
 use App\Tasks\User\Subtitles\SubtitleConversionReport;
 
@@ -50,7 +53,10 @@ use App\Tasks\User\Subtitles\SubtitleConversionReport;
     schedulable: Schedulable::Yes,
     triggerable : Triggerable::Yes,
     stagesOutput: true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::ChooseItems, [
+        'label' => 'Keep Tracks', 'item' => 'track', 'items' => 'tracks', 'orders' => false,
+    ]),
+    planClass: ChosenItemsPlan::class,
     description: 'Audio tracks in languages other than the ones to keep, English by default, are removed from MKV, MP4, M4V, and MOV files. Each file keeps its container and at least one audio track.',
     notice: [
         'message' => 'A video is never left without audio. A run on a library or a folder leaves out a video whose every audio track would be removed, and a run that names the video skips it.',
@@ -107,6 +113,9 @@ class RemoveNonEnglishAudio extends AbstractBatchProcessor
     #[SkipReason(when: 'Every audio track is in Audio Languages to Keep or has no language tag, and Remove Undetermined Audio is off, so the untagged tracks stay.')]
     private const string NOTHING_OUTSIDE_OR_UNTAGGED = 'Every audio track is in {languages} or has no language tag';
 
+    #[SkipReason(when: 'Every audio track outside the languages to keep is one a person chose to keep in Keep Tracks on the staged output of an earlier run.')]
+    private const string EVERY_REMOVAL_KEPT = 'Every audio track these options would remove is one you chose to keep';
+
     #[SkipReason(when: 'MediaInfo lists no audio track in the file.')]
     private const string NO_AUDIO = 'The file has no audio tracks';
 
@@ -129,6 +138,7 @@ class RemoveNonEnglishAudio extends AbstractBatchProcessor
         private readonly TrackRemovalWriter $removalWriter,
         private readonly LanguageMatcher $languageMatcher,
         private readonly LiveFileQuery $liveFileQuery,
+        private readonly TaskPlanRegistry $taskPlans,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -209,16 +219,27 @@ class RemoveNonEnglishAudio extends AbstractBatchProcessor
             return ItemResult::unchanged(TaskSkip::of(self::NO_AUDIO));
         }
         $removedTracks = [];
+        $becauses = [];
+        $keptByPerson = [];
         $removedTagged = false;
         $untaggedKept = false;
         foreach ($tracks as $track) {
             $language = strtolower(trim((string) $track->language));
             $untagged = in_array($language, ['und', '', 'null'], true);
             if ($untagged ? $removeUntagged : !$this->languageMatcher->matches($language, $languagesToKeep)) {
+                // A track the person kept in Keep Tracks on an earlier output stays.
+                if (ChosenTracks::kept($this->taskPlans, $taskRunFile->getRealPath(), $track)) {
+                    $keptByPerson[] = $track;
+                    continue;
+                }
                 $removedTracks[] = $track;
+                $becauses[] = $untagged ? 'it has no language tag and Remove Undetermined Audio is on' : 'its language is not in Audio Languages to Keep';
                 $removedTagged = $removedTagged || !$untagged;
             }
             $untaggedKept = $untaggedKept || ($untagged && !$removeUntagged);
+        }
+        if ($removedTracks === [] && $keptByPerson !== []) {
+            return ItemResult::unchanged(TaskSkip::of(self::EVERY_REMOVAL_KEPT));
         }
         if ($removedTracks === []) {
             $languages = SubtitleConversionReport::languageNames($this->languageUtils, $languagesToKeep);
@@ -272,7 +293,7 @@ class RemoveNonEnglishAudio extends AbstractBatchProcessor
             (new ProcessOutcomeBuilder())
                 ->markChanged()
                 ->markNeedsUpdate()
-                ->report(TrackRemovalReport::build($this->languageUtils, $removedTracks, false, 'audio'))
+                ->report(ChosenTracks::reportOf($this->languageUtils, TrackRemovalReport::build($this->languageUtils, $removedTracks, false, 'audio'), $removedTracks, $becauses, $keptByPerson))
                 ->build(),
         );
     }

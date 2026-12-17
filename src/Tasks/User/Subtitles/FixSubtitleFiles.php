@@ -97,7 +97,9 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     schedulable               : Schedulable::Yes,
     triggerable               : Triggerable::Yes,
     stagesOutput              : true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::OpenEditor, [
+        'label' => 'Open in Edit Subtitles', 'editor' => 'edit-subtitles', 'step' => 'fix',
+    ]),
     description               : 'Subtitle timing, line breaks, SDH placement, and pacing are fixed.',
     icon                      : 'fa-wand-magic-sparkles',
     category                  : 'subtitles',

@@ -74,7 +74,9 @@ use App\Tasks\TrackSelection\TrackTaskOption;
     schedulable: Schedulable::NeedsAJudgment,
     triggerable : Triggerable::NeedsAJudgment,
     stagesOutput: true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::OpenEditor, [
+        'label' => 'Open in Edit Subtitles', 'editor' => 'edit-subtitles', 'step' => 'sync',
+    ]),
     description: 'Every cue of the SRT tracks inside a video moves by an offset, their timing can be stretched to another frame rate, or each track is lined up with the audio of the video.',
     changeVerb: 'synced',
     icon: 'fa-hourglass-half',

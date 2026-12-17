@@ -1520,9 +1520,43 @@ stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::Timeline, [
 ]),
 ```
 
-Every other stager declares `None` for now. The data an adjustment opens on travels in the file's
-report, `FileReport::$adjustment`, so a staged row and a skipped file carry it with no column of
-their own. Split's report holds its timeline: the runtime, the cuts it sent FFmpeg, each cut's
+A `None` declaration names its `reason`, a sentence for a reviewer that says why the output holds
+nothing a person could correct, and `StagedAdjustment::problems()` fails a `None` with no reason,
+an Open Editor that names an editor Tabularr does not have, and a parameter a kind does not take.
+
+| Kind | Parameters | Tasks | What a person does |
+|---|---|---|---|
+| `Timeline` | `label`, `mark`, `marks`, `adds`, `keyframes` | Split Multi-Episode Files | Moves, adds, or removes marks on the original's timeline |
+| `ChooseItems` | `label`, `item`, `items`, `orders` | Join Video Parts, Remove Audio Tracks, Remove Subtitle Tracks, Remove Audio in Other Languages, Remove Subtitles in Other Languages | Keeps, leaves out, or orders the items the task chose |
+| `OpenEditor` | `label`, `editor`, and `step` for Edit Subtitles | Clean Embedded Subtitles, Fix Subtitle Files, Fix Embedded Subtitles, Retime Subtitle Files, Retime Embedded Subtitles | Opens the editor on the original with the staging run's options |
+| `None` | `reason` | Every other stager | Run Again with Other Options only |
+
+The data an adjustment opens on travels in the file's report, `FileReport::$adjustment`, so a
+staged row and a skipped file carry it with no column of their own. Choose Items reads
+`{kind: 'choose-items', items: [{id, label, detail, kept, fixed}]}`, each item named by an ID the
+task gave it, `stream:3` for a track and `part:2` for a part. A fixed item stays where it is and
+stays kept, as a join's part 1 does, because the joined file takes its place. `ItemsAdjustment`
+draws the dialog from the report and runs the task again through `StagedRerun` with a
+`ChosenItemsPlan`, which the task declares as its `planClass` and reads through
+`TaskPlanRegistry::entryForPath()`. A track removal keeps every track the plan keeps, whatever
+its options say, and lists it as kept as the person chose, and a join joins the kept parts in the
+plan's order after part 1 and leaves a part out in its folder. Apply refuses a choice that is what
+the output already has, and a choice that keeps every item of a task that kept none, which is the
+original as it is and which Reject keeps. The Changes panel of a Choose Items row lists each item
+the task left out with Keep This and the item's name, such as Keep This Track, which opens the
+dialog with that item checked.
+
+`EditorAdjustment` opens Edit Subtitles from a staged row, `GET /partials/subtitles?staged_id=`,
+on the original: a subtitle file checked in its folder, or a video with its text tracks checked,
+on the declared step, which is Sync to Audio for a retime whose method is against the audio, with
+the staging run's own options. The dialog carries the row, and the run its Apply starts names it in
+`replaces_staged` with Finished Output `always-wait`, so `StagedReplacement` sends the old output
+to the trash once the new one waits beside it, and only for a run of the same task on the same
+file.
+
+The file menu's Edit, Episode Cuts shows only on a video whose split waits in Staged Files or
+whose last run with a timeline skipped it. The menu asks `GET /ui/timeline/offered` when it opens,
+so the Media Table reads nothing for it. Split's report holds its timeline: the runtime, the cuts it sent FFmpeg, each cut's
 expected place and search window, every black stretch and chapter mark found, and the episodes a
 part may become. A skip because nothing confirms a cut carries the same timeline.
 

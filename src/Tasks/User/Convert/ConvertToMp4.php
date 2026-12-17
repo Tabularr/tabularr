@@ -47,7 +47,9 @@ use App\Tasks\Facts\LiveFileQuery;
     schedulable               : Schedulable::Yes,
     triggerable               : Triggerable::Yes,
     stagesOutput              : true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
+        'reason' => 'It copies the tracks into MP4 as they are, so the output holds no choice a person could correct, and a subtitle MP4 cannot hold is said under Wait When Unsure.',
+    ]),
     description               : 'Videos in other containers are converted to MP4 without re-encoding their video or audio.',
     changeVerb                : 'converted',
     icon                      : 'fa-mobile-screen',

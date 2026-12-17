@@ -103,6 +103,7 @@ final class JoinVideoPartsSearchQueryTest extends TestCase
             new LanguageUtils(),
             self::createStub(StagedOutputHolder::class),
             self::createStub(StagedInstallPreparer::class),
+            new \App\Tasks\Plans\TaskPlanRegistry(),
         );
     }
 }

@@ -46,6 +46,28 @@ final class TrackRemovalReport
     }
 
     /**
+     * The tracks a person chose to keep in Keep Tracks on the staged output of an earlier run,
+     * which the run's options would remove, as a row of their own.
+     *
+     * @param list<MediaInfoAudio|MediaInfoText> $tracks
+     */
+    public static function keptByPerson(LanguageUtils $languageUtils, array $tracks): FileReportDetail
+    {
+        return FileReportDetail::tags('Kept as you chose', self::tagItems($languageUtils, $tracks, []), FileReportTagTone::Kept);
+    }
+
+    /**
+     * The name Keep Tracks lists a track by: its language, then its track number, format, and
+     * title.
+     */
+    public static function trackName(LanguageUtils $languageUtils, MediaInfoAudio|MediaInfoText $track): string
+    {
+        $item = self::tagItems($languageUtils, [$track], [])[0];
+
+        return $item['title'] === '' ? $item['text'] : $item['text'] . ', ' . $item['title'];
+    }
+
+    /**
      * One tag per track, named by its language, with its track number, format, title and the
      * reason that matched it on hover.
      *

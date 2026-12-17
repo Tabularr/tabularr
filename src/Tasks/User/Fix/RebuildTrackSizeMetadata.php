@@ -51,7 +51,9 @@ use DI\NotFoundException;
     triggerable  : Triggerable::Yes,
     keepsNoCopy  : true,
     stagesOutput : true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
+        'reason' => 'It writes track statistics it measures, not guesses, so the output holds no choice a person could correct.',
+    ]),
     description  : 'Track size statistics are rebuilt when they disagree with the file size.',
     icon         : 'fa-weight-scale',
     category     : 'fix',

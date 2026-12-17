@@ -1316,8 +1316,10 @@ function showContextMenu(x, y, targetIds, label, cellInfo) {
         + ctxItem("release-info", `<i class="${iconClasses("release-info")}"></i> Release Info`, d(true, noWrite), dt(true, noWrite))
         // Episode Cuts opens Adjust Cuts on the split of this video that waits in Staged Files, or
         // Choose Where to Cut on the cuts a run that skipped it because nothing confirmed a cut left.
+        // It stays hidden until the server says the video has one, which it asks once the menu is
+        // open, so the table reads nothing for it.
         + (isSingle && String(firstRowEl?.dataset.fileCategory || "").toLowerCase() === "video"
-            ? ctxItem("choose-cuts", `<i class="${iconClasses("staged-adjust")}"></i> Episode Cuts`, d(true, noWrite), dt(true, noWrite))
+            ? ctxItem("choose-cuts", `<i class="${iconClasses("staged-adjust")}"></i> Episode Cuts`, d(true, noWrite), dt(true, noWrite) + " hidden")
             : "")
         + TITLE_SLOT_EDIT,
     );
@@ -1364,6 +1366,7 @@ function showContextMenu(x, y, targetIds, label, cellInfo) {
     html += libraryAccessMenuRowHtml();
     const menu = presentContextMenu(html, x, y);
     void loadRowTitles(menu, targetIds.map(Number), []);
+    void revealEpisodeCuts(menu, Number(firstId));
 
     menu.addEventListener("click", (e) => {
         const item = contextMenuClickedItem(e);
@@ -3445,6 +3448,24 @@ function openMixedEditDialog(url, fileItems, folderItems) {
         targets.folderPaths.forEach((path) => params.append("folder_paths[]", path));
         loadCtxDialog(url, params);
     });
+}
+
+/**
+ * Shows Episode Cuts in an open file menu when the video's split waits in Staged Files or a split
+ * skipped it because nothing confirmed a cut, and leaves it hidden on every other video.
+ *
+ * @param {HTMLElement} menu
+ * @param {number} fileId
+ */
+async function revealEpisodeCuts(menu, fileId) {
+    const item = menu.querySelector('.menu-item[data-action="choose-cuts"]');
+    if (!(item instanceof HTMLElement) || !(fileId > 0)) {
+        return;
+    }
+    const response = await requestJson(`/ui/timeline/offered?file_id=${encodeURIComponent(String(fileId))}`);
+    if (response.ok && response.data?.data?.offered === true && item.isConnected) {
+        item.hidden = false;
+    }
 }
 
 /**

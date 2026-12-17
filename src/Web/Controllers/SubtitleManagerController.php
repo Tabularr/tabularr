@@ -20,6 +20,7 @@ use App\MediaProcessing\Subtitles\Naming\SubtitleNameChange;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSyncChange;
 use App\MediaServer\Notify\AskConnectionsOptionsResolver;
+use App\Tasks\Execution\EditorAdjustment;
 use App\Tasks\SubtitleApply\SubtitleApplyAction;
 use App\Tasks\SubtitleApply\SubtitleApplyRequest;
 use App\Tasks\SubtitleApply\SubtitleApplyRouter;
@@ -85,13 +86,26 @@ final class SubtitleManagerController
         private readonly StagedOutputNote $stagedOutputNote,
         private readonly NewSubtitleStrip $newSubtitleStrip,
         private readonly SubtitleLabelCues $labelCues,
+        private readonly EditorAdjustment $editorAdjustment,
     ) {}
 
     /** GET /partials/subtitles */
     public function dialog(Request $request): Response
     {
         $scope = SubtitleManagerScope::fromRequest($request);
-        if ($request->getQueryParam('folder_paths', []) !== []) {
+        // Opened from a staged output, the dialog opens on its original, on the step of the task
+        // that staged it, with that run's options, and the run Apply starts replaces the output.
+        $staged = null;
+        $stagedId = $request->getIntQuery('staged_id');
+        if ($stagedId > 0) {
+            $opening = $this->editorAdjustment->forStaged($stagedId)->log($this->resultHandler, __METHOD__);
+            if ($opening->isFailure()) {
+                return $this->dialogError(ReaderMessage::of($opening));
+            }
+            $staged = $opening->getValue();
+            $scope = SubtitleManagerScope::opening($staged['video_ids'], $staged['folder'], $staged['opened_ids'], $staged['opened_keys']);
+        }
+        if ($staged === null && $request->getQueryParam('folder_paths', []) !== []) {
             $resolved = $this->mixedEditSelectionResolver->resolve($request, 'Edit Subtitles', EditFileLimit::videoFiles(SettingsRegistry::SUBTITLE_MANAGER_MAX_VIDEOS), true)
                 ->log($this->resultHandler, __METHOD__);
             if ($resolved->isFailure()) {
@@ -137,7 +151,7 @@ final class SubtitleManagerController
         $speed = SubtitleSpeed::tryFrom($request->getStringQuery('speed'));
         // A click on an alert of New Subtitles names the step that fixes what the alert found,
         // which the dialog opens on once the tree has checked the subtitle.
-        $step = SubtitleAction::tryFrom($request->getStringQuery('step'));
+        $step = SubtitleAction::tryFrom($staged === null ? $request->getStringQuery('step') : $staged['step']);
         // Text errors opens Fix with only the options that repair a text error, Long lines with
         // Wrap Long Lines alone, and every other way into Fix keeps its preset.
         $stepOptions = $step === SubtitleAction::Fix ? SubtitleFixChecks::fixOptionsFor(SubtitleContentCheck::tryFrom($request->getStringQuery('check'))) : [];
@@ -161,7 +175,8 @@ final class SubtitleManagerController
             'openSpeed' => $speed === null ? ($offset === null ? '' : SubtitleSpeed::None->value) : $speed->value,
             'openOffset' => $offset,
             'openStep' => $step === null || !$step->hasStep() ? '' : $step->value,
-            'openOptions' => $stepOptions,
+            'openOptions' => $staged === null ? $stepOptions : $staged['options'],
+            'replacesStaged' => $staged === null ? 0 : $staged['staged_id'],
             'openLabelValues' => $labelValues,
             'conversionsWait' => $this->stagedOutputNote->isOn(),
         ]));

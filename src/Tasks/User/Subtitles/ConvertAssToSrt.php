@@ -58,7 +58,9 @@ use App\Tasks\TrackSelection\TrackTaskOption;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     stagesOutput : true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
+        'reason' => 'It converts each ASS track to SRT by one fixed rule, so the output holds no choice a person could correct.',
+    ]),
     description  : 'Embedded ASS subtitle tracks are converted to SRT.',
     changeVerb   : 'converted',
     icon         : 'fa-file-lines',

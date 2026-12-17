@@ -1044,6 +1044,32 @@ class TaskFileHistoryRepository
     }
 
     /**
+     * Whether the last run that left a timeline for library file `$mediaFileId` skipped it, as a
+     * split skips a file whose cut nothing confirms, which the file menu's Episode Cuts asks.
+     *
+     * @return Result<bool>
+     */
+    public function latestTimelineSkipped(int $mediaFileId): Result
+    {
+        $fetchResult = $this->sqliteStatementRunner->fetchOne(
+            'SELECT status FROM "runtime"."job_files"
+             WHERE media_file_id = :media_file_id
+               AND CASE WHEN json_valid(report_json) THEN json_extract(report_json, \'$.adjustment.kind\') END = \'timeline\'
+             ORDER BY id DESC',
+            [':media_file_id' => [$mediaFileId, SQLITE3_INTEGER]],
+            'latestTimelineSkipped',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetchResult->isFailure()) {
+            return $fetchResult;
+        }
+        $row = $fetchResult->getValue();
+
+        return Result::successWithBool(is_array($row) && ($row['status'] ?? null) === 'skipped', 'Read whether the last timeline of the file was a skip.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * The report of a job's row for one library file, with the row's path, or an empty array when
      * the job has no row for the file. Choose Where to Cut reads the timeline a skip left in it.
      *

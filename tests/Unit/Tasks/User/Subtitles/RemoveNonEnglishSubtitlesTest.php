@@ -103,6 +103,7 @@ final class RemoveNonEnglishSubtitlesTest extends TestCase
             new TrackRemovalWriter(self::createStub(ResultHandler::class), $this->fileInstaller, $this->tempPathProvider, $this->execCommand, ToolPaths::offPath(), $this->ffmpegProcessor, $this->runOptions, UnreadSourceFactory::reading()),
             new LanguageMatcher(new LanguageUtils()),
             \Tests\Support\Tasks\LiveFileQueryFactory::create(),
+            new \App\Tasks\Plans\TaskPlanRegistry(),
         );
     }
 

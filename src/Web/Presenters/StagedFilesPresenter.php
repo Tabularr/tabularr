@@ -37,7 +37,7 @@ use App\Web\Config\Icon;
  *
  * @phpstan-type StagedSubtitleView array{name: string, path: string, size: string, missing: bool}
  * @phpstan-type StagedOutputView array{index: int, name: string, path: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool, subtitles: list<StagedSubtitleView>}
- * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{original: string, output: string, percent: string, diff: string, state: string, fill: float}, outputs: list<StagedOutputView>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustment: array{label: string, tip: string}|null, rerunnable: bool}
+ * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{original: string, output: string, percent: string, diff: string, state: string, fill: float}, outputs: list<StagedOutputView>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustment: array{label: string, tip: string, kind: string, editor: string, item: string}|null, rerunnable: bool}
  */
 final class StagedFilesPresenter
 {
@@ -266,10 +266,12 @@ final class StagedFilesPresenter
 
     /**
      * The button of the adjustment the row's task offers on its staged output, such as Adjust Cuts
-     * on a split, with its tooltip, or null when the task declares none or the row's report
-     * carries nothing for it, as a row staged before the task offered it carries nothing.
+     * on a split, with its tooltip and what opens it, or null when the task declares none or the
+     * row's report carries nothing for a kind that draws what the run found, as a row staged
+     * before the task offered it carries nothing. Open Editor reads the original, so it needs
+     * nothing from the report.
      *
-     * @return array{label: string, tip: string}|null
+     * @return array{label: string, tip: string, kind: string, editor: string, item: string}|null
      */
     private function adjustment(StagedOutput $row): ?array
     {
@@ -279,17 +281,23 @@ final class StagedFilesPresenter
             return null;
         }
         $carried = $row->report === null ? [] : $row->report->adjustment;
-        if (($carried['kind'] ?? null) !== $declared->kind->value) {
+        if ($declared->kind !== StagedAdjustmentKind::OpenEditor && ($carried['kind'] ?? null) !== $declared->kind->value) {
             return null;
         }
 
         return [
             'label' => $declared->text('label'),
-            'tip' => $declared->kind === StagedAdjustmentKind::Timeline
-                ? 'Move, add, or remove the ' . $declared->text('marks') . ' on the timeline of the original, and run ' . $definition->getLabel() . ' again'
-                : 'Change the output and run ' . $definition->getLabel() . ' again',
+            'tip' => match ($declared->kind) {
+                StagedAdjustmentKind::Timeline => 'Move, add, or remove the ' . $declared->text('marks') . ' on the timeline of the original, and run ' . $definition->getLabel() . ' again',
+                StagedAdjustmentKind::ChooseItems => 'Choose the ' . $declared->text('items') . ' to keep' . ($declared->flag('orders') ? ' and their order' : '') . ', and run ' . $definition->getLabel() . ' again',
+                default => 'Open the original in Edit Subtitles with the options of this run, and run ' . $definition->getLabel() . ' again from there',
+            },
+            'kind' => $declared->kind->value,
+            'editor' => $declared->text('editor'),
+            'item' => $declared->text('item'),
         ];
     }
+
 
     /**
      * The report's sentences, which the task monitor shows below the file, such as why a split's

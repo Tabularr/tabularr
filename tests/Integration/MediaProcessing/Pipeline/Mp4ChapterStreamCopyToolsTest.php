@@ -239,8 +239,8 @@ final class Mp4ChapterStreamCopyToolsTest extends TestCase
         $writer = new TrackRemovalWriter($this->handler, $this->installer, $this->temps, $this->runner, ToolPaths::offPath(), $this->processor, $run, UnreadSourceFactory::reading());
         $class = $kind === 'audio' ? RemoveAudioTracks::class : RemoveSubtitleTracks::class;
         $task = match ($kind) {
-            'nonenglish-audio' => new RemoveNonEnglishAudio($config, $this->logger, $this->handler, $media, $options, $utils, $writer, new LanguageMatcher($utils), \Tests\Support\Tasks\LiveFileQueryFactory::create()),
-            'nonenglish-subtitle' => new RemoveNonEnglishSubtitles($config, $this->logger, $this->handler, $media, $this->installer, $options, $utils, $writer, new LanguageMatcher($utils), \Tests\Support\Tasks\LiveFileQueryFactory::create()),
+            'nonenglish-audio' => new RemoveNonEnglishAudio($config, $this->logger, $this->handler, $media, $options, $utils, $writer, new LanguageMatcher($utils), \Tests\Support\Tasks\LiveFileQueryFactory::create(), new \App\Tasks\Plans\TaskPlanRegistry()),
+            'nonenglish-subtitle' => new RemoveNonEnglishSubtitles($config, $this->logger, $this->handler, $media, $this->installer, $options, $utils, $writer, new LanguageMatcher($utils), \Tests\Support\Tasks\LiveFileQueryFactory::create(), new \App\Tasks\Plans\TaskPlanRegistry()),
             default => new $class(
                 $config,
                 $this->logger,
@@ -254,6 +254,7 @@ final class Mp4ChapterStreamCopyToolsTest extends TestCase
                 $options,
                 new AudioTrackRemovalSelector($languages, $roles, $selector),
                 new SubtitleTrackRemovalSelector($languages, $roles, $selector),
+                new \App\Tasks\Plans\TaskPlanRegistry(),
             ),
         };
         $result = $task->processItem($this->file)->log($this->handler, __METHOD__);

@@ -70,7 +70,9 @@ use DI\NotFoundException;
     triggerable  : Triggerable::Yes,
     lossy        : true,
     stagesOutput : true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
+        'reason' => 'It reads each audio track\'s delay from the container, where mkvmerge and MediaInfo must not disagree, and pads the audio by that delay, so it guesses no time a person could move.',
+    ]),
     description  : 'Audio delay issues are fixed in MKV files. A video in another format is fixed only when the Convert Video to MKV option is on, because mkvmerge writes the fixed tracks into an MKV file.',
     icon         : 'fa-arrows-left-right',
     category     : 'audio',

@@ -67,7 +67,9 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     writesFiles          : true,
     schedulable          : Schedulable::NeedsAPlan,
     stagesOutput         : true,
-    stagedAdjustment     : new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment     : new StagedAdjustment(StagedAdjustmentKind::None, [
+        'reason' => 'Its output is the cues a person edited by hand in the Edit step, which opens on a file as it is on disk and not on the cues of a staged run, so Open Editor would start the edits again from the original.',
+    ]),
     description          : 'Subtitle files are written with the cues edited in Edit Subtitles, and the originals are copied to the trash.',
     changeVerb           : 'edited',
     icon                 : 'fa-pen',

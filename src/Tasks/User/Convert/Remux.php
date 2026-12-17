@@ -37,7 +37,9 @@ use DI\NotFoundException;
     schedulable  : Schedulable::RepeatsEveryRun,
     triggerable  : Triggerable::Yes,
     stagesOutput : true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
+        'reason' => 'It copies every track into the same container as it is, so the output holds no choice a person could correct.',
+    ]),
     description  : 'Video files are remuxed without re-encoding. Each file keeps its container, so an MP4 stays an MP4.',
     changeVerb   : 'remuxed',
     icon         : 'fa-shuffle',

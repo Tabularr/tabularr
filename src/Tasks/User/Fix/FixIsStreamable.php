@@ -41,7 +41,9 @@ use App\Tasks\Facts\LiveFileQuery;
     schedulable  : Schedulable::Yes,
     triggerable  : Triggerable::Yes,
     stagesOutput : true,
-    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None),
+    stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::None, [
+        'reason' => 'It moves the index to the front of the file and copies every track as it is, so the output holds no choice a person could correct.',
+    ]),
     description  : 'Files MediaInfo reports as not streamable are remuxed in their own container. An MP4\'s index or an MKV\'s track list moves to the start, so a player can begin sooner.',
     icon         : 'fa-tower-cell',
     category     : 'fix',

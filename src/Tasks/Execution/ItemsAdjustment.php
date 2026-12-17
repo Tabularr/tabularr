@@ -1,0 +1,188 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Execution;
+
+use App\Config\Cli\FinishedOutput;
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\Tasks\Contracts\StagedAdjustment;
+use App\Tasks\Contracts\StagedAdjustmentKind;
+use App\Tasks\Execution\Models\TaskDefinition;
+use App\Tasks\Staging\StagedOutput;
+use App\Tasks\Staging\StagedOutputRepository;
+
+/**
+ * The Choose Items kind of a staged output's adjustment, {@see StagedAdjustmentKind::ChooseItems}:
+ * the dialog that lists the items a task chose for a file, such as the tracks a track removal
+ * removed or the parts a join joined, and runs the task again with the items a person keeps,
+ * leaves out, or puts in another order.
+ *
+ * The task carries the items in its file report as the adjustment, each with an ID of its own, a
+ * label, a line that says why the task chose as it did, and whether the task kept it, so the dialog
+ * opens on what the task did. Apply runs the task through {@see StagedRerun} with a
+ * {@see \App\Tasks\Plans\ChosenItemsPlan} of the person's choices, so the old output goes to the
+ * trash only once the new one exists, and the person chooses whether the new output waits in
+ * Staged Files or is installed at once, as Adjust Cuts asks.
+ */
+class ItemsAdjustment
+{
+    public function __construct(
+        private readonly StagedOutputRepository $stagedOutputs,
+        private readonly TaskRegistry           $taskRegistry,
+        private readonly StagedRerun            $rerun,
+        private readonly ResultHandler          $resultHandler,
+    ) {}
+
+    /**
+     * What the dialog draws for staged row `$stagedId`: the task's items in the task's order, each
+     * as the task left it.
+     *
+     * @return Result<array<string, mixed>>
+     */
+    public function forStaged(int $stagedId): Result
+    {
+        $staged = $this->stagedRow($stagedId);
+        if ($staged->isFailure()) {
+            return $staged;
+        }
+        ['row' => $row, 'definition' => $definition, 'adjustment' => $declared, 'items' => $items] = $staged->getValue();
+
+        return Result::successWithArray([
+            'staged_id' => $row->id,
+            'title' => $declared->text('label'),
+            'task_label' => $definition->getLabel(),
+            'item' => $declared->text('item'),
+            'items_name' => $declared->text('items'),
+            'orders' => $declared->flag('orders'),
+            'file_name' => PathNormalizer::baseName($row->sourcePath),
+            'items' => $items,
+        ], 'Read the items of the staged output.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Runs the task again for staged row `$stagedId` with the person's items, each by its ID with
+     * whether it is kept, in the person's order. A choice that is what the task did already starts
+     * nothing.
+     *
+     * @param list<array{id: string, kept: bool}> $chosen
+     * @return Result<mixed>
+     */
+    public function applyStaged(int $stagedId, array $chosen, string $then): Result
+    {
+        $staged = $this->stagedRow($stagedId);
+        if ($staged->isFailure()) {
+            return $staged;
+        }
+        ['row' => $row, 'adjustment' => $declared, 'items' => $items] = $staged->getValue();
+        $known = array_map(static fn(array $item): string => $item['id'], $items);
+        $given = array_map(static fn(array $item): string => $item['id'], $chosen);
+        $sortedKnown = $known;
+        $sortedGiven = $given;
+        sort($sortedKnown);
+        sort($sortedGiven);
+        if ($sortedKnown !== $sortedGiven) {
+            return self::refusal('The ' . $declared->text('items') . ' of this output changed since the dialog read them. Open it again.');
+        }
+        foreach ($items as $index => $item) {
+            if ($item['fixed'] && ($chosen[$index] ?? null) !== ['id' => $item['id'], 'kept' => true]) {
+                return self::refusal($item['label'] . ' stays where it is and stays kept, so choose the other ' . $declared->text('items') . '.');
+            }
+        }
+        $asTheTaskLeftThem = array_map(static fn(array $item): array => ['id' => $item['id'], 'kept' => $item['kept']], $items);
+        if ($chosen === $asTheTaskLeftThem) {
+            return self::refusal('These are the ' . $declared->text('items') . ' the output already has, so nothing runs again.');
+        }
+
+        // Every item the task left out kept again is the original as it is, which Reject keeps.
+        if (!array_any($items, static fn(array $item): bool => $item['kept']) && array_all($chosen, static fn(array $item): bool => $item['kept'])) {
+            return self::refusal('Keeping every ' . $declared->text('item') . ' leaves the original as it is, so reject the output instead.');
+        }
+
+        return $this->rerun->launch([$row->id], [FinishedOutput::OPTION => self::finishedOutput($then)], [], [
+            'version' => 1,
+            'entries' => [['media_file_id' => $row->mediaFileId, 'path' => $row->sourcePath, 'items' => $chosen]],
+        ]);
+    }
+
+    /**
+     * The staged row, its task, the task's Choose Items declaration, and the items its report
+     * carries, or the refusal of a row that is gone, being installed, of a task that offers no
+     * items, or of a row staged before its task offered them.
+     *
+     * @return Result<array{row: StagedOutput, definition: TaskDefinition, adjustment: StagedAdjustment, items: list<array{id: string, label: string, detail: string, kept: bool, fixed: bool}>}>
+     */
+    private function stagedRow(int $stagedId): Result
+    {
+        $found = $this->stagedOutputs->find($stagedId)->log($this->resultHandler, __METHOD__);
+        if ($found->isFailure()) {
+            return $found;
+        }
+        $row = $found->getValue();
+        if (!$row instanceof StagedOutput) {
+            return Result::fileNotFoundFailure('This file no longer waits in Staged Files, because it was accepted or rejected.', LogLevel::Notice)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+        $busy = $this->stagedOutputs->idsBeingAccepted()->log($this->resultHandler, __METHOD__);
+        if ($busy->isFailure()) {
+            return $busy;
+        }
+        if (isset($busy->getValue()[$row->id])) {
+            return self::refusal(PathNormalizer::baseName($row->sourcePath) . ' is being installed now, so it cannot be adjusted.');
+        }
+        $definition = $this->taskRegistry->get($row->taskKey);
+        $declared = $definition?->stagedAdjustment();
+        if ($definition === null || $declared === null || $declared->kind !== StagedAdjustmentKind::ChooseItems) {
+            return self::refusal(($definition?->getLabel() ?? 'This task') . ' offers no items to choose.');
+        }
+        $items = self::itemsOf($row->report->adjustment ?? []);
+        if ($items === []) {
+            return self::refusal('This output was staged before ' . $definition->getLabel() . ' kept its ' . $declared->text('items') . ', so they cannot be chosen here. Run Again with Other Options runs it again.');
+        }
+
+        return Result::successWithArray(['row' => $row, 'definition' => $definition, 'adjustment' => $declared, 'items' => $items]);
+    }
+
+    /**
+     * The items a report's adjustment carries, each with an ID, or none for an adjustment of
+     * another kind.
+     *
+     * @param array<string, mixed> $adjustment
+     * A fixed item stays where the task put it and stays kept, as a join's part 1 does, because the
+     * joined file takes its place.
+     *
+     * @return list<array{id: string, label: string, detail: string, kept: bool, fixed: bool}>
+     */
+    public static function itemsOf(array $adjustment): array
+    {
+        if (($adjustment['kind'] ?? null) !== StagedAdjustmentKind::ChooseItems->value || !is_array($adjustment['items'] ?? null)) {
+            return [];
+        }
+        $items = [];
+        foreach ($adjustment['items'] as $item) {
+            $id = is_array($item) ? Cast::toString($item['id'] ?? '') : '';
+            if ($id !== '' && is_array($item)) {
+                $items[] = ['id' => $id, 'label' => Cast::toString($item['label'] ?? ''), 'detail' => Cast::toString($item['detail'] ?? ''), 'kept' => Cast::toBool($item['kept'] ?? false), 'fixed' => Cast::toBool($item['fixed'] ?? false)];
+            }
+        }
+
+        return $items;
+    }
+
+    /** The Finished Output Apply's choice runs with. */
+    private static function finishedOutput(string $then): string
+    {
+        return $then === TimelineAdjustment::THEN_INSTALL ? FinishedOutput::Install->value : FinishedOutput::AlwaysWait->value;
+    }
+
+    /** @return Result<never> */
+    private static function refusal(string $message): Result
+    {
+        return Result::invalidArgumentFailure($message, LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+    }
+}

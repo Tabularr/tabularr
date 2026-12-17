@@ -517,6 +517,7 @@ final class JoinVideoPartsTest extends TestCase
             new LanguageUtils(),
             self::createStub(StagedOutputHolder::class),
             $this->preparer(),
+            new \App\Tasks\Plans\TaskPlanRegistry(),
         );
     }
 

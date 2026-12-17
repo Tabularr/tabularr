@@ -27,6 +27,12 @@ enum StagedAdjustmentKind: string
     case OpenEditor = 'open-editor';
     case None = 'none';
 
+    /** The editors an Open Editor declaration may name. */
+    public const array EDITORS = ['edit-subtitles'];
+
+    /** The steps of Edit Subtitles an Open Editor declaration may open on. */
+    public const array STEPS = ['clean', 'fix', 'sync', 'edit', 'cover'];
+
     /**
      * The parameters a declaration of this kind gives, each with whether it must be given. A
      * parameter outside this list is a mistake in the declaration.
@@ -40,12 +46,14 @@ enum StagedAdjustmentKind: string
             // adds says whether a person adds and removes markers, and keyframes says whether
             // each marker lands on the first keyframe at or after it, as a stream copy cuts.
             self::Timeline => ['label' => true, 'mark' => true, 'marks' => true, 'adds' => true, 'keyframes' => true],
-            // label names the button and the dialog, items names what is chosen, and orders says
-            // whether a person also puts the items in another order.
-            self::ChooseItems => ['label' => true, 'items' => true, 'orders' => true],
-            // label names the button, and editor names the editor it opens.
-            self::OpenEditor => ['label' => true, 'editor' => true],
-            self::None => [],
+            // label names the button and the dialog, item and items name one of what is chosen
+            // and several, and orders says whether a person also puts the items in another order.
+            self::ChooseItems => ['label' => true, 'item' => true, 'items' => true, 'orders' => true],
+            // label names the button, editor names the editor it opens, one of EDITORS, and step
+            // names the step of Edit Subtitles it opens on, one of STEPS.
+            self::OpenEditor => ['label' => true, 'editor' => true, 'step' => false],
+            // reason says why the output holds nothing a person could correct, for a reviewer.
+            self::None => ['reason' => true],
         };
     }
 }
