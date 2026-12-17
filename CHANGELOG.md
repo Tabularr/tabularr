@@ -76,8 +76,8 @@ All notable changes to this project are documented here. The format follows
 - **Settings — Tesseract and its language models are on Settings, Media Tools.** Install beside
   Tesseract downloads its English model, and Install beside Other Subtitle Languages downloads the
   models of the other nine languages, each at a pinned version whose checksum Tabularr checks. The
-  Debian and RPM packages recommend Tesseract and the container image includes it, and on Windows
-  and macOS the page says how to install it.
+  Debian and RPM packages recommend Tesseract, the Arch package lists it as optional, and the
+  container image includes it. On Windows and macOS the page says how to install it.
 - **Tasks — Set Languages of Undetermined Subtitle Tracks reads the language of a picture
   subtitle.** Once Tesseract and its models are installed, a PGS track, and a VobSub track of an MKV
   file, that is tagged undetermined is read on a sample of its cues and tagged by the rule a text
