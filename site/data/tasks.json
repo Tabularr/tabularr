@@ -2863,6 +2863,10 @@
                 {
                     "reason": "The check leaves out every subtitle, because each one's language or format is not in Tagged Languages to Check or Subtitle Formats to Check",
                     "when": "The run finds more than one subtitle, and the language or the format of each is outside *Tagged Languages to Check* or *Subtitle Formats to Check*."
+                },
+                {
+                    "reason": "The stored media information is older than the file",
+                    "when": "The video is not a Matroska file, and its stored media information was read before the file last changed, so its subtitle tracks may not be the file's."
                 }
             ]
         },
@@ -2898,7 +2902,8 @@
                 "required_tools": [],
                 "tools_for": [],
                 "file_types": [
-                    "@video"
+                    "@video",
+                    "@disc"
                 ]
             },
             "options": [],
@@ -2927,7 +2932,8 @@
             "run_defaults": {
                 "skip_processed": false,
                 "include_extensions": [
-                    "@video"
+                    "@video",
+                    "@disc"
                 ]
             },
             "presets": [],

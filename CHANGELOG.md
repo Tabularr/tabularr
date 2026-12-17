@@ -125,7 +125,9 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — Find Low Bitrate for Resolution, Find Interlaced Videos, Find Duplicate Episode Files, and
   Find Duplicate Movie Files.** Find Low Bitrate for Resolution lists videos whose bitrate is under the
   lowest bitrate set for their resolution, with figures from Apple's streaming guidance for H.264 and a
-  smaller share of them for HEVC, AV1, and VP9, which you can change in its options. Find Interlaced
+  smaller share of them for HEVC, AV1, and VP9, which you can change in its options. A video track's
+  bitrate far from the file's overall bitrate less its audio, as MediaInfo gives a short clip or a
+  file whose statistics tags FFmpeg copied from another file, gives way to the file's. Find Interlaced
   Videos lists videos that MediaInfo reads as interlaced, or as partly interlaced, and counts AV1, VP9, and VP8,
   which have no interlaced form, as progressive. MediaInfo gives no HEVC video a scan type, so a run of it
   over a library says how many HEVC videos it could not check. Find Duplicate

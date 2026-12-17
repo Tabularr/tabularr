@@ -104,8 +104,8 @@ final class FinderSearchQueryTest extends TestCase
         yield 'tracks longer than video, subtitles' => [FindTracksLongerThanVideo::class, ['tracks_to_compare' => 'subtitles'], ['long-both.mkv', 'long-subtitle.mkv']];
         yield 'interlaced videos' => [FindInterlacedVideos::class, [], ['scan-interlaced.ts', 'scan-mbaff.mkv', 'scan-mixed.mpg', 'scan-padded.ts']];
         yield 'interlaced videos without mixed' => [FindInterlacedVideos::class, ['include_mixed' => false], ['scan-interlaced.ts', 'scan-mbaff.mkv', 'scan-padded.ts']];
-        yield 'low bitrate for resolution' => [FindLowBitrateForResolution::class, [], ['rate-avc-low.mkv', 'rate-estimated-low.mkv', 'rate-hevc-low.mkv', 'rate-sized-low.mkv', 'rate-small-low.mkv']];
-        yield 'low bitrate for resolution, figures moved' => [FindLowBitrateForResolution::class, ['lowest_1080p_mbps' => 3.0, 'hevc_share' => 100], ['rate-estimated-low.mkv', 'rate-sized-low.mkv', 'rate-small-low.mkv']];
+        yield 'low bitrate for resolution' => [FindLowBitrateForResolution::class, [], ['rate-avc-low.mkv', 'rate-estimated-low.mkv', 'rate-far-high.mkv', 'rate-hevc-low.mkv', 'rate-sized-low.mkv', 'rate-small-low.mkv', 'rate-unknown-audio.mkv']];
+        yield 'low bitrate for resolution, figures moved' => [FindLowBitrateForResolution::class, ['lowest_1080p_mbps' => 3.0, 'hevc_share' => 100], ['rate-estimated-low.mkv', 'rate-far-high.mkv', 'rate-sized-low.mkv', 'rate-small-low.mkv', 'rate-unknown-audio.mkv']];
     }
 
     /**
@@ -232,6 +232,12 @@ final class FinderSearchQueryTest extends TestCase
         $this->seedFile('rate-estimated-low.mkv', general: ['overall_bit_rate' => 2_640_000], videos: [['format' => 'AVC', 'width' => 1920, 'height' => 1080]], audios: [['format' => 'AC-3', 'bit_rate' => 640_000]]);
         $this->seedFile('rate-estimated-enough.mkv', general: ['overall_bit_rate' => 20_000_000], videos: [['format' => 'AVC', 'width' => 1920, 'height' => 1080]], audios: [['format' => 'AC-3', 'bit_rate' => 640_000]]);
         $this->seedFile('rate-unknown.mkv', videos: [['format' => 'AVC', 'width' => 1920, 'height' => 1080]]);
+        // A track figure far from the file's: the target of a short clip, and a source's statistics tags.
+        $this->seedFile('rate-far-low.mkv', general: ['overall_bit_rate' => 16_240_000], videos: [['format' => 'AVC', 'width' => 1920, 'height' => 1080, 'bit_rate' => 4_000_000]], audios: [['format' => 'AAC', 'bit_rate' => 128_000]]);
+        $this->seedFile('rate-far-high.mkv', general: ['overall_bit_rate' => 3_000_000], videos: [['format' => 'AVC', 'width' => 1920, 'height' => 1080, 'bit_rate' => 9_000_000]], audios: [['format' => 'AAC', 'bit_rate' => 128_000]]);
+        // The file's figure cannot be trusted: an audio track with no bitrate, or a second picture stream.
+        $this->seedFile('rate-unknown-audio.mkv', general: ['overall_bit_rate' => 7_000_000], videos: [['format' => 'AVC', 'width' => 1920, 'height' => 1080, 'bit_rate' => 2_000_000]], audios: [['format' => 'FLAC']]);
+        $this->seedFile('rate-two-pictures.mkv', general: ['overall_bit_rate' => 9_000_000], videos: [['format' => 'AVC', 'width' => 1920, 'height' => 1080, 'bit_rate' => 7_000_000, 'stream_order' => 0], ['format' => 'AVC', 'width' => 1920, 'height' => 1080, 'stream_order' => 1]], audios: [['format' => 'AC-3', 'bit_rate' => 640_000]]);
         $this->seedFile('rate-small-low.mkv', videos: [['format' => 'AVC', 'width' => 640, 'height' => 360, 'frame_rate' => 25.0, 'bit_rate' => 300_000]]);
         $this->seedFile('one-audio.mkv', audios: [['format' => 'AAC', 'language' => 'ja']]);
         $this->seedFile('silent.mkv', videos: [['format' => 'HEVC']]);

@@ -108,7 +108,12 @@ $footerFoundWording = TaskResultWording::fromDefinitionArray($definition)->forUn
 // rows are folders, so "Run for Real on Every File" reads "Run for Real on Every Folder" there.
 $footerOne = $footerFoundWording->itemNoun(1);
 $footerMany = $footerFoundWording->itemNoun(2);
-$footerEveryLabel = TitleCase::apply('Run for Real on every ' . $footerOne);
+// The label keeps its literal for a task whose rows are files, the name the manual gives it.
+$footerEveryLabel = $footerOne === 'file' ? 'Run for Real on Every File' : TitleCase::apply('Run for Real on every ' . $footerOne);
+$footerEveryTip = 'Reads every ' . $footerOne . " of the dry run's scope again, not only the " . $footerMany . ' it found';
+$footerEveryQuestion = $footerRealWhileWorking
+    ? 'The dry run stops first. Then the task runs for real over every ' . $footerOne . ' the dry run was given, including the ' . $footerMany . ' it has not reached yet, so those ' . $footerMany . ' can change.'
+    : 'The task runs for real over every ' . $footerOne . ' dry run #' . $jobId . ' was given and reads each one again, so ' . $footerMany . ' can change.';
 // Edit Options, which opens Run Task on the dry run's options, files, and scope.
 $footerEditOptions = $job !== null && EditDryRunOptions::isOffered($job, (bool) ($definition['task_picker_eligible'] ?? false));
 // The files the run left out because they wait for their Detailed MediaInfo.
@@ -213,12 +218,10 @@ $footerNext = match (true) {
         <?php if ($footerRealOffered): ?>
             <button class="btn <?= $footerNext !== 'real' ? 'btn--secondary' : ($footerFound?->runs() === true ? 'btn--ghost' : 'btn--primary') ?>" type="button"
                     id="task-monitor-real-every"
-                    data-tooltip="<?= ViewEscape::escape('Reads every ' . $footerOne . " of the dry run's scope again, not only the " . $footerMany . ' it found') ?>"
+                    data-tooltip="<?= ViewEscape::escape($footerEveryTip) ?>"
                     hx-post="/ui/tasks/<?= $jobId ?>/run-for-real"
                     hx-swap="none" hx-disabled-elt="this"
-                    hx-confirm="<?= ViewEscape::escape($footerRealWhileWorking
-                        ? 'The dry run stops first. Then the task runs for real over every ' . $footerOne . ' the dry run was given, including the ' . $footerMany . ' it has not reached yet, so those ' . $footerMany . ' can change.'
-                        : 'The task runs for real over every ' . $footerOne . ' dry run #' . $jobId . ' was given and reads each one again, so ' . $footerMany . ' can change.') ?>"
+                    hx-confirm="<?= ViewEscape::escape($footerEveryQuestion) ?>"
                     data-confirm-title="<?= ViewEscape::escape($footerEveryLabel) ?>" data-confirm-ok="Run for Real" data-confirm-cancel="<?= $footerRealWhileWorking ? 'Keep Running' : 'Cancel' ?>"
                     <?= $footerRealWhileWorking ? 'data-confirm-hold' : '' ?>
                     data-hx-after-request="task-monitor.ran-for-real">
