@@ -68,7 +68,8 @@ All notable changes to this project are documented here. The format follows
   Find Duplicate Movie Files.** Find Low Bitrate for Resolution lists videos whose bitrate is under the
   lowest bitrate set for their resolution, with figures from Apple's streaming guidance for H.264 and a
   smaller share of them for HEVC, AV1, and VP9, which you can change in its options. Find Interlaced
-  Videos lists videos that MediaInfo reads as interlaced, or as partly interlaced. Find Duplicate
+  Videos lists videos that MediaInfo reads as interlaced, or as partly interlaced, and counts AV1, VP9, and VP8,
+  which have no interlaced form, as progressive. Find Duplicate
   Episode Files and Find Duplicate Movie Files list the files of an episode or a film that another file
   holds too in the same picture, and leave out a copy at another resolution, in HDR beside SDR, or of
   another edition, such as a director's cut, because you keep those on purpose.

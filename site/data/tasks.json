@@ -22285,12 +22285,16 @@
                     "when": "MediaInfo reads the main video stream as progressive, so there is nothing to deinterlace."
                 },
                 {
+                    "reason": "{format} has no interlaced form, so the video is progressive",
+                    "when": "The main video stream is AV1, VP9, or VP8, which have no interlaced form, so MediaInfo gives it no scan type and it is progressive."
+                },
+                {
                     "reason": "The video is mixed, and Include Mixed Videos is off",
                     "when": "*Include Mixed Videos* is off, and MediaInfo reads the main video stream as mixed, partly interlaced and partly progressive."
                 },
                 {
                     "reason": "MediaInfo gives the video no scan type",
-                    "when": "MediaInfo gave the main video stream no scan type, so nobody knows whether it is interlaced."
+                    "when": "MediaInfo gave the main video stream no scan type, so nobody knows whether it is interlaced. MediaInfo gives an HEVC video none, an HEVC that is coded as interlaced fields included."
                 },
                 {
                     "reason": "MediaInfo gives the video the scan type {scanType}, which this task does not know",
