@@ -62,6 +62,37 @@ final class TaskMonitorRowViewTest extends TestCase
         self::assertStringNotContainsString('nfo-compare', $this->render($row));
     }
 
+    /**
+     * A row deferred by a check of Skip Files in Use says in its tooltip which check found the file
+     * in use and where that check is set, and a row deferred for another reason has no such tooltip.
+     */
+    public function testARowDeferredByAFileUseCheckNamesTheCheckInItsTooltip(): void
+    {
+        $row = ['id' => 81, 'status' => 'skipped', 'deferred' => 1, 'file_path' => '/media/Show/S01E01.mkv', 'filename' => 'S01E01.mkv', 'file_extension' => 'mkv'];
+        $report = FileReport::summary('Deferred: Plex is playing it')->withCode(\App\Tasks\Batch\Results\FileUseCheckReport::CODE_PREFIX . 'playback')->toJson();
+
+        $html = $this->render([...$row, 'report_json' => $report]);
+
+        self::assertStringContainsString('data-tooltip="Check Media Server Playback found the file in use. It is one of the checks of Skip Files in Use, set at ' . \App\Core\Utils\SettingsPath::Tasks->then('File Use Checks') . '."', $html);
+        self::assertStringNotContainsString('found the file in use', $this->render([...$row, 'report_json' => FileReport::summary('Deferred: hard-linked')->toJson()]));
+    }
+
+    /** A title's row deferred by a check of Skip Files in Use names the check in its tooltip as a file's row does. */
+    public function testATitleRowDeferredByAFileUseCheckNamesTheCheckInItsTooltip(): void
+    {
+        $report = FileReport::summary('Deferred: the title folder waits for S06E03.mkv, which is in use: Plex is playing it')
+            ->withCode(\App\Tasks\Batch\Results\FileUseCheckReport::CODE_PREFIX . 'playback')->toJson();
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/task-monitor-unit.php', [
+            'unit' => ['id' => 5, 'state' => 8, 'group_label' => 'Ghosts (US) (2021)', 'report_json' => $report, 'counts_json' => '{"deferred":98}', 'file_total' => 98],
+            'jobId' => 1,
+            'definition' => ['category' => 'rename', 'result_profile' => 'mutation'],
+            'dryRun' => false,
+        ]);
+
+        self::assertStringContainsString('which is in use: Plex is playing it', $html);
+        self::assertStringContainsString('data-tooltip="Check Media Server Playback found the file in use.', $html);
+    }
+
     public function testALiveFileWithNothingElseGetsAPlainPreviewButton(): void
     {
         $html = $this->render([

@@ -297,6 +297,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Library — The Delete, Move, and Copy dialogs list 1,000 files and warn of the rest.** The list
+  of the files a dialog acts on named the first 50, or 200 of each folder in the Folders and Titles
+  choices of Move and Copy, and counted the rest in a line such as "and 301 more files" inside the
+  list, seen only after scrolling to its end and hidden while the list was closed. It now names the
+  first 1,000, and a warning below the list, which shows whether the list is open or closed, says
+  "301 more files are not listed, and they move to the trash too.", or that they are moved or
+  copied too.
 - **Tasks — Finished Output replaces Auto-accept Output and adds Wait When Unsure.** Install, the
   default, puts a verified new file in place of the original at once, and Always Wait keeps it in
   Staged Files until you accept or reject it, as on and off did. Wait When Unsure installs a new file
@@ -545,6 +552,38 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **MediaInfo — An MP4 whose edit list starts late counts the frames it holds.** MediaInfo counts the
+  frames of such a file from 0 of its clock, as 17,263 frames for two minutes of film that start at
+  10:00, and the Frame Count column and a filter on it showed that number. A read now counts the
+  frames of the video's own length at its frame rate, 2,877 there, and the update corrects the stored
+  files without reading them again.
+- **Tasks — A deferred title says what holds it.** In a task's title list, a title whose folder waits
+  for a file in use now names the file and what was found, such as the media server playing it,
+  where it named only the file, and a title whose files a task deferred names the first file that
+  holds it and why, where it showed only how many files were deferred. The result line of a file or
+  title that Skip Files in Use deferred names, in its tooltip, the check that found the file in use
+  and that the check is set at Settings → Tasks → File Use Checks.
+- **Connections — Plex keeps playing subtitles after a folder rename where the folder's time was not set.** When
+  Tabularr renamed or moved a title folder, or asked Sonarr or Radarr to, with the Plex connection's
+  Allow Setting Folder Times off, or in a folder that did not let Tabularr set its time, Plex kept
+  the subtitle files beside the moved videos at the old folder, where they did not play. Once the
+  task is over and Plex lists the title at its new folder, Tabularr now asks Plex to refresh that
+  one title's metadata, which reads the subtitles again.
+- **Connections — A movie loose in a library's folder appears in Plex after Write NFO Files.** Plex was not asked
+  to read the NFO file of a movie that lies directly in a library's own folder, so the movie appeared
+  only at Plex's own next library scan. Once a run of Write NFO Files is over, each such library now
+  gets one library scan, however many such movies the run wrote for, which adds the movies with what
+  their NFO files say and refreshes the metadata of no other item.
+- **Library — A file on a share whose clock runs ahead waits until its copy ends.** A network share
+  whose clock runs ahead of the server's gives a file it is still copying a modified time in the
+  future, which a library scan and a task took for a finished file, so a scan read the file partway
+  through its copy. Such a file now counts as still being written until the server's clock passes
+  its time, and the scan after the copy reads it. A time more than an hour ahead counts as a wrong
+  time, so no file waits for it.
+- **Library — A Library Scan's Plex row shows the full metadata it reads in its count cell.** While
+  Plex's titles or episodes are read in full, the count cell of the Plex row in the Library Scan
+  dialog shows how many have been read of how many, as Jellyfin's and Emby's rows do, and the row's
+  text names what is being read.
 - **Connections — A Jellyfin series that Jellyfin no longer holds no longer holds up Get Recent
   Changes from Managers and Servers.** When Jellyfin gave a series a new ID, such as after its
   folder moved, Tabularr asked Jellyfin for the episodes and seasons under the old ID, which

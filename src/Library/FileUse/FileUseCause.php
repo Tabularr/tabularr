@@ -48,6 +48,23 @@ enum FileUseCause: string
     }
 
     /**
+     * The name of the check of Skip Files in Use that finds a file in use for this cause, as the
+     * File Use Checks section of the Tasks settings names it, or null for a cause no such check
+     * makes, as a hard link the policy skips or a file that waits for its Detailed MediaInfo.
+     */
+    public function checkName(): ?string
+    {
+        return match ($this) {
+            self::RecentModification => 'Check Modification Time',
+            self::IncompleteTail => 'Check Copy Completeness',
+            self::EncoderSibling => 'Check Encoder Output',
+            self::ProcessingQueue => 'Encoder Queue Check',
+            self::Playback => 'Check Media Server Playback',
+            self::HardLink, self::DetailedMediaInfo, self::Other => null,
+        };
+    }
+
+    /**
      * Whether a deferral with this cause names the connection type that holds the file, so
      * the counts say which encoder or which media server it was.
      */

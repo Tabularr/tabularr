@@ -12,8 +12,10 @@ use App\Library\Extensions\FileTypeService;
  * by the folder each file is in, and the sentence that says what kinds of file the filters hide.
  *
  * A file the table's filters hide carries a mark, so Folders mode, which acts on every file of
- * its folders, shows which of them the table does not show. A long list names its first files
- * and counts the rest, because a dialog over a few thousand files stays one screen tall.
+ * its folders, shows which of them the table does not show. A long list names its first
+ * thousand files and counts the rest in {@see moreSentence()}, which the dialog draws below the
+ * fold, so a dialog over many thousand files stays quick to open and the count is seen whether
+ * the fold is open or closed.
  *
  * @phpstan-type ListingEntry array{path: string, hidden: bool}
  * @phpstan-type ListingGroup array{folder: string, files: list<array{name: string, hidden: bool}>}
@@ -22,7 +24,16 @@ use App\Library\Extensions\FileTypeService;
 final class SelectionFileListing
 {
     /** The files a fold names before it counts the rest. */
-    public const int LIMIT = 50;
+    public const int LIMIT = 1000;
+
+    /** What becomes of the files the Delete dialog's fold does not list, of many and of one. */
+    public const array MORE_TRASH = ['they move to the trash too', 'it moves to the trash too'];
+
+    /** What becomes of the files the Move dialog's fold does not list, of many and of one. */
+    public const array MORE_MOVE = ['they are moved too', 'it is moved too'];
+
+    /** What becomes of the files the Copy dialog's fold does not list, of many and of one. */
+    public const array MORE_COPY = ['they are copied too', 'it is copied too'];
 
     /** The plural and singular word of each kind of file the hidden sentence names. */
     private const array KINDS = [
@@ -58,6 +69,19 @@ final class SelectionFileListing
         }
 
         return ['groups' => $groups, 'more' => max(0, count($paths) - max(0, $limit))];
+    }
+
+    /**
+     * The sentence that counts the files a fold does not list and says they go with the rest, as
+     * "301 more files are not listed, and they move to the trash too."
+     *
+     * @param array{string, string} $fate {@see MORE_TRASH}, {@see MORE_MOVE}, or {@see MORE_COPY}
+     */
+    public static function moreSentence(int $more, array $fate): string
+    {
+        return $more === 1
+            ? '1 more file is not listed, and ' . $fate[1] . '.'
+            : CountFormatter::format($more) . ' more files are not listed, and ' . $fate[0] . '.';
     }
 
     /**

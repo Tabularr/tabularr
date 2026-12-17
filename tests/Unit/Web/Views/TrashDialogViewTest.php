@@ -97,7 +97,20 @@ final class TrashDialogViewTest extends TestCase
         self::assertMatchesRegularExpression('~ctx-dialog-affected-title".*?Film</span>\s*<span class="ctx-dialog-affected-group-count">its file</span>.*?/media/Film.*?<bdi>Film\.mkv</bdi>~s', $titles);
         self::assertMatchesRegularExpression('~Show</span>\s*<span class="ctx-dialog-affected-group-count">all 2 files, 1 selected</span>.*?/media/Show/Season 01.*?<bdi>E1\.mkv</bdi>.*?<bdi>E2\.mkv</bdi></span>\s*<span class="ctx-dialog-affected-item-mark">Hidden by filters</span>~s', $titles);
         self::assertStringNotContainsString('Zed', $titles);
-        self::assertStringContainsString('and 1 more file</div>', $titles);
+        DialogFileListingMoreLineTest::assertMoreLineFollowsTheFold($titles, '1 more file is not listed, and it moves to the trash too.');
+    }
+
+    /** Each mode counts the files its fold does not list in one sentence below the fold. */
+    public function testEachModeSaysTheFilesItDoesNotListMoveToTheTrashToo(): void
+    {
+        foreach (['files' => '1 more file is', 'folders' => '1 more file is'] as $mode => $start) {
+            DialogFileListingMoreLineTest::assertMoreLineFollowsTheFold(
+                $this->fieldset($this->render($mode, listLimit: 1), $mode),
+                $start . ' not listed, and it moves to the trash too.',
+            );
+        }
+        $titles = $this->fieldset($this->render('titles', titlesMore: 301), 'titles');
+        DialogFileListingMoreLineTest::assertMoreLineFollowsTheFold($titles, '301 more files are not listed, and they move to the trash too.');
     }
 
     public function testFilesNamesTheFilesTheTableShowsAndItsButtonCountsThem(): void
@@ -230,7 +243,7 @@ final class TrashDialogViewTest extends TestCase
      * @param array{enabled: bool, label: string, reason: string}|null $removal
      * @param list<array<string, mixed>>|null $titles The Titles mode's rows, else one title named `$name`.
      */
-    private function render(string $mode, array $choices = [], ?array $removal = null, int $hidden = 0, string $name = 'Show', ?ModalArt $art = null, string $error = '', bool $empty = false, string $foldersReason = '', ?array $titles = null, int $titlesMore = 0): string
+    private function render(string $mode, array $choices = [], ?array $removal = null, int $hidden = 0, string $name = 'Show', ?ModalArt $art = null, string $error = '', bool $empty = false, string $foldersReason = '', ?array $titles = null, int $titlesMore = 0, int $listLimit = SelectionFileListing::LIMIT): string
     {
         $answer = ['enabled' => true, 'label' => 'Unmonitor in Sonarr', 'reason' => ''];
         $ask = ['enabled' => true, 'label' => 'Ask Connections to Rescan', 'reason' => '', 'names' => ['Sonarr']];
@@ -256,7 +269,7 @@ final class TrashDialogViewTest extends TestCase
             'mode' => $mode,
             'files' => [
                 'resolution' => $resolution,
-                'listing' => SelectionFileListing::of(array_values(array_filter($resolution['entries'], static fn(array $entry): bool => !$entry['hidden']))),
+                'listing' => SelectionFileListing::of(array_values(array_filter($resolution['entries'], static fn(array $entry): bool => !$entry['hidden'])), $listLimit),
                 'reason' => $empty ? 'No file in this selection is in the library.' : '',
                 'ask' => $ask,
                 'unmonitor' => $answer,
@@ -264,7 +277,7 @@ final class TrashDialogViewTest extends TestCase
             'folders' => [
                 'folders' => ['/media/Show'],
                 'resolution' => $foldersReason === '' ? $resolution : null,
-                'listing' => SelectionFileListing::of($resolution['entries']),
+                'listing' => SelectionFileListing::of($resolution['entries'], $listLimit),
                 'hiddenNote' => SelectionFileListing::hiddenSentence(1, SelectionFileListing::kindCounts($resolution['hidden']['paths'])),
                 'reason' => $empty ? 'No file in this folder is in the library.' : $foldersReason,
                 'ask' => $ask,

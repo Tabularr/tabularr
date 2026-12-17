@@ -792,7 +792,7 @@ final class PathActionControllerTest extends TestCase
     public function testAFolderLargerThanThePreviewCapReportsAnExactCountButACappedList(): void
     {
         $rows = [];
-        for ($i = 1; $i <= 500; $i++) {
+        for ($i = 1; $i <= 1500; $i++) {
             $rows[] = ['id' => $i, 'file_path' => sprintf('/media/music/Big/track%04d.mp3', $i)];
         }
         $this->givenLiveFiles($rows);
@@ -811,16 +811,16 @@ final class PathActionControllerTest extends TestCase
         $listed = $folder['files'] ?? null;
         self::assertIsArray($listed);
 
-        self::assertSame(500, $folder['fileCount'] ?? null, 'The count stays exact.');
-        self::assertLessThan(500, count($listed), 'The listing is capped.');
+        self::assertSame(1500, $folder['fileCount'] ?? null, 'The count stays exact.');
+        self::assertLessThan(1500, count($listed), 'The listing is capped.');
         self::assertNotSame([], $listed, 'A capped listing is still a listing.');
 
         $filesMode = $affectedByMode['files'] ?? null;
         self::assertIsArray($filesMode);
         $flatList = $filesMode['affectedFiles'] ?? null;
         self::assertIsArray($flatList);
-        self::assertSame(500, $filesMode['affectedFileTotal'] ?? null, 'Files mode reports the same exact total.');
-        self::assertLessThan(500, count($flatList), 'And caps its flat list too.');
+        self::assertSame(1500, $filesMode['affectedFileTotal'] ?? null, 'Files mode reports the same exact total.');
+        self::assertLessThan(1500, count($flatList), 'And caps its flat list too.');
     }
 
     /**
@@ -2665,7 +2665,7 @@ final class PathActionControllerTest extends TestCase
      * The in-memory twin of
      * {@see MediaFileScopeRepository::summarizeLiveFilesByFolderPaths()}: per folder,
      * the rows its half-open path range covers, in `file_path` order. Which is
-     * the order the index scan delivers, and therefore which 200 the real
+     * the order the index scan delivers, and therefore which names the real
      * `LIMIT` keeps.
      *
      * @param list<array{id: int, file_path: string}> $rows

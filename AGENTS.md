@@ -33,8 +33,8 @@ for the reasoning.
   agents and providers again, downloads images, and matches again, and is heavy. Tabularr never
   asks Plex for a forced request (`force=1`), an analysis, or a metadata refresh of a whole library
   or section, whoever starts it, a person's button included, because Plex turns `force=1` into a
-  metadata refresh of every item in the section. The one metadata refresh it sends is of a single
-  item by its own ID, as Confirm on Metadata Matches sends for the one title a person confirmed. Its
+  metadata refresh of every item in the section. A metadata refresh it sends is of a single item by
+  its own ID, as Confirm on Metadata Matches sends for the one title a person confirmed. Its
   library scans are of a changed title's folder, one per title per run, and one library scan of a
   whole library per run only where no folder scan reaches the change: past 25 folders in a run, for
   a file directly in a library's own folder, for a deleted folder whose copy stays under another
@@ -51,7 +51,9 @@ for the reasoning.
   Sonarr or Radarr for it. Then it sets the modified time of the title folder and the folders
   inside it, because Plex reads the subtitle files beside the videos again only in a folder whose
   modified time changed, and sends a library scan of the title folder. The Plex connection's Allow
-  Setting Folder Times turns the first off. A folder that Sonarr or Radarr renamed on their own is
+  Setting Folder Times turns the first off, and where the time is not set, Plex gets a metadata
+  refresh of that one title by its rating key at the end of the run, once it lists the title away
+  from the folder it left. A folder that Sonarr or Radarr renamed on their own is
   not Tabularr's to mend, so Tabularr sends at most a library scan of it, never a metadata refresh
   and never a changed folder time.
 - LF line endings, which `.gitattributes` holds.

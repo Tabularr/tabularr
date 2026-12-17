@@ -468,7 +468,9 @@ final class MusicFilesWithoutTitleTest extends TestCase
     private function rewrite(string $path): void
     {
         file_put_contents($path, $path . '#' . (++$this->contentSerial) . str_repeat('!', 96));
-        touch($path, time() + $this->contentSerial);
+        // Another time in the past, longer ago than the file-use check's hot window, so the scan reads
+        // the file as changed and finished. A time ahead of the clock would count as a copy arriving.
+        touch($path, time() - 3600 + $this->contentSerial);
         clearstatcache(true, $path);
     }
 

@@ -491,6 +491,42 @@ final class PlexSyncServiceTest extends TestCase
             'reading full metadata: 120 of 120 matched titles',
         ], $progress->lines);
         self::assertSame([0.0, 50 / 120, 100 / 120, 1.0], $progress->fractions);
+        self::assertSame([null, 'reading full metadata|50 of 120 matched titles', 'reading full metadata|100 of 120 matched titles', 'reading full metadata|120 of 120 matched titles'], self::countCells($progress));
+    }
+
+    /**
+     * The read of the matched episodes' full metadata hands its count beside each batch's line, as
+     * the titles' read does, so the scan's count cell shows the episodes read against the total and
+     * the row's message names only what is being read.
+     */
+    public function testReadingTheEpisodesFullMetadataHandsItsCountToTheCountCell(): void
+    {
+        $api = self::createStub(PlexApiClient::class);
+        $api->method('getMetadataBatch')->willReturn(Result::successWithArray([]));
+        $session = new \App\Connections\Plex\Services\PlexWalkSession(false, false);
+        $session->leafTargets = array_fill_keys(range(1, 70), true);
+        $progress = new \Tests\Support\RecordingWorkProgress();
+
+        $this->service($api)->finishWalks($session, $this->listingRun($progress));
+
+        self::assertSame([
+            'reading full metadata for matched titles',
+            'reading full metadata for matched episodes',
+            'reading full metadata: 50 of 70 matched episodes',
+            'reading full metadata: 70 of 70 matched episodes',
+        ], $progress->lines);
+        self::assertSame([null, null, 'reading full metadata|50 of 70 matched episodes', 'reading full metadata|70 of 70 matched episodes'], self::countCells($progress));
+    }
+
+    /**
+     * What a listener with a count cell draws for each note, the message and the count joined by a
+     * bar, or null for a note that hands no count.
+     *
+     * @return list<string|null>
+     */
+    private static function countCells(\Tests\Support\RecordingWorkProgress $progress): array
+    {
+        return array_map(static fn(?\App\Core\Progress\ProgressCount $count): ?string => $count === null ? null : $count->label . '|' . $count->figure(), $progress->noteCounts);
     }
 
     /** A targeted show uses its reported section and decorates the season its leaves resolve. */

@@ -30,8 +30,9 @@ use Tests\Support\Temp\ReachesLongSharePaths;
  * OS reports through stat(). A vfs would be asserting the mock.
  *
  * Pins the behaviors the option's honesty depends on: a freshly written file
- * reads busy, a settled file reads free, a future mtime (clock skew on an
- * SMB/NFS writer) reads FREE rather than being frozen out forever. Plus the two
+ * reads busy, a settled file reads free, a modified time up to an hour ahead of
+ * the clock, from a share whose clock runs ahead, reads busy, and one farther ahead
+ * reads free rather than being frozen out for years. Plus the two
  * custody exceptions, without which a webhook chain's later steps skip the file
  * its earlier step just produced, and an arr's import webhook skips the very file
  * that import handed over.
@@ -150,17 +151,59 @@ final class MtimeRecencyProbeTest extends TestCase
     }
 
     /**
-     * A writer whose clock runs ahead stamps an mtime in the future. Computing a
-     * negative age and treating it as "0 seconds ago" would put such a file
-     * permanently inside the hot window. Skipped by every run, forever.
+     * A share whose clock runs ahead of the server's stamps a copy in flight with a modified time
+     * in the future, so the file counts as still being written until the server's clock passes
+     * that time, at 30 seconds ahead and at 10 minutes ahead alike, and its end is not read.
      */
-    public function testAFutureMtimeFromClockSkewReadsAsFreeRatherThanPermanentlyBusy(): void
+    public function testAModifiedTimeAheadOfTheServersClockCountsAsStillBeingWritten(): void
     {
-        $this->ageFileBy(-3600);
+        foreach ([30, 600] as $ahead) {
+            $this->ageFileBy(-$ahead);
+
+            $verdict = $this->probeWithoutCustody()->probe($this->file);
+
+            self::assertSame(FileUseState::InUse, $verdict->state, $ahead . ' s ahead');
+            self::assertSame(FileUseCause::RecentModification, $verdict->cause);
+            self::assertMatchesRegularExpression('/^modified \d+ s ahead of this server\'s clock, so it is taken as still being written$/', $verdict->reason);
+        }
+    }
+
+    /**
+     * A modified time more than {@see MtimeRecencyProbe::FARTHEST_AHEAD_SECONDS} ahead is a wrong
+     * time rather than a clock that runs ahead, so the file reads as settled and never waits for
+     * a time that may be years away.
+     */
+    public function testAModifiedTimeFartherAheadThanTheLimitReadsAsSettled(): void
+    {
+        $this->ageFileBy(-(MtimeRecencyProbe::FARTHEST_AHEAD_SECONDS + 60));
 
         $verdict = $this->probeWithoutCustody()->probe($this->file);
 
         self::assertSame(FileUseState::Free, $verdict->state);
+    }
+
+    /** A file ahead of the clock that Tabularr itself wrote, and has not changed since, is free. */
+    public function testTabularrsOwnFinishedWriteAheadOfTheClockIsFree(): void
+    {
+        $this->ageFileBy(-30);
+        $stat = ['file_size' => (int) filesize($this->file), 'file_mtime' => (int) filemtime($this->file)];
+
+        $verdict = $this->probeWithCustody($stat)->probe($this->file);
+
+        self::assertSame(FileUseState::Free, $verdict->state);
+    }
+
+    /**
+     * A file ahead of the clock is settled once the server's clock has passed its time and the hot
+     * window after it, and not before.
+     */
+    public function testAFileAheadOfTheClockSettlesTheHotWindowAfterItsTime(): void
+    {
+        $now = 1_000_000;
+
+        self::assertSame(600 + SettingsRegistry::FILE_USE_HOT_WINDOW_SECONDS, MtimeRecencyProbe::secondsUntilSettled($now + 600, $now));
+        self::assertSame(0, MtimeRecencyProbe::secondsUntilSettled($now + MtimeRecencyProbe::FARTHEST_AHEAD_SECONDS + 1, $now));
+        self::assertSame(SettingsRegistry::FILE_USE_HOT_WINDOW_SECONDS - 30, MtimeRecencyProbe::secondsUntilSettled($now - 30, $now));
     }
 
     /**

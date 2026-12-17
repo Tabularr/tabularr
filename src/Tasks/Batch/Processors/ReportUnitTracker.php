@@ -7,6 +7,7 @@ namespace App\Tasks\Batch\Processors;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\FileUseCheckReport;
 use App\Tasks\Execution\History\JobReportUnitRepository;
 use App\Tasks\Execution\History\OutcomeTally;
 use App\Tasks\Execution\History\ReportUnitState;
@@ -37,6 +38,9 @@ class ReportUnitTracker
 
     /** @var array<int, FileReport> the task's report for each unit it gave one */
     private array $reports = [];
+
+    /** @var array<int, array{string, FileReport}> the first deferred file of each unit and its report, by unit row id */
+    private array $holds = [];
 
     /** How many of the run's units ended in each tab. */
     private OutcomeTally $runTally;
@@ -125,14 +129,21 @@ class ReportUnitTracker
         }
     }
 
-    /** Counts one file of a unit as ended in `$tab`, and writes the unit once its last file ends. */
-    public function settle(string $path, TaskMonitorTab $tab): void
+    /**
+     * Counts one file of a unit as ended in `$tab`, and writes the unit once its last file ends.
+     * The report of the unit's first deferred file is kept, because a unit that ends deferred
+     * says on its row what holds it.
+     */
+    public function settle(string $path, TaskMonitorTab $tab, ?FileReport $report = null): void
     {
         $unitId = $this->unitOf[$path] ?? null;
         if ($unitId === null || isset($this->resolved[$unitId])) {
             return;
         }
         $this->started[$unitId] = true;
+        if ($tab === TaskMonitorTab::Deferred && $report !== null && $report->summary !== '') {
+            $this->holds[$unitId] ??= [$path, $report];
+        }
         $tally = ($this->tallies[$unitId] ?? new OutcomeTally())->plus($tab);
         $this->tallies[$unitId] = $tally;
         if ($tally->resolved() >= ($this->sizes[$unitId] ?? 0)) {
@@ -162,8 +173,28 @@ class ReportUnitTracker
         $this->resolved[$unitId] = true;
         $state = ReportUnitState::worstOf($tally);
         $this->runTally = $this->runTally->plus($state->tab());
-        $this->write($unitId, $state, $tally, $this->reports[$unitId] ?? null);
-        unset($this->tallies[$unitId], $this->reports[$unitId]);
+        $report = $this->reports[$unitId] ?? null;
+        if ($report === null && $state === ReportUnitState::Deferred && isset($this->holds[$unitId])) {
+            $report = self::heldBy(...$this->holds[$unitId]);
+        }
+        $this->write($unitId, $state, $tally, $report);
+        unset($this->tallies[$unitId], $this->reports[$unitId], $this->holds[$unitId]);
+    }
+
+    /**
+     * The report of a unit that ended deferred and whose task gave none: what held its first
+     * deferred file. A check of Skip Files in Use speaks of the file alone, so the unit's line
+     * names the file before what the check found, and keeps the code that names the check in the
+     * row's tooltip. Any other deferral already says what holds the title, so it stands as it is.
+     */
+    private static function heldBy(string $path, FileReport $report): FileReport
+    {
+        if (FileUseCheckReport::tooltip($report) === '') {
+            return FileReport::summary($report->summary)->withCode($report->code);
+        }
+        $found = str_starts_with($report->summary, 'Deferred: ') ? substr($report->summary, strlen('Deferred: ')) : $report->summary;
+
+        return FileReport::summary('Deferred: ' . basename($path) . ' is in use: ' . $found)->withCode($report->code);
     }
 
     private function write(int $unitId, ReportUnitState $state, OutcomeTally $tally, ?FileReport $report = null): void

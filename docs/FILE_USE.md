@@ -155,9 +155,18 @@ a media manager to rescan its whole library, so the same limit ends every hold.
 `MtimeRecencyProbe` treats a file modified within `FILE_USE_HOT_WINDOW_SECONDS`, 120 s, as
 still being written. Every writer moves the mtime, whoever and wherever it is: a Servarr
 import, a download client, an encoder copying its output back, rsync from another host, a
-person running ffmpeg. It needs no API and works for a writer on another machine. A future
-mtime is clock skew from a network writer and reads as settled, so a skewed file is never
-deferred forever.
+person running ffmpeg. It needs no API and works for a writer on another machine.
+
+A modified time ahead of the server's clock comes from a share whose clock runs ahead, which
+stamps a copy in flight with its own time, so the file counts as still being written until the
+server's clock passes that time and the hot window after it. The probe reads nothing of such a
+file, and only Tabularr's own finished write releases it. A time more than
+`MtimeRecencyProbe::FARTHEST_AHEAD_SECONDS`, an hour, ahead is a wrong time rather than a clock
+that runs ahead, so it reads as settled and no file waits for a time years away. A library
+scan's check, `FileStillWritten`, takes such a time as proof of a write too. A share whose clock
+runs more than two minutes behind the server's gives a copy in flight a time older than the hot
+window, which neither check can tell from a finished file, so such a share needs its clock set to
+agree with the server's.
 
 A recent mtime is evidence of a writer only when the app cannot account for that writer. On
 the hot branch the probe asks four questions in order, and each can release the file.

@@ -75,6 +75,44 @@ final class LateClockLengthTest extends TestCase
         self::assertEqualsWithDelta(120.021, $record->audioTracks[0]->duration ?? null, 0.0005);
     }
 
+    /**
+     * 701 3 MP4-FRAME-COUNT-OF-ITS-OWN-LENGTH: MediaInfo gives the video and the file of an MP4 whose
+     * edit list starts at 10:00 the frames of 12:00, 17,263, for the 2,877 frames the file holds,
+     * which the video's own length at its frame rate gives, 119.995 s at 23.976.
+     */
+    public function testAnMp4WhoseEditListStartsLateKeepsTheFramesOfItsOwnLength(): void
+    {
+        $record = self::read('mp4-edit-list-at-10-minutes.json');
+
+        self::assertSame(2877, $record->videoTracks[0]->frameCount ?? null);
+        self::assertSame(2877, $record->general?->frameCount, 'The file counts the frames of its video.');
+    }
+
+    /**
+     * A variable frame rate MP4 with the same edit list, as a lab guest's MediaInfo 24.01 read it on
+     * 2026-12-17: 2,400 frames, which MediaInfo already counts, over a source of 120 s at an average
+     * of 20 frames a second, so its frame count stays 2,400.
+     */
+    public function testAVariableFrameRateMp4KeepsTheFramesItHolds(): void
+    {
+        $json = self::withTracks(self::json('mp4-edit-list-at-10-minutes.json'), static function (array $track): array {
+            if (in_array($track['@type'] ?? null, ['General', 'Video'], true)) {
+                $track['FrameCount'] = '2400';
+                $track['FrameRate'] = '20.000';
+            }
+            if (($track['@type'] ?? null) === 'Video') {
+                $track['FrameRate_Mode'] = 'VFR';
+                $track['Source_Duration'] = '120.000';
+            }
+
+            return $track;
+        });
+        $record = (new MediaInfoJsonParser(self::createStub(LoggerInterface::class), new LanguageUtils(), new MusicTagNormalizer()))->parse($json, 1, 0, 0);
+
+        self::assertSame(2400, $record->videoTracks[0]->frameCount ?? null);
+        self::assertSame(2400, $record->general?->frameCount);
+    }
+
     /** A track that gives its delay keeps it and its length, whatever it gives as its source's. */
     public function testATrackThatGivesItsDelayKeepsItsOwnTimes(): void
     {

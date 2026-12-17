@@ -107,6 +107,14 @@ final class MtimeRecencyProbe implements FileUseProbe
      */
     public const int QUIET_SECONDS = 2;
 
+    /**
+     * How far ahead of this server's clock a modified time may lie and still count as a share's
+     * clock that runs ahead, an hour. A share's clock runs seconds or minutes ahead, so a time
+     * farther ahead is a wrong time, such as one a tool set by hand, and the file reads as
+     * settled rather than wait for it.
+     */
+    public const int FARTHEST_AHEAD_SECONDS = 3600;
+
     /** @var \Closure(float): void waits the given seconds, which a test replaces */
     private readonly \Closure $pause;
 
@@ -143,11 +151,22 @@ final class MtimeRecencyProbe implements FileUseProbe
 
         $age = time() - $mtime;
 
-        // A future mtime is clock skew from an SMB or NFS writer whose clock runs ahead,
-        // rather than a live writer. Reading a negative age as 0 seconds ago would skip every
-        // such file forever, so a skewed file reads as settled.
+        // A modified time ahead of this server's clock comes from a share whose clock runs ahead,
+        // which stamps a copy in flight with its own time, so the file counts as still being
+        // written until the server's clock passes that time, and its end is not read. Tabularr's
+        // own finished write is the one exception, because its time is the share's too. A time
+        // farther ahead than FARTHEST_AHEAD_SECONDS is a wrong time and reads as settled, so no
+        // file waits for a time years away.
         if ($age < 0) {
-            return FileUseVerdict::free(self::SOURCE);
+            if (-$age > self::FARTHEST_AHEAD_SECONDS || $this->isOwnFinishedWrite($path, $mtime)) {
+                return FileUseVerdict::free(self::SOURCE);
+            }
+
+            return FileUseVerdict::inUse(
+                self::SOURCE,
+                sprintf("modified %d s ahead of this server's clock, so it is taken as still being written", -$age),
+                FileUseCause::RecentModification,
+            );
         }
 
         if ($age < SettingsRegistry::FILE_USE_HOT_WINDOW_SECONDS) {
@@ -288,13 +307,26 @@ final class MtimeRecencyProbe implements FileUseProbe
 
     /**
      * How long until a file last modified at `$mtime` leaves the hot window, or 0 when it
-     * already has. A caller that waits for a file to settle waits this long.
+     * already has. A time ahead of `$now` leaves it the hot window after the clock passes that
+     * time, and a time farther ahead than {@see FARTHEST_AHEAD_SECONDS} counts as settled. A
+     * caller that waits for a file to settle waits this long.
      */
     public static function secondsUntilSettled(int $mtime, int $now): int
     {
-        $age = $now - $mtime;
+        if ($mtime > $now) {
+            return self::isAhead($mtime, $now) ? $mtime - $now + SettingsRegistry::FILE_USE_HOT_WINDOW_SECONDS : 0;
+        }
 
-        return $age < 0 ? 0 : max(0, SettingsRegistry::FILE_USE_HOT_WINDOW_SECONDS - $age);
+        return max(0, SettingsRegistry::FILE_USE_HOT_WINDOW_SECONDS - ($now - $mtime));
+    }
+
+    /**
+     * Whether a modified time lies ahead of `$now` by no more than {@see FARTHEST_AHEAD_SECONDS},
+     * so the file counts as still being written by a share whose clock runs ahead.
+     */
+    public static function isAhead(int $mtime, int $now): bool
+    {
+        return $mtime > $now && $mtime - $now <= self::FARTHEST_AHEAD_SECONDS;
     }
 
     /**

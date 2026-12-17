@@ -51,10 +51,14 @@ final class MediaServerNotifierTest extends TestCase
 
     private SpyLogger $spyLogger;
 
+    /** The clock a moved title's wait for Plex reads, which its sleep moves on. */
+    private \Tests\Support\Clock\SettableMonotonicClock $moveClock;
+
     protected function setUp(): void
     {
         $this->pacingDirectory = $this->createTemporaryDirectory('notifier-pacing') . '/notifier-pacing';
         $this->spyLogger = new SpyLogger();
+        $this->moveClock = new \Tests\Support\Clock\SettableMonotonicClock();
     }
 
     /** @return iterable<string, array{\App\Connections\Registry\ScanRequests, string, bool}> */
@@ -210,6 +214,7 @@ final class MediaServerNotifierTest extends TestCase
      * @param list<string> $jellyfinFolders The folders of Jellyfin's and Emby's libraries.
      * @param \App\Core\Files\FolderTimes|null $folderTimes What sets the times of a moved folder, a real one by default.
      * @param array<string, string> $held The kind of each title folder every server held at its last reading.
+     * @param array<string, list<string>> $items The IDs of the items every server held of each title folder.
      * @return array{MediaServerNotifier, PlexApiClient&MockObject, JellyfinFamilyApiClient&MockObject, Config&Stub, RecordingSleeper}
      */
     private function notifier(
@@ -226,6 +231,7 @@ final class MediaServerNotifierTest extends TestCase
         array $jellyfinFolders = [],
         ?\App\Core\Files\FolderTimes $folderTimes = null,
         array $held = [],
+        array $items = [],
     ): array {
         $config = self::createStub(Config::class);
         $runOptions = self::createStub(RunOptions::class);
@@ -268,6 +274,9 @@ final class MediaServerNotifierTest extends TestCase
                     $plex,
                     $plexIndex = new PlexSectionIndex($plex, self::createStub(ResultHandler::class), new \Tests\Support\Clock\SettableMonotonicClock()),
                     new \App\Connections\Plex\Services\PlexFolderRefresh($plex, $plexIndex, $this->spyLogger),
+                    new \App\Connections\Plex\Notify\PlexTitleRefreshAfterMove($plex, $this->moveClock, $this->spyLogger, self::createStub(ResultHandler::class), function (int $microseconds): void {
+                        $this->moveClock->advance($microseconds / 1_000_000);
+                    }),
                     $this->spyLogger,
                     self::createStub(ResultHandler::class),
                 ),
@@ -287,23 +296,34 @@ final class MediaServerNotifierTest extends TestCase
             $serverKeys,
             $runWatch,
             $folderTimes ?? new \App\Core\Files\FolderTimes(),
-            self::heldTitles($held),
+            self::heldTitles($held, $items),
         );
 
         return [$notifier, $plex, $jellyfin, $config, $sleeper];
     }
 
     /**
-     * The titles every server held, answered for the folders asked about.
+     * The titles every server held, and the IDs of their items, answered for the folders asked about.
      *
      * @param array<string, string> $held title folder => kind
+     * @param array<string, list<string>> $items title folder => item IDs
      */
-    private static function heldTitles(array $held): \App\MediaServer\Repositories\MediaServerTitleRepository
+    private static function heldTitles(array $held, array $items = []): \App\MediaServer\Repositories\MediaServerTitleRepository
     {
         $titles = self::createStub(\App\MediaServer\Repositories\MediaServerTitleRepository::class);
         $titles->method('heldTitleKinds')->willReturnCallback(
             static fn(string $connection, array $folders): Result => Result::successWithArray(array_filter($held, static fn(string $folder): bool => in_array($folder, $folders, true), ARRAY_FILTER_USE_KEY)),
         );
+        $titles->method('heldItemIds')->willReturnCallback(static function (string $connection, array $folders) use ($items): Result {
+            $ids = [];
+            foreach ($items as $folder => $held) {
+                if (in_array($folder, $folders, true)) {
+                    $ids = [...$ids, ...$held];
+                }
+            }
+
+            return Result::successWithArray(array_values(array_unique($ids)));
+        });
 
         return $titles;
     }
@@ -2425,17 +2445,67 @@ final class MediaServerNotifierTest extends TestCase
 
         self::assertSame([['7', '/srv/media/TV/New']], $sent->getArrayCopy());
         self::assertSame(
-            ['The modified time of C:/media/TV/New was not set, because the folder did not allow it. Plex finds the moved videos at their new place, and keeps the subtitle files beside them at the old one until it refreshes the show.'],
+            ['The modified time of C:/media/TV/New was not set, because the folder did not allow it. Plex is sent a metadata refresh of the title once it lists the title at its new folder, so it reads the subtitle files beside the moved videos again.'],
             $this->spyLogger->messagesAt(LogLevel::Warning),
         );
+    }
+
+    /**
+     * Where no Plex connection on the path has Allow Setting Folder Times on, or the time cannot be
+     * set, the moved folder keeps its old time, and Plex reads the subtitle files beside the moved
+     * videos again only through a metadata refresh. So once the run's library scans are sent, Plex
+     * gets one metadata refresh of that title alone, by the rating key Tabularr holds, after one read
+     * of the item finds its files away from the folder they left. Never of a library.
+     */
+    public function testAMovedFolderWhoseTimeWasNotSetGetsAMetadataRefreshOfItsTitleAlone(): void
+    {
+        foreach (['off' => false, 'refused' => true] as $case => $refuse) {
+            $this->spyLogger = new SpyLogger();
+            $connection = $refuse
+                ? $this->connection('plex', 'plex')
+                : new Connection('plex', 'Plex', 'plex', true, 'plex', 1, false, '', 'token', '', [['remote' => '/srv/media', 'local' => 'C:/media']], \App\Connections\Registry\ScanRequests::All, folderTimes: false);
+            [$notifier, $plex] = $this->notifier([$connection], folderTimes: $this->folderTimesSpy($refuse), items: ['C:/media/TV/Old' => ['41']]);
+            $sent = $this->plexSections($plex, ['7' => ['/srv/media/TV']]);
+            $calls = [];
+            $plex->method('getMetadata')->willReturnCallback(static function (string $baseUrl, string $token, int $ratingKey) use (&$calls, $sent): Result {
+                $calls[] = 'read ' . $ratingKey . ' after ' . count($sent);
+
+                return Result::successWithArray(['type' => 'movie', 'Media' => [['Part' => [['file' => (count($calls) === 1 ? '/srv/media/TV/Old' : '/srv/media/TV/New') . '/a.mkv']]]]]);
+            });
+            $plex->method('refreshItem')->willReturnCallback(static function (string $baseUrl, string $token, string $ratingKey) use (&$calls): Result {
+                $calls[] = 'refresh ' . $ratingKey;
+
+                return Result::successWithBool(true);
+            });
+
+            $notifier->afterMoveOrRename([['kind' => 'folder', 'oldPath' => 'C:/media/TV/Old', 'newPath' => 'C:/media/TV/New']], true);
+
+            self::assertSame([['7', '/srv/media/TV/New']], $sent->getArrayCopy(), $case);
+            self::assertSame(['read 41 after 1', 'read 41 after 1', 'refresh 41'], $calls, $case . ': after the library scan, once Plex lists the title at its new folder.');
+        }
+    }
+
+    /** A folder whose time was set, and a file moved into a folder of its own, need no metadata refresh. */
+    public function testAMovedFolderWhoseTimeWasSetGetsNoMetadataRefresh(): void
+    {
+        [$notifier, $plex] = $this->notifier([$this->connection('plex', 'plex')], folderTimes: $this->folderTimesSpy(), items: ['C:/media/TV/Old' => ['41'], 'C:/media/TV/Show' => ['42']]);
+        $this->plexSections($plex, ['7' => ['/srv/media/TV']]);
+        $plex->expects(self::never())->method('refreshItem');
+        $plex->expects(self::never())->method('getMetadata');
+
+        $notifier->afterMoveOrRename([
+            ['kind' => 'folder', 'oldPath' => 'C:/media/TV/Old', 'newPath' => 'C:/media/TV/New'],
+            ['kind' => 'file', 'oldPath' => 'C:/media/TV/Show/a.mkv', 'newPath' => 'C:/media/TV/Show/Season 01/a.mkv'],
+        ], true);
     }
 
     /** A folder Sonarr or Radarr renamed on its own reaches Plex only from a library scan's ledger, and keeps its time. */
     public function testAFolderALibraryScanFoundMovedKeepsItsTime(): void
     {
         $times = $this->folderTimesSpy();
-        [$notifier, $plex] = $this->notifier([$this->connection('plex', 'plex')], folderTimes: $times);
+        [$notifier, $plex] = $this->notifier([$this->connection('plex', 'plex')], folderTimes: $times, items: ['C:/media/TV/Old' => ['41'], 'C:/media/TV/New' => ['41']]);
         $sent = $this->plexSections($plex, ['7' => ['/srv/media/TV']]);
+        $plex->expects(self::never())->method('refreshItem');
 
         $notifier->afterScanLedger(['C:/media/TV/New'], 'watch', ['C:/media/TV/Old' => ['C:/media/TV/New']]);
 

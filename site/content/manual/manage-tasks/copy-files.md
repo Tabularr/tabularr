@@ -16,7 +16,7 @@ You never pick this task yourself. *Copy to Folder…* on a file, a folder, or a
 
 The dialog copies only files that are in the library. A choice of *Files*, *Folders*, or *Titles* that covers none of them is unavailable, with the reason under it, and a selection with no such file says there is nothing to copy.
 
-The dialog follows the table's filters as the *Delete* dialog does. *Files* copies exactly the checked files the table shows, and never a file its filters hide, and *Folders* copies the selected folders and the folders the selected files are in, each whole with the files the filters hide, and only from a title folder down. The button says what it copies, such as Copy 15 Files or Copy 5 Folders (66 Files), and the button for *Folders* is red. The list under the paths names the files or the folders, and in *Folders* it marks each file the filters hide, with a line that says how many there are and of what kind.
+The dialog follows the table's filters as the *Delete* dialog does. *Files* copies exactly the checked files the table shows, and never a file its filters hide, and *Folders* copies the selected folders and the folders the selected files are in, each whole with the files the filters hide, and only from a title folder down. The button says what it copies, such as Copy 15 Files or Copy 5 Folders (66 Files), and the button for *Folders* is red. The list under the paths names the files or the folders, and in *Folders* it marks each file the filters hide, with a line that says how many there are and of what kind. A long list shows its first 1,000 files, and a warning below it says how many more files are not listed and that they are copied too.
 
 ## What it does
 

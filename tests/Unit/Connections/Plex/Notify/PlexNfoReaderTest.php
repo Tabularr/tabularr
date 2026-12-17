@@ -58,6 +58,14 @@ final class PlexNfoReaderTest extends TestCase
 
             return Result::successWithBool(in_array($key, $this->held, true));
         });
+        $api->method('refreshSection')->willReturnCallback(function (string $baseUrl, string $token, string $section): Result {
+            if (!$this->answers) {
+                return Result::runtimeFailure('Plex did not answer.');
+            }
+            $this->asked[] = 'library ' . $section;
+
+            return Result::success();
+        });
         $api->method('refreshSectionPath')->willReturnCallback(function (string $baseUrl, string $token, string $section, string $path, bool $force = false): Result {
             $this->asked[] = 'scan ' . $section . ' ' . $path . ($force ? ' forced' : '');
 
@@ -122,22 +130,62 @@ final class PlexNfoReaderTest extends TestCase
         self::assertSame(['refresh 99', 'scan 1 ' . self::SHOW, 'scan 3 ' . self::SHOW], $this->asked, 'An item Plex no longer holds is none.');
     }
 
-    /**
-     * A movie that shares its folder with others has the folder scanned as Plex scans for new files. A
-     * library's own folder is not scanned at all, because a scan of it walks the whole library.
-     */
+    /** A movie that shares its folder with others below the library's own folder has the folder scanned as Plex scans for new files. */
     public function testAFolderThatIsNotTheTitlesOwnIsScannedPlain(): void
     {
         $loose = new NfoReadTitle(3, MediaKind::Movie, '/media/tv/Loose', ['/media/tv/Loose/Alien.nfo'], []);
         self::assertTrue($this->reader()->read(self::connection(), 'http://plex', $loose)->isSuccess());
         self::assertSame(['scan 1 /data/tv/Loose', 'scan 3 /data/tv/Loose'], $this->asked, 'Loose movies share the folder.');
+    }
+
+    /**
+     * Movies that lie in a library's own folder, which Plex does not list yet, are reached by no
+     * library scan of a folder below it, so the reader holds them, and once the ledger is over each
+     * library that reads NFO files gets one library scan of its whole library, however many movies
+     * asked for it. A library scan is never forced, so it reads the disk and refreshes no metadata.
+     */
+    public function testMoviesInALibrarysOwnFolderGetOneLibraryScanOfEachLibraryOnceTheLedgerIsOver(): void
+    {
+        $reader = $this->reader();
+        foreach (['Alien', 'Aliens'] as $id => $name) {
+            $answer = $reader->read(self::connection(), 'http://plex', new NfoReadTitle(5 + $id, MediaKind::Movie, '/media/tv', ['/media/tv/' . $name . '.nfo'], []));
+            self::assertTrue($answer->isSuccess());
+            self::assertSame(NfoReadAnswer::Held, $answer->getValue());
+        }
+        self::assertSame([], $this->asked, 'Nothing goes before the ledger is over.');
+
+        self::assertTrue($reader->afterLedger(self::connection(), 'http://plex')->isSuccess());
+        self::assertSame(['library 1', 'library 3'], $this->asked, 'Only the libraries that read NFO files, once each.');
 
         $this->asked = [];
-        $root = new NfoReadTitle(4, MediaKind::Series, '/media/tv', ['/media/tv/tvshow.nfo'], []);
-        self::assertTrue($this->reader()->read(self::connection(), 'http://plex', $root)->isSuccess());
-        self::assertSame([], $this->asked, 'A library\'s own folder holds all of it.');
-        self::assertCount(2, $this->logger->messagesAt(LogLevel::Info));
-        self::assertStringContainsString('The request came from a read of NFO files.', $this->logger->messagesAt(LogLevel::Info)[0]);
+        self::assertTrue($reader->afterLedger(self::connection(), 'http://plex')->isSuccess());
+        self::assertSame([], $this->asked, 'What was sent is not sent again.');
+    }
+
+    /** A title whose item one library still holds is refreshed there, and only the other library is scanned whole. */
+    public function testAMovieInALibrarysOwnFolderThatALibraryHoldsIsRefreshedThere(): void
+    {
+        $reader = $this->reader();
+        $answer = $reader->read(self::connection(), 'http://plex', new NfoReadTitle(7, MediaKind::Movie, '/media/tv', ['/media/tv/Alien.nfo'], [['library' => '1', 'id' => '77']]));
+
+        self::assertSame(NfoReadAnswer::Held, $answer->getValue());
+        self::assertTrue($reader->afterLedger(self::connection(), 'http://plex')->isSuccess());
+        self::assertSame(['refresh 77', 'library 3'], $this->asked);
+    }
+
+    /** A Plex that does not answer at the end of the ledger keeps what it was owed for the next try. */
+    public function testALibraryScanPlexDidNotTakeIsKeptForTheNextTry(): void
+    {
+        $reader = $this->reader();
+        self::assertSame(NfoReadAnswer::Held, $reader->read(self::connection(), 'http://plex', new NfoReadTitle(5, MediaKind::Movie, '/media/tv', ['/media/tv/Alien.nfo'], []))->getValue());
+        $this->answers = false;
+
+        self::assertTrue($reader->afterLedger(self::connection(), 'http://plex')->isFailure());
+        self::assertSame([], $this->asked);
+
+        $this->answers = true;
+        self::assertTrue($reader->afterLedger(self::connection(), 'http://plex')->isSuccess());
+        self::assertSame(['library 1', 'library 3'], $this->asked);
     }
 
     public function testAServerWhoseLibrariesReadNoNfoFileIsNotAsked(): void
