@@ -2136,13 +2136,13 @@ class TaskRegistry implements TaskLabels
             '34c8eda0',
             \App\Tasks\System\InstallExternalToolsSystemTask::class,
             'Install External Tools',
-            'A pinned FFmpeg, MediaInfo, or MKVToolNix build is downloaded from its official source and installed in Tabularr\'s data folder. This runs on Windows only.',
+            'A pinned FFmpeg, MediaInfo, MKVToolNix, or dovi_tool build is downloaded from its official source and installed in Tabularr\'s data folder. FFmpeg, MediaInfo, and MKVToolNix are installed on Windows only, and dovi_tool on every system.',
             false,
             false,
             1,
             TaskDefinition::SCOPE_SYSTEM,
             [
-                ['key' => 'package', 'type' => 'text', 'label' => 'Tool Package', 'description' => 'The named package is installed: ffmpeg, mediainfo, or mkvtoolnix. Empty installs each of the three this system does not already provide.'],
+                ['key' => 'package', 'type' => 'text', 'label' => 'Tool Package', 'description' => 'The named package is installed: ffmpeg, mediainfo, mkvtoolnix, or dovi_tool. Empty installs each of the first three this system does not already provide.'],
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             [

@@ -1135,6 +1135,11 @@
             "page": "Settings.Tasks",
             "description": "A finished file is written here before it replaces the original. Beside the File writes the output into a .tmp folder next to the file being processed, so the finished result is renamed into place. Custom Folder is as fast only when it is on the same drive as the library."
         },
+        "tools.dovi_tool_path": {
+            "label": "dovi_tool",
+            "page": "Settings.Tools",
+            "description": "Dolby Vision profile 7 videos are converted to profile 8.1."
+        },
         "tools.ffmpeg_path": {
             "label": "FFmpeg",
             "page": "Settings.Tools",
@@ -1729,7 +1734,7 @@
         },
         "34c8eda0": {
             "label": "Install External Tools",
-            "description": "A pinned FFmpeg, MediaInfo, or MKVToolNix build is downloaded from its official source and installed in Tabularr's data folder. This runs on Windows only.",
+            "description": "A pinned FFmpeg, MediaInfo, MKVToolNix, or dovi_tool build is downloaded from its official source and installed in Tabularr's data folder. FFmpeg, MediaInfo, and MKVToolNix are installed on Windows only, and dovi_tool on every system.",
             "icon": "fa-screwdriver-wrench"
         },
         "364c2758": {
@@ -1861,6 +1866,11 @@
             "label": "Restore Watch History",
             "description": "A saved watch history is put back on its media server. A file renamed, moved, or replaced since is found by the episode it holds, and what is already so is left alone.",
             "icon": "fa-eye"
+        },
+        "56e572fc": {
+            "label": "Convert Dolby Vision Profile 7 to 8.1",
+            "description": "Videos with Dolby Vision profile 7, which many players cannot play as Dolby Vision, are rewritten as profile 8.1 without re-encoding the picture.",
+            "icon": "fa-palette"
         },
         "57ce6efd": {
             "label": "Remove Audio Tracks",
@@ -1996,6 +2006,11 @@
             "label": "Check Files Against Checksums",
             "description": "Lists files whose bytes no longer match their recorded checksum while their size and modified time stayed the same, which is damage no program reported. Each file is read again, and files changed in the ordinary way are listed apart.",
             "icon": "fa-file-shield"
+        },
+        "8b800b18": {
+            "label": "Remove Dolby Vision Layer",
+            "description": "The Dolby Vision data is removed from videos and their HDR10, HLG, or SDR picture is kept, for players that show Dolby Vision badly.",
+            "icon": "fa-circle-half-stroke"
         },
         "8dd9d4f9": {
             "label": "Upload Subtitles",

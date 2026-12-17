@@ -35,7 +35,7 @@ final class ToolInventory
     ) {}
 
     /**
-     * Whether this app can install tools on this machine at all.
+     * Whether this app installs the three media tools on this machine.
      *
      * Windows only, which is a statement about the catalog. On Linux these three come from
      * apt, patched and updated by the distro, and a private copy under the data root would
@@ -44,6 +44,30 @@ final class ToolInventory
     public function supportsThisPlatform(): bool
     {
         return HostPlatform::current()->isWindows();
+    }
+
+    /**
+     * Whether this app installs the package on this machine: every package on Windows, and
+     * dovi_tool on every system that has a build of it, because no package manager carries it.
+     */
+    public function installsOnThisHost(ToolPackage $package): bool
+    {
+        return $this->catalog->offersOnThisHost($package);
+    }
+
+    /**
+     * The media tools this app installs on this machine, which Install Everything Missing
+     * installs: all three on Windows and none elsewhere. dovi_tool is left to its own button,
+     * because only the Dolby Vision tasks need it, so a machine without it is missing nothing.
+     *
+     * @return list<ToolPackage>
+     */
+    public function mediaToolsInstalledOnThisHost(): array
+    {
+        return array_values(array_filter(
+            $this->catalog->packagesOfferedOnThisHost(),
+            static fn(ToolPackage $package): bool => $package->isMediaTool(),
+        ));
     }
 
     /** @return list<ToolInstallStatus> */

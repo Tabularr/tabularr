@@ -76,7 +76,7 @@ final class SettingsInstallInstructionTest extends TestCase
             'csrfToken'       => 'csrf-token',
         ]));
 
-        self::assertStringContainsString('external tools come from the system or the container image', $html);
+        self::assertStringContainsString('FFmpeg, MediaInfo, and MKVToolNix come from the system or the container image', $html);
         self::assertStringNotContainsString('<code>', $html);
         self::assertStringNotContainsString('Install', $html);
     }
@@ -94,8 +94,8 @@ final class SettingsInstallInstructionTest extends TestCase
             'rows' => [['actionable' => false, 'providedBySystem' => false] + $row],
         ] + $data));
 
-        self::assertStringContainsString('Everything is available. The install buttons above', $ownCopy);
-        self::assertStringContainsString('Everything is available.', $managed);
+        self::assertStringContainsString('FFmpeg, MediaInfo, and MKVToolNix are available. The install buttons above', $ownCopy);
+        self::assertStringContainsString('FFmpeg, MediaInfo, and MKVToolNix are available.', $managed);
         self::assertStringNotContainsString('The install buttons above', $managed);
     }
 

@@ -5,8 +5,10 @@ declare(strict_types=1);
  * The "install these for me" card under Tool Status on Settings → Media Tools.
  *
  * One row per package rather than per binary. A user installs FFmpeg and gets ffprobe
- * with it, so a per-binary list would offer six downloads for three files and report two
- * of them missing after a successful install.
+ * with it, so a per-binary list would offer a download per program and report two of them
+ * missing after a successful install. On Windows there is a row for every package, and on
+ * Linux and macOS, where the package manager provides the media tools, a row for dovi_tool
+ * alone below the callout that says so.
  *
  * The whole card is the HTMX refresh target (`#managed-tools-list`, `innerHTML`), so an
  * install that finishes re-renders this and nothing else. In particular it does not
@@ -14,8 +16,8 @@ declare(strict_types=1);
  *
  * Variables injected by SettingsToolsController:
  *
- * @param bool $supported Whether this platform has pinned downloads at all (Windows).
- * @param list<array<string, mixed>> $rows One per package; see managedToolRows().
+ * @param bool $supported Whether this platform has pinned downloads of the media tools (Windows).
+ * @param list<array<string, mixed>> $rows One per package Tabularr installs here; see managedToolRows().
  * @param bool $anythingMissing Whether the "install everything missing" button has work.
  * @param InstallInstruction|null $instruction What installs the packages that do not run, where this app does not install tools, or null when all run.
  * @param list<string> $emptyPrograms The labels of the programs that are there and empty, as an antivirus leaves one it removed.
@@ -58,8 +60,8 @@ $reinstallInstruction = ($reinstallInstruction ?? null) instanceof InstallInstru
     <?php if ($toolsTip === null || HelpTipCallout::of($helpTipCallout ?? null)->shows(HelpTip::ToolsPlatformCopies)): ?>
     <?= Callout::open(CalloutTone::Info, Icon::StatusInfo, small: true, tip: $toolsTip) ?>
         <span>
-            On this platform, external tools come from the system or the container image, which
-            updates them, so Tabularr does not keep private copies.
+            On this platform, FFmpeg, MediaInfo, and MKVToolNix come from the system or the
+            container image, which updates them, so Tabularr does not keep private copies of them.
             <?php if ($instruction !== null): ?>
                 <?= InstallInstructionPresenter::html($instruction) ?>
             <?php endif; ?>
@@ -70,7 +72,8 @@ $reinstallInstruction = ($reinstallInstruction ?? null) instanceof InstallInstru
         </span>
     <?= Callout::close() ?>
     <?php endif; ?>
-<?php else: ?>
+<?php endif; ?>
+<?php if ($rows !== []): ?>
     <div class="settings-list">
         <?php foreach ($rows as $row): ?>
             <?php
@@ -85,6 +88,8 @@ $reinstallInstruction = ($reinstallInstruction ?? null) instanceof InstallInstru
             $runnable = !empty($row['runnable'] ?? false);
             $actionable = !empty($row['actionable'] ?? false);
             $providedBySystem = !empty($row['providedBySystem'] ?? false);
+            // dovi_tool, which only a Dolby Vision task needs, so a machine without it lacks nothing.
+            $optionalPackage = !empty($row['optional'] ?? false);
 
             // One status rather than two badges arguing with each other, and it names the
             // copy that runs. A custom path or a copy on PATH runs beside the app's own.
@@ -94,7 +99,9 @@ $reinstallInstruction = ($reinstallInstruction ?? null) instanceof InstallInstru
             // of every binary.
             $runsFrom = $resolvedPath !== '' ? ['data-tooltip' => 'Runs from ' . $resolvedPath] : [];
             $badges = [];
-            if (!$runnable) {
+            if (!$runnable && $optionalPackage && $empty === []) {
+                $badges[] = [BadgeTone::Info, Icon::StatusInfo, 'Not installed', []];
+            } elseif (!$runnable) {
                 $badges[] = [BadgeTone::Warning, Icon::StatusWarning, 'Not available', $runsFrom];
             } elseif (empty($row['runsManagedCopy'] ?? false)) {
                 $badges[] = [BadgeTone::Success, Icon::ActionSucceeded, 'Ready, your own copy', $runsFrom];
@@ -126,7 +133,9 @@ $reinstallInstruction = ($reinstallInstruction ?? null) instanceof InstallInstru
                         <?php /* A program an antivirus emptied is there, so it is not among the programs Tabularr cannot find. */ ?>
                         <span class="settings-row-desc"><?= ViewEscape::escape(ToolAvailability::emptyProgramsSentence($empty)) ?></span>
                     <?php endif; ?>
-                    <?php if (!$runnable && $missing !== ''): ?>
+                    <?php if ($optionalPackage && !$runnable && $empty === []): ?>
+                        <span class="settings-row-desc">Optional. Convert Dolby Vision Profile 7 to 8.1 needs it.</span>
+                    <?php elseif (!$runnable && $missing !== ''): ?>
                         <?php /* What is missing is a sentence under the name rather than words in the chip, because a chip holds a short label. */ ?>
                         <span class="settings-row-desc">Tabularr cannot find these programs: <?= ViewEscape::escape($missing) ?>.</span>
                     <?php endif; ?>
@@ -163,7 +172,8 @@ $reinstallInstruction = ($reinstallInstruction ?? null) instanceof InstallInstru
             </div>
         <?php endforeach; ?>
     </div>
-
+<?php endif; ?>
+<?php if ($supported): ?>
     <div class="settings-tools">
         <?php
         // "Install all" is the button for a box with none of the three. It posts an empty
@@ -188,7 +198,7 @@ $reinstallInstruction = ($reinstallInstruction ?? null) instanceof InstallInstru
             </button>
         <?php else: ?>
             <p class="settings-section-desc">
-                Everything is available.<?= $offersOwnCopy ? ' The install buttons above replace your own copy with the build Tabularr pins.' : '' ?>
+                FFmpeg, MediaInfo, and MKVToolNix are available.<?= $offersOwnCopy ? ' The install buttons above replace your own copy with the build Tabularr pins.' : '' ?>
 
             </p>
         <?php endif; ?>

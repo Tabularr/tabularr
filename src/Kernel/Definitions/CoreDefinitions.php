@@ -155,9 +155,9 @@ use App\Tools\Provisioning\ArchiveExtractor;
 use App\Tools\Provisioning\CatalogManagedToolLocations;
 use App\Tools\Provisioning\CurlToolDownloader;
 use App\Tools\Provisioning\ExternalToolHealthCheck;
+use App\Tools\Provisioning\HostArchiveExtractor;
 use App\Tools\Provisioning\HostPackageManager;
 use App\Tools\Provisioning\OutdatedToolHealthCheck;
-use App\Tools\Provisioning\SevenZipExtractor;
 use App\Tools\Provisioning\ToolDownloader;
 
 use function DI\autowire;
@@ -271,7 +271,7 @@ final class CoreDefinitions
             // do not change while it runs.
             HostPackageManager::class => \DI\factory([HostPackageManager::class, 'forThisHost']),
             PortHolder::class => factory(static fn(): PortHolder => new PortHolder(PortHolder::tableForThisHost())),
-            ArchiveExtractor::class => \DI\get(SevenZipExtractor::class),
+            ArchiveExtractor::class => \DI\get(HostArchiveExtractor::class),
             CacheSchema::class   => function (Container $container) {
                 return new CacheSchema(
                     self::resolve($container, Logger::class),

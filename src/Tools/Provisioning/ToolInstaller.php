@@ -9,6 +9,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Platform\HostPlatform;
 use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
 use FilesystemIterator;
@@ -167,6 +168,8 @@ final class ToolInstaller
             );
         }
 
+        $this->makeRunnable($download, $sourceDir);
+
         $activated = $this->activate($download->package, $sourceDir);
         if ($activated->isFailure()) {
             return $activated;
@@ -260,6 +263,21 @@ final class ToolInstaller
         }
 
         return Result::success('Activated.');
+    }
+
+    /**
+     * Gives each program the archive holds the permission to run, on a system where that is a
+     * file mode. A `.tar.gz` keeps the mode it was packed with, and a `.zip` may carry none, so
+     * the mode is set rather than trusted.
+     */
+    private function makeRunnable(ToolDownload $download, string $sourceDir): void
+    {
+        if (HostPlatform::current()->isWindows()) {
+            return;
+        }
+        foreach ($download->executables as $relative) {
+            @chmod($sourceDir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative), 0o755);
+        }
     }
 
     /** @return Result<null> */

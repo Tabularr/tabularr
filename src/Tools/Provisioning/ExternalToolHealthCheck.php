@@ -53,7 +53,7 @@ final class ExternalToolHealthCheck implements HealthCheck
                 }
                 // The copy Tabularr installed that an antivirus emptied is put back by installing
                 // it again, where every other fault of one program is fixed where its path is set.
-                $reinstall = HostPlatform::current()->isWindows() && $this->toolAvailability->isEmptiedInstalledCopy($tool);
+                $reinstall = (HostPlatform::current()->isWindows() || !$package->isMediaTool()) && $this->toolAvailability->isEmptiedInstalledCopy($tool);
                 $issues[] = new HealthIssue(
                     key: 'tool.' . $tool->value,
                     severity: HealthSeverity::Warning,
@@ -63,7 +63,9 @@ final class ExternalToolHealthCheck implements HealthCheck
                     actionLabel: $reinstall ? 'Install ' . $package->label() : 'Set Its Location',
                 );
             }
-            if ($absent !== []) {
+            // dovi_tool is needed only by the Dolby Vision tasks, which name it when they start, so
+            // a machine without it is not short of anything until one of them runs.
+            if ($absent !== [] && $package->isMediaTool()) {
                 $issues[] = $this->notInstalled($package, $absent);
             }
         }

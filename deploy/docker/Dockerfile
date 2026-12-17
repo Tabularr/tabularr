@@ -59,6 +59,21 @@ ARG DEBIAN_IMAGE
 LABEL org.opencontainers.image.base.name="${DEBIAN_IMAGE}"
 COPY --from=runtime --chmod=0755 frankenphp-linux-aarch64 /usr/local/bin/frankenphp
 
+# dovi_tool, which the Dolby Vision tasks run, is not a Debian package, so each architecture takes
+# the static build its release publishes, checked against the SHA-256 the release's own `digest`
+# field gives, the pin src/Tools/Provisioning/ToolDownloadCatalog.php holds for the same files.
+# Only the program reaches the image.
+FROM ${DEBIAN_IMAGE} AS dovi-tool-amd64
+ADD --checksum=sha256:1844258e13c26607b32224bf1fa82b595d3b35949f5467405fda560daad32b3f \
+    https://github.com/quietvoid/dovi_tool/releases/download/2.3.4/dovi_tool-2.3.4-x86_64-unknown-linux-musl.tar.gz /dovi_tool.tar.gz
+
+FROM ${DEBIAN_IMAGE} AS dovi-tool-arm64
+ADD --checksum=sha256:b4f22a7db56954efe4ed8d02276d0f991799e84602f3584711be6c9df950cb15 \
+    https://github.com/quietvoid/dovi_tool/releases/download/2.3.4/dovi_tool-2.3.4-aarch64-unknown-linux-musl.tar.gz /dovi_tool.tar.gz
+
+FROM dovi-tool-${TARGETARCH} AS dovi-tool
+RUN mkdir /out && tar -xzf /dovi_tool.tar.gz -C /out && /out/dovi_tool --version
+
 # The key file is checked in a stage of its own, which every later stage waits for, so a build
 # without it stops before composer and apt run. Nothing of this stage reaches the image.
 #
@@ -171,6 +186,7 @@ FROM base
 RUN apt-get update \
     && apt-get install -y --no-install-recommends tini ffmpeg mediainfo mkvtoolnix inotify-tools \
     && rm -rf /var/lib/apt/lists/*
+COPY --from=dovi-tool --chmod=755 /out/dovi_tool /usr/local/bin/dovi_tool
 
 WORKDIR /app
 

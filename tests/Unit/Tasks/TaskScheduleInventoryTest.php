@@ -56,6 +56,8 @@ final class TaskScheduleInventoryTest extends TestCase
         'Convert Subtitle Files'                       => Schedulable::Yes,
         'Convert to MKV'                               => Schedulable::Yes,
         'Convert to MP4'                               => Schedulable::Yes,
+        'Convert Dolby Vision Profile 7 to 8.1'        => Schedulable::Yes,
+        'Remove Dolby Vision Layer'                    => Schedulable::Yes,
         'Copy Files'                                   => Schedulable::NeedsAPlan,
         'Cover Burned-in Subtitles'                    => Schedulable::NeedsAJudgment,
         'Deep Scan & Update'                           => Schedulable::Yes,

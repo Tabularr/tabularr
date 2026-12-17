@@ -66,7 +66,7 @@ final class VisualFixtureToolPathsTest extends TestCase
             }
         }
         $keys = array_values(array_unique($keys));
-        self::assertCount(6, $keys, 'FFmpeg, FFprobe, MediaInfo, mkvmerge, mkvextract, and mkvpropedit.');
+        self::assertCount(7, $keys, 'FFmpeg, FFprobe, MediaInfo, mkvmerge, mkvextract, mkvpropedit, and dovi_tool.');
 
         return $keys;
     }

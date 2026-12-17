@@ -314,10 +314,20 @@ final class SettingsToolsController
     {
         $statuses = $this->toolInventory->statuses();
 
+        // The rows are the packages Tabularr installs here, all four on Windows and dovi_tool
+        // alone on Linux and macOS, where the package manager provides the rest.
+        $installed = array_values(array_filter(
+            $statuses,
+            fn(ToolInstallStatus $status): bool => $this->toolInventory->installsOnThisHost($status->package),
+        ));
+
         return Response::html($this->viewRenderer->render('partials/settings-managed-tools.php', [
             'supported'       => $this->toolInventory->supportsThisPlatform(),
-            'rows'            => $this->managedToolRows($statuses),
-            'anythingMissing' => $this->anythingMissing($statuses),
+            'rows'            => $this->managedToolRows($installed),
+            'anythingMissing' => $this->anythingMissing(array_values(array_filter(
+                $installed,
+                static fn(ToolInstallStatus $status): bool => $status->package->isMediaTool(),
+            ))),
             'instruction'     => $this->missingToolsInstruction($statuses),
             'emptyPrograms'   => $this->emptyPrograms($statuses),
             'reinstallInstruction' => $this->reinstallInstruction($statuses),
@@ -351,8 +361,9 @@ final class SettingsToolsController
     {
         $emptied = [];
         foreach ($statuses as $status) {
-            if (!$status->isRunnable() && self::onlyEmptied($status)) {
-                $emptied[] = HostPackage::forToolPackage($status->package);
+            $hostPackage = HostPackage::forToolPackage($status->package);
+            if ($hostPackage !== null && !$status->isRunnable() && self::onlyEmptied($status)) {
+                $emptied[] = $hostPackage;
             }
         }
 
@@ -383,8 +394,9 @@ final class SettingsToolsController
         foreach ($statuses as $status) {
             // A package whose programs are only emptied is installed, so the command that
             // installs it would do nothing, and reinstallInstruction() names it instead.
-            if (!$status->isRunnable() && !self::onlyEmptied($status)) {
-                $missing[] = HostPackage::forToolPackage($status->package);
+            $hostPackage = HostPackage::forToolPackage($status->package);
+            if ($hostPackage !== null && !$status->isRunnable() && !self::onlyEmptied($status)) {
+                $missing[] = $hostPackage;
             }
         }
 
@@ -436,7 +448,18 @@ final class SettingsToolsController
         // token is not, and it never reaches here: CsrfGuard answers it 403 from the kernel,
         // which the front end treats as a transport failure through `htmx:responseError`, so
         // the buttons re-arm instead of waiting for progress events that never come.
-        if (!$this->toolInventory->supportsThisPlatform()) {
+        // Empty is a real value here, meaning every media tool this machine installs, so an
+        // unrecognized name must not be normalized into it. The task validates the same way and
+        // refuses, and a mistyped name should not cost the user a queued job to find that out.
+        $requested = trim($request->getStringInput('package'));
+        if ($requested !== '' && ToolPackage::tryFrom($requested) === null) {
+            return Response::html($this->toolInstallStatusHtml('Unknown tool package: ' . $requested, 'error'));
+        }
+
+        $installsHere = $requested === ''
+            ? $this->toolInventory->mediaToolsInstalledOnThisHost() !== []
+            : $this->toolInventory->installsOnThisHost(ToolPackage::from($requested));
+        if (!$installsHere) {
             $instruction = $this->missingToolsInstruction($this->toolInventory->statuses());
 
             return Response::html($this->toolInstallStatusHtml(
@@ -444,14 +467,6 @@ final class SettingsToolsController
                     . ($instruction === null ? 'Every tool is already available' : $instruction->sentence()) . '.',
                 'error',
             ));
-        }
-
-        // Empty is a real value here, meaning all three, so an unrecognized name must not
-        // be normalized into it. The task validates the same way and refuses, and a
-        // mistyped name should not cost the user a queued job to find that out.
-        $requested = trim($request->getStringInput('package'));
-        if ($requested !== '' && ToolPackage::tryFrom($requested) === null) {
-            return Response::html($this->toolInstallStatusHtml('Unknown tool package: ' . $requested, 'error'));
         }
 
         $result = $this->taskHandler->launch([
@@ -532,6 +547,7 @@ final class SettingsToolsController
                 'runsManagedCopy'  => $status->runsManagedCopy,
                 'runningVersion'   => $status->runningVersion(),
                 'homepageUrl'      => $status->package->homepageUrl(),
+                'optional'         => !$status->package->isMediaTool(),
             ];
         }
 

@@ -111,7 +111,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
         $result = $this->task($downloader)->execute($this->context([]), $this->reporter());
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        foreach (ToolPackage::cases() as $package) {
+        foreach (ToolPackage::mediaTools() as $package) {
             self::assertStringContainsString($package->label(), $result->getMessage());
         }
     }
@@ -251,7 +251,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
 
         self::assertTrue($result->isFailure());
         self::assertSame(LogLevel::Notice, $result->getLogLevel());
-        foreach (ToolPackage::cases() as $package) {
+        foreach (ToolPackage::mediaTools() as $package) {
             self::assertStringContainsString($package->label() . ' cannot be installed', $result->getMessage());
         }
         self::assertSame([], $logger->messagesAt(LogLevel::Warning));

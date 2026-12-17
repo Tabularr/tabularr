@@ -407,7 +407,9 @@ final class InstallTextsFollowTheCodeTest extends TestCase
 
         self::assertStringContainsString("' -ToolReport \"' + ToolReportPath()", $iss);
         self::assertStringContainsString("[string] \$ToolReport = ''", $step);
-        foreach (ToolPackage::cases() as $package) {
+        // The installer offers the three media tools, and dovi_tool is installed from Settings,
+        // Media Tools when a Dolby Vision task needs it.
+        foreach (ToolPackage::mediaTools() as $package) {
             self::assertStringContainsString("'" . $package->value . "' = '" . $package->label() . "'", $step);
         }
 
