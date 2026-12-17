@@ -32,12 +32,12 @@ final class SubtitleDiffKinds
     public static function clean(): array
     {
         return [
-            new DiffKind('removed', 'Removed', DiffTone::Danger, Icon::DeleteItem->html(), 'Removed from the file'),
-            new DiffKind('trimmed', 'Trimmed', DiffTone::Danger, Icon::SubtitleTrimmed->html(), 'An ad line removed from a cue whose line of dialogue stays'),
-            new DiffKind('warning', 'Warning', DiffTone::Warning, Icon::SubtitleDiffWarning->html(), 'Scored as a likely ad below the purge threshold, and kept'),
-            new DiffKind('always_warn', 'Always warn', DiffTone::Warning, Icon::SubtitleDiffWarning->html(), 'Matches a pattern that is always flagged, and kept', dashed: true),
-            new DiffKind('protected', 'Protected', DiffTone::Info, Icon::Security->html(), 'Matches the keep list or was kept by choice, so it is never removed'),
-            new DiffKind('corrected', 'Corrected', DiffTone::Info, self::SPELL_CHECK, 'Text repaired by the text corrections, and kept'),
+            new DiffKind('removed', 'Removed', DiffTone::Danger, Icon::DeleteItem->html(), 'Removed from the file', showTooltip: self::shows('the removed cues')),
+            new DiffKind('trimmed', 'Trimmed', DiffTone::Danger, Icon::SubtitleTrimmed->html(), 'An ad line removed from a cue whose line of dialogue stays', showTooltip: self::shows('the trimmed cues')),
+            new DiffKind('warning', 'Warning', DiffTone::Warning, Icon::SubtitleDiffWarning->html(), 'Scored as a likely ad below the purge threshold, and kept', showTooltip: 'Shows or hides the cues kept with a warning.'),
+            new DiffKind('always_warn', 'Always warn', DiffTone::Warning, Icon::SubtitleDiffWarning->html(), 'Matches a pattern that is always flagged, and kept', dashed: true, showTooltip: 'Shows or hides the cues that are always flagged and kept.'),
+            new DiffKind('protected', 'Protected', DiffTone::Info, Icon::Security->html(), 'Matches the keep list or was kept by choice, so it is never removed', showTooltip: 'Shows or hides the protected cues, which are never removed.'),
+            new DiffKind('corrected', 'Corrected', DiffTone::Info, self::SPELL_CHECK, 'Text repaired by the text corrections, and kept', showTooltip: self::shows('the corrected cues')),
             self::edited(),
         ];
     }
@@ -66,13 +66,19 @@ final class SubtitleDiffKinds
         return [
             ...self::fix(),
             self::edited(),
-            new DiffKind(self::UNDONE, 'Undone', DiffTone::None, Icon::Undo->html(), 'A change you left out, which the fix does not make', onlyWhenFound: true),
+            new DiffKind(self::UNDONE, 'Undone', DiffTone::None, Icon::Undo->html(), 'A change you left out, which the fix does not make', onlyWhenFound: true, showTooltip: 'Shows or hides the changes you undid. A hidden one stays undone.'),
         ];
+    }
+
+    /** What a chip of a kind of change says it shows and hides, `$cues` such as "the merged cues". */
+    private static function shows(string $cues): string
+    {
+        return 'Shows or hides ' . $cues . '. A hidden change still applies.';
     }
 
     private static function edited(): DiffKind
     {
-        return new DiffKind(self::EDITED, 'Edited', DiffTone::Info, self::PENCIL, 'A cue you edited, which the run writes as you left it', onlyWhenFound: true);
+        return new DiffKind(self::EDITED, 'Edited', DiffTone::Info, self::PENCIL, 'A cue you edited, which the run writes as you left it', onlyWhenFound: true, showTooltip: 'Shows or hides the cues you edited. A hidden edit still applies.');
     }
 
     /** @return list<DiffKind> */
@@ -92,6 +98,7 @@ final class SubtitleDiffKinds
                 FixChangeKind::Cleaned => '<i class="fa-solid fa-broom" aria-hidden="true"></i>',
                 FixChangeKind::Removed => Icon::DeleteItem->html(),
             },
+            showTooltip: self::shows('the ' . strtolower($kind->label()) . ' cues'),
         ), FixChangeKind::cases());
     }
 

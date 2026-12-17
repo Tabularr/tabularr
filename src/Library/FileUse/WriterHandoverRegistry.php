@@ -56,6 +56,13 @@ use App\Core\Utils\PathNormalizer;
  * state in full, because one worker drains job after job for hours and a declaration leaking
  * into the next job would exempt a file nobody vouched for.
  *
+ * The same record holds the files a run from Edit Subtitles names, when its task writes such a
+ * file only while its size and modified time are what the dialog read. That comparison is
+ * sharper than the recency rule, because it fails for any write since the person looked at the
+ * file, so the probe leaves a planned file to the task, which saves a person's second edit a
+ * moment after the first. {@see admitPlannedFiles()} names them once the plan is read, and the
+ * next job's {@see initializeFromJob()} forgets them.
+ *
  * Never being seeded, on a CLI run, in the web process or in a unit test, means no handover for
  * anything, which is the behavior without this class. So is a job whose row carries no
  * declaration, a path the job did not name, and a `queued_at` that will not parse. Every
@@ -68,6 +75,9 @@ final class WriterHandoverRegistry
 
     /** The Unix time the launch was recorded, and 0 when nothing is declared. */
     private int $declaredAt = 0;
+
+    /** @var array<string, true> the files a plan from Edit Subtitles names, keyed by {@see PathNormalizer::onDiskKey()} */
+    private array $planned = [];
 
     /**
      * Seeds the declaration for one job from the facts its `jobs` row carries. It replaces any
@@ -84,6 +94,7 @@ final class WriterHandoverRegistry
     {
         $this->paths = [];
         $this->declaredAt = 0;
+        $this->planned = [];
 
         if (!$writerHandover) {
             return;
@@ -113,6 +124,28 @@ final class WriterHandoverRegistry
     {
         $this->paths = [];
         $this->declaredAt = 0;
+        $this->planned = [];
+    }
+
+    /**
+     * Names the files of this run's plan from Edit Subtitles, whose task writes each one only while
+     * its size and modified time are what the dialog read.
+     *
+     * @param list<string> $paths
+     */
+    public function admitPlannedFiles(array $paths): void
+    {
+        foreach ($paths as $path) {
+            if (trim($path) !== '') {
+                $this->planned[PathNormalizer::onDiskKey($path)] = true;
+            }
+        }
+    }
+
+    /** Whether this run's plan from Edit Subtitles names `$path`, see {@see admitPlannedFiles()}. */
+    public function isPlannedFile(string $path): bool
+    {
+        return isset($this->planned[PathNormalizer::onDiskKey($path)]);
     }
 
     /**

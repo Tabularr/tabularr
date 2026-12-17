@@ -169,6 +169,7 @@ final class ExecutableTaskFactoryTest extends TestCase
                 self::createStub(ResultHandler::class),
             ),
             new \App\Tasks\Plans\TaskPlanRegistry(),
+            new \App\Library\FileUse\WriterHandoverRegistry(),
             new \App\Tasks\Execution\Support\TaskOptionApplier(
                 self::createStub(RunOptions::class),
                 new \App\Tasks\Execution\TaskRunOptions(),

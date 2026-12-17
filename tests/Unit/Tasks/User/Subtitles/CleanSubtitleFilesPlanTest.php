@@ -170,7 +170,7 @@ final class CleanSubtitleFilesPlanTest extends TestCase
 
         $result = $this->task(SubtitleFilePlanAdmissionFactory::forPlan($plan))->processItem(new TaskRunFile($path));
 
-        self::assertSkippedWith($result, 'Changed after its preview');
+        self::assertSkippedWith($result, 'Show - S01E01.en.srt changed after Edit Subtitles read it, so it was left as it is. Open it in Edit Subtitles again');
         self::assertSame($edited, file_get_contents($path));
     }
 

@@ -66,7 +66,13 @@ All notable changes to this project are documented here. The format follows
   Strings to Keep or Strings to Remove in the step's options. The new Edit button opens a table of
   an SRT or ASS file's cues beside the video, where you change a cue's text and times, split,
   merge, insert, and delete cues, find and replace text, shift cues, and undo and redo, and Save
-  writes the file with Edit Subtitle Files and keeps the original in the trash.
+  writes the file with Edit Subtitle Files and keeps the original in the trash. The chips above a
+  Clean or Fix result follow the word Show, each with an eye that is open while its cues show.
+  Closing the dialog while a step holds edits you have not applied asks first, with Discard Edits
+  and Keep Editing, and Esc in a text box only leaves the box. A save writes a file only while its
+  size and modified time are what the dialog read, so a second save a moment after the first is
+  written at once, and a file another program changed is left as it is, with a message that names
+  it and tells you to open it again.
 
 - **Tasks — A finished dry run runs for real on the files it found.** The task monitor of a dry
   run that found files offers Run for Real on 5 Files, which runs the task only on the files the dry

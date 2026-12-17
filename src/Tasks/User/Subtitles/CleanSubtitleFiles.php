@@ -19,6 +19,9 @@ use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
 use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
 use App\MediaProcessing\Subtitles\SubtitleBytes;
 use App\MediaProcessing\Subtitles\SubtitlesWorkflow;
+use App\Tasks\Batch\Contracts\ClosingNoteInterface;
+use App\Tasks\Batch\Contracts\ComparesPlannedFilesInterface;
+use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\ItemResult;
@@ -120,7 +123,7 @@ use DI\NotFoundException;
         'type' => 'info',
     ],
 )]
-class CleanSubtitleFiles extends AbstractBatchProcessor
+class CleanSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInterface, ComparesPlannedFilesInterface, RunStartProcessorInterface
 {
     use SkipsFilesOffThePlan;
 
@@ -156,6 +159,20 @@ class CleanSubtitleFiles extends AbstractBatchProcessor
         return SubtitleCleaningOptions::fromValues($this->taskRunOptions->all());
     }
 
+    /** Forgets the files the run before left because they changed. */
+    #[\Override]
+    public function beforeRun(array $files, ?\Closure $report = null): void
+    {
+        $this->forgetChangedFiles();
+    }
+
+    /** Names the files the run left because they changed after Edit Subtitles read them. */
+    #[\Override]
+    public function closingNote(): string
+    {
+        return $this->changedFilesNote();
+    }
+
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
@@ -183,6 +200,10 @@ class CleanSubtitleFiles extends AbstractBatchProcessor
         $claim = $this->claimFileForMutation($taskRunFile);
         if ($claim->isFailureOrNoOp()) {
             return $claim;
+        }
+        $changed = $this->changedOnceHeld($this->planAdmission, $taskRunFile->getRealPath(), LogCategory::forClass(self::class));
+        if ($changed !== null) {
+            return $changed;
         }
 
         $cleanResult = $this->subtitlesWorkflow->cleanSubtitle(

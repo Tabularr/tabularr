@@ -46,6 +46,9 @@ final class ClosingNoteLengthTest extends TestCase
         'RenameToEpisodeOrder'   => 'testRenameToEpisodeOrder',
         'WriteNfoFiles'          => 'testWriteNfoFiles',
         'AskConnectionsToRescan' => 'testAskConnectionsToRescan',
+        'CleanSubtitleFiles'     => 'testTheSubtitleTasksOfEditSubtitles',
+        'EditSubtitleFiles'      => 'testTheSubtitleTasksOfEditSubtitles',
+        'FixSubtitleFiles'       => 'testTheSubtitleTasksOfEditSubtitles',
     ];
 
     public function testShortenLongPathsForWindows(): void
@@ -90,6 +93,12 @@ final class ClosingNoteLengthTest extends TestCase
         foreach ([true, false] as $dryRun) {
             self::assertShort((string) AskConnectionsToRescan::closingSentenceOf($dryRun, $this->names(), $notAsked));
         }
+    }
+
+    /** Edit, Clean, and Fix Subtitle Files name the files that changed after Edit Subtitles read them. */
+    public function testTheSubtitleTasksOfEditSubtitles(): void
+    {
+        self::assertShort(\App\Tasks\SubtitleApply\ChangedFilesNote::of(array_map(static fn(string $name): string => $name . '.en.srt', $this->names())));
     }
 
     /**

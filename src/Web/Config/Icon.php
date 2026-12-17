@@ -914,6 +914,12 @@ enum Icon: string
     /** Tags hidden in the media detail panel. */
     case PanelTagHidden = 'panel-tag-hidden';
 
+    /** A kind chip of a Clean or Fix result whose rows show. */
+    case DiffKindShown = 'diff-kind-shown';
+
+    /** A kind chip of a Clean or Fix result whose rows are hidden. */
+    case DiffKindHidden = 'diff-kind-hidden';
+
     /** Merge several saved presets into one. */
     case PresetMerge = 'preset-merge';
 
@@ -1707,6 +1713,8 @@ enum Icon: string
             self::HideHidden        => 'fa-eye-slash',
             self::PanelTagShown     => 'fa-eye',
             self::PanelTagHidden    => 'fa-eye-slash',
+            self::DiffKindShown     => 'fa-eye',
+            self::DiffKindHidden    => 'fa-eye-slash',
             self::PresetMerge       => 'fa-object-group',
             self::PresetHide        => 'fa-eye-slash',
             self::PresetShow        => 'fa-eye',
