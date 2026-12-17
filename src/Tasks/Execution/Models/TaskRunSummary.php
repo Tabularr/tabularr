@@ -236,6 +236,7 @@ final readonly class TaskRunSummary implements TaskOutcome
             protectedBy: $state->getProtectedBy(),
             unseenFiles: $state->getUnseenFiles(),
             closingNote: $state->getClosingNote(),
+            scopeIncomplete: $state->isScopeIncomplete(),
             deferredRetried: $state->deferredRetried(),
             blockedSkipped: $state->getTotalBlockedSkipped(),
             blockedChecked: $state->getTotalBlockedChecked(),
@@ -467,14 +468,16 @@ final readonly class TaskRunSummary implements TaskOutcome
             );
         }
 
+        // A run whose search listed nothing keeps its task's note too, because a finder whose
+        // search cannot see some files says so there.
         if ($this->total === 0) {
             if ($this->scopeFileCount > 0) {
-                return sprintf(
+                return $this->noted(sprintf(
                     'Completed: %s found, but none matched this task\'s input rules.',
                     CountFormatter::withNoun($this->scopeFileCount, 'file was', 'files were'),
-                );
+                ));
             }
-            return 'Completed: no files were found in the selected location.';
+            return $this->noted('Completed: no files were found in the selected location.');
         }
 
         return $this->noted(sprintf('Completed: %s.', $this->describeBreakdown()));

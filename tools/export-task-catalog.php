@@ -50,6 +50,9 @@ function site_task_catalog(string $repository): array
         }
     }
     ksort($tasks);
+    // In the order of their keys, rather than the order the first task to declare each gives them,
+    // so a new task changes the list only by the options it adds.
+    ksort($shared);
 
     // The order of the categories is one list for all tasks, so a change to it changes no task's
     // entry and lists no task page as one to review.

@@ -1559,7 +1559,7 @@ and `StagedAdjustmentDeclarationTest` fails a list that names a kind twice or No
 | Kind | Parameters | Tasks | What a person does |
 |---|---|---|---|
 | `Timeline` | `label`, `mark`, `marks`, `adds`, `keyframes`, and `removes` | Split Multi-Episode Files, and Join Video Parts with `removes` | Moves, adds, or removes marks on the original's timeline, or with `removes` marks stretches of the output to cut out |
-| `ChooseItems` | `label`, `item`, `items`, `orders` | Join Video Parts, Remove Audio Tracks, Remove Subtitle Tracks, Remove Audio in Other Languages, Remove Subtitles in Other Languages | Keeps, leaves out, or orders the items the task chose |
+| `ChooseItems` | `label`, `item`, `items`, `orders` | Add AC3 Track from DTS or TrueHD, Add Stereo AAC Track, Join Video Parts, Remove Audio Tracks, Remove Subtitle Tracks, Remove Audio in Other Languages, Remove Subtitles in Other Languages | Keeps, leaves out, or orders the items the task chose |
 | `OpenEditor` | `label`, `editor`, and `step` for Edit Subtitles | Clean Embedded Subtitles, Clean Subtitle Files, Cover Burned-in Subtitles, Fix Subtitle Files, Fix Embedded Subtitles, Retime Subtitle Files, Retime Embedded Subtitles, and Edit Tracks with the editor `track-editor` | Opens the editor on the original with the staging run's options, and Edit Tracks with its presets and plan |
 | `None` | `reason` | Every other stager | Run Again with Other Options only |
 
@@ -1578,7 +1578,10 @@ plan's order after part 1 and leaves a part out in its folder. Apply refuses a c
 the output already has. A report whose items are what the task takes out of the file, as a track
 removal's are, says so with `keeping_all_is_original`, `ItemsAdjustment::KEEPING_ALL_IS_ORIGINAL`,
 and there Apply also refuses a choice that keeps every item, which is the original as it is and
-which Reject keeps, while every part of a join kept is the whole join. The Changes panel of a Choose Items row lists each item
+which Reject keeps, while every part of a join kept is the whole join. A report whose items are
+what the task adds to the file, as the new tracks of Add Stereo AAC Track are, says so with
+`keeping_none_is_original`, `ItemsAdjustment::KEEPING_NONE_IS_ORIGINAL`, and there Apply refuses a
+choice that keeps no item. The Changes panel of a Choose Items row lists each item
 the task left out with Keep This and the item's name, such as Keep This Track, which opens the
 dialog with that item checked.
 
@@ -2069,8 +2072,10 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | Label | Handle | Key | Class |
 |---|---|---|---|
 | [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) | `accept-staged-output` | `484d8c6c` | `AcceptStagedOutput` |
+| [Add AC3 Track from DTS or TrueHD](../site/content/manual/audio-tasks/add-ac3-track-from-dts-or-truehd.md) | `add-ac3-track-from-dts-or-truehd` | `a0c5135a` | `AddAc3TrackFromDtsOrTrueHd` |
 | [Add Blank Forced Subtitle Tracks](../site/content/manual/subtitle-tasks/add-blank-forced-subtitle-tracks.md) | `add-blank-forced-subtitle-tracks` | `e14e526a` | `AddBlankForcedSubtitleTracks` |
 | [Add Release Group Tags](../site/content/manual/connection-tasks/add-release-group-tags.md) | `add-release-group-tags` | `5184af5c` | `AddReleaseGroupTags` |
+| [Add Stereo AAC Track](../site/content/manual/audio-tasks/add-stereo-aac-track.md) | `add-stereo-aac-track` | `ee4009d0` | `AddStereoAacTrack` |
 | [Add Streaming Service Tags](../site/content/manual/connection-tasks/add-streaming-service-tags.md) | `add-streaming-service-tags` | `ae01d58d` | `AddStreamingServiceTags` |
 | [Add Titles Back to Media Manager](../site/content/manual/connection-tasks/add-titles-back-to-media-manager.md) | `add-titles-back-to-media-manager` | `3fc27da9` | `AddToMediaManager` |
 | [Ask Connections to Rescan](../site/content/manual/connection-tasks/ask-connections-to-rescan.md) | `ask-connections-to-rescan` | `eb7dd9e5` | `AskConnectionsToRescan` |
@@ -2126,6 +2131,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md) | `join-video-parts` | `5819ec84` | `JoinVideoParts` |
 | [List Library File History](../site/content/manual/find-tasks/list-library-file-history.md) | `list-library-file-history` | `f40cb90c` | `ListLibraryFiles` |
 | [Lock Titles and Summaries in Media Servers](../site/content/manual/metadata-tasks/lock-titles-and-summaries-in-media-servers.md) | `lock-titles-and-summaries-in-media-servers` | `20c92dd9` | `LockMetadataInPlex` |
+| [Mark Commentary Tracks](../site/content/manual/audio-tasks/mark-commentary-tracks.md) | `mark-commentary-tracks` | `1bc47f76` | `MarkCommentaryTracks` |
 | [Move Episodes into Season Folders](../site/content/manual/manage-tasks/move-episodes-into-season-folders.md) | `move-episodes-into-season-folders` | `1cd7fc9a` | `MoveEpisodesIntoSeasonFolders` |
 | [Move Files](../site/content/manual/manage-tasks/move-files.md) | `move-files` | `61183c70` | `MoveFiles` |
 | [Move to Trash](../site/content/manual/manage-tasks/move-to-trash.md) | `move-to-trash` | `cb0081ea` | `MoveToTrash` |
@@ -2162,6 +2168,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Retime Subtitle Files](../site/content/manual/subtitle-tasks/retime-subtitle-files.md) | `retime-subtitle-files` | `e4fe9391` | `SyncSubtitleFiles` |
 | [Set Audio Languages in Media Manager](../site/content/manual/connection-tasks/set-audio-languages-in-media-manager.md) | `set-audio-languages-in-media-manager` | `1d5e6e3f` | `UpdateMediaManagerFileLanguages` |
 | [Set File Titles from Media Titles](../site/content/manual/edit-tasks/set-file-titles-from-media-titles.md) | `set-file-titles-from-media-titles` | `49e33208` | `SetFileTitlesFromMediaTitles` |
+| [Set Languages of Undetermined Audio Tracks](../site/content/manual/audio-tasks/set-languages-of-undetermined-audio-tracks.md) | `set-languages-of-undetermined-audio-tracks` | `cf3a9da4` | `SetUndeterminedAudioLanguages` |
 | [Set Languages of Undetermined Subtitle Files](../site/content/manual/subtitle-tasks/set-languages-of-undetermined-subtitle-files.md) | `set-languages-of-undetermined-subtitle-files` | `f9075c79` | `SetLanguagesOfUndeterminedSubtitleFiles` |
 | [Set Languages of Undetermined Subtitle Tracks](../site/content/manual/subtitle-tasks/set-languages-of-undetermined-subtitle-tracks.md) | `set-languages-of-undetermined-subtitle-tracks` | `de89cee9` | `SetLanguagesOfUndeterminedSubtitleTracks` |
 | [Shorten Long Paths for Windows](../site/content/manual/rename-tasks/shorten-long-paths-for-windows.md) | `shorten-long-paths-for-windows` | `180674e4` | `ShortenFilenames` |
@@ -2299,7 +2306,9 @@ to a script too, except that a script cannot declare `stagesOutput`.
    A task whose work and verdict cover a whole season or title declares
    `reportUnit: ReportUnit::Season` or `ReportUnit::Title`, and names its unit in the `noun` and
    `nouns` of `resultWords`, as 'title folder'. The runner then gives each unit one row, raises a
-   smaller batch mode to the unit, and counts the run in units. The task gives each file its own
+   smaller batch mode to the unit, and counts the run in units. A task that reports by file but
+   whose rows are no files, as Remove Empty Title Folders' folders, names them in the `row` and
+   `rows` of `resultWords`, so the task monitor counts them as folders. The task gives each file its own
    outcome, and the unit its report with `reportUnit()`. A task that only batches by title for
    speed, as a media manager rename does, keeps `ReportUnit::File`.
    [TASK_OUTCOMES.md](TASK_OUTCOMES.md) "Report units" holds the rules.

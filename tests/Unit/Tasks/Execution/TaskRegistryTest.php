@@ -32,8 +32,12 @@ use App\Tasks\System\SupportLogsExportSystemTask;
 use App\Tasks\System\SyncTitleTagsSystemTask;
 use App\Tasks\System\UpdateCheckSystemTask;
 use App\Tasks\System\UpdateLibraryStatisticsSystemTask;
+use App\Tasks\User\Audio\AddAc3TrackFromDtsOrTrueHd;
+use App\Tasks\User\Audio\AddStereoAacTrack;
 use App\Tasks\User\Audio\ExtractAudio;
+use App\Tasks\User\Audio\MarkCommentaryTracks;
 use App\Tasks\User\Audio\RemoveNonEnglishAudio;
+use App\Tasks\User\Audio\SetUndeterminedAudioLanguages;
 use App\Tasks\User\Check\CheckBrowserStreamSkips;
 use App\Tasks\User\Check\CheckKeyframeGaps;
 use App\Tasks\User\Check\CheckSubtitleLanguages;
@@ -475,7 +479,10 @@ final class TaskRegistryTest extends TestCase
         EditSubtitleFiles::class         => 'edited',
         EditTracks::class                => 'edited',
         EmbedSubtitles::class            => 'embedded',
+        AddAc3TrackFromDtsOrTrueHd::class => 'edited',
+        AddStereoAacTrack::class         => 'edited',
         ExtractAudio::class              => 'extracted',
+        MarkCommentaryTracks::class      => 'marked',
         ExtractSubtitles::class          => 'extracted',
         ExtractVideo::class              => 'extracted',
         FixAssSubtitlePlayback::class    => 'remuxed',
@@ -490,6 +497,7 @@ final class TaskRegistryTest extends TestCase
         \App\Tasks\User\Convert\RemoveImageTracks::class => 'edited',
         \App\Tasks\User\Subtitles\RemoveSubtitleTracks::class => 'edited',
         RemoveNonEnglishAudio::class     => 'edited',
+        SetUndeterminedAudioLanguages::class => 'tagged',
         RemoveNonEnglishSubtitles::class => 'edited',
         Remux::class                 => 'remuxed',
         RenameFromMediaInfo::class      => 'renamed',

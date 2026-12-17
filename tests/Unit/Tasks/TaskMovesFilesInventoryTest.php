@@ -25,15 +25,17 @@ final class TaskMovesFilesInventoryTest extends TestCase
     ];
 
     private const array KEEPS_FILES_IN_PLACE = [
-        'AddBlankForcedSubtitleTracks', 'CleanEmbeddedSubtitles', 'CleanSubtitleFiles', 'CleanTrackTitles', 'ConvertAssToSrt',
-        'ConvertDolbyVisionProfile7To81',
-        'ConvertSubtitles', 'ConvertToMkv', 'ConvertToMp4', 'ConvertVttToSrt', 'CoverBurnedInSubtitles', 'EditSubtitleFiles', 'EditTracks',
-        'EmbedCoverArtInMusicFiles', 'EmbedSubtitles', 'FixAssSubtitlePlayback', 'FixAudioDelay', 'FixEmbeddedSubtitles', 'FixIncompatibleAac', 'FixIsStreamable',
-        'FixSubtitleFiles', 'NameTracksFromMediaInfo', 'RebuildFrameCountMetadata', 'RebuildTrackSizeMetadata', 'RemoveAssTagsFromEmbeddedSrt',
-        'RemoveAssTagsFromSrtFiles', 'RemoveAudioTracks', 'RemoveDolbyVisionLayer', 'RemoveImageTracks', 'RemoveNonEnglishAudio', 'RemoveNonEnglishSubtitles',
-        'RemovePlexmatchFiles', 'RemoveSubtitleTracks', 'Remux', 'RepairDurationMismatch', 'RepairUnreadableContainers',
-        'SetFileTitlesFromMediaTitles', 'SetLanguagesOfUndeterminedSubtitleTracks',
-        'SyncEmbeddedSubtitles', 'SyncSubtitleFiles', 'TrimSubtitlesToVideoDuration', 'WriteNfoFiles', 'WriteReplayGainTags',
+        'AddAc3TrackFromDtsOrTrueHd', 'AddBlankForcedSubtitleTracks', 'AddStereoAacTrack', 'CleanEmbeddedSubtitles',
+        'CleanSubtitleFiles', 'CleanTrackTitles', 'ConvertAssToSrt', 'ConvertDolbyVisionProfile7To81', 'ConvertSubtitles', 'ConvertToMkv',
+        'ConvertToMp4', 'ConvertVttToSrt', 'CoverBurnedInSubtitles', 'EditSubtitleFiles', 'EditTracks',
+        'EmbedCoverArtInMusicFiles', 'EmbedSubtitles', 'FixAssSubtitlePlayback', 'FixAudioDelay',
+        'FixEmbeddedSubtitles', 'FixIncompatibleAac', 'FixIsStreamable', 'FixSubtitleFiles', 'MarkCommentaryTracks',
+        'NameTracksFromMediaInfo', 'RebuildFrameCountMetadata', 'RebuildTrackSizeMetadata',
+        'RemoveAssTagsFromEmbeddedSrt', 'RemoveAssTagsFromSrtFiles', 'RemoveAudioTracks', 'RemoveDolbyVisionLayer', 'RemoveImageTracks',
+        'RemoveNonEnglishAudio', 'RemoveNonEnglishSubtitles', 'RemovePlexmatchFiles', 'RemoveSubtitleTracks', 'Remux',
+        'RepairDurationMismatch', 'RepairUnreadableContainers', 'SetFileTitlesFromMediaTitles',
+        'SetLanguagesOfUndeterminedSubtitleTracks', 'SetUndeterminedAudioLanguages', 'SyncEmbeddedSubtitles',
+        'SyncSubtitleFiles', 'TrimSubtitlesToVideoDuration', 'WriteNfoFiles', 'WriteReplayGainTags',
     ];
 
     public function testEveryTaskThatChangesFilesIsOnTheListItDeclares(): void

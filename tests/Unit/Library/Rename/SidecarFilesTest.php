@@ -38,6 +38,12 @@ final class SidecarFilesTest extends TestCase
         yield 'another case' => ['Movie.mkv', ['movie.en.srt'], []];
         yield 'a subtitle row' => ['Movie.en.srt', ['Movie.en.srt.bak'], []];
         yield 'the video itself' => ['Movie.mkv', ['Movie.mkv', 'Movie.nfo'], ['Movie.nfo']];
+        // A disc image is an episode or movie file to the media managers, so it has sidecars of its
+        // own and is never the sidecar of a video.
+        yield 'a disc image' => ['Movie.iso', ['Movie.iso', 'Movie.en.srt', 'Movie.nfo'], ['Movie.en.srt', 'Movie.nfo']];
+        yield 'a raw disc image' => ['Movie.img', ['Movie.en.srt'], ['Movie.en.srt']];
+        yield 'a disc image of the same stem as the video' => ['Movie.mkv', ['Movie.iso', 'Movie.en.srt'], []];
+        yield 'a disc image of a longer stem' => ['Movie.mkv', ['Movie 2.iso', 'Movie 2.en.srt', 'Movie.en.srt'], ['Movie.en.srt']];
     }
 
     /**

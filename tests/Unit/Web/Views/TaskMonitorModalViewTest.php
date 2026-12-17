@@ -319,6 +319,36 @@ final class TaskMonitorModalViewTest extends TestCase
         self::assertStringNotContainsString('tm-dry-run-notice', $this->render('completed'));
     }
 
+    /**
+     * A task whose rows are folders, as Remove Empty Title Folders declares, counts and names them
+     * as folders in the progress line and in the dry run's sentences, never as files.
+     */
+    public function testAFolderTaskCountsFoldersInTheProgressLineAndTheDryRunNotice(): void
+    {
+        $job = self::assertSucceeded(TaskJob::fromRow([
+            'id' => 42,
+            'task_key' => 'cc2632c1',
+            'status' => 'completed',
+            'percent' => 100,
+            'result_would_change' => 3,
+            'options_json' => '{"dry_run":true}',
+            'started_at' => '2026-09-22 12:01:00',
+            'finished_at' => '2026-09-22 12:06:04',
+        ]));
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/task-monitor-progress.php', [
+            'jobId' => 42,
+            'job' => $job,
+            'definition' => ['label' => 'Remove Empty Title Folders', 'category' => 'manage', 'result_profile' => 'mutation', 'result_words' => ['noun' => 'folder', 'nouns' => 'folders', 'row' => 'folder', 'rows' => 'folders']],
+            'tabCounts' => ['all' => 3, 'changed' => 3],
+        ]);
+        $text = (string) preg_replace('/\s+/u', ' ', str_replace("\u{00A0}", ' ', html_entity_decode(strip_tags($html))));
+
+        self::assertStringContainsString('3 of 3 folders', $text);
+        self::assertStringContainsString('aria-label="3 of 3 folders done"', $html);
+        self::assertStringContainsString('Dry run finished. Folders stay unchanged. 3 folders would change.', $text);
+        self::assertStringNotContainsString('file', strtolower($text));
+    }
+
     /** File pulls refresh run facts while the stage stream owns an active checklist. */
     public function testAFinishedRunsFilePullRefreshesTheStagesAndRunCards(): void
     {

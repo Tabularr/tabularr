@@ -71,7 +71,7 @@ use App\Tasks\Contracts\Triggerable;
     triggerable  : Triggerable::Yes,
     description  : 'Series, season, and movie folders that hold no file are removed. A folder that holds a picture, an NFO file, a subtitle, or any other file stays.',
     changeVerb   : 'removed',
-    resultWords  : ['noun' => 'folder', 'nouns' => 'folders'],
+    resultWords  : ['noun' => 'folder', 'nouns' => 'folders', 'row' => 'folder', 'rows' => 'folders'],
     icon         : 'fa-folder-closed',
     category     : 'manage',
     defaults     : [

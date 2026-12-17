@@ -15,10 +15,15 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoVideo;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Tasks\Batch\Contracts\ClosingNoteInterface;
+use App\Tasks\Batch\Contracts\LeavesScopeUncheckedInterface;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
@@ -33,6 +38,7 @@ use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Facts\LiveFileQuery;
+use App\Tasks\Facts\ScopedLiveFiles;
 use App\Tasks\Facts\VideoPictures;
 
 /**
@@ -40,6 +46,12 @@ use App\Tasks\Facts\VideoPictures;
  * deinterlace and which shows combing on a screen that does not. It reads the Scan Type of the
  * file's main video stream, the picture a person watches, so a cover image attached as a video
  * track never decides.
+ *
+ * MediaInfo gives no HEVC video a scan type, so a run that names an HEVC video lists it under
+ * Blocked, and a run over a library, which reads only the files whose stored scan type it lists,
+ * never reads one. Such a run says in its closing line how many HEVC videos in its folders it did
+ * not check and why, so a run that found no interlaced video never reads as if every video was
+ * checked.
  */
 #[Task(
     resultProfile: \App\Tasks\Execution\Models\TaskResultProfile::Finder,
@@ -83,7 +95,7 @@ use App\Tasks\Facts\VideoPictures;
         'A file MediaInfo reads no tracks from' => [ExternalTool::Ffprobe],
     ],
 )]
-class FindInterlacedVideos extends AbstractBatchProcessor
+class FindInterlacedVideos extends AbstractBatchProcessor implements ClosingNoteInterface, LeavesScopeUncheckedInterface
 {
     /** Mixed videos are listed, because a person who deinterlaces a library wants them as well. */
     public const bool DEFAULT_INCLUDE_MIXED = true;
@@ -136,6 +148,20 @@ class FindInterlacedVideos extends AbstractBatchProcessor
     #[SkipReason(when: 'The file has no video stream with a picture size, only audio or a cover image, so there is no picture to check.', blocked: true)]
     private const string NO_VIDEO = 'The file has no video stream';
 
+    /** MediaInfo's Format of an HEVC video, lowercased, which it gives no scan type. */
+    private const string HEVC = 'hevc';
+
+    /**
+     * The HEVC videos with no scan type that this run read itself, each listed under Blocked, by
+     * their on-disk key, so the closing line counts only the ones the run never read.
+     *
+     * @var array<string, true>
+     */
+    private array $readHevc = [];
+
+    /** How many HEVC videos the run's closing note counted as not checked. */
+    private int $uncheckedHevc = 0;
+
     public function __construct(
         Config                            $config,
         LoggerInterface                   $logger,
@@ -143,6 +169,7 @@ class FindInterlacedVideos extends AbstractBatchProcessor
         private readonly MediaInfoService $mediainfoService,
         private readonly TaskRunOptions   $taskRunOptions,
         private readonly LiveFileQuery    $liveFileQuery,
+        private readonly ScopedLiveFiles  $scopedLiveFiles,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -185,7 +212,11 @@ class FindInterlacedVideos extends AbstractBatchProcessor
             return Result::dependencyFailure('Could not read the MediaInfo')->withCause($mediainfoResult);
         }
 
-        $video = VideoPictures::mainStream($mediainfoResult->getValue());
+        $record = $mediainfoResult->getValue();
+        if (self::holdsHevcWithNoScanType($record)) {
+            $this->readHevc[PathNormalizer::onDiskKey($taskRunFile->getRealPath())] = true;
+        }
+        $video = VideoPictures::mainStream($record);
         if ($video === null) {
             return ItemResult::skipped(TaskSkip::of(self::NO_VIDEO));
         }
@@ -224,6 +255,80 @@ class FindInterlacedVideos extends AbstractBatchProcessor
 
         return Result::successWithObject(ProcessOutcome::matched()->withReport($report), 'The video is interlaced.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** A run starts with no HEVC video read, because one processor drains many runs. */
+    #[\Override]
+    public function prepareDiscovery(): Result
+    {
+        $this->readHevc = [];
+        $this->uncheckedHevc = 0;
+
+        return parent::prepareDiscovery();
+    }
+
+    /**
+     * How many HEVC videos with a picture in the run's folders the run did not read, and why, or ''
+     * when it read every one, as a run that walks its folders does, or when it ran on named files,
+     * each of which it read. The count reads the library as the run's own search does, with the
+     * run's extensions and MediaInfo filter, and leaves out each HEVC video the run read itself,
+     * which it listed under Blocked.
+     */
+    #[\Override]
+    public function closingNote(): string
+    {
+        $read = $this->readHevc;
+        $this->readHevc = [];
+        $this->uncheckedHevc = 0;
+        if ($this->runOptions->getFiles() !== [] && $this->runOptions->getDirectories() === [] && !$this->runOptions->isRunAll()) {
+            return '';
+        }
+        $allocator = new SqlPlaceholderAllocator();
+        $paths = $this->scopedLiveFiles->paths($this->liveFileQuery->hasTrack('mediainfo_video_tracks', 'mv', SqlFragment::merge(
+            ' AND ',
+            SqlFragment::raw('(mv.width > 0 OR mv.height > 0)'),
+            SqlFragment::raw('LOWER(' . LiveFileQuery::trimmed('mv.format') . ") = '" . self::HEVC . "'"),
+            SqlFragment::raw('COALESCE(' . LiveFileQuery::trimmed('mv.scan_type') . ", '') = ''"),
+            SqlFragment::raw('(' . VideoPictures::streamSql('mv') . ')'),
+        )), $allocator)->log($this->resultHandler, __METHOD__);
+        if ($paths->isFailure()) {
+            return '';
+        }
+        $unchecked = 0;
+        foreach ($paths->getValue() as $path) {
+            if (!isset($read[PathNormalizer::onDiskKey(Cast::toString($path))])) {
+                $unchecked++;
+            }
+        }
+        $this->uncheckedHevc = $unchecked;
+        if ($unchecked === 0) {
+            return '';
+        }
+
+        return CountFormatter::withNoun($unchecked, 'HEVC video was', 'HEVC videos were')
+            . ' not checked, because MediaInfo does not say whether an HEVC video is interlaced.';
+    }
+
+    /** Whether the record holds an HEVC picture stream that MediaInfo gave no scan type, as {@see closingNote()} reads the library. */
+    private static function holdsHevcWithNoScanType(MediaInfoRecord $record): bool
+    {
+        foreach ($record->videoTracks as $track) {
+            if ($track instanceof MediaInfoVideo && strtolower(trim((string) $track->format)) === self::HEVC && trim((string) $track->scanType) === '') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether the run's closing note counted HEVC videos it did not check, which makes the run one
+     * that covered less than it was asked to, so it keeps its closing line where a person reads it.
+     */
+    #[\Override]
+    public function leftScopeUnchecked(): bool
+    {
+        return $this->uncheckedHevc > 0;
     }
 
     /**

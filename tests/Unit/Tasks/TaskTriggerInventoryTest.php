@@ -24,7 +24,11 @@ final class TaskTriggerInventoryTest extends TestCase
     /** Each task's answer, keyed by its label, and null for a task no other app may start. */
     private const array ANSWERS = [
         'Accept Staged Output'                          => null,
+        'Add AC3 Track from DTS or TrueHD'              => Triggerable::Yes,
         'Add Blank Forced Subtitle Tracks'              => Triggerable::Yes,
+        'Add Stereo AAC Track'                          => Triggerable::Yes,
+        'Mark Commentary Tracks'                        => Triggerable::Yes,
+        'Set Languages of Undetermined Audio Tracks'    => Triggerable::Yes,
         'Add Release Group Tags'                        => Triggerable::Yes,
         'Add Streaming Service Tags'                    => Triggerable::Yes,
         'Add Titles Back to Media Manager'              => Triggerable::UndoesAChoice,
@@ -226,7 +230,7 @@ final class TaskTriggerInventoryTest extends TestCase
         sort($yes, SORT_STRING | SORT_FLAG_CASE);
 
         self::assertSame($yes, $offered);
-        self::assertCount(100, $offered);
+        self::assertCount(104, $offered);
     }
 
     public function testARefusalNamesTheTaskAndItsReason(): void

@@ -10,6 +10,8 @@ use App\Library\Cleanup\TrashPathProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingFfmpeg;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingMkvMerge;
+use App\MediaProcessing\Subtitles\Metadata\ContainerSubtitleTracks;
+use App\MediaProcessing\Subtitles\Metadata\ContainerTrackFailure;
 use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
@@ -147,6 +149,54 @@ final class CheckSubtitleLanguagesTest extends TestCase
 
             self::assertFlagged($this->runOne($task, $video), 'Track 2: Tagged English, but the text reads as Spanish');
         }
+    }
+
+    /**
+     * An MP4 or an M4V is read through its container's subtitle streams, as every other embedded
+     * subtitle task reads it, because mkvmerge gives an MP4's timed text track no format, which
+     * Subtitle Formats to Check would leave out, and numbers it by its track ID, where FFmpeg
+     * extracts by the place among the subtitle streams. Two text tracks of different languages
+     * are both read, the one whose text is not its tag is flagged under its stream's number, and
+     * FFmpeg extracts each by its place.
+     */
+    public function testAnMp4OrM4vIsReadThroughItsContainerSubtitleStreams(): void
+    {
+        foreach (['Movie.mp4', 'Movie.m4v'] as $name) {
+            $video = $this->file($name);
+            // What mkvmerge reads in the file: two timed text tracks with no format, by track ID.
+            $mkvmergeTracks = [$this->track(2, 'eng', self::english(), ''), $this->track(3, 'spa', self::spanish(), '')];
+            $containerTracks = $this->createMock(ContainerSubtitleTracks::class);
+            $containerTracks->expects(self::once())->method('read')->willReturn(Result::successWithObject(new SubtitleTrackCollection([
+                $this->track(0, 'eng', self::english(), 'srt', 2),
+                $this->track(1, 'eng', self::spanish(), 'srt', 3),
+            ])));
+            $extracted = [];
+            $ffmpeg = $this->createMock(SubtitleExtractorUsingFfmpeg::class);
+            $ffmpeg->expects(self::once())->method('extractSubtitles')->willReturnCallback(static function (TaskRunFile $file, SubtitleTrackCollection $tracks) use (&$extracted): Result {
+                $extracted = array_map(static fn(SubtitleTrack $track): int => $track->getId(), iterator_to_array($tracks));
+
+                return Result::success();
+            });
+
+            $task = $this->task(tracks: $mkvmergeTracks, ffmpegExtractor: $ffmpeg, containerTracks: $containerTracks);
+
+            self::assertFlagged($this->runOne($task, $video), 'Track 3: Tagged English, but the text reads as Spanish');
+            self::assertSame([0, 1], array_values($extracted), $name . ' is extracted by the place of each track among the subtitle streams.');
+        }
+    }
+
+    /** An MP4 whose stored MediaInfo is older than the file is held back with the reason, as the other embedded tasks hold it. */
+    public function testAnMp4WhoseStoredMediaInfoIsOlderThanTheFileIsHeldBack(): void
+    {
+        $video = $this->file('Movie.mp4');
+        $containerTracks = self::createStub(ContainerSubtitleTracks::class);
+        $containerTracks->method('read')->willReturn(Result::invalidMetadataFailure('stale')->withFailureReason(ContainerTrackFailure::StaleMediaInfo));
+
+        $outcome = $this->runOne($this->task(options: ['subtitle_source' => 'embedded'], containerTracks: $containerTracks), $video);
+
+        self::assertNotNull($outcome);
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('The stored media information is older than the file', $outcome->report?->summary);
     }
 
     public function testAFailedExtractionFailsTheVideo(): void
