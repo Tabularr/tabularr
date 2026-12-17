@@ -668,7 +668,10 @@ type through `ServarrRescanReads`. The rescan gives a renamed file a new file ID
 quality from the new name, so Release Info shows both at once rather than after the next Get Latest
 from Media Managers. A path no title holds, a title folder move, a copy, and a delete are rescanned
 without a wait. Each title is asked once for each change, at its folder, however many of its
-folders changed, as [SCAN_AND_REFRESH.md](SCAN_AND_REFRESH.md) says.
+folders changed, as [SCAN_AND_REFRESH.md](SCAN_AND_REFRESH.md) says. A track that lies loose in
+a Lidarr root folder has no album folder of its own, and Lidarr's rescan of its folder reads the whole
+root folder, so `LidarrUpdateProcessor` holds that rescan to the end of the run and sends it once
+however many loose tracks the run changed. A call made outside a run is a run of its own.
 
 A run a scan queues for a file the manager has not listed has Skip Files in Use on, as
 `tasks.default_check_file_use` says, and so does the run a trigger queues for a file the manager

@@ -210,8 +210,9 @@ The option is on by default and sits in the *Advanced* section. Once the run is 
 
 - Plex is asked for a metadata refresh of that one movie or series, in a library whose agent reads NFO files. A library on another agent is not asked. A series refresh reads the files of its episodes too.
 - Where Plex does not hold the title yet, it is asked for a library scan of the title's folder, which adds the title with what its NFO file says. A movie without a folder of its own shares its folder with other movies, so Plex only looks there for new files, and the other movies stay as they are.
-- Jellyfin and Emby are told that the folders changed.
-- A folder that is a library's own folder is left out for every server, because a scan of it walks the whole library, so a movie kept loose in a library's own folder is read at the server's next scan of that library.
+- Jellyfin and Emby are sent a library scan of the folders of a title they already hold, other than a movie in Jellyfin.
+- A title that Jellyfin or Emby does not hold yet, a movie kept loose in a library's own folder, and in Jellyfin any movie reach the server only through a library scan of the whole library, so each such library is sent one library scan of the whole library after the last title of the run, however many titles asked for it.
+- Plex is not sent a library scan of a library's own folder, because it walks the whole library, so a movie kept loose there is read at Plex's next scan of that library.
 
 No server is asked to read an album's file. Plex and Emby read no `album.nfo`, and Tabularr does not yet ask Jellyfin to read one.
 

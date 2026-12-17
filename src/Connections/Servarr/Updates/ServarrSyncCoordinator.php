@@ -23,7 +23,9 @@ use App\MediaManager\TitleMoveWatch;
  *
  * Each title is asked once for each call, however many of its files or folders changed, because
  * Sonarr and Radarr rescan a whole series or movie for each request and Lidarr rescans each folder
- * it is named. The changed paths are grouped by {@see ServarrProcessor::rescanScope()}, the folder
+ * it is named. A rescan of a whole Lidarr root folder, which a track loose in it asks for, waits for
+ * the end of the run and is sent once however many such tracks the run changed, and a call made
+ * outside a run is a run of its own. The changed paths are grouped by {@see ServarrProcessor::rescanScope()}, the folder
  * of the title that holds them, and that folder is rescanned; a path no known title holds is
  * rescanned on its own, once for each folder. The folder moves go first, so the files that moved
  * with a title are already covered by its move and ask nothing more.
@@ -49,6 +51,32 @@ final class ServarrSyncCoordinator implements MediaManagerChangeSink
         private readonly ServarrSyncService      $titleReads,
     ) {}
 
+    public function beginRun(): void
+    {
+        $this->servarrProcessor->beginRun();
+    }
+
+    public function endRun(): void
+    {
+        $this->servarrProcessor->endRun();
+    }
+
+    /** Runs the work in the open run, or in a run of its own that ends with it. */
+    private function inRun(\Closure $work): void
+    {
+        if ($this->servarrProcessor->runIsOpen()) {
+            $work();
+
+            return;
+        }
+        $this->beginRun();
+        try {
+            $work();
+        } finally {
+            $this->endRun();
+        }
+    }
+
     /** @param list<string> $titlePaths */
     public function beforeTitleFolderMove(array $titlePaths, bool $updateMediaManager): TitleMoveWatch
     {
@@ -70,6 +98,12 @@ final class ServarrSyncCoordinator implements MediaManagerChangeSink
      *                                 Local title-folder identity is always updated.
      */
     public function afterMoveOrRename(array $pathChanges, bool $updateMediaManager = true, ?TitleMoveWatch $watch = null): void
+    {
+        $this->inRun(fn() => $this->moveOrRename($pathChanges, $updateMediaManager, $watch));
+    }
+
+    /** @param list<array{kind: string, oldPath: string, newPath: string}> $pathChanges */
+    private function moveOrRename(array $pathChanges, bool $updateMediaManager, ?TitleMoveWatch $watch): void
     {
         /** @var array<string, true> $asked The rescans sent, by the folder each covers. */
         $asked = [];
@@ -147,15 +181,17 @@ final class ServarrSyncCoordinator implements MediaManagerChangeSink
     /** @param list<string> $paths */
     private function rescanPaths(array $paths, string $operation, ?ServarrRescanReads $reads = null): void
     {
-        /** @var array<string, true> $asked */
-        $asked = [];
-        foreach ($paths as $path) {
-            try {
-                $this->rescanOnce($path, $asked, $reads);
-            } catch (\Throwable $e) {
-                $this->logger->error($operation . ' failed for ' . LogText::path($path) . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
+        $this->inRun(function () use ($paths, $operation, $reads): void {
+            /** @var array<string, true> $asked */
+            $asked = [];
+            foreach ($paths as $path) {
+                try {
+                    $this->rescanOnce($path, $asked, $reads);
+                } catch (\Throwable $e) {
+                    $this->logger->error($operation . ' failed for ' . LogText::path($path) . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
+                }
             }
-        }
+        });
     }
 
     /**

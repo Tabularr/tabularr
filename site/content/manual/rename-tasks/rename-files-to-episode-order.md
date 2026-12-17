@@ -49,7 +49,7 @@ A series is renamed completely or not at all, because a series half in one order
 5. When a run covers several series, it reads each series' watch history again right before that series' turn, so a mark set since the run started goes to the right episode. If the watch history cannot be read then, the series stays as it is, and the result says so.
 6. It renames the files one at a time, in an order where each new name is free by the time its turn comes. Subtitles and other sidecars go along, and so do the video's own folders and Tabularr's *.plexmatch*. A sidecar is never a file of its own in a run of this task, because it goes along with its video, so the task monitor lists it under its video and never as a file the run could not find.
 7. With *Move to Season Folders* on, as it is by default, a file whose season changes moves to that season's folder, named like the series' other season folders. A folder the moves left empty is removed. The library shows each file at its new number straight away.
-8. Plex, Jellyfin, and Emby are asked to scan each series, and Plex refreshes its metadata.
+8. Plex, Jellyfin, and Emby are sent a library scan of each series' folder, which reads the renamed files from the disk and refreshes no metadata.
 9. {task:6f3d725e} then waits until the media server lists the files under their new names, and puts each account's watch history back, file by file.
 
 Each rename is written down for *Undo Rename* before it is made. When Tabularr cannot write it down, such as when the disk that holds its data folder is full, the file keeps its name and the result says so. When the rename itself fails, the move is taken out of the list again, so *Undo Rename* never lists a rename that was not made.
@@ -151,7 +151,7 @@ An NFO file moves with its video but is not rewritten. One that Sonarr or Kodi w
 
 ### Two names for a short time
 
-Between the rename and the end of {task:6f3d725e}, the media server shows the old numbers' watched marks on the new numbers. That task waits for the server to scan and refresh the series, compares the marks again two minutes later, and gives up after the third try. The save is then still there for you to restore by hand, and the run's closing line says what it found.
+Between the rename and the end of {task:6f3d725e}, the media server shows the old numbers' watched marks on the new numbers. That task waits for the server's library scan of the series to list the files under their new names, compares the marks again two minutes later, and gives up after the third try. The save is then still there for you to restore by hand, and the run's closing line says what it found.
 
 ### A run stopped between a video and its subtitles
 

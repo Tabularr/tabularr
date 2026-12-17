@@ -42,9 +42,10 @@ class LibraryChangeBroadcaster
         $this->updateObserver = $observer;
     }
 
-    /** Opens a run, whose end sends what its trashed files owe a media server. */
+    /** Opens a run, whose end sends what its changes owe a media server or a media manager. */
     public function beginRun(): void
     {
+        $this->mediaManagers->beginRun();
         $this->mediaServerNotifier->beginRun();
         $this->runWatch?->begin();
     }
@@ -83,6 +84,7 @@ class LibraryChangeBroadcaster
     {
         $path = $this->mediaServerNotifier->pathOwedAtRunEnd();
         try {
+            $this->mediaManagers->endRun();
             $this->withUpdate($path ?? '', $path !== null, fn() => $this->mediaServerNotifier->endRun());
         } finally {
             $this->runWatch?->end();

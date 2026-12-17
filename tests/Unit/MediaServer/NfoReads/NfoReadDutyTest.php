@@ -50,6 +50,12 @@ final class NfoReadDutyTest extends TestCase
     /** @var array<string, bool> by connection, whether its server answers */
     private array $answers = [];
 
+    /** @var list<string> The connections asked for what their reader held for the end of the ledger. */
+    private array $lasts = [];
+
+    /** @var array<string, bool> The title folders a reader answers it holds for the end of the ledger. */
+    private array $heldFolders = [];
+
     /** @var list<Connection> */
     private array $connections;
 
@@ -86,6 +92,11 @@ final class NfoReadDutyTest extends TestCase
             {
                 return $this->test->read($connection, $title);
             }
+
+            public function afterLedger(Connection $connection, string $baseUrl): Result
+            {
+                return $this->test->afterLedger($connection);
+            }
         };
         $servers = self::createStub(NfoReadServers::class);
         $servers->method('covering')->willReturnCallback(fn(): array => $this->connections);
@@ -99,6 +110,17 @@ final class NfoReadDutyTest extends TestCase
         return $servers;
     }
 
+    /** @return Result<null> */
+    public function afterLedger(Connection $connection): Result
+    {
+        $this->lasts[] = $connection->id;
+        if (!($this->answers[$connection->id] ?? true)) {
+            return Result::dependencyFailure($connection->name . ' did not answer.', LogLevel::Warning);
+        }
+
+        return Result::success();
+    }
+
     /** @return Result<NfoReadAnswer> */
     public function read(Connection $connection, NfoReadTitle $title): Result
     {
@@ -107,7 +129,7 @@ final class NfoReadDutyTest extends TestCase
             return Result::dependencyFailure($connection->name . ' did not answer.', LogLevel::Warning);
         }
 
-        return Result::successWithObject(NfoReadAnswer::Asked);
+        return Result::successWithObject(($this->heldFolders[$title->folder] ?? false) ? NfoReadAnswer::Held : NfoReadAnswer::Asked);
     }
 
     private function writers(): SeriesWriters
@@ -320,6 +342,32 @@ final class NfoReadDutyTest extends TestCase
         $warnings = $this->warnings();
         self::assertCount(1, $warnings);
         self::assertStringContainsString('because another task held the series for a day: Set Episode Order in Media Servers is working on it.', $warnings[0]);
+        self::assertSame([], $this->files());
+    }
+
+    /**
+     * A title a server reaches only through its whole library is held by its reader, and the server is
+     * asked once more after the last title of the run for what it held, once however many titles it
+     * held. The titles count as asked only then, so a runner that stops before it asks them again.
+     */
+    public function testWhatAReaderHeldIsAskedForOnceAfterTheLastTitleOfTheRun(): void
+    {
+        $this->connections = [self::connection('jf', 'Jellyfin', 'jellyfin', 'http://jf:8096')];
+        $this->heldFolders = [self::SHOW => true, self::MOVIE => true];
+        $this->finishedRun(self::SHOW, self::MOVIE);
+        $first = $this->duty();
+        $this->pass($first, 2);
+        self::assertSame(['jf ' . self::SHOW, 'jf ' . self::MOVIE], $this->asked);
+        self::assertSame([], $this->lasts, 'Nothing is sent until the last title is asked about.');
+        $first->shutdown();
+        $this->settle();
+
+        $this->asked = [];
+        $this->clock->advance(60.0);
+        $second = $this->duty();
+        $this->pass($second, 4);
+        self::assertSame(['jf ' . self::SHOW, 'jf ' . self::MOVIE], $this->asked, 'A runner that stopped before the last request asks the held titles again.');
+        self::assertSame(['jf'], $this->lasts, 'Once for the whole run.');
         self::assertSame([], $this->files());
     }
 

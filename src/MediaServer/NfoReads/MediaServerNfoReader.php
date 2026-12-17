@@ -21,4 +21,14 @@ interface MediaServerNfoReader extends ConnectionPort
      * @return Result<NfoReadAnswer>
      */
     public function read(Connection $connection, string $baseUrl, NfoReadTitle $title): Result;
+
+    /**
+     * Sends what {@see read()} held for the end of the ledger, which is the run of Write NFO Files
+     * the titles came from: one library scan of each whole library a title of the run reached only
+     * through its whole library, once however many titles asked for it. Nothing where nothing was
+     * held. A failure is a server that did not answer, which is asked again later.
+     *
+     * @return Result<null>
+     */
+    public function afterLedger(Connection $connection, string $baseUrl): Result;
 }

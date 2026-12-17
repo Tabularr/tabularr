@@ -222,6 +222,24 @@ class ServarrProcessor
         return true;
     }
 
+    /** Opens a run, whose rescans of a whole Lidarr root folder wait for {@see endRun()}. */
+    public function beginRun(): void
+    {
+        $this->lidarrUpdateProcessor->beginRun();
+    }
+
+    /** Sends each rescan of a whole Lidarr root folder the run held, once. */
+    public function endRun(): void
+    {
+        $this->lidarrUpdateProcessor->endRun();
+    }
+
+    /** Whether a run is open. */
+    public function runIsOpen(): bool
+    {
+        return $this->lidarrUpdateProcessor->runIsOpen();
+    }
+
     /**
      * Sends a rescan command when the connection covers the path and enables change notifications.
      * Returns false when a required identity is missing or the requested command fails.

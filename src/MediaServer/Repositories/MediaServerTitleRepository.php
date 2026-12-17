@@ -566,6 +566,43 @@ class MediaServerTitleRepository
     }
 
     /**
+     * The kind of each title the connection's server held at its last reading, by the title's
+     * folder, for the folders given, so a library scan request can tell a title the server reads
+     * alone from a folder it reaches only through its whole library. A folder of no title, or of a
+     * title the server does not hold, has no entry.
+     *
+     * @param list<string> $titlePaths title folders, as `media_titles.title_path` holds them
+     * @return Result<array<string, string>> title folder => `media_titles.kind`
+     */
+    public function heldTitleKinds(string $connectionKey, array $titlePaths): Result
+    {
+        $titlePaths = array_values(array_unique(array_filter($titlePaths, static fn(string $path): bool => $path !== '')));
+        if ($titlePaths === []) {
+            return Result::successWithArray([], '', LogLevel::Debug);
+        }
+        $allocator = new SqlPlaceholderAllocator();
+        $in = SqlFragment::inList('mt.title_path', $titlePaths, $allocator);
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            'SELECT mt.title_path, mt.kind FROM media_titles mt
+              WHERE ' . $in->sql . '
+                AND EXISTS (SELECT 1 FROM mediaserver_titles t JOIN connections c ON c.id = t.connection_id
+                             WHERE t.media_title_id = mt.id AND c.config_key = :connection_key)',
+            [...$in->bindings, ':connection_key' => [$connectionKey, SQLITE3_TEXT]],
+            'titles a media server holds by folder',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $kinds = [];
+        foreach ($rows->getValue() as $row) {
+            $kinds[RowCast::string($row['title_path'] ?? null)] = RowCast::string($row['kind'] ?? null);
+        }
+
+        return Result::successWithArray($kinds, 'Titles the server holds read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Maps this connection's satellite TITLE rows from their remote id to the canonical
      * `media_title_id`, for the ids given.
      *

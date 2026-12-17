@@ -101,7 +101,11 @@ changed, because Sonarr and Radarr rescan a whole series or movie for each `Resc
 `RescanMovie` they are sent, and Lidarr each folder it is named. `ServarrProcessor::rescanScope()`
 names the title folder that holds a path, the folder moves are handled first, and a title whose
 folder move already rescanned it is not asked again for the files that moved with it. A path no
-title holds is rescanned on its own, once for each folder.
+title holds is rescanned on its own, once for each folder. A track that lies loose in a Lidarr root
+folder makes Lidarr rescan that whole root folder, so `LidarrUpdateProcessor` holds that rescan for
+the end of the run, which `LibraryChangeBroadcaster::beginRun()` opens through
+`MediaManagerChangeSink::beginRun()`, and sends it once however many loose tracks the run changed.
+A call made outside a run is a run of its own.
 
 A plain rescan cannot follow a title folder move, because Servarr looks only inside the
 folder it knows and would call every file missing. `ServarrContextProcessor::extractExternalId()`

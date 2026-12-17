@@ -522,6 +522,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — Jellyfin and Emby read a whole library once per task, not once per changed
+  folder.** Jellyfin and Emby read a folder they do not hold, such as a new, renamed, or deleted title
+  folder or a title they never had, through a library scan of the whole library, and Jellyfin reads
+  the folder of any movie that way, because it holds a movie as its video file. A task that renamed
+  or copied many title folders sent one such request for each, which on a lab Jellyfin of 935 movies
+  read every movie each time. Such a task now sends each library one library scan of the whole
+  library when it ends, and still sends the folder of a series, or in Emby of a movie, that the
+  server holds at once. Write NFO Files does the same after its last title, and a movie kept loose in
+  a library's own folder now reaches Jellyfin and Emby through that one scan. None of these requests
+  is a metadata refresh.
+- **Connections — Lidarr rescans a root folder once per task for its loose tracks.** A track that lies
+  in a Lidarr root folder, outside any artist's folder, makes Lidarr rescan the whole root folder,
+  and a task asked for that once for each such track. It now asks once, when the task ends.
+- **Connections — A follow-up check past 25 titles is one library scan of the whole library.** When a
+  server held more than 25 changed titles and listed none of their new files, Tabularr sent a library
+  scan of each title folder. It now sends the first 25 and one library scan of the whole library in
+  place of the rest, as a task does.
 - **Connections — Sonarr, Radarr, and Lidarr are asked to rescan a title once, however many of its
   folders changed.** A rename, a copy, or a move of files over three season folders of one series sent
   Sonarr three rescans of the whole series, and Move to Trash sent one for each season folder it

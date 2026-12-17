@@ -345,6 +345,34 @@ final class LidarrUpdateProcessorTest extends TestCase
         return ['source refused' => [false, true], 'destination refused' => [true, false]];
     }
 
+    /**
+     * A track loose in a root folder makes Lidarr rescan that whole root folder, so in a run the
+     * rescan waits for the run's end and is sent once however many loose tracks the run changed,
+     * while an album folder is rescanned at once. Outside a run it is sent at once.
+     */
+    public function testARunRescansARootFolderOnceAtItsEndForEveryLooseTrack(): void
+    {
+        $this->contexts->method('assignedLibraryPaths')->willReturn(['/music']);
+        $sent = [];
+        $this->commands->method('sendFolderRescanCommand')->willReturnCallback(static function (ServarrContext $context, array $folders) use (&$sent): bool {
+            $sent[] = $folders;
+
+            return true;
+        });
+        $processor = $this->processor();
+
+        $processor->beginRun();
+        self::assertTrue($processor->rescanPath($this->context, '/music/one.flac'));
+        self::assertTrue($processor->rescanPath($this->context, '/music/two.flac'));
+        self::assertTrue($processor->rescanPath($this->context, '/music/Artist/Album/three.flac'));
+        self::assertSame([['/music/Artist/Album']], $sent, 'Only the album folder is rescanned during the run.');
+        $processor->endRun();
+        self::assertSame([['/music/Artist/Album'], ['/music']], $sent, 'The root folder once, at the run\'s end.');
+
+        $processor->rescanPath($this->context, '/music/four.flac');
+        self::assertSame([['/music/Artist/Album'], ['/music'], ['/music']], $sent, 'Outside a run it is sent at once.');
+    }
+
     /** A directory with a dot retains its own rescan scope. */
     public function testExistingDottedDirectoryIsNotTreatedAsAFile(): void
     {
