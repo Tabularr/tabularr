@@ -156,11 +156,14 @@ class TrashFileMover
      *
      * Every refusal is a returned per-file failure rather than a fatal one, because killing
      * the worker mid-batch would strand every other file in the job. `$folder` names the task
-     * that moves the file, which names the trash folder the file lands in.
+     * that moves the file, which names the trash folder the file lands in. A task that takes out
+     * only the files it finds to be of its kind, as Remove Release Leftover Files does, passes
+     * `$fromAnyFolder`, because a run on a whole library is what it is for and the run's folder
+     * then holds many titles.
      *
      * @return Result<string> The absolute trash target path on success.
      */
-    public function resolveTarget(string $realPath, TrashFolder $folder): Result
+    public function resolveTarget(string $realPath, TrashFolder $folder, bool $fromAnyFolder = false): Result
     {
         $trashFileResult = $this->trashPathProvider->planTrashFile($realPath, $folder)->log($this->resultHandler, __METHOD__);
         if ($trashFileResult->isFailure()) {
@@ -174,7 +177,7 @@ class TrashFileMover
             return Result::invalidArgumentFailure($this->explainMediaTypeRefusal($realPath), LogLevel::Error);
         }
 
-        $directory = $this->configuredDirectoryRefusal($realPath);
+        $directory = $fromAnyFolder ? null : $this->configuredDirectoryRefusal($realPath);
         if ($directory !== null) {
             return $directory;
         }

@@ -154,6 +154,18 @@ final class SiteTaskBlocksTest extends TestCase
         self::assertSame("\nIt has no options of its own.\n", $this->expand('options', 'aaaa0002'));
     }
 
+    /** A bound of one minute reads as one minute, as a bound of one second does. */
+    public function testARangeOfOneMinuteSaysMinute(): void
+    {
+        $data = self::catalog()->toArray();
+        $data['tasks']['aaaa0002']['options'] = [['key' => 'longest', 'label' => 'Longest Sample', 'type' => 'number', 'description' => 'A limit.', 'default' => 5, 'min' => 1, 'max' => 60, 'unit' => 'minutes']];
+
+        self::assertStringContainsString(
+            '| *Longest Sample* | 5 minutes | A limit. From 1 minute to 60 minutes. |',
+            (new TaskBlocks(new TaskCatalog($data)))->expand('<!-- task:options aaaa0002 -->')['markdown'],
+        );
+    }
+
     public function testAnOptionsWarningFollowsItsDescriptionBehindTheWarningIcon(): void
     {
         $data = self::catalog()->toArray();

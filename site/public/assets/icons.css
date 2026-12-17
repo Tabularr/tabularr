@@ -1,6 +1,6 @@
-/* Font Awesome Free 6.5.1 solid, cut by tools/site-icons/build.py to the 211 glyphs a page
+/* Font Awesome Free 6.5.1 solid, cut by tools/site-icons/build.py to the 213 glyphs a page
    of the website can show. Icons: CC BY 4.0. Font: SIL OFL 1.1. https://fontawesome.com/license/free
-   icons.woff2 sha256: 80897613c1f7901a90dff302da5ce30fc1fec82fc6f78e0be966e6d6c14440ff */
+   icons.woff2 sha256: 9f4ae98539d8ba7044d0a2423c80cf118e10542c8824d8d2298b35dc900167d7 */
 @font-face { font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-display: block; src: url("icons.woff2") format("woff2"); }
 /* stylelint-disable-next-line font-family-no-missing-generic-family-keyword -- a generic family would draw an icon's codepoint as a box. */
 .fa-solid { display: inline-block; font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-variant: normal; line-height: 1; text-rendering: auto; }
@@ -101,6 +101,7 @@
 .fa-flag-checkered::before { content: "\f11e"; }
 .fa-floppy-disk::before { content: "\f0c7"; }
 .fa-folder::before { content: "\f07b"; }
+.fa-folder-closed::before { content: "\e185"; }
 .fa-folder-minus::before { content: "\f65d"; }
 .fa-folder-open::before { content: "\f07c"; }
 .fa-folder-tree::before { content: "\f802"; }
@@ -113,6 +114,7 @@
 .fa-globe::before { content: "\f0ac"; }
 .fa-hammer::before { content: "\f6e3"; }
 .fa-hand-holding-heart::before { content: "\f4be"; }
+.fa-hand-sparkles::before { content: "\e05d"; }
 .fa-hard-drive::before { content: "\f0a0"; }
 .fa-hashtag::before { content: "\23"; }
 .fa-heading::before { content: "\f1dc"; }

@@ -31,7 +31,7 @@ final class TaskChoiceOptions
         'find'        => 'List files and seasons that match a condition, such as a high bitrate or mixed resolutions.',
         'fix'         => 'Repair containers, durations, and track statistics that players stumble on.',
         'general'     => 'Run the tasks that belong to no other type.',
-        'manage'      => 'Join and split video files.',
+        'manage'      => 'Join and split video files, move episodes into season folders, and remove release leftovers and empty folders.',
         'metadata'    => 'Tell media servers and players what your videos and music are, and keep the titles and summaries a media server shows.',
         'rename'      => 'Rebuild filenames and folder names from metadata, templates, or the media manager.',
         'report'      => "List what the library holds and what it has lost, with each title's IDs.",
@@ -49,6 +49,7 @@ final class TaskChoiceOptions
         'audio'       => 'Remove and repair the audio tracks in video files.',
         'convert'     => 'Change the container of video files to MKV or MP4.',
         'connections' => 'Tag titles and set their audio languages in your media managers, and ask your connections to rescan them.',
+        'manage'      => 'Move episodes into season folders, and remove empty folders.',
     ];
 
     /**

@@ -79,6 +79,7 @@ final class TaskOutputPreviewInventoryTest extends TestCase
         'EditSubtitleFiles'            => 'subtitle-file',
         'ImportFiles'                  => 'moved',
         'JoinVideoParts'               => 'parts',
+        'MoveEpisodesIntoSeasonFolders' => 'moved',
         'MoveFiles'                    => 'moved',
         'NameTracksFromMediaInfo'      => 'in-place',
         'RebuildFrameCountMetadata'    => 'replacement',
@@ -110,6 +111,8 @@ final class TaskOutputPreviewInventoryTest extends TestCase
         'DeleteTitle'          => "It moves a title's files to the trash and writes none.",
         'MoveToTrash'          => 'It moves files to the trash and writes none.',
         'RemovePlexmatchFiles' => 'It removes .plexmatch files and writes none.',
+        'RemoveEmptyTitleFolders' => 'It removes folders that hold no file and writes none.',
+        'RemoveReleaseLeftoverFiles' => 'It moves files to the trash and writes none.',
     ];
 
     /** Every task that writes files has a preview route or a reason it has none, and no other task is listed. */

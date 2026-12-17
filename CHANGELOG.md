@@ -73,6 +73,25 @@ All notable changes to this project are documented here. The format follows
   the size you choose, so players and devices that read no image beside the music still show it.
   Both sit under Metadata in Run Task, copy the audio byte for byte, keep every other tag, and can
   wait in Staged Files.
+- **Tasks — Remove Release Leftover Files moves the files a release brought that nothing reads to
+  the trash.** It takes a release's `.txt`, `.url`, `.exe`, `.lnk`, `.nzb`, `.torrent`, `.sfv`,
+  `.md5`, and `.par2` files, and a sample video no longer than Longest Sample, 5 minutes unless you
+  change it, that no Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby lists. An NFO file, a subtitle,
+  a picture, an audio file, a disc image, a playlist, and a file named after a video or a song beside
+  it always stay, because a player or a media manager reads them. You start it yourself, a schedule
+  or a trigger cannot, and a dry run lists each file with a check box first.
+- **Tasks — Remove Empty Title Folders removes series, season, and movie folders that hold no file.**
+  A folder that holds only the files Windows, macOS, or a NAS writes by itself, such as `Thumbs.db`,
+  `.DS_Store`, or `@eaDir`, counts as empty, and any other file keeps it. A folder changed in the last
+  two minutes stays while Skip Files in Use is on. Each media server gets a library scan of the folder
+  that held a removed one, and Sonarr and Radarr are not asked, because a rescan of a title whose
+  folder is gone makes the folder again while their Create Empty Folders setting is on.
+- **Tasks — Move Episodes into Season Folders moves each episode that sits loose in its series folder
+  into the folder of its season.** The episode keeps its file name and takes its subtitles and other
+  sidecars along. The folder the series already has for the season is used whatever its spelling, a
+  series Sonarr manages gets a new folder by the Season Folder Format, which follows Sonarr's own, and
+  a series Sonarr keeps with Use Season Folders off stays as it is. Sonarr rescans the series and each
+  media server gets a library scan of the series folder, never a metadata refresh.
 - **Tasks — Record File Checksums and Check Files Against Checksums find files damaged without a
   word.** Record File Checksums reads every byte of each video, audio, disc, and subtitle file and
   records its checksum with its size and modified time. Check Files Against Checksums reads each file

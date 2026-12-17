@@ -203,7 +203,7 @@ A launch is refused, with no job, when any of these holds:
 | The task implements `WritesNfoFiles` and Allow Tabularr to Write NFO Files is off, refused as "Write NFO Files cannot run, because Allow Tabularr to Write NFO Files is off in the NFO Files section of the Settings → Scanning page.", a dry run too. Run Task shows the sentence on the tile from `setting_refusal` | `TaskNfoPreflight`, which `bin/run.php` asks too |
 | The task writes files and Library Access is read only | `WritePolicy::isReadOnly()` |
 | A target lies outside every library and work folder, and Tasks Outside Libraries is off | `LibraryPathGuard` |
-| A task that takes files out of the library, Move to Trash or Delete Title, is given a folder that holds a library, or `run_all` | `LibraryPathGuard::pathsHoldingARoot()` and `everyLibraryRefusal()`, which `bin/run.php` asks for `--run-all` too |
+| A task that takes the files it is given out of the library, Move to Trash or Delete Title, is given a folder that holds a library, or `run_all`. Remove Release Leftover Files, which declares `removesOnlyWhatItFinds` because it takes out only the leftovers it finds among its files, is made for such a run | `TaskDefinition::refusesWholeLibraries()`, `LibraryPathGuard::pathsHoldingARoot()`, and `everyLibraryRefusal()`, which `bin/run.php` asks for `--run-all` too |
 | A target sits in a library the app may not write | `WritePolicy::verdictFor()` |
 | The folder a Copy or Move plan writes into is one the app may not write, such as a read-only library or a folder that runs programs at sign-in | `WritesIntoFolder`, asked of `WritePolicy::verdictFor()` and `AppFileBoundary::diskRefusal()` |
 | A target is a file a title tag safety policy protects, or is or sits in a protected title's folder | `TitleTagPolicyService::guardLaunch()`, which `bin/run.php` asks too |
@@ -248,6 +248,7 @@ never hold half.
 | Task | Files that move along |
 |---|---|
 | [Move Files](../site/content/manual/manage-tasks/move-files.md) | The video's sidecars, every file of a sidecar folder, and every file below a folder link it renames |
+| [Move Episodes into Season Folders](../site/content/manual/manage-tasks/move-episodes-into-season-folders.md) | The video's sidecars and every file of a sidecar folder, which `FollowingSidecars::planAlone()` finds for a video no plan names |
 | [Rename Files](../site/content/manual/manage-tasks/rename-files.md), [Rename from Template](../site/content/manual/rename-tasks/rename-from-template.md), and [Rename Files to Episode Order](../site/content/manual/rename-tasks/rename-files-to-episode-order.md) | The video's sidecars and every file of a sidecar folder |
 | [Shorten Long Paths for Windows](../site/content/manual/rename-tasks/shorten-long-paths-for-windows.md) | The video's sidecars and every file of a sidecar folder, and each sidecar the run lists claims itself again when its own item reports the rename, which `relocatedSource()` finds at its new path |
 | [Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md) | The later parts and every part's subtitles, which go to the trash |
@@ -2083,6 +2084,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md) | `join-video-parts` | `5819ec84` | `JoinVideoParts` |
 | [List Library File History](../site/content/manual/find-tasks/list-library-file-history.md) | `list-library-file-history` | `f40cb90c` | `ListLibraryFiles` |
 | [Lock Titles and Summaries in Media Servers](../site/content/manual/metadata-tasks/lock-titles-and-summaries-in-media-servers.md) | `lock-titles-and-summaries-in-media-servers` | `20c92dd9` | `LockMetadataInPlex` |
+| [Move Episodes into Season Folders](../site/content/manual/manage-tasks/move-episodes-into-season-folders.md) | `move-episodes-into-season-folders` | `1cd7fc9a` | `MoveEpisodesIntoSeasonFolders` |
 | [Move Files](../site/content/manual/manage-tasks/move-files.md) | `move-files` | `61183c70` | `MoveFiles` |
 | [Move to Trash](../site/content/manual/manage-tasks/move-to-trash.md) | `move-to-trash` | `cb0081ea` | `MoveToTrash` |
 | [Name Tracks from MediaInfo](../site/content/manual/edit-tasks/name-tracks-from-mediainfo.md) | `name-tracks-from-mediainfo` | `3294319a` | `NameTracksFromMediaInfo` |
@@ -2094,7 +2096,9 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Remove ASS Tags from SRT Files](../site/content/manual/subtitle-tasks/remove-ass-tags-from-srt-files.md) | `remove-ass-tags-from-srt-files` | `49f1f2b8` | `RemoveAssTagsFromSrtFiles` |
 | [Remove Audio in Other Languages](../site/content/manual/audio-tasks/remove-audio-in-other-languages.md) | `remove-audio-in-other-languages` | `3bb18fdb` | `RemoveNonEnglishAudio` |
 | [Remove Audio Tracks](../site/content/manual/audio-tasks/remove-audio-tracks.md) | `remove-audio-tracks` | `57ce6efd` | `RemoveAudioTracks` |
+| [Remove Empty Title Folders](../site/content/manual/manage-tasks/remove-empty-title-folders.md) | `remove-empty-title-folders` | `cc2632c1` | `RemoveEmptyTitleFolders` |
 | [Remove Image Tracks](../site/content/manual/edit-tasks/remove-image-tracks.md) | `remove-image-tracks` | `c4b90b07` | `RemoveImageTracks` |
+| [Remove Release Leftover Files](../site/content/manual/manage-tasks/remove-release-leftover-files.md) | `remove-release-leftover-files` | `c68ca265` | `RemoveReleaseLeftoverFiles` |
 | [Remove Subtitle Tracks](../site/content/manual/subtitle-tasks/remove-subtitle-tracks.md) | `remove-subtitle-tracks` | `8ee24614` | `RemoveSubtitleTracks` |
 | [Remove Subtitles in Other Languages](../site/content/manual/subtitle-tasks/remove-subtitles-in-other-languages.md) | `remove-subtitles-in-other-languages` | `5cf91dee` | `RemoveNonEnglishSubtitles` |
 | [Remove Words from Track Titles](../site/content/manual/edit-tasks/remove-words-from-track-titles.md) | `remove-words-from-track-titles` | `247a092a` | `CleanTrackTitles` |
@@ -2281,7 +2285,10 @@ to a script too, except that a script cannot declare `stagesOutput`.
    run's output. A staged output that a person accepts later is marked the same way, because
    Accept Staged Output writes the row of the file it installed once the library has that row.
    Declare `removesFiles` when the task takes its files out of the library and puts nothing made
-   from them in their place, which the Block Move to Trash safety policy refuses. A task that
+   from them in their place, which the Block Move to Trash safety policy refuses. Such a task is
+   refused a folder that holds a library and a run over every library, unless it also declares
+   `removesOnlyWhatItFinds`, because it takes out only the files it finds to be of its kind among
+   those it is given, as Remove Release Leftover Files does. A task that
    trashes another file to take its name calls `replacementRefusal()` first.
    `TaskRemovesFilesInventoryTest` holds both.
    Declare `movesFiles` when the task moves or deletes the files it is given and declares neither

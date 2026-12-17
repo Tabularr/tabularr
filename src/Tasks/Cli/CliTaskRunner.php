@@ -178,7 +178,7 @@ final class CliTaskRunner
                 ?? $this->connectionPreflight->refusal($definition)
                 ?? TaskNfoPreflight::refusal($definition, $this->config)
                 ?? $this->readOnlyRefusal($taskKey)
-                ?? ($definition->removesFiles() && $this->runOptions->isRunAll() ? LibraryPathGuard::everyLibraryRefusal($definition->getLabel()) : null);
+                ?? ($definition->refusesWholeLibraries() && $this->runOptions->isRunAll() ? LibraryPathGuard::everyLibraryRefusal($definition->getLabel()) : null);
             if ($refusal !== null) {
                 $this->logger->echo([$refusal]);
                 $this->logger->warning($refusal, LogCategory::forClass(self::class));

@@ -2866,6 +2866,108 @@
                 }
             ]
         },
+        "1cd7fc9a": {
+            "label": "Move Episodes into Season Folders",
+            "description": "Each episode that sits loose in its series folder is moved into the folder of its season, with its subtitles and other sidecars, and keeps its file name. Sonarr names a new season folder for a series it manages.",
+            "notice": "",
+            "category": "manage",
+            "labels": [
+                {
+                    "text": "Modifies",
+                    "tone": "neutral",
+                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Manage/MoveEpisodesIntoSeasonFolders.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": true,
+                "mutates_files": true,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": true,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "mutation"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [],
+                "file_types": [
+                    "@video"
+                ]
+            },
+            "options": [],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "ask_connections_to_rescan",
+                "rename_in_media_manager",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "skip_processed": false,
+                "include_extensions": [
+                    "@video"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "disc-tree",
+                "hidden",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "protected",
+                "read-only",
+                "gone",
+                "run-time-limit"
+            ],
+            "own_skips": [
+                {
+                    "reason": "The episode is already in a folder inside its series folder",
+                    "when": "The episode is no longer loose in its series folder, as when it was moved after the run listed it."
+                },
+                {
+                    "reason": "The file name gives no season",
+                    "when": "The file name gives no season, such as a name with an absolute number or an air date alone, so a season folder could change which episode a library scan reads it as."
+                },
+                {
+                    "reason": "Sonarr keeps this series without season folders",
+                    "when": "Use Season Folders is off for the series in Sonarr, which keeps its episodes in the series folder."
+                },
+                {
+                    "reason": "A file of the same name is already in the season folder",
+                    "when": "A file of the same name is already in the season folder. Nothing is overwritten."
+                },
+                {
+                    "reason": "In the season folder the file would read as another episode",
+                    "when": "In the season folder, a library scan would read the file as another season or other episodes than its name gives now."
+                }
+            ]
+        },
         "1d5e6e3f": {
             "label": "Set Audio Languages in Media Manager",
             "description": "The audio languages Sonarr or Radarr lists for each file are set to the ones MediaInfo reads.",
@@ -17380,6 +17482,157 @@
                 }
             ]
         },
+        "c68ca265": {
+            "label": "Remove Release Leftover Files",
+            "description": "Files a release brought that no player or media manager reads, such as .txt, .url, and .exe files and sample videos, are moved to the trash. NFO files, subtitles, pictures, and audio files stay.",
+            "notice": "",
+            "category": "manage",
+            "labels": [
+                {
+                    "text": "Modifies",
+                    "tone": "neutral",
+                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Manage/RemoveReleaseLeftoverFiles.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": true,
+                "mutates_files": true,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": true,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "mutation"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [],
+                "file_types": [
+                    "@video",
+                    "txt",
+                    "url",
+                    "website",
+                    "lnk",
+                    "exe",
+                    "bat",
+                    "cmd",
+                    "scr",
+                    "nzb",
+                    "torrent",
+                    "sfv",
+                    "md5",
+                    "sha1",
+                    "sha256",
+                    "par2",
+                    "srr",
+                    "srs",
+                    "diz"
+                ]
+            },
+            "options": [
+                {
+                    "key": "longest_sample_minutes",
+                    "label": "Longest Sample",
+                    "type": "number",
+                    "description": "A video named or filed as a sample is moved only when it is no longer than this, so an episode or a movie with the word sample in its name stays.",
+                    "default": 5,
+                    "min": 1,
+                    "max": 60,
+                    "unit": "minutes"
+                }
+            ],
+            "run_options": [
+                "dry_run",
+                "log_reasoning",
+                "skip_processed",
+                "check_file_use",
+                "file_source",
+                "delay_seconds",
+                "file_time_limit_seconds",
+                "run_time_limit_seconds",
+                "include_extensions",
+                "exclude_extensions",
+                "include_filenames",
+                "exclude_filenames",
+                "include_paths",
+                "exclude_paths",
+                "required_title_tags",
+                "excluded_title_tags",
+                "required_title_tag_mode",
+                "write_log_file"
+            ],
+            "run_defaults": {
+                "skip_processed": false,
+                "include_extensions": [
+                    "@video",
+                    "txt",
+                    "url",
+                    "website",
+                    "lnk",
+                    "exe",
+                    "bat",
+                    "cmd",
+                    "scr",
+                    "nzb",
+                    "torrent",
+                    "sfv",
+                    "md5",
+                    "sha1",
+                    "sha256",
+                    "par2",
+                    "srr",
+                    "srs",
+                    "diz"
+                ]
+            },
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "disc-tree",
+                "hidden",
+                "in-use",
+                "processed",
+                "filtered",
+                "outside-library",
+                "protected",
+                "read-only",
+                "gone",
+                "run-time-limit"
+            ],
+            "own_skips": [
+                {
+                    "reason": "Players and media managers read this kind of file",
+                    "when": "A player, a media server, or a media manager reads this kind of file, such as an NFO file, a subtitle, a picture, or an audio file, so it stays whatever Required Extensions says."
+                },
+                {
+                    "reason": "The file is named after a video or an audio file beside it",
+                    "when": "The file is named after a video or an audio file beside it, as the lyrics of a track are, so a player may read it."
+                },
+                {
+                    "reason": "The video is not named or filed as a sample",
+                    "when": "The video's name does not start or end with the word sample, and it is not in a Sample folder."
+                },
+                {
+                    "reason": "A media manager or a media server lists this video",
+                    "when": "Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby lists the video as one of its files, so it is no sample to them."
+                },
+                {
+                    "reason": "The video's length is not read yet",
+                    "when": "MediaInfo has not read the video yet, so its length cannot tell a sample from an episode or a movie."
+                },
+                {
+                    "reason": "The video is longer than Longest Sample",
+                    "when": "The video is longer than Longest Sample, so it may be an episode or a movie with the word sample in its name."
+                }
+            ]
+        },
         "c89a360c": {
             "label": "Edit Tracks",
             "description": "Audio, subtitle, and video tracks in MKV, MP4, and M4V files are reordered, removed, retagged, and given new flags. With Convert Unsupported Videos to MKV on, other videos are converted to MKV as they are edited.",
@@ -17672,6 +17925,79 @@
                 "read-only",
                 "gone",
                 "run-time-limit"
+            ]
+        },
+        "cc2632c1": {
+            "label": "Remove Empty Title Folders",
+            "description": "Series, season, and movie folders that hold no file are removed. A folder that holds a picture, an NFO file, a subtitle, or any other file stays.",
+            "notice": "",
+            "category": "manage",
+            "labels": [
+                {
+                    "text": "Modifies",
+                    "tone": "neutral",
+                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                }
+            ],
+            "scope": "user",
+            "class_file": "src/Tasks/User/Manage/RemoveEmptyTitleFolders.php",
+            "launch": {
+                "picker": true,
+                "requires_plan": false
+            },
+            "changes": {
+                "writes_files": true,
+                "mutates_files": true,
+                "stages_output": false,
+                "reversible": false,
+                "leaves_disc_trees_whole": false,
+                "resolves_sidecars": false,
+                "accepts_outside_library_paths": false,
+                "result_profile": "mutation"
+            },
+            "needs": {
+                "required_tools": [],
+                "tools_for": [],
+                "file_types": []
+            },
+            "options": [],
+            "run_options": [
+                "dry_run",
+                "check_file_use",
+                "run_time_limit_seconds",
+                "ask_connections_to_rescan",
+                "write_log_file"
+            ],
+            "run_defaults": [],
+            "presets": [],
+            "requires_one_of": [],
+            "skips": [
+                "not-found",
+                "hidden",
+                "in-use",
+                "outside-library",
+                "protected",
+                "read-only",
+                "gone",
+                "run-time-limit"
+            ],
+            "own_skips": [
+                {
+                    "reason": "The folder holds a file now",
+                    "when": "A file was put in the folder after the run listed it, or the folder holds one the run could not read past."
+                },
+                {
+                    "reason": "The folder is gone",
+                    "when": "The folder is gone, as when it was removed or renamed after the run listed it."
+                },
+                {
+                    "reason": "The folder changed in the last two minutes",
+                    "when": "Skip Files in Use is on and the folder changed in the last two minutes, so a program may be about to put a file in it."
+                },
+                {
+                    "reason": "The folder is a link",
+                    "when": "The folder is a link to a folder elsewhere, which this task leaves, because the folder it leads to may hold files of another place."
+                }
             ]
         },
         "cdcdeb71": {
