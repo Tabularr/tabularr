@@ -16,6 +16,7 @@ use App\Core\Process\ToolPathResolver;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Pipeline\Services\Mp4StreamCopy;
 
 /**
  * Writes a new copy of a video whose Dolby Vision data is converted to profile 8.1 or removed,
@@ -63,6 +64,7 @@ final class DolbyVisionRewriter
         private readonly ToolPathResolver $tools,
         private readonly CommandRunner $runner,
         private readonly OutputTempPathProvider $tempPaths,
+        private readonly Mp4StreamCopy $mp4StreamCopy,
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
     ) {}
@@ -459,6 +461,10 @@ final class DolbyVisionRewriter
                     '0:v:' . $videoIndex,
                     '-c',
                     'copy',
+                    // An MKV refuses the MP4's Dolby Vision sample entry, `dvh1`, so the copy
+                    // takes the plain HEVC one, as measured on lab guest 1396.
+                    '-tag:v',
+                    'hvc1',
                     '-f',
                     'matroska',
                     $alone->getValue(),
@@ -551,23 +557,27 @@ final class DolbyVisionRewriter
             'error',
             '-y',
             '-i',
-            $timed->getValue(),
-            '-i',
             $source,
+            '-i',
+            $timed->getValue(),
             '-map',
-            '0:v:0',
+            '1:v:0',
             '-map',
-            '1',
+            '0',
             '-map',
-            '-1:v:' . $stream->videoIndex,
+            '-0:v:' . $stream->videoIndex,
         );
         if ($stream->isTwoTracks()) {
-            $command = $command->with('-map', '-1:v:' . $stream->pictureVideoIndex());
+            $command = $command->with('-map', '-0:v:' . $stream->pictureVideoIndex());
         }
-        $command = $command->with('-map_metadata', '1', '-map_chapters', '1', '-c', 'copy')
+        $command = $command->with('-map_metadata', '0', '-map_chapters', '0', '-c', 'copy')
             ->withWhen($keepsDolbyVision, '-strict', 'unofficial', '-tag:v:0', 'dvh1')
             ->with($output->getValue());
-        $ran = $this->run($command, 'FFmpeg could not write the new MP4');
+        $prepared = $this->mp4StreamCopy->prepare($command, $source, pathinfo($source, PATHINFO_EXTENSION))->log($this->resultHandler, __METHOD__);
+        if ($prepared->isFailure()) {
+            return Result::commandFailure('Could not read the chapter tracks of the MP4')->withCause($prepared);
+        }
+        $ran = $this->run($prepared->getValue(), 'FFmpeg could not write the new MP4');
         $this->discard($timed->getValue());
 
         return $ran->isFailure() ? $ran : $output;
@@ -607,7 +617,17 @@ final class DolbyVisionRewriter
         );
         $plain = self::PLAIN_SAMPLE_ENTRIES[strtolower($this->codecTag($source, $stream->videoIndex))] ?? null;
         $command = $command->withWhen($container !== DolbyVisionContainer::Matroska && $plain !== null, '-tag:v:' . $stream->videoIndex, (string) $plain);
-        $ran = $this->run($command->with($output->getValue()), 'FFmpeg could not write the new file');
+        $command = $command->with($output->getValue());
+        if ($container === DolbyVisionContainer::Mpeg4) {
+            // An MP4's chapter text tracks are left out and its chapters written again, as every
+            // MP4 stream copy of Tabularr does, because the MOV writer refuses such a track.
+            $prepared = $this->mp4StreamCopy->prepare($command, $source, pathinfo($source, PATHINFO_EXTENSION))->log($this->resultHandler, __METHOD__);
+            if ($prepared->isFailure()) {
+                return Result::commandFailure('Could not read the chapter tracks of the MP4')->withCause($prepared);
+            }
+            $command = $prepared->getValue();
+        }
+        $ran = $this->run($command, 'FFmpeg could not write the new file');
         if ($ran->isFailure() && str_contains($this->runner->output(), 'dovi_rpu')) {
             return Result::dependencyFailure(self::NO_DOVI_RPU_FILTER)->withCause($ran);
         }
@@ -634,7 +654,8 @@ final class DolbyVisionRewriter
             stdoutOnly: true,
         );
 
-        return $ran->isFailure() ? '' : trim($this->runner->stdout());
+        // FFprobe's csv writer ends the value with a comma, as in `dvh1,`.
+        return $ran->isFailure() ? '' : trim($this->runner->stdout(), " \t\r\n,");
     }
 
     /**
