@@ -27,12 +27,12 @@ final class TaskMovesFilesInventoryTest extends TestCase
     private const array KEEPS_FILES_IN_PLACE = [
         'AddBlankForcedSubtitleTracks', 'CleanEmbeddedSubtitles', 'CleanSubtitleFiles', 'CleanTrackTitles', 'ConvertAssToSrt',
         'ConvertSubtitles', 'ConvertToMkv', 'ConvertToMp4', 'ConvertVttToSrt', 'CoverBurnedInSubtitles', 'EditSubtitleFiles', 'EditTracks',
-        'EmbedSubtitles', 'FixAssSubtitlePlayback', 'FixAudioDelay', 'FixEmbeddedSubtitles', 'FixIncompatibleAac', 'FixIsStreamable',
+        'EmbedCoverArtInMusicFiles', 'EmbedSubtitles', 'FixAssSubtitlePlayback', 'FixAudioDelay', 'FixEmbeddedSubtitles', 'FixIncompatibleAac', 'FixIsStreamable',
         'FixSubtitleFiles', 'NameTracksFromMediaInfo', 'RebuildFrameCountMetadata', 'RebuildTrackSizeMetadata', 'RemoveAssTagsFromEmbeddedSrt',
         'RemoveAssTagsFromSrtFiles', 'RemoveAudioTracks', 'RemoveImageTracks', 'RemoveNonEnglishAudio', 'RemoveNonEnglishSubtitles',
         'RemovePlexmatchFiles', 'RemoveSubtitleTracks', 'Remux', 'RepairDurationMismatch', 'RepairUnreadableContainers',
         'SetFileTitlesFromMediaTitles', 'SetLanguagesOfUndeterminedSubtitleTracks',
-        'SyncEmbeddedSubtitles', 'SyncSubtitleFiles', 'TrimSubtitlesToVideoDuration', 'WriteNfoFiles',
+        'SyncEmbeddedSubtitles', 'SyncSubtitleFiles', 'TrimSubtitlesToVideoDuration', 'WriteNfoFiles', 'WriteReplayGainTags',
     ];
 
     public function testEveryTaskThatChangesFilesIsOnTheListItDeclares(): void
