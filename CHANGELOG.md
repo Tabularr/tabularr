@@ -74,6 +74,14 @@ All notable changes to this project are documented here. The format follows
   without being read, and its row offers Record File Checksums to record it again. A renamed or
   moved file keeps its checksum. Read Speed Limit leaves a player its share of the disk, and Check
   Again After lets runs with a time limit work through a large library over several nights.
+- **Tasks — Find Low Bitrate for Resolution, Find Interlaced Videos, Find Duplicate Episode Files, and
+  Find Duplicate Movie Files.** Find Low Bitrate for Resolution lists videos whose bitrate is under the
+  lowest bitrate set for their resolution, with figures from Apple's streaming guidance for H.264 and a
+  smaller share of them for HEVC, AV1, and VP9, which you can change in its options. Find Interlaced
+  Videos lists videos that MediaInfo reads as interlaced, or as partly interlaced. Find Duplicate
+  Episode Files and Find Duplicate Movie Files list the files of an episode or a film that another file
+  holds too in the same picture, and leave out a copy at another resolution, in HDR beside SDR, or of
+  another edition, such as a director's cut, because you keep those on purpose.
 - **Tasks — Keep Tracks, Choose Parts, and Open in Edit Subtitles adjust more outputs that wait in
   Staged Files.** Keep Tracks, in the row's Outputs of Remove Audio Tracks, Remove Subtitle Tracks,
   Remove Audio in Other Languages, and Remove Subtitles in Other Languages, lists each track the task
@@ -561,6 +569,22 @@ All notable changes to this project are documented here. The format follows
   is named Middle English in the run's results when its file name or track says `enm`.
 
 ### Fixed
+
+- **Tasks — A staged split or join that a person adjusts is never lost when the new run fails.**
+  Adjust Cuts and Choose Parts with Install at Once, and Run Again with Other Options on a split or a
+  join that installs at once, now leave the output that waits in Staged Files as it was until the
+  new output is in place, where an install that failed, such as one that found a part's file name
+  taken, sent the waiting output to the trash. Run Again on a split that stopped while it installed
+  keeps its row while the question about a library's first scan waits.
+- **Tasks — A split installed at once names the original's file that stayed in the folder.** When the
+  trash does not take a file of the original, such as its subtitle, the run's row now says "Not moved
+  to the trash" with the file name, as a join's row does, where it said only how many parts it made.
+- **UI — Episode Cuts no longer slows the file menu.** The file menu asks for the one file's waiting
+  split, where it read every output waiting in Staged Files on each open, which took 0.9 seconds and
+  ran out of memory with 20,000 outputs waiting.
+- **UI — Back in Edit Subtitles asks before it drops your edits.** On a step that holds choices,
+  edits, an undone change, or edited cues, *Back* asks *Discard your edits?* as closing does, where it
+  went back to the list and dropped them.
 
 - **Library — Get Recent Changes from Managers and Servers ends With errors when a media server
   does not answer.** A run in which Plex, Jellyfin, or Emby did not answer some of the requests for

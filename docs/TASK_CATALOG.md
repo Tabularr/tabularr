@@ -95,6 +95,9 @@ what MediaInfo does not store, or asks a media manager, and each one appears in 
 | `find-mixed-*` | Visible | Computes group comparisons and custom result columns. |
 | `find-tracks-longer-than-video` | Visible | Compares the duration of each audio track, each subtitle track, or both, as Tracks to Compare chooses, with the longest video track and records the longest overrun. |
 | `find-audio-start-offsets`, `find-video-start-offsets` | Visible | Reads start timestamps directly from container metadata. |
+| `find-low-bitrate-for-resolution` | Visible | Works out each video's bitrate, from the track or the whole file, and compares it with a lowest bitrate for its resolution and its codec's share of it, which no one filter can hold for every resolution and codec at once. |
+| `find-interlaced-videos` | Visible | Reads the scan type of the main video stream, never a cover image, and names the order of the fields. |
+| `find-duplicate-episode-files`, `find-duplicate-movie-files` | Visible | Compare each file with the other live videos of its episode or film, part by part, and tell a version at another resolution or dynamic range, or a film's other edition, from a duplicate. |
 | `find-untracked-episode-files` | Visible | Compares filesystem files with Sonarr's records. |
 | `find-upgradable-format-score` | Visible | Queries media-manager profiles and calculates upgrade scores. |
 | `show-custom-format-score` | Visible | Reads each file's custom format score and the formats behind it from Sonarr or Radarr. |

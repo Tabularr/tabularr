@@ -226,6 +226,35 @@ final class StagedOutputHolderTest extends TestCase
         self::assertSame(3, $recorded);
     }
 
+    /**
+     * A run that replaces a staged output and installs its own at once leaves the old row as it is
+     * before the install, because an install that fails would otherwise take the person's waiting
+     * output with it. The install goes ahead without a record, and the old row goes once the new
+     * output is in place, {@see testAnInstallInPlaceOfAStagedOutputRetiresIt()}.
+     */
+    public function testAReplacingRunLeavesTheOldRowUntilItsInstallIsDone(): void
+    {
+        [$split, $source] = $this->stagedSplit();
+        $replacement = $this->createMock(StagedReplacement::class);
+        $replacement->method('replacedFor')->willReturn($this->oldRow($source));
+        $replacement->expects($this->never())->method('retire');
+        $repository = $this->createMock(StagedOutputRepository::class);
+        $repository->expects($this->never())->method('stage');
+        $item = new TaskRunFile($source);
+        $item->setDbIdentityResolver(static fn(): array => ['media_file_id' => 1]);
+
+        putenv('TASK_JOB_ID=9');
+        putenv('TASK_ID=split');
+        try {
+            $recorded = $this->holder($repository, self::createStub(StagedOutputNotifier::class), $replacement)->recordBeforeInstall($split->stagedFiles, $item, null);
+        } finally {
+            putenv('TASK_JOB_ID');
+            putenv('TASK_ID');
+        }
+
+        self::assertNull($recorded);
+    }
+
     /** A run without a job has no row to record under, so its install goes ahead without one. */
     public function testARunWithoutAJobRecordsNothing(): void
     {
