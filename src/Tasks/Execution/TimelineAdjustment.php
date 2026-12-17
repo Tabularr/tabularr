@@ -176,9 +176,11 @@ class TimelineAdjustment
     private function waitingTimelineRow(int $mediaFileId): Result
     {
         // Each task that offers a timeline is asked for the file's own row, because the menu asks
-        // on every open, and reading every waiting row took 0.9 s with 20,000 rows waiting.
+        // on every open, and reading every waiting row took 0.9 s with 20,000 rows waiting. Only a
+        // task whose first adjustment is a timeline is asked, because Episode Cuts belongs to a
+        // split, while a join, whose Trim at the Joins comes after Choose Parts, has no place here.
         foreach ($this->taskRegistry->all() as $definition) {
-            if ($definition->stagedAdjustment()?->kind !== StagedAdjustmentKind::Timeline) {
+            if (($definition->stagedAdjustments()[0] ?? null)?->kind !== StagedAdjustmentKind::Timeline) {
                 continue;
             }
             $found = $this->stagedOutputs->findWaitingFor($definition->getKey(), $mediaFileId)->log($this->resultHandler, __METHOD__);
