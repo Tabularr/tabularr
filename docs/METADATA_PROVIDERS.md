@@ -596,8 +596,10 @@ title steps 1 to 6 anchor, so a title a source identified since leaves the list.
 a `user` match through `MetadataProviderMatchDecisions` and queues the folder's Get Latest from the
 provider. The launch carries the title's ID and folder in the scan's `decided_titles` option, which
 is engine plumbing as `scan_gates` is, and the scan ends by asking `ProviderTextRefresh` to have each
-media server that takes the Tabularr Metadata Provider's text for that title refresh it, through
-`MediaServerNotifier::refreshTitleFor()`, so the server shows the text of the new match. The
+media server that takes the Tabularr Metadata Provider's text for that title send a metadata
+refresh of that title's own items by their IDs on the server, through
+`MediaServerProviderSetup::refreshItems()`, so the server shows the text of the new match. It is
+never a library scan with `force=1` and never a metadata refresh of a library. The
 notice names the record and the title with their years, says which servers refresh the title,
 and says when a server's own IDs for the title name another record, because the provider's text
 follows the server's match and only the server's Fix Match changes it. Each ID the page lists

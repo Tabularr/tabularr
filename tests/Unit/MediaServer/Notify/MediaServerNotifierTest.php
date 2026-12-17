@@ -42,10 +42,9 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 #[AllowMockObjectsWithoutExpectations]
 final class MediaServerNotifierTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
     /** What the record of sent requests holds for a library scan of a whole Plex section. */
     private const string WHOLE_SECTION = 'the whole section';
-
-    use CreatesTemporaryDirectories;
 
     /** Real lock files, because they are what carries the gap between task workers. */
     private string $pacingDirectory;

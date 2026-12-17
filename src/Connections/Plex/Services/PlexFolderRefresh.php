@@ -18,8 +18,8 @@ use App\MediaServer\Notify\MediaServerSender;
  * Sends every request Tabularr makes that Plex scan or refresh one folder of a library, through
  * {@see LibraryFolderGuard}, so none of them reads a whole library.
  *
- * Every request is the plain scan of the folder, never `force=1`, which Plex turns into a refresh
- * of every item in the section. The folders are the locations {@see PlexSectionIndex} reads for
+ * Every request is a library scan of the folder, never `force=1`, which Plex turns into a metadata
+ * refresh of every item in the section. The folders are the locations {@see PlexSectionIndex} reads for
  * every section of the server, and a scan of a path that is or holds one of them is not sent unless
  * a person asked for the rescan. Each request left out is logged with its path and the
  * work that asked for it. A client that builds its requests before it sends them asks

@@ -23,11 +23,12 @@ use App\MediaServer\Plexmatch\PlexmatchShow;
 use Override;
 
 /**
- * Plex's side of the `.plexmatch` files. A plain scan of the series folder takes an added line, a
- * changed line, and an emptied file, and lists each file under the episode its line gives (Plex
- * 1.43.6.11212, 2026-12-16). A forced scan gave the same and refreshed every show of the section, so
- * it is never sent. The scan leaves through {@see PlexFolderRefresh}, so a series folder that is a
- * library's own folder, or holds one, is not scanned.
+ * Plex's side of the `.plexmatch` files. A library scan of the series folder takes an added line,
+ * a changed line, and an emptied file, and lists each file under the episode its line gives (Plex
+ * 1.43.6.11212, 2026-12-16). A forced library scan gave the same and queued a metadata refresh of
+ * every show of the section, so it is never sent. The library scan leaves through
+ * {@see PlexFolderRefresh}, so a series folder that is a library's own folder, or holds one, is not
+ * scanned.
  */
 final class PlexPlexmatchReader implements PlexmatchReader
 {

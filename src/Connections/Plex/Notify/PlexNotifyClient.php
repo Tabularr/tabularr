@@ -21,7 +21,7 @@ use App\MediaServer\Notify\MediaServerSender;
  * Tells Plex that directories changed, with one plain scan per changed directory and section that
  * contains it. Plex has no change kind, so a deletion is a scan too. No request is forced, because
  * Plex turns `force=1` with a path into a metadata refresh of every item in the section: one forced
- * scan of a show's folder refreshed all 230 shows of a lab library (Plex 1.43.6.11212, 2026-12-16).
+ * library scan of a show's folder refreshed all 230 shows of a lab library (Plex 1.43.6.11212, 2026-12-16).
  * A folder the app moved or renamed reads right after the plain scan once its modified time is new,
  * which {@see \App\Core\Files\FolderTimes} sets before the request is sent.
  *
