@@ -32,7 +32,7 @@ A player and a media server read a subtitle track's language from its tag. A tra
 7. For an MKV, it writes each language into the file's header with mkvpropedit, where the file stands.
 8. For an MP4 or an M4V, it writes a new file with FFmpeg that copies every track and carries the new languages, and installs it in the original's place.
 
-The task monitor's line says "Set the language of 2 subtitle tracks", with a tag for each track, such as "Track 3: English", and a line for each track it left.
+The task monitor's line says "Set the language of 2 subtitle tracks", with a tag for each track, such as "Subtitle 1: English", and a line for each track it left.
 
 ### Undo
 
@@ -86,8 +86,8 @@ The text tells a language, not a region, so a track in Brazilian Portuguese is t
 
 | Track | What it holds | After the run |
 |---|---|---|
-| Track 2, SRT | English dialogue | Tagged English |
-| Track 3, SRT | 8 lines of French signs | Keeps `und`, with "Tabularr is not sure which language the text is in, because there is too little text to tell. It reads most like French." |
-| Track 4, PGS | English pictures | Keeps `und`, with "Track 4 is a picture subtitle (PGS), which has no text to read, so it stays undetermined." |
+| Subtitle 1, SRT | English dialogue | Tagged English |
+| Subtitle 2, SRT | 8 lines of French signs | Keeps `und`, with "Subtitle 2: Tabularr is not sure which language the text is in, because there is too little text to tell. It reads most like French." |
+| Subtitle 3, PGS | English pictures | Keeps `und`, with "Subtitle 3 is a picture subtitle (PGS), which has no text to read, so it stays undetermined." |
 
 The task monitor's line says "Set the language of 1 subtitle track".

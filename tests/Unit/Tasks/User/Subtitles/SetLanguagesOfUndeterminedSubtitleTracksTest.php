@@ -77,7 +77,7 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
         self::assertSame([['track' => '9001', 'language' => 'en']], $this->mkvLanguages);
         self::assertSame([], $this->ffmpegLanguages);
         self::assertSame('Set the language of 1 subtitle track', $outcome->report?->summary);
-        self::assertSame(['Track 2: English'], self::tags($outcome));
+        self::assertSame(['Subtitle 2: English'], self::tags($outcome));
     }
 
     /**
@@ -134,7 +134,7 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
         self::assertTrue($outcome->isSkipped());
         self::assertSame('Every undetermined subtitle track is a picture subtitle, which has no text to read', $outcome->report?->summary);
         self::assertSame([
-            'Track 4 is a picture subtitle (PGS), which has no text to read, so it stays undetermined.',
+            'Subtitle 4 is a picture subtitle (PGS), which has no text to read, so it stays undetermined.',
             'To choose a language, select the video and open Edit Tracks.',
         ], self::lines($outcome));
         self::assertSame([], $this->mkvLanguages);
@@ -147,7 +147,7 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
 
         self::assertTrue($outcome->isSkipped());
         self::assertSame('Tabularr is not sure of the language of any undetermined subtitle track', $outcome->report?->summary);
-        self::assertStringStartsWith('Track 3: Tabularr is not sure which language the text is in, because there is too little text to tell.', self::lines($outcome)[0] ?? '');
+        self::assertStringStartsWith('Subtitle 3: Tabularr is not sure which language the text is in, because there is too little text to tell.', self::lines($outcome)[0] ?? '');
         self::assertSame([], $this->mkvLanguages);
     }
 
@@ -163,8 +163,8 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
         self::assertSame([['track' => '9001', 'language' => 'en']], $this->mkvLanguages);
         $lines = self::lines($outcome);
         self::assertCount(3, $lines);
-        self::assertStringStartsWith('Track 4 is a picture subtitle (PGS)', $lines[0]);
-        self::assertStringStartsWith('Track 3: Tabularr is not sure', $lines[1]);
+        self::assertStringStartsWith('Subtitle 4 is a picture subtitle (PGS)', $lines[0]);
+        self::assertStringStartsWith('Subtitle 3: Tabularr is not sure', $lines[1]);
         self::assertSame('To choose a language Tabularr left, select the video and open Edit Tracks.', $lines[2]);
     }
 
@@ -273,6 +273,7 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
         $track = new SubtitleTrack();
         $track->setId($id);
         $track->setStreamOrder($id);
+        $track->setSourcePosition($id - 1, 4);
         $track->setUid($uid);
         $track->setLanguage($language);
         $track->setExtension($extension);

@@ -454,10 +454,14 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
         return strtolower($taskRunFile->getExtension()) === 'mkv';
     }
 
-    /** A track as the result names it, such as "Track 3", by the ID mkvmerge gives it. */
+    /**
+     * A track as the result names it, by its place among the video's subtitles, such as
+     * "Subtitle 2", as Name Tracks from MediaInfo names tracks, because mkvmerge and FFmpeg number
+     * a track differently.
+     */
     private static function trackName(SubtitleTrack $track): string
     {
-        return 'Track ' . $track->getId();
+        return 'Subtitle ' . (($track->getSourceKindOrder() ?? $track->getId()) + 1);
     }
 
     /** The format of a picture subtitle as a person knows it, such as PGS for a track mkvmerge writes as a SUP file. */
