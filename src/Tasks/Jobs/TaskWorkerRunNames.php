@@ -11,7 +11,8 @@ use App\Tasks\Execution\TaskRegistry;
 /**
  * Names the run each task worker process holds, from the run rows, for the memory panel's
  * worker rows. The task's name comes from the run's task key, so a retired task keeps the name
- * its key was issued to, and a key no task ever had leaves the run's number alone.
+ * its key was issued to, a script switched off while its run goes on keeps its own, and a key no
+ * task or script ever had leaves the run's number alone.
  */
 final readonly class TaskWorkerRunNames implements TaskWorkerRuns
 {
@@ -51,10 +52,30 @@ final readonly class TaskWorkerRunNames implements TaskWorkerRuns
                 $descriptions[$pid] = 'between runs';
                 continue;
             }
-            $name = $this->taskRegistry->labelFor($run['taskKey']);
+            $name = $this->nameOf($run['taskKey']);
             $descriptions[$pid] = $name === '' ? 'run #' . $run['id'] : $name . ' (run #' . $run['id'] . ')';
         }
 
         return $descriptions;
+    }
+
+    /**
+     * The task's name, a retired task's marked as retired, or the name of a person's script that
+     * was switched off or removed while its run goes on, as the task history names it, and an
+     * empty string for a key that neither a task nor a script ever had.
+     */
+    private function nameOf(string $taskKey): string
+    {
+        $name = $this->taskRegistry->labelFor($taskKey);
+        if ($name !== '') {
+            return $name;
+        }
+        foreach ($this->taskRegistry->declaredScripts() as $definition) {
+            if ($definition->getKey() === $taskKey) {
+                return $definition->getLabel();
+            }
+        }
+
+        return '';
     }
 }

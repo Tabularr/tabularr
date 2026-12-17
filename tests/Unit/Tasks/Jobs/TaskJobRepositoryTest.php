@@ -166,6 +166,40 @@ final class TaskJobRepositoryTest extends TestCase
     }
 
     /**
+     * A run of a person's script task that was switched off or removed while it runs keeps the
+     * script's name, as the task history names it, and only a key that neither a task nor a
+     * script ever had leaves the run's number alone.
+     */
+    public function testARunOfAScriptSwitchedOffKeepsTheScriptsName(): void
+    {
+        $script = TaskRegistry::fromAttribute('Tabularr\\ScriptTasks\\FindBig', new \App\Tasks\Contracts\Task(key: 'a1b2c3d4', label: 'Find Big Files', writesFiles: false, category: 'find', mutatesFiles: false), 'find-big.php');
+        // The registry of a process whose script tasks hold the script as declared and not switched on.
+        $registry = new class ($script) extends TaskRegistry {
+            public function __construct(private readonly \App\Tasks\Execution\Models\TaskDefinition $script)
+            {
+                parent::__construct();
+            }
+
+            #[\Override]
+            public function declaredScripts(): array
+            {
+                return [$this->script];
+            }
+        };
+        $this->db->exec('DELETE FROM jobs');
+        $this->db->exec("INSERT INTO jobs (id, task_key, status, worker_pid) VALUES
+            (47001, 'a1b2c3d4', 'running', 801),
+            (47002, 'e5f6a7b8', 'running', 802)");
+
+        $names = new \App\Tasks\Jobs\TaskWorkerRunNames($this->repo, $registry, new \App\Core\Utils\ResultHandler(self::createStub(LoggerInterface::class)));
+
+        self::assertSame([
+            801 => 'Find Big Files (run #47001)',
+            802 => 'run #47002',
+        ], $names->describe([801 => 47001, 802 => 47002]));
+    }
+
+    /**
      * On Windows the start of a worker reports no process ID, so a run's row names its worker only
      * once the worker has started and recorded itself. Until then the worker is named by the run its
      * command line names, while that run has not ended and no other worker holds it, rather than
