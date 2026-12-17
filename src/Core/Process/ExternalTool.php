@@ -28,6 +28,7 @@ enum ExternalTool: string
     case MkvExtract  = 'mkvextract';
     case MkvPropEdit = 'mkvpropedit';
     case DoviTool    = 'dovi_tool';
+    case Tesseract   = 'tesseract';
 
     /**
      * The `store => file` settings key holding an absolute path for this tool.
@@ -48,6 +49,7 @@ enum ExternalTool: string
             self::MkvExtract  => 'tools.mkvextract_path',
             self::MkvPropEdit => 'tools.mkvpropedit_path',
             self::DoviTool    => 'tools.dovi_tool_path',
+            self::Tesseract   => 'tools.tesseract_path',
         };
     }
 
@@ -59,7 +61,7 @@ enum ExternalTool: string
     {
         return match ($this) {
             self::MkvMerge, self::MkvExtract, self::MkvPropEdit => true,
-            self::Ffmpeg, self::Ffprobe, self::MediaInfo, self::DoviTool => false,
+            self::Ffmpeg, self::Ffprobe, self::MediaInfo, self::DoviTool, self::Tesseract => false,
         };
     }
 
@@ -80,6 +82,7 @@ enum ExternalTool: string
             self::MkvExtract  => 'mkvextract',
             self::MkvPropEdit => 'mkvpropedit',
             self::DoviTool    => 'dovi_tool',
+            self::Tesseract   => 'Tesseract',
         };
     }
 
@@ -100,6 +103,7 @@ enum ExternalTool: string
             self::MkvExtract  => 'Subtitle and audio tracks are extracted from an MKV without re-encoding.',
             self::MkvPropEdit => 'MKV track flags, titles, and languages are edited in place without remuxing.',
             self::DoviTool    => 'Dolby Vision profile 7 videos are converted to profile 8.1.',
+            self::Tesseract   => 'Picture subtitles, such as those of a Blu-ray, are read as text.',
         };
     }
 
@@ -111,6 +115,7 @@ enum ExternalTool: string
             self::MediaInfo => 'https://mediaarea.net/en/MediaInfo/Download',
             self::MkvMerge, self::MkvExtract, self::MkvPropEdit => 'https://mkvtoolnix.download/downloads.html',
             self::DoviTool => 'https://github.com/quietvoid/dovi_tool/releases',
+            self::Tesseract => 'https://tesseract-ocr.github.io/tessdoc/Installation.html',
         };
     }
 
@@ -122,6 +127,7 @@ enum ExternalTool: string
             self::MediaInfo => 'MediaInfo',
             self::MkvMerge, self::MkvExtract, self::MkvPropEdit => 'MKVToolNix',
             self::DoviTool => 'dovi_tool',
+            self::Tesseract => 'Tesseract',
         };
     }
 

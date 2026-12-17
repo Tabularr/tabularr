@@ -113,8 +113,8 @@ final class ToolInventory
         return new ToolInstallStatus(
             package: $package,
             installedVersion: $installedVersion,
-            availableVersion: $download->version,
-            downloadBytes: $download->bytes,
+            availableVersion: $download === null ? '' : $download->version,
+            downloadBytes: $download === null ? 0 : $download->bytes,
             resolvedPath: $resolved,
             missingTools: $missing,
             runsManagedCopy: $resolved !== null && $managed,

@@ -195,6 +195,7 @@ final class SettingsSearchKeywords
             'tools.mkvextract_path' => ['mkvtoolnix'],
             'tools.mkvpropedit_path' => ['mkvtoolnix'],
             'tools.dovi_tool_path' => ['dolby vision'],
+            'tools.tesseract_path' => ['ocr', 'picture subtitles', 'pgs'],
             'external-tools' => ['installed tools', 'missing tools', 'tool version'],
         ],
         'database' => [

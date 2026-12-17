@@ -12,7 +12,10 @@ use App\Core\Platform\HostPlatform;
  * FFmpeg, MediaInfo, and MKVToolNix are pinned for Windows x64 only. dovi_tool is pinned for
  * every system Tabularr runs on, Windows x64, Linux on x86_64 and arm64, and macOS, because no
  * distribution or Homebrew core carries it, so {@see self::offersOnThisHost()} answers per
- * package.
+ * package. Tesseract is pinned for no system, because its project and the builds it links to
+ * publish Windows installers only, which the bundled 7-Zip cannot unpack and which Tabularr does
+ * not run, and every other system's own packages carry it. Its language models are pinned in
+ * {@see OcrModelCatalog}.
  *
  * Each entry names an immutable, version-specific URL and the SHA-256 of the bytes at it.
  * FFmpeg's hash matches the GitHub release asset's own `digest` field, and MKVToolNix's
@@ -66,12 +69,15 @@ class ToolDownloadCatalog
     }
 
     /**
-     * Whether this machine can install the package from this catalog: every package on
-     * Windows, and dovi_tool alone on Linux on x86_64 or arm64 and on macOS, where the
-     * package manager provides the others.
+     * Whether this machine can install the package from this catalog: every package but
+     * Tesseract on Windows, and dovi_tool alone on Linux on x86_64 or arm64 and on macOS, where
+     * the package manager provides the others.
      */
     public function offersOnThisHost(ToolPackage $package): bool
     {
+        if ($package === ToolPackage::Tesseract) {
+            return false;
+        }
         if ($this->platform->isWindows()) {
             return true;
         }
@@ -102,13 +108,17 @@ class ToolDownloadCatalog
     {
         $downloads = [];
         foreach (ToolPackage::cases() as $package) {
-            $downloads[$package->value] = $this->for($package);
+            $download = $this->for($package);
+            if ($download !== null) {
+                $downloads[$package->value] = $download;
+            }
         }
 
         return $downloads;
     }
 
-    public function for(ToolPackage $package): ToolDownload
+    /** The pinned artifact of the package, or null for Tesseract, which no system downloads from here. */
+    public function for(ToolPackage $package): ?ToolDownload
     {
         return match ($package) {
             // GyanD/codexffmpeg is gyan.dev's own release repository, serving the same
@@ -165,6 +175,7 @@ class ToolDownloadCatalog
             ),
 
             ToolPackage::DoviTool => $this->doviTool(),
+            ToolPackage::Tesseract => null,
         };
     }
 

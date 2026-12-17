@@ -13,15 +13,21 @@ use App\Core\Process\ToolAvailability;
 use App\Core\Process\ToolLocator;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
+use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\System\InstallExternalToolsSystemTask;
+use App\Tools\Provisioning\HostDistribution;
 use App\Tools\Provisioning\HostPackage;
 use App\Tools\Provisioning\HostPackageManager;
 use App\Tools\Provisioning\InstallInstruction;
+use App\Tools\Provisioning\OcrModel;
+use App\Tools\Provisioning\OcrModelCatalog;
+use App\Tools\Provisioning\OcrModels;
+use App\Tools\Provisioning\OcrModelSet;
 use App\Tools\Provisioning\ToolInstallState;
 use App\Tools\Provisioning\ToolInstallStatus;
 use App\Tools\Provisioning\ToolInventory;
@@ -30,6 +36,7 @@ use App\Web\Config\Icon;
 use App\Web\Config\SettingsPage;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
+use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\TaskLaunchNotice;
@@ -58,6 +65,8 @@ final class SettingsToolsController
         private readonly ByteFormatter       $byteFormatter,
         private readonly HostPackageManager  $packageManager,
         private readonly TaskRegistry $taskRegistry,
+        private readonly OcrModels $ocrModels,
+        private readonly OcrModelCatalog $ocrModelCatalog,
     ) {}
 
     /**
@@ -331,7 +340,90 @@ final class SettingsToolsController
             'instruction'     => $this->missingToolsInstruction($statuses),
             'emptyPrograms'   => $this->emptyPrograms($statuses),
             'reinstallInstruction' => $this->reinstallInstruction($statuses),
+            'ocrRows'         => $this->ocrRows($statuses),
         ]));
+    }
+
+    /**
+     * The rows of Tesseract and of the other subtitle languages, which every system shows, because
+     * Tabularr downloads the language models itself on every system. Tesseract's program comes from
+     * the system, so its row says how to install it where it does not run, and its button installs
+     * its English model. A badge is a tone, an icon, a text, and its attributes.
+     *
+     * @param list<ToolInstallStatus> $statuses
+     * @return list<array{package: string, label: string, badge: array{0: BadgeTone, 1: Icon, 2: string, 3: array<string, string>}, desc: string, instruction: ?InstallInstruction, actionable: bool, size: string, homepageUrl: string}>
+     */
+    private function ocrRows(array $statuses): array
+    {
+        $program = null;
+        foreach ($statuses as $status) {
+            if ($status->package === ToolPackage::Tesseract) {
+                $program = $status;
+            }
+        }
+        $runs = $program !== null && $program->isRunnable();
+        $emptied = $program !== null && !$runs && self::onlyEmptied($program);
+        $english = $this->ocrModels->setInstalled(OcrModelSet::English);
+        $others = $this->ocrModels->setInstalled(OcrModelSet::OtherLanguages);
+        $runsFrom = $runs && $program->resolvedPath !== null ? ['data-tooltip' => 'Runs from ' . $program->resolvedPath] : [];
+
+        $badge = match (true) {
+            $emptied => [BadgeTone::Warning, Icon::StatusWarning, 'Not available', []],
+            !$runs => [BadgeTone::Info, Icon::StatusInfo, 'Not installed', []],
+            !$english => [BadgeTone::Info, Icon::StatusInfo, 'English model not installed', $runsFrom],
+            default => [BadgeTone::Success, Icon::ActionSucceeded, 'Ready', $runsFrom],
+        };
+        $instruction = null;
+        $desc = '';
+        if ($emptied) {
+            $desc = $program->emptyTools === [] ? '' : ToolAvailability::emptyProgramsSentence($program->emptyTools);
+            $instruction = $this->packageManager->distribution === \App\Tools\Provisioning\HostDistribution::Windows
+                ? self::windowsTesseractInstruction()
+                : $this->packageManager->reinstallInstruction([HostPackage::Tesseract]);
+        } elseif (!$runs) {
+            $desc = 'Optional. Convert Embedded Picture Subtitles to SRT Files needs it.';
+            $instruction = $this->packageManager->distribution === \App\Tools\Provisioning\HostDistribution::Windows
+                ? self::windowsTesseractInstruction()
+                : $this->packageManager->instruction([HostPackage::Tesseract]);
+        }
+
+        return [
+            [
+                'package' => OcrModelSet::English->value,
+                'label' => OcrModelSet::English->label(),
+                'badge' => $badge,
+                'desc' => $desc,
+                'instruction' => $instruction,
+                'actionable' => !$english,
+                'size' => $this->byteFormatter->format($this->ocrModelCatalog->bytes(OcrModelSet::English)),
+                'homepageUrl' => ToolPackage::Tesseract->homepageUrl(),
+            ],
+            [
+                'package' => OcrModelSet::OtherLanguages->value,
+                'label' => OcrModelSet::OtherLanguages->label(),
+                'badge' => $others
+                    ? [BadgeTone::Success, Icon::ActionSucceeded, 'Ready, installed by Tabularr ' . OcrModelCatalog::VERSION, []]
+                    : [BadgeTone::Info, Icon::StatusInfo, 'Not installed', []],
+                'desc' => $others ? '' : 'Optional. Reads picture subtitles in ' . \App\Core\Utils\ListWords::joined(array_map(
+                    static fn(\App\Tools\Provisioning\OcrModel $model): string => $model->language,
+                    $this->ocrModelCatalog->set(OcrModelSet::OtherLanguages),
+                )) . '.',
+                'instruction' => null,
+                'actionable' => !$others,
+                'size' => $this->byteFormatter->format($this->ocrModelCatalog->bytes(OcrModelSet::OtherLanguages)),
+                'homepageUrl' => 'https://github.com/tesseract-ocr/tessdata_best',
+            ],
+        ];
+    }
+
+    /**
+     * How a person installs Tesseract's program on Windows, where its project publishes only an
+     * installer, which Tabularr does not run. The installer puts it in Program Files, where
+     * Tabularr looks for it.
+     */
+    private static function windowsTesseractInstruction(): InstallInstruction
+    {
+        return new InstallInstruction('Install the program with', ['winget install UB-Mannheim.TesseractOCR'], '');
     }
 
     /**
@@ -361,7 +453,7 @@ final class SettingsToolsController
     {
         $emptied = [];
         foreach ($statuses as $status) {
-            $hostPackage = HostPackage::forToolPackage($status->package);
+            $hostPackage = $status->package->isMediaTool() ? HostPackage::forToolPackage($status->package) : null;
             if ($hostPackage !== null && !$status->isRunnable() && self::onlyEmptied($status)) {
                 $emptied[] = $hostPackage;
             }
@@ -394,7 +486,7 @@ final class SettingsToolsController
         foreach ($statuses as $status) {
             // A package whose programs are only emptied is installed, so the command that
             // installs it would do nothing, and reinstallInstruction() names it instead.
-            $hostPackage = HostPackage::forToolPackage($status->package);
+            $hostPackage = $status->package->isMediaTool() ? HostPackage::forToolPackage($status->package) : null;
             if ($hostPackage !== null && !$status->isRunnable() && !self::onlyEmptied($status)) {
                 $missing[] = $hostPackage;
             }
@@ -452,13 +544,16 @@ final class SettingsToolsController
         // unrecognized name must not be normalized into it. The task validates the same way and
         // refuses, and a mistyped name should not cost the user a queued job to find that out.
         $requested = trim($request->getStringInput('package'));
-        if ($requested !== '' && ToolPackage::tryFrom($requested) === null) {
+        $modelSet = OcrModelSet::tryFrom($requested);
+        if ($requested !== '' && $modelSet === null && ToolPackage::tryFrom($requested) === null) {
             return Response::html($this->toolInstallStatusHtml('Unknown tool package: ' . $requested, 'error'));
         }
 
-        $installsHere = $requested === ''
-            ? $this->toolInventory->mediaToolsInstalledOnThisHost() !== []
-            : $this->toolInventory->installsOnThisHost(ToolPackage::from($requested));
+        $installsHere = match (true) {
+            $modelSet !== null => true,
+            $requested === '' => $this->toolInventory->mediaToolsInstalledOnThisHost() !== [],
+            default => $this->toolInventory->installsOnThisHost(ToolPackage::from($requested)),
+        };
         if (!$installsHere) {
             $instruction = $this->missingToolsInstruction($this->toolInventory->statuses());
 
@@ -487,9 +582,11 @@ final class SettingsToolsController
         $jobId = Cast::toInt($payload['job_id'] ?? 0);
         $state = TaskLaunchNotice::state($payload);
 
-        $label = $requested === ''
-            ? 'the external tools'
-            : (ToolPackage::from($requested)->label());
+        $label = match (true) {
+            $modelSet !== null => $modelSet->downloadName(),
+            $requested === '' => 'the external tools',
+            default => ToolPackage::from($requested)->label(),
+        };
 
         return Response::html($this->toolInstallStatusHtml(
             $state === 'queued' ? 'Installing ' . $label . ' is queued.' : 'Downloading and installing ' . $label . '…',

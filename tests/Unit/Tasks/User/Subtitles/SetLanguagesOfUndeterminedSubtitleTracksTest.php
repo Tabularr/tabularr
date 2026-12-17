@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\User\Subtitles;
 
+use App\Config\AppDataRoot;
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
@@ -23,6 +24,7 @@ use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingMkvMerge;
 use App\MediaProcessing\Subtitles\Metadata\ContainerSubtitleTracks;
 use App\MediaProcessing\Subtitles\Metadata\ContainerTrackFailure;
 use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
+use App\MediaProcessing\Subtitles\Ocr\PictureSubtitleOcr;
 use App\MediaProcessing\Subtitles\SubtitleCleanerFileData;
 use App\MediaProcessing\Subtitles\SubtitleFile;
 use App\MediaProcessing\Subtitles\SubtitleHelper;
@@ -33,6 +35,10 @@ use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\TrackEdit\TrackPropertyRecorder;
 use App\Tasks\User\Subtitles\SetLanguagesOfUndeterminedSubtitleTracks;
+use App\Tools\Provisioning\OcrModel;
+use App\Tools\Provisioning\OcrModelCatalog;
+use App\Tools\Provisioning\OcrModels;
+use App\Tools\Provisioning\OcrModelSet;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\FileTransferFactory;
@@ -40,6 +46,7 @@ use Tests\Support\RunOptionsFactory;
 use Tests\Support\Subtitles\CueListLoaderFactory;
 use Tests\Support\Tasks\LiveFileQueryFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\ToolAvailabilityFactory;
 
 /**
  * Set Languages of Undetermined Subtitle Tracks tags each text track tagged undetermined with the
@@ -64,9 +71,31 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
     /** @var list<array<int, string>> */
     private array $ffmpegLanguages = [];
 
+    /** Whether Tesseract runs, so a PGS track can be read. */
+    private bool $tesseract = false;
+
+    /** What a reading of a PGS track's sample gives. */
+    private string $pictureText = '';
+
+    /** @var list<array{models: list<string>, cues: int}> Each reading of a PGS track's sample. */
+    private array $pictureReads = [];
+
+    private string|false $previousDataDir = false;
+
     protected function setUp(): void
     {
         $this->dir = $this->createTemporaryDirectory('undetermined-subtitle-tracks');
+        $this->previousDataDir = getenv(AppDataRoot::ENV_VAR);
+        putenv(AppDataRoot::ENV_VAR . '=' . $this->dir . '/data');
+        AppDataRoot::resetForTests();
+        mkdir(OcrModels::directory(), 0o777, true);
+        file_put_contents(OcrModels::directory() . '/eng.traineddata', 'model');
+    }
+
+    protected function tearDown(): void
+    {
+        putenv($this->previousDataDir === false ? AppDataRoot::ENV_VAR : AppDataRoot::ENV_VAR . '=' . $this->previousDataDir);
+        AppDataRoot::resetForTests();
     }
 
     public function testAnUndeterminedEnglishTrackOfAnMkvIsTaggedEnglishWhereTheFileStands(): void
@@ -126,17 +155,59 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
         self::assertSame([], $this->mkvLanguages);
     }
 
-    /** A picture subtitle has no text to read, so it keeps its tag and the result says so. */
-    public function testAPictureSubtitleKeepsItsTagAndIsNamed(): void
+    /** A PGS track keeps its tag while Tesseract cannot run, and the result says what reads it. */
+    public function testAPgsTrackKeepsItsTagWhileTesseractIsMissing(): void
     {
         $outcome = $this->runOn('Movie.mkv', [$this->track(4, 'und', '', 'sup', isText: false)]);
 
         self::assertTrue($outcome->isSkipped());
-        self::assertSame('Every undetermined subtitle track is a picture subtitle, which has no text to read', $outcome->report?->summary);
+        self::assertSame('Every undetermined subtitle track is a picture subtitle Tabularr cannot read', $outcome->report?->summary);
         self::assertSame([
-            'Subtitle 4 is a picture subtitle (PGS), which has no text to read, so it stays undetermined.',
+            'Subtitle 4 is a picture subtitle (PGS), whose language Tabularr reads once Tesseract and its English model are installed on Settings, Media Tools, so it stays undetermined.',
             'To choose a language, select the video and open Edit Tracks.',
         ], self::lines($outcome));
+        self::assertSame([], $this->mkvLanguages);
+        self::assertSame([], $this->pictureReads);
+    }
+
+    /** A VobSub track has no reader, so it keeps its tag even while Tesseract runs. */
+    public function testAVobSubTrackKeepsItsTagWhileTesseractRuns(): void
+    {
+        $this->tesseract = true;
+        $outcome = $this->runOn('Movie.mkv', [$this->track(4, 'und', '', 'sub', isText: false)]);
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('Subtitle 4 is a picture subtitle (VobSub), which has no text to read, so it stays undetermined.', self::lines($outcome)[0] ?? '');
+        self::assertSame([], $this->pictureReads);
+    }
+
+    /**
+     * With Tesseract and a model installed, a PGS track's sample of cues is read with every
+     * installed model and its language set by the rule a text track's is.
+     */
+    public function testAPgsTrackTakesTheLanguageItsPicturesReadAs(): void
+    {
+        $this->tesseract = true;
+        $this->pictureText = self::cueTextOf(self::english());
+
+        $outcome = $this->runOn('Movie.mkv', [$this->track(4, 'und', 'PG', 'sup', uid: '9004', isText: false)]);
+
+        self::assertTrue($outcome->changed);
+        self::assertSame([['track' => '9004', 'language' => 'en']], $this->mkvLanguages);
+        self::assertSame([['models' => ['eng'], 'cues' => SetLanguagesOfUndeterminedSubtitleTracks::PICTURE_SAMPLE_CUES]], $this->pictureReads);
+    }
+
+    /** A reading Tabularr is not sure of leaves the PGS track tagged undetermined, with its reason. */
+    public function testAnUnsureReadingOfAPgsTrackKeepsItsTag(): void
+    {
+        $this->tesseract = true;
+        $this->pictureText = 'Hello there.';
+
+        $outcome = $this->runOn('Movie.mkv', [$this->track(4, 'und', 'PG', 'sup', uid: '9004', isText: false)]);
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('Tabularr is not sure of the language of any undetermined subtitle track', $outcome->report?->summary);
+        self::assertStringStartsWith('Subtitle 4: Tabularr is not sure which language the text is in', self::lines($outcome)[0] ?? '');
         self::assertSame([], $this->mkvLanguages);
     }
 
@@ -244,6 +315,14 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
         $ffmpeg->method('finalize')->willReturn(Result::success());
         $recorder = self::createStub(TrackPropertyRecorder::class);
         $recorder->method('read')->willReturn(Result::successWithArray([]));
+        $availability = ToolAvailabilityFactory::configured(['tesseract' => $this->tesseract ? $this->plantedTesseract() : $this->dir . '/no-such-folder/tesseract']);
+        $catalog = new OcrModelCatalog(['eng' => ['English', hash('sha256', 'model'), 5, OcrModelSet::English]]);
+        $ocr = self::createStub(PictureSubtitleOcr::class);
+        $ocr->method('sample')->willReturnCallback(function (string $path, array $models, int $count): Result {
+            $this->pictureReads[] = ['models' => array_map(static fn(OcrModel $model): string => $model->code, $models), 'cues' => $count];
+
+            return Result::successWithArray(['text' => $this->pictureText, 'cues' => $count]);
+        });
 
         return new SetLanguagesOfUndeterminedSubtitleTracks(
             $config,
@@ -264,7 +343,33 @@ final class SetLanguagesOfUndeterminedSubtitleTracksTest extends TestCase
             $recorder,
             LiveFileQueryFactory::create(),
             $taskOptions,
+            $availability,
+            new OcrModels($catalog),
+            $catalog,
+            $ocr,
         );
+    }
+
+    /** A program standing in for Tesseract, which the run asks whether it can run and never starts. */
+    private function plantedTesseract(): string
+    {
+        $path = $this->dir . '/bin/tesseract' . (DIRECTORY_SEPARATOR === '\\' ? '.bat' : '');
+        if (!is_dir(dirname($path))) {
+            mkdir(dirname($path), 0o777, true);
+        }
+        file_put_contents($path, DIRECTORY_SEPARATOR === '\\' ? "@echo off\r\necho tesseract 5.5.0\r\n" : "#!/bin/sh\necho tesseract 5.5.0\n");
+        chmod($path, 0o755);
+
+        return $path;
+    }
+
+    /** The text of an SRT file's cues, one line each, as a reading of its pictures would give it. */
+    private static function cueTextOf(string $srt): string
+    {
+        return implode("\n", array_filter(
+            preg_split('/\R/', $srt) ?: [],
+            static fn(string $line): bool => trim($line) !== '' && !ctype_digit(trim($line)) && !str_contains($line, '-->'),
+        ));
     }
 
     /** A subtitle track whose extracted copy already holds the given text. */

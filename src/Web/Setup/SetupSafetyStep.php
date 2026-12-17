@@ -179,6 +179,7 @@ final readonly class SetupSafetyStep
             ToolPackage::Ffmpeg     => 'Plays files in the browser, checks them for damage, converts audio and video, and burns in subtitles.',
             ToolPackage::MkvToolNix => 'Edits and extracts tracks in MKV files.',
             ToolPackage::DoviTool   => 'Converts Dolby Vision profile 7 to profile 8.1.',
+            ToolPackage::Tesseract  => 'Reads picture subtitles as text.',
         };
     }
 
@@ -190,6 +191,7 @@ final readonly class SetupSafetyStep
             ToolPackage::Ffmpeg     => 'With Library Access on Read Only, Tabularr still uses it to play files and to check them.',
             ToolPackage::MkvToolNix => 'With Library Access on Read Only, Tabularr still uses it to read the subtitles and the track details of MKV files.',
             ToolPackage::DoviTool   => '',
+            ToolPackage::Tesseract  => '',
         };
     }
 

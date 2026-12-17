@@ -81,7 +81,7 @@ final class ManagedToolPaths
             return null;
         }
 
-        $relative = $catalog->for($package)->executablePath($tool);
+        $relative = $catalog->for($package)?->executablePath($tool);
         if ($relative === null) {
             return null;
         }

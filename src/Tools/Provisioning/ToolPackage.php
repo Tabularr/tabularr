@@ -16,8 +16,10 @@ use App\Core\Process\ExternalTool;
  * successful FFmpeg install.
  *
  * Three packages are the media tools every install needs, which {@see self::mediaTools()}
- * lists. dovi_tool is needed only by the Dolby Vision tasks, so a machine without it is not
- * short of anything until one of them runs.
+ * lists. dovi_tool is needed only by the Dolby Vision tasks, and Tesseract only by the task that
+ * reads picture subtitles as text, so a machine without either is not short of anything until
+ * one of those tasks runs. Tesseract's program comes from the system on every platform, and
+ * Tabularr downloads only its language models, which {@see OcrModelSet} names.
  *
  * The case value is the managed directory name under `<data root>/tools/`, so it must stay
  * filesystem-safe and stable. Renaming one strands an installed copy where nothing looks
@@ -31,6 +33,7 @@ enum ToolPackage: string
     case MediaInfo  = 'mediainfo';
     case MkvToolNix = 'mkvtoolnix';
     case DoviTool   = 'dovi_tool';
+    case Tesseract  = 'tesseract';
 
     /** The project's own name for itself, for buttons, checkboxes and log lines. */
     public function label(): string
@@ -40,6 +43,7 @@ enum ToolPackage: string
             self::MediaInfo  => 'MediaInfo',
             self::MkvToolNix => 'MKVToolNix',
             self::DoviTool   => 'dovi_tool',
+            self::Tesseract  => 'Tesseract',
         };
     }
 
@@ -49,7 +53,7 @@ enum ToolPackage: string
      */
     public function isMediaTool(): bool
     {
-        return $this !== self::DoviTool;
+        return $this !== self::DoviTool && $this !== self::Tesseract;
     }
 
     /**
@@ -79,6 +83,7 @@ enum ToolPackage: string
             self::MediaInfo  => [ExternalTool::MediaInfo],
             self::MkvToolNix => [ExternalTool::MkvMerge, ExternalTool::MkvExtract, ExternalTool::MkvPropEdit],
             self::DoviTool   => [ExternalTool::DoviTool],
+            self::Tesseract  => [ExternalTool::Tesseract],
         };
     }
 
@@ -116,6 +121,7 @@ enum ToolPackage: string
             self::MediaInfo  => 'https://mediaarea.net/en/MediaInfo/Download',
             self::MkvToolNix => 'https://mkvtoolnix.download/downloads.html',
             self::DoviTool   => 'https://github.com/quietvoid/dovi_tool',
+            self::Tesseract  => 'https://github.com/tesseract-ocr/tesseract',
         };
     }
 }

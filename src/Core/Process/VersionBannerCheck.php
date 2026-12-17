@@ -126,6 +126,7 @@ final readonly class VersionBannerCheck implements ToolIdentityCheck
             ExternalTool::MkvExtract  => '/^\s*mkvextract v\d/mi',
             ExternalTool::MkvPropEdit => '/^\s*mkvpropedit v\d/mi',
             ExternalTool::DoviTool    => '/^\s*dovi_tool \d/mi',
+            ExternalTool::Tesseract   => '/^\s*tesseract v?\d/mi',
         };
     }
 

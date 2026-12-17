@@ -183,8 +183,12 @@ FROM base
 # it the option saves, reports itself inactive and watches nothing. It is a userspace
 # package rather than the kernel's inotify, which is always present, so its absence is worth
 # fixing here rather than reporting as an unsupported host.
+#
+# tesseract-ocr reads picture subtitles as text for the task that converts them. Tabularr
+# downloads the language models it reads with into the data folder, as it does on every system,
+# so Debian's own English model that comes with the package is never read.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends tini ffmpeg mediainfo mkvtoolnix inotify-tools \
+    && apt-get install -y --no-install-recommends tini ffmpeg mediainfo mkvtoolnix inotify-tools tesseract-ocr \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=dovi-tool --chmod=755 /out/dovi_tool /usr/local/bin/dovi_tool
 

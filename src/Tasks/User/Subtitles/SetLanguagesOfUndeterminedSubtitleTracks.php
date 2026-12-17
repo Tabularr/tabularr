@@ -13,6 +13,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
+use App\Core\Process\ToolAvailability;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
@@ -33,6 +34,7 @@ use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingMkvMerge;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Metadata\ContainerSubtitleTracks;
 use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
+use App\MediaProcessing\Subtitles\Ocr\PictureSubtitleOcr;
 use App\MediaProcessing\Subtitles\SubtitleHelper;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
@@ -52,15 +54,22 @@ use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Facts\LiveFileQuery;
 use App\Tasks\TrackEdit\TrackPropertyRecorder;
+use App\Tools\Provisioning\OcrModel;
+use App\Tools\Provisioning\OcrModelCatalog;
+use App\Tools\Provisioning\OcrModels;
 
 /**
  * Sets the language of each text subtitle track inside a video that is tagged undetermined, from
  * the language its text reads as.
  *
  * The text is read by {@see LanguageTagChecker}, the reader Check Actual Subtitle Language uses,
- * and only a reliable reading sets a language. A track Tabularr is not sure of, and a picture
- * subtitle such as PGS or VobSub, which has no text to read, keep their tag and are listed in the
- * file's result, so a person sets them in Edit Tracks.
+ * and only a reliable reading sets a language. A PGS picture subtitle is read the same way once
+ * Tesseract and its language models are installed: {@see PictureSubtitleOcr} reads
+ * {@see self::PICTURE_SAMPLE_CUES} cues spread over the track with every installed model at once,
+ * and the text goes to the same reader by the same rule, a number measured on 2026-12-17 on
+ * synthetic subtitles of every language Tabularr has a model of. A track Tabularr is not sure of,
+ * a PGS track while Tesseract or every model is missing, and a VobSub or DVB picture subtitle keep
+ * their tag and are listed in the file's result, so a person sets them in Edit Tracks.
  *
  * An MKV's tracks are read with mkvmerge, and an MP4's or an M4V's through
  * {@see ContainerSubtitleTracks}, which numbers them as FFmpeg extracts them. A track is text when
@@ -115,11 +124,18 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
 
     private const string CATEGORY = self::class;
 
+    /**
+     * How many cues of a PGS track Tesseract reads for its language. Measured on 2026-12-17 on
+     * the synthetic subtitles of every language Tabularr has a model of, as the private notes'
+     * picture-subtitle-ocr evidence gives it.
+     */
+    public const int PICTURE_SAMPLE_CUES = 40;
+
     #[SkipReason(when: 'Every subtitle track of the video carries a language, or the video has no subtitle track.')]
     private const string NO_UNDETERMINED = 'No subtitle track is undetermined';
 
-    #[SkipReason(when: 'Each undetermined subtitle track is a picture subtitle, such as PGS or VobSub, which has no text to read. Edit Tracks sets its language by hand.', blocked: true)]
-    private const string ONLY_PICTURES = 'Every undetermined subtitle track is a picture subtitle, which has no text to read';
+    #[SkipReason(when: 'Each undetermined subtitle track is a picture subtitle Tabularr cannot read: a VobSub or DVB track, or a PGS track while Tesseract or its models are not installed on Settings, Media Tools. Edit Tracks sets its language by hand.', blocked: true)]
+    private const string ONLY_PICTURES = 'Every undetermined subtitle track is a picture subtitle Tabularr cannot read';
 
     #[SkipReason(when: 'Tabularr is not sure of the language of any undetermined text track, because each is too short, holds two languages, reads alike in two close languages, or holds too few words of a language it knows. The lines below the result name each track and why, and Edit Tracks sets the language by hand.', blocked: true)]
     private const string NONE_SURE = 'Tabularr is not sure of the language of any undetermined subtitle track';
@@ -146,6 +162,10 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
         private readonly TrackPropertyRecorder          $trackPropertyRecorder,
         private readonly LiveFileQuery                  $liveFileQuery,
         private readonly TaskRunOptions                 $taskRunOptions,
+        private readonly ToolAvailability               $toolAvailability,
+        private readonly OcrModels                      $ocrModels,
+        private readonly OcrModelCatalog                $ocrModelCatalog,
+        private readonly PictureSubtitleOcr             $pictureOcr,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -193,12 +213,20 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
 
         $pictures = $undetermined->filter(static fn(SubtitleTrack $track): bool => !self::isText($track));
         $texts = $undetermined->filter(static fn(SubtitleTrack $track): bool => self::isText($track));
+        $models = $this->readingModels();
+        $readable = $models === [] ? new SubtitleTrackCollection([]) : $pictures->filter(static fn(SubtitleTrack $track): bool => self::isPgs($track));
         $notes = [];
         foreach ($pictures as $picture) {
-            $notes[] = self::trackName($picture) . ' is a picture subtitle (' . self::pictureFormat($picture) . '), which has no text to read, so it stays undetermined.';
+            if (in_array($picture, $readable->toArray(), true)) {
+                continue;
+            }
+            $notes[] = self::isPgs($picture)
+                ? self::trackName($picture) . ' is a picture subtitle (PGS), whose language Tabularr reads once Tesseract and its English model are installed on Settings, Media Tools, so it stays undetermined.'
+                : self::trackName($picture) . ' is a picture subtitle (' . self::pictureFormat($picture) . '), which has no text to read, so it stays undetermined.';
         }
 
-        $read = $texts->isEmpty() ? Result::successWithArray([]) : $this->readLanguages($taskRunFile, $texts);
+        $toRead = new SubtitleTrackCollection([...$texts, ...$readable]);
+        $read = $toRead->isEmpty() ? Result::successWithArray([]) : $this->readLanguages($taskRunFile, $texts, $readable, $models);
         if ($read->isFailure()) {
             return Result::commandFailure('Could not read the language of the subtitle tracks')->withCause($read);
         }
@@ -254,6 +282,12 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
         return $this->subtitleTrackProvider->getTrackCollection($taskRunFile->getRealPath(), $data)->log($this->resultHandler, __METHOD__);
     }
 
+    /** Whether a track is a PGS picture subtitle, the one picture format Tesseract reads. */
+    private static function isPgs(SubtitleTrack $track): bool
+    {
+        return SubtitleFormat::fromExtension($track->getExtension()) === SubtitleFormat::Pgs;
+    }
+
     /** Whether a track holds text: mkvmerge says so, or its format is SRT, ASS, SSA, WebVTT, or an MP4's timed text. */
     private static function isText(SubtitleTrack $track): bool
     {
@@ -273,20 +307,38 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
     }
 
     /**
-     * Extracts the undetermined text tracks and reads the language of each.
+     * The installed models Tesseract reads a picture subtitle's language with, or none while
+     * Tesseract cannot run, so a PGS track is read only where it can be.
      *
+     * @return list<OcrModel>
+     */
+    private function readingModels(): array
+    {
+        if (!$this->toolAvailability->isAvailable(ExternalTool::Tesseract)) {
+            return [];
+        }
+
+        return array_values(array_filter(array_map($this->ocrModelCatalog->model(...), $this->ocrModels->installedCodes())));
+    }
+
+    /**
+     * Extracts the undetermined text tracks and the PGS tracks Tesseract can read, and reads the
+     * language of each.
+     *
+     * @param list<OcrModel> $models The installed models a PGS track is read with.
      * @return Result<array{set: array<int, array{track: SubtitleTrack, code: string}>, unsure: list<string>, leftOut: list<string>}>
      *         `set` holds each track a language is set on, by its stream order, with its
      *         two-letter code, and `unsure` and `leftOut` a line for each track left as it is
      */
-    private function readLanguages(TaskRunFile $taskRunFile, SubtitleTrackCollection $texts): Result
+    private function readLanguages(TaskRunFile $taskRunFile, SubtitleTrackCollection $texts, SubtitleTrackCollection $pictures, array $models): Result
     {
         // Only these tracks are extracted, so the cleanup removes exactly what was written.
-        $taskRunFile->setItemDataValue('tracks', $texts);
+        $tracks = new SubtitleTrackCollection([...$texts, ...$pictures]);
+        $taskRunFile->setItemDataValue('tracks', $tracks);
         $extractor = $this->isMatroska($taskRunFile)
             ? $this->mkvMergeExtractor
             : $this->ffmpegExtractor;
-        $extracted = $extractor->extractSubtitles($taskRunFile, $texts)->log($this->resultHandler, __METHOD__);
+        $extracted = $extractor->extractSubtitles($taskRunFile, $tracks)->log($this->resultHandler, __METHOD__);
         if ($extracted->isFailure()) {
             return Result::dependencyFailure('Could not extract the subtitles')->withCause($extracted);
         }
@@ -295,12 +347,21 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor
         $set = [];
         $unsure = [];
         $leftOut = [];
-        foreach ($texts as $track) {
-            $cues = $this->cueListLoader->fromPath($track->getSubtitleFile()->getRealPath())->log($this->resultHandler, __METHOD__);
-            if ($cues->isFailure()) {
-                return Result::parsingFailure("Could not read the subtitle track\n" . self::trackName($track))->withCause($cues);
+        foreach ($tracks as $track) {
+            if (in_array($track, $pictures->toArray(), true) && $models !== []) {
+                $sample = $this->pictureOcr->sample($track->getSubtitleFile()->getRealPath(), $models, self::PICTURE_SAMPLE_CUES)->log($this->resultHandler, __METHOD__);
+                if ($sample->isFailure()) {
+                    return Result::commandFailure("Could not read the picture subtitle track\n" . self::trackName($track))->withCause($sample);
+                }
+                $text = $sample->getValue()['text'];
+            } else {
+                $cues = $this->cueListLoader->fromPath($track->getSubtitleFile()->getRealPath())->log($this->resultHandler, __METHOD__);
+                if ($cues->isFailure()) {
+                    return Result::parsingFailure("Could not read the subtitle track\n" . self::trackName($track))->withCause($cues);
+                }
+                $text = LanguageTagChecker::cueText($cues->getValue());
             }
-            $check = $this->languageTagChecker->check(LanguageTagChecker::cueText($cues->getValue()), LanguageTagChecker::UNDETERMINED_TAG);
+            $check = $this->languageTagChecker->check($text, LanguageTagChecker::UNDETERMINED_TAG);
             $detection = $check->detection;
             if ($check->verdict !== LanguageTagVerdict::Untagged || $detection === null || $detection->language === null) {
                 $unsure[] = $this->unsureLine($track, $detection);

@@ -20,6 +20,9 @@ use App\Tools\Provisioning\HostDistribution;
 use App\Tools\Provisioning\HostPackage;
 use App\Tools\Provisioning\HostPackageManager;
 use App\Tools\Provisioning\ManagedToolPaths;
+use App\Tools\Provisioning\OcrModelCatalog;
+use App\Tools\Provisioning\OcrModels;
+use App\Tools\Provisioning\OcrModelSet;
 use App\Tools\Provisioning\ToolDownloadCatalog;
 use App\Tools\Provisioning\ToolInventory;
 use App\Tools\Provisioning\ToolPackage;
@@ -30,6 +33,7 @@ use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\ManagedTools;
+use Tests\Support\PortableExecutable;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolAvailabilityFactory;
@@ -74,6 +78,10 @@ final class SettingsToolsControllerManagedTest extends TestCase
         $notRunnable = [];
         foreach (ToolPackage::cases() as $index => $package) {
             $download = $catalog->for($package);
+            // Tesseract's program comes from the system everywhere, so its row is one of the OCR rows.
+            if ($download === null) {
+                continue;
+            }
             $version = $current ? $download->version : ($index === 0 ? null : 'old');
             if ($version !== null) {
                 mkdir(ManagedToolPaths::packageDir($package), 0777, true);
@@ -111,6 +119,8 @@ final class SettingsToolsControllerManagedTest extends TestCase
         self::assertEquals($current ? null : $fedora->instruction($notRunnable), $data['instruction'] ?? null);
         self::assertSame($current ? [] : [HostPackage::MediaInfo, HostPackage::MkvToolNix], $notRunnable, 'The callout names only the packages that do not run.');
         unset($data['instruction']);
+        self::assertSame(['tesseract', 'tesseract-languages'], array_column($data['ocrRows'] ?? [], 'package'));
+        unset($data['ocrRows']);
         self::assertSame([
             ['partials/settings-managed-tools.php', ['supported' => DIRECTORY_SEPARATOR === '\\', 'rows' => $expectedRows,
                 'anythingMissing' => !$current, 'emptyPrograms' => [], 'reinstallInstruction' => null]],
@@ -163,6 +173,72 @@ final class SettingsToolsControllerManagedTest extends TestCase
         ], [$this->rendered[0], $response->getStatusCode(), $response->getBody()]);
     }
 
+    /**
+     * Tesseract's row on a system where its program does not run says how to install the program,
+     * because Tabularr downloads only its English model, and the other languages' row lists them.
+     */
+    public function testTheTesseractRowSaysHowToInstallTheProgram(): void
+    {
+        $this->controller(paths: ['tesseract' => $this->root . '/missing/tesseract'])->managedToolsPartial(new Request('GET', '/managed-tools'));
+        [$tesseract, $languages] = $this->ocrRows();
+
+        self::assertSame(['tesseract', 'Tesseract', 'Not installed', true], [$tesseract['package'], $tesseract['label'], $tesseract['badge'][2], $tesseract['actionable']]);
+        self::assertSame('Optional. Convert Embedded Picture Subtitles to SRT Files needs it.', $tesseract['desc']);
+        self::assertSame(['sudo apt install tesseract-ocr'], $tesseract['instruction']?->commands);
+        self::assertSame((new ByteFormatter())->format(15_400_601), $tesseract['size']);
+        self::assertSame(['tesseract-languages', 'Other Subtitle Languages', 'Not installed', true], [$languages['package'], $languages['label'], $languages['badge'][2], $languages['actionable']]);
+        self::assertSame('Optional. Reads picture subtitles in Spanish, French, German, Italian, Portuguese, Dutch, Swedish, Polish, Russian, Greek, and Korean.', $languages['desc']);
+    }
+
+    /** On Windows, whose Tesseract comes only as an installer, the row names the winget command. */
+    public function testOnWindowsTheTesseractRowNamesWinget(): void
+    {
+        $windows = new HostPackageManager(HostDistribution::Windows, 'Windows');
+        $this->controller(paths: ['tesseract' => $this->root . '/missing/tesseract'], packageManager: $windows)->managedToolsPartial(new Request('GET', '/managed-tools'));
+
+        self::assertSame(['winget install UB-Mannheim.TesseractOCR'], $this->ocrRows()[0]['instruction']?->commands);
+    }
+
+    /** A Tesseract that runs with its English model in place is ready, and only the other languages are offered. */
+    public function testATesseractThatRunsWithItsEnglishModelIsReady(): void
+    {
+        $program = PortableExecutable::plant($this->root, 'tesseract', PortableExecutable::SUBSYSTEM_CONSOLE);
+        $catalog = new OcrModelCatalog([
+            'eng' => ['English', hash('sha256', 'english'), 7, OcrModelSet::English],
+            'spa' => ['Spanish', hash('sha256', 'spanish'), 7, OcrModelSet::OtherLanguages],
+        ]);
+        mkdir(OcrModels::directory(), 0o777, true);
+        file_put_contents(OcrModels::directory() . '/eng.traineddata', 'english');
+
+        $this->controller(paths: ['tesseract' => $program], ocrCatalog: $catalog)->managedToolsPartial(new Request('GET', '/managed-tools'));
+        [$tesseract, $languages] = $this->ocrRows();
+
+        self::assertSame(['Ready', false, '', null], [$tesseract['badge'][2], $tesseract['actionable'], $tesseract['desc'], $tesseract['instruction']]);
+        self::assertSame(['Not installed', true, 'Optional. Reads picture subtitles in Spanish.'], [$languages['badge'][2], $languages['actionable'], $languages['desc']]);
+    }
+
+    /** Each model set installs on every system, because Tabularr downloads the models itself. */
+    public function testTheOtherLanguagesButtonQueuesTheirModels(): void
+    {
+        $task = $this->createMock(TaskHandler::class);
+        $task->expects(self::once())->method('launch')->with(['task_key' => TaskKeys::of(InstallExternalToolsSystemTask::class), 'trigger_source' => 'manual',
+            'options' => ['package' => 'tesseract-languages']])->willReturn(Result::successWithArray(['job_id' => 7, 'status' => 'queued']));
+
+        $this->controller(task: $task)->installToolPartial(new Request('POST', '/install', body: ['package' => 'tesseract-languages']));
+
+        self::assertSame('Installing the Tesseract models of other subtitle languages is queued.', $this->rendered[0][1]['message'] ?? null);
+    }
+
+    /** @return array{0: array<string, mixed>, 1: array<string, mixed>} */
+    private function ocrRows(): array
+    {
+        /** @var list<array<string, mixed>> $rows */
+        $rows = $this->rendered[0][1]['ocrRows'] ?? [];
+        self::assertCount(2, $rows);
+
+        return [$rows[0], $rows[1]];
+    }
+
     public function testUnknownPackageDoesNotQueueAnInstall(): void
     {
         if (DIRECTORY_SEPARATOR !== '\\') {
@@ -182,7 +258,7 @@ final class SettingsToolsControllerManagedTest extends TestCase
      * Builds managed-tool handlers over isolated paths.
      * @param array<string, string> $paths
      */
-    private function controller(?TaskHandler $task = null, array $paths = [], ?HostPackageManager $packageManager = null): SettingsToolsController
+    private function controller(?TaskHandler $task = null, array $paths = [], ?HostPackageManager $packageManager = null, ?OcrModelCatalog $ocrCatalog = null): SettingsToolsController
     {
         $renderer = self::createStub(ViewRenderer::class);
         $renderer->method('render')->willReturnCallback(/** @param array<string, mixed> $data */ function (string $template, array $data = []): string {
@@ -215,6 +291,8 @@ final class SettingsToolsControllerManagedTest extends TestCase
             new ByteFormatter(),
             $packageManager ?? new HostPackageManager(HostDistribution::Debian, 'Debian GNU/Linux 13 (trixie)'),
             new TaskRegistry(),
+            new OcrModels($ocrCatalog ?? new OcrModelCatalog()),
+            $ocrCatalog ?? new OcrModelCatalog(),
         );
     }
 }

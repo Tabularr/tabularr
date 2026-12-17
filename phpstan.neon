@@ -946,6 +946,9 @@ services:
                 # install atomic to a reader.
                 - App\Tools\Provisioning\CurlToolDownloader
                 - App\Tools\Provisioning\ToolInstaller
+                # A checked Tesseract model is renamed from staging into the models folder, so
+                # Tesseract never reads half of one.
+                - App\Tools\Provisioning\OcrModelInstaller
                 - App\Updates\UpdateInstaller
         tags:
             - phpstan.rules.rule
@@ -1069,6 +1072,9 @@ services:
                 - App\Core\Process\ProcessBootLatch
                 - App\Core\Process\SharedToolIdentityCheck
                 - App\Core\Utils\GzipFile
+                # The pictures of the cues Tesseract reads, in a folder of their own under the process
+                # temp folder, deleted when Tesseract has read them, which no library holds.
+                - App\MediaProcessing\Subtitles\Ocr\TesseractReader
                 - App\ImageCache\ArtworkCacheStore
                 - App\ImageCache\IconCacheStore
                 - App\Library\Artwork\PosterSavesOwed
@@ -1092,6 +1098,7 @@ services:
                 - App\Tasks\Scripts\ScriptTaskProbeRun
                 - App\Tools\Provisioning\CurlToolDownloader
                 - App\Tools\Provisioning\ToolInstaller
+                - App\Tools\Provisioning\OcrModelInstaller
                 - App\Updates\UpdateInstaller
                 - App\Web\PlexProvider\PlexProviderActivity
                 - App\Web\PlexProvider\PlexProviderHostAddresses
